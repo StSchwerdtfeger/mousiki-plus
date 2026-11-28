@@ -159,6 +159,12 @@ PulseWaveSpeed=0.125
 SignVividness=0
 # gradient vividness of the spectrum bars: 0 - 150 (percent, steps of 5; 0 = the colours unchanged, more = fuller and brighter colours)
 BarsVividness=0
+# gradient vividness of the oscilloscope (braille and image): 0 - 150 (percent, steps of 5; 0 = the colours unchanged, more = fuller and brighter colours)
+ScopeVividness=0
+# gradient vividness of the spectrogram: 0 - 150 (percent, steps of 5; 0 = the colours unchanged, more = fuller and brighter colours)
+SpectrogramVividness=0
+# true , false (default true) -- true: while a station is tuned the spectrogram keeps analysing the sound even when none is on screen, so its picture is complete when you open it (several MB of RAM); false: it analyses only while one is shown and gives the memory back after ten seconds without one
+SpectroHistory=true
 # station surf mode (key m): list | shuffle
 PlaybackMode=shuffle
 

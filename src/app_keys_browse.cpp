@@ -291,6 +291,7 @@ bool App::browse_playback_key(const std::string& action, int key, int lookup_key
             const int n = static_cast<int>(ord.size());
             for (int k = 1; k <= n; ++k) {
                 const int c = ord[static_cast<size_t>(((pos + dir * k) % n + n) % n)];
+                if (c == 3 && audiobook_ && !book_field_has_note() && cur != 3) continue;   // (an audio book has no lyrics: that view is empty unless a note shows)
                 if (c == 4 ? video_view_usable : c == 5 ? md_ok : settings_.viz_usable(c)) { next = c; break; }
             }
         }

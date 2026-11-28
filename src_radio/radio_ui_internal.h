@@ -76,6 +76,7 @@ struct Style {
     std::string viz_at(float t) const { return muisc::vivid_sgr(gradient3_fg(c.viz_left, c.viz_center, c.viz_right, t), c.bars_vivid); }
     // Oscilloscope.
     std::string osci_at(float t) const { return gradient_fg(c.osci_left, c.osci_right, t); }
+    std::string osci_vivid_at(float t) const { return muisc::vivid_sgr(osci_at(t), c.scope_vivid); }   // (Osci Gradient Vivid.: the gradient palette of the scope)
 };
 
 // Cell canvas for the tuner band: per-cell text + colour, flattened into runs.

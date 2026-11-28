@@ -196,6 +196,9 @@ struct RadioSettings : VizPrefs {
     EqGains eq_gains = {};
     std::vector<EqCustomPreset> eq_custom_presets;
     double gradient_wave_speed = 0.25;          // ON AIR sign colour wave, cycles per second
+    int scope_vivid = 0;                        // oscilloscope gradient vividness (braille and image), 0 .. 150 in steps of 5 (%)
+    int spectro_vivid = 0;                      // spectrogram gradient vividness, 0 .. 150 in steps of 5 (%)
+    bool spectro_history = true;                // Keep Spectrogram History: the analysis runs while a station is tuned, shown or not
     int bars_vivid = 0;                         // spectrum bars gradient vividness, 0 .. 150 in steps of 5 (%): fuller, brighter colours (0 = as before)
     int on_air_vivid = 0;                       // ON / OFF AIR sign gradient vividness, 0 .. 150 in steps of 5 (%): fuller and brighter colours (0 = as before)
     double pulse_wave_speed = 0.125;            // circle burst behind the sign, loops per second (independent of the colour wave)
@@ -292,6 +295,7 @@ enum RsId {
     kRsPauseFade, kRsAutoPlay,   // (the player's rows of the same name: PauseFade= / AutoPlay= in the player's config.txt, one value for all modes)
     kRsUseSphere, kRsOrder1, kRsOrder2, kRsOrder3, kRsOrder4,   // Use Sphere; Viz Order 1..4 (the order of the "." cycle)
     kRsMediaKeys,     // the system's media controls / media keys (MediaKeys= in the player's config.txt)
+    kRsScopeVivid, kRsSpectroVivid, kRsSpectroHistory,   // OSCI/SPECTRO SETTINGS: gradient vividness of the oscilloscope / spectrogram, Keep Spectrogram History (the player's rows of the same name)
     kRsTermDefaultFont, // leave the terminal's own font alone (one value for all modes: TerminalDefaultFont= in the player's config.txt)
 };
 int rs_row_id(int tab, int row);   // the id of a row (-1: none); the preview box beside the rows picks its content by it

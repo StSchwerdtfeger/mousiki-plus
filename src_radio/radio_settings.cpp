@@ -168,6 +168,8 @@ const std::vector<SettingsLine>& rs_layout(int tab) {
         {true, -1, "OSCI/SPECTRO SETTINGS"},
         {false, kRsShareProfiles, "Modes Share Settings"},
         {false, kRsOsciStyle, "Osci style"},
+        {false, kRsSpectroHistory, "Keep Spectrogram History"},
+        {false, kRsScopeVivid, "Osci Gradient Vivid."}, {false, kRsSpectroVivid, "Spectro. Gradient Vivid."},
         {true, -1, ""},
         {true, -1, "VIZ ORDER"},   // the order of the "." cycle
         {false, kRsOrder1, "Viz Order 1"}, {false, kRsOrder2, "Viz Order 2"}, {false, kRsOrder3, "Viz Order 3"}, {false, kRsOrder4, "Viz Order 4"},
@@ -276,6 +278,7 @@ bool* flag_of(RadioSettings& s, int id) {
         case kRsLatinWo: return &s.latin_wo;
         case kRsUseOsci: return &s.use_osci;
         case kRsUseSpectro: return &s.use_spectro;
+        case kRsSpectroHistory: return &s.spectro_history;
         case kRsUseSphere: return &s.use_sphere;
         case kRsPauseFade: return &s.pause_fade;
         case kRsAutoPlay: return &s.auto_play;
@@ -337,6 +340,8 @@ std::string rs_row_value(const RadioSettings& s, int tab, int row) {
         case kRsVolIndicator: return muisc::kVolIndicatorNames[std::clamp(s.volume_indicator, 0, muisc::kVolStyleCount - 1)];
         case kRsTimeshift: return std::to_string(timeshift_minutes(s)) + " min";
         case kRsBarsVivid: return std::to_string(std::clamp(s.bars_vivid, 0, 150)) + "%";
+        case kRsScopeVivid: return std::to_string(std::clamp(s.scope_vivid, 0, 150)) + "%";
+        case kRsSpectroVivid: return std::to_string(std::clamp(s.spectro_vivid, 0, 150)) + "%";
         case kRsSignVivid: return std::to_string(std::clamp(s.on_air_vivid, 0, 150)) + "%";
         case kRsGradSpeed: return fmt_speed(kSpeedSteps[nearest_step(s.gradient_wave_speed)]);
         case kRsPulseSpeed: return fmt_speed(kSpeedSteps[nearest_step(s.pulse_wave_speed)]);
@@ -430,6 +435,8 @@ void rs_row_change(RadioSettings& s, int tab, int row, int dir) {
         case kRsVolIndicator: step(s.volume_indicator, muisc::kVolStyleCount); break;
         case kRsTimeshift: step(s.timeshift_idx, 5); break;
         case kRsBarsVivid: { int v = std::clamp(s.bars_vivid, 0, 150) / 5; cycle_int(v, 0, 30, dir); s.bars_vivid = v * 5; break; }
+        case kRsScopeVivid: { int v = std::clamp(s.scope_vivid, 0, 150) / 5; cycle_int(v, 0, 30, dir); s.scope_vivid = v * 5; break; }
+        case kRsSpectroVivid: { int v = std::clamp(s.spectro_vivid, 0, 150) / 5; cycle_int(v, 0, 30, dir); s.spectro_vivid = v * 5; break; }
         case kRsSignVivid: { int v = std::clamp(s.on_air_vivid, 0, 150) / 5; cycle_int(v, 0, 30, dir); s.on_air_vivid = v * 5; break; }
         case kRsGradSpeed: cycle_speed(s.gradient_wave_speed, dir); break;
         case kRsPulseSpeed: cycle_speed(s.pulse_wave_speed, dir); break;
@@ -1271,6 +1278,9 @@ RadioSettings load_radio_settings(std::string* source_out) {
     }
     if (auto v = get("GradientWaveSpeed")) if (const auto n_ = muisc::parse_double(*v)) { s.gradient_wave_speed = std::clamp(*n_, 0.01, 1.0); }
     if (auto v = get("BarsVividness")) if (const auto n_ = muisc::parse_int(*v)) { s.bars_vivid = std::clamp((*n_ + 2) / 5 * 5, 0, 150); }
+    if (auto v = get("ScopeVividness")) if (const auto n_ = muisc::parse_int(*v)) { s.scope_vivid = std::clamp((*n_ + 2) / 5 * 5, 0, 150); }
+    if (auto v = get("SpectrogramVividness")) if (const auto n_ = muisc::parse_int(*v)) { s.spectro_vivid = std::clamp((*n_ + 2) / 5 * 5, 0, 150); }
+    if (auto v = get("SpectroHistory")) s.spectro_history = !(ascii_lower_str(*v) == "false" || *v == "0" || ascii_lower_str(*v) == "off" || ascii_lower_str(*v) == "no");
     if (auto v = get("SignVividness")) if (const auto n_ = muisc::parse_int(*v)) { s.on_air_vivid = std::clamp((*n_ + 2) / 5 * 5, 0, 150); }
     if (auto v = get("PulseWaveSpeed")) if (const auto n_ = muisc::parse_double(*v)) { s.pulse_wave_speed = std::clamp(*n_, 0.01, 1.0); }
     if (auto v = get("PlaybackMode")) s.playback_shuffle = ascii_lower_str(*v) != "list";
@@ -1486,6 +1496,12 @@ static void write_radio_file(std::ostream& o, const RadioSettings& s) {
          "SignVividness=" << s.on_air_vivid << "\n"
          "# gradient vividness of the spectrum bars: 0 - 150 (percent, steps of 5; 0 = the colours unchanged, more = fuller and brighter colours)\n"
          "BarsVividness=" << s.bars_vivid << "\n"
+         "# gradient vividness of the oscilloscope (braille and image): 0 - 150 (percent, steps of 5; 0 = the colours unchanged, more = fuller and brighter colours)\n"
+         "ScopeVividness=" << s.scope_vivid << "\n"
+         "# gradient vividness of the spectrogram: 0 - 150 (percent, steps of 5; 0 = the colours unchanged, more = fuller and brighter colours)\n"
+         "SpectrogramVividness=" << s.spectro_vivid << "\n"
+         "# true , false (default true) -- true: while a station is tuned the spectrogram keeps analysing the sound even when none is on screen, so its picture is complete when you open it (several MB of RAM); false: it analyses only while one is shown and gives the memory back after ten seconds without one\n"
+         "SpectroHistory=" << (s.spectro_history ? "true" : "false") << "\n"
          "# station surf mode (key m): list | shuffle\n"
          "PlaybackMode=" << (s.playback_shuffle ? "shuffle" : "list") << "\n\n"
          "##-------------------------------------------\n"

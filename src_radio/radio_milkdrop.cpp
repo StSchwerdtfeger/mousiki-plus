@@ -307,10 +307,10 @@ VideoLook md_look(const RadioSettings& c) {
     l.fx = c.md_fx_on ? video_fx_canon(std::clamp(c.md_fx, 0, kVideoFxCount - 1)) : 0;
     l.dither = dflt.video_dither; l.base = dflt.video_base; l.fxc = dflt.video_fxc;
     l.brightness = std::clamp(c.md_bright, 0, 100); l.colors = std::clamp(c.md_sat, 0, 100); l.contrast = std::clamp(c.md_contrast, 0, 100);
-    if (video_fx_uses_gradient(l.fx)) {   // (the gradient of the player's default colours: left, middle halfway, right)
+    if (video_fx_uses_gradient(l.fx)) {   // (the gradient of the current theme: the oscilloscope's left and right colours, the middle halfway)
         int r0, g0, b0, r1, g1, b1;
         l.grad.sat = std::clamp(dflt.video_grad_sat, 0, 100);
-        if (try_parse_rgb(dflt.visualizer_color, r0, g0, b0) && try_parse_rgb(dflt.visualizer_color_end, r1, g1, b1)) {
+        if (color_rgb(c.osci_left, r0, g0, b0) && color_rgb(c.osci_right, r1, g1, b1)) {
             const int v[3][3] = {{r0, g0, b0}, {(r0 + r1) / 2, (g0 + g1) / 2, (b0 + b1) / 2}, {r1, g1, b1}};
             for (int i = 0; i < 3; ++i) for (int k = 0; k < 3; ++k) l.grad.c[i][k] = static_cast<unsigned char>(std::clamp(v[i][k], 0, 255));
         }

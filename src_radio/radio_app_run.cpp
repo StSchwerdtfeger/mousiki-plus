@@ -529,6 +529,7 @@ int RadioApp::interactive() {
                 key_adev(kc) ||
                 key_settings(kc) ||
                 key_history(kc) ||
+                key_overlay_switch(kc) ||
                 key_stations_dialogs(kc) ||
                 key_overlays_a(kc) ||
                 key_overlays_b(kc) ||
@@ -600,10 +601,18 @@ int RadioApp::interactive() {
             // one -- or when it is not on screen yet / the screen was cleared (then the current one is sent at once).
             const int sp_proto = gfx == GfxProto::Kitty ? 1 : gfx == GfxProto::Sixel ? 2 : 0;
             const bool sp_img = ui.model.spectro_area[0] >= 0 && sp_proto != 0;
-            if (!ui.model.spectro_used) {
-                spectro().set_visible(false);
-                if (std::chrono::duration<double>(now - spectro_shown_at).count() >= muisc::kSpectroIdleFreeSeconds) spectro().release();   // (no spectrogram for ten seconds: its memory goes back)
-            } else spectro_shown_at = now;
+            {   // Keep Spectrogram History: tuned in, the analysis runs shown or not (the picture is complete when it is opened); off: only
+                // while one is shown and ten seconds after. Not running and none shown for ten seconds: the memory goes back.
+                if (ui.model.spectro_used) spectro_shown_at = now;
+                const bool tuned = engine.status().state != StreamState::Idle;
+                const muisc::SpectroKeep keep = muisc::spectro_keep_policy(tuned, cfg.spectro_history, ui.model.spectro_used,
+                                                                            std::chrono::duration<double>(now - spectro_shown_at).count());
+                if (!ui.model.spectro_used) {
+                    if (keep.analyse) spectro().update(cfg.spectro);
+                    else spectro().set_visible(false);
+                }
+                if (keep.release) spectro().release();
+            }
             const bool pv_img = ui.model.pv_spectro_area[0] >= 0 && sp_proto != 0 && ui.model.pv_spectro != nullptr;   // (the settings preview's spectrogram)
             if (out.find("\x1b[2J") != std::string::npos) { spectro_gfx.invalidate(); pv_spectro_gfx.invalidate(); }
             const bool sixel_on = (gfx == GfxProto::Sixel && ui.model.gfx.active) || (sp_img && sp_proto == 2) || (pv_img && sp_proto == 2);

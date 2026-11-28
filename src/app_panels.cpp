@@ -1202,7 +1202,12 @@ void App::meta_panel_field(MetaPanel& m) const {
     // Audio book: the note that is typed or shown takes the field's place (oscilloscope / spectrogram come back when it is put away).
     // (Force Note off: a note that is only shown does not take the place of MilkDrop -- its picture is a layer over the text, so the two cannot
     // share the field; the note being written always does, one cannot type blind.)
-    if (!m.secondary && audiobook_ && lyrics_w >= 12 && book_field_has_note() && !(md_in_field && !settings_.book_force_note && !book_->note_edit)) lyric_rows = book_note_field_rows(lyrics_w, panel_h);
+    if (!m.secondary && audiobook_ && lyrics_w >= 12 && book_field_has_note() && !(md_in_field && !settings_.book_force_note && !book_->note_edit)) {
+        // (three panes: one blank column between the wall and the text, as the lyrics have it)
+        const bool inset = m.wall_w > 0 && lyrics_w > 12;
+        lyric_rows = book_note_field_rows(inset ? lyrics_w - 1 : lyrics_w, panel_h);
+        if (inset) for (auto& r : lyric_rows) r.insert(0, " ");
+    }
 }
 
 std::vector<std::string> App::build_metadata_panel(int total_width) const {

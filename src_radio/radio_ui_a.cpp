@@ -539,7 +539,7 @@ std::vector<std::string> build_scope(const Style& s, const UiModel& m, RadioEngi
             const float lvl = std::round(c.level / 255.0f * 7.0f) / 7.0f;
             int r = 255, g = 255, b = 255;
             std::string a;
-            if (pal == 0) a = dim_ansi(s.osci_at(t), 0.30f + 0.70f * lvl);
+            if (pal == 0) a = dim_ansi(s.osci_vivid_at(t), 0.30f + 0.70f * lvl);
             else { palette_rgb(s, pal, c.hue / 255.0f, r, g, b); a = rgb_seq(r, g, b, 0.30f + 0.70f * lvl); }
             if (a != last) { line += a; last = a; }
             line += utf8_cp(0x2800 + c.braille);

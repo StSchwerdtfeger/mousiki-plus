@@ -74,6 +74,13 @@ void spectro_gradient(const Style& s) {
     int r0 = 255, g0 = 255, b0 = 255, r1 = 255, g1 = 255, b1 = 255;
     palette_rgb(s, 0, 0.0f, r0, g0, b0);
     palette_rgb(s, 0, 1.0f, r1, g1, b1);
+    {   // Spectro. Gradient Vivid.
+        const float v = static_cast<float>(std::clamp(s.c.spectro_vivid, 0, 150)) / 100.0f;
+        float a[3] = {static_cast<float>(r0), static_cast<float>(g0), static_cast<float>(b0)}, b[3] = {static_cast<float>(r1), static_cast<float>(g1), static_cast<float>(b1)};
+        muisc::vivid_boost(a, v); muisc::vivid_boost(b, v);
+        r0 = static_cast<int>(a[0] + 0.5f); g0 = static_cast<int>(a[1] + 0.5f); b0 = static_cast<int>(a[2] + 0.5f);
+        r1 = static_cast<int>(b[0] + 0.5f); g1 = static_cast<int>(b[1] + 0.5f); b1 = static_cast<int>(b[2] + 0.5f);
+    }
     auto c8 = [](int v) { return static_cast<uint8_t>(std::clamp(v, 0, 255)); };
     spectro_set_gradient({c8(r0), c8(g0), c8(b0)}, {c8(r1), c8(g1), c8(b1)});
 }
@@ -105,6 +112,12 @@ std::string desc_of(int id) {
             return "How fast the colours of the ON AIR sign run (cycles per second).";
         case kRsBarsVivid:
             return "How vivid the colours of the spectrum bars are (0 = as before; more makes them fuller and brighter, so they look less grey next to the rest).";
+        case kRsScopeVivid:
+            return "How vivid the colours of the oscilloscope gradient are (0 = as before; more makes them fuller and brighter). Palettes other than the gradient are not changed.";
+        case kRsSpectroVivid:
+            return "How vivid the colours of the spectrogram gradient are (0 = as before; more makes them fuller and brighter).";
+        case kRsSpectroHistory:
+            return "true: while a station is tuned the spectrogram keeps analysing the sound, shown or not, so its picture is complete when you open it (it holds several MB of RAM).\nfalse: it analyses only while one is on screen and gives the memory back after ten seconds without one; a spectrogram opened later starts empty.";
         case kRsSignVivid:
             return "How vivid the colours of the ON / OFF AIR sign are (0 = as before; more makes them fuller and brighter, the way the neon edge looks of the video are).";
         case kRsPulseSpeed:
@@ -198,7 +211,9 @@ PvKind kind_of(int id, const RadioSettings& c) {
         case kRsUseOsci: case kRsOsciStyle: return kPvScope;
         case kRsUseSphere: return kPvSphere;
         case kRsMultiViz: case kRsMvMain: case kRsMvSecond: case kRsMvThird: case kRsOrder1: case kRsOrder2: case kRsOrder3: case kRsOrder4: case kRsPauseFade: case kRsAutoPlay: case kRsTermSize: return kPvDesc;
-        case kRsUseSpectro: return kPvSpectro;
+        case kRsUseSpectro: case kRsSpectroVivid: return kPvSpectro;
+        case kRsScopeVivid: return kPvScope;
+        case kRsSpectroHistory: return kPvDesc;
         case kRsScope:   // (Osci/sphere: what the value in use shows)
             return c.scope_mode == 1 ? kPvSphere : c.scope_mode == 3 ? kPvSpectro : c.scope_mode == 4 ? kPvMilk : c.scope_mode == 2 ? kPvDesc : kPvScope;
         case kRsMarquee: return kPvMarquee;
@@ -411,7 +426,7 @@ void build_settings_preview(const Style& s, const UiModel& m, const RadioSetting
                 const float t = cw > 1 ? static_cast<float>(x) / static_cast<float>(cw - 1) : 0.0f;
                 const float lvl = std::round(cell.level / 255.0f * 7.0f) / 7.0f;
                 std::string a;
-                if (pal == 0) a = dim_ansi(s.osci_at(t), 0.30f + 0.70f * lvl);
+                if (pal == 0) a = dim_ansi(s.osci_vivid_at(t), 0.30f + 0.70f * lvl);
                 else { int r = 255, g = 255, b = 255; palette_rgb(s, pal, cell.hue / 255.0f, r, g, b); a = rgb_seq(r, g, b, 0.30f + 0.70f * lvl); }
                 if (a != last) { line += a; last = a; }
                 line += utf8_cp(0x2800 + cell.braille);

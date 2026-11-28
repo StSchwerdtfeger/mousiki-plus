@@ -214,6 +214,78 @@ bool RadioApp::key_stations_dialogs(KeyCtx& kc) {
     return false;
 }
 
+void RadioApp::open_presets_menu() {
+    ui.model.menu.open = true; ui.model.menu.focus = MenuFocus::Search; ui.model.menu.target = SearchTarget::Stations;
+    ui.model.menu.flash.clear(); ui.model.menu.name = NameOverlay{};
+    ui.refilter_menu(); ui.refilter_presets(); ui.cursor_to_active_preset();
+    ui.model.menu.search_edit.to_end(ui.model.menu.search); ui.model.menu.psearch_edit.to_end(ui.model.menu.psearch);
+    set_text_entry(true);
+}
+
+// The overlays that belong together take over from each other without being closed first (the music player does the same):
+//   A) the oscilloscope options [SHIFT+o], the spectrogram options [SHIFT+i] and their big overlays (oscilloscope [=] / spectrogram [SHIFT+u]),
+//      also from the spectrum bars options [SHIFT+b] and the MilkDrop overlays (those two keys mean something there: only the other four);
+//   B) the big STATIONS overlay [SHIFT+l], the PRESETS menu [SHIFT+p] and the STATION LISTS menu [SHIFT+k].
+// Never while a text field has the keyboard (a typed capital is text), a prompt is open, or a list has unsaved changes.
+bool RadioApp::key_overlay_switch(KeyCtx& kc) {
+    UiModel& um = ui.model;
+    if (kc.arrow || kc.k <= 0 || text_entry_active()) return false;
+    if (um.cheat_open || um.wizard_open || um.settings.open || um.hmenu.open || um.browse.open) return false;
+    const int kt = key_translate(cfg, kc.k);
+    const bool group_b_open = um.stov.open || um.menu.open || um.lmenu.open;
+    if (group_b_open) {
+        char to = 0;
+        if (kt == key_translate(cfg, key_of(cfg, "Stations"))) to = 'L';
+        else if (kt == key_translate(cfg, key_of(cfg, "Presets"))) to = 'P';
+        else if (kt == key_translate(cfg, key_of(cfg, "Lists"))) to = 'K';
+        if (!to) return false;
+        const char cur = um.stov.open ? 'L' : um.menu.open ? 'P' : 'K';
+        if (to == cur) return false;   // (the menu's own key closes it)
+        if (um.stov.open && (um.stov.add_open || um.stov.edit_open || um.stov.del_idx >= 0 || um.search_focus)) return false;
+        if (um.menu.open && (um.menu.name.open || um.menu.focus == MenuFocus::Search)) return false;
+        if (um.lmenu.open && (um.lmenu.dirty || um.lmenu.confirm_exit || um.lmenu.confirm_delete || um.lmenu.typing)) return false;
+        if (cur == 'L') { um.stov.open = false; um.stov.flash.clear(); }
+        else if (cur == 'P') { um.menu.open = false; um.menu.name.open = false; um.menu.flash.clear(); }
+        else lm_close();
+        if (to == 'L') { um.stov = StationsOverlay{}; um.stov.open = true; }
+        else if (to == 'P') open_presets_menu();
+        else lm_open();
+        out_clear_next = true;
+        return true;
+    }
+    const bool in_a = um.overlay == 1 || um.overlay == 6 || um.overlay == 10 || um.overlay == 11 || um.overlay == 12 || um.scope_big || um.spectro_full;
+    if (!in_a) return false;
+    enum { kNone, kOsci, kSpec, kBig, kFull, kBars, kMd } to = kNone;
+    if (kt == key_translate(cfg, key_of(cfg, "OsciMenu"))) to = kOsci;
+    else if (kt == key_translate(cfg, key_of(cfg, "SpectroMenu"))) to = kSpec;
+    else if (kt == key_translate(cfg, key_of(cfg, "ScopeBig"))) to = kBig;
+    else if (kt == key_translate(cfg, key_of(cfg, "SpectroFull"))) to = kFull;
+    else if (kt == key_translate(cfg, key_of(cfg, "BarsMenu"))) to = kBars;
+    else if (kt == key_translate(cfg, key_of(cfg, "VisualsMenu"))) to = kMd;
+    if (to == kNone) return false;
+    const bool in_md = um.overlay == 11 || um.overlay == 12;
+    if (in_md && (to == kBars || to == kMd || to == kFull)) return false;   // (Shift+b / Shift+u are keys of the MilkDrop overlays)
+    if (um.overlay == 12 && (um.mdb.typing || um.mdb.naming)) return false;
+    // what the key does anyway (closes / toggles the overlay it belongs to) stays the overlay's own business
+    if ((to == kOsci && um.overlay == 1) || (to == kSpec && um.overlay == 6) || (to == kBars && um.overlay == 10) || (to == kMd && um.overlay == 11)) return false;
+    if ((to == kBig && um.scope_big && um.overlay != 6) || (to == kFull && um.spectro_full && um.overlay != 1)) return false;
+    if (um.overlay == 12) { bool closed = false; std::string n2; md_browse_key(cfg, um, 27, false, n2, closed); set_text_entry(false); }
+    settings_save();
+    um.scope_big_color_edit = false; um.scope_metrics_open = false;
+    switch (to) {
+        case kOsci: if (um.overlay == 6 || um.spectro_full) um.scope_big = false;   // (from the big oscilloscope its options open over it, as in the player)
+                    um.spectro_full = false; um.overlay = 1; um.overlay_row = 0; break;
+        case kSpec: um.scope_big = false; um.spectro_full = false; um.overlay = 6; um.overlay_row = kSrView; break;
+        case kBig:  um.scope_big = true; um.spectro_full = false; um.overlay = 1; um.overlay_row = 0; break;
+        case kFull: um.scope_big = false; um.spectro_full = true; um.overlay = 6; um.overlay_row = kSrView; break;
+        case kBars: um.scope_big = false; um.spectro_full = false; um.overlay = 10; um.overlay_row = 0; um.bars_scroll = 0; break;
+        case kMd:   um.scope_big = false; um.spectro_full = false; um.overlay = 11; um.overlay_row = 0; break;
+        case kNone: break;
+    }
+    out_clear_next = true;
+    return true;
+}
+
 bool RadioApp::key_overlays_a(KeyCtx& kc) {
     [[maybe_unused]] int& k = kc.k;
     [[maybe_unused]] const bool arrow = kc.arrow;
@@ -666,11 +738,7 @@ bool RadioApp::key_main(KeyCtx& kc) {
             break;
         }
         case 'T': ui.toggle_sort(); break; // Shift+T: STATIONS sort, list order <-> name A-Z (search results too)
-        case 'P': ui.model.menu.open = true; ui.model.menu.focus = MenuFocus::Search; ui.model.menu.target = SearchTarget::Stations;
-                  ui.model.menu.flash.clear(); ui.model.menu.name = NameOverlay{};
-                  ui.refilter_menu(); ui.refilter_presets(); ui.cursor_to_active_preset();
-                  ui.model.menu.search_edit.to_end(ui.model.menu.search); ui.model.menu.psearch_edit.to_end(ui.model.menu.psearch);
-                  set_text_entry(true); break;
+        case 'P': open_presets_menu(); break;
         case 'g': case 'h': {                  // the next / previous effect of the MilkDrop visuals (only while they show in the scope block)
             if (cfg.scope_mode == 4 && radio_milkdrop_usable(cfg)) {
                 cfg.md_fx = video_fx_step(cfg.md_fx, key_translate(cfg, k) == 'h' ? -1 : 1);

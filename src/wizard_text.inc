@@ -2918,6 +2918,7 @@ radio_config.txt   settings, colors, equalizer, oscilloscope (keys as HKey<Actio
                    ColorFrequency*, ColorVolume*, ColorPreset* (cells of the COLORS tab), OsciSphere,
                    MultiViz, MultiVizMain, MultiViz2, MultiViz3 (Multi-Viz: the scope block in panes),
                    GradientWaveSpeed, PulseWaveSpeed, SignBorder, SignVividness, BarsVividness,
+                   ScopeVividness, SpectrogramVividness, SpectroHistory,
                    TimeshiftMinutes, StationListsPath, PresetsPath, HistoryPath, DownloadPath,
                    DownloadSameAsMusicPlayer, ListSeparator, the frame characters (BoxUpperLeft,
                    BoxUpperRight, BoxLowerLeft, BoxLowerRight, BoxVertical, BoxHorizontal), the
@@ -3023,9 +3024,9 @@ File name, Book title, Author, Narrator, Chapter, Publisher, Year and Genre.
 [<-]/[->]     go to the other chapters (unsaved changes have to be saved with [s] or dropped 
               with [d] first). A changed row is drawn in the header colour) 
 [s]           writes this chapter's changes. The audio is copied bit for bit (ffmpeg -c copy). 
-              The File name row edits the name only; the ending (.mp3 ...) stays.
 )WIZ",
-R"WIZ([a]           writes the changed book rows (book title, author, narrator, publisher + year, genre) 
+R"WIZ(              The File name row edits the name only; the ending (.mp3 ...) stays.
+[a]           writes the changed book rows (book title, author, narrator, publisher + year, genre) 
               to every chapter of the book; the chapter title stays each chapter's own. The chapter 
               number always goes in FRONT of the name (01 Dune, 02 Dune ...): the folder is sorted 
               by name, so the number keeps the track order whatever the titles are.
@@ -3148,11 +3149,11 @@ number, time, title, length. You set them while listening:
 [<-]/[->]  seek: 5 seconds, faster and faster the longer the key is held, up to minutes. [p] pauses.
 
 The marks are saved in the book's .cue after every change (REM CHAPTER lines).
-
+)WIZ",
+R"WIZ(
 [c] CUTS THE FILE: [[Header]] 
 after one question ffmpeg copies the parts without re-encoding (-c copy) into the book folder 
-)WIZ",
-R"WIZ(as "01 Chapter 1.wav", "02 The Storm.wav" ... with the chapter title as title tag. If anything 
+as "01 Chapter 1.wav", "02 The Storm.wav" ... with the chapter title as title tag. If anything 
 fails, the new files are removed and the original is untouched. Answer the question with [t] 
 instead of [y] to also trim blank audio at the edges of the parts to 2 seconds (bookmarks, 
 auto-mark and notes are moved accordingly).
@@ -3279,11 +3280,11 @@ WHAT THE REPLIES LOOK LIKE: [[Header]]
 Examples use the library of a music lover: the playlist Meow-Music with Kaneko Ayano (Sayōnara anata,
 さよーならあなた; Romance sengen) and The Smashing Pumpkins (Tonight, Tonight; Cupid de Locke).
 play sayonara finds Sayōnara anata (accents do not matter). The name before the dash in the answers is
-the folder of the title (the artist folder).
+)WIZ",
+R"WIZ(the folder of the title (the artist folder).
 
  Command                 What it does                          Answer, for example
-)WIZ",
-R"WIZ( ----------------------  ------------------------------------  ----------------------------------
+ ----------------------  ------------------------------------  ----------------------------------
  play                    resume a paused title                 resumed: Romance sengen ... 00:41/..
  play <words>            play the first local title that has   playing Romance sengen - Kaneko Ayano
                          all the words (any case)              (+1 more matches)
@@ -3401,10 +3402,10 @@ hooks.cli (edit hooks) runs commands when something happens, one line each:
  * set changes flags and numbers only (never paths, keys, the PIN).
  * Typed at the keyboard, quit / clear-queue / queue clear ask: type  yes  within 20 seconds.
  * force <command> runs such a command without asking. In scripts, timers, hooks and from outside it
-   is needed, because nobody is there to confirm:  force queue clear
- * From the network (5.1.9) there is no quit, force, yes, set, alias, unalias, edit, open,
 )WIZ",
-R"WIZ(   clear-queue, queue clear, rescan, wizard, switch-mode, update. Scripts started from the network run with
+R"WIZ(   is needed, because nobody is there to confirm:  force queue clear
+ * From the network (5.1.9) there is no quit, force, yes, set, alias, unalias, edit, open,
+   clear-queue, queue clear, rescan, wizard, switch-mode, update. Scripts started from the network run with
    the same limits.
  * A script that calls itself ends after 1000 lines; at most 50 timers wait; a timer is at most 24 h.
  * Errors of scripts, timers and hooks go to the console log (CLI error: ...) with the line.
@@ -3551,12 +3552,12 @@ TopPaneStyle                       0
 LatinLetters                       false
 LyricsNameVariants                 true
 LyricsBetterSource                 true
-LatinMacrons                       false
+)WIZ",
+R"WIZ(LatinMacrons                       false
 LatinWo                            false
 LatinNameLookup                    false
 LatinHanziDefault                  leave
-)WIZ",
-R"WIZ(AlbumCover                         false
+AlbumCover                         false
 CoverMode                          disk
 CoverContrast                      0
 CoverBrightness                    50
@@ -3752,12 +3753,12 @@ BlackBackground                    true
 RemoteApp                          false
 RemoteAppPort                      4747
 RemoteAppPin                       (empty)
-ShareProfiles                      false
+)WIZ",
+R"WIZ(ShareProfiles                      false
 SpectroHistory                     true
 BookmarkAsk                        true
 BookCoverWave                      true
-)WIZ",
-R"WIZ(TerminalDefaultFont                false
+TerminalDefaultFont                false
 TerminalFont                       Cascadia Mono
 AudioDevice                        (empty)
 BookSpeed                          1.00

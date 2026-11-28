@@ -2893,6 +2893,7 @@ radio_config.txt   settings, colors, equalizer, oscilloscope (keys as HKey<Actio
                    ColorFrequency*, ColorVolume*, ColorPreset* (cells of the COLORS tab), OsciSphere,
                    MultiViz, MultiVizMain, MultiViz2, MultiViz3 (Multi-Viz: the scope block in panes),
                    GradientWaveSpeed, PulseWaveSpeed, SignBorder, SignVividness, BarsVividness,
+                   ScopeVividness, SpectrogramVividness, SpectroHistory,
                    TimeshiftMinutes, StationListsPath, PresetsPath, HistoryPath, DownloadPath,
                    DownloadSameAsMusicPlayer, ListSeparator, the frame characters (BoxUpperLeft,
                    BoxUpperRight, BoxLowerLeft, BoxLowerRight, BoxVertical, BoxHorizontal), the
