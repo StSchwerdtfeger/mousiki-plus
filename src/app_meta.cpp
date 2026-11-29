@@ -168,7 +168,7 @@ void App::handle_meta_key(int key) {
         // rather than leaving the editor outright. A second ESC from there
         // (below, since the box isn't engaged any more) is what actually
         // exits now.
-        // With a missing-tag filter (x / T / A / L / Y) on, the first ESC only takes the filter off ...
+        // With a missing-tag filter (x / T / A / L / Y / G) on, the first ESC only takes the filter off ...
         if (meta_->tab == 0 && meta_->focus == 1 && meta_->filter != 0) { meta_toggle_filter(meta_->filter); return; }
         // ... the next ESC takes the sorts off ('r' edited first, 'n' added first), one step per ESC like the filter.
         if (meta_->tab == 0 && meta_->focus == 1 && (meta_->resort_edited || meta_->sort_added)) {
@@ -269,10 +269,10 @@ void App::handle_meta_key(int key) {
     if (meta_->tab == 1) { // --- fetch list ---
         int total = static_cast<int>(meta_->fetch_list.size());
         if (arrow && (key == 'A' || key == 'B')) { meta_->fetch_selected = meta_nav(meta_->fetch_selected, total, key == 'A'); return; }
-        if (meta_->fetch_focus == 1) {   // the option line: left / right move the cursor, SPACE ticks the box under it
+        if (meta_->fetch_focus == 1) {   // the option line: left / right move the cursor, SPACE or ENTER ticks the box under it
             if (arrow && key == 'C') { meta_->opt_cursor = (meta_->opt_cursor + 1) % kMetaFetchOptCount; return; }
             if (arrow && key == 'D') { meta_->opt_cursor = (meta_->opt_cursor + kMetaFetchOptCount - 1) % kMetaFetchOptCount; return; }
-            if (key == ' ') { meta_toggle_fetch_opt(meta_->opt_cursor); return; }
+            if (key == ' ' || key == '\r' || key == '\n') { meta_toggle_fetch_opt(meta_->opt_cursor); return; }   // (ENTER ticks too; the whole-list fetch is ENTER on the list)
         }
         if (key == '\r' || key == '\n') { meta_prompt_list_fetch(); return; } // "fetch metadata" over the whole list
         if (key == 'P' && !arrow) { meta_play_hovering(); return; } // SHIFT+p: start the hovered track
@@ -355,6 +355,7 @@ void App::handle_meta_key(int key) {
         if (key == 'T') { meta_toggle_filter(2); return; } // SHIFT+t: missing title
         if (key == 'A') { meta_toggle_filter(3); return; } // SHIFT+a: missing artist
         if (key == 'Y') { meta_toggle_filter(4); return; } // SHIFT+y: missing year
+        if (key == 'G') { meta_toggle_filter(6); return; } // SHIFT+g: missing genre
         if (key == 'L') { meta_toggle_filter(5); return; } // SHIFT+l: missing album
         if (key == 'P') { meta_play_hovering(); return; } // SHIFT+p: start the hovered track
         if (key == 't') { meta_toggle_cover_res(); return; } // the cover picture: ASCII / full resolution
@@ -950,7 +951,7 @@ void App::build_meta_screen(std::ostringstream& frame, int W, int target_height)
         groups.push_back({"Move", {lr, "[TAB] Focus", "[\u2191\u2193] Navi.", "[SHIFT+\u2191\u2193] Page\001Page", "[CTRL+\u2191\u2193] Top/bottom\001Top/bot.", enter_hint, "[SHIFT+p] Play", "[SHIFT+c] Current song\001Current"}});
         groups.back().max_lines = 2;   // Move: a second row when SHIFT+c and the others do not fit one (120 columns)
         groups.push_back({"Fetch", {"[a] To list", "[SHIFT+f] All searched to fetch list\001Searched to list", "\002Single track\003", fetch_missing, "[SHIFT+n] (Re-)fetch all\001(Re-)fetch all"}});
-        groups.push_back({"Filter", {"[SHIFT+v] Video only\001Video", "[f] Folder view\001Folders", "[r] Recently edited first\001Edited", "[n] Recently added first\001Added", "[x/T/A/L/Y] Specific missing tags\001Missing", rescan, "[t] ASCII / Full Resolution\001ASCII/Full"}});
+        groups.push_back({"Filter", {"[SHIFT+v] Video only\001Video", "[f] Folder view\001Folders", "[r] Recently edited first\001Edited", "[n] Recently added first\001Added", "[x/T/A/L/Y/G] Specific missing tags\001Missing", rescan, "[t] ASCII / Full Resolution\001ASCII/Full"}});
         groups.back().max_lines = 2;   // Filter: two rows too, broken between two commands
     } else {
         LegendGroup mv{"Move", {meta_->fetch_focus == 1 ? std::string("[\u2190\u2192] Option") : lr, "[TAB] Focus"}};

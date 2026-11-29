@@ -47,6 +47,17 @@ BOX_LEFT = "│╭╰├"
 BOX_RIGHT = "│╮╯┤"
 
 
+def make_tagged_mp3(path, genre, seconds=8):
+    """A small MP3 made by hand (ID3v2.3 tag with a TCON genre, then silent MPEG-1 layer 3 frames), so a test needs no ffmpeg."""
+    import struct
+    body = b"TCON" + struct.pack(">I", len(genre) + 1) + b"\x00\x00" + b"\x00" + genre.encode("latin-1")
+    size = len(body)
+    syn = bytes([(size >> 21) & 0x7F, (size >> 14) & 0x7F, (size >> 7) & 0x7F, size & 0x7F])
+    frame = b"\xff\xfb\x90\x64" + b"\x00" * 413   # 128 kbit/s, 44.1 kHz: 417 bytes, 26.1 ms
+    with open(path, "wb") as f:
+        f.write(b"ID3\x03\x00\x00" + syn + body + frame * int(seconds * 38.28))
+
+
 def make_wav(path, seconds=2):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with wave.open(path, "wb") as w:
@@ -4157,6 +4168,8 @@ def cli_commands(binary, root, scripts):
         sess.send("c:", 0.6)
         check("COMMAND LINE" in sess.text(), "cli: /c: turns the search bar into COMMAND LINE")
         check("COMMAND HISTORY / OUTPUT" in sess.text() and "type a command" in sess.text(), "cli: /c: shows the command history pane in place of the library list (a hint while it is empty)")
+        sess.send("help\r", 0.8)
+        check("short forms" in sess.text() and "see the log" not in sess.text(), "cli: help lists the commands in the output pane, not only in the log")
         sess.send("play beta\r", 1.5)
         check("playing Beta Tune" in sess.text(), "cli: play <words> starts the first match and the reply sits in the search bar")
         check("> play beta" in sess.text() and "  playing Beta Tune" in sess.text().replace("playing Beta Tune", "  playing Beta Tune"), "cli: the typed line and its reply are listed in the library pane")
@@ -6183,9 +6196,8 @@ def library_filters(binary, root, scripts):
     lib = os.path.join(root, "lf_music")
     os.makedirs(os.path.join(lib, "Jazz"), exist_ok=True)
     os.makedirs(os.path.join(lib, "Rock"), exist_ok=True)
-    import subprocess as _sp
     for rel, genre in (("Jazz/Coltrane Blue Train.mp3", "Hard Bop; Jazz"), ("Jazz/Coltrane Naima.mp3", "Jazz; Blues"), ("Rock/Zeppelin Kashmir.mp3", "Heavy Metal")):
-        _sp.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=8", "-metadata", "genre=" + genre, os.path.join(lib, rel)], check=True)
+        make_tagged_mp3(os.path.join(lib, rel), genre)   # (no ffmpeg needed: an ID3v2.3 tag with a genre in front of silent MPEG frames)
     home = os.path.join(root, "lf_home")
     cfgdir = os.path.join(home, ".config", "mousiki")
     os.makedirs(cfgdir)
@@ -6302,6 +6314,9 @@ def meta_genre_row(binary, root, scripts):
         check(any("[FETCH LIST]" in l for l in sess.screen.display[:3]), "meta genre: the tab names are still visible next to the boxes")
         sess.send(b"\x1b[D", 0.8)
         sess.send(b"\t", 0.6)
+        sess.send("G", 1.0)             # SHIFT+g in the library pane: only files with no genre
+        check("MISSING GENRE" in sess.text(), "meta genre: SHIFT+g filters the library pane to a missing genre (%r)" % [l.strip()[:80] for l in sess.screen.display[:6]])
+        sess.send("G", 0.8)
         sess.send(b"\t", 0.6)
         t = sess.text()
         check("GENRE" in t and "YEAR" in t, "meta genre: the field panel has a GENRE row under YEAR")

@@ -2078,9 +2078,9 @@ In a text box you typed into, the first `ESC` only leaves the box (the text stay
 | `SHIFT+←` / `SHIFT+→` | Mark text in the search field and the field editor |
 | `CTRL+C` / `CTRL+X` / `CTRL+V` | Copy, cut, paste in the search field and the field editor |
 | `a` | Add the highlighted file to the **fetch list** (library focused). Add a single title and tick the boxes on the Fetch List tab to fetch just some tags of it |
-| `SHIFT+f` | **Add full (searched/filtered) list**: adds every title the library pane shows right now to the fetch list (library focused). The search and the missing-tag filter (`x`, `SHIFT+t/a/l/y`) are applied, titles already on the list are skipped, the status line says how many were added. Typical use: filter for `SHIFT+l` (missing album), press `SHIFT+f`, switch to the Fetch List tab and press `ENTER` |
+| `SHIFT+f` | **Add full (searched/filtered) list**: adds every title the library pane shows right now to the fetch list (library focused). The search and the missing-tag filter (`x`, `SHIFT+t/a/l/y/g`) are applied, titles already on the list are skipped, the status line says how many were added. Typical use: filter for `SHIFT+l` (missing album), press `SHIFT+f`, switch to the Fetch List tab and press `ENTER` |
 | `f` | **Folder view** (library focused) | Groups the FILE LIBRARY by folder (the title shows `[FOLDERS]`): every folder is a header row (`▾ Album folder  (5)`) and its files are listed under it, numbered from 1 again in each folder (1-5 in the first folder, 1-7 in the second ...). `↑`/`↓` move over the headers too. On a **folder header**, `a` adds all titles of that folder (as far as the search and the filters show them) to the fetch list, and `ENTER` closes / opens the folder (`▸` / `▾`). `f` again returns to the plain list. |
-| `r` | Toggle **edited files on top** of the library pane. If **no titles appear** (or fewer than you expect), a missing-tag filter (`x`, `SHIFT+t/a/l/y`) may still be active: it hides every file that is not missing that tag. The status line then ends with `NOTE: [MISSING TITLE] filter active, hit [ESC] to clear filter` (the name of the active filter); `ESC` in the library pane clears the filter (a second `ESC` then switches the `r` / `n` order off). The same note appears after `n`. |
+| `r` | Toggle **edited files on top** of the library pane. If **no titles appear** (or fewer than you expect), a missing-tag filter (`x`, `SHIFT+t/a/l/y/g`) may still be active: it hides every file that is not missing that tag. The status line then ends with `NOTE: [MISSING TITLE] filter active, hit [ESC] to clear filter` (the name of the active filter); `ESC` in the library pane clears the filter (a second `ESC` then switches the `r` / `n` order off). The same note appears after `n`. |
 | `n` | Toggle **recently added first** in the library pane (newest arrived files on top; with `r` on, the edited files stay above them). What is active is shown in the pane title, joined with a plus: `FILE LIBRARY [EDITED FIRST + ADDED FIRST + MISSING TITLE]`. `ESC` in the library pane takes things off step by step: the first `ESC` clears the missing-tag filter, the next one switches `r` and `n` off, the one after that moves up to the search bar (`r` and `n` can also be switched off by pressing them again). |
 | `x` | Filter the library to files missing **any** metadata (library pane focused; press again to clear) |
 | `SHIFT+t` | Filter the library to files missing a **title** (press again to clear) |
@@ -2167,7 +2167,7 @@ The header of the **Fetch List** tab has an option line with one checkbox per op
 |---|---|
 | `TAB` | move the focus between the list and the option line (`◀` marks the focus) |
 | `←` / `→` | move the cursor over the boxes (on the option line) |
-| `SPACE` | tick or untick the box under the cursor |
+| `SPACE` or `ENTER` | tick or untick the box under the cursor |
 | `ENTER` | fetch **every track in the list**, only the ticked tags |
 
 | Option | Fetches |
@@ -3591,7 +3591,7 @@ Keys in both: `↑` / `↓` recall earlier lines (the last 100), **`CTRL+RIGHT` 
 | `alias <name> = <commands>`, `alias`, `unalias <name>` | a short name for a chain (`alias night = volume 25; in 45m pause`), kept in `aliases.cli`; text after the alias name is added to its last command |
 | `hooks` | list the event hooks of `hooks.cli` (below) |
 | `clear-queue`, `quit`, `force <command>`, `yes` | see *Safety* |
-| `clear`, `help [command]` | clear the reply rows; list the commands (typed: into the log; from outside, `mousiki --query help`: as the answer) or explain one |
+| `clear`, `help [command]` | clear the reply rows; list the commands (in the output pane; from outside, `mousiki --query help`: as the answer) or explain one |
 
 **A command that starts a title waits for it.** A title loads in the background (a moment for a file, longer for a video or an online title). `next`, `prev`, `shuffle`, `track <n>` and `play <words>` therefore wait while another title is still loading (up to 4 seconds), and they answer when the new title is playing -- with the title that really plays and, for `next` / `prev`, `(was: ...)` for the one before. The commands after them in the chain or script wait as well, so `next; next; get title` skips two titles and `play beta; seek 30` seeks in *beta* (before this was done, a command that came while a title loaded was dropped, and the answer named the old title). `mousiki --query next` answers when the title is there (after 4 s with `the title is still loading`).
 

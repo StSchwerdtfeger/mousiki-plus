@@ -1767,7 +1767,7 @@ std::vector<std::string> App::build_cli_list_panel(int total_width, int height) 
             lines.push_back({"type a command: help | status | play <words> | queue <words> | volume 40 | in 45m pause", 3});
             lines.push_back({"[ENTER] runs it, [UP]/[DOWN] earlier lines, [CTRL+RIGHT] completes, [ESC] leaves", 3});
         }
-        footer = "[t] console: the whole history | SHIFT+UP/DOWN scroll";
+        footer = "SHIFT+UP/DOWN scroll";
     }
     std::vector<std::string> out;
     out.push_back(box_top(scripts ? "SCRIPTS" : "COMMAND HISTORY / OUTPUT", total_width, border_ansi));
@@ -1775,7 +1775,7 @@ std::vector<std::string> App::build_cli_list_panel(int total_width, int height) 
     const int n = static_cast<int>(lines.size());
     if (!scripts) cli_up_ = std::clamp(cli_up_, 0, std::max(0, n - height));   // (SHIFT+UP / DOWN: scrolled back from the newest line)
     const int first = scripts ? 0 : std::max(0, n - height - cli_up_);
-    if (!scripts && cli_up_ > 0) footer = "scrolled up " + std::to_string(cli_up_) + " | SHIFT+DOWN newer | [t] console";
+    if (!scripts && cli_up_ > 0) footer = "scrolled up " + std::to_string(cli_up_) + " | SHIFT+DOWN newer";
     for (int row = 0; row < height; ++row) {
         const int idx = first + row - (scripts || n >= height ? 0 : height - n);
         std::string content;

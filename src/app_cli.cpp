@@ -95,7 +95,7 @@ const Cmd kCmds[] = {
     {"yes",           "",                            "confirm what was asked",                                  0, false, false},
     {"clear",         "",                            "clear the reply rows",                                    0, false, false},
     {"quit",          "",                            "quit Mousiki",                                            0, true,  true},
-    {"help",          "[command]",                   "this list (typed: into the log); help <command> for one", 3, false, false},
+    {"help",          "[command]",                   "this list; help <command> for one", 3, false, false},
 };
 const Cmd* find_cmd(const std::string& n) {
     for (const Cmd& c : kCmds) if (n == c.name) return &c;
@@ -427,15 +427,10 @@ std::string App::cli_exec(const std::string& line_in, cli::Job& job, bool& ok, b
             if (!c) return fail("no command \"" + arg + "\"");
             return std::string(c->name) + (c->usage[0] ? " " : "") + c->usage + "  --  " + c->help + (c->caution ? "  (asks for yes; force in scripts)" : "");
         }
-        if (job.origin != Origin::Typed) {   // from outside (`mousiki --query help`, a script) there is nobody to look into the log: the list is the answer
-            std::string r = "commands (a line may hold several, separated by ;  help <command> for one):";
-            for (const Cmd& c : kCmds) r += std::string("\n  ") + c.name + (c.usage[0] ? " " : "") + c.usage + "  --  " + c.help + (c.caution ? "  [needs force]" : "");
-            return r;
-        }
-        log_event("CLI help: commands (a line may hold several, separated by ;  ESC leaves  UP/DOWN history  CTRL+RIGHT completes):");
-        for (const Cmd& c : kCmds) log_event(std::string("CLI help:   ") + c.name + (c.usage[0] ? " " : "") + c.usage + "  --  " + c.help + (c.caution ? "  [asks for yes]" : ""));
-        log_event("CLI help: short forms: vol m toggle q s now skip; scripts: <config>/cli/*.cli, startup.cli runs at the start; there is no command that deletes anything");
-        return "see the log (t) for the " + std::to_string(sizeof(kCmds) / sizeof(kCmds[0])) + " commands; help <command> for one";
+        std::string r = "commands (a line may hold several, separated by ;  ESC leaves  UP/DOWN history  CTRL+RIGHT completes):";
+        for (const Cmd& c : kCmds) r += std::string("\n  ") + c.name + (c.usage[0] ? " " : "") + c.usage + "  --  " + c.help + (c.caution ? (job.origin == Origin::Typed ? "  [asks for yes]" : "  [needs force]") : "");
+        r += "\nshort forms: vol m toggle q s now skip; scripts: <config>/cli/*.cli, startup.cli runs at the start; there is no command that deletes anything; help <command> for one";
+        return r;   // (the answer itself: the output pane shows the list, no need to look into the log)
     }
     if (name == "clear") { cli_out_.clear(); cli_reply_.clear(); return ""; }
     if (name == "yes") {

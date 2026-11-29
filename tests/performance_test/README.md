@@ -53,7 +53,7 @@ The raw reports are in [`results/windows/`](results/windows) and [`results/linux
 
 | | Windows | Linux |
 |---|---|---|
-| Machine | Windows 11 Home, AMD Ryzen 9 7940HS (8 cores / 16 threads), 31 GB, RTX 4090 Laptop GPU | Ubuntu 24.04 in a virtual machine, Intel Xeon @ 2.1 GHz, **2 logical cores**, 7.8 GB |
+| Machine | Windows 11 Home, AMD Ryzen 9 7940HS (8 cores / 16 threads), 31 GB,  AMD Radeon 780M Graphics | Ubuntu 24.04 in a virtual machine, Intel Xeon @ 2.1 GHz, **2 logical cores**, 7.8 GB |
 | Terminal | Windows Terminal 1.25 (Sixel pictures) | pseudo terminal of the script (Kitty graphics on) |
 | Script | v1.1 (no buffer / history / idle scenarios) | v1.2, one run |
 | Defender | real-time protection on | - |

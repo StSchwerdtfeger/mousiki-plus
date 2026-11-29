@@ -209,6 +209,7 @@ void App::meta_refresh_lib_view() {
                 case 2: return rm.title;
                 case 3: return rm.album;
                 case 4: return rm.year;
+                case 5: return rm.genre;
                 default: return t.title;
             }
         };
@@ -221,6 +222,7 @@ void App::meta_refresh_lib_view() {
             const int field = (meta_->filter == 3) ? 1   // ARTIST
                             : (meta_->filter == 2) ? 2   // TITLE
                             : (meta_->filter == 5) ? 3   // ALBUM
+                            : (meta_->filter == 6) ? 5   // GENRE
                             : 4;                        // YEAR
             return value_of(t, field).empty();
         };
@@ -289,7 +291,7 @@ void App::meta_toggle_resort() {
     }
 }
 
-// The reminder added to the status line of 'r' / 'n': a missing-tag filter (x / T / A / L / Y) that is still on hides every file
+// The reminder added to the status line of 'r' / 'n': a missing-tag filter (x / T / A / L / Y / G) that is still on hides every file
 // that is not missing that tag, which looks like "the resort found nothing".
 std::string App::meta_filter_note() const {
     if (meta_->filter == 0) return "";
@@ -311,6 +313,7 @@ const char* App::meta_filter_label() const {
         case 3: return "MISSING ARTIST";
         case 4: return "MISSING YEAR";
         case 5: return "MISSING ALBUM";
+        case 6: return "MISSING GENRE";
         default: return "";
     }
 }
