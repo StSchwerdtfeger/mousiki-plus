@@ -159,7 +159,7 @@ TEST(m3u_and_pls_accept_non_utf8_encodings) {
         std::vector<fs::path> t; std::vector<muisc::ExtInf> x;
         CHECK(muisc::import_parse_m3u(f, nullptr, &t, nullptr, &x));
         CHECK_EQ(t.size(), static_cast<size_t>(1));
-        if (t.size() == 1) CHECK_EQ(t[0].filename().generic_string(), std::string("Caf\xC3\xA9 \xE2\x82\xAC.mp3"));
+        if (t.size() == 1) CHECK_EQ(t[0].filename().u8string(), std::string("Caf\xC3\xA9 \xE2\x82\xAC.mp3"));
         if (x.size() == 1) CHECK_EQ(x[0].artist, std::string("Bj\xC3\xB6rk"));
     }
     // UTF-16 LE with BOM
@@ -180,8 +180,8 @@ TEST(m3u_and_pls_accept_non_utf8_encodings) {
         CHECK_EQ(t.size(), static_cast<size_t>(2));
         CHECK_EQ(skipped, 1);
         if (t.size() == 2) {
-            CHECK_EQ(t[0].filename().generic_string(), std::string("Z\xC3\xBC" "rich.mp3"));
-            CHECK_EQ(t[1].filename().generic_string(), std::string("two.mp3"));
+            CHECK_EQ(t[0].filename().u8string(), std::string("Z\xC3\xBC" "rich.mp3"));
+            CHECK_EQ(t[1].filename().u8string(), std::string("two.mp3"));
             CHECK_EQ(x[0].artist, std::string("A"));
         }
     }
