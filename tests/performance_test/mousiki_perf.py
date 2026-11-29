@@ -263,7 +263,7 @@ class Runner:
                 if time.time() - w0 > 900: note = "check not done after 900 s"; break
                 lc = self.status(env, "library_check")
                 if lc == "done": check_sec = time.time() - w0; break
-                if lc is None and time.time() - w0 > 20: note = "this Mousiki has no library check (needs 5.2.0 or newer)"; break
+                if lc is None and time.time() - w0 > 20: note = "this Mousiki has no library check (needs 5.3.0 or newer)"; break
             elif time.time() - w0 >= a.seconds: break
             time.sleep(1.0)
             for k in children(pid): kids.add(k)

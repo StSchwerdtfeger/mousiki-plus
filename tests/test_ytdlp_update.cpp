@@ -15,7 +15,7 @@ TEST(ytdlp_version_parse_and_compare) {
     CHECK(yu::parse_version("2026.10.26") == (std::vector<int>{2026, 10, 26}));
     CHECK(yu::parse_version("2026.10.26.232815") == (std::vector<int>{2026, 10, 26, 232815}));   // a nightly build
     CHECK(yu::parse_version("v2026.01.03").size() == 3);
-    CHECK(yu::parse_version("5.2.0").empty());           // Mousiki's own kind of number is no yt-dlp version
+    CHECK(yu::parse_version("5.3.0").empty());           // Mousiki's own kind of number is no yt-dlp version
     CHECK(yu::parse_version("2026.13.01").empty());      // not a date
     CHECK(yu::parse_version("").empty());
     CHECK(yu::parse_version("latest").empty());

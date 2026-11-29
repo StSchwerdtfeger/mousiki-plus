@@ -26,7 +26,7 @@
 
     New in 1.1: library-check (the "Messy Library?" duplicate check over the whole library, started with
     `mousiki --cmd library-check` and timed until `mousiki --status library_check` says done; needs Mousiki
-    5.2.0 or newer, else the run reports it) and milkdrop-40-presets (the same run with 40 presets only).
+    5.3.0 or newer, else the run reports it) and milkdrop-40-presets (the same run with 40 presets only).
     The library runs also report how many tracks Mousiki found (`--status library_tracks`).
 
     Do not use the machine while it runs (each run opens a console window; typing into it changes the run).
@@ -526,7 +526,7 @@ function Invoke-Scenario($s, [int]$run, [string]$homeDir, [bool]$freshHome) {
             if ((Get-Date) -gt $checkDeadline) { $checkNote = "check not done after 900 s"; break }
             $lc = Get-StatusValue "library_check"
             if ($lc -eq "done") { $checkSec = ((Get-Date) - $w0).TotalSeconds; break }
-            if ($null -eq $lc -and ((Get-Date) - $w0).TotalSeconds -gt 20) { $checkNote = "this Mousiki has no library check (needs 5.2.0 or newer)"; break }
+            if ($null -eq $lc -and ((Get-Date) - $w0).TotalSeconds -gt 20) { $checkNote = "this Mousiki has no library check (needs 5.3.0 or newer)"; break }
         } elseif (((Get-Date) - $w0).TotalSeconds -ge $Seconds) { break }
         Start-Sleep -Milliseconds 1000
         $table = Get-ProcessTable

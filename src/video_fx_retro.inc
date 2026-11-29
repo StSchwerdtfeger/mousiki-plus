@@ -422,14 +422,15 @@ void fx_film(const FxCtx& c, bool silent) {
 
 // ------------------------------------------------------------------ Interlace
 // Video of 50 fields: this frame brings one field (every second line), the other lines are still those of the frame before -- where something moved
-// the lines comb. The field that is new changes with every frame. Without a frame before (a still picture, the first frame) the old lines are
+// the lines comb. The field that is new is always the same one (a field that changed with every frame or redraw flickered, most of all under a
+// dither: a small change flips the pixel). Without a frame before (a still picture, the first frame) the old lines are
 // made from their neighbours (and then the same field every time: a still picture stays still). The beam leaves its gaps and every second line is a
 // little dimmer -- the SAME lines in every frame: a brightness that changed with each frame (or random twitter) flickered, most of all under the
 // dither of the picture (a few levels, a fixed threshold: a small change flips the pixel).
 void fx_interlace(const FxCtx& c) {
     const int w = c.w, h = c.h;
     const bool pv = c.prev && c.prev->w == w && c.prev->h == h && c.prev->rgb.size() >= c.stride * static_cast<size_t>(h);
-    const int field = pv ? static_cast<int>(c.tick & 1U) : 0;
+    const int field = 0;   // the same field in every frame AND every redraw: the picture is made from this frame and the one before it only, so drawing the same frame again (the screen is redrawn more often than the video has frames) gives the same picture
     par_rows(h, [&](int y0, int y1) {
         for (int y = y0; y < y1; ++y) {
             const bool old = (y & 1) != field;

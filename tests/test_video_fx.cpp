@@ -32,6 +32,29 @@ TEST(video_interlace_look_does_not_flicker_on_a_still_picture) {
     }
 }
 
+TEST(video_interlace_look_draws_the_same_frame_the_same_way_every_time) {
+    // a moving scene: the screen is redrawn more often than the video has frames, so one frame (with the one before it) is drawn several times
+    const int W = 160, H = 90;
+    VideoFrame prev, cur;
+    prev.w = cur.w = W; prev.h = cur.h = H;
+    prev.rgb.assign(static_cast<size_t>(W) * H * 3, 0);
+    cur.rgb.assign(static_cast<size_t>(W) * H * 3, 0);
+    for (int y = 0; y < H; ++y)
+        for (int x = 0; x < W; ++x) {
+            const bool inp = x >= 40 && x < 70, inc = x >= 48 && x < 78;   // a bar that moved by 8 pixels
+            for (int k = 0; k < 3; ++k) { prev.rgb[(static_cast<size_t>(y) * W + x) * 3 + k] = inp ? 230 : 20; cur.rgb[(static_cast<size_t>(y) * W + x) * 3 + k] = inc ? 230 : 20; }
+        }
+    for (int braille = 0; braille < 2; ++braille) {
+        VideoFrame a = cur, b = cur, c = cur;
+        VideoPlayer::apply_fx(a, 17, 4.00, braille != 0, nullptr, &prev);
+        VideoPlayer::apply_fx(b, 17, 4.02, braille != 0, nullptr, &prev);   // the next redraw of the same frame
+        VideoPlayer::apply_fx(c, 17, 4.04, braille != 0, nullptr, &prev);
+        CHECK(a.rgb == b.rgb);
+        CHECK(b.rgb == c.rgb);
+        CHECK(a.rgb != cur.rgb);   // (and it does comb: this is not a plain copy)
+    }
+}
+
 TEST(video_looks_give_the_same_picture_with_one_or_four_threads) {
     const int W = 301, H = 171;
     VideoFrame f;
@@ -591,9 +614,8 @@ TEST(video_print_and_display_looks_have_their_signature) {
         CHECK(f.rgb[(static_cast<size_t>(10) * W + 5) * 3] > 200);
         CHECK(f.rgb[(static_cast<size_t>(11) * W + 5) * 3] < 30);
         VideoFrame g = flat(255, 255, 255);
-        VideoPlayer::apply_fx(g, 17, 0.04, false, nullptr, &prev);  // (the next frame: the other field is new)
-        CHECK(g.rgb[(static_cast<size_t>(10) * W + 5) * 3] < 30);
-        CHECK(g.rgb[(static_cast<size_t>(11) * W + 5) * 3] > 200);
+        VideoPlayer::apply_fx(g, 17, 0.04, false, nullptr, &prev);  // (a later redraw: the same field is new, so the same picture -- no flicker)
+        CHECK(g.rgb == f.rgb);
     }
     {   // VHS: the colour is smeared sideways much more than the brightness -- a one pixel wide red line turns into a wider, paler one
         VideoFrame f = flat(60, 60, 60);

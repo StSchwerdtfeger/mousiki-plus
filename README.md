@@ -1,6 +1,6 @@
 <div align="center">
     
-# 📻 Mousiki Plus v5.2.0 - Music (-Video), Radio and Audio Book Player 🎵 
+# 📻 Mousiki Plus v5.3.0 - Music (-Video), Radio and Audio Book Player 🎵 
 (Windows · Linux · macOS)  
 
 <p align="center">
@@ -284,7 +284,7 @@ The help wizard and the cheat sheet both have a search function, so you don't ha
 - [Overview](#overview)
 - [Getting started](#getting-started)
 - [About this fork of Mousiki v1.0.0](#about-this-fork-of-mousiki-v100)
-- [Current Status of the Port and Modification (v5.2.0)](#current-status-of-the-port-and-modification-v520)
+- [Current Status of the Port and Modification (v5.3.0)](#current-status-of-the-port-and-modification-v530)
 - [Performance](#performance)
 - [Features at a glance](#features-at-a-glance)
   - [Music player](#music-player)
@@ -311,7 +311,7 @@ The help wizard and the cheat sheet both have a search function, so you don't ha
 - [Images](#images)
 
 
-## Current Status of the Port and Modification (v5.2.0)
+## Current Status of the Port and Modification (v5.3.0)
 
 For now the Mousiki port and feature expansion works well and also includes everything I at least wanted and made sense to me for a music player, so there might be no further major releases that add new major features. The project will be continiously maintained though and a lot of automatic workflows have been implemented to track changes in dependencies and more, so bug fixes, polishing, more testing on Linux and macOS and the performance work will continue (feel free to start discussions or report issues!!). Since v2.5.0 my version of Mousiki also builds on macOS/Linux again (`setup.sh`). Linux was tested on WSL and now also in a virtual machine (VMware, Ubuntu 24.04) with **Kitty**, where it works well; macOS builds are less tested than the Windows and Linux one, so reports from users on those platforms would help finalize it more (confirmed to run on iTerm2).
 
@@ -348,7 +348,7 @@ The latest larger feature additions are the mentioned **[radio player mode](#rad
 
 ## Features at a glance
 
-Everything below is in the current version (v5.2.0) and works the same on Windows, Linux and macOS but was mainly tested on Windows, and on Linux in WSL and in a virtual machine (Ubuntu 24.04 with Kitty). The **[user manual](Mousiki_User_Manual/Mousiki_User_Guide.md)** describes every key and every setting; inside the app `?` opens the cheat sheet, `<` (German keyboard; `SHIFT+,` on an English one) a list of all menus and overlays to choose from, and `SHIFT+w` the help wizard. All pictures of this README are in the folder **[readme_images/](readme_images/)**.
+Everything below is in the current version (v5.3.0) and works the same on Windows, Linux and macOS but was mainly tested on Windows, and on Linux in WSL and in a virtual machine (Ubuntu 24.04 with Kitty). The **[user manual](Mousiki_User_Manual/Mousiki_User_Guide.md)** describes every key and every setting; inside the app `?` opens the cheat sheet, `<` (German keyboard; `SHIFT+,` on an English one) a list of all menus and overlays to choose from, and `SHIFT+w` the help wizard. All pictures of this README are in the folder **[readme_images/](readme_images/)**.
 
 ### Music player
 
