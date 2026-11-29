@@ -503,6 +503,8 @@ int RadioApp::interactive() {
     next_frame = Clock::now();
     last_input = next_frame;
     reduce_motion = player_reduce_motion();   // ReduceMotionWhenPaused= in the player's config.txt, read once
+    low_resource = player_low_resource(); reduce_unfocused = player_reduce_unfocused(); reduce_delay = player_reduce_delay();   // (and the rest of the RESOURCES category)
+    if (low_resource) reduce_motion = true;
     t0 = Clock::now();
     last = t0;
     // First start of the radio after an install: greet with the help wizard,
@@ -647,7 +649,13 @@ int RadioApp::interactive() {
         int fps = std::clamp(cfg.osci().frame_rate, 30, 165);
         // Reduce Motion When Paused, as in the player: off air (nothing tuned / paused), no key for 3 s, the wizard closed: 10 frames a
         // second; when 20 of them in a row were the same, 4. A key ends the wait at once (and brings the full rate back).
-        const bool quiet = reduce_motion && off_air_now && !ui.model.wizard_open && Clock::now() - last_input > std::chrono::seconds(3);
+        // (Reduce Motion Delay instead of the 3 s; Reduce Motion When Unfocused: the window lost the focus: calm while a station plays too; Low Resource Mode: at most 15 a second)
+        const bool focused = terminal_has_focus();
+        if (focused && !term_focus_prev) last_input = Clock::now();
+        term_focus_prev = focused;
+        if (low_resource) fps = std::min(fps, 15);
+        const bool quiet = !ui.model.wizard_open && Clock::now() - last_input > std::chrono::seconds(reduce_delay) &&
+                           ((reduce_motion && off_air_now) || (reduce_unfocused && !focused));
         if (quiet) fps = std::min(fps, still_frames >= 20 ? 4 : 10);
         next_frame += std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(1.0 / fps));
         const auto after = Clock::now();

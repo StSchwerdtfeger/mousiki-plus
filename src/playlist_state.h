@@ -37,6 +37,7 @@ struct PlaylistState {
     std::string edit_lib_query;
     std::vector<LocalTrack> edit_lib_view;   // filter_and_rank_local(edit_lib_query)
     int edit_lib_selected = 0;
+    std::string edit_filter;   // the library filter shown while edit_sort == 6
     int edit_sort = 0;   // LIBRARY sort (Shift+T): 0 folder order, 1 file names, 2 titles, 3 artists, 4 albums A-Z, 5 recently added (newest first)
     int edit_track_selected = 0;
     bool edit_dirty = false;    // true once tab 0 has unsaved changes -- see ESC's confirm prompt below

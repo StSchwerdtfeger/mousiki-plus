@@ -87,6 +87,42 @@ std::string year_from_tag(std::string v) {
     return v;
 }
 
+// A genre tag as the editor shows it. ID3 often holds "(17)", "(17)Rock" or a bare "17" (the ID3v1 list); those become the name.
+std::string genre_from_tag(std::string v) {
+    static const char* const kId3v1[] = {
+        "Blues", "Classic Rock", "Country", "Dance", "Disco", "Funk", "Grunge", "Hip-Hop", "Jazz", "Metal", "New Age", "Oldies",
+        "Other", "Pop", "R&B", "Rap", "Reggae", "Rock", "Techno", "Industrial", "Alternative", "Ska", "Death Metal", "Pranks",
+        "Soundtrack", "Euro-Techno", "Ambient", "Trip-Hop", "Vocal", "Jazz+Funk", "Fusion", "Trance", "Classical", "Instrumental",
+        "Acid", "House", "Game", "Sound Clip", "Gospel", "Noise", "Alternative Rock", "Bass", "Soul", "Punk", "Space", "Meditative",
+        "Instrumental Pop", "Instrumental Rock", "Ethnic", "Gothic", "Darkwave", "Techno-Industrial", "Electronic", "Pop-Folk",
+        "Eurodance", "Dream", "Southern Rock", "Comedy", "Cult", "Gangsta", "Top 40", "Christian Rap", "Pop/Funk", "Jungle",
+        "Native American", "Cabaret", "New Wave", "Psychedelic", "Rave", "Showtunes", "Trailer", "Lo-Fi", "Tribal", "Acid Punk",
+        "Acid Jazz", "Polka", "Retro", "Musical", "Rock & Roll", "Hard Rock"};
+    size_t start = v.find_first_not_of(" \t");
+    if (start == std::string::npos) return std::string();
+    v.erase(0, start);
+    while (!v.empty() && (v.back() == ' ' || v.back() == '\t')) v.pop_back();
+    std::string num;
+    if (!v.empty() && v[0] == '(') {
+        const size_t close = v.find(')');
+        if (close != std::string::npos && close > 1 && close <= 4) {
+            num = v.substr(1, close - 1);
+            v.erase(0, close + 1);
+            while (!v.empty() && v[0] == ' ') v.erase(0, 1);
+        }
+    } else if (!v.empty() && v.size() <= 3) {
+        num = v;
+    }
+    bool digits = !num.empty();
+    for (char c : num) if (!std::isdigit(static_cast<unsigned char>(c))) digits = false;
+    if (digits && (v.empty() || v == num)) {
+        const size_t n = static_cast<size_t>(std::atoi(num.c_str()));
+        if (n < sizeof(kId3v1) / sizeof(kId3v1[0])) return kId3v1[n];
+        return std::string();
+    }
+    return v;
+}
+
 } // namespace
 
 namespace {
@@ -451,6 +487,7 @@ NativeId3Tags probe_id3v2_native(const fs::path& path) {
                     if (!v.empty() && v.size() <= 40) result.vid = v;
                 }
             }
+            else if (std::strcmp(frame_id, "TCON") == 0 && result.genre.empty()) result.genre = genre_from_tag(decode_id3_text(payload, payload_len));
             // TYER carries the year in ID3v2.3, TDRC the full recording
             // date in ID3v2.4 -- only one of the two is ever present, so
             // first-wins is the right merge rule here.
@@ -498,6 +535,7 @@ bool parse_vorbis_comment_list(const uint8_t* data, size_t len, NativeId3Tags& o
             if (key == "TITLE" && out.title.empty()) out.title = val;
             else if (key == "ARTIST" && out.artist.empty()) out.artist = val;
             else if (key == "ALBUM" && out.album.empty()) out.album = val;
+            else if (key == "GENRE" && out.genre.empty()) out.genre = val;
             else if (key == "MOUSIKI_ID" && out.vid.empty() && val.size() <= 40) out.vid = val;
             // DATE is the Vorbis/FLAC standard for the year; YEAR is the
             // (common) tagger convention. First-wins, like the others.
@@ -746,6 +784,7 @@ NativeId3Tags probe_mp4_native(const fs::path& path) {
     result.title = extract_text("\xA9" "nam");
     result.artist = extract_text("\xA9" "ART");
     result.album = extract_text("\xA9" "alb");
+    result.genre = extract_text("\xA9" "gen");
     result.year = year_from_tag(extract_text("\xA9" "day")); // MP4/M4A stores the year in ©day
     result.resolved = true;
     return result;

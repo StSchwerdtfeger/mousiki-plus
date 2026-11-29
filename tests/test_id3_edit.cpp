@@ -56,6 +56,19 @@ TEST(id3_edit_changes_the_text_frames_and_keeps_every_other_frame_and_the_audio)
     CHECK(!fs::exists(home.path() / "a.mousiki-tmp.mp3"));
 }
 
+TEST(id3_edit_writes_the_genre_and_the_genre_reads_back_by_name) {
+    mt::TempHome home;
+    const fs::path f = home.path() / "g.mp3";
+    spit(f, tag3(frame3("TIT2", std::string("\x00Song", 5)) + frame3("TCON", std::string("\x00(17)", 5)) + std::string(60, '\0')) + kAudio);
+    CHECK_EQ(probe_id3v2_native(f).genre, std::string("Rock"));                       // the ID3v1 number is turned into its name
+    std::string err;
+    CHECK(id3_edit_text_frames(f, {{"TCON", "Trip Hop"}}, &err) == Id3EditResult::Done);
+    CHECK_EQ(probe_id3v2_native(f).genre, std::string("Trip Hop"));
+    CHECK_EQ(probe_id3v2_native(f).title, std::string("Song"));                       // the other frames stay
+    CHECK(id3_edit_text_frames(f, {{"TCON", ""}}, &err) == Id3EditResult::Done);      // an empty value takes the genre away
+    CHECK_EQ(probe_id3v2_native(f).genre, std::string());
+}
+
 TEST(id3_edit_removes_a_frame_with_an_empty_value_and_adds_a_tag_to_a_file_without_one) {
     mt::TempHome home;
     const fs::path f = home.path() / "b.mp3";

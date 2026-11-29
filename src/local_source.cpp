@@ -9,6 +9,7 @@
 #include <cctype>
 #include <cstdlib>
 #include <set>
+#include <unordered_map>
 #if defined(_WIN32)
 #include "win_compat.h"
 #endif
@@ -89,6 +90,7 @@ std::vector<LocalTrack> LocalSource::scan(const std::vector<std::string>& custom
         }
 
         size_t before = tracks.size();
+        std::unordered_map<std::string, std::string> canon_dirs;   // folder -> its resolved path
         std::map<std::string, bool> creator_dirs;   // folder -> is it the creator's (see kCreatorMarker) or a set-aside folder (kSetAsideMarker): its files are not part of the library
         // (An explicit loop: the range-for advances with the throwing operator++, so an I/O error half way through a network share
         // would have ended the program at startup. increment(ec) stops this root's walk instead and keeps what was found.)
@@ -144,9 +146,26 @@ std::vector<LocalTrack> LocalSource::scan(const std::vector<std::string>& custom
                     }
                     if (it->second) continue;
                 }
+                // (The key is the resolved path. fs::canonical() on every file opens it, which on Windows costs about 0.25 ms per file (a
+                // virus scanner looks at each open): 100000 tracks took 25 s. So the folder is resolved once and cached, and the file name
+                // is added; only a symbolic link, whose target can be anywhere, is resolved itself.)
                 std::error_code cec;
-                fs::path canon = fs::canonical(entry.path(), cec);
-                std::string key = cec ? path_str(entry.path()) : path_str(canon);
+                std::string key;
+                {
+                    std::error_code lec;
+                    if (entry.is_symlink(lec) || lec) {
+                        fs::path canon = fs::canonical(entry.path(), cec);
+                        key = cec ? path_str(entry.path()) : path_str(canon);
+                    } else {
+                        const std::string dkey = path_str(entry.path().parent_path());
+                        auto dit = canon_dirs.find(dkey);
+                        if (dit == canon_dirs.end()) {
+                            fs::path dcanon = fs::canonical(entry.path().parent_path(), cec);
+                            dit = canon_dirs.emplace(dkey, cec ? dkey : path_str(dcanon)).first;
+                        }
+                        key = dit->second + "/" + path_str(entry.path().filename());
+                    }
+                }
                 if (!seen_canonical.insert(key).second) continue; // already listed via another root
 
                 std::string folder = path_str(entry.path().parent_path().filename());

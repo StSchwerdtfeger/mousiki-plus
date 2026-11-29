@@ -79,7 +79,8 @@ struct StreamingPcm {
     // Positions stay ABSOLUTE frame numbers in both modes; in windowed mode frame f lives at ring slot f % ring_frames
     // and only [start, available) is held.
     static constexpr double kWindowBytes = 256.0 * 1024 * 1024;   // the default; Settings -> GENERAL -> AUDIO -> Track Buffer (config.txt: TrackBufferMB)
-    static constexpr double kWindowSeconds = 120.0;
+    static constexpr double kWindowSeconds = 120.0;      // the longest window (a big Track Buffer does not make it longer)
+    static constexpr double kMinWindowSeconds = 20.0;    // the shortest (a very small Track Buffer, or a high sample rate, does not make it shorter)
     bool windowed = false;
     size_t ring_frames = 0;
     std::atomic<size_t> start{0};                   // first frame held (windowed; SIZE_MAX while moving)
@@ -110,9 +111,13 @@ struct StreamingPcm {
         // memory in use: the pages are only touched as the decoder fills them.
         const double audio_bytes = static_cast<double>(est_frames) * channels * sizeof(float);
         (void)bytes;
-        if (unknown_length || (audio_bytes > limit_bytes && static_cast<double>(est_frames) > kWindowSeconds * sr * 1.5)) {
+        // The window is as long as the Track Buffer holds (the same MB as the limit above which a track is not held whole), between 20 s and 2 minutes:
+        // 24 MB are 68 s of CD-quality stereo, 8 MB 23 s. The decoder stays up to 3/4 of it ahead and keeps 1/4 behind.
+        const double bytes_per_s = static_cast<double>(sr) * channels * sizeof(float);
+        const double window_s = std::clamp(limit_bytes / std::max(1.0, bytes_per_s), kMinWindowSeconds, kWindowSeconds);
+        if (unknown_length || (audio_bytes > limit_bytes && static_cast<double>(est_frames) > window_s * sr * 1.5)) {
             windowed = true;
-            ring_frames = static_cast<size_t>(kWindowSeconds * sr);
+            ring_frames = static_cast<size_t>(window_s * sr);
             data.assign(ring_frames * static_cast<size_t>(channels), 0.0f);
             return;
         }

@@ -187,7 +187,7 @@ const std::vector<SettingsLine>& rs_layout(int tab) {
         {false, kRsMdBeat, "Hard Cut Sensitivity"}, {false, kRsMdTransition, "Preset Transition"}, {false, kRsMdShowName, "Show Preset Name"},
         {false, kRsMdFolder, "Shuffle Folder"}, {false, kRsMdFavShuffle, "Shuffle Favourites"}, {false, kRsMdHcd, "Hard Cut Interval"}, {false, kRsMdVar, "Duration Variance"},
         {false, kRsMdMesh, "Mesh Detail"}, {false, kRsMdAspect, "Aspect Correction"}, {false, kRsMdRatio, "Aspect Ratio"}, {false, kRsMdClean, "Clean Start"},
-        {false, kRsMdUseFx, "Use Effect"}, {false, kRsMdFx, "MilkDrop Effect"}, {false, kRsMdBright, "MilkDrop Brightness"}, {false, kRsMdSat, "MilkDrop Saturation"}, {false, kRsMdContrast, "MilkDrop Contrast"}, {false, kRsMdColors, "Sixel Colours"},
+        {false, kRsMdUseFx, "Use Effect"}, {false, kRsMdFx, "MilkDrop Effect"}, {false, kRsMdBright, "MilkDrop Brightness"}, {false, kRsMdSat, "MilkDrop Saturation"}, {false, kRsMdContrast, "MilkDrop Contrast"}, {false, kRsMdDither, "MilkDrop Dither Pattern"}, {false, kRsMdColors, "Sixel Colours"},
     };
     if (tab == 1) return on_off;
     if (g_rs_hifi) return anima;
@@ -384,6 +384,7 @@ std::string rs_row_value(const RadioSettings& s, int tab, int row) {
         case kRsMdBright: return std::to_string(std::clamp(s.md_bright, 0, 100)) + "%";
         case kRsMdSat: return std::to_string(std::clamp(s.md_sat, 0, 100)) + "%";
         case kRsMdContrast: return std::to_string(std::clamp(s.md_contrast, 0, 100)) + "%";
+        case kRsMdDither: return dither_name(std::clamp(s.md_dither, 0, kDitherPatterns - 1));
         case kRsMdMesh: return mesh_name(s.md_mesh);
         case kRsMdRatio: return milkdrop_ratio_name(s.md_ratio);
         case kRsMdFx: return video_fx_name(video_fx_canon(s.md_fx));
@@ -494,6 +495,7 @@ void rs_row_change(RadioSettings& s, int tab, int row, int dir) {
         case kRsMdBright: s.md_bright = std::clamp(s.md_bright + 5 * (dir == 0 ? 1 : dir), 0, 100); break;
         case kRsMdSat: s.md_sat = std::clamp(s.md_sat + 5 * (dir == 0 ? 1 : dir), 0, 100); break;
         case kRsMdContrast: s.md_contrast = std::clamp(s.md_contrast + 5 * (dir == 0 ? 1 : dir), 0, 100); break;
+        case kRsMdDither: s.md_dither = (std::clamp(s.md_dither, 0, kDitherPatterns - 1) + (dir < 0 ? kDitherPatterns - 1 : 1)) % kDitherPatterns; break;
         case kRsMdMesh: s.md_mesh = std::clamp(s.md_mesh + (dir == 0 ? 1 : dir), 0, 3); break;
         case kRsMdRatio: s.md_ratio = (s.md_ratio + (dir < 0 ? kMilkRatioCount - 1 : 1)) % kMilkRatioCount; break;
         case kRsMdFx: s.md_fx = video_fx_step(s.md_fx, dir == 0 ? 1 : dir); break;
@@ -879,6 +881,19 @@ bool player_reduce_motion() {
     return !(v == "false" || v == "0" || v == "off" || v == "no");
 }
 
+// The player's Low Resource Mode / Reduce Motion Delay / Reduce Motion When Unfocused (config.txt), one value for both programs.
+static bool player_flag(const char* key, bool dflt) {
+    const std::string v = ascii_lower_str(player_config_value(key));
+    if (v.empty()) return dflt;
+    return !(v == "false" || v == "0" || v == "off" || v == "no");
+}
+bool player_low_resource() { return player_flag("lowresourcemode", false); }
+bool player_reduce_unfocused() { return player_flag("reducemotionunfocused", false) || player_low_resource(); }
+int player_reduce_delay() {
+    const std::string v = player_config_value("reducemotiondelay");
+    return v.empty() ? 3 : std::clamp(muisc::atoi_safe(v.c_str()), 1, 600);
+}
+
 bool set_player_black_background(bool on) {
     return set_player_config_value("BlackBackground", on ? "true" : "false");
 }
@@ -1226,6 +1241,7 @@ RadioSettings load_radio_settings(std::string* source_out) {
     if (auto v = get("MilkDropBrightness")) s.md_bright = std::clamp(muisc::atoi_safe(v->c_str()), 0, 100);
     if (auto v = get("MilkDropSaturation")) s.md_sat = std::clamp(muisc::atoi_safe(v->c_str()), 0, 100);
     if (auto v = get("MilkDropContrast")) s.md_contrast = std::clamp(muisc::atoi_safe(v->c_str()), 0, 100);
+    if (auto v = get("MilkDropDither")) s.md_dither = dither_from(ascii_lower_str(trim_ws(*v)));
     if (auto v = get("MilkDropDurationVariance")) s.md_var = std::clamp(muisc::atoi_safe(v->c_str()), 0, 30);
     if (auto v = get("MilkDropMeshDetail")) s.md_mesh = std::clamp(muisc::atoi_safe(v->c_str()), 0, 3);
     if (auto v = get("MilkDropAspectRatio")) s.md_ratio = milkdrop_ratio_from(ascii_lower_str(trim_ws(*v)));
@@ -1451,6 +1467,7 @@ static void write_radio_file(std::ostream& o, const RadioSettings& s) {
          "MilkDropBrightness=" << s.md_bright << "\n"
          "MilkDropSaturation=" << s.md_sat << "\n"
          "MilkDropContrast=" << s.md_contrast << "\n"
+         "MilkDropDither=" << dither_name(s.md_dither) << "\n"
          "MilkDropMeshDetail=" << s.md_mesh << "\n"
          "MilkDropAspectCorrection=" << (s.md_aspect ? "true" : "false") << "\n"
          "MilkDropAspectRatio=" << milkdrop_ratio_name(s.md_ratio) << "\n"

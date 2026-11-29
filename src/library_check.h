@@ -59,13 +59,16 @@ struct LcProgress {
     std::atomic<bool> cancel{false};
 };
 
-// The 64-bit hash of a whole file (FNV-1a over its bytes); 0 when it cannot be read. `cancel` ends it early (then 0).
-uint64_t lc_hash_file(const std::string& path_utf8, const std::atomic<bool>* cancel = nullptr);
+// The 64-bit hash of a whole file (eight bytes a step); 0 when it cannot be read. `cancel` ends it early (then 0).
+uint64_t lc_hash_file(const std::string& path_utf8, const std::atomic<bool>* cancel = nullptr, long long max_bytes = 0);   // max_bytes > 0: only the first bytes (the quick hash)
 
 // The groups. `rested` are the decisions "let it rest": a group whose members are all in one of those sets is marked rested. `hash` is the hash
 // function (the tests give their own). Stops early and returns what it has when progress->cancel is set.
 LcResult lc_find_duplicates(std::vector<LcFile> files, const std::vector<std::set<std::string>>& rested,
-                            const std::function<uint64_t(const std::string&)>& hash, LcProgress* progress = nullptr);
+                            const std::function<uint64_t(const std::string&)>& hash, LcProgress* progress = nullptr,
+                            int threads = 1, const std::function<uint64_t(const std::string&)>& quick_hash = {}, long long quick_bytes = 0);
+// (threads > 1 calls `hash` and `quick_hash` from several threads at once. quick_hash is the hash of the first quick_bytes bytes: files of one size
+// whose quick hashes differ are not copies and are not read whole.)
 
 // "Artist - Title" key for the same-song test: the tags when there are both, else the file name without the marks a copy gets ("(1)", "- Copy",
 // "[id]"), lower case and without accents. Empty when the name says too little to compare by (digits only, "track 05", under 3 letters).

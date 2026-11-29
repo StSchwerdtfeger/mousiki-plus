@@ -91,10 +91,10 @@ bool App::gapless_predict(GapTarget& t) {
     if (sleep_->stop_after_track) return false;
     const int pm = settings_.play_mode;
     if (pm == 3) return false;   // Stop
-    if (pm == 1) {               // Repeat: the same buffer once more (a windowed one holds only its end now)
-        if (!current_.is_local || !current_.pcm || current_.pcm->windowed) return false;
+    if (pm == 1) {               // Repeat: the same buffer once more; a windowed one holds only its end now, so the file is loaded again as if it were the next track
+        if (!current_.is_local || !current_.pcm) return false;
         t.path = path_utf8(current_.path);
-        t.loop = true;
+        t.loop = !current_.pcm->windowed;
         return true;
     }
     if (queue_.empty() && pm == 0 && !qst_.locked && queue_item_playing_) return false;   // list with an unlocked queue: the queue was played through, playback stops

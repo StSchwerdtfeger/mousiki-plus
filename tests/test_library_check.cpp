@@ -1,4 +1,5 @@
 // MESSY LIBRARY?: duplicate groups (never by name alone), the print-based finding of moved files, the id tag of downloads.
+#include <atomic>
 #include "test_framework.h"
 #include "library_check.h"
 #include "file_prints.h"
@@ -118,4 +119,21 @@ TEST(id3_tag_of_a_download_carries_the_video_id) {
     CHECK_EQ(t.title, std::string("Song"));
     CHECK_EQ(t.vid, std::string("abcdefghijk"));
     fs::remove(f);
+}
+
+TEST(library_check_quick_hash_reads_only_files_that_agree_at_the_start) {
+    // three files of one size: two are copies, one differs in the first bytes (its quick hash differs, so it is never read whole)
+    std::vector<LcFile> files = {mk("/a/x.mp3", 100, 1000, "A", "Aa"), mk("/b/y.mp3", 100, 1000, "B", "Bb"), mk("/c/z.mp3", 100, 1000, "C", "Cc"),
+                                 mk("/d/small1.mp3", 10, 500, "D", "Dd"), mk("/e/small2.mp3", 10, 500, "E", "Ee")};
+    files[0].size = files[1].size = files[2].size = 100000;
+    files[3].size = files[4].size = 1000;   // not longer than the quick part: the quick hash is the whole file
+    std::atomic<int> full_reads{0};
+    auto quick = [](const std::string& p) -> uint64_t { return p == "/c/z.mp3" ? 2u : (p == "/d/small1.mp3" || p == "/e/small2.mp3") ? 8u : 1u; };
+    auto full = [&](const std::string& p) -> uint64_t { ++full_reads; return p == "/c/z.mp3" ? 3u : 4u; };
+    LcProgress prog;
+    const LcResult r = lc_find_duplicates(files, {}, full, &prog, 3, quick, 4096);
+    CHECK_EQ(r.groups.size(), static_cast<size_t>(2));   // x = y, small1 = small2
+    CHECK_EQ(r.n_identical, 2);
+    CHECK_EQ(full_reads.load(), 2);                       // only x and y were read whole
+    CHECK_EQ(prog.done.load(), prog.total.load());
 }

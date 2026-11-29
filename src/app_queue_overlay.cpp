@@ -95,6 +95,7 @@ void App::queue_overlay_open() {
     qst_.overlay_prev_focus = qst_.focus;
     qst_.overlay_open = true;
     qst_.focus = true; // arrow keys, d, 4/5 and a all act on the queue while it is open
+    queue_self_heal(true);   // a file that was moved meanwhile is found again before the list is drawn
     clamp_queue_selected();
 }
 

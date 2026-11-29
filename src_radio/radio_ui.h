@@ -458,9 +458,9 @@ std::vector<std::string> build_phone_screen(const UiModel& m, const RadioStatus&
 // The node to select after UP / DOWN / LEFT / RIGHT (dir 0 / 1 / 2 / 3) from node `sel`.
 // The MilkDrop visuals overlay (":", overlay 11; radio_milkdrop.cpp): its rows (0 Preset .. 11 Show in the Scope Block); a change of one
 // (dir -1 / +1; `notice` gets the status text when there is one).
-inline constexpr int kMdRowCount = 28;
+inline constexpr int kMdRowCount = 29;
 enum MdRow { kMdPreset, kMdBrowse, kMdRandom, kMdLock, kMdName, kMdUseFx, kMdFx, kMdScope,
-             kMdBright, kMdSat, kMdContrast,
+             kMdBright, kMdSat, kMdContrast, kMdDither,
              kMdDuration, kMdShuffle, kMdFolder, kMdFavShuffle, kMdHardCuts, kMdCutSens, kMdTransition, kMdHcd, kMdVar,
              kMdFps, kMdRes, kMdGpu, kMdColors, kMdMesh, kMdAspect, kMdRatio, kMdClean };
 void md_overlay_adjust(RadioSettings& c, int row, int dir, std::string& notice);

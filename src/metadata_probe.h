@@ -41,6 +41,7 @@ struct RowMeta {
     std::string title;  // embedded title tag, empty if untagged/absent
     std::string album;  // embedded album tag, empty if untagged/absent
     std::string year;   // embedded date/year tag, trimmed to "YYYY" (or "" if untagged/absent)
+    std::string genre;  // embedded genre tag ("" if none): read with the other tags, kept in the tag cache; filters (`genre:`) use it
     std::string vid;    // the YouTube id Mousiki wrote into the file when it downloaded it (tag MOUSIKI_ID); empty for any other file
     double duration_sec = -1.0;
     // True once a real probe_row_meta() (ffprobe) call has actually run for
@@ -51,6 +52,10 @@ struct RowMeta {
     bool tags_resolved = false;
 };
 RowMeta probe_row_meta(const fs::path& file);
+
+// The genre tag of one file (the tag editor shows and edits it; the lists do not carry it). The in-process header parsers answer for
+// MP3 / FLAC / Ogg / Opus / M4A; any other format (and a file whose tag they cannot read) goes to ffprobe. "" when there is none.
+std::string probe_track_genre(const fs::path& file);
 
 // EVERY tag of the file (title, artist, album artist, genre, composer, comment, label, ... whatever the container holds, also
 // the ones no screen shows) as one text, the values separated by " | ". One ffprobe call; "" when there is none. For the queue search.

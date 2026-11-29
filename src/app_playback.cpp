@@ -261,7 +261,7 @@ void App::load_job(const LoadJob& j) {
         }
         pl.pcm = std::make_shared<StreamingPcm>();
         pl.pcm->reserve_for_seconds(duration > 0 ? duration : 300.0, rate, want_stereo ? 2 : 1,
-                                    static_cast<double>(std::min(settings_.track_buffer_mb, Settings::track_buffer_cap_mb())) * 1024.0 * 1024.0, duration <= 0 || j.force_windowed);
+                                    static_cast<double>(std::min(settings_.effective_track_buffer_mb(), Settings::track_buffer_cap_mb())) * 1024.0 * 1024.0, duration <= 0 || j.force_windowed);
         pl.success = true;
 
         if (!preload) write_load_timing_log(pl.title, is_local, t_resolve, t_probe, elapsed_s(t_start), "");

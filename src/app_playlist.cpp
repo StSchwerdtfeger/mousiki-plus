@@ -137,6 +137,15 @@ void App::playlist_refresh_lib_view() {
         sorted.reserve(keyed.size());
         for (const auto& k : keyed) sorted.push_back(std::move(playlist_->edit_lib_view[k.second]));
         playlist_->edit_lib_view = std::move(sorted);
+    } else if (playlist_->edit_sort == 6) {   // a library filter (folder order / the search ranking stays)
+        if (const LibFilterEntry* f = lib_filter_find(playlist_->edit_filter)) {
+            std::lock_guard<std::mutex> lk(row_meta_mutex_);
+            auto& v = playlist_->edit_lib_view;
+            v.erase(std::remove_if(v.begin(), v.end(), [&](const LocalTrack& t) {
+                auto it = row_meta_cache_.find(path_utf8(t.path));
+                return !lib_filter_keep(*f, t, it == row_meta_cache_.end() ? nullptr : &it->second);
+            }), v.end());
+        }
     } else if (playlist_->edit_sort != 0) {
         struct Key { bool empty; std::string s; };
         std::vector<std::pair<Key, size_t>> keyed;
@@ -1122,10 +1131,19 @@ void App::handle_playlist_key(int key) {
             }
         }
         if (!text_engaged("playlist-lib-search") && resolve_hotkey_action(key) == "HKeyCycleSortMode") {
-            playlist_->edit_sort = (playlist_->edit_sort + 1) % 6;
+            lib_filters_sync();
+            const int total = 6 + static_cast<int>(lib_filters_.size());
+            int cur = playlist_->edit_sort;
+            if (cur == 6) {
+                cur = -1;
+                for (size_t i = 0; i < lib_filters_.size(); ++i) if (ascii_lower_str(lib_filters_[i].name) == ascii_lower_str(playlist_->edit_filter)) cur = 6 + static_cast<int>(i);
+            }
+            const int next = (cur + 1) % total;
+            if (next < 6) { playlist_->edit_sort = next; playlist_->edit_filter.clear(); }
+            else { playlist_->edit_sort = 6; playlist_->edit_filter = lib_filters_[static_cast<size_t>(next - 6)].name; }
             if (playlist_->edit_sort == 5) { std::lock_guard<std::mutex> lk(added_time_mutex_); added_time_cache_.clear(); }
             playlist_refresh_lib_view();
-            playlist_->status = std::string("sort: ") + playlist_sort_name(playlist_->edit_sort);
+            playlist_->status = std::string(playlist_->edit_sort == 6 ? "" : "sort: ") + playlist_sort_label(playlist_->edit_sort) + " (" + std::to_string(playlist_->edit_lib_view.size()) + " files)";
             return;
         }
         edit_focus("playlist-lib-search", playlist_->edit_lib_query);
@@ -1203,7 +1221,7 @@ std::vector<std::string> App::build_playlist_library_panel(int total_width, int 
     // The query has its own SEARCH LIBRARY pane above (build_playlist_search_panel());
     // typing still goes to it while this pane has focus, so the focus triangle
     // sits here, where Up/Down and ENTER act.
-    out.push_back(box_top(std::string("LIBRARY") + (pl_media_ >= 0 ? std::string(" [") + media_view_name(pl_media_) + "]" : std::string()) + (playlist_->edit_sort ? std::string(" (") + playlist_sort_name(playlist_->edit_sort) + ")" : std::string())
+    out.push_back(box_top(std::string("LIBRARY") + (pl_media_ >= 0 ? std::string(" [") + media_view_name(pl_media_) + "]" : std::string()) + (playlist_->edit_sort ? std::string(" (") + playlist_sort_label(playlist_->edit_sort) + ")" : std::string())
                           + (playlist_->edit_focus == 1 ? focus_indicator(settings_, border_ansi) : std::string()),
                           total_width, border_ansi));
 
@@ -1634,7 +1652,7 @@ void App::build_playlist_screen(std::ostringstream& frame, int W, int target_hei
         } else {
             groups.push_back({"Move", {lr, "[TAB] Focus", "[\u2191\u2193] Navi.", "[SHIFT+\u2191\u2193] Page", "[ENTER] Add/Load", esc}});
             groups.push_back({"Tracks", {"[DEL] Remove", "[4/5] Move \u2191\u2193", "[CTRL+s] Save", "[SHIFT+a] Add folder", "[SHIFT+u] Undo add"}});
-            groups.push_back({"Sort", {"[SHIFT+t] Sorting searched titles", "[/f:] Search folders", "[SHIFT+v] Audio / Video", "[SHIFT+r] Rescan"}});
+            groups.push_back({"Sort", {"[SHIFT+t] Sort / filter", "[/f:] Search folders", "[SHIFT+v] Audio / Video", "[SHIFT+r] Rescan"}});
         }
         {
             const auto lrows = layout_legend_tree(groups, W - 1);

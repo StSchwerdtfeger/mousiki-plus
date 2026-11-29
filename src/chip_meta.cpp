@@ -182,6 +182,15 @@ void overlay(const fs::path& media, std::string& artist, std::string& title, std
     if (!v[static_cast<int>(MetaField::Year)].empty()) year = v[static_cast<int>(MetaField::Year)];
 }
 
+std::string side_genre(const fs::path& media) {
+    if (!applies(media)) return std::string();
+    std::lock_guard<std::mutex> lk(g_mutex);
+    const fs::path dir = media.parent_path();   // (a named path: the Folder lives in the cache, not in a temporary)
+    const Folder& f = load_folder(dir);
+    auto it = f.files.find(path_utf8(media.filename()));
+    return it == f.files.end() ? std::string() : it->second[static_cast<int>(MetaField::Genre)];
+}
+
 bool save_tags(const fs::path& media, const MetaEditEntry& e, std::string* err) {
     std::string msg;
     std::array<bool, kMetaFieldCount> to_side{};

@@ -870,13 +870,13 @@ TEST(settings_table_reads_old_names_clamps_numbers_and_takes_flag_spellings) {
     CHECK_EQ(read("VideoDownHeight=5\n").video_down_height, 144);                // below it
     CHECK_EQ(read("VideoDownHeight=abc\n").video_down_height, Settings().video_down_height);   // not a number: the default stays
     CHECK_EQ(read("VideoLayout=7\n").video_layout, 4);
-    {   // TrackBufferMB: at most a quarter of the RAM (and 16384); 64 at least
+    {   // TrackBufferMB: at most a quarter of the RAM (and 16384); 8 at least
         const int cap = Settings::track_buffer_cap_mb();
         CHECK(cap >= Settings::kTrackBufferMinMB && cap <= Settings::kTrackBufferMaxMB);
         const long long ram = physical_memory_mb();
         if (ram > 0) CHECK(cap <= std::max<long long>(Settings::kTrackBufferMinMB, ram / 4));
         CHECK_EQ(read("TrackBufferMB=99999999\n").track_buffer_mb, cap);
-        CHECK_EQ(read("TrackBufferMB=10\n").track_buffer_mb, Settings::kTrackBufferMinMB);
+        CHECK_EQ(read("TrackBufferMB=2\n").track_buffer_mb, Settings::kTrackBufferMinMB);
     }                    // (4: the quartet)
     CHECK_EQ(read("VideoFullMilkDropLayout=9\n").milkdrop_layout, 4);
     CHECK_EQ(read("VideoFullMilkDropLayout=-2\n").milkdrop_layout, 0);
@@ -945,7 +945,7 @@ TEST(settings_auto_play_and_pause_sphere_default_off) {
     CHECK(text.find("PauseSphere=false") != std::string::npos);
     CHECK_EQ(s.gapless, 0);                 // Gapless Playback: off by default
     CHECK(text.find("Gapless=off") != std::string::npos);
-    CHECK_EQ(s.track_buffer_mb, 64);        // (batch 281: 64 MB instead of 256)
+    CHECK_EQ(s.track_buffer_mb, 24);        // (24 MB: a window of about 70 s; was 64, before that 256)
 }
 
 TEST(settings_gapless_values) {
@@ -1005,4 +1005,63 @@ TEST(book_profile_keeps_sharp_corners_of_its_own) {
     save_settings(book);
     CHECK(load_settings().sharp_corners);                       // the player keeps its sharp corners
     CHECK(!load_book_settings(load_settings()).sharp_corners);
+}
+
+// Low Resource Mode changes what counts, not what is stored: the Track Buffer is at most 8 MB, the spectrogram keeps no history, Reduce Motion is on.
+TEST(settings_low_resource_mode_overrides_without_changing_the_stored_values) {
+    mt::TempHome home;
+    Settings s = load_settings();
+    CHECK(!s.low_resource);
+    CHECK_EQ(s.effective_track_buffer_mb(), 24);
+    s.reduce_motion_paused = false;
+    s.spectro_history = true;
+    CHECK(!s.effective_reduce_motion());
+    CHECK(s.effective_spectro_history());
+    s.low_resource = true;
+    CHECK_EQ(s.effective_track_buffer_mb(), Settings::kLowResourceBufferMB);
+    CHECK(s.effective_reduce_motion());
+    CHECK(!s.effective_spectro_history());
+    CHECK_EQ(s.track_buffer_mb, 24);          // (the setting itself is not touched)
+    CHECK(s.spectro_history);
+    s.track_buffer_mb = 8;
+    CHECK_EQ(s.effective_track_buffer_mb(), 8);   // (never raised: a smaller value stays)
+    save_settings(s);
+    const Settings back = load_settings();
+    CHECK(back.low_resource);
+    CHECK_EQ(back.track_buffer_mb, 8);
+}
+
+// Reduce Motion: the idle delay is 3 s by default (1 - 600), the focus-based form is off by default and Low Resource Mode switches it on.
+TEST(settings_reduce_motion_delay_and_unfocused) {
+    mt::TempHome home;
+    Settings s = load_settings();
+    CHECK_EQ(s.effective_reduce_delay(), 3);
+    CHECK(!s.reduce_motion_unfocused);
+    CHECK(!s.effective_reduce_unfocused());
+    s.reduce_motion_delay = 90; s.reduce_motion_unfocused = true;
+    save_settings(s);
+    Settings back = load_settings();
+    CHECK_EQ(back.reduce_motion_delay, 90);
+    CHECK(back.reduce_motion_unfocused);
+    back.reduce_motion_delay = 5000;
+    CHECK_EQ(back.effective_reduce_delay(), 600);
+    back.reduce_motion_delay = 0;
+    CHECK_EQ(back.effective_reduce_delay(), 1);
+    back.reduce_motion_unfocused = false;
+    back.low_resource = true;
+    CHECK(back.effective_reduce_unfocused());
+}
+
+// MilkDrop has its own dither pattern (it used the video's): auto by default, kept in config.txt, read by name or number.
+TEST(settings_milkdrop_dither_is_its_own) {
+    mt::TempHome home;
+    Settings s = load_settings();
+    CHECK_EQ(s.milkdrop_dither, 0);
+    CHECK(settings_to_text(s).find("MilkDropDither=auto") != std::string::npos);
+    s.milkdrop_dither = 3;
+    s.video_dither = 6;
+    save_settings(s);
+    const Settings back = load_settings();
+    CHECK_EQ(back.milkdrop_dither, 3);
+    CHECK_EQ(back.video_dither, 6);
 }

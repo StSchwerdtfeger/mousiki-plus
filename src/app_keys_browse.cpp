@@ -495,10 +495,7 @@ bool App::browse_rest_key(const std::string& action, int key, int lookup_key, si
     } else if (action == "HKeyVideo") {
         video_menu_open();   // the VIDEO overlay (its first row is the Video mode switch)
     } else if (action == "HKeyCycleSortMode") { // cycle local-list sort mode (folder order -> title A-Z -> artist A-Z -> recently added [-> only videos, while the Video mode is on])
-        local_sort_mode_ = (local_sort_mode_ + 1) % (settings_.video_mode ? 5 : 4);
-        if (local_sort_mode_ == 3) { std::lock_guard<std::mutex> lk(added_time_mutex_); added_time_cache_.clear(); }   // fresh times each time the mode is chosen
-        refresh_local_view();
-        log_event(std::string("sort: ") + sort_mode_name(local_sort_mode_, settings_.meta_only));
+        cycle_local_sort();
     } else if (action == "HKeyPlay") {
         // ENTER in the queue pane (small or big): "Reposition Queue State" -- the highlighted track plays and the queue moves along up to it (the
         // tracks in front of it go to the end in their order, kept even when the queue is not locked); SHIFT+ENTER: "Requeue Track and Play" --

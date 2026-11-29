@@ -30,6 +30,8 @@ bool stored_in_file(const fs::path& media, int field);
 fs::path sidecar_path(const fs::path& media);
 
 // Put the side file's values over the given ones (only for fields it has).
+// The genre kept in the side file ("" if none): tracker modules and chiptunes cannot hold one themselves.
+std::string side_genre(const fs::path& media);
 void overlay(const fs::path& media, std::string& artist, std::string& title, std::string& album, std::string& year);
 
 // Save the edited tag fields of `e` (fields 1..4 with e.edited set): into the file where the format allows it, into the

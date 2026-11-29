@@ -345,6 +345,17 @@ void terminal_release_alt_screen() {
     if (g_alt_screen_held) { terminal_background_restore(); std::cout << "\x1b[?25h" << "\x1b[?1049l" << std::flush; g_alt_screen_held = false; }
 }
 
+#if !defined(_WIN32)
+static std::atomic<bool> g_term_focused{true};
+#endif
+bool terminal_has_focus() {
+#if defined(_WIN32)
+    return win_has_focus();
+#else
+    return g_term_focused.load(std::memory_order_relaxed);
+#endif
+}
+
 TerminalIO::TerminalIO() {
 #if defined(_WIN32)
     // The console mode/code-page save already happened in main() via
@@ -396,6 +407,7 @@ TerminalIO::TerminalIO() {
     }
 #if !defined(_WIN32)
     write_frame_drain();
+    std::cout << "\x1b[?1004h" << std::flush;   // focus reporting: ESC [ I when the window gains the focus, ESC [ O when it loses it (Reduce Motion When Unfocused)
     std::cout << "\x1b[?2004h" << std::flush;   // bracketed paste: a pasted text is wrapped in ESC [ 200 ~ ... ESC [ 201 ~
 #endif
 }
@@ -408,7 +420,7 @@ void TerminalIO::restore() {
         win_raw_mode_exit();
 #else
         write_frame_drain();
-        std::cout << "\x1b[?2004l" << std::flush;   // (the next mode switches it on again)
+        std::cout << "\x1b[?1004l\x1b[?2004l" << std::flush;   // (the next mode switches it on again)
         remove_fatal_signal_handlers();
         tcsetattr(STDIN_FILENO, TCSANOW, &g_orig_termios);
 #endif
@@ -718,6 +730,8 @@ int TerminalIO::poll_key_raw() {
         if (read(STDIN_FILENO, &seq[1], 1) != 1) { g_last_key_was_arrow = false; return 27; }
         if (seq[0] == '[') {
             switch (seq[1]) {
+                case 'I': g_term_focused.store(true, std::memory_order_relaxed); g_last_key_was_arrow = false; return 0;    // focus gained (not a key)
+                case 'O': g_term_focused.store(false, std::memory_order_relaxed); g_last_key_was_arrow = false; return 0;   // focus lost
                 case 'A': g_last_key_was_arrow = true; return 'A';
                 case 'B': g_last_key_was_arrow = true; return 'B';
                 case 'C': g_last_key_was_arrow = true; return 'C';
@@ -1467,8 +1481,9 @@ bool diff_frame_lines(const std::string& body, std::vector<std::string>& prev, s
     return same_shape;
 }
 
-int display_width(const std::string& raw) {
-    const std::string s = replace_emoji(raw);
+// (The `_clean` functions take a string that replace_emoji() has already been through: pad_right() and the others used to run it again
+// in every function they call, three to five times per line and frame.)
+static int width_clean(const std::string& s) {
     int cols = 0;
     size_t i = 0;
     uint32_t prev_cp = 0;
@@ -1493,8 +1508,9 @@ int display_width(const std::string& raw) {
     return cols;
 }
 
-std::string utf8_take(const std::string& raw, int width) {
-    const std::string s = replace_emoji(raw);
+int display_width(const std::string& raw) { return width_clean(replace_emoji(raw)); }
+
+static std::string take_clean(const std::string& s, int width) {
     std::string out;
     size_t i = 0;
     int used = 0;
@@ -1529,6 +1545,8 @@ std::string utf8_take(const std::string& raw, int width) {
     }
     return out;
 }
+
+std::string utf8_take(const std::string& raw, int width) { return take_clean(replace_emoji(raw), width); }
 
 std::string utf8_skip_take(const std::string& raw, int skip_cols, int take_cols) {
     const std::string s = replace_emoji(raw);
@@ -1573,12 +1591,12 @@ std::string utf8_skip_take(const std::string& raw, int skip_cols, int take_cols)
 std::string pad_right(const std::string& raw, int width) {
     if (width <= 0) return "";
     const std::string s = replace_emoji(raw);
-    int w = display_width(s);
+    int w = width_clean(s);
     if (w >= width) {
         // utf8_take() stops BEFORE a double-width character that would only half fit, so the cut can come out one
         // column short (CJK titles like "「レモンドロップ」..."); fill that column, the result is always `width` wide.
-        std::string t = utf8_take(s, width);
-        const int tw = display_width(t);
+        std::string t = take_clean(s, width);
+        const int tw = width_clean(t);
         return tw < width ? t + std::string(static_cast<size_t>(width - tw), ' ') : t;
     }
     return s + std::string(width - w, ' ');
@@ -1587,10 +1605,10 @@ std::string pad_right(const std::string& raw, int width) {
 std::string pad_left(const std::string& raw, int width) {
     if (width <= 0) return "";
     const std::string s = replace_emoji(raw);
-    int w = display_width(s);
+    int w = width_clean(s);
     if (w >= width) {
-        std::string t = utf8_take(s, width);   // may stop one column short before a double-width character, see pad_right()
-        const int tw = display_width(t);
+        std::string t = take_clean(s, width);   // may stop one column short before a double-width character, see pad_right()
+        const int tw = width_clean(t);
         return tw < width ? std::string(static_cast<size_t>(width - tw), ' ') + t : t;
     }
     return std::string(width - w, ' ') + s;

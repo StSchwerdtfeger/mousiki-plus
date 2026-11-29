@@ -6,6 +6,7 @@
 #include "local_source.h"
 #include "chiptune.h"
 #include "chip_meta.h"
+#include "native_duration.h"
 #include "process_util.h"
 #include "string_util.h"
 #include "path_utf8.h"
@@ -47,7 +48,7 @@ static RowMeta probe_row_meta_impl(const fs::path& file) {
     // has everything). Keeping format_tags too covers everything else
     // (MP3, FLAC, M4A, ...), where it's the one that's populated.
     ProcResult r = run_capture({"ffprobe", "-v", "error",
-                                "-show_entries", "format=duration:format_tags=artist,title,album,date,mousiki_id:stream_tags=artist,title,album,date,mousiki_id",
+                                "-show_entries", "format=duration:format_tags=artist,title,album,date,genre,mousiki_id:stream_tags=artist,title,album,date,genre,mousiki_id",
                                 "-of", "default=noprint_wrappers=1", path_utf8(file)});
     // A real probe attempt happened either way -- mark it resolved even on
     // an empty/failed result so callers don't keep retrying an untagged or
@@ -93,6 +94,8 @@ static RowMeta probe_row_meta_impl(const fs::path& file) {
             if (rm.title.empty()) rm.title = clean_tag_text(val);
         } else if (key == "TAG:album") {
             if (rm.album.empty()) rm.album = clean_tag_text(val);
+        } else if (key == "TAG:genre") {
+            if (rm.genre.empty()) rm.genre = clean_tag_text(val);
         } else if (key == "TAG:date") {
             // Containers store the year very differently (ID3's TYER="1999",
             // ID3v2.4's TDRC="1999-05-01", Vorbis' DATE, MP4's ©day) --
@@ -222,7 +225,30 @@ std::string probe_all_tag_text(const fs::path& file) {
 RowMeta probe_row_meta(const fs::path& file) {
     RowMeta rm = probe_row_meta_impl(file);
     chipmeta::overlay(file, rm.artist, rm.title, rm.album, rm.year);
+    if (chipmeta::applies(file)) rm.genre = chipmeta::side_genre(file);
     return rm;
+}
+
+std::string probe_track_genre(const fs::path& file) {
+    const std::string ext = ascii_lower_str(path_utf8(file.extension()));
+    NativeId3Tags tags;
+    if (ext == ".mp3") tags = probe_id3v2_native(file);
+    else if (ext == ".flac") tags = probe_flac_native(file);
+    else if (ext == ".ogg" || ext == ".opus") tags = probe_ogg_native(file);
+    else if (ext == ".m4a" || ext == ".m4b" || ext == ".mp4" || ext == ".aac") tags = probe_mp4_native(file);
+    if (chipmeta::applies(file)) return chipmeta::side_genre(file);
+    if (tags.resolved) return clean_tag_text(tags.genre);
+    if (chipmeta::applies(file)) return chipmeta::side_genre(file);
+    ProcResult r = run_capture({"ffprobe", "-v", "error", "-show_entries", "format_tags=genre:stream_tags=genre",
+                                "-of", "default=noprint_wrappers=1:nokey=1", path_utf8(file)});
+    std::istringstream in(r.out);
+    std::string line;
+    while (std::getline(in, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        line = clean_tag_text(line);
+        if (!line.empty() && line != "N/A") return line;
+    }
+    return std::string();
 }
 
 TrackMetadata probe_metadata(const fs::path& file, const std::string& fallback_name,

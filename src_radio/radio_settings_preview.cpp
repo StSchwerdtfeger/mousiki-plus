@@ -166,6 +166,8 @@ std::string desc_of(int id) {
             return "true: the next preset is chosen at random.\nfalse: the presets follow in the order of their files.";
         case kRsMdFolder:
             return "The preset folder that the shuffle below plays from: the Favourites, the Recommended list, or a folder you made in the preset overlay (N there; SHIFT+A adds a preset to one).";
+        case kRsMdDither:
+            return "The pattern of the dots where the MilkDrop effect dithers (Game Boy, EGA 16, Dither B/W and Gradient looks); auto = the look's own. Only changes how the dithering looks.";
         case kRsMdBright: case kRsMdSat: case kRsMdContrast:
             return "The look of the MilkDrop pictures: Brightness 50 % = as drawn (lower darker, higher brighter), Saturation 100 % = the colours as drawn (0 = greyscale), Contrast 0 % = as drawn.";
         case kRsMdFavShuffle:
@@ -219,7 +221,7 @@ PvKind kind_of(int id, const RadioSettings& c) {
         case kRsMarquee: return kPvMarquee;
         case kRsLatinMacrons: case kRsLatinWo: case kRsLatinHanzi: return kPvTranslit;
         case kRsPlayback: return kPvPlay;
-        case kRsMdUseFx: case kRsMdFx: case kRsMdColors: case kRsMdShowName: case kRsMdBright: case kRsMdSat: case kRsMdContrast: return kPvMilk;
+        case kRsMdUseFx: case kRsMdFx: case kRsMdColors: case kRsMdShowName: case kRsMdBright: case kRsMdSat: case kRsMdContrast: case kRsMdDither: return kPvMilk;
         case kRsMdPreset: return c.md_default_preset.empty() ? kPvDesc : kPvMilk;   // (its own preset live once one is chosen; before, the description)
         default: return desc_of(id).empty() ? kPvNone : kPvDesc;
     }

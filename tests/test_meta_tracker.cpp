@@ -112,3 +112,36 @@ TEST(meta_sid_title_and_artist_are_written_into_the_header) {
     CHECK(!fs::exists(p.parent_path() / "chip_tracker_meta data"));             // nothing needed the side file
     fs::remove(p);
 }
+
+TEST(meta_genre_of_a_tracker_module_goes_to_the_side_file_and_comes_back) {
+    const fs::path dir = fs::temp_directory_path() / "mousiki_mt_genre";
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    const fs::path p = dir / "g.xm";
+    std::ofstream(p, std::ios::binary) << ("Extended Module: " + std::string(20, ' ') + std::string(100, 'z'));
+    CHECK(chipmeta::side_genre(p).empty());
+    MetaEditEntry e;
+    e.path = path_utf8(p);
+    e.edited[static_cast<int>(MetaField::Genre)] = true;
+    e.value[static_cast<int>(MetaField::Genre)] = "Chiptune";
+    std::string err;
+    CHECK(apply_meta_entry(e, &err, nullptr));
+    CHECK_EQ(chipmeta::side_genre(p), std::string("Chiptune"));
+    fs::remove_all(dir);
+}
+
+TEST(meta_fetch_options_include_the_genre_and_combine_with_the_other_tags) {
+    CHECK_EQ(kMetaFetchOptCount, 7);
+    CHECK_EQ(std::string(meta_fetch_opt_label(6)), std::string("genre"));
+    unsigned o = kMetaFetchDefault;                        // missing only
+    o = meta_fetch_opt_toggle(o, 6);                       // genre: drops missing only
+    CHECK_EQ(o, 1u << 6);
+    o = meta_fetch_opt_toggle(o, 3);                       // + title
+    CHECK_EQ(o, (1u << 6) | (1u << 3));
+    CHECK_EQ(meta_fetch_opt_summary(o), std::string("title, genre"));
+    o = meta_fetch_opt_toggle(o, 1);                       // all: alone again
+    CHECK_EQ(o, 1u << 1);
+    CHECK_EQ(meta_fetch_opt_toggle(1u << 6, 6), 1u << 6);  // the last ticked box stays
+    CHECK_EQ(std::string(meta_field_name(static_cast<int>(MetaField::Genre))), std::string("genre"));
+    CHECK_EQ(std::string(meta_field_label(static_cast<int>(MetaField::Genre))), std::string("GENRE"));
+}

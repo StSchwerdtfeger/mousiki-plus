@@ -4,6 +4,9 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <cstring>
+#include <atomic>
+#include <thread>
 #include <fstream>
 #include <map>
 #include <numeric>
@@ -15,16 +18,29 @@
 
 namespace muisc {
 
-uint64_t lc_hash_file(const std::string& path_utf8_s, const std::atomic<bool>* cancel) {
+uint64_t lc_hash_file(const std::string& path_utf8_s, const std::atomic<bool>* cancel, long long max_bytes) {
     std::ifstream in(path_from_utf8(path_utf8_s), std::ios::binary);
     if (!in) return 0;
     uint64_t h = 1469598103934665603ull;
-    std::vector<char> buf(1 << 20);
-    while (in) {
-        in.read(buf.data(), static_cast<std::streamsize>(buf.size()));
-        const std::streamsize n = in.gcount();
-        for (std::streamsize i = 0; i < n; ++i) { h ^= static_cast<unsigned char>(buf[static_cast<size_t>(i)]); h *= 1099511628211ull; }
+    // (One buffer for all files of this thread: a fresh, zeroed 1 MiB per file was 100 GB of clearing for 100000 files.)
+    thread_local std::vector<char> buf(1 << 16);
+    long long left = max_bytes > 0 ? max_bytes : -1;
+    while (in && left != 0) {
+        size_t want = buf.size();
+        if (left > 0 && static_cast<long long>(want) > left) want = static_cast<size_t>(left);
+        in.read(buf.data(), static_cast<std::streamsize>(want));
+        const size_t n = static_cast<size_t>(in.gcount());
+        if (left > 0) left -= static_cast<long long>(n);
+        size_t i = 0;
+        for (; i + 8 <= n; i += 8) {   // eight bytes a step (a multiply and a fold: not a cryptographic hash, but this only tells copies from other files)
+            uint64_t w;
+            std::memcpy(&w, buf.data() + i, 8);
+            h = (h ^ w) * 0x9E3779B97F4A7C15ull;
+            h ^= h >> 29;
+        }
+        for (; i < n; ++i) { h ^= static_cast<unsigned char>(buf[i]); h *= 1099511628211ull; }
         if (cancel && cancel->load()) return 0;
+        if (n == 0) break;
     }
     return h ? h : 1;
 }
@@ -113,7 +129,8 @@ std::string lc_name_key(const LcFile& f) {
 }
 
 LcResult lc_find_duplicates(std::vector<LcFile> files, const std::vector<std::set<std::string>>& rested,
-                            const std::function<uint64_t(const std::string&)>& hash, LcProgress* progress) {
+                            const std::function<uint64_t(const std::string&)>& hash, LcProgress* progress,
+                            int threads, const std::function<uint64_t(const std::string&)>& quick_hash, long long quick_bytes) {
     LcResult R;
     R.files = std::move(files);
     const int n = static_cast<int>(R.files.size());
@@ -131,17 +148,61 @@ LcResult lc_find_duplicates(std::vector<LcFile> files, const std::vector<std::se
     for (const auto& kv : by_size) if (kv.second.size() >= 2) to_hash += static_cast<int>(kv.second.size());
     if (progress) { progress->total.store(to_hash); progress->done.store(0); }
     stage(2);
-    for (const auto& kv : by_size) {
-        if (kv.second.size() < 2) continue;
-        std::map<uint64_t, std::vector<int>> by_hash;
-        for (int i : kv.second) {
+    {
+        // The hashing: a file of a size group that is alone in its group is never read. With a quick hash (the first bytes) every file of a group is
+        // first read only that far, and only the files that still agree are read whole: two files of one size that are not copies mostly differ in the
+        // first bytes. A file no longer than the quick part is done with the quick hash. The files are read by several threads (what costs on Windows
+        // is mostly the opening of each file, and that waits in parallel).
+        std::vector<int> work;
+        for (const auto& kv : by_size) if (kv.second.size() >= 2) for (int i : kv.second) work.push_back(i);
+        auto run_parallel = [&](const std::vector<int>& items, const std::function<void(int)>& fn) {
+            std::atomic<size_t> next{0};
+            auto worker = [&] {
+                for (;;) {
+                    const size_t k = next.fetch_add(1);
+                    if (k >= items.size() || cancelled()) return;
+                    fn(items[k]);
+                }
+            };
+            const int nt = std::max(1, std::min<int>(threads, static_cast<int>(items.size())));
+            std::vector<std::thread> pool;
+            for (int t = 1; t < nt; ++t) pool.emplace_back(worker);
+            worker();
+            for (auto& th : pool) th.join();
+        };
+        auto done_one = [&] { if (progress) progress->done.fetch_add(1); };
+        std::vector<int> full;   // the files that need the whole-file hash
+        if (quick_hash && quick_bytes > 0) {
+            run_parallel(work, [&](int i) {
+                LcFile& f = R.files[static_cast<size_t>(i)];
+                hashes[static_cast<size_t>(i)] = quick_hash(f.path);
+            });
             if (cancelled()) { stage(4); return R; }
-            const uint64_t h = hash(R.files[static_cast<size_t>(i)].path);
-            hashes[static_cast<size_t>(i)] = h;
-            if (progress) progress->done.fetch_add(1);
-            if (h) by_hash[h].push_back(i);
+            std::map<std::pair<long long, uint64_t>, std::vector<int>> by_quick;
+            for (int i : work) {
+                const LcFile& f = R.files[static_cast<size_t>(i)];
+                if (f.size <= quick_bytes) { done_one(); continue; }   // the quick hash is the whole file
+                if (hashes[static_cast<size_t>(i)] == 0) { done_one(); continue; }   // unreadable
+                by_quick[{f.size, hashes[static_cast<size_t>(i)]}].push_back(i);
+            }
+            for (const auto& kv : by_quick) {
+                if (kv.second.size() < 2) { for (int i : kv.second) { hashes[static_cast<size_t>(i)] = 0; done_one(); } continue; }   // alone: not a copy of anything
+                for (int i : kv.second) full.push_back(i);
+            }
+        } else {
+            full = work;
         }
-        for (const auto& hv : by_hash) for (size_t k = 1; k < hv.second.size(); ++k) dsu.join(hv.second[0], hv.second[k], static_cast<int>(LcKind::Identical));
+        run_parallel(full, [&](int i) {
+            hashes[static_cast<size_t>(i)] = hash(R.files[static_cast<size_t>(i)].path);
+            done_one();
+        });
+        if (cancelled()) { stage(4); return R; }
+        for (const auto& kv : by_size) {
+            if (kv.second.size() < 2) continue;
+            std::map<uint64_t, std::vector<int>> by_hash;
+            for (int i : kv.second) if (hashes[static_cast<size_t>(i)]) by_hash[hashes[static_cast<size_t>(i)]].push_back(i);
+            for (const auto& hv : by_hash) for (size_t k = 1; k < hv.second.size(); ++k) dsu.join(hv.second[0], hv.second[k], static_cast<int>(LcKind::Identical));
+        }
     }
 
     // 2. the same download: one YouTube id in the tags

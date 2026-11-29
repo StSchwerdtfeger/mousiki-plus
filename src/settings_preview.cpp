@@ -194,7 +194,17 @@ std::string pv_desc(int id, const Settings& s) {
         case kSidMdRatio:
             return "The shape of the picture: auto (the area's own shape, at most 16:9) or a fixed ratio from 1:1 to 21:9, with bars where the area has another shape. Needs Aspect Correction on.";
         case kSidReduceMotion:
-            return "true: when paused (or nothing plays) and no key was pressed for 3 seconds, the screen is redrawn about 10 times a second instead of at the full frame rate (4 when nothing moves). Saves CPU and terminal traffic, useful over SSH. Any key brings the full rate back; a turning sphere keeps it.";
+            return "true: when paused (or nothing plays) and no key was pressed for the Reduce Motion Delay (3 seconds), the screen is redrawn about 10 times a second instead of at the full frame rate (4 when nothing moves); MilkDrop is drawn at 10 pictures a second. Saves CPU and terminal traffic, useful over SSH. Any key brings the full rate back; a turning sphere keeps it (Pause Sphere stops it).";
+        case kSidReduceUnfocused:
+            return "true: when this terminal window has lost the keyboard focus (you work in another window) and nothing was touched for the Reduce Motion Delay, the screen is redrawn about 10 times a second (4 when nothing moves), also while a track plays; MilkDrop is drawn at 10 pictures a second. A playing video and a turning sphere keep their full rate. Needs a terminal that reports the focus (most do; tmux: set -g focus-events on); without that, the window counts as focused. Low Resource Mode turns it on.";
+        case kSidReduceDelay:
+            return "How long nothing is touched (no key) before Reduce Motion When Paused and Reduce Motion When Unfocused calm the screen down: 1 to 600 seconds, default 3. A longer delay keeps the screen lively for a while after you looked away; a short one saves more.";
+        case kSidLowResource:
+            return "true: Mousiki uses as little of the computer as it can. The Track Buffer is at most 8 MB (a window of about 24 seconds of a track), the spectrogram keeps no history (about 11 MB less), the screen is redrawn at most 15 times a second (a video and MilkDrop keep their own rates) and Reduce Motion When Paused is on.\nThe settings themselves are not changed: switched off, they all count again. A track that is playing keeps its buffer until the next one is loaded.";
+        case kSidTrackBuffer:
+            return "How much of a track is held decoded in memory, in MB (about 21 MB per minute of CD-quality stereo). A shorter track is held whole; a longer one in a moving window of this size that the decoder keeps filled ahead of the playing position. Seeking inside the window is instant, a jump outside it takes 10-60 ms (not noticeable). Smaller = less memory (8 MB = a window of about 24 seconds). Applies from the next track.";
+        case kSidMdDither:
+            return "The pattern of the dots where the MilkDrop effect dithers (Game Boy, EGA 16, Dither B/W and Gradient) and where the picture is reduced to the 256 colours of Sixel. auto = each look's own. It is the MilkDrop's own: the video's pattern is Video Dither Pattern.";
         case kSidMdPreset:
             return "The preset the visuals start with. [ENTER] opens the preset overlay to choose it.";
         case kSidMdUseFx:
@@ -248,7 +258,7 @@ PvKind kind_of(int id, const Settings& s) {
         case kSidVideoCover: return kPvNone;
         case kSidVideoClap: return kPvClap;
         case kSidMdPreset: return s.milkdrop_default_preset.empty() ? kPvDesc : kPvMilk;   // (Default Preset: its own preset live once one is chosen; before, the description)
-        case kSidMdUseFx: case kSidMdFx: case kSidMdColors: case kSidMdShowName: case kSidMdBright: case kSidMdSat: case kSidMdContrast: return kPvMilk;   // (a live preset: with the effect, the name box and the Sixel colours as set)
+        case kSidMdUseFx: case kSidMdFx: case kSidMdDither: case kSidMdColors: case kSidMdShowName: case kSidMdBright: case kSidMdSat: case kSidMdContrast: return kPvMilk;   // (a live preset: with the effect, the name box and the Sixel colours as set)
         case kSidDisk: case kSidDiskSpeed: case kSidDiskBorder: case kSidDiskVivid: return kPvDisk;
         case kSidSharpCorners: case kSidThickBorders: return kPvPane;
         case kSidAlbumCover: case kSidCoverMode: case kSidCoverContrast: case kSidCoverBrightness: case kSidCoverColors: case kSidCoverGradSat: case kSidCoverVivid: case kSidCoverChroma:
@@ -348,7 +358,7 @@ void App::settings_preview_draw(std::ostringstream& frame, int W, int MAX_Y, int
     {   // the MilkDrop preview: the preset "amandio c - secret garden 4" while its row is shown; the preset from before comes back afterwards
         Milkdrop& M = Milkdrop::instance();
         if (kind == kPvMilk && !milkdrop_usable())   // (no MilkDrop here: the rows of the MilkDrop settings keep their text, the field rows show the lyrics)
-            shown = (id == kSidMdPreset || id == kSidMdUseFx || id == kSidMdFx || id == kSidMdColors || id == kSidMdShowName || id == kSidMdBright || id == kSidMdSat || id == kSidMdContrast) ? kPvDesc : kPvLyrics;
+            shown = (id == kSidMdPreset || id == kSidMdUseFx || id == kSidMdFx || id == kSidMdDither || id == kSidMdColors || id == kSidMdShowName || id == kSidMdBright || id == kSidMdSat || id == kSidMdContrast) ? kPvDesc : kPvLyrics;
         // (the preset chosen as Default Preset; none chosen: the sample preset "amandio c - secret garden 4")
         const std::string md_want = shown == kPvMilk ? settings_.milkdrop_default_preset : std::string();
         auto md_play = [&] { if (md_want.empty()) M.play_named("amandio c - secret garden 4"); else M.play_path(md_want); P.md_cur = md_want; P.md_fresh = true; };

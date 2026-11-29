@@ -5,6 +5,7 @@
 #include "bars_presets.h"
 #include <filesystem>
 #include <iosfwd>
+#include <algorithm>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -138,6 +139,7 @@ struct Settings : VizPrefs {
     bool milkdrop_auto = false;        // MilkDropAuto=: Auto MilkDrop -- the field shows the visuals for every track (Auto Video is switched off meanwhile)
     bool milkdrop_auto_video_was = false;   // MilkDropAutoVideoWas=: Auto Video was on when Auto MilkDrop switched it off (it comes back with it)
     int milkdrop_fx = 0;               // MilkDropEffect=: a video effect over the MilkDrop pictures (its own: the video's are the track's), 0 off
+    int milkdrop_dither = 0;           // MilkDropDither=: the dither pattern of the MilkDrop pictures (0 auto = each look's own, then 1 .. 6 as VideoDither=); its own, the video's belongs to the video
     bool milkdrop_fixed_colors = false; // MilkDropSixelColors=adaptive|fixed: the colours of a palette picture (Sixel) from the picture itself, or the fixed 256
     std::string milkdrop_shuffle_folder;  // MilkDropShuffleFolder=: the preset folder that "Shuffle Favourites" shuffles ("" = Favourites; "Recommended"; or a folder made in the preset overlay)
     bool milkdrop_fav_shuffle = false; // MilkDropShuffleFavourites=: only the favourite presets (milkdrop_favourites.txt) are played
@@ -473,8 +475,11 @@ struct Settings : VizPrefs {
     // A quiet check for a newer release at start-up (once a day, shown once per version); config.txt: UpdateCheck=true|false.
     bool update_check = true;
     // Decoded audio above this many MB is not held whole in RAM but in a moving 2-minute window (see streaming_pcm.h);
-    // config.txt: TrackBufferMB. Default 64 (since batch 281; was 256): a stereo track up to about 3 minutes at 44.1 kHz is held whole.
-    static constexpr int kTrackBufferDefaultMB = 64, kTrackBufferMinMB = 64, kTrackBufferMaxMB = 16384;
+    // config.txt: TrackBufferMB. Default 24 (was 64, before that 256): a stereo track up to about 70 seconds at 44.1 kHz is held whole, a longer one in a window of
+    // that size (see StreamingPcm::reserve_for_seconds: 20 s .. 2 minutes). Seeks outside the window take about 10-60 ms (measured), so nothing is noticed.
+    static constexpr int kTrackBufferDefaultMB = 24, kTrackBufferMinMB = 8, kTrackBufferMaxMB = 16384;
+    static constexpr int kLowResourceBufferMB = 8;     // Low Resource Mode: the most the Track Buffer is then (a window of about 24 s at 44.1 kHz stereo)
+    static constexpr int kLowResourceMaxFps = 15;      // ... and the most pictures a second the screen is redrawn with (a video and MilkDrop keep their own rates)
     // The most this computer allows: a quarter of its RAM (with gapless playback two tracks can be held at once), at most
     // kTrackBufferMaxMB; kTrackBufferMaxMB when the RAM cannot be told.
     static int track_buffer_cap_mb();
@@ -487,6 +492,19 @@ struct Settings : VizPrefs {
     int terminal_rows = kTermRowsDefault;
     bool full_screen = false;
     bool reduce_motion_paused = true;   // ReduceMotionWhenPaused=: paused (or nothing playing) and untouched for a few seconds, the screen is redrawn at a low rate (POSIX terminals)
+    // Low Resource Mode (LowResourceMode=): the Track Buffer is at most kLowResourceBufferMB, the spectrogram keeps no history, the screen is redrawn at most
+    // kLowResourceMaxFps times a second and Reduce Motion When Paused is on. The settings themselves are not changed: switched off, they all come back.
+    bool low_resource = false;
+    int effective_track_buffer_mb() const { return low_resource ? std::min(track_buffer_mb, kLowResourceBufferMB) : track_buffer_mb; }
+    bool effective_spectro_history() const { return spectro_history && !low_resource; }
+    bool effective_reduce_motion() const { return reduce_motion_paused || low_resource; }
+    // How long nothing is touched before the screen calms down (ReduceMotionDelay=, seconds), and the focus-based form: a terminal window that
+    // lost the keyboard focus (ReduceMotionUnfocused=) is calmed the same way while a track plays too. Low Resource Mode switches that on.
+    static constexpr int kReduceDelayDefault = 3, kReduceDelayMin = 1, kReduceDelayMax = 600;
+    int reduce_motion_delay = kReduceDelayDefault;
+    bool reduce_motion_unfocused = false;
+    bool effective_reduce_unfocused() const { return reduce_motion_unfocused || low_resource; }
+    int effective_reduce_delay() const { return std::clamp(reduce_motion_delay, kReduceDelayMin, kReduceDelayMax); }
     // true: Mousiki leaves the terminal alone whatever Terminal Size / Full Screen say (they stay as they are); UseTerminalSettings.
     bool use_terminal_settings = false;
     // The desktop's media controls (Linux: MPRIS; macOS: Now Playing + media keys); config.txt: MediaKeys=true|false.

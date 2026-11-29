@@ -26,7 +26,7 @@ so the caller can show progress and apply results incrementally while the
 batch is still running. stdout is line-flushed for exactly that reason.
 
 Each request may carry a "want" list (any of "artist", "title", "album",
-"year"): what the editor's FETCH row asked for. Artist and title come straight
+"year", "genre"): what the editor's FETCH row asked for. Artist and title come straight
 from the AcoustID answer. Album and year are specific to a pressing, so they
 take a second step: the recording's MusicBrainz id (part of the AcoustID
 answer) is looked up at MusicBrainz, whose releases are grouped into album
@@ -34,7 +34,14 @@ candidates (an album, its remaster, ...) and year candidates, best first. The
 result then carries the first candidate as the value plus the whole list as
 "album_choices" / "year_choices" ([{"value": ..., "aux": ...}]; for an album
 "aux" is its year), and the editor lets the user pick. MusicBrainz is only
-asked when album or year is wanted, and at most once per second.
+asked when album, year or genre is wanted, and at most once per second.
+
+The genre is a property of the SONG, not of a pressing, so it is looked up by
+artist and song title (the request's "artist" / "title": what the file or the
+pending edit says), never by the fingerprint: MusicBrainz is searched for the
+recording, whose genres come back as "genre_choices" (the most voted first);
+when the recording has none, the genres of its artist are used. A request that
+wants only the genre does not fingerprint the file at all.
 
 Deliberately stdlib-only (urllib, no `requests`): the lyrics helper is the
 only script that needs the third-party package, and metadata lookup should
@@ -495,6 +502,96 @@ def album_year_fields(mbid, want):
     return fields, ""
 
 
+# ---------------------------------------------------------------------
+# MusicBrainz (genre, by artist + song title)
+# ---------------------------------------------------------------------
+
+MB_ROOT = MB_API.rsplit("/recording/", 1)[0] if "/recording/" in MB_API else "https://musicbrainz.org/ws/2"
+
+
+def mb_json(path, params):
+    """One MusicBrainz answer as a dict ({} on 404), or raise a LookupError. Paced like every MusicBrainz request."""
+    url = MB_ROOT + "/" + path + "?" + urllib.parse.urlencode(dict(params, fmt="json"))
+    req = urllib.request.Request(url, headers={"User-Agent": MB_USER_AGENT, "Accept": "application/json"})
+    raw = None
+    for attempt in range(3):
+        mb_gate.wait(MB_GAP)
+        try:
+            with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+                raw = resp.read(MAX_BODY).decode("utf-8", "replace")
+            break
+        except urllib.error.HTTPError as e:
+            if e.code in (429, 503) and attempt < 2:
+                time.sleep(2.5 * (attempt + 1))
+                continue
+            if e.code == 404:
+                return {}
+            raise LookupError("MUSICBRAINZ", "MusicBrainz HTTP %d" % e.code)
+        except (urllib.error.URLError, OSError):
+            if attempt < 2:
+                time.sleep(2.0)
+                continue
+            raise LookupError("MUSICBRAINZ", "MusicBrainz not reachable")
+    try:
+        data = json.loads(raw)
+    except (ValueError, TypeError):
+        raise LookupError("MUSICBRAINZ", "unreadable answer from MusicBrainz")
+    return data if isinstance(data, dict) else {}
+
+
+def _norm(text):
+    return " ".join("".join(c if c.isalnum() else " " for c in (text or "").casefold()).split())
+
+
+def genre_names(genres):
+    """Genre names of a MusicBrainz "genres" list, most voted first, each once, nicely capitalised, at most 6."""
+    out, seen = [], set()
+    for g in sorted((x for x in (genres or []) if isinstance(x, dict) and x.get("name")),
+                    key=lambda x: -(x.get("count") or 0)):
+        name = g["name"].strip()
+        if not name or name.casefold() in seen:
+            continue
+        seen.add(name.casefold())
+        out.append(" ".join(w[:1].upper() + w[1:] for w in name.split(" ")) if name == name.lower() else name)
+    return out[:6]
+
+
+def genre_lookup(artist, title):
+    """(genre names, note) of the song `title` by `artist`, found by name at MusicBrainz."""
+    query = 'recording:"%s" AND artist:"%s"' % (title.replace('"', " "), artist.replace('"', " "))
+    found = mb_json("recording", {"query": query, "limit": 8})
+    want_title, want_artist = _norm(title), _norm(artist)
+    best = None
+    for rec in found.get("recordings") or []:
+        if not isinstance(rec, dict) or not rec.get("id"):
+            continue
+        if _norm(rec.get("title")) != want_title:
+            continue
+        credit = rec.get("artist-credit") or []
+        names = [_norm((c.get("artist") or {}).get("name")) for c in credit if isinstance(c, dict)]
+        names += [_norm(c.get("name")) for c in credit if isinstance(c, dict)]
+        joined = _norm("".join(c.get("name", "") + c.get("joinphrase", "") for c in credit if isinstance(c, dict)))
+        if want_artist not in names and want_artist != joined:
+            continue
+        best = rec
+        break
+    if best is None:
+        return [], "no song %s - %s at MusicBrainz" % (artist, title)
+    data = mb_json("recording/" + urllib.parse.quote(best["id"]), {"inc": "genres"})
+    names = genre_names(data.get("genres"))
+    if names:
+        return names, ""
+    for c in best.get("artist-credit") or []:       # the song has no genre of its own: its artist's genres
+        aid = ((c or {}).get("artist") or {}).get("id")
+        if not aid:
+            continue
+        adata = mb_json("artist/" + urllib.parse.quote(aid), {"inc": "genres"})
+        names = genre_names(adata.get("genres"))
+        if names:
+            return names, "genre of the artist (the song has none at MusicBrainz)"
+    return [], "MusicBrainz has no genre for %s - %s" % (artist, title)
+
+
 def lookup_one(item):
     path = item.get("path") or ""
     if not path:
@@ -508,9 +605,30 @@ def lookup_one(item):
 
     name = os.path.splitext(os.path.basename(path))[0]
     label = (item.get("title") or "").strip() or name
-    want = set(w for w in (item.get("want") or []) if w in ("artist", "title", "album", "year"))
+    want = set(w for w in (item.get("want") or []) if w in ("artist", "title", "album", "year", "genre"))
     if not want:
         want = {"artist", "title"}   # an older caller: exactly what this script always returned
+
+    if want == {"genre"}:       # by artist and song title: no fingerprint needed
+        artist_in, title_in = (item.get("artist") or "").strip(), (item.get("title") or "").strip()
+        if not artist_in or not title_in:
+            emit({"ok": False, "path": path, "error": "NO_TAGS",
+                  "detail": "the genre is looked up by artist and title: %s is missing" % ("the artist" if not artist_in else "the title")})
+            return
+        try:
+            names, note = genre_lookup(artist_in, title_in)
+        except LookupError as e:
+            emit({"ok": False, "path": path, "error": e.code, "detail": e.detail})
+            return
+        if not names:
+            emit({"ok": False, "path": path, "error": "NOT_FOUND", "detail": note})
+            return
+        out = {"ok": True, "path": path, "genre": names[0],
+               "genre_choices": [{"value": n, "aux": ""} for n in names]}
+        if note:
+            out["note"] = note
+        emit(out)
+        return
 
     try:
         duration, fp = fingerprint(path)
@@ -545,6 +663,22 @@ def lookup_one(item):
                 out["note"] = note
         except LookupError as e:
             out["note"] = e.detail
+    if "genre" in want:
+        a = (item.get("artist") or "").strip() or artist or ""
+        t = (item.get("title") or "").strip() or title or ""
+        if "artist" in want and artist:      # artist / title fetched in the same pass: the song as AcoustID names it
+            a = artist
+        if "title" in want and title:
+            t = title
+        try:
+            names, note = genre_lookup(a, t) if a and t else ([], "the genre needs an artist and a title")
+            if names:
+                out["genre"] = names[0]
+                out["genre_choices"] = [{"value": n, "aux": ""} for n in names]
+            if note:
+                out["note"] = out.get("note") or note
+        except LookupError as e:
+            out["note"] = out.get("note") or e.detail
     emit(out)
 
 

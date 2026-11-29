@@ -8,6 +8,8 @@
 //  * What a file had of its own (plays, its style) goes to the copy that stays; a list of where each file came from is written next to them, and
 //    [u] puts the newest batch back.
 //  * "Let it rest" keeps a group out of the way for good: it is a deliberate copy (an album and a single, a remaster ...).
+#include <chrono>
+#include <thread>
 #include "app.h"
 #include "app_state_lcheck.h"
 #include "app_dirs.h"
@@ -163,6 +165,7 @@ void App::libcheck_start() {
     lc_->last_progress = -1;
     std::shared_ptr<BgTasks> bg = bg_;
     spawn_bg("library check", [job, bg]() {
+        const auto t_start = std::chrono::steady_clock::now();
         job->progress.stage.store(1);
         job->progress.total.store(static_cast<int>(job->input.size()));
         job->progress.done.store(0);
@@ -174,8 +177,18 @@ void App::libcheck_start() {
             if (f.dur_ms <= 0) f.dur_ms = FilePrints::get().duration_ms_of(f.path);
             job->progress.done.fetch_add(1);
         }
+        const auto t_sizes = std::chrono::steady_clock::now();
+        const int threads = static_cast<int>(std::max(1u, std::min(4u, std::thread::hardware_concurrency())));
         job->result = lc_find_duplicates(std::move(job->input), job->rested,
-                                         [job](const std::string& p) { return lc_hash_file(p, &job->progress.cancel); }, &job->progress);
+                                         [job](const std::string& p) { return lc_hash_file(p, &job->progress.cancel); }, &job->progress,
+                                         threads,
+                                         [job](const std::string& p) { return lc_hash_file(p, &job->progress.cancel, 65536); }, 65536);
+        if (ConsoleLog::instance().perf_log()) {   // (--perf-log: where the time of the check goes)
+            const auto t_end = std::chrono::steady_clock::now();
+            const auto ms = [](auto a, auto b) { return static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(b - a).count()); };
+            ConsoleLog::instance().log_basic("library check: sizes and lengths " + std::to_string(ms(t_start, t_sizes)) + " ms, hashes and groups " +
+                                             std::to_string(ms(t_sizes, t_end)) + " ms");
+        }
         job->finished.store(true);
     });
 }

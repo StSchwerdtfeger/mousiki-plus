@@ -871,30 +871,62 @@ bool App::main_lyrics_translation_possible(std::string* label) const {
     return true;
 }
 
+// The lyrics of the running video (the small field's video view or the big video overlay) have a translation saved, and lyrics are shown with it.
+bool App::video_lyrics_translation_possible(std::string* label) const {
+    if (audiobook_ || !has_track_ || !settings_.lyrics_on()) return false;
+    if (!video_full_ && !(mode_ == Mode::Browse && settings_.video_mode && settings_.video_view)) return false;
+    if (video_lyr_mode_for(current_.path) == 0) return false;   // (no lyric line shown: only the Latin letters switch)
+    std::vector<LyricLine> lines;
+    {
+        std::lock_guard<std::mutex> lock(lyrics_.mutex);
+        if (!lyrics_.ready) return false;
+        lines = lyrics_.result.lines;
+    }
+    if (lines.empty()) return false;
+    const std::vector<VTr>& all = video_translations(lines);
+    if (all.empty()) return false;
+    if (label) *label = all[static_cast<size_t>(std::clamp(vfull_tr_idx_, 0, static_cast<int>(all.size()) - 1))].label;
+    return true;
+}
+
+// HKeyTranslit (SHIFT+' / SHIFT+2): the Latin letters; with lyrics that have a saved translation (the lyrics field, the video view of the
+// main screen and the big video overlay) four stops: the lyrics -> in Latin letters -> the lyrics + the translation -> in Latin letters + the
+// translation. For a video the translation part is the track's own "Use Lyrics on Video" (the TAB key of the big video overlay does the same).
 void App::main_translit_key() {
     std::string label;
     const auto hk = settings_.hotkeys.find("HKeyTranslit");
     const std::string key = hk != settings_.hotkeys.end() && !hk->second.empty() ? pretty_key(hk->second) : std::string("\"");
-    if (!main_lyrics_translation_possible(&label)) {   // (no lyrics with a translation on the field: the plain Latin letters switch)
+    const bool vid = video_lyrics_translation_possible(&label);
+    if (!vid && !main_lyrics_translation_possible(&label)) {   // (no lyrics with a translation on the screen: the plain Latin letters switch)
         main_lyr_tr_ = false;
         toggle_latin_letters();
         return;
     }
+    const int vmode = vid ? video_lyr_mode_for(current_.path) : 0;
+    const bool tr_now = vid ? vmode >= 2 : main_lyr_tr_;
+    auto set_tr = [&](bool on) {
+        if (!vid) { main_lyr_tr_ = on; return; }
+        VideoTrackOpts o = cover_track_video_opts(path_utf8(current_.path));
+        o.lyrics = on ? (vmode == 3 ? 3 : 2) : 1;
+        set_cover_track_video_opts(path_utf8(current_.path), o);
+        video_pic_key_.clear();
+    };
     const std::string tr = "translation" + (label.empty() ? std::string() : " (" + label + ")");
-    if (main_lyr_tr_ && settings_.latin_letters) {      // the fourth stop -> the lyrics as they are
-        main_lyr_tr_ = false;
+    const std::string what = vid ? "Video lyrics: " : "Lyrics: ";
+    if (tr_now && settings_.latin_letters) {            // the fourth stop -> the lyrics as they are
+        set_tr(false);
         toggle_latin_letters();
-        status_line_ = "Lyrics: as they are -- " + key + " again: in Latin letters";
-    } else if (main_lyr_tr_) {                          // the third stop -> in Latin letters + the translation
+        status_line_ = what + "as they are -- " + key + " again: in Latin letters";
+    } else if (tr_now) {                                // the third stop -> in Latin letters + the translation
         toggle_latin_letters();
-        status_line_ = "Lyrics: in Latin letters + the " + tr + " -- " + key + " again: the lyrics as they are";
+        status_line_ = what + "in Latin letters + the " + tr + " -- " + key + " again: the lyrics as they are";
     } else if (settings_.latin_letters) {               // the second stop -> the lyrics + the translation
         toggle_latin_letters();
-        main_lyr_tr_ = true;
-        status_line_ = "Lyrics: the lyrics + the " + tr + " -- " + key + " again: in Latin letters + the translation";
+        set_tr(true);
+        status_line_ = what + "the lyrics + the " + tr + " -- " + key + " again: in Latin letters + the translation";
     } else {                                            // the first stop -> in Latin letters
         toggle_latin_letters();
-        status_line_ = "Lyrics: in Latin letters -- " + key + " again: the lyrics + the translation";
+        status_line_ = what + "in Latin letters -- " + key + " again: the lyrics + the translation";
     }
     force_redraw_ = true;
 }
@@ -1170,7 +1202,7 @@ void App::run_poll_terminal(TerminalIO& term, bool& gfx_shown) {
 bool App::spectro_keep_analysing(bool on_screen) {
     const auto now = std::chrono::steady_clock::now();
     if (on_screen || spectro_.hidden_since == std::chrono::steady_clock::time_point{}) spectro_.hidden_since = now;
-    const SpectroKeep k = spectro_keep_policy(has_track_, settings_.spectro_history, on_screen, std::chrono::duration<double>(now - spectro_.hidden_since).count());
+    const SpectroKeep k = spectro_keep_policy(has_track_, settings_.effective_spectro_history(), on_screen, std::chrono::duration<double>(now - spectro_.hidden_since).count());
     if (k.release) spectro().release();   // (nothing to do when nothing is held)
     return k.analyse;
 }
@@ -1203,6 +1235,7 @@ void App::run_tick() {
     poll_pending_bulk_add();
     poll_pending_atp();
     libcheck_poll();
+    if (!queue_.empty()) queue_self_heal(false);   // (a slice of the queue every 20 s)
     play_mode_poll();
     if (!queue_.empty() && (qmp_rev_ != video_rev_ || qmp_n_ != all_local_tracks_.size())) { qmp_rev_ = video_rev_; qmp_n_ = all_local_tracks_.size(); queue_merge_pairs(); }
     borrow_video_tags();
@@ -1706,15 +1739,28 @@ int App::run() {
             // showing: about 10 frames a second are plenty for a slowly turning disk. Any key brings the full rate back (the wait below
             // ends with it). Measured (idle, paused): 2.3% of a core at 30 fps, 1.0% at 10, 0.5% with the 4 below.
             // A turning sphere is left alone (at 10 frames a second it stutters): it keeps the full rate; Pause Sphere stops it instead.
-            const bool calm = settings_.reduce_motion_paused && mode_ == Mode::Browse && (!has_track_ || player_.is_paused()) &&
-                              !sphere_turning_ && !milkdrop_drawn_ && std::chrono::steady_clock::now() - last_input_ > std::chrono::seconds(3);
+            // (Low Resource Mode switches it on whatever the setting says.) MilkDrop is calmed too: it is drawn at 10 pictures a second (the render
+            // thread is told in milkdrop_apply_settings()), so a paused screen with visuals costs a third of what it did.
+            // The delay is Reduce Motion Delay (3 s). The focus-based form (Reduce Motion When Unfocused): the terminal window told that it lost the
+            // focus, and the delay has passed since the last key: calm as well while a track plays -- except a playing video, which keeps its pictures.
+            const bool focused = terminal_has_focus();
+            if (focused && !term_focus_prev_) last_input_ = std::chrono::steady_clock::now();   // (the focus is back: the full rate at once)
+            term_focus_prev_ = focused;
+            const bool idle_for = std::chrono::steady_clock::now() - last_input_ > std::chrono::seconds(settings_.effective_reduce_delay());
+            const bool video_runs = has_track_ && !player_.is_paused() && settings_.video_mode && (settings_.video_view || video_full_) && video_.has_video();
+            const bool idle_calm = idle_for && ((settings_.effective_reduce_motion() && mode_ == Mode::Browse && (!has_track_ || player_.is_paused())) ||
+                                                (settings_.effective_reduce_unfocused() && !focused && !video_runs));
+            md_calm_ = idle_calm;
+            const bool calm = idle_calm && !sphere_turning_ && !milkdrop_drawn_;
             if (calm) fps = std::min(fps, 10);
+            // Low Resource Mode: the screen is never redrawn more than 15 times a second (a video and MilkDrop below keep their own rates)
+            if (settings_.low_resource) fps = std::min(fps, Settings::kLowResourceMaxFps);
             // ... and when 20 of them in a row (2 s) were exactly the same, the screen stands still (paused, nothing moving): 4 a second are
             // enough to notice what arrives (a cover, a lyrics result, a command of the remote app); a key or a change brings the 10 back at once.
             const bool resting = calm && still_frames >= 20;
             if (resting) fps = std::min(fps, 4);
             // MilkDrop on the screen at more pictures a second than the loop's rate: the loop follows them (MilkDrop Frame Rate 45 / 60)
-            if (milkdrop_drawn_) fps = std::max(fps, std::clamp(settings_.milkdrop_fps, 10, 60));
+            if (milkdrop_drawn_) fps = idle_calm ? 10 : std::max(fps, std::clamp(settings_.milkdrop_fps, 10, 60));
             // A video on the screen: the loop wakes up at the moment the next picture of the film is due (its time against the audio clock), so
             // every picture is shown at its own moment. (It used to wake 60 times a second: a 25 fps film then showed its pictures for 33 and 50 ms
             // in turn -- an uneven motion.) While the decoder has nothing waiting (starting, a seek) it looks 60 times a second as before.

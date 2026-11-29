@@ -33,6 +33,7 @@ const char* meta_field_name(int i) {
         case 2: return "title";
         case 3: return "album";
         case 4: return "year";
+        case 5: return "genre";
         default: return "";
     }
 }
@@ -44,6 +45,7 @@ const char* meta_field_label(int i) {
         case 2: return "TITLE";
         case 3: return "ALBUM";
         case 4: return "YEAR";
+        case 5: return "GENRE";
         default: return "";
     }
 }
@@ -74,6 +76,7 @@ const char* meta_fetch_opt_label(int i) {
         case 3: return "title";
         case 4: return "album";
         case 5: return "year";
+        case 6: return "genre";
         default: return "";
     }
 }
@@ -81,7 +84,7 @@ const char* meta_fetch_opt_label(int i) {
 unsigned meta_fetch_opt_toggle(unsigned opts, int i) {
     if (i < 0 || i >= kMetaFetchOptCount) return opts;
     const unsigned bit = 1u << i;
-    const unsigned tags = 0x3Cu;                      // artist | title | album | year
+    const unsigned tags = kMetaFetchTagBits;         // artist | title | album | year | genre
     if (opts & bit) {                                 // unticking
         const unsigned rest = opts & ~bit;
         return rest ? rest : opts;                    // never leave nothing ticked
@@ -311,7 +314,7 @@ bool is_mp3_name(const std::string& ext) {
 Id3EditResult edit_mp3_tag(const fs::path& path, const MetaEditEntry& e, std::string* err) {
     std::vector<std::pair<std::string, std::string>> edits;
     auto add = [&](MetaField f, const char* frame) { if (e.edited[static_cast<int>(f)]) edits.emplace_back(frame, e.value[static_cast<int>(f)]); };
-    add(MetaField::Title, "TIT2"); add(MetaField::Artist, "TPE1"); add(MetaField::Album, "TALB"); add(MetaField::Year, "YEAR");
+    add(MetaField::Title, "TIT2"); add(MetaField::Artist, "TPE1"); add(MetaField::Album, "TALB"); add(MetaField::Year, "YEAR"); add(MetaField::Genre, "TCON");
     return id3_edit_text_frames(path, edits, err);
 }
 
@@ -348,7 +351,8 @@ bool apply_meta_entry(const MetaEditEntry& e, std::string* err, std::string* new
     bool want_tags = e.edited[static_cast<int>(MetaField::Artist)] ||
                      e.edited[static_cast<int>(MetaField::Title)] ||
                      e.edited[static_cast<int>(MetaField::Album)] ||
-                     e.edited[static_cast<int>(MetaField::Year)];
+                     e.edited[static_cast<int>(MetaField::Year)] ||
+                     e.edited[static_cast<int>(MetaField::Genre)];
     if (want_tags && chipmeta::applies(old_path)) {
         // Tracker modules and chiptunes: ffmpeg cannot write them. The fields the file can hold go into its header, the
         // others into the side file next to it (see chip_meta.h).
@@ -375,6 +379,7 @@ bool apply_meta_entry(const MetaEditEntry& e, std::string* err, std::string* new
         add_meta(static_cast<int>(MetaField::Title), "title");
         add_meta(static_cast<int>(MetaField::Album), "album");
         add_meta(static_cast<int>(MetaField::Year), "date"); // containers all call the year "date"
+        add_meta(static_cast<int>(MetaField::Genre), "genre");
         cmd.push_back(path_utf8(tmp));
 
         ProcResult r = run_capture(cmd, /*merge_stderr=*/true);

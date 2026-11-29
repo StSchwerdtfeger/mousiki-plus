@@ -172,6 +172,10 @@ void terminal_background_restore();
 // says. Only writes when it changes; given back with the background on exit.
 void terminal_default_text(const std::string& palette);
 
+// False while the terminal window has told that it lost the keyboard focus (focus reporting, ESC [ ? 1004 h; Windows: the console's focus events); true
+// otherwise, also when the terminal does not report it.
+bool terminal_has_focus();
+
 class TerminalIO {
 public:
     TerminalIO();

@@ -40,7 +40,7 @@ template <size_t N> int md_step(const int (&a)[N], int cur, int dir) {
 }
 // (in the order of the overlay: general / shuffle and transition / graphics and performance)
 enum MdRow { kMdPreset, kMdBrowse, kMdRandom, kMdLock, kMdName, kMdUseFx, kMdFx, kMdView, kMdIndSet, kMdIndRevert, kMdIndReset, kMdIndCopy, kMdUndo, kMdIndOn,
-             kMdBright, kMdSat, kMdContrast,
+             kMdBright, kMdSat, kMdContrast, kMdDither,
              kMdDuration, kMdShuffle, kMdFolder, kMdFavShuffle, kMdHardCuts, kMdCutSens, kMdTransition, kMdHcd, kMdVar,
              kMdFps, kMdRes, kMdGpu, kMdColors, kMdMesh, kMdAspect, kMdRatio, kMdClean, kMdRows };
 const char* md_label(int row, bool ts) {
@@ -51,7 +51,7 @@ const char* md_label(int row, bool ts) {
         case kMdIndSet: return "Set current values as individual settings"; case kMdIndRevert: return "Reset to last track settings";
         case kMdIndReset: return "Reset individual values to default settings"; case kMdIndCopy: return "Set individual settings as default settings";
         case kMdUndo: return "Undo change"; case kMdIndOn: return "Use individual settings for this track";
-        case kMdBright: return "Brightness"; case kMdSat: return "Saturation"; case kMdContrast: return "Contrast";
+        case kMdBright: return "Brightness"; case kMdSat: return "Saturation"; case kMdContrast: return "Contrast"; case kMdDither: return "Dither Pattern";
         case kMdDuration: return "Preset Duration"; case kMdShuffle: return "Shuffle All Presets"; case kMdFolder: return "Shuffle Folder"; case kMdFavShuffle: return "Shuffle Favourites";
         case kMdHardCuts: return "Hard Cuts"; case kMdCutSens: return "Hard Cut Sensitivity"; case kMdTransition: return "Preset Transition";
         case kMdHcd: return "Hard Cut Interval"; case kMdVar: return "Duration Variance";
@@ -91,7 +91,7 @@ void App::milkdrop_apply_settings() const {
     MilkdropOptions o;
     o.presets_dir = settings_.milkdrop_presets;
     for (const std::string& e : settings_.milkdrop_extra_paths) if (!e.empty()) o.extra_dirs.push_back(e);
-    o.fps = std::clamp(settings_.milkdrop_fps, 10, 60);
+    o.fps = md_calm_ ? 10 : std::clamp(settings_.milkdrop_fps, 10, 60);   // (Reduce Motion When Paused / Low Resource Mode: 10 while paused and untouched)
     o.max_width = std::clamp(settings_.milkdrop_res, 160, 1920);
     o.preset_seconds = e.dur;
     o.shuffle = e.shuffle;
@@ -326,7 +326,7 @@ static bool md_track_any(const MilkdropTrackOpts& t) {   // the track has indivi
 }
 
 static bool md_global_row(int row) {   // (how the pictures are drawn: not a matter of one track)
-    return row == kMdFolder || row == kMdBright || row == kMdSat || row == kMdContrast || row == kMdFps || row == kMdRes || row == kMdGpu || row == kMdColors || row == kMdHcd || row == kMdVar || row == kMdMesh || row == kMdAspect || row == kMdRatio || row == kMdClean;
+    return row == kMdFolder || row == kMdBright || row == kMdSat || row == kMdContrast || row == kMdDither || row == kMdFps || row == kMdRes || row == kMdGpu || row == kMdColors || row == kMdHcd || row == kMdVar || row == kMdMesh || row == kMdAspect || row == kMdRatio || row == kMdClean;
 }
 
 // The playing track has individual MilkDrop settings in force: the visuals menu then shows them (and "(this track)") and what is changed there only
@@ -353,7 +353,7 @@ App::MdSnap App::md_snap() const {
     s.trk = md_trk_; s.preset_changed = md_preset_changed_;
     s.preset = Milkdrop::instance().preset_path(); s.locked = Milkdrop::instance().locked();
     s.secs = settings_.milkdrop_preset_secs; s.cut_sens = settings_.milkdrop_cut_sens; s.trans = settings_.milkdrop_transition; s.fps = settings_.milkdrop_fps;
-    s.res = settings_.milkdrop_res; s.bright = settings_.milkdrop_bright; s.sat = settings_.milkdrop_sat; s.contrast = settings_.milkdrop_contrast;
+    s.res = settings_.milkdrop_res; s.bright = settings_.milkdrop_bright; s.sat = settings_.milkdrop_sat; s.contrast = settings_.milkdrop_contrast; s.dither = settings_.milkdrop_dither;
     s.hcd = settings_.milkdrop_hcd; s.var = settings_.milkdrop_var; s.mesh = settings_.milkdrop_mesh; s.ratio = settings_.milkdrop_ratio; s.fx = settings_.milkdrop_fx;
     s.shuffle = settings_.milkdrop_shuffle; s.fav = settings_.milkdrop_fav_shuffle; s.cuts = settings_.milkdrop_hard_cuts; s.aspect = settings_.milkdrop_aspect;
     s.clean = settings_.milkdrop_clean; s.fx_on = settings_.milkdrop_fx_on; s.fixed = settings_.milkdrop_fixed_colors; s.name = settings_.milkdrop_show_name;
@@ -364,14 +364,14 @@ App::MdSnap App::md_snap() const {
 
 bool App::md_snap_same(const MdSnap& a, const MdSnap& b) {
     return a.trk == b.trk && a.preset_changed == b.preset_changed && a.preset == b.preset && a.locked == b.locked && a.secs == b.secs && a.cut_sens == b.cut_sens &&
-           a.trans == b.trans && a.fps == b.fps && a.res == b.res && a.bright == b.bright && a.sat == b.sat && a.contrast == b.contrast && a.hcd == b.hcd && a.var == b.var &&
+           a.trans == b.trans && a.fps == b.fps && a.res == b.res && a.bright == b.bright && a.sat == b.sat && a.contrast == b.contrast && a.dither == b.dither && a.hcd == b.hcd && a.var == b.var &&
            a.mesh == b.mesh && a.ratio == b.ratio && a.fx == b.fx && a.shuffle == b.shuffle && a.fav == b.fav && a.cuts == b.cuts && a.aspect == b.aspect && a.clean == b.clean &&
            a.fx_on == b.fx_on && a.fixed == b.fixed && a.name == b.name && a.autom == b.autom && a.lock_setting == b.lock_setting && a.folder == b.folder && a.gpu == b.gpu && a.defpreset == b.defpreset;
 }
 
 void App::md_restore(const MdSnap& s) {
     settings_.milkdrop_preset_secs = s.secs; settings_.milkdrop_cut_sens = s.cut_sens; settings_.milkdrop_transition = s.trans; settings_.milkdrop_fps = s.fps;
-    settings_.milkdrop_res = s.res; settings_.milkdrop_bright = s.bright; settings_.milkdrop_sat = s.sat; settings_.milkdrop_contrast = s.contrast;
+    settings_.milkdrop_res = s.res; settings_.milkdrop_bright = s.bright; settings_.milkdrop_sat = s.sat; settings_.milkdrop_contrast = s.contrast; settings_.milkdrop_dither = s.dither;
     settings_.milkdrop_hcd = s.hcd; settings_.milkdrop_var = s.var; settings_.milkdrop_mesh = s.mesh; settings_.milkdrop_ratio = s.ratio; settings_.milkdrop_fx = s.fx;
     settings_.milkdrop_shuffle = s.shuffle; settings_.milkdrop_fav_shuffle = s.fav; settings_.milkdrop_hard_cuts = s.cuts; settings_.milkdrop_aspect = s.aspect;
     settings_.milkdrop_clean = s.clean; settings_.milkdrop_fx_on = s.fx_on; settings_.milkdrop_fixed_colors = s.fixed; settings_.milkdrop_show_name = s.name;
@@ -466,6 +466,7 @@ std::string App::milkdrop_row_value(int row, const MilkdropTrackOpts* rec) const
         case kMdBright: return std::to_string(std::clamp(settings_.milkdrop_bright, 0, 100)) + "%";
         case kMdSat: return std::to_string(std::clamp(settings_.milkdrop_sat, 0, 100)) + "%";
         case kMdContrast: return std::to_string(std::clamp(settings_.milkdrop_contrast, 0, 100)) + "%";
+        case kMdDither: return dither_name(std::clamp(settings_.milkdrop_dither, 0, kDitherPatterns - 1));
         case kMdColors: return settings_.milkdrop_fixed_colors ? "fixed" : "adaptive";
         case kMdName: return own(ts ? rec->name : 0, onoff(ts ? rec->name == 1 : settings_.milkdrop_show_name), onoff(settings_.milkdrop_show_name));
         case kMdHcd: return std::to_string(std::clamp(settings_.milkdrop_hcd, 3, 120)) + " s";
@@ -832,6 +833,11 @@ void App::milkdrop_menu_adjust(int row, int dir) {
         case kMdBright: settings_.milkdrop_bright = std::clamp(settings_.milkdrop_bright + 5 * dir, 0, 100); milkdrop_pic_key_.clear(); break;
         case kMdSat: settings_.milkdrop_sat = std::clamp(settings_.milkdrop_sat + 5 * dir, 0, 100); milkdrop_pic_key_.clear(); break;
         case kMdContrast: settings_.milkdrop_contrast = std::clamp(settings_.milkdrop_contrast + 5 * dir, 0, 100); milkdrop_pic_key_.clear(); break;
+        case kMdDither:
+            settings_.milkdrop_dither = (std::clamp(settings_.milkdrop_dither, 0, kDitherPatterns - 1) + (dir < 0 ? kDitherPatterns - 1 : 1)) % kDitherPatterns;
+            milkdrop_pic_key_.clear();
+            status_line_ = std::string("milkdrop dither pattern: ") + dither_name(settings_.milkdrop_dither) + " (the dots of the looks that dither; the video's own pattern is not touched)";
+            break;
         case kMdHcd: settings_.milkdrop_hcd = md_step(kMdHcdSteps, settings_.milkdrop_hcd, dir); break;
         case kMdVar: settings_.milkdrop_var = md_step(kMdVarSteps, settings_.milkdrop_var, dir); break;
         case kMdMesh: settings_.milkdrop_mesh = std::clamp(settings_.milkdrop_mesh + dir, 0, 3); status_line_ = "milkdrop mesh: " + mesh_name(settings_.milkdrop_mesh) + " -- the visuals restart"; break;

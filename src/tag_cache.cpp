@@ -1,6 +1,6 @@
 // The library's tags between runs (see tag_cache.h).
 //
-// One line per file, tab-separated: path, size, mtime, duration, title, artist, album, year. A tab, line break or backslash
+// One line per file, tab-separated: path, size, mtime, duration, title, artist, album, year, genre. A tab, line break or backslash
 // inside a field is written as \t, \n, \r or \\. The first line names the format; a file with another first line is ignored
 // (read again from scratch), so a later change of the format only costs one sweep.
 #include "app_dirs.h"
@@ -18,7 +18,7 @@ namespace fs = std::filesystem;
 namespace muisc {
 
 namespace {
-constexpr const char* kHeader = "# mousiki tag cache 1";
+constexpr const char* kHeader = "# mousiki tag cache 2";   // (2: + the genre column; an older file is read again, which is the one pass that reads the genre too)
 
 std::string esc(const std::string& s) {
     std::string o;
@@ -86,7 +86,7 @@ TagCacheMap tag_cache_load(const fs::path& file) {
     while (std::getline(in, line)) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
         const std::vector<std::string> f = split_tabs(line);
-        if (f.size() != 8 || f[0].empty()) continue;
+        if (f.size() != 9 || f[0].empty()) continue;
         TagCacheEntry e;
         try {
             e.stamp.size = std::stoll(f[1]);
@@ -97,6 +97,7 @@ TagCacheMap tag_cache_load(const fs::path& file) {
         e.meta.artist = unesc(f[5]);
         e.meta.album = unesc(f[6]);
         e.meta.year = unesc(f[7]);
+        e.meta.genre = unesc(f[8]);
         e.meta.tags_resolved = true;
         map[unesc(f[0])] = std::move(e);
     }
@@ -116,7 +117,7 @@ bool tag_cache_save_stream(const fs::path& file, const std::function<void(const 
         produce([&](const std::string& key, const TagStamp& stamp, const RowMeta& meta) {
             std::snprintf(num, sizeof num, "%.3f", meta.duration_sec);
             out << esc(key) << '\t' << stamp.size << '\t' << stamp.mtime << '\t' << num << '\t' << esc(meta.title) << '\t'
-                << esc(meta.artist) << '\t' << esc(meta.album) << '\t' << esc(meta.year) << '\n';
+                << esc(meta.artist) << '\t' << esc(meta.album) << '\t' << esc(meta.year) << '\t' << esc(meta.genre) << '\n';
         });
         if (!out) return false;
     }

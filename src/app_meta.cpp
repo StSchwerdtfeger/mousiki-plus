@@ -853,7 +853,9 @@ void App::build_meta_screen(std::ostringstream& frame, int W, int target_height)
         const int search_max = 25;
         const std::string prefix = " Search: ";
         const int field_w = search_max + 1;                                    // 25 characters + the caret block
-        const int inner_w = meta_->tab == 1 ? 82   // the FETCH LIST option line (" Fetch: " + six check boxes + focus mark)
+        int fetch_line_w = 8 + 2;   // " Fetch: " + the focus mark
+        for (int m = 0; m < kMetaFetchOptCount; ++m) fetch_line_w += 4 + static_cast<int>(std::strlen(meta_fetch_opt_label(m))) + (m + 1 < kMetaFetchOptCount ? 1 : 0);
+        const int inner_w = meta_->tab == 1 ? fetch_line_w   // the FETCH LIST option line (" Fetch: " + the seven check boxes + focus mark)
                           : static_cast<int>(prefix.size()) + field_w + 2 + 1; // + room for the focus mark
         std::string line2;
         int line2_cols = 0;
@@ -891,7 +893,7 @@ void App::build_meta_screen(std::ostringstream& frame, int W, int target_height)
                 else if (on) shown = header_sgr(settings_) + word + "\x1b[0m" + search_idle_sgr(settings_);
                 opts += shown;
                 opts_cols += static_cast<int>(word.size());
-                if (m + 1 < kMetaFetchOptCount) { opts += "  "; opts_cols += 2; }
+                if (m + 1 < kMetaFetchOptCount) { opts += " "; opts_cols += 1; }   // (one space between the seven options: they have to fit the default 120-column terminal)
             }
             std::string focus_mark;
             int focus_w = 0;

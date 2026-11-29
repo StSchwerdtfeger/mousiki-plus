@@ -348,12 +348,12 @@ VideoLook App::video_look_for(const fs::path& track) const {
     return l;
 }
 
-// The look of the MilkDrop pictures: their own effect (MilkDropEffect=) with the video's dither pattern, base layer, effect contrast and
+// The look of the MilkDrop pictures: their own effect (MilkDropEffect=) and dither pattern (MilkDropDither=) with the video's base layer, effect contrast and
 // gradient; and the grade of the visuals overlay (Brightness, Saturation, Contrast: milkdrop_bright / _sat / _contrast); no chromatic aberration.
 VideoLook App::milkdrop_look() const {
     VideoLook l;
     l.fx = !milkdrop_eff().fx_on ? 0 : video_fx_canon(std::clamp(md_track_fx_ >= 0 && mode_ != Mode::Settings ? md_track_fx_ : settings_.milkdrop_fx, 0, kVideoFxCount - 1));   // (the track's own first; Settings shows its own value; Use Effect off: none)
-    l.dither = settings_.video_dither;
+    l.dither = settings_.milkdrop_dither;   // (its own: MilkDropDither=; before, the video's)
     l.base = settings_.video_base;
     l.fxc = settings_.video_fxc;
     l.brightness = std::clamp(settings_.milkdrop_bright, 0, 100);   // the grade: MilkDrop's own Brightness / Saturation / Contrast

@@ -131,7 +131,9 @@ struct RadioSettings : VizPrefs {
     int md_ratio = 0;   // MilkDropAspectRatio= (milkdrop_ratio_name)
     bool md_aspect = true, md_clean = false, md_fav_shuffle = false;
     std::string md_default_preset;   // MilkDropDefaultPreset=: the preset the visuals start with (a .milk file; "" = one from the list)
-    int md_bright = 50, md_sat = 100, md_contrast = 0;   // MilkDropBrightness= / MilkDropSaturation= / MilkDropContrast=: 0 .. 100 %, steps of 5 (50 / 100 / 0 = as drawn)
+    int md_bright = 50, md_sat = 100, md_contrast = 0;
+    int md_dither = 0;   // MilkDropDither=: the pattern of the dots where the effect dithers (0 auto .. kDitherPatterns - 1; video_fx.h)
+    // (above:) MilkDropBrightness= / MilkDropSaturation= / MilkDropContrast=: 0 .. 100 %, steps of 5 (50 / 100 / 0 = as drawn)
     std::string md_shuffle_folder;   // MilkDropShuffleFolder=: the folder that "Shuffle Favourites" plays from ("" = Favourites, "Recommended", or a folder made in the preset overlay)
     // a video effect over the pictures (MilkDropEffect=, MilkDropEffectOn=: off keeps the choice) and the Sixel colours (MilkDropSixelColors=: fixed or taken from each picture)
     int md_fx = 0;
@@ -287,7 +289,7 @@ enum RsId {
     kRsGradSpeed, kRsPulseSpeed, kRsSignVivid, kRsBarsVivid, kRsFluidity, kRsDegr, kRsVisc, kRsBehavior, kRsBarStyle, kRsHifiRes, kRsHifiChan, kRsHifiColor, kRsHifiScale, kRsHifiAdapt, kRsHifiSplit, kRsHifiFScale, kRsHifiGain, kRsHifiRange,
     kRsScope, kRsOsciStyle, kRsMultiViz, kRsMvMain, kRsMvSecond, kRsMvThird,
     kRsUseMilkdrop, kRsMdFps, kRsMdRes, kRsMdGpu, kRsMdDuration, kRsMdShuffle, kRsMdBeat, kRsMdHardCuts, kRsMdTransition, kRsMdShowName,
-    kRsMdFavShuffle, kRsMdFolder, kRsMdBright, kRsMdSat, kRsMdContrast, kRsMdHcd, kRsMdVar, kRsMdMesh, kRsMdAspect, kRsMdRatio, kRsMdClean, kRsMdUseFx, kRsMdFx, kRsMdColors,
+    kRsMdFavShuffle, kRsMdFolder, kRsMdBright, kRsMdSat, kRsMdContrast, kRsMdDither, kRsMdHcd, kRsMdVar, kRsMdMesh, kRsMdAspect, kRsMdRatio, kRsMdClean, kRsMdUseFx, kRsMdFx, kRsMdColors,
     kRsMdPreset, kRsMdBrowse, kRsMdRandom, kRsMdLock,   // Default Preset ([ENTER] / [RIGHT]: the preset overlay, [d] clears it), Preset Overlay, Random Preset, Lock Preset
     kRsAudioDevice,   // [ENTER]: the CHOOSE AUDIO DEVICE overlay
     kRsCliScripts,    // [ENTER]: the script overlay
@@ -340,6 +342,9 @@ void save_player_mode_settings(const RadioSettings& s);
 // Black Background lives there too (BlackBackground=true|false, true when missing).
 bool player_black_background();
 bool player_reduce_motion();
+bool player_low_resource();       // LowResourceMode= of the player's config.txt (at most 15 frames a second, Reduce Motion on)
+bool player_reduce_unfocused();   // ReduceMotionUnfocused= (or Low Resource Mode)
+int player_reduce_delay();        // ReduceMotionDelay= seconds (3)
 bool set_player_black_background(bool on);
 // Share Profiles lives there too (ShareProfiles=true|false, false when missing).
 bool player_share_profiles();

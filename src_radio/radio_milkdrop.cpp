@@ -300,12 +300,12 @@ void md_scale(const VideoFrame& f, int w, int h, std::vector<uint8_t>& out, int 
         }
     }
 }
-// The effect over the pictures (Use Effect, MilkDrop Effect): the radio has no video settings of its own, so the video defaults (dither, base, contrast, gradient).
+// The effect over the pictures (Use Effect, MilkDrop Effect): the radio has no video settings of its own, so the video defaults (base, contrast, gradient) and its own MilkDropDither.
 VideoLook md_look(const RadioSettings& c) {
     static const Settings dflt;
     VideoLook l;
     l.fx = c.md_fx_on ? video_fx_canon(std::clamp(c.md_fx, 0, kVideoFxCount - 1)) : 0;
-    l.dither = dflt.video_dither; l.base = dflt.video_base; l.fxc = dflt.video_fxc;
+    l.dither = std::clamp(c.md_dither, 0, kDitherPatterns - 1); l.base = dflt.video_base; l.fxc = dflt.video_fxc;
     l.brightness = std::clamp(c.md_bright, 0, 100); l.colors = std::clamp(c.md_sat, 0, 100); l.contrast = std::clamp(c.md_contrast, 0, 100);
     if (video_fx_uses_gradient(l.fx)) {   // (the gradient of the current theme: the oscilloscope's left and right colours, the middle halfway)
         int r0, g0, b0, r1, g1, b1;
@@ -491,7 +491,7 @@ std::vector<std::string> build_md_overlay(const Style& s, const UiModel& m) {
     set(kMdLock, "Lock Preset", md.locked() ? "on" : "off"); set(kMdName, "Show Preset Name", c.md_show_name ? "on" : "off");
     set(kMdUseFx, "Use Effect", c.md_fx_on ? "on" : "off"); set(kMdFx, "MilkDrop Effect", video_fx_name(video_fx_canon(c.md_fx)));
     set(kMdScope, "Show in the Scope Block", c.scope_mode == 4 ? "on" : "off");
-    set(kMdBright, "Brightness", pct(c.md_bright)); set(kMdSat, "Saturation", pct(c.md_sat)); set(kMdContrast, "Contrast", pct(c.md_contrast));
+    set(kMdBright, "Brightness", pct(c.md_bright)); set(kMdSat, "Saturation", pct(c.md_sat)); set(kMdContrast, "Contrast", pct(c.md_contrast)); set(kMdDither, "Dither Pattern", dither_name(std::clamp(c.md_dither, 0, kDitherPatterns - 1)));
     set(kMdDuration, "Preset Duration", secs(c.md_secs)); set(kMdShuffle, "Shuffle All Presets", c.md_shuffle ? "on" : "off");
     set(kMdFolder, "Shuffle Folder", folder + " (" + std::to_string(nfold) + ")"); set(kMdFavShuffle, "Shuffle " + folder, fav_val);
     set(kMdHardCuts, "Hard Cuts", c.md_hard_cuts ? "on" : "off"); set(kMdCutSens, "Hard Cut Sensitivity", beat);
@@ -710,6 +710,7 @@ void md_overlay_adjust(RadioSettings& c, int row, int dir, std::string& notice) 
         case kMdBright: c.md_bright = std::clamp(c.md_bright + 5 * dir, 0, 100); break;
         case kMdSat: c.md_sat = std::clamp(c.md_sat + 5 * dir, 0, 100); break;
         case kMdContrast: c.md_contrast = std::clamp(c.md_contrast + 5 * dir, 0, 100); break;
+        case kMdDither: c.md_dither = (std::clamp(c.md_dither, 0, kDitherPatterns - 1) + (dir < 0 ? kDitherPatterns - 1 : 1)) % kDitherPatterns; notice = std::string("milkdrop dither pattern: ") + dither_name(c.md_dither); break;
         case kMdFavShuffle:
             c.md_fav_shuffle = !c.md_fav_shuffle;
             notice = !c.md_fav_shuffle ? "milkdrop: all presets" : radio_md_shuffle_paths(c).empty() ? "milkdrop: only " + radio_md_shuffle_label(c) + " -- there are no presets in it yet ([A] / SHIFT+A in the preset overlay): all presets until then"

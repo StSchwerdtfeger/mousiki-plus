@@ -208,6 +208,77 @@ const char* App::sort_mode_name(int mode, bool meta_only) {
     }
 }
 
+// ---- library filters (lib_filter.h) -----------------------------------------------------------------------------------------------
+void App::lib_filters_sync() {
+    std::vector<LibFilterEntry> next;
+    for (const LibFilterDef& d : load_lib_filters()) {
+        LibFilterEntry e;
+        e.name = d.name; e.query = d.query; e.permanent = true;
+        parse_lib_filter(e.query, e.terms);
+        e.needs_genre = lib_filter_needs_genre(e.terms);
+        next.push_back(std::move(e));
+    }
+    for (auto& e : lib_filters_) {   // the temporary ones stay, unless a permanent one took their name
+        if (e.permanent) continue;
+        bool taken = false;
+        for (const auto& n : next) taken = taken || ascii_lower_str(n.name) == ascii_lower_str(e.name);
+        if (!taken) next.push_back(std::move(e));
+    }
+    lib_filters_ = std::move(next);
+}
+
+const App::LibFilterEntry* App::lib_filter_find(const std::string& name) const {
+    const std::string k = ascii_lower_str(name);
+    for (const auto& e : lib_filters_) if (ascii_lower_str(e.name) == k) return &e;
+    return nullptr;
+}
+
+// The tags the lists have read so far count (a file whose tags are not read yet is tested by its file name, its folder and the folder's name as artist).
+bool App::lib_filter_keep(const LibFilterEntry& f, const LocalTrack& t, const RowMeta* rm) const {
+    LibFilterRow r;
+    if (f.needs_genre) {   // (a file whose tags the sweep has not read yet is hidden until it has)
+        if (!rm || !rm->tags_resolved) return false;
+        r.genre = normalize_for_search(rm->genre);
+    }
+    r.title = normalize_for_search(rm && !rm->title.empty() ? rm->title : t.title);
+    r.artist = normalize_for_search(rm && !rm->artist.empty() ? rm->artist : t.folder_artist);
+    if (rm) { r.album = normalize_for_search(rm->album); r.year = rm->year; }
+    const fs::path& p = t.path;
+    r.path = normalize_for_search(path_utf8(p));
+    r.file = normalize_for_search(path_utf8(p.stem()));
+    r.folder = normalize_for_search(path_utf8(p.parent_path().filename()));
+    r.type = ascii_lower_str(path_utf8(p.extension()));
+    return lib_filter_matches(f.terms, r);
+}
+
+std::string App::local_sort_label() const {
+    if (local_sort_mode_ == kSortFilter) return "filter: " + lib_filter_active_;
+    return std::string("sort: ") + sort_mode_name(local_sort_mode_, settings_.meta_only);
+}
+
+std::string App::playlist_sort_label(int mode) const {
+    if (mode == 6) return "filter: " + playlist_->edit_filter;
+    return playlist_sort_name(mode);
+}
+
+// SHIFT+t of the library pane: folder order -> title -> artist -> recently added [-> videos] -> every library filter, then round again.
+void App::cycle_local_sort() {
+    lib_filters_sync();
+    const int base = settings_.video_mode ? 5 : 4;
+    const int total = base + static_cast<int>(lib_filters_.size());
+    int cur = local_sort_mode_;
+    if (cur == kSortFilter) {
+        cur = -1;
+        for (size_t i = 0; i < lib_filters_.size(); ++i) if (ascii_lower_str(lib_filters_[i].name) == ascii_lower_str(lib_filter_active_)) cur = base + static_cast<int>(i);
+    }
+    const int next = (cur + 1) % total;
+    if (next < base) { local_sort_mode_ = next; lib_filter_active_.clear(); }
+    else { local_sort_mode_ = kSortFilter; lib_filter_active_ = lib_filters_[static_cast<size_t>(next - base)].name; }
+    if (local_sort_mode_ == 3) { std::lock_guard<std::mutex> lk(added_time_mutex_); added_time_cache_.clear(); }   // fresh times each time the mode is chosen
+    refresh_local_view();
+    log_event("list: " + local_sort_label());
+}
+
 long long App::added_time_of(const fs::path& p) const {
     const std::string key = path_utf8(p);
     std::lock_guard<std::mutex> lk(added_time_mutex_);
@@ -414,6 +485,16 @@ std::vector<uint32_t> App::filter_and_rank_local_view_ids(const std::string& que
     if (local_sort_mode_ == 3 && mv == 1) mv = 0;   // recently added: the video of a song is not a new file of its own (a video without a song is listed)
     std::vector<uint32_t> view = filter_and_rank_local_ids(query);
     apply_media_view(view, mv);
+    if (local_sort_mode_ == kSortFilter) {   // SHIFT+t's library filters
+        if (const LibFilterEntry* f = lib_filter_find(lib_filter_active_)) {
+            std::lock_guard<std::mutex> lk(row_meta_mutex_);
+            view.erase(std::remove_if(view.begin(), view.end(), [&](uint32_t i) {
+                const LocalTrack& t = all_local_tracks_[i];
+                auto it = row_meta_cache_.find(path_utf8(t.path));
+                return !lib_filter_keep(*f, t, it == row_meta_cache_.end() ? nullptr : &it->second);
+            }), view.end());
+        }
+    }
     if (folder_filter_.empty()) return view;
     std::vector<uint32_t> filtered;
     filtered.reserve(view.size());
@@ -890,6 +971,61 @@ std::optional<Playlist> App::load_playlist(const std::string& name) const {
 // a folder of the same name wins, else a single match is taken; with several
 // and no clear one the track stays missing (relocate_pick.h). The playlist file
 // itself is rewritten only when it is saved.
+void App::queue_self_heal(bool force) {
+    if (audiobook_ || queue_.empty() || all_local_tracks_.empty()) return;
+    const auto now = std::chrono::steady_clock::now();
+    if (!force && now < heal_next_) return;
+    heal_next_ = now + std::chrono::seconds(force ? 3 : 20);
+    const size_t n = queue_.size();
+    const size_t look = force ? n : std::min<size_t>(n, 300);
+    if (heal_cursor_ >= n) heal_cursor_ = 0;
+    std::vector<size_t> miss;
+    for (size_t k = 0; k < look; ++k) {
+        const size_t i = (heal_cursor_ + k) % n;
+        const QueueItem& it = queue_[i];
+        if (!it.is_local || it.local_path.empty()) continue;
+        std::error_code ec;
+        if (!fs::exists(it.local_path, ec) && !ec) miss.push_back(i);
+    }
+    heal_cursor_ = (heal_cursor_ + look) % n;
+    if (miss.empty()) return;
+    auto relocate = [&](const std::vector<size_t>& idx) {
+        Playlist q;
+        for (size_t i : idx) { PlaylistTrack t; t.path = queue_[i].local_path; t.missing = true; q.tracks.push_back(std::move(t)); }
+        relocate_missing_tracks(q);
+        int moved = 0;
+        std::vector<size_t> left;
+        for (size_t k = 0; k < idx.size(); ++k) {
+            QueueItem& it = queue_[idx[k]];
+            if (q.tracks[k].missing || q.tracks[k].path == it.local_path) { left.push_back(idx[k]); continue; }
+            if (has_track_ && current_.path == it.local_path) current_.path = q.tracks[k].path;
+            it.local_path = q.tracks[k].path;
+            it.title = clean_tag_text(path_utf8(it.local_path.stem()));
+            it.artist = path_utf8(it.local_path.parent_path().filename());   // (the tags are read again: row_meta_cache_ gives the artist from them)
+            ++moved;
+        }
+        return std::make_pair(moved, left);
+    };
+    auto [moved, left] = relocate(miss);
+    size_t key = 0;
+    if (!left.empty()) {   // not in the library as it is: the file may be in a folder that was not scanned since it moved here -- one rescan for this set
+        for (size_t i : left) key = key * 1099511628211ULL + std::hash<std::string>()(path_utf8(queue_[i].local_path));
+        if (key != heal_tried_) {
+            heal_tried_ = key;
+            rescan_library();   // (refresh_playlists_after_rescan() brings the queue up to date as well)
+            std::vector<size_t> again;
+            for (size_t i : left) { std::error_code ec; if (i < queue_.size() && queue_[i].is_local && !fs::exists(queue_[i].local_path, ec)) again.push_back(i); }
+            moved += static_cast<int>(left.size() - again.size());
+        }
+    }
+    if (moved > 0) {
+        status_line_ = "queue: " + std::to_string(moved) + " moved file(s) found again by their file name";
+        ConsoleLog::instance().log_basic(status_line_);
+        qst_.next_run = 0;
+        force_redraw_ = true;
+    }
+}
+
 void App::relocate_missing_tracks(Playlist& pl) const {
     bool any = false;
     for (const auto& t : pl.tracks) if (t.missing) { any = true; break; }

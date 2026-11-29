@@ -4650,7 +4650,7 @@ def settings_descriptions(binary, root, scripts):
         sess.send(b"\t", 0.8)   # GENERAL
         want = {"Playback": "R  loop: repeat this track", "Normalize": "Plays quiet and loud", "Rate": "a file above 96 kHz", "Gapless": "same album tag",
                 "Terminal": "Mousiki leaves the terminal", "Reduce": "redrawn about 10 times", "Media": "media keys, headphone"}
-        found, missing = walk(want, 40)
+        found, missing = walk(want, 60)
         check(not missing, "descriptions (General): every row has its text (missing: %s)" % ", ".join(missing))
         found2, missing2 = walk({"report": "[w]", "dups": "SET ASIDE", "leave": "kept for ever"}, 140)   # (the MESSY LIBRARY? rows at the end of GENERAL: each has a DESCRIPTION)
         check(not missing2, "descriptions (Messy Library?): Library Report, Clean Up Duplicates and Leave Out Deleted Files have their text (missing: %s)" % ", ".join(missing2))
@@ -4709,14 +4709,19 @@ def settings_general_texts(binary, root, scripts):
         def find(label):
             return next((l for l in sess.screen.display if label in l and "Preview:" not in l), "")
         check("music player" in find("Start Mode"), "settings: Start Mode reads music player (%r)" % find("Start Mode").strip()[:60])
+        fade_seen = ""
+        for _ in range(60):   # down to Track Buffer (MB), now in RESOURCES under TERMINAL (its marker shows the cursor); the AUDIO FADE OPTIONS pass on the way
+            if "\u2194" in find("Low Resource Mode"):
+                break
+            sess.send(b"\x1b[B", 0.1)
+            fade_seen += "\n" + sess.text()
+        sess.send(b"\x1b[B", 0.3)   # (a number row shows no marker: one row below Low Resource Mode)
         tb, ts = find("Track Buffer (MB)"), find("Terminal Size")
         check(tb.find("[ Back to default ]") == 48, "settings: the [ Back to default ] button of Track Buffer is in column 49 (%d)" % (tb.find("[ Back") + 1))
         def tbval():
             l = find("Track Buffer (MB)")
             return l.split(":", 1)[1].split("[")[0].strip() if ":" in l else ""
-        check(tbval() == "64" and tb.find("[ Back") - tb.find(":") == 17, "settings: the Track Buffer field is five characters wide (%r)" % tb.strip()[:60])
-        for _ in range(18):   # to Track Buffer (MB) (three rows more since MAIN UI PANE STYLE is first: Top Pane Style, Top Pane Ratio, Disk Border, Sharp Corners, Thick Borders)
-            sess.send(b"\x1b[B", 0.1)
+        check(tbval() == "24" and tb.find("[ Back") - tb.find(":") == 17, "settings: the Track Buffer field is five characters wide (%r)" % tb.strip()[:60])
         sess.send(b"\r", 0.5)
         for _ in range(4):
             sess.send(b"\x7f", 0.1)
@@ -4724,22 +4729,23 @@ def settings_general_texts(binary, root, scripts):
         sess.send(b"\r", 1.0)
         t = sess.text()
         val = tbval()
-        check(val.isdigit() and 64 <= int(val) <= 16384 and int(val) < 99999, "settings: a number above the limit is set to the limit (%s)" % val)
-        check("allowed here: 64 - " in t, "settings: the status line names the range")
+        check(val.isdigit() and 8 <= int(val) <= 16384 and int(val) < 99999, "settings: a number above the limit is set to the limit (%s)" % val)
+        check("allowed here: 8 - " in t, "settings: the status line names the range")
         sess.send(b"\x1b[C", 0.4)
         sess.send(b"\r", 0.8)
-        check(tbval() == "64", "settings: Back to default restores 64 (%r)" % tbval())
+        check(tbval() == "24", "settings: Back to default restores 24 (%r)" % tbval())
         sess.send(b"\x1b[D", 0.3)
-        fade_seen = ""
-        for _ in range(14):   # Track Buffer -> Terminal Size (Rate Cap ... the seven AUDIO FADE OPTIONS rows ... Use Terminal Settings)
-            sess.send(b"\x1b[B", 0.1)
-            fade_seen += "\n" + sess.text()
+        check("RESOURCES" in sess.text() and "Low Resource Mode" in sess.text() and "Reduce Motion When Paused" in sess.text(), "settings: GENERAL has the RESOURCES category (Low Resource Mode, Track Buffer, Reduce Motion When Paused)")
+        for _ in range(3):    # back up: Low Resource Mode, Full Screen, Terminal Size
+            sess.send(b"\x1b[A", 0.15)
         check(all(w in fade_seen for w in ("AUDIO FADE OPTIONS", "Fade In", "Fade Out", "Crossfade", "Length", "Curve", "Cut Silence", "Silence Below")),
               "settings: GENERAL has the AUDIO FADE OPTIONS category with its seven rows")
         sess.pump(0.6)
         ts = find("Terminal Size")
         check(ts.find("[ Back to default ]") == 48, "settings: the [ Back to default ] button of Terminal Size is in column 49 as well (%d)" % (ts.find("[ Back") + 1))
-        for _ in range(13):   # Terminal Size -> Translit. Kanji (... Latin Wo)
+        for _ in range(40):   # Terminal Size -> Translit. Kanji (... Latin Wo)
+            if "Preview: Translit. Kanji" in sess.text():
+                break
             sess.send(b"\x1b[B", 0.1)
         sess.pump(1.2)
         t = sess.text()
@@ -6140,6 +6146,175 @@ def playlist_missing_file(binary, root, scripts):
         sess.kill()
 
 
+def queue_self_heal(binary, root, scripts):
+    """A queued file that was moved to another folder of the library (outside Mousiki, no rescan) is found again by its file name when the queue
+    overlay opens: the status says so, the entry shows the new folder's artist."""
+    lib = os.path.join(root, "qh_music")
+    os.makedirs(os.path.join(lib, "Downloads"))
+    os.makedirs(os.path.join(lib, "Sorted"))
+    make_wav(os.path.join(lib, "Downloads", "Zeta Song.wav"), 10)
+    make_wav(os.path.join(lib, "Sorted", "Other Song.wav"), 10)
+    home = os.path.join(root, "qh_home")
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nAutoPlay=false\nUseLyrics=false\nUpdateCheck=false\n" % lib)
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+    try:
+        sess.wait_for(lambda t: "Zeta Song" in t, 10)
+        sess.send("e", 1.0)
+        sess.send("K", 1.0)
+        check("Zeta Song" in sess.text(), "queue self-heal: the song is in the queue overlay")
+        sess.send(b"\x1b", 0.8)
+        os.rename(os.path.join(lib, "Downloads", "Zeta Song.wav"), os.path.join(lib, "Sorted", "Zeta Song.wav"))   # (moved outside Mousiki)
+        sess.send("K", 1.5)
+        sess.send(b"\x1b", 0.8)
+        sess.send("t", 1.0)   # the console: the status messages are kept there
+        check("moved file(s) found again" in sess.text(), "queue self-heal: the moved file is found again when the overlay opens (the console says so)")
+        sess.send(b"\x1b", 0.5)
+        check(sess.alive(), "queue self-heal: the program is still running")
+    finally:
+        sess.kill()
+
+
+def library_filters(binary, root, scripts):
+    """The `filter` command: a temporary and a permanent library filter; SHIFT+t steps to them after the sorts (library pane and playlist editor);
+    `filter use` / `filter off`; the permanent one is kept in cli/filters.txt and survives a restart; `filter remove` takes it away."""
+    lib = os.path.join(root, "lf_music")
+    os.makedirs(os.path.join(lib, "Jazz"), exist_ok=True)
+    os.makedirs(os.path.join(lib, "Rock"), exist_ok=True)
+    import subprocess as _sp
+    for rel, genre in (("Jazz/Coltrane Blue Train.mp3", "Hard Bop; Jazz"), ("Jazz/Coltrane Naima.mp3", "Jazz; Blues"), ("Rock/Zeppelin Kashmir.mp3", "Heavy Metal")):
+        _sp.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=8", "-metadata", "genre=" + genre, os.path.join(lib, rel)], check=True)
+    home = os.path.join(root, "lf_home")
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nAutoPlay=false\nUseLyrics=false\nUpdateCheck=false\n" % lib)
+    env = dict(os.environ, HOME=home, XDG_CONFIG_HOME=os.path.join(home, ".config"))
+    import subprocess
+
+    def start():
+        s = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+        s.wait_for(lambda t: "Zeppelin Kashmir" in t, 10)
+        return s
+
+    sess = start()
+
+    def outside(*args, timeout=15):
+        p = subprocess.Popen([binary] + list(args), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        t0 = time.time()
+        while p.poll() is None and time.time() - t0 < timeout:
+            sess.pump(0.2)
+        if p.poll() is None:
+            p.kill()
+        return p.returncode, (p.stdout.read() or "").strip()
+    try:
+        code, out = outside("--query", "filter add jazz folder:jazz")
+        check(code == 0 and "added for this session" in out, "filter: add (temporary) answers: %r" % out)
+        code, out = outside("--query", "filter save rock path:rock -zzz")
+        check(code == 0 and "saved (permanent)" in out, "filter: save (permanent) answers: %r" % out)
+        code, out = outside("--query", "filter bogus")
+        check(code != 0, "filter: an unknown sub command is an error: %r" % out)
+        code, out = outside("--query", "filter add bad mood:happy")
+        check(code != 0 and "unknown field" in out, "filter: an unknown field is refused: %r" % out)
+        code, out = outside("--query", "filter")
+        check("jazz" in out and "this session" in out and "rock" in out and "permanent" in out, "filter: the list names both kinds: %r" % out)
+        saved = os.path.join(cfgdir, "cli", "filters.txt")
+        check(os.path.exists(saved) and "rock = path:rock -zzz" in open(saved, encoding="utf-8").read() and "jazz" not in open(saved, encoding="utf-8").read(),
+              "filter: only the permanent filter is in cli/filters.txt")
+        # SHIFT+t: folder order -> title -> artist -> recently added -> the filters
+        for _ in range(8):
+            sess.send("T", 0.8)
+            if "filter: " in sess.text():
+                break
+        t = sess.text()
+        check("filter: " in t, "filter: SHIFT+t reaches a filter after the sorts (the pane title says so): %r" % [l.strip()[:90] for l in sess.screen.display if "LOCAL" in l or "sort" in l])
+        sess.send("T", 0.8)
+        t = sess.text()
+        check("filter: " in t, "filter: SHIFT+t stays in the filters for the next step")
+        code, out = outside("--query", "filter use jazz")
+        sess.pump(1.0)
+        t = sess.text()
+        check(code == 0 and "2 titles" in out, "filter use: two titles are in the jazz filter: %r" % out)
+        check("Coltrane Naima" in t and "Zeppelin Kashmir" not in t, "filter use: the library pane lists the jazz files only")
+        code, out = outside("--query", "filter off")
+        sess.pump(1.0)
+        check(code == 0 and "Zeppelin Kashmir" in sess.text(), "filter off: all files are back")
+        # genre: (the files carry real genre tags; read in the background) and several words with commas
+        rows = lambda: "\n".join(l for l in sess.screen.display if "|" in l and "00:0" in l)   # (the list rows only, not the meta data panel)
+        code, out = outside("--query", "filter save moods genre:blues,metal")
+        check(code == 0, "filter: a genre filter with two words is accepted: %r" % out)
+        code, out = outside("--query", "filter use moods")
+        sess.pump(4.0)
+        t = rows()
+        check("Coltrane Naima" in t and "Zeppelin Kashmir" in t and "Coltrane Blue Train" not in t, "filter genre: blues OR metal lists those two files (the genres were read in the background): %r %r" % (out, [l.strip()[:70] for l in sess.screen.display if "Coltrane" in l or "Zeppelin" in l or "LOCAL" in l]))
+        code, out = outside("--query", "filter add both genre:jazz genre:blues")
+        code, out = outside("--query", "filter use both")
+        sess.pump(2.0)
+        t = rows()
+        check("Coltrane Naima" in t and "Zeppelin Kashmir" not in t and "Blue Train" not in t, "filter genre: two genre terms need both genres")
+        code, out = outside("--query", "filter off")
+        sess.pump(1.0)
+        # the playlist editor's library pane
+        sess.send("P", 1.2)
+        check("LIBRARY" in sess.text(), "filter: the playlist editor opens")
+        sess.send(b"\t", 0.6)           # the library picker
+        for _ in range(12):
+            sess.send("T", 0.6)
+            if "filter:" in sess.text():
+                break
+        check("filter:" in sess.text(), "filter: SHIFT+t in the playlist editor's library pane reaches a filter too: %r" % [l.strip()[:100] for l in sess.screen.display[:8]])
+        sess.send(b"\x1b", 1.0)
+        check(sess.alive(), "filter: still running")
+    finally:
+        sess.kill()
+    # a restart: the permanent filter is still there, the temporary one is gone
+    sess = start()
+    try:
+        code, out = outside("--query", "filter")
+        check("rock" in out and "jazz" not in out, "filter: after a restart only the permanent filter is left: %r" % out)
+        code, out = outside("--query", "filter remove rock")
+        check(code == 0 and "removed" in out, "filter: remove answers: %r" % out)
+        check("rock" not in open(saved, encoding="utf-8").read().replace("# permanent", ""), "filter: the file no longer has it")
+    finally:
+        sess.kill()
+
+
+def meta_genre_row(binary, root, scripts):
+    """The meta editor has a GENRE row, and the option line of the FETCH LIST tab (seven boxes) fits the default 120x32 terminal with [ ] genre."""
+    lib = os.path.join(root, "mg_music")
+    os.makedirs(lib, exist_ok=True)
+    make_wav(os.path.join(lib, "Alpha Song.wav"), 8)
+    home = os.path.join(root, "mg_home")
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nAutoPlay=false\nUseLyrics=false\nUpdateCheck=false\n" % lib)
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+    try:
+        sess.wait_for(lambda t: "Alpha Song" in t, 10)
+        sess.send("M", 2.0)
+        check("META EDITOR" in sess.text(), "meta genre: the editor opens")
+        sess.send(b"\x1b[C", 0.8)       # Right: the FETCH LIST tab
+        line = [l for l in sess.screen.display if "Fetch:" in l]
+        check(bool(line) and "[ ] genre" in line[0] and "[x] missing only" in line[0], "meta genre: all seven boxes fit the header line of the FETCH LIST tab (%r)" % (line[0].strip() if line else ""))
+        check(any("[FETCH LIST]" in l for l in sess.screen.display[:3]), "meta genre: the tab names are still visible next to the boxes")
+        sess.send(b"\x1b[D", 0.8)
+        sess.send(b"\t", 0.6)
+        sess.send(b"\t", 0.6)
+        t = sess.text()
+        check("GENRE" in t and "YEAR" in t, "meta genre: the field panel has a GENRE row under YEAR")
+        for _ in range(5):
+            sess.send(b"\x1b[B", 0.2)
+        sess.send(b"\r", 0.6)
+        sess.send("Jazz", 0.6)
+        check("Jazz" in sess.text(), "meta genre: the genre can be typed")
+        sess.send(b"\x1b", 0.6)
+    finally:
+        sess.kill()
+
+
 def autoplay_and_sphere(binary, root, scripts):
     """Settings -> GENERAL -> AUDIO -> Auto-Play (AutoPlay=, false by default): off, the track the player opens with is loaded and stands paused (the play
     button shows PLAY, the time stays at 0:00) until the play / pause key (p); on, it plays at once. ANIMA/VIZ -> SPHERE -> Pause Sphere (PauseSphere=, false by default):
@@ -6429,7 +6604,7 @@ def settings_cli_row(binary, root, scripts):
                 if label in line and "Preview:" not in line:
                     return line
             return ""
-        for _ in range(18):          # Top Pane Style, Top Pane Ratio, Disk Border, Sharp Corners, Playback, Show Outwritten Mode, Start Mode, Display queue, 6 mode rows, Choose Audio Device, Stereo, Normalize, Track Buffer, Rate Cap
+        for _ in range(17):          # Top Pane Style, Top Pane Ratio, Disk Border, Sharp Corners, Playback, Show Outwritten Mode, Start Mode, Display queue, 6 mode rows, Choose Audio Device, Stereo, Normalize, Rate Cap
             sess.send(b"\x1b[B", 0.1)
         sess.send(b"\x1b[B", 0.4)    # Pause Fade
         check("Pause Fade" in find("Pause Fade") and "true" in find("Pause Fade"), "pause fade: the row exists in AUDIO and is true by default: %r" % find("Pause Fade"))
@@ -6441,7 +6616,7 @@ def settings_cli_row(binary, root, scripts):
             if "\u2194" in find("Use Terminal Settings"):
                 break
             sess.send(b"\x1b[B", 0.15)
-        for _ in range(4):            # ... then Terminal Size, Full Screen, Reduce Motion When Paused, CLI Scripts
+        for _ in range(8):            # ... then Terminal Size, Full Screen, Low Resource Mode, Track Buffer, Reduce Motion When Paused, Unfocused, Delay, CLI Scripts
             sess.send(b"\x1b[B", 0.2)
         sess.pump(0.5)
         check("CLI / REMOTE / UPDATES" in sess.text() and "CLI Scripts" in find("CLI Scripts"), "cli row: the category is CLI / REMOTE / UPDATES and has the row CLI Scripts")
@@ -7296,6 +7471,12 @@ def run_scenario(name, binary, root, scripts):
         video_fx_list_frozen(binary, root, scripts)
     elif name == "settings_descriptions":
         settings_descriptions(binary, root, scripts)
+    elif name == "queue_self_heal":
+        queue_self_heal(binary, root, scripts)
+    elif name == "library_filters":
+        library_filters(binary, root, scripts)
+    elif name == "meta_genre_row":
+        meta_genre_row(binary, root, scripts)
     elif name == "settings_general_texts":
         settings_general_texts(binary, root, scripts)
     elif name == "recent_pairs":
@@ -7365,7 +7546,7 @@ def run_scenario(name, binary, root, scripts):
 
 
 SCENARIOS = ["narrow80", "narrow100", "main", "read_lyrics_play", "karaoke_timing", "book_speed_and_devices", "paging_and_translit_row",
-             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "queue_search_colors", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_pane_style", "xdg_dirs", "settings_cli_row", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch"]
+             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "queue_search_colors", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_pane_style", "xdg_dirs", "settings_cli_row", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch"]
 
 
 def main():

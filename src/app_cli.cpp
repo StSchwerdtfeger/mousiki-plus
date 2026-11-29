@@ -16,6 +16,8 @@
 #include "app_state_cliov.h"
 #include "string_util.h"
 #include "cli_core.h"
+#include "playlist_state.h"
+#include "lib_filter.h"
 #include "settings.h"
 #include "ytdlp_update.h"
 #include <algorithm>
@@ -67,6 +69,7 @@ const Cmd kCmds[] = {
     {"queue",         "[words | next words | remove n | shuffle | clear]", "the queue: show; add the first match to its end / next; remove title n; shuffle; clear", 3, false, false},
     {"clear-queue",   "",                            "clear the queue",                                         0, true,  true},
     {"search",        "[words]",                     "filter the local list (alone: clear the filter)",         3, false, false},
+    {"filter",        "[add <name> <query> | save <name> <query> | remove <name> | use <name> | off]", "library filters for SHIFT+t: add = this session only, save = permanent; alone: the list", 3, false, false},
     {"status",        "",                            "what plays now",                                          0, false, false},
     {"get",           "<what>",                      "a value: volume state title artist album position duration queue mode muted, or a setting", 3, false, false},
     {"set",           "<setting> <value>",           "change and save a flag / number setting (settings lists them)", 3, false, false},
@@ -372,6 +375,10 @@ std::string App::cli_exec(const std::string& line_in, cli::Job& job, bool& ok, b
         for (const char* d : kDenied)
             if (name == d) return fail(name + " is not allowed over the network (use it at the keyboard, or `mousiki --cli` on this computer)");
         if (name == "queue" && ascii_lower_str(cli::trim(arg)).compare(0, 5, "clear") == 0) return fail("queue clear is not allowed over the network");
+        if (name == "filter") {
+            const std::string w = ascii_lower_str(cli::trim(arg));
+            if (w.compare(0, 4, "save") == 0 || w.compare(0, 6, "remove") == 0) return fail("filter save / remove (they change a file) are not allowed over the network");
+        }
     }
     // the aliases of the user (aliases.cli): a name that is none of the commands
     if (!cli_aliases_loaded_) { cli_aliases_ = cli::load_aliases(); cli_aliases_loaded_ = true; }
@@ -687,6 +694,7 @@ std::string App::cli_exec(const std::string& line_in, cli::Job& job, bool& ok, b
         clamp_queue_selected();
         return std::string(next ? "queued next: " : "queued ") + item_title_for_reply + with_artist(item_artist_for_reply) + "  (queue " + std::to_string(queue_.size()) + ")";
     }
+    if (name == "filter") return cli_filter(arg, job.origin, ok);
     if (name == "search") {
         if (audiobook_) return fail("search the books with / (plain words)");
         const std::string q = cli::unquote(arg);
@@ -805,6 +813,85 @@ std::string App::cli_complete(const std::string& line_in) {
         return cmd + " " + hits.front().title;
     }
     return "";
+}
+
+// `filter`: the library filters that SHIFT+t cycles through after the sorts (library pane and playlist editor).
+//   filter                        the list          filter add <name> <query>     for this session only
+//   filter save <name> <query>    permanent         filter remove <name>          (either kind)
+//   filter use <name>             the library pane shows it now          filter off      back to the folder order
+std::string App::cli_filter(const std::string& arg_in, cli::Origin, bool& ok) {
+    auto fail = [&ok](const std::string& m) { ok = false; return m; };
+    lib_filters_sync();
+    std::string rest = cli::trim(arg_in), sub;
+    if (const size_t sp = rest.find_first_of(" \t"); sp != std::string::npos) { sub = rest.substr(0, sp); rest = cli::trim(rest.substr(sp + 1)); }
+    else { sub = rest; rest.clear(); }
+    sub = ascii_lower_str(sub);
+    const char* const kHow = "words, \"a phrase\", -excluded, artist: title: album: year:1990-1999 folder: file: type:flac path:";
+    if (sub.empty() || sub == "list") {
+        if (lib_filters_.empty()) return std::string("no filters.  filter add <name> <query>  (this session)  or  filter save <name> <query>  (permanent); query: ") + kHow;
+        std::string r;
+        for (const auto& e : lib_filters_) r += (r.empty() ? "" : "\n") + std::string(ascii_lower_str(e.name) == ascii_lower_str(lib_filter_active_) && local_sort_mode_ == kSortFilter ? "* " : "  ")
+                                                + e.name + " = " + e.query + "   (" + (e.permanent ? "permanent" : "this session") + ")";
+        return r;
+    }
+    if (sub == "add" || sub == "save" || sub == "temp" || sub == "temporary" || sub == "permanent") {
+        const bool permanent = sub == "save" || sub == "permanent";
+        std::string nm, q;
+        if (const size_t eq = rest.find('='); eq != std::string::npos) { nm = cli::trim(rest.substr(0, eq)); q = cli::trim(rest.substr(eq + 1)); }
+        else if (const size_t sp = rest.find_first_of(" \t"); sp != std::string::npos) { nm = rest.substr(0, sp); q = cli::trim(rest.substr(sp + 1)); }
+        else nm = rest;
+        if (!valid_lib_filter_name(nm)) return fail("filter " + sub + " <name> <query>: a name has 1..32 letters, digits, - _ . (or <name> = <query>)");
+        std::vector<LibFilterTerm> terms;
+        std::string err;
+        if (!parse_lib_filter(q, terms, &err)) return fail(err + "  (query: " + kHow + ")");
+        const LibFilterEntry* old = lib_filter_find(nm);
+        if (old && old->permanent && !permanent) return fail("\"" + old->name + "\" is a permanent filter already (filter remove " + old->name + " first, or filter save to change it)");
+        LibFilterEntry e;
+        e.name = old ? old->name : nm; e.query = q; e.permanent = permanent; e.needs_genre = lib_filter_needs_genre(terms); e.terms = std::move(terms);
+        const std::string key = ascii_lower_str(e.name);
+        lib_filters_.erase(std::remove_if(lib_filters_.begin(), lib_filters_.end(), [&](const LibFilterEntry& x) { return ascii_lower_str(x.name) == key; }), lib_filters_.end());
+        lib_filters_.push_back(e);
+        if (permanent) {
+            std::vector<LibFilterDef> defs;
+            for (const auto& x : lib_filters_) if (x.permanent) defs.push_back({x.name, x.query});
+            if (!save_lib_filters(defs)) return fail("could not save " + path_utf8(cli::dir() / "filters.txt"));
+        }
+        if (local_sort_mode_ == kSortFilter && ascii_lower_str(lib_filter_active_) == key) refresh_local_view();
+        return "filter " + e.name + " = " + e.query + (permanent ? "  saved (permanent)" : "  added for this session") + "  -- SHIFT+t in the library pane and in the playlist editor, or  filter use " + e.name;
+    }
+    if (sub == "remove" || sub == "delete" || sub == "rm") {
+        const LibFilterEntry* f = lib_filter_find(rest);
+        if (!f) return fail("no filter \"" + rest + "\"");
+        const std::string key = ascii_lower_str(f->name), nm = f->name;
+        const bool was_permanent = f->permanent;
+        lib_filters_.erase(std::remove_if(lib_filters_.begin(), lib_filters_.end(), [&](const LibFilterEntry& x) { return ascii_lower_str(x.name) == key; }), lib_filters_.end());
+        if (was_permanent) {
+            std::vector<LibFilterDef> defs;
+            for (const auto& x : lib_filters_) if (x.permanent) defs.push_back({x.name, x.query});
+            if (!save_lib_filters(defs)) return fail("could not save " + path_utf8(cli::dir() / "filters.txt"));
+        }
+        if (local_sort_mode_ == kSortFilter && ascii_lower_str(lib_filter_active_) == key) { local_sort_mode_ = 0; lib_filter_active_.clear(); refresh_local_view(); }
+        if (playlist_->edit_sort == 6 && ascii_lower_str(playlist_->edit_filter) == key) { playlist_->edit_sort = 0; playlist_->edit_filter.clear(); if (mode_ == Mode::Playlist) playlist_refresh_lib_view(); }
+        return "removed filter " + nm + (was_permanent ? " (permanent)" : "");
+    }
+    if (sub == "use" || sub == "on") {
+        if (audiobook_) return fail("the audio book mode has no library filters");
+        const LibFilterEntry* f = lib_filter_find(rest);
+        if (!f) return fail("no filter \"" + rest + "\" (filter lists them)");
+        local_sort_mode_ = kSortFilter;
+        lib_filter_active_ = f->name;
+        list_source_ = ListSource::Local;
+        refresh_local_view();
+        return "filter " + f->name + ": " + std::to_string(local_view_.size()) + " titles";
+    }
+    if (sub == "off" || sub == "clear" || sub == "none") {
+        if (audiobook_) return fail("the audio book mode has no library filters");
+        local_sort_mode_ = 0;
+        lib_filter_active_.clear();
+        refresh_local_view();
+        return "filter off: " + std::to_string(local_view_.size()) + " titles (folder order)";
+    }
+    return fail("filter [list | add <name> <query> | save <name> <query> | remove <name> | use <name> | off]");
 }
 
 }  // namespace muisc

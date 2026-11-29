@@ -102,6 +102,7 @@ RowMeta try_native_row_meta(const fs::path& path) {
         rm.artist = clean_tag_text(tags.artist);
         rm.album = clean_tag_text(tags.album);
         rm.year = clean_tag_text(tags.year); // TYER/TDRC (MP3), DATE (Vorbis), ©day (MP4)
+        rm.genre = clean_tag_text(tags.genre);
         rm.vid = tags.vid;
         rm.tags_resolved = true; // fully resolved without ffprobe
     }
@@ -292,6 +293,7 @@ void App::launch_row_meta_resolver() {
                         rm.title = ff.title;
                         rm.artist = ff.artist;
                         rm.album = ff.album;
+                        rm.genre = ff.genre;
                         if (rm.vid.empty()) rm.vid = ff.vid;
                         rm.tags_resolved = ff.tags_resolved;
                     }
@@ -343,6 +345,7 @@ void App::poll_pending_row_meta_tags() {
     if (now - row_meta_refilter_at_ < std::chrono::milliseconds(250)) return;
     row_meta_refilter_at_ = now;
     row_meta_tags_seen_ = v;
+    if (mode_ == Mode::Playlist && playlist_->edit_sort == 6) playlist_refresh_lib_view();   // (a library filter in the playlist editor: files that were read now count)
 
     if (list_source_ != ListSource::Local) return; // nothing local is even on screen right now
 

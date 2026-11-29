@@ -423,16 +423,18 @@ void fx_film(const FxCtx& c, bool silent) {
 // ------------------------------------------------------------------ Interlace
 // Video of 50 fields: this frame brings one field (every second line), the other lines are still those of the frame before -- where something moved
 // the lines comb. The field that is new changes with every frame. Without a frame before (a still picture, the first frame) the old lines are
-// made from their neighbours. The lines are a little dimmer where they are old (the phosphor fades), and the beam leaves its gaps.
+// made from their neighbours (and then the same field every time: a still picture stays still). The beam leaves its gaps and every second line is a
+// little dimmer -- the SAME lines in every frame: a brightness that changed with each frame (or random twitter) flickered, most of all under the
+// dither of the picture (a few levels, a fixed threshold: a small change flips the pixel).
 void fx_interlace(const FxCtx& c) {
     const int w = c.w, h = c.h;
     const bool pv = c.prev && c.prev->w == w && c.prev->h == h && c.prev->rgb.size() >= c.stride * static_cast<size_t>(h);
-    const int field = static_cast<int>(c.tick & 1U);
+    const int field = pv ? static_cast<int>(c.tick & 1U) : 0;
     par_rows(h, [&](int y0, int y1) {
         for (int y = y0; y < y1; ++y) {
             const bool old = (y & 1) != field;
-            const float fade = old ? 0.94f : 1.0f;
-            const float line = (0.985f + 0.015f * fx_rand(c.tick, static_cast<uint32_t>(y >> 1))) * c.beam(y, c.braille ? 0.10f : 0.16f) * fade;   // the lines twitter a little
+            const float fade = (y & 1) ? 0.95f : 1.0f;   // (fixed lines, not the old field: no flicker from frame to frame)
+            const float line = c.beam(y, c.braille ? 0.10f : 0.16f) * fade;
             uint8_t* o = c.out(0, y);
             if (old && pv) {
                 const uint8_t* s = &c.prev->rgb[static_cast<size_t>(y) * c.stride];

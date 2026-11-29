@@ -388,6 +388,9 @@ bool win_wait_input(int ms) {
     return false;
 }
 
+std::atomic<bool> g_win_focused{true};
+bool win_has_focus() { return g_win_focused.load(std::memory_order_relaxed); }
+
 int win_poll_key() {
     g_last_key_was_page = false;
     g_last_key_was_shifted = false;
@@ -485,6 +488,7 @@ int win_poll_key() {
         return 0;
     }
 
+    if (rec.EventType == FOCUS_EVENT) g_win_focused.store(rec.Event.FocusEvent.bSetFocus != 0, std::memory_order_relaxed);   // (the window gained / lost the focus)
     if (rec.EventType != KEY_EVENT || !rec.Event.KeyEvent.bKeyDown) {
         // Key-up, resize, focus-change, mouse (mouse input isn't even
         // enabled) -- every one of these is interleaved with real

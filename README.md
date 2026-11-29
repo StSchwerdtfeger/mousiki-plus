@@ -50,6 +50,8 @@ Mousiki Plus is in its essence a terminal music player that was originally built
 <li>Six frame styles for the top of the screen</li>
 </ul>
 
+<br>
+
 </td>
 <td valign="top" width="33%">
 
@@ -64,6 +66,8 @@ Mousiki Plus is in its essence a terminal music player that was originally built
 <li>Audio conversion</li>
 </ul>
 
+<br>
+
 </td>
 </tr>
 <tr>
@@ -75,7 +79,10 @@ Mousiki Plus is in its essence a terminal music player that was originally built
 <li>Fuzzy search, queue, shuffle and repeat</li>
 <li>Listening history with top lists and smart lists</li>
 <li>Create / import / export playlists</li>
+<li>Library handling that got a lot of thought: 100,000 tracks start in about a second (tags are read in the background and cached), new, moved or duplicate files are found, the queue heals itself, and saved filters (<code>SHIFT+t</code>) give quick views, see <a href="#performance">Performance</a></li>
 </ul>
+
+<br>
 
 </td>
 <td valign="top">
@@ -132,6 +139,8 @@ Mousiki Plus is in its essence a terminal music player that was originally built
 <li>Creator: text / microphone to oscilloscope and spectrogram</li>
 </ul>
 
+<br>
+
 </td>
 </tr>
 <tr>
@@ -145,6 +154,8 @@ Mousiki Plus is in its essence a terminal music player that was originally built
 <li>Translation (online + manual)</li>
 <li>Japanese / Korean / Chinese transliteration</li>
 </ul>
+
+<br>
 
 </td>
 <td valign="top">
@@ -166,6 +177,8 @@ Mousiki Plus is in its essence a terminal music player that was originally built
 <li>Cheat Sheet (in-app)</li>
 <li><a href="CONTRIBUTING.md">Contributor guide</a> (code map, how to add a setting, tests)</li>
 </ul>
+
+<br>
 
 </td>
 </tr>
@@ -237,6 +250,7 @@ The help wizard and the cheat sheet both have a search function, so you don't ha
 - [Getting started](#getting-started)
 - [About this fork of Mousiki v1.0.0](#about-this-fork-of-mousiki-v100)
 - [Current Status of the Port and Modification (v5.2.0)](#current-status-of-the-port-and-modification-v520)
+- [Performance](#performance)
 - [Features at a glance](#features-at-a-glance)
   - [Music player](#music-player)
   - [Visualizations](#visualizations)
@@ -266,6 +280,21 @@ The help wizard and the cheat sheet both have a search function, so you don't ha
 
 For now the Mousiki port and feature expansion works well and also includes everything I at least wanted and made sense to me for a music player, so there might be no further major releases that add new features, except of bug-fixes that might appear to me or others in the future (feel free to start discussions or report issues!!). I might adjust the code to be more polished / robust and might optimize the setup release (Win version results currently in ~250MB size, setup itself ~80MB, portable .zip ~100MB)... Since v2.5.0 my version of Mousiki also builds on macOS/Linux again (`setup.sh`). Linux was tested on WSL and now also in a virtual machine (VMware, Ubuntu 24.04) with **Kitty**, where it works well; macOS (some tests, but e.g. not for the recent projectM integration of b5.1.0) builds are less tested than the Windows one, so reports from users on those platforms would help finalize it more. 
 Concerning potential new features: the online-radio function is now included (see [radio mode](#radio-player)); a mixtape creator would be cool, but I'll see. Again, feel free to give feedback in the discussions, report issues you might experience using this modified port or contributing in any other way...
+
+## Performance
+
+Mousiki is meant to stay out of the way: it is a terminal program, and a lot of care went into the numbers below (a smaller track buffer by default, a Low Resource Mode, Reduce Motion when paused or unfocused, a library scan that does not touch every file). The measurements come from two scripts in [`tests/performance_test/`](tests/performance_test) (Windows PowerShell and Linux / macOS Python, the same scenarios and report), with their results, the exact method and the full tables.
+
+| Measured (one run each) | Windows 11, Ryzen 9 7940HS, Windows Terminal | Linux, VM with 2 virtual cores |
+|---|---|---|
+| Paused, track loaded | 0.4 % of one core, 49 MB | 1.1 %, 40 MB |
+| Playing with sphere / oscilloscope / spectrogram | 3-7 %, 60 MB | 5-7 %, 50 MB |
+| Video 720p30 in the field | 58 % (incl. ffmpeg) | 59 % |
+| MilkDrop 480 px, 30 fps | 39 % (with a GPU) | 91 % (software rendering) |
+| 100,000 tracks: ready after | 1.07 s (second start 0.94 s) | 0.75 s (0.54 s) |
+| *Messy Library?* check of 100,000 files | 37 s | 9 s |
+
+The new track-buffer default (24 MB instead of 64 MB) saves about 36 MB for a 3-minute track at the same CPU; Low Resource Mode takes the process to about 25 MB and halves the CPU while playing; Reduce Motion When Paused cuts a paused player from 3.2 % to 1.0 % of a core. The folder has the details, how to run the tests yourself, and a request: **macOS results** (and other machines) are welcome, post them in the GitHub Discussions.
 
 ## About this fork of Mousiki v1.0.0
 

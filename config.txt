@@ -296,6 +296,8 @@ MilkDropLockPreset=false
 ## true , false (default false) -- the preset stays: the presets do not change by themselves (Lock Preset); kept for the next start
 MilkDropEffectOn=true
 ## true , false (default true) -- the effect (MilkDropEffect) is put on the visuals; false: none, the choice stays
+MilkDropDither=auto
+## the pattern of the dots where the MilkDrop effect dithers (Game Boy, EGA 16, Dither B/W and Gradient) and where the picture is reduced to the 256 colours of a terminal's picture protocol (e.g. sixel): auto (default; each look's own) | blue noise | bayer 2x2 | bayer 4x4 | bayer 8x8 | interleaved noise | golden ratio -- its own, the video's pattern (VideoDither) belongs to the video
 MilkDropSixelColors=adaptive
 ## adaptive (default) , fixed -- the colours of the MilkDrop pictures on Sixel (and Kitty at standard resolution): adaptive = up to 240 colours taken from each picture (smooth gradients, a little more CPU), fixed = the fixed 256-colour palette of the videos
 ## false = left out entirely: not in the "." cycle of the lyrics area. The windows
@@ -502,8 +504,8 @@ UpdateCheck=true
 ## true , false -- at start-up Mousiki looks (at most once a day, in the background) whether a newer release exists and tells you once per version, and whether the installed yt-dlp is old (a line in the console log; a small window when it is 14 days or more behind); nothing is installed and nothing about you is sent (needs Python 3)
 MediaKeys=true
 ## true , false -- the system's media controls: Windows shows Mousiki in the media pop-up and its media keys work, Linux shows it in the desktop's media widgets (MPRIS; playerctl works), macOS shows Now Playing and handles the media keys (read at the next start; player and radio)
-TrackBufferMB=64
-## 64 up to a quarter of the RAM, at most 16384 (default 64) -- a track whose decoded audio is bigger than this many MB (about 21 MB per minute of CD-quality stereo, double at 96 kHz; 64 MB = about 3 minutes) is not held whole in RAM but in a moving 2-minute window; seeking inside the window is instant, a jump outside it takes a moment. A bigger value = fast seeking in longer tracks, more RAM in use
+TrackBufferMB=24
+## 8 up to a quarter of the RAM, at most 16384 (default 24) -- the audio of a track is decoded into RAM: a track whose decoded audio is smaller than this many MB (about 21 MB per minute of CD-quality stereo, double at 96 kHz; 24 MB = about 70 seconds) is held whole, a longer one in a moving window of that size (at least 20 seconds, at most 2 minutes) that the decoder keeps filled ahead of the playing position (3/4 ahead, 1/4 behind). Seeking inside the window is instant, a jump outside it takes about 10 ms (MP3, FLAC) to 60 ms (other formats): not noticeable. A bigger value = more RAM, a smaller one less (8 = a window of about 24 seconds). A track in a window is read a second time in the background for its waveform and loudness (about 0.1 s of CPU)
 RateCap96=true
 ## true , false (default true) -- a track above 96 kHz (e.g. 176.4 / 192 kHz) is brought down to 96 kHz; false plays it at its own rate: more RAM (the decoded audio grows with the rate, see TrackBufferMB) and the audio device must accept the rate. The next track that is loaded uses it
 PauseFade=true
@@ -568,7 +570,13 @@ UseTerminalSettings=false
 FullScreen=false
 ## true , false -- ask the terminal for full screen when Mousiki starts (overrides TerminalCols / TerminalRows while on)
 ReduceMotionWhenPaused=true
-## true , false (default true) -- paused (or with nothing playing) and untouched for a few seconds, the screen is redrawn only about 10 times a second (the disk turns slower, the sphere is calmer): much less CPU and terminal traffic (a screen that has not changed for 2 seconds is looked at only 4 times a second); any key brings the full frame rate back at once. The radio uses the same value (read when it starts): with no station tuned, or the stream paused, it draws about 10 times a second.
+## true , false (default true) -- paused (or with nothing playing) and untouched for a few seconds, the screen is redrawn only about 10 times a second (the disk turns slower; a turning sphere keeps the full rate, see PauseSphere; MilkDrop is drawn at 10 pictures a second) -- much less CPU and terminal traffic (a screen that has not changed for 2 seconds is looked at only 4 times a second); any key brings the full frame rate back at once.
+ReduceMotionUnfocused=false
+## true , false (default false) -- true: when the terminal window has lost the keyboard focus (you are in another window) and nothing was touched for the ReduceMotionDelay, the screen is redrawn only about 10 times a second (4 when nothing moves) even while a track plays; MilkDrop is drawn at 10 pictures a second. A playing video and a turning sphere keep their full rate. It needs a terminal that reports the focus (most do: Windows Terminal, iTerm2, kitty, WezTerm, GNOME Terminal, Konsole, xterm; tmux needs 'set -g focus-events on'); in one that does not, the window counts as focused. The focus coming back brings the full rate at once. Low Resource Mode switches it on.
+ReduceMotionDelay=3
+## 1 - 600 seconds (default 3) -- how long nothing is touched (no key) before Reduce Motion When Paused / Reduce Motion When Unfocused calm the screen down.
+LowResourceMode=false
+## true , false (default false) -- true: Mousiki uses as little as it can: the Track Buffer is at most 8 MB (a window of about 24 s), the spectrogram keeps no history (about 11 MB less), the screen is redrawn at most 15 times a second (a video and MilkDrop keep their own rates) and Reduce Motion When Paused is on whatever it says. The settings themselves are not changed: switched off, they all count again
 TerminalDefaultFont=false
 ## true = Mousiki leaves the terminal's own font alone; false = Mousiki's window uses the font of TerminalFont= (Settings -> TEXT AND TRANSLITERATION -> Terminal Default Font)
 TerminalFont=Cascadia Mono

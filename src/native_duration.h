@@ -37,6 +37,7 @@ struct NativeId3Tags {
     std::string artist;
     std::string album;
     std::string year;    // "YYYY" (or a free-text year), empty if the tag is absent
+    std::string genre;   // TCON / GENRE / ©gen as the file spells it ("(17)Rock" and "17" are turned into the name), empty if absent
     std::string vid;     // MOUSIKI_ID: the YouTube id Mousiki wrote into a file it downloaded (Vorbis comment / ID3 TXXX), empty otherwise
 };
 

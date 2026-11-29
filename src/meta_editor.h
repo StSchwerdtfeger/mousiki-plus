@@ -22,10 +22,10 @@ namespace muisc {
 
 namespace fs = std::filesystem;
 
-// The five editable fields, in the order the editor panel draws them.
-// FileName is a file *name* edit (a rename), the other four are tags.
-enum class MetaField : int { FileName = 0, Artist = 1, Title = 2, Album = 3, Year = 4 };
-constexpr int kMetaFieldCount = 5;
+// The six editable fields, in the order the editor panel draws them.
+// FileName is a file *name* edit (a rename), the other five are tags.
+enum class MetaField : int { FileName = 0, Artist = 1, Title = 2, Album = 3, Year = 4, Genre = 5 };
+constexpr int kMetaFieldCount = 6;
 
 // Session-file key for field i ("filename", "artist", ...).
 const char* meta_field_name(int i);
@@ -62,10 +62,11 @@ struct MetaEditEntry {
     void clear_field(int i);
 };
 
-// The FETCH options -- checkboxes, kept as a bit mask: 0 missing only, 1 all, 2 artist, 3 title, 4 album, 5 year.
+// The FETCH options -- checkboxes, kept as a bit mask: 0 missing only, 1 all, 2 artist, 3 title, 4 album, 5 year, 6 genre.
 // "missing only" and "all" exclude each other AND every single tag (ticking one unticks the others); the single tags
 // can be ticked in any combination. Only the ticked tags are fetched, for every title of a fetch.
-constexpr int kMetaFetchOptCount = 6;
+constexpr int kMetaFetchOptCount = 7;
+constexpr unsigned kMetaFetchTagBits = 0x7Cu;   // artist | title | album | year | genre
 constexpr unsigned kMetaFetchDefault = 1u;      // missing only
 const char* meta_fetch_opt_label(int i);        // "missing only", "all", "artist", ...
 // The mask after the user toggled box i (the rules above; the last ticked box cannot be unticked).

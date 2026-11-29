@@ -214,7 +214,7 @@ void App::meta_refresh_lib_view() {
         };
         auto matches = [&](const LocalTrack& t) {
             if (meta_->filter == 1) { // "no meta data" = every tag field empty
-                for (int f = 1; f < kMetaFieldCount; ++f)
+                for (int f = 1; f <= static_cast<int>(MetaField::Year); ++f)   // (the genre is not read for the list: it is no part of "no meta data")
                     if (!value_of(t, f).empty()) return false;
                 return true;
             }
@@ -438,6 +438,18 @@ std::string App::meta_hovering_path() const {
     return path_utf8(meta_->lib_view[i].path);
 }
 
+// The genre of one file. The lists do not carry it, so it is read here, once per file (in-process for the common formats).
+std::string App::meta_genre_of(const std::string& path) {
+    {
+        std::lock_guard<std::mutex> lk(genre_mutex_);
+        auto it = genre_cache_.find(path);
+        if (it != genre_cache_.end()) return it->second;
+    }
+    const std::string g = probe_track_genre(path_from_utf8(path));
+    std::lock_guard<std::mutex> lk(genre_mutex_);
+    return genre_cache_[path] = g;
+}
+
 // What the field editor shows for one field: the pending value if the field
 // has been edited (that's what the highlight keys off), otherwise whatever
 // the file already carries.
@@ -456,6 +468,7 @@ std::string App::meta_display_value(const std::string& path, int field, const Me
         case MetaField::Title:  return rm.title;
         case MetaField::Album:  return rm.album;
         case MetaField::Year:   return rm.year;
+        case MetaField::Genre:  return meta_genre_of(path);
         default: return {};
     }
 }
@@ -712,8 +725,9 @@ std::array<bool, kMetaFieldCount> App::meta_want_for(const std::string& path, un
     const MetaEditEntry* e = meta_entry(path);
     for (int i = 1; i < kMetaFieldCount; ++i) {
         if (opts & 2u) want[i] = true;                                        // all
-        else if (opts & (1u << (i + 1))) want[i] = true;                      // artist .. year ticked (bits 2..5)
-        else if ((opts & 1u) && !(opts & 0x3Cu)) want[i] = meta_display_value(path, i, e).empty();   // missing only
+        else if (opts & (1u << (i + 1))) want[i] = true;                      // artist .. genre ticked (bits 2..6)
+        else if ((opts & 1u) && !(opts & kMetaFetchTagBits) && i != static_cast<int>(MetaField::Genre))
+            want[i] = meta_display_value(path, i, e).empty();   // missing only (the genre is not part of it: it costs two more MusicBrainz requests a song -- tick "genre" or "all")
     }
     return want;
 }
@@ -952,6 +966,7 @@ void App::poll_meta_save() {
                 // makes the next read actually hit the file again.
                 std::lock_guard<std::mutex> lk(row_meta_mutex_);
                 row_meta_cache_.erase(e.path);
+                { std::lock_guard<std::mutex> gk(genre_mutex_); genre_cache_.erase(e.path); if (!new_path.empty()) genre_cache_.erase(new_path); }
                 search_.idx.clear();   // the tags on disk changed: the index takes them from the cache again
                 if (!new_path.empty() && new_path != e.path) row_meta_cache_.erase(new_path);
             }

@@ -1717,7 +1717,7 @@ std::vector<std::string> App::build_search_bar(int total_width) const {
 // "LOCAL AUDIO FILES (sort: ..., folder: <name> [c] clear)". A long folder name would run past the pane's top border
 // and break the frame, so the text inside the () is shortened with "..." until the whole title fits.
 std::string App::local_pane_label(int total_width) const {
-    const std::string head = "LOCAL AUDIO FILES (sort: " + std::string(sort_mode_name(local_sort_mode_, settings_.meta_only));
+    const std::string head = "LOCAL AUDIO FILES (" + local_sort_label();
     if (folder_filter_.empty()) return head + ")";
     const int room = total_width - 5;   // the title sits between "╭─ " and " ──╮"
     const std::string name = path_utf8(path_from_utf8(folder_filter_).filename());

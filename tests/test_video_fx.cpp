@@ -11,6 +11,27 @@
 
 using namespace muisc;
 
+TEST(video_interlace_look_does_not_flicker_on_a_still_picture) {
+    const int W = 160, H = 90;
+    VideoFrame f;
+    f.w = W; f.h = H; f.rgb.resize(static_cast<size_t>(W) * H * 3);
+    uint32_t s = 777;
+    for (size_t i = 0; i < f.rgb.size(); ++i) { s = s * 1664525u + 1013904223u; f.rgb[i] = static_cast<uint8_t>((s >> 24) / 2 + (i / 3 % W)); }
+    const VideoFrame still = f;                       // the same picture again and again: video of a still scene
+    for (int braille = 0; braille < 2; ++braille) {
+        VideoFrame a = still, b = still, c = still;
+        VideoPlayer::apply_fx(a, 17, 4.00, braille != 0, nullptr, &still);     // consecutive video frames (25 a second)
+        VideoPlayer::apply_fx(b, 17, 4.04, braille != 0, nullptr, &still);
+        VideoPlayer::apply_fx(c, 17, 4.08, braille != 0, nullptr, &still);
+        CHECK(a.rgb == b.rgb);                        // not one pixel changes from frame to frame
+        CHECK(b.rgb == c.rgb);
+        VideoFrame d = still, e = still;              // without a frame before (a still image): the same field every time
+        VideoPlayer::apply_fx(d, 17, 4.00, braille != 0);
+        VideoPlayer::apply_fx(e, 17, 4.04, braille != 0);
+        CHECK(d.rgb == e.rgb);
+    }
+}
+
 TEST(video_looks_give_the_same_picture_with_one_or_four_threads) {
     const int W = 301, H = 171;
     VideoFrame f;

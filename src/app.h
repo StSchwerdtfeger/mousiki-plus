@@ -30,6 +30,7 @@
 #include "book_split.h"
 #include "cover_art.h"
 #include "cli_core.h"
+#include "lib_filter.h"
 #include "cover_store.h"
 #include "disk_art.h"
 #include "remote_server.h"
@@ -207,7 +208,24 @@ private:
     ListSource pre_search_list_source_ = ListSource::Local;
     std::string pre_search_local_query_;
     std::string last_online_query_;
-    int local_sort_mode_ = 0; // 0=folder order, 1=title A-Z, 2=artist A-Z, 3=recently added (newest first), 4=only videos (Video mode on)
+    int local_sort_mode_ = 0; // 0=folder order, 1=title A-Z, 2=artist A-Z, 3=recently added (newest first), 4=only videos (Video mode on), kSortFilter = a library filter (lib_filter_active_)
+    // Library filters (lib_filter.h): after the sorts, SHIFT+t steps through the permanent filters (cli/filters.txt) and the temporary ones
+    // (this session), in the library pane and in the library pane of the playlist editor. Made with the `filter` command.
+    static constexpr int kSortFilter = 100;
+    struct LibFilterEntry { std::string name, query; bool permanent = false; bool needs_genre = false; std::vector<LibFilterTerm> terms; };
+    std::vector<LibFilterEntry> lib_filters_;
+    std::string lib_filter_active_;                       // the filter of the main list while local_sort_mode_ == kSortFilter
+    // The genre of one file for the meta editor (not part of the lists): read once, cached; a filter's `genre:` uses RowMeta::genre instead, which
+    // the tag sweep reads with the other tags and the tag cache keeps.
+    std::unordered_map<std::string, std::string> genre_cache_;
+    mutable std::mutex genre_mutex_;
+    void lib_filters_sync();                              // reads the permanent filters from their file again (the temporary ones stay)
+    const LibFilterEntry* lib_filter_find(const std::string& name) const;
+    bool lib_filter_keep(const LibFilterEntry& f, const LocalTrack& t, const RowMeta* rm) const;
+    std::string cli_filter(const std::string& arg, cli::Origin origin, bool& ok);
+    void cycle_local_sort();                              // SHIFT+t of the library pane
+    std::string local_sort_label() const;                 // "sort: folder order" / "filter: name"
+    std::string playlist_sort_label(int mode) const;      // the editor's: a sort name or the filter's name
     // Video mode (app_video.cpp)
     mutable VideoPlayer video_;
     std::string format_text() const;   // the Format line: the file type; "MP3, MP4" for a track paired with a video, "MP4" for a video
@@ -333,7 +351,7 @@ private:
     // Reset Individual Settings (MilkDrop and video): done at once (the picture shows it), then "Keep changes?": Y keeps, N / ESC gives the old values back.
     struct MdSnap {   // everything a change in the visuals menu can touch (for Undo change)
         MilkdropTrackOpts trk; bool preset_changed = false; std::string preset; bool locked = false;
-        int secs = 0, cut_sens = 0, trans = 0, fps = 0, res = 0, bright = 0, sat = 0, contrast = 0, hcd = 0, var = 0, mesh = 0, ratio = 0, fx = 0;
+        int secs = 0, cut_sens = 0, trans = 0, fps = 0, res = 0, bright = 0, sat = 0, contrast = 0, dither = 0, hcd = 0, var = 0, mesh = 0, ratio = 0, fx = 0;
         bool shuffle = false, fav = false, cuts = false, aspect = false, clean = false, fx_on = false, fixed = false, name = false, autom = false, lock_setting = false;
         std::string folder, gpu, defpreset;
     };
@@ -873,6 +891,12 @@ private:
     std::optional<Playlist> load_playlist(const std::string& name) const;
     void relocate_missing_tracks(Playlist& pl) const;
     void refresh_playlists_after_rescan();
+    // Queue self-heal: a queued file that is not there any more (moved or renamed outside Mousiki) is found again by its file name -- in the library as it
+    // is, else after one rescan -- without the person having to press SHIFT+r. `force`: all items now (the queue overlay opened), else a slice every 20 s.
+    void queue_self_heal(bool force);
+    std::chrono::steady_clock::time_point heal_next_{};
+    size_t heal_cursor_ = 0;
+    size_t heal_tried_ = 0;   // the set of missing files a rescan was already made for (a deleted file does not rescan again and again)
     void playlist_add_selected_to_queue();
 
     // --- playlist editor overlay (Mode::Playlist, HKeyPlaylist) ----------
@@ -907,7 +931,7 @@ private:
     mutable bool paired_ok_ = false;
     int pl_media_ = -1;       // SHIFT+v in the playlist editor's library pane (-1 = the Video mode decides)
     std::unique_ptr<MetaState> meta_;   // the meta data editor's state (src/meta_state.h) -- allocated in the constructor
-    static const char* playlist_sort_name(int mode);
+    static const char* playlist_sort_name(int mode);   // (modes 0..5; 6 = a library filter, see playlist_sort_label())
     // Tab 1 got a search box of its own (the same caret/selection/clipboard
     // treatment as every other text field -- see edit_text_key()). Focus
     // decides who owns the keys: in the box, typing filters and Left/Right
@@ -1160,6 +1184,7 @@ private:
     const MetaEditEntry* meta_entry(const std::string& path) const;
     MetaEditEntry& meta_touch_entry(const std::string& path); // create on first edit
     void meta_set_field(const std::string& path, int field, const std::string& value);
+    std::string meta_genre_of(const std::string& path);   // the file's genre tag (read once, cached in meta_->genre_cache)
     std::string meta_display_value(const std::string& path, int field, const MetaEditEntry* e);
     RowMeta meta_row_meta(const fs::path& path); // current tags of a file, cached + native
     std::string meta_hovering_path() const;      // path the picker/editor/fetch tab is on
@@ -1280,6 +1305,8 @@ private:
     // The frame just built showed a turning sphere (set by the lyrics panel, cleared at the start of each frame): Reduce Motion When
     // Paused leaves the frame rate alone for it (at 10 frames a second the turning sphere stuttered).
     mutable bool sphere_turning_ = false;
+    bool term_focus_prev_ = true;   // (the run loop: the terminal had the focus at the last frame)
+    mutable bool md_calm_ = false;          // Reduce Motion When Paused calms the screen just now: MilkDrop is drawn at 10 pictures a second (milkdrop_apply_settings())
     mutable bool milkdrop_drawn_ = false;   // the frame just built shows MilkDrop visuals (they move: no Reduce Motion for them)
     // Auto-Play off: the track the music player opens with is loaded paused (set at the start, used by the first load that arrives)
     bool autoplay_hold_ = false;
@@ -1425,6 +1452,7 @@ private:
     // the lyrics -> in Latin letters -> the lyrics + the translation -> in Latin letters + the translation -> the lyrics. Anywhere else it is the
     // Latin letters switch.
     bool main_lyr_tr_ = false;   // the lyrics field shows the translation after every line that has one (this session only)
+    bool video_lyrics_translation_possible(std::string* label) const;
     bool main_lyrics_translation_possible(std::string* label = nullptr) const;
     void main_translit_key();
     // The status messages ("Latin letters: on", "added to queue", Settings notes ...) are not shown on the main screen: every new one is

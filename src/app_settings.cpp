@@ -867,6 +867,8 @@ std::string App::settings_get_value(int row, int col) const {
             case kSidMdVar: return settings_.milkdrop_var <= 0 ? std::string("off") : std::to_string(std::clamp(settings_.milkdrop_var, 0, 30)) + " s";
             case kSidMdTransition: return settings_.milkdrop_transition <= 0 ? std::string("cut") : std::to_string(settings_.milkdrop_transition) + " s";
             case kSidMdFx: return video_fx_name(video_fx_canon(settings_.milkdrop_fx));
+            case kSidMdDither: return dither_name(settings_.milkdrop_dither);
+            case kSidReduceDelay: return std::to_string(settings_.effective_reduce_delay()) + " s";
             case kSidMdColors: return settings_.milkdrop_fixed_colors ? "fixed" : "adaptive";
             case kSidVideoCover: return settings_.video_cover == 1 ? "thumbnail" : settings_.video_cover == 2 ? "disk" : settings_.video_cover == 3 ? "thumbnail fallback" : "cover";
             case kSidVideoClap: return settings_.video_clap == 2 ? "none" : settings_.video_clap == 0 ? "text note" : "clap";
@@ -917,6 +919,8 @@ std::string App::settings_get_value(int row, int col) const {
             case kSidRateCap: v = settings_.rate_cap_96; break;
             case kSidFullScreen: v = settings_.full_screen; break;
             case kSidReduceMotion: v = settings_.reduce_motion_paused; break;
+            case kSidReduceUnfocused: v = settings_.reduce_motion_unfocused; break;
+            case kSidLowResource: v = settings_.low_resource; break;
             case kSidUseTermSettings: v = settings_.use_terminal_settings; break;
             case kSidTermSize: return col == 1 ? std::to_string(settings_.terminal_rows) : std::to_string(settings_.terminal_cols);   // "cols x rows": two fields
             case kSidLatinLookup: v = settings_.latin_lookup; break;
@@ -1112,6 +1116,8 @@ std::vector<std::string> App::settings_options_for(int tab, int row) const {
             case kSidMdPreset: case kSidMdBrowse: case kSidMdRandom: return {};   // not a switch: ENTER opens the preset overlay
             case kSidMdTransition: { std::vector<std::string> o; for (int i = 0; i <= 10; ++i) o.push_back(i == 0 ? std::string("cut") : std::to_string(i) + " s"); return o; }
             case kSidMdFx: { std::vector<std::string> o; for (int i = 0; i < kVideoFxShown; ++i) o.push_back(video_fx_name(kVideoFxOrder[i])); return o; }
+            case kSidReduceDelay: return {"1 s", "2 s", "3 s", "5 s", "10 s", "20 s", "30 s", "60 s", "120 s", "300 s", "600 s"};
+            case kSidMdDither: { std::vector<std::string> o; for (int i = 0; i < kDitherPatterns; ++i) o.push_back(dither_name(i)); return o; }
             case kSidMdColors: return {"adaptive", "fixed"};
             case kSidModeOrder1: case kSidModeOrder2: case kSidModeOrder3: return {mode_row_name(0), mode_row_name(1), mode_row_name(2)};
             case kSidPlayback: return {"list", "loop", "shuffle", "stop", "queue then stop"};
@@ -1267,6 +1273,8 @@ void App::settings_commit_edit_impl() {
         if (id == kSidMdCutSens) { settings_.milkdrop_cut_sens = std::clamp(static_cast<int>(std::lround(std::atof(v.c_str()) * 10.0)), 5, 60); return; }
         if (id == kSidMdTransition) { settings_.milkdrop_transition = v == "cut" ? 0 : std::clamp(muisc::atoi_safe(v.c_str()), 0, 10); return; }
         if (id == kSidMdFx) { settings_.milkdrop_fx = video_fx_from(v); milkdrop_pic_key_.clear(); return; }
+        if (id == kSidReduceDelay) { settings_.reduce_motion_delay = std::clamp(muisc::atoi_safe(v.c_str()), Settings::kReduceDelayMin, Settings::kReduceDelayMax); return; }
+        if (id == kSidMdDither) { settings_.milkdrop_dither = dither_from(v); milkdrop_pic_key_.clear(); return; }
         if (id == kSidMdColors) { settings_.milkdrop_fixed_colors = v == "fixed"; milkdrop_pic_key_.clear(); return; }
         if (id == kSidVideoChroma) { settings_.video_chroma = chroma_from(v); video_pic_key_.clear(); return; }
         if (id == kSidVideoDither) { settings_.video_dither = dither_from(v); video_pic_key_.clear(); return; }
@@ -1468,6 +1476,8 @@ void App::settings_commit_edit_impl() {
             case kSidDiskBorder: settings_.disk_border = is_true; break;
             case kSidSharpCorners: settings_.sharp_corners = is_true; force_redraw_ = true; break;
             case kSidReduceMotion: settings_.reduce_motion_paused = is_true; break;
+            case kSidReduceUnfocused: settings_.reduce_motion_unfocused = is_true; break;
+            case kSidLowResource: settings_.low_resource = is_true; force_redraw_ = true; break;
             case kSidAutoPlay: settings_.auto_play = is_true; break;
             case kSidPauseSphere: settings_.pause_sphere = is_true; break;
             case kSidMultiViz: settings_.multiviz = is_true; force_redraw_ = true; break;
@@ -1854,6 +1864,17 @@ void App::settings_cycle(int dir) {
                               : std::string("multi-viz ratio override: ") + n[r] + " -- used instead of Top Pane Ratio while two or more Multi-Viz panes fit" + (settings_.multiviz ? std::string() : "  (Multi-Viz is off)") + note;
     }
     if (id == kSidWideSpectrum) status_line_ = settings_.wide_spectrum ? "wide spectrum bar: on -- meta data and spectrum bar are as wide as the viz field (1:1)" : "wide spectrum bar: off -- the meta data column is at most 42 columns wide";
+    if (id == kSidLowResource) status_line_ = settings_.low_resource
+        ? "low resource mode: on -- Track Buffer at most 8 MB (the next track), no spectrogram history, at most 15 pictures a second, Reduce Motion When Paused on"
+        : "low resource mode: off -- the Track Buffer, Keep Spectrogram History and Reduce Motion When Paused count as they are set";
+    if (id == kSidReduceMotion) status_line_ = settings_.reduce_motion_paused
+        ? "reduce motion when paused: on -- paused (or nothing playing) and untouched for 3 seconds: about 10 pictures a second, 4 when nothing moves"
+        : std::string("reduce motion when paused: off") + (settings_.low_resource ? " (Low Resource Mode keeps it on)" : " -- the screen keeps its full frame rate while paused");
+    if (id == kSidReduceUnfocused) status_line_ = settings_.reduce_motion_unfocused
+        ? "reduce motion when unfocused: on -- another window has the focus and nothing was touched for " + std::to_string(settings_.effective_reduce_delay()) + " s: about 10 pictures a second (a video keeps its rate)"
+        : std::string("reduce motion when unfocused: off") + (settings_.low_resource ? " (Low Resource Mode keeps it on)" : " -- the screen keeps its frame rate while the window is behind another");
+    if (id == kSidReduceDelay) status_line_ = "reduce motion delay: " + std::to_string(settings_.effective_reduce_delay()) + " s -- nothing touched for that long, then Reduce Motion When Paused / Unfocused calm the screen";
+    if (id == kSidMdDither) status_line_ = std::string("milkdrop dither pattern: ") + dither_name(settings_.milkdrop_dither) + " -- the dots of the effects that dither (Game Boy, EGA 16, Dither B/W / Gradient) and of the 256-colour picture (sixel) of the MilkDrop visuals; auto = each look's own" + note;
     if (id == kSidPauseSphere) status_line_ = settings_.pause_sphere ? "pause sphere: on -- the sphere stops turning while the track is paused" : "pause sphere: off -- the sphere goes on turning while the track is paused";
     if (id == kSidPauseFade) status_line_ = settings_.pause_fade ? "pause fade: on -- pause and resume fade over about 8 ms (no click)" : "pause fade: off -- pause cuts the sound at once (a click is possible)";
     if (id == kSidCliScripts) status_line_ = "cli scripts: [ENTER] opens the script overlay (library and editor of the command line's scripts; ESC comes back here)";

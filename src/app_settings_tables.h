@@ -25,7 +25,7 @@ enum SetId {
     kSidCheckUpdate,   // [ENTER] checks for a newer release now (an action row, no value to switch)
     kSidBookSpeed,     // audio book player: the playback speed (0.5x - 3.0x, the pitch stays)
     kSidBarStyle, kSidHifiRes, kSidHifiChan, kSidHifiColor, kSidHifiScale, kSidHifiAdapt, kSidHifiSplit, kSidHifiFScale, kSidHifiGain, kSidHifiRange, kSidBarBehavior,   // SPECTRUM BARS: classic / Hi-Fi and the three rows only Hi-Fi shows
-    kSidReduceMotion,  // TERMINAL: a low frame rate while paused and untouched
+    kSidReduceMotion,  // RESOURCES: a low frame rate while paused and untouched
     kSidThickBorders,  // MAIN UI PANE STYLE: heavy line glyphs for all frames
     kSidSharpCorners,  // MAIN UI PANE STYLE: sharp corners for all frames (not in the Settings screen)
     kSidDiskBorder,    // DISK: the ":  :" column between the disk and the meta data on / off
@@ -43,6 +43,9 @@ enum SetId {
     kSidMultiViz, kSidMvMain, kSidMvSecond, kSidMvThird, kSidTopPaneRatio, kSidMvRatio, kSidWideSpectrum,   // WIDE SCREEN OPTIONS (was MULTI-VIZ): several visuals side by side in the field on a wide screen
     kSidLibReport, kSidLibDups, kSidLeaveOut,   // MESSY LIBRARY?: [ENTER] opens the library report / the duplicates clean-up (app_libcheck.cpp)
     kSidPauseSphere,   // SPHERE: the sphere stops turning while the track is paused
+    kSidLowResource,   // RESOURCES: Low Resource Mode (a small Track Buffer, no spectrogram history, at most 15 pictures a second, Reduce Motion on)
+    kSidReduceUnfocused, kSidReduceDelay,   // RESOURCES: the focus-based Reduce Motion and the idle delay
+    kSidMdDither,      // MILKDROP: the dither pattern of the MilkDrop pictures (its own; the video's is Video Dither Pattern)
 };
 // True while the audio book player is the mode that runs (set by App::run()): its GENERAL and ANIMA/VIZ tabs leave out what only
 // belongs to the music player and name the lyrics view "notes".

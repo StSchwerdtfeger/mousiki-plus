@@ -94,6 +94,8 @@ struct RadioApp {
     // Reduce Motion When Paused (the player's setting, one for both programs): nothing tuned (or the stream paused) and no key for
     // 3 s -> about 10 frames a second; a screen that stood exactly still for 20 of them -> 4 a second.
     bool reduce_motion = true;
+    bool reduce_unfocused = false, low_resource = false, term_focus_prev = true;
+    int reduce_delay = 3;
     bool off_air_now = false;                  // set per frame: no station tuned (idle / failed) or the timeshift is paused
     Clock::time_point last_input{};
     std::string last_body;                     // the text of the previous frame
