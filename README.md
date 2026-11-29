@@ -28,6 +28,23 @@ Mousiki Plus is in its essence a terminal music player that was originally built
 
 ## Overview
 
+> ### ⚡ Feature-rich, yet light when you want it
+> Mousiki Plus includes several players in one terminal program: it plays files from your **music (-video) library, internet radio and audio books** (player mode is switched with one key). It also includes library handling made for 100,000+ tracks, visualizations and more: **tag fetching and editing**, **synchronized lyrics and karaoke**, **oscilloscope, spectrogram and MilkDrop visuals**, **video with retro effects**, a **command line with scripts** and a **phone remote**. Nothing has to be assembled from plugins.
+>
+> Everything heavy is optional, and a Low Resource Mode turns the player down further (about 25 MB).
+>
+> | Measured, one run each ([details and method](#performance)) | Windows 11, Ryzen 9 7940HS | Linux, VM with 2 virtual cores |
+> |---|---|---|
+> | **Paused**, a track loaded | **0.4 %** of one core, **49 MB** | **1.1 %**, **40 MB** |
+> | **Playing** with sphere, oscilloscope or spectrogram | **3-7 %**, **60 MB** | **5-7 %**, **50 MB** |
+> | **Video** 720p30 (incl. ffmpeg) | 58 % | 59 % |
+> | **MilkDrop** 480 px, 30 fps | 39 % (with a GPU) | 91 % (software rendering, no GPU) |
+> | **Low Resource Mode** (playing) | not measured yet | about **25 MB**, up to half the CPU (2.9 % instead of 5.5 %) |
+> | **100,000 tracks**: ready after | **1.07 s** (second start 0.94 s) | **0.75 s** (0.54 s) |
+> | *Messy Library?* check of 100,000 files | 37 s | 9 s |
+>
+> **Where the memory goes:** the basic player is small (an empty library is 13-23 MB). What makes it grow: the **track buffer** (24 MB by default, 8 MB at the smallest; the old 64 MB held a whole track and cost about 36 MB more), **video** (about 90-100 MB at 720p) and **MilkDrop** (about 200 MB, that is projectM's own). **CPU** follows the visual: the sphere, oscilloscope and spectrogram cost 3-7 % of a core, video 720p about 40-60 % (incl. ffmpeg), MilkDrop 26-61 % of a core with a graphics chip (on the Linux VM without one, software rendering took 42-136 %). **Reduce Motion** (paused or unfocused) and the **Low Resource Mode** turn the player down by themselves...
+
 <table>
 <tr>
 <td valign="top" width="33%">
@@ -36,7 +53,9 @@ Mousiki Plus is in its essence a terminal music player that was originally built
 <ul>
 <li>Windows, Linux and macOS</li>
 <li>Installer and portable builds</li>
-<li>Pure terminal, keyboard driven</li>
+<li>Pure terminal, keyboard driven (every key can be rebound)</li>
+<li>Three modes in one program: <b>music, radio, audio books</b> (one key switches, each can be turned off)</li>
+<li>Resource efficient, even with several active visuals: 0.4 % CPU paused, Low Resource Mode, Reduce Motion, small track buffer (<a href="#performance">Performance</a>)</li>
 </ul>
 
 </td>
@@ -45,9 +64,10 @@ Mousiki Plus is in its essence a terminal music player that was originally built
 ### 🎨 Look
 <ul>
 <li>Real pictures in Kitty / Sixel terminals, braille everywhere else</li>
-<li>Colour themes, incl. colour-blind friendly ones</li>
+<li>32 colour themes, your own themes, colour-blind friendly ones</li>
 <li>Album covers in place of the disk</li>
 <li>Six frame styles for the top of the screen</li>
+<li>Latin letters for Japanese / Korean / Chinese titles, tags and station names</li>
 </ul>
 
 <br>
@@ -58,15 +78,13 @@ Mousiki Plus is in its essence a terminal music player that was originally built
 ### 🔊 Audio
 <ul>
 <li>Gapless playback, fades, crossfade and Cut Silence (optional)</li>
-<li>10-band equalizer with presets</li>
+<li>10-band equalizer with 12 presets and your own</li>
 <li>Loudness normalization, stereo / mono</li>
 <li>Sleep timer, audio device control</li>
-<li>System media keys / MPRIS</li>
-<li>Buffer control, optional rate cap</li>
+<li>System media keys / MPRIS / Now Playing</li>
+<li>Buffer control (8-64 MB), optional rate cap</li>
 <li>Audio conversion</li>
 </ul>
-
-<br>
 
 </td>
 </tr>
@@ -75,11 +93,13 @@ Mousiki Plus is in its essence a terminal music player that was originally built
 
 ### 🎵 Music library
 <ul>
-<li>Multi-folder library (MP3, FLAC, OGG, OPUS, M4A, tracker and C64 music ...)</li>
-<li>Fuzzy search, queue, shuffle and repeat</li>
+<li>Multi-folder library (MP3, FLAC, WAV, OGG, OPUS, M4A, tracker and C64 music ...)</li>
+<li>Typo-tolerant fuzzy search over file names and tags, folder search</li>
+<li>Queue with lock, undo and "save as playlist", shuffle and repeat, big list / folder / queue overlays</li>
+<li>Own <b>library filters</b> (<code>SHIFT+t</code>, made with the command line), e.g. <code>genre:rock,jazz year:1970-1979 -live</code></li>
 <li>Listening history with top lists and smart lists</li>
-<li>Create / import / export playlists</li>
-<li>Library handling that got a lot of thought: 100,000 tracks start in about a second (tags are read in the background and cached), new, moved or duplicate files are found, the queue heals itself, and saved filters (<code>SHIFT+t</code>) give quick views, see <a href="#performance">Performance</a></li>
+<li>Playlist editor, M3U import / export (tracks from another computer are found again)</li>
+<li>Made for big libraries: 100k tracks start in about a second; new, moved or duplicate files are found, the queue and playlists heal themselves when files are moved or their tags change; the <i>Messy Library?</i> check (<a href="#performance">Performance</a>)</li>
 </ul>
 
 <br>
@@ -89,21 +109,27 @@ Mousiki Plus is in its essence a terminal music player that was originally built
 
 ### 🎬 Video
 <ul>
-<li>Video mode for music videos</li>
-<li>Retro video effects</li>
-<li>yt-dlp: search, stream and download music and video</li>
+<li>Video mode for music videos, paired with songs</li>
+<li>41 retro video effects (CRT, VHS, interlace, Game Boy ...), also on MilkDrop</li>
+<li>Frame rate: 25 pictures a second or the video's own rate up to 60</li>
+<li>yt-dlp: search, stream and download music and video, whole playlists in one go</li>
 </ul>
+
+<br>
 
 </td>
 <td valign="top">
 
 ### 📻 Internet radio
 <ul>
-<li>Radio Browser search, station lists, own channels</li>
-<li>16 presets</li>
-<li>Timeshift and recording</li>
+<li>Radio Browser search (tens of thousands of stations), station lists, own channels</li>
+<li>16 presets in several lists</li>
+<li>ON AIR sign, tuning dial, own oscilloscope, spectrogram and equalizer</li>
+<li>Timeshift and recording (also from the past buffer)</li>
 <li>Own history, track look-up via yt-dlp</li>
 </ul>
+
+<br>
 
 </td>
 </tr>
@@ -113,29 +139,36 @@ Mousiki Plus is in its essence a terminal music player that was originally built
 ### 📚 Audio books
 <ul>
 <li>Books, chapters, M4B and embedded chapters</li>
-<li>Bookmarks, auto-marks and notes (with timestamp)</li>
-<li>Cut tracks into chapters</li>
+<li>Bookmarks, auto-marks and notes (with timestamp), reading history</li>
+<li>Book covers, speed control</li>
+<li>Cut long files into chapters</li>
 </ul>
+
+<br>
 
 </td>
 <td valign="top">
 
 ### 🏷️ Meta data
 <ul>
-<li>Tags by audio fingerprint (AcoustID / MusicBrainz)</li>
-<li>Cover fetching</li>
-<li>Meta data editor, file renaming</li>
+<li>Tags by audio fingerprint (AcoustID / MusicBrainz), or by artist and title: title, artist, album, year and <b>genre</b></li>
+<li>Choose what is fetched, for one track or a whole list</li>
+<li>Cover fetching (MusicBrainz / Cover Art Archive)</li>
+<li>Meta data editor, file renaming, filters for missing tags</li>
 </ul>
+
+<br>
 
 </td>
 <td valign="top">
 
-### 📈 Visualisations
+### 📈 Visualizations
 <ul>
 <li>Spectrum bars, incl. Hi-Fi stereo analyzer</li>
-<li>XY / YT oscilloscope</li>
+<li>XY / YT oscilloscope (oscilloscope music)</li>
 <li>2D and 3D (waterfall) spectrogram</li>
 <li>projectM visualizations (MilkDrop) with preset folders</li>
+<li>Multi-Viz: up to three visuals side by side; full screen and own windows</li>
 <li>Creator: text / microphone to oscilloscope and spectrogram</li>
 </ul>
 
@@ -148,7 +181,7 @@ Mousiki Plus is in its essence a terminal music player that was originally built
 
 ### 🎤 Lyrics
 <ul>
-<li>Synchronized .lrc lyrics (incl. fetch)</li>
+<li>Synchronized .lrc lyrics (incl. fetch), word by word</li>
 <li>Karaoke mode with bigger overlay</li>
 <li>Timing editor</li>
 <li>Translation (online + manual)</li>
@@ -160,12 +193,14 @@ Mousiki Plus is in its essence a terminal music player that was originally built
 </td>
 <td valign="top">
 
-### 📱 Remote control
+### 📱 Remote control and automation
 <ul>
 <li>Browser view and control via QR code (PIN protected)</li>
 <li>Phone app (Android WebView .apk)</li>
-<li>CLI, also for scripts</li>
+<li><b>Command line</b> (<code>/c:</code>) with aliases, timers, hooks and scripts; also from outside (<code>mousiki --cmd</code>) for global media keys</li>
 </ul>
+
+<br>
 
 </td>
 <td valign="top">
@@ -174,11 +209,11 @@ Mousiki Plus is in its essence a terminal music player that was originally built
 <ul>
 <li>Detailed user manual (.md / .pdf)</li>
 <li>Help Wizard (in-app)</li>
-<li>Cheat Sheet (in-app)</li>
+<li>Cheat Sheet (in-app, shows your keys)</li>
+<li>Menus index (every menu as an organigram)</li>
 <li><a href="CONTRIBUTING.md">Contributor guide</a> (code map, how to add a setting, tests)</li>
+<li>Measured <a href="#performance">performance</a> with the test scripts</li>
 </ul>
-
-<br>
 
 </td>
 </tr>
@@ -228,7 +263,7 @@ Below is a short guide to get started, with the basic keys to know up front. For
 | **`/`** | Search: type a few letters of a title, artist or folder (typos are forgiven; Chinese, Korean and Japanese titles are also found by their Latin spelling) |
 | **`"`** (`SHIFT+'` on a US keyboard) | Show Japanese / Korean / Chinese text in Latin letters and back |
 | **`k`** | Karaoke mode |
-| **`,`** / **`.`** | Change the visualisations / open the lyrics field |
+| **`,`** / **`.`** | Change the visualizations / open the lyrics field |
 | **`SHIFT+o`** / **`SHIFT+i`** | Oscilloscope / spectrogram settings |
 | **`SHIFT+p`** | Playlist editor |
 | **`SHIFT+h`** | Listening history |
@@ -278,7 +313,7 @@ The help wizard and the cheat sheet both have a search function, so you don't ha
 
 ## Current Status of the Port and Modification (v5.2.0)
 
-For now the Mousiki port and feature expansion works well and also includes everything I at least wanted and made sense to me for a music player, so there might be no further major releases that add new features, except of bug-fixes that might appear to me or others in the future (feel free to start discussions or report issues!!). I might adjust the code to be more polished / robust and might optimize the setup release (Win version results currently in ~250MB size, setup itself ~80MB, portable .zip ~100MB)... Since v2.5.0 my version of Mousiki also builds on macOS/Linux again (`setup.sh`). Linux was tested on WSL and now also in a virtual machine (VMware, Ubuntu 24.04) with **Kitty**, where it works well; macOS (some tests, but e.g. not for the recent projectM integration of b5.1.0) builds are less tested than the Windows one, so reports from users on those platforms would help finalize it more. 
+For now the Mousiki port and feature expansion works well and also includes everything I at least wanted and made sense to me for a music player, so there might be no further major releases that add new features. The project is maintained though: bug fixes, polishing, more testing on Linux and macOS and the performance work continue (feel free to start discussions or report issues!!). I might adjust the code to be more polished / robust and might optimize the setup release (Win version results currently in ~250MB size, setup itself ~80MB, portable .zip ~100MB)... Since v2.5.0 my version of Mousiki also builds on macOS/Linux again (`setup.sh`). Linux was tested on WSL and now also in a virtual machine (VMware, Ubuntu 24.04) with **Kitty**, where it works well; macOS (some tests, but e.g. not for the recent projectM integration of b5.1.0) builds are less tested than the Windows one, so reports from users on those platforms would help finalize it more. 
 Concerning potential new features: the online-radio function is now included (see [radio mode](#radio-player)); a mixtape creator would be cool, but I'll see. Again, feel free to give feedback in the discussions, report issues you might experience using this modified port or contributing in any other way...
 
 ## Performance
@@ -321,7 +356,7 @@ Local library with fuzzy search, a command line and scripts, YouTube / SoundClou
 <details>
 <summary>Details and screenshots</summary>
 
-- **Local library** from as many folders as you like (MP3, FLAC, WAV, ALAC, M4A, OGG, OPUS, AAC, tracker modules, console and C64 music ...), sorted by folder, title, artist or length, with **fuzzy search** over file names and tags (shared between up to 4 threads in a big library; the tags of MP3, FLAC, Ogg / Opus, M4A and WAV files are read in the program, without an `ffprobe` process per file) (`/` and the prefixes `/a:` album, `/r:` artist ...). 
+- **Local library** from as many folders as you like (MP3, FLAC, WAV, ALAC, M4A, OGG, OPUS, AAC, tracker modules, console and C64 music ...), sorted by folder, title, artist or length, with **fuzzy search** over file names and tags (shared between up to 4 threads in a big library; the tags of MP3, FLAC, Ogg / Opus, M4A and WAV files are read in the program, without an `ffprobe` process per file) (`/` and the prefixes `/a:` album, `/r:` artist ...). **Library filters** (`SHIFT+t`; made with the `filter` command, e.g. `filter save mellow genre:jazz,blues,soul -live`) narrow the list by artist, title, album, **genre**, year, folder, file type or path; commas mean "any of them". A plain search never looks at the genre.
 - **Online:** search, stream and **download** from YouTube, SoundCloud and Bandcamp (yt-dlp), whole YouTube playlists in one go (bulk add), with a shared download archive.
 - **Queue** with lock, undo and "save as playlist", big list / folder / queue overlays (the queue overlay has its own search bar), play modes list, repeat, shuffle, stop and queue-then-stop, and a shuffle-next key.
 - **Meta data panel** with the spinning braille disk, waveform progress bar, spectrum bars and the dummy buttons of the original design; meta data can be fetched via AcoustID / MusicBrainz.
@@ -419,7 +454,7 @@ Playlist editor with M3U import / export, Latin letters for Japanese / Korean / 
 </table>
 
 - **Latin letters** (`"`, i.e. `SHIFT+'` on a US keyboard; in the radio mode too, for station names and titles): shows Japanese, Korean and Chinese titles, tags, file names, lyrics and karaoke in Latin letters (romaji, Revised Romanization, pinyin) and back. On the main screen, while synced lyrics with a saved translation run in the lyrics field, the key goes round four stops: the lyrics, in Latin letters, the lyrics + the translation, in Latin letters + the translation. Kanji are only converted when the text is known to be Chinese; a name written both ways (`Kaneko Ayano カネコアヤノ`) shows its Latin part; pairs are learned from your own folder and file names, and the search finds such titles by their Latin spelling. Optional and local: with the separate `pykakasi` package installed, kanji in Japanese text are read too; an opt-in setting (Settings → GENERAL → MODES → *Latin Name Lookup*, off by default) asks MusicBrainz for the Latin name of artists written in Chinese characters (it sends those artist names, and so your IP address, to musicbrainz.org - nothing else).
-- **Meta data editor** (`SHIFT+m`): edit tags, rename files, and **fetch missing tags by audio fingerprint** (AcoustID / MusicBrainz) for one title or a whole list.
+- **Meta data editor** (`SHIFT+m`): edit tags, rename files, and **fetch missing tags by audio fingerprint** (AcoustID / MusicBrainz) for one title or a whole list. The **genre** is fetched (by artist and song title) and edited like the other tags, and `SHIFT+g` (next to `x`, `SHIFT+t/a/l/y`) shows the tracks that have none.
   
 <table>
 <tr><td align="center" valign="bottom"><b>The meta data editor, fetch list</b></td><td align="center" valign="bottom"><b>Listening history, top tracks</b></td></tr>
