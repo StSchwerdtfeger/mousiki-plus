@@ -1974,10 +1974,24 @@ std::vector<std::string> App::build_queue_panel(int total_width, int height, boo
                 const std::string t_artist = apply_font_map(artist, settings_.font_map);
                 const int sep_w = display_width(settings_.list_separator) + 1;
                 const int artist_w = inner >= 34 ? (wide_artist && inner >= 80 ? artist_col_w(inner, 32, 40, 80) : artist_col_w(inner, 16, 28, 64)) : inner >= 24 ? 10 : 0;   // (the big overlay: twice the room for the artist; both grow with a wide pane)
+                // The big overlay only: the track's length in a column at the right (the title column gets narrower by that). It is known once the
+                // list has probed the file; a track without a known length (a stream, not read yet) leaves it empty.
+                const int dur_w = (wide_artist && artist_w > 0 && inner >= 60) ? 6 : 0;
+                std::string t_dur;
+                if (dur_w > 0 && q.is_local) {
+                    double dur = -1;
+                    std::lock_guard<std::mutex> lk(row_meta_mutex_);
+                    auto it = row_meta_cache_.find(path_utf8(q.local_path));
+                    if (it != row_meta_cache_.end()) dur = it->second.duration_sec;
+                    if (dur > 0) t_dur = apply_font_map(fmt_mmss(dur), settings_.font_map);
+                }
                 if (artist_w == 0) content = t_title;
                 else {
-                    const int title_w = std::max(5, inner - artist_w - sep_w);
-                    content = pad_right(truncate_str(t_title, title_w), title_w) + settings_.list_separator + " " + truncate_str(t_artist, artist_w);
+                    const int dur_cols = dur_w > 0 ? dur_w + sep_w : 0;
+                    const int title_w = std::max(5, inner - artist_w - sep_w - dur_cols);
+                    content = pad_right(truncate_str(t_title, title_w), title_w) + settings_.list_separator + " " + pad_right(truncate_str(t_artist, artist_w), artist_w);
+                    if (dur_w > 0) content = pad_right(content, inner - dur_w) + std::string(static_cast<size_t>(std::max(0, dur_w - display_width(t_dur))), ' ') + t_dur;
+                    else content = truncate_str(content, inner);
                 }
                 is_row_playing = has_track_ && q.is_local && q.local_path == current_.path;
                 is_row_hovering = qst_.focus && (idx == qst_.selected);

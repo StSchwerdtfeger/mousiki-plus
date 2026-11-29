@@ -1,3 +1,4 @@
+#include "cheat_tabs.h"
 #include "path_utf8.h"
 #include "radio_app.h"
 #include "milkdrop.h"
@@ -69,7 +70,7 @@ bool RadioApp::key_cheat(KeyCtx& kc) {
                 const int step = last_key_was_shifted() ? 5 : 1;
                 um.cheat_sel = std::clamp(um.cheat_sel + (k == 'B' ? step : -step), 0, std::max(0, n - 1));
             } else if (!arrow && (k == 13 || k == 10)) {
-                if (n > 0) um.cheat_jump_row = um.cheat_result_rows[static_cast<size_t>(std::clamp(um.cheat_sel, 0, n - 1))];
+                if (n > 0) { um.cheat_jump_row = um.cheat_result_rows[static_cast<size_t>(std::clamp(um.cheat_sel, 0, n - 1))]; um.cheat_tab = 0; }
                 um.cheat_searching = false;
             } else if (muisc::edit_text_key(um.cheat_query, um.cheat_qcaret, um.cheat_qanchor, k, 80, nullptr)) {
                 um.cheat_sel = um.cheat_first = 0;
@@ -82,7 +83,9 @@ bool RadioApp::key_cheat(KeyCtx& kc) {
         else if (arrow) {
             if (k == 'A') ui.model.cheat_scroll -= (last_key_was_shifted() ? 10 : 1);        // up (SHIFT / PgUp: a page); the renderer clamps both ends
             else if (k == 'B') ui.model.cheat_scroll += (last_key_was_shifted() ? 10 : 1);   // down
-        } else if (k == '?' || k == 27) ui.model.cheat_open = false;
+            else if (k == 'C' || k == 'D') { ui.model.cheat_tab = muisc::cheat_tabs::step(ui.model.cheat_tab, ui.model.cheat_tab_count, k == 'C' ? 1 : -1, false); ui.model.cheat_scroll = 0; }
+        } else if (k == '\t') { ui.model.cheat_tab = muisc::cheat_tabs::step(ui.model.cheat_tab, ui.model.cheat_tab_count, 1, true); ui.model.cheat_scroll = 0; }
+        else if (k == '?' || k == 27) ui.model.cheat_open = false;
         else if (k == 'j') ++ui.model.cheat_scroll;
         else if (k == 'k') --ui.model.cheat_scroll;
         return true;

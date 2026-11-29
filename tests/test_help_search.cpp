@@ -160,6 +160,25 @@ TEST(wizard_getting_started_only_on_the_first_start) {
     }
 }
 
+// The very first start: the first ESC leads to chapter 1.1 (the first basics), the next ESC closes the wizard. Any other opening closes at once.
+TEST(wizard_first_start_esc_shows_chapter_1_1_then_closes) {
+    const std::vector<std::string> disk(15, std::string(30, 'x'));
+    {
+        wizard::State st;
+        wizard::open(st, true);
+        wizard::render(st, 120, 40, disk);
+        CHECK(!wizard::handle_key(st, wizard::Key::Close));
+        CHECK(wiz_text(wizard::render(st, 120, 40, disk)).find("GETTING STARTED") != std::string::npos);
+        CHECK(wizard::handle_key(st, wizard::Key::Close));
+    }
+    {
+        wizard::State st;
+        wizard::open(st, false);
+        wizard::render(st, 120, 40, disk);
+        CHECK(wizard::handle_key(st, wizard::Key::Close));
+    }
+}
+
 // [Text][[Legend]] in the help wizard: the text takes the legend colour, the square brackets are not shown.
 TEST(wizard_frame_label_is_legend_coloured_without_brackets) {
     wizard::State st;

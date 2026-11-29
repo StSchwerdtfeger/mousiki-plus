@@ -26,6 +26,13 @@ Mousiki Plus is in its essence a terminal music player that was originally built
 
 <p align="center"><img width="480" alt="preview" src="readme_images/mousiki_intro.gif" /></p>
 
+<table align="center">
+<tr>
+<td align="center" valign="top" width="50%"><img width="430" alt="Mousiki Plus going through its colour themes" src="readme_images/mousiki_themes.gif" /><br><sub><b>32 colour themes</b></sub></td>
+<td align="center" valign="top" width="50%"><img width="430" alt="The seven frames of the top pane, thin and thick borders" src="readme_images/mousiki_pane_styles.gif" /><br><sub><b>Top pane styles and thick borders</b></sub></td>
+</tr>
+</table>
+
 ## Overview
 
 > ### ⚡ Feature-rich, yet light when you want it
@@ -329,6 +336,8 @@ Mousiki was build to perform well and use as few ressources as possible. Recentl
 | MilkDrop 480 px, 30 fps | 39 % (with a GPU) | 91 % (software rendering) |
 | 100,000 tracks: ready after | 1.07 s (second start 0.94 s) | 0.75 s (0.54 s) |
 | *Messy Library?* check of 100,000 files | 37 s | 9 s |
+
+A second Windows run (classic console instead of Windows Terminal, one scenario, one run) measured the paused player at 1.7 % of a core (0.11 % of the 16-thread machine) and 49 MB; the difference to the 0.4 % above is probably the terminal and run-to-run noise (see [`tests/performance_test`](tests/performance_test)).
 
 The new track-buffer default (24 MB instead of 64 MB) saves about 36 MB for a 3-minute track at the same CPU; Low Resource Mode takes the process to about 25 MB and halves the CPU while playing; Reduce Motion When Paused cuts a paused player from 3.2 % to 1.0 % of a core. The folder has the details, how to run the tests yourself, and a request: **macOS results** (and other machines) are welcome, post them in the GitHub Discussions.
 

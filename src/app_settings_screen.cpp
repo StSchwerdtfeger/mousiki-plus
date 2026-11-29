@@ -911,7 +911,8 @@ void App::build_settings_screen(std::ostringstream& frame, int W, int player_h) 
     int y = 3;
     int colors_visible = 0, colors_first = 0;
     SettingsPaint c{frame, W, player_h, MAX_Y, R, HI, B, pos, scrollbar, edit_field_width, edit_paint, clip_rows, clip_top, y, colors_visible, colors_first};
-    if (settings_tab_ == 0) settings_tab_colors(c);
+    if (ssearch_.active) { settings_search_paint(frame, W, MAX_Y, B); y = MAX_Y; }   // (app_settings_search.cpp: the results replace the tab; the tab bar follows the highlighted result)
+    else if (settings_tab_ == 0) settings_tab_colors(c);
     else if (settings_tab_ == 1 || settings_tab_ == 2) settings_tab_general(c);
     else if (settings_tab_ == 3) settings_tab_paths(c);
     else if (settings_tab_ == 4) settings_tab_reference(c);
@@ -945,13 +946,14 @@ void App::build_settings_screen(std::ostringstream& frame, int W, int player_h) 
     // While a field is being edited (ENTER), TAB and the arrows stay in it:
     // LEFT/RIGHT move the caret, and only ENTER (apply) or ESC (cancel) leave.
     if (leave_prompt_ == 1) pos(y, 1, "\x1b[1;7m" + pad(" Unsaved changes! [s] Save and leave  [d] Discard and leave  [ESC] Keep editing", W - 1) + "\x1b[0m");
+    else if (ssearch_.active) pos(y, 1, legend_colored(settings_, truncate_str("[ESC] Clear / back  [ENTER] Go to the option  [\u2191\u2193] Choose  [SHIFT+\u2191\u2193] Jump 5  (type to search)", std::max(1, W - 1))) + "\x1b[0m");
     else
     pos(y, 1, legend_colored(settings_, truncate_str(mode_ == Mode::ColorEdit
         ? "[ENTER] Apply  [ESC] Cancel  [\u2190\u2192] Cursor  [SHIFT+\u2190\u2192] Mark  [HOME/END] Jump  [Ctrl+C/X/V] Copy/Cut/Paste"
         : settings_tab_ == 4
-        ? "[SHIFT+\u2190\u2192/TAB] Switch tab  [ENTER] Change  [DEL] Default  [Ctrl+Shift+U] Undo  [s] Save settings  [SHIFT+\u2191\u2193] Page  [ESC/q] Discard"
-        : settings_tab_ == 0 ? "[SHIFT+\u2190\u2192/TAB] Switch tab  [ENTER] Edit  [e] Edit/Save current state  [SHIFT+e/i] Ex-/Import theme  [s] Save settings  [SHIFT+\u2191\u2193] Page  [ESC/q] Discard"
-        : "[SHIFT+\u2190\u2192/TAB] Switch tab  [ENTER] Edit  [s] Save settings  [SHIFT+\u2191\u2193] Page  [ESC/q] Discard", std::max(1, W - 1))) + "\x1b[0m");
+        ? "[SHIFT+\u2190\u2192/TAB] Switch tab  [" + hotkey_text("HKeySearch", "/") + "] Search  [ENTER] Change  [DEL] Default  [Ctrl+Shift+U] Undo  [s] Save settings  [SHIFT+\u2191\u2193] Page  [ESC/q] Discard"
+        : settings_tab_ == 0 ? "[SHIFT+\u2190\u2192/TAB] Switch tab  [" + hotkey_text("HKeySearch", "/") + "] Search  [ENTER] Edit  [e] Edit/Save current state  [SHIFT+e/i] Ex-/Import theme  [s] Save settings  [SHIFT+\u2191\u2193] Page  [ESC/q] Discard"
+        : "[SHIFT+\u2190\u2192/TAB] Switch tab  [" + hotkey_text("HKeySearch", "/") + "] Search  [ENTER] Edit  [s] Save settings  [SHIFT+\u2191\u2193] Page  [ESC/q] Discard", std::max(1, W - 1))) + "\x1b[0m");
     y++;
     // The log/status line lives here now -- render_frame() deliberately no
     // longer prints it under the Browse list (an untruncated message there

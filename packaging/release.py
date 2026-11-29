@@ -1915,10 +1915,16 @@ def cmd_pin(a):
     old = load_pins()
     files = {}
 
-    def put(name, url, path):
+    def put(name, url, path, version=None):
         h = sha256_of(path)
         files[name] = {"url": url, "sha256": h}
+        if version:   # (the SBOM shows it; a pin whose address does not carry the version -- the "release" files of the FFmpeg sites -- needs it)
+            files[name]["version"] = version
         log("pinned %-40s %s" % (name, h[:16] + "..."))
+
+    def version_of(text):
+        m = re.search(r"(\d+\.\d+(?:\.\d+)*)", text)
+        return m.group(1) if m else None
 
     def get(url, dest):
         return fetch(url, dest, True)
@@ -1936,7 +1942,7 @@ def cmd_pin(a):
         for asset in ("yt-dlp.exe", "yt-dlp_linux", "yt-dlp_linux_aarch64", "yt-dlp_macos"):
             f = get(base + asset, work / asset)
             verify_sha256(f, base + "SHA2-256SUMS", asset)
-            put(asset, base + asset, f)
+            put(asset, base + asset, f, tag)
     # FFmpeg for Windows (gyan.dev): the versioned file name is the folder inside the archive
     try:
         f = get("https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip", work / "ffmpeg-win.zip")
@@ -1949,7 +1955,7 @@ def cmd_pin(a):
         except SystemExit:
             warn("gyan.dev: %s is not available - pinning the current 'release' file (its URL changes with the next release)" % url)
             url, f2 = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip", f
-        put("ffmpeg-win-essentials.zip", url, f2)
+        put("ffmpeg-win-essentials.zip", url, f2, version_of(root))
     except SystemExit:
         warn("FFmpeg for Windows: download failed - keeping the old pin")
     # static FFmpeg for the Linux portable zip (John Van Sickle): old-releases keeps the versioned files
@@ -1965,7 +1971,7 @@ def cmd_pin(a):
                 warn("johnvansickle.com: %s is not available - pinning the current 'release' file" % url)
                 url = "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-%s-static.tar.xz" % arch
                 f2 = f
-            put("ffmpeg-linux-%s-static.tar.xz" % arch, url, f2)
+            put("ffmpeg-linux-%s-static.tar.xz" % arch, url, f2, version_of(root))
         except SystemExit:
             warn("static FFmpeg (%s): download failed - keeping the old pin" % arch)
     # BtbN FFmpeg-Builds (the fallback when johnvansickle.com does not answer): a dated release, never the moving "latest"

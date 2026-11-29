@@ -2,6 +2,7 @@
 // Part of class App (src/app.h): the key handlers of the overlays, one function per mode (split out of App::handle_key).
 // Split out of app.cpp; the includes are the same as there.
 #include "app.h"
+#include "cheat_tabs.h"
 #include "ytdlp_update.h"
 #include "app_state_rl.h"
 #include "app_state_sleep.h"
@@ -528,7 +529,7 @@ void App::handle_cheatsheet_key(int key) {
             const int step = last_key_was_shifted() ? 5 : 1;
             cheat_->sel = std::clamp(cheat_->sel + (key == 'B' ? step : -step), 0, std::max(0, n - 1));
         } else if (!arrow && (key == '\r' || key == '\n')) {
-            if (n > 0) cheat_->jump_row = cheat_->result_rows[static_cast<size_t>(std::clamp(cheat_->sel, 0, n - 1))];
+            if (n > 0) { cheat_->jump_row = cheat_->result_rows[static_cast<size_t>(std::clamp(cheat_->sel, 0, n - 1))]; cheat_->tab = 0; }   // the result's row is a row of the Full tab
             cheat_->searching = false;
         } else {
             edit_focus("cheat-search", cheat_->query);
@@ -538,6 +539,8 @@ void App::handle_cheatsheet_key(int key) {
     }
     if (!arrow && key_is("HKeySearch", key)) { cheat_->searching = true; cheat_->query.clear(); cheat_->sel = 0; cheat_->first = 0; edit_owner_.clear(); }
     else if (key == 27 || key_is("HKeyCheatsheet", key)) mode_ = Mode::Browse;
+    else if (arrow && (key == 'C' || key == 'D')) { cheat_->tab = cheat_tabs::step(cheat_->tab, cheat_->tab_count, key == 'C' ? 1 : -1, false); cheatsheet_scroll_ = 0; }
+    else if (!arrow && key == '\t') { cheat_->tab = cheat_tabs::step(cheat_->tab, cheat_->tab_count, last_key_was_shifted() ? -1 : 1, true); cheatsheet_scroll_ = 0; }
     else if (key == 'A') cheatsheet_scroll_ -= (last_key_was_shifted() ? 10 : 1); // up (SHIFT / PgUp: a page) -- the table is longer than the screen
     else if (key == 'B') cheatsheet_scroll_ += (last_key_was_shifted() ? 10 : 1); // down (clamped while rendering)
     return;

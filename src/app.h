@@ -1737,6 +1737,29 @@ private:
     int settings_tab_ = 0;
     int settings_row_ = 0;   // resets to 0 on every tab switch
     int settings_col_ = 0;   // 0 or 1 -- only the Colors tab has 2-cell rows
+    // The search of the Settings screen ("/", SHIFT+7 on a German keyboard; app_settings_search.cpp): finds options on every tab by their name,
+    // value, description and category; while it is open the highlighted result is the row the tab and row cursor stand on (so the live preview
+    // box follows it); ENTER keeps that place, ESC puts the cursor back where it was.
+    struct SetHit {
+        int tab = 0, row = 0;
+        std::string label, category, value, desc, line;   // line: what a result row shows (label, value, place), the text the search marks
+    };
+    struct SettingsSearch {
+        bool active = false;
+        std::string query;
+        int sel = 0, first = 0;
+        int orig_tab = 0, orig_row = 0, orig_col = 0;
+        mutable std::vector<SetHit> index;                // every option (built when the search opens)
+        mutable std::vector<int> hits;                    // indexes into `index`, best first (for the query)
+        mutable std::vector<std::vector<std::pair<size_t, size_t>>> marks;   // the matched byte ranges of each shown result's line
+        mutable std::string cache_query = "\x01";
+    } ssearch_;
+    void settings_search_open();
+    void settings_search_close(bool keep);
+    void settings_search_key(int key);
+    void settings_search_follow();                         // the cursor of the screen goes to the selected result
+    std::vector<SetHit> settings_search_build_index();
+    void settings_search_paint(std::ostringstream& frame, int W, int MAX_Y, const std::function<std::string(int)>& B) const;
     // REFERENCE tab: the last 5 key changes can be undone with Ctrl+Shift+U. An entry is the hotkey map from before the
     // change and the selectable row it concerned (0 = every key was reset; undoing puts the cursor on the first key that came back).
     struct RefUndo { std::unordered_map<std::string, std::string> hotkeys; int row = 0; };

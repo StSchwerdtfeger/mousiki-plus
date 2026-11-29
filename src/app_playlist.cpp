@@ -31,6 +31,8 @@
 #include "playlist_match.h"
 #include "playlist_import.h"
 #include <cstring>
+#include <map>
+#include <sstream>
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -426,26 +428,122 @@ std::string import_url_decode(const std::string& s) {
     return o;
 }
 
-} // namespace   (the M3U reader below is declared in playlist_import.h: the fuzz targets and the tests call it)
+// Text encodings of playlist files: UTF-8 (with or without BOM) is read as is; UTF-16 (BOM) is converted; any other
+// line that is not valid UTF-8 is taken as Windows-1252 (what old Windows players wrote) and converted to UTF-8.
+std::string import_cp1252_to_utf8(const std::string& s) {
+    static const unsigned short hi[32] = {0x20AC, 0x81, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x8D, 0x017D, 0x8F,
+                                          0x90, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x9D, 0x017E, 0x0178};
+    std::string o;
+    for (unsigned char c : s) {
+        unsigned cp = (c >= 0x80 && c < 0xA0) ? hi[c - 0x80] : c;
+        if (cp < 0x80) o.push_back(static_cast<char>(cp));
+        else if (cp < 0x800) { o.push_back(static_cast<char>(0xC0 | (cp >> 6))); o.push_back(static_cast<char>(0x80 | (cp & 0x3F))); }
+        else { o.push_back(static_cast<char>(0xE0 | (cp >> 12))); o.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F))); o.push_back(static_cast<char>(0x80 | (cp & 0x3F))); }
+    }
+    return o;
+}
 
-// Reads one extended-M3U / plain M3U(8) file: the optional "#PLAYLIST:" name and
-// the track paths. Relative paths are resolved against the file's own folder;
-// stream URLs are skipped (a playlist here is local files only), "file://" URLs
-// are unwrapped. Returns false if the file cannot be read.
+std::string import_utf16_to_utf8(const std::string& s, bool big_endian) {
+    std::string o;
+    auto unit = [&](size_t i) -> unsigned {
+        const unsigned a = static_cast<unsigned char>(s[i]), b = static_cast<unsigned char>(s[i + 1]);
+        return big_endian ? (a << 8 | b) : (b << 8 | a);
+    };
+    for (size_t i = 2; i + 1 < s.size(); i += 2) {
+        unsigned cp = unit(i);
+        if (cp >= 0xD800 && cp < 0xDC00 && i + 3 < s.size()) {
+            const unsigned lo = unit(i + 2);
+            if (lo >= 0xDC00 && lo < 0xE000) { cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00); i += 2; }
+        }
+        if (cp >= 0xD800 && cp < 0xE000) cp = 0xFFFD;
+        if (cp < 0x80) o.push_back(static_cast<char>(cp));
+        else if (cp < 0x800) { o.push_back(static_cast<char>(0xC0 | (cp >> 6))); o.push_back(static_cast<char>(0x80 | (cp & 0x3F))); }
+        else if (cp < 0x10000) { o.push_back(static_cast<char>(0xE0 | (cp >> 12))); o.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F))); o.push_back(static_cast<char>(0x80 | (cp & 0x3F))); }
+        else { o.push_back(static_cast<char>(0xF0 | (cp >> 18))); o.push_back(static_cast<char>(0x80 | ((cp >> 12) & 0x3F))); o.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F))); o.push_back(static_cast<char>(0x80 | (cp & 0x3F))); }
+    }
+    return o;
+}
+
+} // namespace
+
+// Reads one playlist file: extended-M3U / plain M3U(8), or PLS ("[playlist]" with FileN= / TitleN= lines). The optional
+// "#PLAYLIST:" name and the track paths. Relative paths are resolved against the file's own folder;
+// stream URLs are skipped (a playlist here is local files only), "file://" URLs are unwrapped.
+// Encodings: UTF-8, UTF-16 (with BOM), and Windows-1252 / Latin-1 for lines that are not valid UTF-8.
+// Returns false if the file cannot be read.
 // `extinf_out` (optional, one per track) gets the "Artist - Title" of the entry's #EXTINF line ({} when it has none).
 bool import_parse_m3u(const fs::path& file, std::string* name_out, std::vector<fs::path>* tracks_out, int* skipped_urls,
                       std::vector<ExtInf>* extinf_out) {
-    std::ifstream in(file, std::ios::binary);
-    if (!in.is_open()) return false;
-    std::string line;
-    bool first = true;
+    std::string all;
+    {
+        std::ifstream in(file, std::ios::binary);
+        if (!in.is_open()) return false;
+        std::ostringstream ss;
+        ss << in.rdbuf();
+        all = ss.str();
+    }
+    if (all.size() >= 2 && static_cast<unsigned char>(all[0]) == 0xFF && static_cast<unsigned char>(all[1]) == 0xFE) all = import_utf16_to_utf8(all, false);
+    else if (all.size() >= 2 && static_cast<unsigned char>(all[0]) == 0xFE && static_cast<unsigned char>(all[1]) == 0xFF) all = import_utf16_to_utf8(all, true);
+    if (all.compare(0, 3, "\xEF\xBB\xBF") == 0) all.erase(0, 3);   // UTF-8 BOM
+
     std::error_code ec;
     ExtInf pending;
-    while (std::getline(in, line)) {
-        if (first && line.compare(0, 3, "\xEF\xBB\xBF") == 0) line.erase(0, 3); // UTF-8 BOM
-        first = false;
-        while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) line.pop_back();
-        if (line.empty()) continue;
+    // one track line (raw = the line as in the file, line = the same in UTF-8)
+    auto add_track = [&](std::string line, const std::string& raw) {
+        if (line.compare(0, 7, "http://") == 0 || line.compare(0, 8, "https://") == 0) { if (skipped_urls) ++*skipped_urls; pending = ExtInf(); return; }
+        if (line.compare(0, 7, "file://") == 0) {
+            line = import_url_decode(line.substr(7));
+            if (line.compare(0, 10, "localhost/") == 0) line.erase(0, 9);                          // file://localhost/home/...
+            if (line.size() >= 3 && line[0] == '/' && std::isalpha(static_cast<unsigned char>(line[1])) && line[2] == ':' && (line.size() == 3 || line[3] == '/' || line[3] == '\\'))
+                line.erase(0, 1);                                                                    // file:///C:/Music/a.mp3 -> C:/Music/a.mp3 (a drive letter: the slash before it is the URL's)
+        }
+        fs::path p = path_from_utf8(line);
+#if !defined(_WIN32)
+        if (line != raw && !fs::exists(p, ec)) {   // not UTF-8 in the file: a name stored as the same raw bytes?
+            std::string r = raw;
+            if (r.compare(0, 7, "file://") == 0) r = import_url_decode(r.substr(7));
+            if (fs::exists(path_from_utf8(r), ec)) { p = path_from_utf8(r); line = r; }
+        }
+        if (line.find('\\') != std::string::npos && !fs::exists(p, ec)) { // made on Windows
+            std::string alt = line;
+            std::replace(alt.begin(), alt.end(), '\\', '/');
+            p = path_from_utf8(alt);
+        }
+#endif
+        if (p.is_relative()) p = file.parent_path() / p;
+        if (tracks_out) tracks_out->push_back(p.lexically_normal());
+        if (extinf_out) extinf_out->push_back(pending);
+        pending = ExtInf();
+    };
+
+    struct PlsEntry { std::string file, raw, title; bool has = false; };
+    std::map<int, PlsEntry> pls;
+    bool is_pls = false, first_line = true;
+
+    size_t pos = 0;
+    while (pos <= all.size()) {
+        size_t nl = all.find('\n', pos);
+        if (nl == std::string::npos) nl = all.size();
+        std::string raw = all.substr(pos, nl - pos);
+        pos = nl + 1;
+        while (!raw.empty() && (raw.back() == '\r' || raw.back() == '\n')) raw.pop_back();
+        if (raw.empty()) continue;
+        std::string line = utf8_is_valid(raw) ? raw : import_cp1252_to_utf8(raw);
+        if (first_line) {
+            first_line = false;
+            std::string low = ascii_lower_str(import_trim(line));
+            if (low == "[playlist]") { is_pls = true; continue; }
+        }
+        if (is_pls) {
+            const size_t eq = line.find('=');
+            if (eq == std::string::npos) continue;
+            std::string key = ascii_lower_str(import_trim(line.substr(0, eq)));
+            std::string val = line.substr(eq + 1), rawval = raw.substr(raw.find('=') + 1);
+            auto num = [&](size_t prefix) { try { return std::stoi(key.substr(prefix)); } catch (...) { return -1; } };
+            if (key.compare(0, 4, "file") == 0 && key.size() > 4) { const int n = num(4); if (n >= 0) { auto& e = pls[n]; e.file = import_trim(val); e.raw = import_trim(rawval); e.has = true; } }
+            else if (key.compare(0, 5, "title") == 0 && key.size() > 5) { const int n = num(5); if (n >= 0) pls[n].title = import_trim(val); }
+            continue;
+        }
         if (line[0] == '#') {
             if (name_out && line.compare(0, 10, "#PLAYLIST:") == 0) {
                 std::string n = line.substr(10);
@@ -466,25 +564,16 @@ bool import_parse_m3u(const fs::path& file, std::string* name_out, std::vector<f
             }
             continue;
         }
-        if (line.compare(0, 7, "http://") == 0 || line.compare(0, 8, "https://") == 0) { if (skipped_urls) ++*skipped_urls; pending = ExtInf(); continue; }
-        if (line.compare(0, 7, "file://") == 0) {
-            line = import_url_decode(line.substr(7));
-            if (line.compare(0, 10, "localhost/") == 0) line.erase(0, 9);                          // file://localhost/home/...
-            if (line.size() >= 3 && line[0] == '/' && std::isalpha(static_cast<unsigned char>(line[1])) && line[2] == ':' && (line.size() == 3 || line[3] == '/' || line[3] == '\\'))
-                line.erase(0, 1);                                                                    // file:///C:/Music/a.mp3 -> C:/Music/a.mp3 (a drive letter: the slash before it is the URL's)
-        }
-        fs::path p = path_from_utf8(line);
-#if !defined(_WIN32)
-        if (line.find('\\') != std::string::npos && !fs::exists(p, ec)) { // made on Windows
-            std::string alt = line;
-            std::replace(alt.begin(), alt.end(), '\\', '/');
-            p = path_from_utf8(alt);
-        }
-#endif
-        if (p.is_relative()) p = file.parent_path() / p;
-        if (tracks_out) tracks_out->push_back(p.lexically_normal());
-        if (extinf_out) extinf_out->push_back(pending);
+        add_track(line, raw);
+    }
+    for (const auto& kv : pls) {
+        if (!kv.second.has || kv.second.file.empty()) continue;
         pending = ExtInf();
+        const std::string& t = kv.second.title;
+        const size_t sep = t.find(" - ");
+        if (sep != std::string::npos) { pending.artist = t.substr(0, sep); pending.title = t.substr(sep + 3); }
+        else pending.title = t;
+        add_track(kv.second.file, kv.second.raw);
     }
     return true;
 }
@@ -516,7 +605,7 @@ void App::playlist_import_scan() {
         std::error_code e2;
         if (!it->is_regular_file(e2)) continue;
         const std::string ext = import_lower_ext(it->path());
-        if (ext == ".m3u" || ext == ".m3u8") found.push_back(it->path());
+        if (ext == ".m3u" || ext == ".m3u8" || ext == ".pls") found.push_back(it->path());
     }
     std::sort(found.begin(), found.end(), [](const fs::path& a, const fs::path& b) {
         std::string x = path_utf8(a.filename()), y = path_utf8(b.filename());
@@ -531,7 +620,7 @@ void App::playlist_import_scan() {
         playlist_->import_counts.push_back(static_cast<int>(tr.size()));
     }
     playlist_->import_marked.assign(playlist_->import_files.size(), 0);
-    playlist_->import_status = playlist_->import_files.empty() ? "no .m3u / .m3u8 files in this folder" : "";
+    playlist_->import_status = playlist_->import_files.empty() ? "no .m3u / .m3u8 / .pls files in this folder" : "";
 }
 
 void App::playlist_import_run() {

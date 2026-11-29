@@ -2,6 +2,8 @@
 #include "radio_ui_internal.h"
 #include "milkdrop.h"
 #include "path_utf8.h"
+#include "cheat_tabs.h"
+#include <cstring>
 
 namespace muisc::radio {
 namespace detail {
@@ -297,29 +299,80 @@ std::vector<std::string> build_cheatsheet(const Style& s, const UiModel& m, int 
     std::vector<std::string> out;
     out.push_back(box_top(s, W, "CHEATSHEET", s.border));
 
-    const int visible = std::max(1, rows - 2);        // the top and bottom border take two rows
     const int inner = std::max(0, W - 4);
+    const int text_w = m.cheat_searching ? inner : std::max(0, inner - 1);   // (the last cell of a table row is the scroll bar)
+
+    // The tabs: Full (every command), Most important (to get going and to open the screens), then the commands by topic.
+    static const std::vector<std::string> tab_names = {"Full", "Most important", "Playback & Sound", "Visuals", "Stations & Search", "Menus & Settings"};
+    static const CheatRow important[] = {
+        {"MOST IMPORTANT: LISTENING (RADIO)", "UP / DOWN", "Move the cursor in the STATIONS list"},
+        {nullptr, "ENTER", "Tune the hovered station"},
+        {nullptr, "n / b", "Next / previous channel"},
+        {nullptr, "#", "Shuffle: a random next channel"},
+        {nullptr, "p", "Mute / unmute"},
+        {nullptr, "+ / -", "Volume up / down"},
+        {nullptr, "x", "Stop the stream"},
+        {nullptr, "/", "Search stations (name, genre, country)"},
+        {nullptr, "1 2 3 4 5 6 7 8 9 0", "Tune slot 1-10 of the active preset (SHIFT+LEFT / RIGHT: another preset)"},
+        {nullptr, "y", "Record the stream (press again to stop and save)"},
+        {"MOST IMPORTANT: OPEN THE SCREENS", "s", "The RADIO SETTINGS (saved to radio_config.txt)"},
+        {nullptr, "SHIFT+w", "The help wizard: the user guide as tutorial pages"},
+        {nullptr, "<", "The MENUS index: every menu and overlay with its key, ENTER opens one"},
+        {nullptr, "?", "This cheat sheet (LEFT / RIGHT change the tab)"},
+        {nullptr, "SHIFT+s", "The RADIO BROWSER: search stations worldwide"},
+        {nullptr, "SHIFT+k", "The STATION LISTS menu"},
+        {nullptr, "SHIFT+l", "The big STATIONS overlay"},
+        {nullptr, "SHIFT+p", "The PRESETS menu"},
+        {nullptr, "SHIFT+h", "The LISTENING HISTORY"},
+        {nullptr, "SHIFT+e", "Equalizer overlay"},
+        {nullptr, "SHIFT+v", "Loudness normalisation overlay"},
+        {nullptr, "SHIFT+o", "Oscilloscope settings overlay"},
+        {nullptr, "SHIFT+i", "Spectrogram settings overlay"},
+        {nullptr, "SHIFT+b", "Spectrum bars settings overlay"},
+        {nullptr, "SHIFT+z", "Sleep timer"},
+        {nullptr, "@SWITCHKEY", "Switch to the next mode (music player / radio / audio books)"},
+        {nullptr, "q / CTRL+C", "Quit"},
+        {nullptr, "ESC", "Close the overlay / menu / this sheet"},
+    };
+    auto tab_of = [](const std::string& c) {
+        auto is = [&](const char* p) { return c.compare(0, std::strlen(p), p) == 0; };
+        if (is("PLAYBACK") || is("SOUND") || is("TIMESHIFT") || is("RECORD")) return 2;
+        if (is("VISUALIZATIONS")) return 3;
+        if (is("NAVIGATION") || is("SEARCH") || is("PRESETS") || is("STATION LISTS") || is("BIG STATIONS") || is("RADIO BROWSER") || is("TEXT FIELDS")) return 4;
+        return 5;   // SYSTEM, OVERLAYS AND MENUS, LISTENING HISTORY MENU, RADIO SETTINGS
+    };
+    m.cheat_tab_count = static_cast<int>(tab_names.size());
+    const int sel_tab = std::clamp(m.cheat_tab, 0, m.cheat_tab_count - 1);
+    const int tab = m.cheat_searching ? 0 : sel_tab;   // the search runs over the whole table (ENTER shows the row in the Full tab)
+    std::vector<CheatRow> tab_rows;
+    if (tab == 0) { for (const auto& r : kCheatRows) tab_rows.push_back(r); }
+    else if (tab == 1) { for (const auto& r : important) tab_rows.push_back(r); }
+    else {
+        std::string cat;
+        for (const auto& r : kCheatRows) { if (r.header) cat = r.header; if (tab_of(cat) == tab) tab_rows.push_back(r); }
+    }
+    const int visible = std::max(1, rows - 2 - (m.cheat_searching ? 0 : 3));   // the top and bottom border take two rows; the tab strip, a blank row under it and one at the bottom
 
     // Every entry becomes display lines first (a category: blank spacer + title; a long description wraps), so the scroll
     // range counts what is really drawn. The description column starts after the widest key + 2 spaces.
     int key_w = 0;
-    for (const auto& r : kCheatRows) key_w = std::max(key_w, display_width(pretty_key(r.key)));
+    for (const auto& r : tab_rows) key_w = std::max(key_w, display_width(muisc::cheat_tabs::arrows(pretty_key(r.key))));
     key_w = std::min(key_w, std::max(10, inner / 2));
     const int desc_col = key_w + 2;
-    const int desc_w = std::max(10, inner - desc_col);
+    const int desc_w = std::max(10, text_w - desc_col);
     const std::string header_bold = "\x1b[1m" + s.legend;   // bold + Header colour, like the player's header_sgr()
     struct DLine { std::string plain, ansi; };
     std::vector<DLine> dl;
     std::vector<int> row_dline;
     std::vector<std::string> row_category;
     std::string category;
-    for (const auto& r : kCheatRows) {
+    for (const auto& r : tab_rows) {
         row_dline.push_back(static_cast<int>(dl.size()) + (r.header ? 1 : 0));
         if (r.header) category = r.header;
         row_category.push_back(category);
         if (r.header) { dl.push_back({"", ""}); dl.push_back({r.header, header_bold}); }
-        const std::string key = pretty_key(r.key);
-        const auto parts = wrap_words(r.desc, desc_w);
+        const std::string key = muisc::cheat_tabs::arrows(pretty_key(r.key));
+        const auto parts = wrap_words(muisc::cheat_tabs::arrows(r.desc), desc_w);
         for (size_t i = 0; i < parts.size(); ++i)
             dl.push_back({(i == 0 ? pad_right(truncate_str(key, key_w), desc_col) : spaces(desc_col)) + parts[i], ""});
     }
@@ -338,9 +391,9 @@ std::vector<std::string> build_cheatsheet(const Style& s, const UiModel& m, int 
         std::vector<Res> res;
         if (!words.empty()) {
             size_t i = 0;
-            for (const auto& r : kCheatRows) {
+            for (const auto& r : tab_rows) {
                 // the key is padded to the table's key column, so the descriptions line up as in the table
-                std::string doc = pad_right(truncate_str(pretty_key(r.key), key_w), desc_col) + r.desc + "  [" + row_category[i] + "]";
+                std::string doc = pad_right(truncate_str(muisc::cheat_tabs::arrows(pretty_key(r.key)), key_w), desc_col) + muisc::cheat_tabs::arrows(r.desc) + "  [" + row_category[i] + "]";
                 muisc::helpsearch::Hit h = muisc::helpsearch::match(words, doc);
                 if (muisc::helpsearch::worth_showing(h)) res.push_back({static_cast<int>(i), std::move(h), std::move(doc)});
                 ++i;
@@ -443,12 +496,27 @@ std::vector<std::string> build_cheatsheet(const Style& s, const UiModel& m, int 
         out.push_back(box_bottom(s, W, "[ESC] clear / back  [ENTER] show in the table  [\xE2\x86\x91\xE2\x86\x93] choose", s.border_bottom));
         return out;
     }
+    {   // the tab strip: the selected tab reversed, the others in the legend colour
+        std::vector<Seg> segs;
+        for (const auto& sg : muisc::cheat_tabs::strip(tab_names, sel_tab, inner)) segs.push_back({sg.selected ? "\x1b[7m" : s.legend, sg.text});
+        out.push_back(box_line(s, seg_line(segs, inner), s.border));
+        out.push_back(box_line(s, spaces(inner), s.border));
+    }
     int shown = 0;
+    muisc::overlay::Thumb thumb;
+    const bool bar_on = muisc::overlay::scroll_thumb(m.cheat_scroll, visible, total, thumb);
+    const WizardPalette pal = player_wizard_palette();   // the scroll bar, as in the wizard: a thumb in the disk gradient of the player
+    auto bar_seg = [&](int r) -> Seg {
+        if (!bar_on) return {"", " "};
+        const bool on = r >= thumb.at && r < thumb.at + thumb.len;
+        return {gradient_fg(pal.disk_top, pal.disk_bottom, visible > 1 ? static_cast<float>(r) / static_cast<float>(visible - 1) : 0.0f), on ? "\u2588" : "\u2591"};
+    };
     for (int i = m.cheat_scroll; i < total && shown < visible; ++i, ++shown)
-        out.push_back(box_line(s, seg_line({{dl[static_cast<size_t>(i)].ansi, dl[static_cast<size_t>(i)].plain}}, inner), s.border));
-    while (shown < visible) { out.push_back(box_line(s, spaces(inner), s.border)); ++shown; }
+        out.push_back(box_line(s, seg_line({{dl[static_cast<size_t>(i)].ansi, pad_right(dl[static_cast<size_t>(i)].plain, text_w)}, bar_seg(shown)}, inner), s.border));
+    while (shown < visible) { out.push_back(box_line(s, seg_line({{"", spaces(text_w)}, bar_seg(shown)}, inner), s.border)); ++shown; }
+    out.push_back(box_line(s, spaces(inner), s.border));   // an empty row at the bottom: the table does not end right on the border line
 
-    std::string bottom = "[? / ESC] close  [SHIFT+s] search";
+    std::string bottom = "[? / ESC] close  [SHIFT+s] search  [\u2190\u2192 / TAB] tab";
     if (max_scroll > 0) bottom += "  [\u2191\u2193] scroll  [SHIFT+\u2191\u2193] Page  " + std::to_string(m.cheat_scroll + 1) + "/" + std::to_string(total);
     out.push_back(box_bottom(s, W, bottom, s.border_bottom));
     return out;

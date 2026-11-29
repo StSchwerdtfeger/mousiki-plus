@@ -334,6 +334,7 @@ def kitty_cover_options(binary, home, scripts):
     try:
         sess.pump(4)
         sess.send(b"\x1b", 1.0)
+        close_wizard(sess)
         for _ in range(30):
             sess.pump(0.5)
             if "Alpha Song" in sess.text():
@@ -401,7 +402,8 @@ def radio_latin_toggle(binary, root, scripts):
             sess.pump(0.5)
             if "Plain Station" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)   # (a first start may show the help wizard)
+        sess.send(b"\x1b", 1.0)   # (a first start may show the help wizard: its first ESC shows chapter 1.1)
+        close_wizard(sess)
         check("Plain Station" in sess.text(), "radio: the station list is shown")
         check("さくらラジオ" in sess.text(), "radio: station names show in their own script by default")
         sess.send('"', 1.5)
@@ -488,6 +490,7 @@ def radio_settings_preview(binary, root, scripts):
             if "Plain Station" in sess.text():
                 break
         sess.send(b"\x1b", 1.0)
+        close_wizard(sess)
         sess.send("s", 1.5)
         sess.send(b"\t", 1.0)                      # GENERAL
         sess.pump(0.6)
@@ -530,6 +533,7 @@ def radio_shared_rows(binary, root, scripts):
             if "Plain Station" in sess.text():
                 break
         sess.send(b"\x1b", 1.0)
+        close_wizard(sess)
         sess.send("s", 1.5)
         sess.send(b"\t", 1.0)
         seen = set()
@@ -592,7 +596,8 @@ def radio_sign_border(binary, root, scripts):
             sess.pump(0.5)
             if "Plain Station" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)   # (a first start may show the help wizard)
+        sess.send(b"\x1b", 1.0)   # (a first start may show the help wizard: its first ESC shows chapter 1.1)
+        close_wizard(sess)
         return sess, cfgdir
     def panel(sess):   # the rows of the info panel (between the first top border and its bottom border)
         rows = sess.screen.display
@@ -646,7 +651,8 @@ def radio_idle_rate(binary, root, scripts):
         sess = Session(binary, home, scripts, {"MOUSIKI_RADIO_NULL": "1"})
         try:
             sess.wait_for(lambda t: "Plain Station" in t)
-            sess.send(b"\x1b", 0.5)   # (a first start may show the help wizard)
+            sess.send(b"\x1b", 0.5)   # (a first start may show the help wizard: its first ESC shows chapter 1.1)
+            close_wizard(sess)
             sess.pump(9)               # quiet: no key for more than 3 s (with a margin: a busy runner reads the key late, and the low rate only starts 3 s after it)
             if wait_low:               # a starved runner (three scenarios at a time on a few cores) can read the key many seconds late: wait until the low rate is on (10 a second), at most 40 s
                 for _ in range(40):
@@ -682,6 +688,7 @@ def radio_organigram(binary, root, scripts):
             if "Plain Station" in sess.text():
                 break
         sess.send(b"\x1b", 1.0)
+        close_wizard(sess)
         sess.send("<", 1.5)
         t = sess.text()
         check("Main" in t and "System" in t and "Sound" in t and "Stations and Presets" in t and "Visualizations" in t, "radio organigram: Main and its categories")
@@ -713,6 +720,7 @@ def radio_waterfall(binary, root, scripts):
             if "Plain Station" in sess.text():
                 break
         sess.send(b"\x1b", 1.0)
+        close_wizard(sess)
         sess.send("I", 1.2)
         t = sess.text()
         check("Spectrogram" in t and "View" in t and "spectrogram" in t, "radio spectrogram options: the View row is there, set to spectrogram")
@@ -752,6 +760,7 @@ def radio_station_edit(binary, root, scripts):
             if "Alpha Radio" in sess.text():
                 break
         sess.send(b"\x1b", 1.0)
+        close_wizard(sess)
         sess.send("L", 1.2)
         t = sess.text()
         check("[SHIFT+c] Edit entry" in t and "[DEL] Delete" in t and "[SHIFT+u] Undo" in t, "radio stations overlay: the legend shows Edit entry / Delete / Undo")
@@ -800,7 +809,8 @@ def scope_spectro_overlays(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Alpha Song" in sess.text():
@@ -857,7 +867,8 @@ def paging_and_translit_row(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)   # the first-start help wizard
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # the first-start help wizard   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Alpha Song" in sess.text():
@@ -985,7 +996,8 @@ def mode_keys(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Alpha Song" in sess.text():
@@ -1005,8 +1017,7 @@ def mode_keys(binary, root, scripts):
             if "Plain Station" in sess.text() or "HELP WIZARD" in sess.text():
                 break
             sess.pump(0.5)
-        if "HELP WIZARD" in sess.text():   # (the radio's own first start)
-            sess.send(b"\x1b", 1.5)
+        close_wizard(sess)   # (the radio's own first start)
         check("Plain Station" in sess.text(), "mode keys: the rebound key (J) switches to the radio")
         sess.send("J", 2.5)
         for _ in range(10):
@@ -1084,7 +1095,8 @@ def book_speed_and_devices(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Book One" in sess.text():
@@ -1135,8 +1147,7 @@ def book_speed_and_devices(binary, root, scripts):
                 if "HELP WIZARD" in sess.text():
                     break
                 sess.pump(0.3)
-            if "HELP WIZARD" in sess.text():
-                sess.send(b"\x1b", 1.5)
+            close_wizard(sess)
         for _ in range(10):
             if "Plain Station" in sess.text():
                 break
@@ -1170,7 +1181,8 @@ def karaoke_timing(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Karaoke Song" in sess.text():
@@ -1234,7 +1246,8 @@ def read_lyrics_play(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Read Song" in sess.text():
@@ -1311,6 +1324,14 @@ def make_library(root):
     with open(os.path.join(home, ".config", "mousiki", "config.txt"), "w", encoding="utf-8") as f:
         f.write("LocalMusicPath=%s\n" % lib)
 
+
+
+def close_wizard(sess):
+    """ESC until the help wizard is gone. At the very first start the first ESC shows chapter 1.1, the next one closes it."""
+    for _ in range(3):
+        if "HELP WIZARD" not in sess.text():
+            return
+        sess.send(b"\x1b", 1.0)
 
 
 def main_session(binary, root, scripts):
@@ -1674,7 +1695,7 @@ def narrow_sweep(binary, root, scripts, cols, rows):
         for i in range(3):
             see("*", "mode switch %d" % (i + 1), 2.0, frame=False)
             if "HELP WIZARD" in sess.text():
-                sess.send(b"\x1b", 1.0)
+                close_wizard(sess)
                 check_fit(sess, tag + "mode switch %d (after its wizard)" % (i + 1))
         for key, name in (("s", "settings (mode)"), ("?", "cheat sheet (mode)")):
             see(key, name, 1.0, frame=False)
@@ -1715,7 +1736,8 @@ def opened_lyrics_is_current(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Aaa First" in sess.text():
@@ -1760,7 +1782,8 @@ def translation_editor(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Aaa First" in sess.text():
@@ -1827,7 +1850,8 @@ def disk_border_setting(binary, root, scripts):
                 sess.pump(0.5)
                 if "HELP WIZARD" in sess.text():
                     break
-            sess.send(b"\x1b", 1.0)
+            sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+            sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
             for _ in range(20):
                 sess.pump(0.5)
                 if "Alpha Song" in sess.text():
@@ -1863,7 +1887,8 @@ def top_pane_style(binary, root, scripts):
                 sess.pump(0.5)
                 if "HELP WIZARD" in sess.text():
                     break
-            sess.send(b"\x1b", 1.0)
+            sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+            sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
             for _ in range(20):
                 sess.pump(0.5)
                 if "Alpha Song" in sess.text():
@@ -2005,7 +2030,8 @@ def play_mode_back(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Aaa First" in sess.text():
@@ -2039,7 +2065,8 @@ def translation_create(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Aaa First" in sess.text():
@@ -2083,7 +2110,8 @@ def translation_paste_undo(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Aaa First" in sess.text():
@@ -2148,7 +2176,8 @@ def translation_lines(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Aaa First" in sess.text():
@@ -2220,7 +2249,8 @@ def waterfall_view(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Alpha Song" in sess.text():
@@ -2264,7 +2294,8 @@ def disk_field_setting(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Alpha Song" in sess.text():
@@ -2332,7 +2363,8 @@ def video_files_tab(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(30):
             sess.pump(0.5)
             if "Alpha Song" in sess.text():
@@ -2383,7 +2415,8 @@ def settings_video_preview(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Alpha Song" in sess.text():
@@ -2426,7 +2459,8 @@ def bulk_add_options(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         sess.pump(1.0)
         check("Hit [" in sess.text() or "Alpha Song" in sess.text() or sess.alive(), "bulk add: the main screen is up")
         sess.send("G", 1.0)
@@ -2458,7 +2492,8 @@ def bulk_add_options(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.5)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.5)   # ... the next ESC closes the wizard
         t = sess.text()
         check("No Narrative Loaded" in t, "audio book: no narrative loaded shows its message")
         check("to proceed" not in t, "audio book: no \"Hit [n] to proceed\" without a narrative")
@@ -2521,7 +2556,8 @@ fi
                 sess.pump(0.5)
                 if "HELP WIZARD" in sess.text():
                     break
-            sess.send(b"\x1b", 1.0)
+            sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+            sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
             sess.send("G", 1.0)
             sess.send("https://www.youtube.com/playlist?list=x", 0.8)
             sess.send("\r", 0.5)
@@ -2577,7 +2613,8 @@ def queue_shuffle(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Alpha Song" in sess.text():
@@ -2654,7 +2691,8 @@ def queue_search_colors(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Alpha Song" in sess.text():
@@ -2714,7 +2752,8 @@ def video_overlays(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Alpha Song" in sess.text():
@@ -3293,7 +3332,8 @@ def book_embedded_chapters(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.5)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.5)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Embedded Book" in sess.text():
@@ -3365,7 +3405,8 @@ def video_dither_option(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Alpha Song" in sess.text():
@@ -3460,7 +3501,8 @@ echo "FILE:$f"
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Alpha Song" in sess.text():
@@ -3523,7 +3565,8 @@ def video_fetch_restore(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Beta Song" in sess.text():
@@ -3569,7 +3612,8 @@ def video_pair_tags(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(30):
             sess.pump(0.5)
             if sess.text().count("Pairartist") >= 2:
@@ -3608,7 +3652,8 @@ def video_library_modes(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(30):
             sess.pump(0.5)
             if "Other Song" in sess.text():
@@ -3755,7 +3800,8 @@ def video_translation_tab(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(30):
             sess.pump(0.5)
             if "Clip Song" in sess.text():
@@ -3812,7 +3858,8 @@ def video_fullscreen_sizes(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(30):
             sess.pump(0.5)
             if "Clip Song" in sess.text():
@@ -3959,7 +4006,8 @@ def cli_scripts_overlay(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Alpha Song" in sess.text():
@@ -4069,7 +4117,8 @@ def cli_core(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Alpha Song" in sess.text():
@@ -4159,7 +4208,8 @@ def cli_commands(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Alpha Song" in sess.text():
@@ -4259,7 +4309,8 @@ def cli_replies_hooks(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Alpha Song" in sess.text():
@@ -6431,7 +6482,8 @@ def spectro_history_setting(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Alpha Song" in sess.text():
@@ -6501,7 +6553,8 @@ def ytdlp_update_flow(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Alpha Song" in sess.text():
@@ -6567,6 +6620,7 @@ def radio_ytdlp_update(binary, root, scripts):
     try:
         sess.wait_for(lambda t: "Plain Station" in t)
         sess.send(b"\x1b", 0.5)
+        close_wizard(sess)
         sess.pump(1.0)
         sess.send("/", 0.5)
         sess.send("c:", 0.6)
@@ -6612,7 +6666,8 @@ def settings_cli_row(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Alpha Song" in sess.text():
@@ -6734,6 +6789,7 @@ def radio_cli_typed(binary, root, scripts):
     try:
         sess.wait_for(lambda t: "Plain Station" in t)
         sess.send(b"\x1b", 0.5)
+        close_wizard(sess)
         sess.pump(1.0)
         sess.send("/", 0.5)
         sess.send("c:", 0.6)
@@ -6884,7 +6940,8 @@ def search_wav_tags(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Tagged" in sess.text() and "Plain One" in sess.text():
@@ -6915,6 +6972,97 @@ def search_wav_tags(binary, root, scripts):
         sess.kill()
 
 
+def settings_search(binary, root, scripts):
+    """Settings: "/" (SHIFT+7 on a German keyboard) searches the options of every tab; the highlighted result moves the tab and the cursor (so the
+    preview follows), ENTER keeps the place, ESC goes back to where the cursor was."""
+    home = os.path.join(root, "ss_home")
+    lib = os.path.join(root, "ss_music")
+    os.makedirs(os.path.join(home, ".config", "mousiki"))
+    make_wav(os.path.join(lib, "Alpha Song.wav"), 30)
+    with open(os.path.join(home, ".config", "mousiki", "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\n" % lib)
+    sess = Session(binary, home, scripts, quiet_stderr=True)
+    try:
+        sess.wait_for(lambda t: "Alpha Song" in t)
+        sess.send("s", 1.5)
+        check("SETTINGS" in sess.text() and "[/] Search" in sess.text(), "settings search: the legend names the search key")
+        sess.send("/", 0.8)
+        check("Search: " in sess.text() and "Type what you look for" in sess.text(), "settings search: / opens the search")
+        for ch in "thick":
+            sess.send(ch, 0.15)
+        sess.pump(0.8)
+        t = sess.text()
+        check("Thick Borders" in t and "1 option" in t or "options" in t, "settings search: Thick Borders is found")
+        check("[GENERAL]" in t, "settings search: the tab bar follows the highlighted result (GENERAL)")
+        sess.send(b"\x1b", 0.6)   # clears the query
+        check("Type what you look for" in sess.text(), "settings search: ESC clears the query")
+        sess.send(b"\x1b", 0.6)   # leaves the search, back at the start
+        check("Search: " not in sess.text() and "[COLORS]" in sess.text(), "settings search: ESC again goes back to the tab it came from")
+        sess.send("/", 0.6)
+        for ch in "thick":
+            sess.send(ch, 0.15)
+        sess.pump(0.6)
+        sess.send("\r", 1.0)
+        t = sess.text()
+        check("Search: " not in t and "[GENERAL]" in t, "settings search: ENTER goes to the tab of the option")
+        check("Thick Borders" in t, "settings search: the option is shown on its tab")
+        sess.send("/", 0.6)
+        for ch in "volume down":
+            sess.send(ch, 0.1)
+        sess.pump(0.6)
+        check("Volume Down" in sess.text(), "settings search: a key row of the REFERENCE tab is found too")
+        sess.send("\r", 1.0)
+        check("[REFERENCE]" in sess.text(), "settings search: ENTER goes to the REFERENCE tab")
+    finally:
+        sess.kill()
+
+
+def cheat_tabs_and_first_wizard(binary, root, scripts):
+    """The first start: ESC in the wizard shows chapter 1.1 (the first basics), the next ESC closes it. The cheat sheet has tabs: Full, Most
+    important (with how to open the settings, wizard, menus and overlays) and one per topic; LEFT / RIGHT / TAB switch them."""
+    home = os.path.join(root, "ct_home")
+    lib = os.path.join(root, "ct_music")
+    os.makedirs(os.path.join(home, ".config", "mousiki"))
+    make_wav(os.path.join(lib, "Alpha Song.wav"), 30)
+    with open(os.path.join(home, ".config", "mousiki", "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\n" % lib)
+    sess = Session(binary, home, scripts, quiet_stderr=True)
+    try:
+        for _ in range(30):
+            sess.pump(0.5)
+            if "HELP WIZARD" in sess.text():
+                break
+        check("HELP WIZARD" in sess.text(), "first start: the wizard opens by itself")
+        sess.send(b"\x1b", 1.0)
+        check("GETTING STARTED" in sess.text(), "first start: ESC shows chapter 1.1, the first basics")
+        sess.send(b"\x1b", 1.0)
+        for _ in range(20):
+            sess.pump(0.5)
+            if "Alpha Song" in sess.text():
+                break
+        check("HELP WIZARD" not in sess.text() and "Alpha Song" in sess.text(), "first start: the next ESC closes the wizard")
+        sess.send("?", 1.2)
+        t = sess.text()
+        check("Full" in t and "Most important" in t and "Playback & Queue" in t, "cheat sheet: the tab strip is shown")
+        check("SYSTEM (MAIN UI)" in t, "cheat sheet: it opens on the Full tab")
+        sess.send(b"\x1b[C", 0.8)
+        t = sess.text()
+        check("OPEN THE SCREENS" in t and "help wizard" in t.lower() and "MENUS index" in t, "cheat sheet: Most important lists how to open the wizard and the menus")
+        sess.send(b"\x1b[C", 0.8)
+        t = sess.text()
+        check("PLAYBACK (MAIN UI)" in t and "SYSTEM (MAIN UI)" not in t, "cheat sheet: the next tab holds the playback commands only")
+        sess.send(b"\t", 0.8)
+        check("SEARCH LOCAL (MAIN UI)" in sess.text() or "NAVIGATION & VIEW (MAIN UI)" in sess.text(), "cheat sheet: TAB goes on to the next tab")
+        sess.send(b"\x1b[D", 0.6)
+        sess.send(b"\x1b[D", 0.6)
+        sess.send(b"\x1b[D", 0.6)
+        check("SYSTEM (MAIN UI)" in sess.text(), "cheat sheet: LEFT goes back to the Full tab")
+        sess.send(b"\x1b", 0.8)
+        check("Alpha Song" in sess.text(), "cheat sheet: ESC closes it")
+    finally:
+        sess.kill()
+
+
 def search_key(binary, root, scripts):
     """The search key of the main screen ("/", SHIFT+7 on a German keyboard) also searches in the cheat sheet, the help wizard and READ LYRICS
     (the old SHIFT+s / CTRL+s do not any more); the legends name it for the keyboard."""
@@ -6933,7 +7081,8 @@ def search_key(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Alpha Song" in sess.text():
@@ -6982,7 +7131,8 @@ def organigram_menu(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Alpha Song" in sess.text():
@@ -7108,7 +7258,8 @@ def shrinking_window(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Alpha Song" in sess.text():
@@ -7182,7 +7333,8 @@ def theme_last_custom(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         sess.pump(1.0)
         sess.send("s", 1.2)
         check("(custom)" in sess.text(), "last custom: the colours match no theme (the THEME row shows (custom))")
@@ -7220,7 +7372,8 @@ def colors_scroll(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         sess.pump(1.0)
         sess.send("s", 1.2)
         t = sess.text()
@@ -7266,7 +7419,8 @@ def hostile_text(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(20):
             sess.pump(0.5)
             if "Evil0One" in sess.text() or "Tagged Evil" in sess.text():
@@ -7322,7 +7476,8 @@ def recent_pairs(binary, root, scripts):
             sess.pump(0.5)
             if "HELP WIZARD" in sess.text():
                 break
-        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
         for _ in range(30):
             sess.pump(0.5)
             if "Other Song" in sess.text():
@@ -7355,6 +7510,7 @@ def radio_theme_preview(binary, root, scripts):
             if "Plain Station" in sess.text():
                 break
         sess.send(b"\x1b", 1.0)
+        close_wizard(sess)
         sess.send("s", 1.5)
         sess.send(b"\r", 1.0)   # THEME: the list
         sess.send("P", 1.2)
@@ -7393,6 +7549,7 @@ def radio_overlay_switch(binary, root, scripts):
             if "Plain Station" in sess.text():
                 break
         sess.send(b"\x1b", 1.0)
+        close_wizard(sess)
         sess.send("O", 1.2)
         check("Oscilloscope - " in sess.text(), "radio overlays: SHIFT+o opens the oscilloscope options")
         sess.send("I", 1.2)
@@ -7443,6 +7600,10 @@ def run_scenario(name, binary, root, scripts):
         selftest_command(binary, scripts)
     elif name == "search_key":
         search_key(binary, root, scripts)
+    elif name == "settings_search":
+        settings_search(binary, root, scripts)
+    elif name == "cheat_tabs_and_first_wizard":
+        cheat_tabs_and_first_wizard(binary, root, scripts)
     elif name == "search_wav_tags":
         search_wav_tags(binary, root, scripts)
     elif name == "cli_commands":
@@ -7566,7 +7727,7 @@ def run_scenario(name, binary, root, scripts):
 
 
 SCENARIOS = ["narrow80", "narrow100", "main", "read_lyrics_play", "karaoke_timing", "book_speed_and_devices", "paging_and_translit_row",
-             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "queue_search_colors", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_pane_style", "xdg_dirs", "settings_cli_row", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch"]
+             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "queue_search_colors", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_pane_style", "xdg_dirs", "settings_cli_row", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch"]
 
 
 def main():

@@ -8,6 +8,9 @@
 #include "creator_state.h"
 #include "text_edit.h"
 #include "help_search.h"
+#include "cheat_tabs.h"
+#include <functional>
+#include <cstring>
 #include "overlay_common.h"
 #include "remote_server.h"
 #include "remote_control.h"
@@ -61,7 +64,7 @@ namespace muisc {
 
 bool App::wizard_allowed_over_mode() const {
     switch (mode_) {
-        case Mode::Settings:    return theme_->ui == 0 && leave_prompt_ == 0;   // not in the theme editor or a question
+        case Mode::Settings:    return theme_->ui == 0 && leave_prompt_ == 0 && !ssearch_.active;   // not in the theme editor or a question
         case Mode::Cheatsheet:  return !cheat_->searching;                      // the search field takes typed text
         case Mode::Console: case Mode::History: case Mode::ReadLyrics:
         case Mode::OsciMenu: case Mode::NormMenu: case Mode::MilkdropMenu: case Mode::BarsMenu: case Mode::SpectroMenu: case Mode::SleepTimer: case Mode::MenuIndex:
@@ -203,7 +206,7 @@ void App::build_cheatsheet_screen(std::ostringstream& frame, int W) const {
         {nullptr, "HKeyCyclePlayModeBack", "The same the other way round. Play mode: on to the next chapter / repeat the chapter / stop after the chapter"},
         {nullptr, "HKeySearch", "Search the books (fuzzy, over the folder names); ESC shows all books again; in the chapter pane ESC goes back to the library pane; inside a folder of the library pane ESC and LEFT go one step up"},
         {nullptr, "HKeyRescan", "Scan the audio book folder again (new books and chapters)"},
-        {nullptr, "HKeyBookmark", "Audio book: set a bookmark at the exact time - a book may carry many (the last bookmarked chapter is lit in the header colour). Three kinds of time stamps: the auto-mark (kept by itself while you listen), bookmarks and notes (a bookmark with a text)"},
+        {"AUDIO BOOK: BOOKMARKS, NOTES AND MARKS", "HKeyBookmark", "Audio book: set a bookmark at the exact time - a book may carry many (the last bookmarked chapter is lit in the header colour). Three kinds of time stamps: the auto-mark (kept by itself while you listen), bookmarks and notes (a bookmark with a text)"},
         {nullptr, "#CTRL+SHIFT+u", "Audio book: undo the last deletion of a bookmark, note or auto-mark (up to 30; also in the SHIFT+k list and the notes overlay)"},
         {nullptr, "#d", "Audio book: in the chapter pane [d] deletes the bookmark of the chosen chapter (a small question first; CTRL+SHIFT+u undoes it)"},
         {nullptr, "HKeyToggleMetaOnly", "Audio book: write a note at the current time (title, then text in the field; CTRL+SHIFT+s saves; ESC stops typing, then SHIFT+s saves)"},
@@ -425,17 +428,17 @@ void App::build_cheatsheet_screen(std::ostringstream& frame, int W) const {
     // The table of this mode: the audio book player lists only what it can do (its own category first, then the parts of the
     // other categories that work in it); the music player lists everything except the audio book category. (The radio has
     // its own cheat sheet, built in radio_ui.cpp, with the radio's keys only.)
-    std::vector<CheatRow> rows;
+    std::vector<CheatRow> full_rows;
     {
         const char* pending = nullptr;
         std::string cat;
         for (const CheatRow& r : all_rows) {
             if (r.header) { cat = r.header; pending = r.header; }
             const std::string act = r.action;
-            if (!audiobook_ && cat == "AUDIO BOOK MODE") continue;
+            if (!audiobook_ && cat.compare(0, 10, "AUDIO BOOK") == 0) continue;
             if (audiobook_) {
                 bool keep = false;
-                if (cat == "SYSTEM (MAIN UI)" || cat == "BASIC KEYS (MAIN UI)" || cat == "AUDIO BOOK MODE" || cat == "FILE CONVERSION (MAIN UI)" ||
+                if (cat == "SYSTEM (MAIN UI)" || cat == "BASIC KEYS (MAIN UI)" || cat.compare(0, 10, "AUDIO BOOK") == 0 || cat == "FILE CONVERSION (MAIN UI)" ||
                     cat == "SETTINGS" || cat == "SETTINGS (REFERENCE TAB)" || cat == "EQUALIZER" || cat == "SOUND (MAIN UI)" ||
                     cat == "SLEEP TIMER (MAIN UI)") keep = true;
                 else if (cat == "PLAYBACK (MAIN UI)") {
@@ -451,7 +454,118 @@ void App::build_cheatsheet_screen(std::ostringstream& frame, int W) const {
             c.header = pending;
             pending = nullptr;
             if (audiobook_ && c.header && cat == "VISUALIZATIONS AND LYRICS (MAIN UI)") c.header = "VISUALIZATIONS (MAIN UI)";
-            rows.push_back(c);
+            full_rows.push_back(c);
+        }
+    }
+
+    // ----- the tabs: Full (everything), Most important (what gets you going and how to open the screens), then the commands by topic.
+    // Each category of the table belongs to exactly one topic tab; the music player and the audio book mode name their own tabs.
+    std::vector<std::string> tab_names;
+    std::function<int(const std::string&)> tab_of;   // category title -> index of its topic tab
+    if (audiobook_) {
+        tab_names = {"Full", "Most important", "Book & Playback", "Bookmarks & Notes", "Sound & Visuals", "System & Settings"};
+        tab_of = [](const std::string& c) {
+            if (c == "AUDIO BOOK MODE" || c == "PLAYBACK (MAIN UI)" || c == "NAVIGATION & VIEW (MAIN UI)") return 2;
+            if (c.compare(0, 10, "AUDIO BOOK") == 0) return 3;
+            if (c == "SOUND (MAIN UI)" || c == "EQUALIZER" || c == "FILE CONVERSION (MAIN UI)" || c.compare(0, 14, "VISUALIZATIONS") == 0) return 4;
+            return 5;
+        };
+    } else {
+        tab_names = {"Full", "Most important", "Playback & Queue", "Library & Search", "Visuals & Lyrics", "Sound & Tools", "Editors", "System & Settings"};
+        tab_of = [](const std::string& c) {
+            auto is = [&](const char* p) { return c.compare(0, std::strlen(p), p) == 0; };
+            if (is("PLAYBACK") || is("QUEUE") || is("SLEEP TIMER")) return 2;
+            if (is("NAVIGATION") || is("BIG OVERLAYS") || is("SEARCH") || is("PLAYLISTS") || is("HISTORY") || is("DOWNLOADS")) return 3;
+            if (is("VISUALIZATIONS") || is("LYRICS") || is("VIDEO MODE") || is("FETCH VIDEOS")) return 4;
+            if (is("SOUND") || is("EQUALIZER") || is("CREATOR") || is("FILE CONVERSION")) return 5;
+            if (is("META EDITOR") || is("COVER FETCH")) return 6;
+            return 7;   // SYSTEM, BASIC KEYS, SETTINGS ...
+        };
+    }
+    const int tab_count = static_cast<int>(tab_names.size());
+    cheat_->tab = std::clamp(cheat_->tab, 0, tab_count - 1);
+    cheat_->tab_count = tab_count;
+    // the search always runs over the whole table; ENTER on a result switches to the Full tab and scrolls to the row
+    const int tab = cheat_->searching ? 0 : cheat_->tab;
+
+    std::vector<CheatRow> rows;
+    if (tab == 0) rows = full_rows;
+    else if (tab == 1) {
+        // Most important: the keys of a first session, then how to open the settings, the wizard, the menus index, the overlays ...
+        static const CheatRow music_rows[] = {
+            {"MOST IMPORTANT: PLAYING (MUSIC PLAYER)", "HKeyNavigateUp", "Move the cursor up in the list (the arrow keys do too; UP / DOWN)"},
+            {nullptr, "HKeyNavigateDown", "Move the cursor down"},
+            {nullptr, "HKeySwitchBetweenCards", "Switch between the library list and the queue"},
+            {nullptr, "#ENTER", "Play the hovered track (in the queue pane: play it and move the queue along)"},
+            {nullptr, "HKeyTogglePlayPause", "Play / pause"},
+            {nullptr, "HKeyPlayNextSong", "Next track"},
+            {nullptr, "HKeyPlayPreviousSong", "Previous track"},
+            {nullptr, "HKeySeekForward", "Seek forward (backward: the key next to it in Settings -> REFERENCE)"},
+            {nullptr, "HKeyIncreaseVolume", "Volume up"},
+            {nullptr, "HKeyDecreaseVolume", "Volume down"},
+            {nullptr, "HKeyToggleMute", "Mute"},
+            {nullptr, "HKeyCyclePlayMode", "Play mode: list / repeat / shuffle / stop"},
+            {nullptr, "HKeySearch", "Search the library (r: artists, a: albums, f: folders, p: playlists, y: YouTube ...)"},
+            {nullptr, "HKeyAddHoveringSongToQueue", "Add the hovered track to the queue as the next one (the END of the queue: its own key, see QUEUE)"},
+            {"MOST IMPORTANT: OPEN THE SCREENS", "HKeySetting", "Settings (press again to save and close)"},
+            {nullptr, "HKeyWizard", "The help wizard: the user guide as tutorial pages"},
+            {nullptr, "HKeyMenus", "The MENUS index (the < key): every menu and overlay with its key, ENTER opens one"},
+            {nullptr, "HKeyCheatsheet", "This cheat sheet (LEFT / RIGHT change the tab)"},
+            {nullptr, "HKeyConsole", "Console: log and command line (c:)"},
+            {nullptr, "HKeyQueueOverlay", "Big queue overlay (the queue over the whole screen)"},
+            {nullptr, "HKeyListOverlay", "Big list overlay (the library list over the whole screen)"},
+            {nullptr, "HKeyFolderOverlay", "Big folder overlay (the library's folder tree)"},
+            {nullptr, "HKeyPlaylist", "Playlists: editor, import and export"},
+            {nullptr, "HKeyMetaEditor", "Tag (meta data) editor"},
+            {nullptr, "HKeyEqualizer", "Equalizer"},
+            {nullptr, "HKeyToggleLyrics", "Cycle the field: sphere / oscilloscope / spectrogram / lyrics / video / MilkDrop"},
+            {nullptr, "HKeyOscMenu", "Oscilloscope settings overlay"},
+            {nullptr, "HKeySpectroMenu", "Spectrogram settings overlay"},
+            {nullptr, "HKeyBarsMenu", "Spectrum bars settings overlay"},
+            {nullptr, "HKeyVisualsMenu", "MilkDrop visuals overlay"},
+            {nullptr, "HKeyKaraoke", "Karaoke overlay"},
+            {nullptr, "HKeyAudioDevice", "Choose the audio device"},
+            {nullptr, "HKeyModeNext", "Next mode (music player / radio / audio books)"},
+            {nullptr, "HKeyQuit", "Quit"},
+            {nullptr, "#ESC", "Close the overlay / menu / this sheet"},
+        };
+        static const CheatRow book_rows[] = {
+            {"MOST IMPORTANT: LISTENING (AUDIO BOOK MODE)", "HKeyNavigateUp", "Move the cursor up (UP / DOWN)"},
+            {nullptr, "HKeyNavigateDown", "Move the cursor down"},
+            {nullptr, "HKeySwitchBetweenCards", "Move between the books and the chapters"},
+            {nullptr, "#ENTER", "Left pane: open the book. Chapter pane: play the chapter"},
+            {nullptr, "HKeyTogglePlayPause", "Play / pause"},
+            {nullptr, "HKeyPlayNextSong", "Next chapter"},
+            {nullptr, "HKeyPlayPreviousSong", "Previous chapter"},
+            {nullptr, "HKeySeekForward", "Seek forward (faster the longer the key is held)"},
+            {nullptr, "HKeySeekBackward", "Seek backward"},
+            {nullptr, "#SHIFT+LEFT / SHIFT+RIGHT", "Playback speed slower / faster (0.5x - 3.0x)"},
+            {nullptr, "HKeyIncreaseVolume", "Volume up"},
+            {nullptr, "HKeyDecreaseVolume", "Volume down"},
+            {nullptr, "HKeyBookmark", "Set a bookmark at the exact time"},
+            {nullptr, "HKeyToggleMetaOnly", "Write a note at the current time"},
+            {nullptr, "HKeySearch", "Search the books"},
+            {"MOST IMPORTANT: OPEN THE SCREENS", "HKeySetting", "Settings (press again to save and close)"},
+            {nullptr, "HKeyWizard", "The help wizard: the user guide as tutorial pages"},
+            {nullptr, "HKeyMenus", "The MENUS index (the < key): every menu and overlay with its key, ENTER opens one"},
+            {nullptr, "HKeyCheatsheet", "This cheat sheet (LEFT / RIGHT change the tab)"},
+            {nullptr, "HKeyConsole", "Console: log and command line"},
+            {nullptr, "HKeyListOverlay", "All notes of the book"},
+            {nullptr, "HKeyQueueOverlay", "The time stamps of all books: auto-marks, bookmarks and notes"},
+            {nullptr, "HKeyHistory", "The reading history"},
+            {nullptr, "HKeyEqualizer", "Equalizer"},
+            {nullptr, "HKeySleepTimer", "Sleep timer"},
+            {nullptr, "HKeyModeNext", "Next mode (music player / radio / audio books)"},
+            {nullptr, "HKeyQuit", "Quit"},
+            {nullptr, "#ESC", "Close the overlay / menu / this sheet"},
+        };
+        if (audiobook_) { for (const CheatRow& r : book_rows) rows.push_back(r); }
+        else { for (const CheatRow& r : music_rows) rows.push_back(r); }
+    } else {
+        std::string cat;
+        for (const CheatRow& r : full_rows) {
+            if (r.header) cat = r.header;
+            if (tab_of(cat) == tab) rows.push_back(r);
         }
     }
 
@@ -461,12 +575,13 @@ void App::build_cheatsheet_screen(std::ostringstream& frame, int W) const {
     // would otherwise stop 3 lines short of that, leaving blank rows below the box
     // on every terminal size (120x30 included) -- there is no status/prompt
     // row here that would need them.
-    int visible = std::max(1, term_rows_ - 3);
+    int visible = std::max(1, term_rows_ - 3 - (cheat_->searching ? 0 : 3));   // the tab strip, a blank row under it and one at the bottom (the table never ends on the border line)
 
     // Every entry becomes display lines first (a category costs a blank spacer + its title, a long description wraps),
     // so the scroll range counts what is really drawn. The description column starts after the widest key + 2 spaces.
     const int inner = std::max(0, W - 4);
-    auto key_of = [&](const CheatRow& r) {
+    const int text_w = cheat_->searching ? inner : std::max(0, inner - 1);   // (the last cell of a table row is the scroll bar)
+    auto key_of_raw = [&](const CheatRow& r) {
         if (std::string(r.action) == "#@VIZKEYS") {   // the two keys of the notes / visualizations switch
             auto one = [&](const char* a) { auto it = settings_.hotkeys.find(a); return it != settings_.hotkeys.end() && !it->second.empty() ? pretty_key(it->second) : std::string("-"); };
             return one("HKeyToggleLyrics") + " / " + one("HKeyToggleLyricsBack");
@@ -479,11 +594,12 @@ void App::build_cheatsheet_screen(std::ostringstream& frame, int W) const {
         auto it = settings_.hotkeys.find(r.action);
         return pretty_key((it != settings_.hotkeys.end() && !it->second.empty()) ? it->second : std::string("-"));
     };
+    auto key_of = [&](const CheatRow& r) { return cheat_tabs::arrows(key_of_raw(r)); };   // (the arrow keys as arrow symbols)
     int key_w = 0;
     for (const auto& r : rows) key_w = std::max(key_w, display_width(key_of(r)));
     key_w = std::min(key_w, std::max(10, inner / 2));
     const int desc_col = key_w + 2;
-    const int desc_w = std::max(10, inner - desc_col);
+    const int desc_w = std::max(10, text_w - desc_col);
     struct DLine { std::string plain, sgr; };
     std::vector<DLine> dlines;
     std::vector<int> row_dline;   // the first display line of each table row
@@ -498,7 +614,7 @@ void App::build_cheatsheet_screen(std::ostringstream& frame, int W) const {
             dlines.push_back({r.header, header_sgr(settings_)});         // ...then the title, Header colour + bold
         }
         const std::string key = key_of(r);
-        const auto parts = wrap_words(r.desc, desc_w);
+        const auto parts = wrap_words(cheat_tabs::arrows(r.desc), desc_w);
         for (size_t i = 0; i < parts.size(); ++i)
             dlines.push_back({(i == 0 ? pad_right(truncate_str(key, key_w), desc_col) : std::string(static_cast<size_t>(desc_col), ' ')) + parts[i], ""});
     }
@@ -522,7 +638,7 @@ void App::build_cheatsheet_screen(std::ostringstream& frame, int W) const {
         if (!words.empty()) {
             for (size_t i = 0; i < rows.size(); ++i) {
                 // the key is padded to the width of the table's key column, so the descriptions line up as in the table
-                std::string doc = pad_right(truncate_str(key_of(rows[i]), key_w), desc_col) + rows[i].desc + "  [" + row_category[i] + "]";
+                std::string doc = pad_right(truncate_str(key_of(rows[i]), key_w), desc_col) + cheat_tabs::arrows(rows[i].desc) + "  [" + row_category[i] + "]";
                 helpsearch::Hit h = helpsearch::match(words, doc);
                 if (helpsearch::worth_showing(h)) res.push_back({static_cast<int>(i), std::move(h), std::move(doc)});
             }
@@ -632,18 +748,40 @@ void App::build_cheatsheet_screen(std::ostringstream& frame, int W) const {
     // as columns. Pad the plain text first, then wrap the padded result.
     const std::string R = "\x1b[0m";
     const std::string bar = border + settings_.box_vertical + R;
+    {   // the tab strip: the selected tab in the cursor colours, the others in the legend colour
+        std::string line;
+        int cols = 0;
+        for (const auto& sg : cheat_tabs::strip(tab_names, cheat_->tab, inner)) {
+            line += sg.selected ? ansi_for(settings_.list_cursor_color, false) + bg_ansi_for(settings_.list_cursor_bg_color) + sg.text + R : legend_sgr(settings_) + sg.text + R;
+            cols += display_width(sg.text);
+        }
+        frame << bar << " " << line << std::string(static_cast<size_t>(std::max(0, inner - cols)), ' ') << " " << bar << "\n";
+        frame << box_line("", W, border) << "\n";
+    }
+    overlay::Thumb thumb;
+    const bool bar_on = overlay::scroll_thumb(cheatsheet_scroll_, visible, total, thumb);
+    auto scrollbar_cell = [&](int r) {   // the scroll bar, as in the wizard and the settings: a thumb in the disk gradient
+        if (!bar_on) return std::string(" ");
+        const bool on = r >= thumb.at && r < thumb.at + thumb.len;
+        return gradient_ansi(settings_.disk_color, settings_.disk_color_end, visible > 1 ? static_cast<float>(r) / static_cast<float>(visible - 1) : 0.0f) + (on ? "\u2588" : "\u2591") + R;
+    };
     int shown = 0;
     for (int i = cheatsheet_scroll_; i < total && shown < visible; ++i, ++shown) {
         const DLine& d = dlines[static_cast<size_t>(i)];
         frame << bar << " ";
         if (!d.sgr.empty()) frame << d.sgr;
-        frame << pad_right(d.plain, inner);
+        frame << pad_right(d.plain, text_w);
         if (!d.sgr.empty()) frame << R;
-        frame << " " << bar << "\n";
+        frame << ' ';
+        frame << scrollbar_cell(shown) << bar << "\n";
     }
-    while (shown < visible) { frame << box_line("", W, border) << "\n"; ++shown; }
+    while (shown < visible) {
+        frame << bar << std::string(static_cast<size_t>(inner + 1), ' ') << scrollbar_cell(shown) << bar << "\n";
+        ++shown;
+    }
+    frame << box_line("", W, border) << "\n";   // an empty row at the bottom: the table does not end right on the border line
 
-    std::string bottom = "[" + hotkey_text("HKeyCheatsheet", "?") + " / ESC] close  [" + hotkey_text("HKeySearch", "/") + "] search";
+    std::string bottom = "[" + hotkey_text("HKeyCheatsheet", "?") + " / ESC] close  [" + hotkey_text("HKeySearch", "/") + "] search  [\u2190\u2192 / TAB] tab";
     if (max_scroll > 0) bottom += "  [\u2191\u2193] scroll  [SHIFT+\u2191\u2193] Page  " + std::to_string(cheatsheet_scroll_ + 1) + "/"
                                 + std::to_string(total);
     frame << box_bottom(W, bottom, border) << "\n";

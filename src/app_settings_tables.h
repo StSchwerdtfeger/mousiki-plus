@@ -7,6 +7,10 @@
 
 namespace muisc {
 
+struct Settings;
+// The short DESCRIPTION text of a GENERAL / ANIMA/VIZ row ("" when it has a live preview instead; settings_preview.cpp).
+std::string settings_row_description(int id, const Settings& s);
+
 // The GENERAL tab (tab 1, formerly ON/OFF) and the ANIMA/VIZ tab (tab 2) are laid out as categories: a header line, then its rows. Every
 // selectable row has an id (SetId, the same numbers on both tabs); settings_row_ counts the selectable rows of the tab
 // only, so settings_item_id() turns it into the id that settings_get_value() / settings_options_for() /

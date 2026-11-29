@@ -262,8 +262,8 @@ Version 1.0 — Apache 2.0 license
 [[First Start]]
 
 [Start it:][[Header]] type "mousiki" (or "lala") in a terminal. On Windows use Windows Terminal.
-The Help Wizard opens by itself on the first start: [ENTER] goes on, [ESC] closes it,
-[SHIFT+w] opens it again.
+The Help Wizard opens by itself on the first start: [ENTER] goes on, [ESC] jumps to this
+page (the first basics), a second [ESC] closes it. [SHIFT+w] opens it again.
 
 [Add your music:][[Header]] press [s] for SETTINGS, [TAB] to the PATHS tab, add your music folder,
 press [s] again to save. Press [SHIFT+r] to rescan after you added new files.
@@ -282,7 +282,8 @@ forgiven.
 keyboard) goes to the radio, again to the audio book, and round to the player.
 
 [Lost?][[Header]] [<] (German keyboard) or [SHIFT+,] (English keyboard) shows every menu by
-category, [?] the cheat sheet, [SHIFT+w] this wizard, [q] quits.
+category, [?] the cheat sheet (tabs: Full, Most important, one per topic; [LEFT/RIGHT] or
+[TAB] change the tab), [SHIFT+w] this wizard, [q] quits.
 
 [[New Page]]
 1.2 MENU MAP: THE ORGANIGRAM OF THE MENU OVERVIEW [[Header]]
@@ -935,7 +936,8 @@ PLAYLISTS TAB: [[Header]]
 
 SEARCH AND ADD TO QUEUE: Search and choose a playlist and hit [ENTER] to add to queue.
 
-EXPORT/IMPORT: Use [e/i] to import or export playlists in the M3U/M3U8 format. Playlists
+EXPORT/IMPORT: Use [e/i] to import or export playlists in the M3U/M3U8 format (import also reads
+PLS files and old files in Windows-1252 / Latin-1 or UTF-16). Playlists
 created with Mousiki are stored in its own format, but they can be exported in M3U/M3U8.
 Both dialogs have a scope row: export: [Currently (filtered) list] writes every playlist the
 (filtered) list shows; import: [Whole folder] takes every file of the folder. Defaults: the 
@@ -1865,6 +1867,12 @@ MOVING AND EDITING: [[Header]]
 [UP]/[DOWN]  previous / next row         [<-/->]  step through the values of a row, applied at once
 [ENTER]      a switch or a pick from words (true / false, a look ...): changes it, like [->]; a number, a
              colour or a path: edit it as free text
+
+SEARCHING: [[Header]]
+[/] ([SHIFT+7] on a German keyboard) searches the options of every tab by name, value, description or
+key. Type a few words: the results appear while you type, the tab bar and the live preview follow the
+highlighted one ([UP]/[DOWN] choose, [SHIFT+UP/DOWN] jump 5). [ENTER] goes to the tab and the row of the
+option, [ESC] clears the query and then goes back to where you were.
 
 SAVING AND LEAVING: [[Header]]
 Every change is live: you see and hear it while you are still in the settings. But only [s] writes

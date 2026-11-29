@@ -953,7 +953,12 @@ bool handle_key(State& st, Key key) {
     const Doc& d = doc();
     if (st.first_flow && st.page != 0 && st.page != page_with_first_start()) st.first_flow = false;   // left the first-start way
     switch (key) {
-        case Key::Close: return true;
+        case Key::Close: {
+            // the very first start: the first ESC shows chapter 1.1 (the first basics) instead of closing; the next one closes
+            const int gs = page_with_first_start();
+            if (st.first_flow && st.page == 0 && gs >= 0) { go_to_page(st, gs); return false; }
+            return true;
+        }
         case Key::Left:
         case Key::Right: {
             // only inside the main chapter of the page: the table of content is the way to another one

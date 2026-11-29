@@ -4,7 +4,7 @@
   python tools/make_sbom.py --out packaging/dist/Mousiki-5.3.0-sbom.cdx.json [--version 5.3.0]
 
 Lists Mousiki itself, the libraries shipped as source (third_party/VENDORED.json) and the bundled tools (packaging/pins.json:
-yt-dlp, FFmpeg, Python, SDL2 ... with their exact download address and SHA-256; projectM and the MilkDrop presets from
+yt-dlp, FFmpeg, Python ... with their exact download address and SHA-256, and SDL2 from packaging/release.py; projectM and the MilkDrop presets from
 tools/milkdrop-windows.ps1). Standard library only; no network."""
 import argparse
 import datetime
@@ -58,6 +58,44 @@ def tool_version(name, url):
     return "unknown"
 
 
+# The licences of the bundled programs (by the start of the file name). The FFmpeg builds we bundle (gyan.dev "essentials", John Van Sickle's
+# static builds) are GPL builds: they are configured with --enable-gpl --enable-version3.
+TOOL_LICENSES = (("yt-dlp", "Unlicense"), ("ffmpeg", "GPL-3.0-or-later"), ("python", "PSF-2.0"), ("CascadiaCode", "OFL-1.1"))
+
+
+def tool_license(name):
+    for prefix, lic in TOOL_LICENSES:
+        if name.startswith(prefix):
+            return license_entry(lic)
+    return None
+
+
+def sdl2_component():
+    """SDL2.dll of the Windows packages (the scope / spectrogram windows): version and SHA-256 are constants of packaging/release.py."""
+    path = ROOT / "packaging" / "release.py"
+    if not path.is_file():
+        return []
+    text = path.read_text(encoding="utf-8")
+    v = re.search(r'^SDL2_VERSION\s*=\s*"([^"]+)"', text, re.M)
+    h = re.search(r'^SDL2_WIN64_SHA256\s*=\s*"([0-9a-f]{64})"', text, re.M)
+    if not v or not h:
+        return []
+    ver = v.group(1)
+    url = "https://github.com/libsdl-org/SDL/releases/download/release-%s/SDL2-%s-win32-x64.zip" % (ver, ver)
+    return [{
+        "type": "library",
+        "bom-ref": "tool/SDL2",
+        "name": "SDL2",
+        "version": ver,
+        "description": "windows of the oscilloscope, spectrogram and MilkDrop (SDL2.dll, Windows x64 packages)",
+        "licenses": license_entry("Zlib"),
+        "hashes": [{"alg": "SHA-256", "content": h.group(1)}],
+        "externalReferences": [{"type": "distribution", "url": url}],
+        "properties": [{"name": "mousiki:shipped-as", "value": "bundled library (packaging/release.py, Windows x64 only)"}],
+        "purl": "pkg:github/libsdl-org/SDL@release-" + ver,
+    }]
+
+
 def tool_components():
     path = ROOT / "packaging" / "pins.json"
     if not path.is_file():
@@ -69,11 +107,14 @@ def tool_components():
             "type": "application",
             "bom-ref": "tool/" + name,
             "name": name,
-            "version": tool_version(name, pin.get("url", "")),
+            "version": pin.get("version") or tool_version(name, pin.get("url", "")),
             "hashes": [{"alg": "SHA-256", "content": pin["sha256"]}],
             "externalReferences": [{"type": "distribution", "url": pin["url"]}],
             "properties": [{"name": "mousiki:shipped-as", "value": "bundled program (packaging/pins.json)"}],
         })
+        lic = tool_license(name)
+        if lic:
+            out[-1]["licenses"] = lic
     return out
 
 
@@ -123,7 +164,7 @@ def build(version):
                 "externalReferences": [{"type": "vcs", "url": "https://github.com/StSchwerdtfeger/mousiki-plus"}],
             },
         },
-        "components": vendored_components() + tool_components() + milkdrop_components(),
+        "components": vendored_components() + tool_components() + sdl2_component() + milkdrop_components(),
     }
 
 

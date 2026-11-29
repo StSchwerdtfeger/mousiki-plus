@@ -1174,6 +1174,7 @@ void App::run_poll_terminal(TerminalIO& term, bool& gfx_shown) {
                    (audiobook_ && book_->note_shown && !book_->note_edit) ||                            // a note in the field: CTRL+c copies it
                    (audiobook_ && mode_ == Mode::BookOverlay && book_->ov_kind == BookOv::Notes) ||     // the notes overlay (list, path fields, editor)
                    (mode_ == Mode::Cheatsheet && cheat_->searching) ||
+                   (mode_ == Mode::Settings && ssearch_.active) ||
                    (mode_ == Mode::Wizard && wizard_->st.searching) ||
                    (mode_ == Mode::MetaEdit && meta_->tab == 0 &&
                     (meta_->focus == 0 || meta_->focus == 2)) ||

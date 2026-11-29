@@ -1,5 +1,5 @@
 // Opens a web address in the default browser. Only plain https addresses without spaces or control
-// characters are passed on.
+// characters are passed on. (& and % are fine in a query string: the address goes to the opener as one argument, never through a shell.)
 #include "bg_tasks.h"
 #include "open_url.h"
 
@@ -24,7 +24,7 @@ bool url_is_safe(const std::string& url) {
     if (url.size() < 12 || url.size() > 300 || url.compare(0, 8, "https://") != 0) return false;
     for (unsigned char c : url) {
         if (c <= 0x20 || c >= 0x7F) return false;                                   // spaces, control and non-ASCII characters
-        if (c == '"' || c == '\'' || c == '`' || c == '$' || c == '\\' || c == '<' || c == '>' || c == '|' || c == '&' || c == ';' || c == '^' || c == '%')
+        if (c == '"' || c == '\'' || c == '`' || c == '$' || c == '\\' || c == '<' || c == '>' || c == '|' || c == ';' || c == '^')
             return false;
     }
     return true;

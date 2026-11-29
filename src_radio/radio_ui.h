@@ -399,6 +399,8 @@ struct UiModel {
     bool cheat_open = false;      // the full-screen CHEATSHEET ('?'); drawn instead of the radio screen / menu
     mutable int cheat_scroll = 0; // in display lines; clamped while rendering (the renderer is const)
     // SHIFT+s in the cheat sheet: search the commands (src/help_search.h), as in the music player.
+    int cheat_tab = 0;            // the selected tab of the cheat sheet (0 Full, 1 Most important, then the topics)
+    mutable int cheat_tab_count = 1;
     bool cheat_searching = false;
     std::string cheat_query;
     size_t cheat_qcaret = 0, cheat_qanchor = 0;

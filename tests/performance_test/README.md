@@ -53,7 +53,7 @@ The raw reports are in [`results/windows/`](results/windows) and [`results/linux
 
 | | Windows | Linux |
 |---|---|---|
-| Machine | Windows 11 Home, AMD Ryzen 9 7940HS (8 cores / 16 threads), 31 GB,  AMD Radeon 780M Graphics | Ubuntu 24.04 in a virtual machine, Intel Xeon @ 2.1 GHz, **2 logical cores**, 7.8 GB |
+| Machine | Windows 11 Home, AMD Ryzen 9 7940HS (8 cores / 16 threads), 31 GB, RTX 4090 Laptop GPU | Ubuntu 24.04 in a virtual machine, Intel Xeon @ 2.1 GHz, **2 logical cores**, 7.8 GB |
 | Terminal | Windows Terminal 1.25 (Sixel pictures) | pseudo terminal of the script (Kitty graphics on) |
 | Script | v1.1 (no buffer / history / idle scenarios) | v1.2, one run |
 | Defender | real-time protection on | - |
@@ -85,6 +85,14 @@ What this says:
 - **The *Messy Library?* check** is the slowest thing (37 s for 100,000 files, 1.4 cores busy). Windows Defender's real-time scan (on during the run) very likely is part of that, since the check opens and reads every file; this was not measured separately.
 
 The Windows run was made with script v1.1, before the buffer, history and idle scenarios existed. Re-running them (`-Only "buf-*,lowres-*,hist-*,idle-*"`) would complete this column; results are welcome (see below).
+
+**Windows, a second run (2026-11-29 23:41, script v1.1, build 5.3.0, classic console `conhost`, Defender real-time on, balanced power plan, null audio device)** on the same machine (Ryzen 9 7940HS, RTX 4090 Laptop GPU, 31 GB RAM). Only one scenario was measured so far (one run, 20 s window after a 10 s warm-up):
+
+| Scenario | CPU Mousiki | + children | Machine | Terminal | Memory | Start-up |
+|---|---|---|---|---|---|---|
+| idle-paused (track loaded, 140x45) | 1.7 % | 0.0 % | 0.11 % | 0.7 % | 49 MB | 0.90 s |
+
+The memory is the same as in the first run (49 MB). The CPU of the paused player is 1.7 % of a core here against 0.4 % in the first run; the two runs differ in the terminal (the classic console instead of Windows Terminal), so they are not directly comparable, and one 20-second run does not say how much of the difference is noise. Still 0.11 % of the whole machine. The remaining scenarios (`buf-*`, `lowres-*`, `hist-*`, `idle-*`) are still to be run on Windows. (The report's Status column says "running" for this row; the script did not write a final state, the numbers are those of the window.)
 
 ### Linux (Ubuntu 24.04 VM, 2 virtual cores, `--gfx kitty`; script v1.2)
 

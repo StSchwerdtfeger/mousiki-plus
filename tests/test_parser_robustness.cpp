@@ -146,3 +146,44 @@ TEST(m3u_file_urls_with_drive_letters_and_localhost) {
     CHECK_EQ(t[2].generic_string(), std::string("/home/me/d.mp3"));
 #endif
 }
+
+TEST(m3u_and_pls_accept_non_utf8_encodings) {
+    mt::TempHome home;
+    namespace fs = std::filesystem;
+    const fs::path d = fs::temp_directory_path() / "mousiki_enc_test";
+    fs::create_directories(d);
+    auto write = [&](const char* n, const std::string& s) { std::ofstream o(d / n, std::ios::binary); o << s; return d / n; };
+    // Windows-1252: "Caf\xE9 \x80.mp3" (e acute, euro sign)
+    {
+        const fs::path f = write("a.m3u", "#EXTM3U\r\n#EXTINF:10,Bj\xF6rk - Caf\xE9\r\nCaf\xE9 \x80.mp3\r\n");
+        std::vector<fs::path> t; std::vector<muisc::ExtInf> x;
+        CHECK(muisc::import_parse_m3u(f, nullptr, &t, nullptr, &x));
+        CHECK_EQ(t.size(), static_cast<size_t>(1));
+        if (t.size() == 1) CHECK_EQ(t[0].filename().generic_string(), std::string("Caf\xC3\xA9 \xE2\x82\xAC.mp3"));
+        if (x.size() == 1) CHECK_EQ(x[0].artist, std::string("Bj\xC3\xB6rk"));
+    }
+    // UTF-16 LE with BOM
+    {
+        std::string s = "\xFF\xFE";
+        for (char c : std::string("#PLAYLIST:Uni\nsong.mp3\n")) { s.push_back(c); s.push_back('\0'); }
+        const fs::path f = write("b.m3u", s);
+        std::vector<fs::path> t; std::string name;
+        CHECK(muisc::import_parse_m3u(f, &name, &t, nullptr));
+        CHECK_EQ(name, std::string("Uni"));
+        CHECK_EQ(t.size(), static_cast<size_t>(1));
+    }
+    // PLS, Latin-1, entries out of order
+    {
+        const fs::path f = write("c.pls", "[playlist]\r\nFile2=two.mp3\r\nTitle2=B - Two\r\nFile1=Z\xFC" "rich.mp3\r\nTitle1=A - One\r\nFile3=http://x.y/z\r\nNumberOfEntries=3\r\n");
+        std::vector<fs::path> t; std::vector<muisc::ExtInf> x; int skipped = 0;
+        CHECK(muisc::import_parse_m3u(f, nullptr, &t, &skipped, &x));
+        CHECK_EQ(t.size(), static_cast<size_t>(2));
+        CHECK_EQ(skipped, 1);
+        if (t.size() == 2) {
+            CHECK_EQ(t[0].filename().generic_string(), std::string("Z\xC3\xBC" "rich.mp3"));
+            CHECK_EQ(t[1].filename().generic_string(), std::string("two.mp3"));
+            CHECK_EQ(x[0].artist, std::string("A"));
+        }
+    }
+    fs::remove_all(d);
+}

@@ -2036,6 +2036,7 @@ void App::ref_undo_pop() {
 
 void App::handle_settings_key(int key) {
     g_settings_hifi_rows = settings_.bars_style == 1;   // (the Hi-Fi rows of SPECTRUM BARS are listed only with that style)
+    if (ssearch_.active && mode_ == Mode::Settings) { settings_search_key(key); return; }   // the search field has the keyboard (app_settings_search.cpp)
     if (mdb_open_ && mode_ == Mode::Settings) { handle_mdb_key(key); return; }   // (the preset overlay of Default Preset / Preset Overlay)
     if (mode_ == Mode::Settings && settings_tab_ == 2 && leave_prompt_ == 0) {
         const int sid = settings_item_id(2, settings_row_);
@@ -2255,6 +2256,8 @@ void App::handle_settings_key(int key) {
         return;
     }
 
+    // "/" (SHIFT+7 on a German keyboard): search the options of every tab
+    if (mode_ == Mode::Settings && leave_prompt_ == 0 && !last_key_was_arrow() && key_is("HKeySearch", key)) { settings_search_open(); return; }
     // SHIFT+up / down: a page, on every tab that scrolls
     if ((key == 'A' || key == 'B') && last_key_was_arrow() && last_key_was_shifted()) {
         const int visible = std::max(1, std::max(term_rows_ - 2, 11) - 3);

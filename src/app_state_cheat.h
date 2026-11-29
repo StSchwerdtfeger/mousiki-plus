@@ -8,6 +8,8 @@ namespace muisc {
 struct App::CheatState {
     // SHIFT+s inside the cheat sheet: search the commands (help_search.h). The result list is rebuilt by every frame
     // (it is const), so the key handler only reads which table row the selected result stands for.
+    int tab = 0;                            // the selected tab: 0 Full, 1 Most important, then the topics (LEFT / RIGHT / TAB)
+    mutable int tab_count = 1;              // the number of tabs of this mode (set by the renderer)
     bool searching = false;
     std::string query;
     mutable int sel = 0;

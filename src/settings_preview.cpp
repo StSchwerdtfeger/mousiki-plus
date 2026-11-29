@@ -317,6 +317,8 @@ struct PvOut {
 
 }  // namespace
 
+std::string settings_row_description(int id, const Settings& s) { return pv_desc(id, s); }
+
 void App::settings_preview_draw(std::ostringstream& frame, int W, int MAX_Y, int tab,
                                 const std::function<std::string(int)>& B) const {
     if (W < kPreviewMinW) return;

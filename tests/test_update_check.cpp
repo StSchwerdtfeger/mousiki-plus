@@ -59,6 +59,7 @@ TEST(open_url_accepts_only_plain_https_addresses) {
     CHECK(!url_is_safe("https://example.org/a b"));
     CHECK(!url_is_safe("https://example.org/\"; rm -rf ~"));
     CHECK(!url_is_safe("https://example.org/$(id)"));
-    CHECK(!url_is_safe("https://example.org/a&b"));
+    CHECK(url_is_safe("https://example.org/watch?v=x&t=10%20s"));
+    CHECK(!url_is_safe("https://example.org/a;b"));
     CHECK(!url_is_safe(""));
 }
