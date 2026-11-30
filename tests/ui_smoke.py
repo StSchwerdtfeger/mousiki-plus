@@ -4886,7 +4886,10 @@ def overlays_queue_enter(binary, root, scripts):
         for _ in range(4):
             sess.send("e", 0.4)
             sess.send(b"\x1b[B", 0.3)
+        sess.pump(1.5)
+        check("total 04:00" in sess.text(), "queue pane: the footer shows the total running time of the queue (4 x 1:00)")
         sess.send("K", 1.0)
+        check(sess.text().count("01:00") >= 4, "big queue overlay: every row shows the length of its track")
         def queue_rows():
             return [l.split("|")[0].strip("\u2502 ").strip() for l in sess.screen.display if "Track " in l and "|" in l]
         q0 = queue_rows()
@@ -4904,6 +4907,64 @@ def overlays_queue_enter(binary, root, scripts):
         q2 = queue_rows()
         check(len(q1) == 3 and q2 == [q1[0], q1[2]], "queue SHIFT+ENTER: only that item plays, the others stay (%s -> %s)" % (q1, q2))
         check(sess.alive(), "overlays / queue: the program is still running")
+    finally:
+        sess.kill()
+
+
+def ctrl_up_down_edges(binary, root, scripts):
+    """CTRL+Up / CTRL+Down jump to the first / last row: in the library pane, the queue pane and the big list / queue / folder overlays."""
+    lib = os.path.join(root, "cud_music")
+    os.makedirs(lib)
+    for n in range(1, 41):
+        make_wav(os.path.join(lib, "Track %02d.wav" % n), 5)
+    home = os.path.join(root, "cud_home")
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nAutoPlay=false\n" % lib)
+    import re
+    last = lambda t: re.search(r"\u2502 40 +\|", t) is not None
+    first = lambda t: re.search(r"\u2502 1 +\|", t) is not None
+    CUP, CDOWN = b"\x1b[1;5A", b"\x1b[1;5B"
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+    try:
+        sess.wait_for(lambda t: "Track " in t, 10)
+        sess.pump(1.0)
+        sess.send(CDOWN, 0.8)
+        t = sess.text()
+        check(last(t) and not first(t), "library pane: CTRL+Down jumps to the last track")
+        sess.send(CUP, 0.8)
+        t = sess.text()
+        check(first(t) and not last(t), "library pane: CTRL+Up jumps to the first track")
+        # the big list overlay
+        sess.send("L", 1.0)
+        sess.send(CDOWN, 0.8)
+        check(last(sess.text()), "list overlay: CTRL+Down jumps to the last track")
+        sess.send(CUP, 0.8)
+        check(first(sess.text()) and not last(sess.text()), "list overlay: CTRL+Up jumps to the first track")
+        sess.send(b"\x1b", 0.8)
+        # a queue of 40, the queue pane
+        sess.send(CUP, 0.5)
+        for _ in range(40):
+            sess.send("e", 0.15)
+            sess.send(b"\x1b[B", 0.1)
+        sess.send(b"\t", 0.6)   # the queue has the keys
+        sess.send(CUP, 0.8)
+        top = sess.text()
+        sess.send(CDOWN, 0.8)
+        bottom = sess.text()
+        check(bottom != top, "queue pane: CTRL+Down moves to the last item")
+        sess.send(CUP, 0.8)
+        check(sess.text() == top, "queue pane: CTRL+Up is back at the first item")
+        sess.send("K", 1.0)
+        sess.send(CUP, 0.8)
+        otop = sess.text()
+        sess.send(CDOWN, 0.8)
+        check(sess.text() != otop and "( 4 more )" not in sess.text(), "queue overlay: CTRL+Down shows the end of the queue")
+        sess.send(CUP, 0.8)
+        check(sess.text() == otop, "queue overlay: CTRL+Up is back at the top")
+        sess.send(b"\x1b", 0.8)
+        check(sess.alive(), "ctrl up / down: the program is still running")
     finally:
         sess.kill()
 
@@ -7709,6 +7770,8 @@ def run_scenario(name, binary, root, scripts):
         milkdrop_layouts_style(binary, root, scripts)
     elif name == "overlays_queue_enter":
         overlays_queue_enter(binary, root, scripts)
+    elif name == "ctrl_up_down_edges":
+        ctrl_up_down_edges(binary, root, scripts)
     elif name == "video_fx_list_frozen":
         video_fx_list_frozen(binary, root, scripts)
     elif name == "settings_descriptions":
@@ -7788,7 +7851,7 @@ def run_scenario(name, binary, root, scripts):
 
 
 SCENARIOS = ["narrow80", "narrow100", "main", "read_lyrics_play", "karaoke_timing", "book_speed_and_devices", "paging_and_translit_row",
-             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "queue_search_colors", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch"]
+             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "queue_search_colors", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "ctrl_up_down_edges", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch"]
 
 
 def main():

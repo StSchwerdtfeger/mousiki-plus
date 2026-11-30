@@ -251,6 +251,8 @@ bool last_key_was_page();
 // True when the key just returned was Up / Down pressed with CTRL held (still reported as the plain arrow, like SHIFT+arrow):
 // the lists use it to jump to the first / last row.
 bool last_key_was_ctrl();
+// Up / Down step: 1 row, a page (SHIFT) or "all the way" (CTRL; the caller clamps).
+inline int nav_jump(int page) { return last_key_was_ctrl() ? 1000000 : (last_key_was_shifted() ? page : 1); }
 
 // ---------------------------------------------------------------------------
 // Text-entry mode + clipboard

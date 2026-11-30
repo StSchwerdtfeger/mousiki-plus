@@ -212,6 +212,13 @@ void App::queue_overlay_page(int dir) {
     clamp_queue_selected();
 }
 
+// CTRL+Up / Down: the first / last entry; the window follows.
+void App::queue_overlay_edge(int dir) {
+    if (queue_.empty()) return;
+    qst_.selected = dir > 0 ? static_cast<int>(queue_.size()) - 1 : 0;
+    clamp_queue_selected();
+}
+
 // The normal build_queue_panel() (same rows and colours) in the wider/taller
 // box; only its bottom border is replaced, to carry the page counter, the
 // number of tracks; the key legend follows below the frame (see build_list_overlay_panel()).

@@ -541,8 +541,8 @@ void App::handle_cheatsheet_key(int key) {
     else if (key == 27 || key_is("HKeyCheatsheet", key)) mode_ = Mode::Browse;
     else if (arrow && (key == 'C' || key == 'D')) { cheat_->tab = cheat_tabs::step(cheat_->tab, cheat_->tab_count, key == 'C' ? 1 : -1, false); cheatsheet_scroll_ = 0; }
     else if (!arrow && key == '\t') { cheat_->tab = cheat_tabs::step(cheat_->tab, cheat_->tab_count, last_key_was_shifted() ? -1 : 1, true); cheatsheet_scroll_ = 0; }
-    else if (key == 'A') cheatsheet_scroll_ -= (last_key_was_shifted() ? 10 : 1); // up (SHIFT / PgUp: a page) -- the table is longer than the screen
-    else if (key == 'B') cheatsheet_scroll_ += (last_key_was_shifted() ? 10 : 1); // down (clamped while rendering)
+    else if (key == 'A') cheatsheet_scroll_ -= nav_jump(10); // up (SHIFT / PgUp: a page) -- the table is longer than the screen
+    else if (key == 'B') cheatsheet_scroll_ += nav_jump(10); // down (clamped while rendering)
     return;
 }
 
@@ -557,8 +557,8 @@ void App::handle_wizard_key(int key) {
         const bool shifted = last_key_was_shifted();
         if (key == 'C') wk = wizard::Key::Right;
         else if (key == 'D') wk = wizard::Key::Left;
-        else if (key == 'A') wk = shifted ? wizard::Key::PageUp : wizard::Key::Up;
-        else if (key == 'B') wk = shifted ? wizard::Key::PageDown : wizard::Key::Down;
+        else if (key == 'A') wk = last_key_was_ctrl() ? wizard::Key::Top : shifted ? wizard::Key::PageUp : wizard::Key::Up;
+        else if (key == 'B') wk = last_key_was_ctrl() ? wizard::Key::Bottom : shifted ? wizard::Key::PageDown : wizard::Key::Down;
     } else if (key == 27 || key == 'q') wk = wizard::Key::Close;
     else if (key == '\r' || key == '\n') wk = wizard::Key::Enter;
     else if (key == '\b' || key == 127) wk = wizard::Key::Back;           // BACKSPACE and [t]: the table of content
@@ -792,6 +792,7 @@ void App::handle_search_key(int key) {
     if (last_key_was_arrow() && (key == 'A' || key == 'B')) { // up / down
         search_.nav_moved = true;
         // SHIFT+Up/Down: whole page at a time while the big list overlay is open.
+        if (list_overlay_active() && last_key_was_ctrl()) { list_overlay_edge(key == 'A' ? -1 : 1); return; }
         if (list_overlay_active() && last_key_was_shifted()) { list_overlay_page(key == 'A' ? -1 : 1); return; }
         if (key == 'A') {
             if (selected_ > 0) --selected_;

@@ -177,18 +177,26 @@ bool App::browse_nav_queue_key(const std::string& action, int key, int lookup_ke
         if (!list_overlay_active() && !queue_overlay_active()) qst_.focus = !qst_.focus;
     } else if (action == "HKeyNavigateUp") {   // SHIFT+Up / PgUp: a page
         const bool paged = last_key_was_arrow() && last_key_was_shifted();
+        const bool edge = last_key_was_arrow() && last_key_was_ctrl();   // CTRL+Up: the first entry
         if (qst_.focus) {
-            qst_.selected = std::max(0, qst_.selected - (paged ? 5 : 1));
+            qst_.selected = edge ? 0 : std::max(0, qst_.selected - (paged ? 5 : 1));
             clamp_queue_selected();
+        } else if (edge) {
+            selected_ = 0;
+            scroll_ = 0;
         } else {
             selected_ = std::max(0, selected_ - (paged ? std::max(1, list_nav_rows() - 1) : 1));
             if (selected_ < scroll_) scroll_ = selected_;
         }
     } else if (action == "HKeyNavigateDown") {   // SHIFT+Down / PgDn: a page
         const bool paged = last_key_was_arrow() && last_key_was_shifted();
+        const bool edge = last_key_was_arrow() && last_key_was_ctrl();   // CTRL+Down: the last entry
         if (qst_.focus) {
-            if (!queue_.empty()) qst_.selected = std::min(static_cast<int>(queue_.size()) - 1, qst_.selected + (paged ? 5 : 1));
+            if (!queue_.empty()) qst_.selected = edge ? static_cast<int>(queue_.size()) - 1 : std::min(static_cast<int>(queue_.size()) - 1, qst_.selected + (paged ? 5 : 1));
             clamp_queue_selected();
+        } else if (edge) {
+            if (list_len > 0) selected_ = static_cast<int>(list_len) - 1;
+            if (selected_ >= scroll_ + list_nav_rows()) scroll_ = selected_ - list_nav_rows() + 1;
         } else {
             if (list_len > 0) selected_ = std::min(static_cast<int>(list_len) - 1, selected_ + (paged ? std::max(1, list_nav_rows() - 1) : 1));
             // Keep the selected row inside the visible window: the list scrolls to follow it.

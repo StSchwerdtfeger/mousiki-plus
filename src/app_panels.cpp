@@ -1981,11 +1981,13 @@ std::vector<std::string> App::build_queue_panel(int total_width, int height, boo
                 // list has probed the file; a track without a known length (a stream, not read yet) leaves it empty.
                 const int dur_w = (wide_artist && artist_w > 0 && inner >= 60) ? 6 : 0;
                 std::string t_dur;
-                if (dur_w > 0 && q.is_local) {
-                    double dur = -1;
-                    std::lock_guard<std::mutex> lk(row_meta_mutex_);
-                    auto it = row_meta_cache_.find(path_utf8(q.local_path));
-                    if (it != row_meta_cache_.end()) dur = it->second.duration_sec;
+                if (dur_w > 0) {
+                    double dur = q.duration_sec;   // (an online entry knows it from its search result)
+                    if (!(dur > 0) && q.is_local) {
+                        std::lock_guard<std::mutex> lk(row_meta_mutex_);
+                        auto it = row_meta_cache_.find(path_utf8(q.local_path));
+                        if (it != row_meta_cache_.end()) dur = it->second.duration_sec;
+                    }
                     if (dur > 0) t_dur = apply_font_map(fmt_mmss(dur), settings_.font_map);
                 }
                 if (artist_w == 0) content = t_title;
@@ -2027,12 +2029,12 @@ std::vector<std::string> App::build_queue_panel(int total_width, int height, boo
         int unknown = 0;
         for (const QueueItem& q : queue_) {
             double d = q.duration_sec;
-            if (d <= 0 && q.is_local) {
+            if (!(d > 0) && q.is_local) {
                 std::lock_guard<std::mutex> lk(row_meta_mutex_);
                 auto it = row_meta_cache_.find(path_utf8(q.local_path));
                 if (it != row_meta_cache_.end()) d = it->second.duration_sec;
             }
-            if (d > 0) total_sec += d; else ++unknown;
+            if (d > 0 && d < 1e7) total_sec += d; else ++unknown;   // (a length of 115 days or more, or not a number, is a wrong figure: unknown)
         }
         // (never a bare "00:00" when nothing is known; a narrow pane may cut the tail of the footer, so the short form comes first)
         std::string total_text = unknown == static_cast<int>(queue_.size()) ? std::string("total unknown")

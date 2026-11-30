@@ -1143,7 +1143,7 @@ std::vector<std::string> build_menu(const Style& s, const UiModel& m, const Radi
 
     // --- hints (same style as the playlist menu), status line, filler ---------------------------
     push_legend(out, s, {
-        {"Move", {"[TAB] Pane", "[\u2191\u2193\u2190\u2192] Navi.", "[ENTER] Tune / Open Preset\001Tune/Open", "[/] Search", "[p:] Search presets\001Presets", "[ESC] Clear / Exit\001Exit"}},
+        {"Move", {"[TAB] Pane", "[\u2191\u2193\u2190\u2192] Navi.", "[CTRL+\u2191\u2193] Top/bottom\001Top/bot.", "[ENTER] Tune / Open Preset\001Tune/Open", "[/] Search", "[p:] Search presets\001Presets", "[ESC] Clear / Exit\001Exit"}},
         {"Stations", {std::string("[") + kPresetKeys + "] Set preset (same key again clears it)\001Set preset", "[DEL] Clear preset\001Clear"}},
         {"Create/Edit", {"[SHIFT+n] New Preset\001New", "[SHIFT+c] Rename", "[SHIFT+d] Delete"}},
     }, W, 3);
@@ -1395,7 +1395,7 @@ std::vector<std::string> build_lists_menu(const Style& s, const UiModel& m, cons
                                      : lm.mfocus == ListManageFocus::Search;
         const bool in_text = box && lm.typing;
         push_legend(out, s, {
-            {"Move", {in_text ? "[\u2190\u2192] Cursor" : "[\u2190\u2192] Switch Tab\001Tab", "[TAB] Focus", "[\u2191\u2193] Navi.", "[ENTER] Add/Load\001Load", "[/] Search",
+            {"Move", {in_text ? "[\u2190\u2192] Cursor" : "[\u2190\u2192] Switch Tab\001Tab", "[TAB] Focus", "[\u2191\u2193] Navi.", "[CTRL+\u2191\u2193] Top/bottom\001Top/bot.", "[ENTER] Add/Load\001Load", "[/] Search",
                       in_text ? "[ESC] Leave field" : "[ESC] Clear / Exit\001Exit"}},
             {"Stations", {"[DEL] Remove", "[4/5] Move \u2191\u2193", "[SHIFT+t] Sort", "[CTRL+s] Save"}},
         }, W, 2);

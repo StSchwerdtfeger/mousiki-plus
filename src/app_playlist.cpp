@@ -1023,8 +1023,8 @@ void App::handle_playlist_key(int key) {
             if ((arrow && (key == 'C' || key == 'D')) || key == ' ') playlist_->import_all = !playlist_->import_all;
             return;
         }
-        if (arrow && key == 'A') { playlist_->import_selected = std::max(0, playlist_->import_selected - (last_key_was_shifted() ? 10 : 1)); return; }
-        if (arrow && key == 'B') { if (total > 0) playlist_->import_selected = std::min(total - 1, playlist_->import_selected + (last_key_was_shifted() ? 10 : 1)); return; }
+        if (arrow && key == 'A') { playlist_->import_selected = std::max(0, playlist_->import_selected - nav_jump(10)); return; }
+        if (arrow && key == 'B') { if (total > 0) playlist_->import_selected = std::min(total - 1, playlist_->import_selected + nav_jump(10)); return; }
         if (playlist_->import_field == 1) { // the list: SPACE marks, 'a' marks / unmarks all
             if (key == ' ' && total > 0) {
                 const int i = std::clamp(playlist_->import_selected, 0, total - 1);
@@ -1110,10 +1110,10 @@ void App::handle_playlist_key(int key) {
             // focused, same as the main UI's "/" search does.
             if (arrow && (key == 'A' || key == 'B')) {
                 if (key == 'A') {
-                    playlist_->manage_selected = std::max(0, playlist_->manage_selected - (last_key_was_shifted() ? 10 : 1));
+                    playlist_->manage_selected = std::max(0, playlist_->manage_selected - nav_jump(10));
                     return;
                 }
-                if (total > 0) playlist_->manage_selected = std::min(total - 1, playlist_->manage_selected + (last_key_was_shifted() ? 10 : 1));
+                if (total > 0) playlist_->manage_selected = std::min(total - 1, playlist_->manage_selected + nav_jump(10));
                 return;
             }
             if (key == '\r' || key == '\n') { playlist_->manage_focus = 1; text_disengage(); return; } // Enter: leave the box, take the list
@@ -1124,11 +1124,11 @@ void App::handle_playlist_key(int key) {
             return;
         }
         if (arrow && key == 'A') { // up
-            playlist_->manage_selected = std::max(0, playlist_->manage_selected - (last_key_was_shifted() ? 10 : 1));
+            playlist_->manage_selected = std::max(0, playlist_->manage_selected - nav_jump(10));
             return;
         }
         if (arrow && key == 'B') { // down
-            if (total > 0) playlist_->manage_selected = std::min(total - 1, playlist_->manage_selected + (last_key_was_shifted() ? 10 : 1));
+            if (total > 0) playlist_->manage_selected = std::min(total - 1, playlist_->manage_selected + nav_jump(10));
             return;
         }
         if (key == '\r' || key == '\n') {
@@ -1187,8 +1187,8 @@ void App::handle_playlist_key(int key) {
 
     if (playlist_->edit_focus == 1) { // library picker -- typing filters live, same as the main search box
         const bool fm = is_folder_query(playlist_->edit_lib_query);
-        if (arrow && key == 'A') { playlist_lib_move(last_key_was_shifted() ? -10 : -1); return; }
-        if (arrow && key == 'B') { playlist_lib_move(last_key_was_shifted() ? 10 : 1); return; }
+        if (arrow && key == 'A') { playlist_lib_move(-nav_jump(10)); return; }
+        if (arrow && key == 'B') { playlist_lib_move(nav_jump(10)); return; }
         if (key == '\r' || key == '\n') {
             if (fm) {   // a folder row opens / closes, a file row is added
                 const auto rows = playlist_lib_rows();
@@ -1246,11 +1246,11 @@ void App::handle_playlist_key(int key) {
     {
         int total = static_cast<int>(playlist_->edit_tracks.size());
         if (arrow && key == 'A') {
-            playlist_->edit_track_selected = std::max(0, playlist_->edit_track_selected - (last_key_was_shifted() ? 10 : 1));
+            playlist_->edit_track_selected = std::max(0, playlist_->edit_track_selected - nav_jump(10));
             return;
         }
         if (arrow && key == 'B') {
-            if (total > 0) playlist_->edit_track_selected = std::min(total - 1, playlist_->edit_track_selected + (last_key_was_shifted() ? 10 : 1));
+            if (total > 0) playlist_->edit_track_selected = std::min(total - 1, playlist_->edit_track_selected + nav_jump(10));
             return;
         }
         // DEL, Backspace, or 'd' (lowercase only -- a typed capital C/D
@@ -1736,10 +1736,10 @@ void App::build_playlist_screen(std::ostringstream& frame, int W, int target_hei
         const std::string esc = in_text ? "[ESC] Leave field" : "[ESC] Clear / Exit\001Exit";
         std::vector<LegendGroup> groups;
         if (playlist_->tab == 1) {
-            groups.push_back({"Move", {lr, "[TAB] Focus", "[\u2191\u2193] Navi.", "[SHIFT+\u2191\u2193] Page", "[ENTER] Load", esc}});
+            groups.push_back({"Move", {lr, "[TAB] Focus", "[\u2191\u2193] Navi.", "[SHIFT+\u2191\u2193] Page", "[CTRL+\u2191\u2193] Top/bottom\001Top/bot.", "[ENTER] Load", esc}});
             groups.push_back({"Playlist", {"[DEL] Delete", "[e/i] Export/Import", "[c/g] Created / All given\001Filter"}});
         } else {
-            groups.push_back({"Move", {lr, "[TAB] Focus", "[\u2191\u2193] Navi.", "[SHIFT+\u2191\u2193] Page", "[ENTER] Add/Load", esc}});
+            groups.push_back({"Move", {lr, "[TAB] Focus", "[\u2191\u2193] Navi.", "[SHIFT+\u2191\u2193] Page", "[CTRL+\u2191\u2193] Top/bottom\001Top/bot.", "[ENTER] Add/Load", esc}});
             groups.push_back({"Tracks", {"[DEL] Remove", "[4/5] Move \u2191\u2193", "[CTRL+s] Save", "[SHIFT+a] Add folder", "[SHIFT+u] Undo add"}});
             groups.push_back({"Sort", {"[SHIFT+t] Sort / filter", "[/f:] Search folders", "[SHIFT+v] Audio / Video", "[SHIFT+r] Rescan"}});
         }

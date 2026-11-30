@@ -27,8 +27,8 @@ bool RadioApp::key_wizard(KeyCtx& kc) {
             const bool shifted = last_key_was_shifted();
             if (k == 'C') wk = wizard::Key::Right;
             else if (k == 'D') wk = wizard::Key::Left;
-            else if (k == 'A') wk = shifted ? wizard::Key::PageUp : wizard::Key::Up;
-            else if (k == 'B') wk = shifted ? wizard::Key::PageDown : wizard::Key::Down;
+            else if (k == 'A') wk = last_key_was_ctrl() ? wizard::Key::Top : shifted ? wizard::Key::PageUp : wizard::Key::Up;
+            else if (k == 'B') wk = last_key_was_ctrl() ? wizard::Key::Bottom : shifted ? wizard::Key::PageDown : wizard::Key::Down;
         } else if (k == 27 || k == 'q' || k == 'Q' || key_translate(cfg, k) == 'W') wk = wizard::Key::Close;
         else if (k == 13 || k == 10) wk = wizard::Key::Enter;
         else if (k == 8 || k == 127) wk = wizard::Key::Back;                 // BACKSPACE and [t]: the table of content
@@ -67,7 +67,7 @@ bool RadioApp::key_cheat(KeyCtx& kc) {
                 if (!um.cheat_query.empty()) { um.cheat_query.clear(); um.cheat_qcaret = um.cheat_qanchor = 0; um.cheat_sel = um.cheat_first = 0; }
                 else um.cheat_searching = false;
             } else if (arrow && (k == 'A' || k == 'B')) {
-                const int step = last_key_was_shifted() ? 5 : 1;
+                const int step = nav_jump(5);
                 um.cheat_sel = std::clamp(um.cheat_sel + (k == 'B' ? step : -step), 0, std::max(0, n - 1));
             } else if (!arrow && (k == 13 || k == 10)) {
                 if (n > 0) { um.cheat_jump_row = um.cheat_result_rows[static_cast<size_t>(std::clamp(um.cheat_sel, 0, n - 1))]; um.cheat_tab = 0; }
@@ -81,8 +81,8 @@ bool RadioApp::key_cheat(KeyCtx& kc) {
         if (!arrow && k == 'S') { set_text_entry(true); um.cheat_searching = true; um.cheat_query.clear(); um.cheat_qcaret = um.cheat_qanchor = 0; um.cheat_sel = um.cheat_first = 0; return true; }
         if (k == 3 || k == kKeyCtrlC) running = false;
         else if (arrow) {
-            if (k == 'A') ui.model.cheat_scroll -= (last_key_was_shifted() ? 10 : 1);        // up (SHIFT / PgUp: a page); the renderer clamps both ends
-            else if (k == 'B') ui.model.cheat_scroll += (last_key_was_shifted() ? 10 : 1);   // down
+            if (k == 'A') ui.model.cheat_scroll -= nav_jump(10);        // up (SHIFT / PgUp: a page); the renderer clamps both ends
+            else if (k == 'B') ui.model.cheat_scroll += nav_jump(10);   // down
             else if (k == 'C' || k == 'D') { ui.model.cheat_tab = muisc::cheat_tabs::step(ui.model.cheat_tab, ui.model.cheat_tab_count, k == 'C' ? 1 : -1, false); ui.model.cheat_scroll = 0; }
         } else if (k == '\t') { ui.model.cheat_tab = muisc::cheat_tabs::step(ui.model.cheat_tab, ui.model.cheat_tab_count, 1, true); ui.model.cheat_scroll = 0; }
         else if (k == '?' || k == 27) ui.model.cheat_open = false;
@@ -158,8 +158,8 @@ bool RadioApp::key_history(KeyCtx& kc) {
         int& cur = hm.tab == 1 ? hm.top_cursor : hm.tab == 0 ? hm.cursor : hm.scroll;
         const int last = hm.tab == 0 ? nh - 1 : hm.tab == 1 ? nt - 1 : 1000000;
         auto move = [&](int d) { cur = std::clamp(cur + d, 0, std::max(0, last)); };
-        if ((arrow && k == 'A') || (!arrow && k == 'k')) { move(arrow && last_key_was_shifted() ? -10 : -1); return true; }
-        if ((arrow && k == 'B') || (!arrow && k == 'j')) { move(arrow && last_key_was_shifted() ? +10 : +1); return true; }
+        if ((arrow && k == 'A') || (!arrow && k == 'k')) { move(arrow ? -nav_jump(10) : -1); return true; }
+        if ((arrow && k == 'B') || (!arrow && k == 'j')) { move(arrow ? nav_jump(10) : 1); return true; }
         if (k == kKeyHome || (!arrow && k == 'g')) { cur = 0; return true; }
         if (k == kKeyEnd || (!arrow && k == 'G')) { cur = std::max(0, last); return true; }
         if (!arrow && k == 'r' && hm.tab == 1) { hm.most_first = !hm.most_first; hm.top_cursor = 0; return true; }
@@ -594,8 +594,8 @@ bool RadioApp::key_main(KeyCtx& kc) {
     if (k == kKeyShiftLeft || k == kKeyShiftRight) { ui.step_bank(k == kKeyShiftRight ? +1 : -1); return true; }   // main UI: previous / next preset
 
     if (arrow) {   // Left / Right do nothing in the main UI any more (channels: n / b / # / presets)
-        if (k == 'A') ui.model.cursor = std::max(0, ui.model.cursor - (last_key_was_shifted() ? 10 : 1));   // SHIFT+arrow / PgUp / PgDn: a page
-        else if (k == 'B') ui.model.cursor = std::min(std::max(0, nvis - 1), ui.model.cursor + (last_key_was_shifted() ? 10 : 1));
+        if (k == 'A') ui.model.cursor = std::max(0, ui.model.cursor - nav_jump(10));   // SHIFT+arrow / PgUp / PgDn: a page
+        else if (k == 'B') ui.model.cursor = std::min(std::max(0, nvis - 1), ui.model.cursor + nav_jump(10));
         return true;
     }
 

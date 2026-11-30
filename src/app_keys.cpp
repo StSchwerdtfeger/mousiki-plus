@@ -247,6 +247,10 @@ void App::handle_browse_key(int key) {
     if (folder_overlay_active() && folder_overlay_key(key)) return;
     if (convert_overlay_active() && convert_overlay_key(key)) return;
     if (list_overlay_active()) {
+        if (last_key_was_arrow() && last_key_was_ctrl() && (key == 'A' || key == 'B')) {   // CTRL+Up / Down: the first / last entry
+            list_overlay_edge(key == 'A' ? -1 : 1);
+            return;
+        }
         if (last_key_was_arrow() && last_key_was_shifted() && (key == 'A' || key == 'B')) {
             list_overlay_page(key == 'A' ? -1 : 1);
             return;
@@ -271,6 +275,10 @@ void App::handle_browse_key(int key) {
             qst_.find_edit = true;
             edit_focus("queue-find", qst_.find);
             text_engage("queue-find");
+            return;
+        }
+        if (last_key_was_arrow() && last_key_was_ctrl() && (key == 'A' || key == 'B')) {   // CTRL+Up / Down: the first / last entry
+            queue_overlay_edge(key == 'A' ? -1 : 1);
             return;
         }
         if (last_key_was_arrow() && last_key_was_shifted() && (key == 'A' || key == 'B')) {

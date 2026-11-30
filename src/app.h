@@ -667,6 +667,7 @@ private:
     void list_overlay_open();
     void list_overlay_close();
     void list_overlay_page(int dir); // dir=-1 page up, +1 page down
+    void list_overlay_edge(int dir); // CTRL+Up / Down: the first / last entry
     std::vector<std::string> build_list_overlay_panel(int panel_w, int list_rows) const;
     std::string clamp_output_rows(const std::string& frame, int term_rows) const;
 
@@ -785,6 +786,7 @@ private:
     void queue_overlay_open();
     void queue_overlay_close();
     void queue_overlay_page(int dir); // dir=-1 page up, +1 page down
+    void queue_overlay_edge(int dir); // CTRL+Up / Down: the first / last entry
     std::vector<std::string> build_queue_overlay_panel(int panel_w, int queue_rows) const;
 
     mutable std::mutex row_meta_mutex_;

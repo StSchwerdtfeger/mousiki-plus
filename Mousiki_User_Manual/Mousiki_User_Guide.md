@@ -228,9 +228,9 @@ The disk, the pictures, the waveform and the oscilloscope are drawn with **brail
 - **Rebindable keys** have an action name like `HKeyPlay` in `config.txt` and appear under **Settings → Reference**. Change them in either place.
 - **Fixed keys** are written as literal key names in the cheat sheet (for example `ESC`, `ENTER`, the arrow keys, `*`, `Y` / `N` in prompts, `CTRL+s`, `CTRL+SHIFT+x`, or the keys inside the playlist and meta editors). These cannot be rebound; *why* is listed under *Settings → REFERENCE*.
 
-### Paging: `PgUp` / `PgDn` and `SHIFT+↑` / `SHIFT+↓`
+### Paging: `PgUp` / `PgDn` and `SHIFT+↑` / `SHIFT+↓`; top / bottom: `CTRL+↑` / `CTRL+↓`
 
-Wherever a list or a page scrolls, **`PgUp` / `PgDn`** turn a whole page, exactly like **`SHIFT+↑` / `SHIFT+↓`**: the lists on the main screen and in the big overlays, the cheat sheet, the Help Wizard, the history, the playlist editor, the Read Lyrics overlay, the meta editor, the settings tabs (the radio's too: ten rows at a time), the chapter list of the audio books and the lists of the radio. Not every keyboard has the two keys `PgUp` / `PgDn` without holding `FN` (laptops), and some terminals handle `FN` combinations badly, so the `SHIFT+↑` / `SHIFT+↓` pair does the same everywhere: use whichever works on your keyboard. Same goes fpor F keys - in my case I'd have to use FN to release the FN lock, which I set up in order to use those keys for special functions of my laptop, such as handling the keyboard light, screen light etc. Key bindings where mostly decided to be as universal as possible and avoid such potential problems.
+Wherever a list or a page scrolls, **`PgUp` / `PgDn`** turn a whole page, exactly like **`SHIFT+↑` / `SHIFT+↓`**: the lists on the main screen and in the big overlays, the cheat sheet, the Help Wizard, the history, the playlist editor, the Read Lyrics overlay, the meta editor, the settings tabs (the radio's too: ten rows at a time), the chapter list of the audio books and the lists of the radio. **`CTRL+↑` / `CTRL+↓`** jump to the **first / last** row of the list that has the keys: the library and queue panes, the big list, queue and folder overlays, the playlist editor and its lists, the meta editor, the history, the cheat sheet, the Help Wizard (the start / end of a page, the first / last entry of the table of content) and the lists of the radio (its station list, Settings lists, theme list, bookmarks, station lists and more). Some desktops use `CTRL+↑↓` themselves (e.g. macOS Mission Control or a workspace switcher); there use `HOME` / `END` where a list has them, or `SHIFT+↑↓`. Not every keyboard has the two keys `PgUp` / `PgDn` without holding `FN` (laptops), and some terminals handle `FN` combinations badly, so the `SHIFT+↑` / `SHIFT+↓` pair does the same everywhere: use whichever works on your keyboard. Same goes fpor F keys - in my case I'd have to use FN to release the FN lock, which I set up in order to use those keys for special functions of my laptop, such as handling the keyboard light, screen light etc. Key bindings where mostly decided to be as universal as possible and avoid such potential problems.
 
 ### `ALT` on macOS (`Option`)
 
@@ -356,6 +356,7 @@ The help wizard starts with a **welcome page** (includes the spinning disk) and 
 | `t` or `BACKSPACE` | Back to the **table of content** (`TOC` in the legend), with the entry of the current page highlighted |
 | `↑` / `↓` | On the table of content: pick an entry (the page scrolls with it). On any other page that is taller than the terminal: scroll it one row; a scrollbar in the disk's gradient colours at the right edge shows that the page scrolls. |
 | `SHIFT+↑` / `SHIFT+↓` | A whole page up / down (on the table of content: jump five entries) |
+| `CTRL+↑` / `CTRL+↓` | The start / end of the page (on the table of content: the first / last entry) |
 | `ENTER` | On the welcome page: to the table of content. On the table of content: open the highlighted entry. |
 | `/` (`SHIFT+7` on a German keyboard) | **Search the whole wizard** via a search function (see below) |
 
@@ -1694,6 +1695,7 @@ Opens a large window, styled like the lyrics form (`l`), that shows the same lis
 | Key | Action |
 |---|---|
 | `SHIFT+↓` / `SHIFT+↑` | Next / previous **page** (faster scrolling). At the end of the list the cursor jumps to the last / first entry. |
+| `CTRL+↓` / `CTRL+↑` | Jump to the **last / first** entry |
 | `↑` / `↓` | Move one row |
 | `ESC` or `SHIFT+l` | Close the overlay |
 
@@ -1701,7 +1703,7 @@ Everything else keeps working from inside the overlay: `ENTER` plays, `T` cycles
 
 <img alt="Big list overlay" src="images/Playback_Main_UI_TRACK_OVERLAY.jpg" width="510" />
 
-*Big list overlay can be opened via `SHIFT+l` and closed via the same command or `ESC`. Fast scrolling (scroll per page) is possible via `SHIFT+↑/↓`.*
+*Big list overlay can be opened via `SHIFT+l` and closed via the same command or `ESC`. Fast scrolling (scroll per page) is possible via `SHIFT+↑/↓`, the first / last entry via `CTRL+↑/↓`.*
 
 ### Big folder overlay (`SHIFT+f`)
 
@@ -1709,7 +1711,7 @@ A large window with a search bar and the **LOCAL AUDIO FILES FOLDER** pane: a tr
 
 | Key | Action |
 |---|---|
-| `↑` / `↓`, `SHIFT+↑` / `SHIFT+↓` | Move one row / one page |
+| `↑` / `↓`, `SHIFT+↑` / `SHIFT+↓`, `CTRL+↑` / `CTRL+↓` | Move one row / one page / to the first or last row |
 | `ENTER`, `→` / `←` | Open / close the folder (`←` on a closed folder or a file jumps to its parent folder) |
 | `f` | On a **folder**: show that folder in the LOCAL AUDIO FILES pane, exactly like `f` on a track (folder order, `c` clears it again). On a **file**: the same for the file's folder, with the file highlighted. Both close the overlay. |
 | `CTRL+p` | **Play** the highlighted file (the overlay stays open, so you can keep browsing); on a folder it only shows a hint |

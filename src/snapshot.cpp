@@ -31,7 +31,7 @@ static Value track_to_json(const SnapshotTrack& t) {
     v.set("title", Value::make_str(t.title));
     v.set("artist", Value::make_str(t.artist));
     if (!t.playlist.empty()) v.set("playlist", Value::make_str(t.playlist));
-    if (t.duration_sec > 0) v.set("duration", Value::make_num(t.duration_sec));
+    if (t.duration_sec > 0 && t.duration_sec < 1e7) v.set("duration", Value::make_num(t.duration_sec));
     return v;
 }
 
@@ -43,7 +43,10 @@ static SnapshotTrack track_from_json(const Value& v) {
     if (auto* p = v.find("title")) t.title = p->as_string();
     if (auto* p = v.find("artist")) t.artist = p->as_string();
     if (auto* p = v.find("playlist")) t.playlist = p->as_string();
-    if (auto* p = v.find("duration")) t.duration_sec = p->as_number(-1.0);
+    if (auto* p = v.find("duration")) {   // (a figure from a file: only a sensible one is kept)
+        const double d = p->as_number(-1.0);
+        t.duration_sec = d > 0 && d < 1e7 ? d : -1.0;
+    }
     return t;
 }
 

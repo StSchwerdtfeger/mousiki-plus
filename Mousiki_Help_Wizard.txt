@@ -694,6 +694,7 @@ GENERAL: [[Header]]
                 it searches all tags of the files, also those no screen shows
 [SHIFT+l]       open the big list  overlay (full size list)
 [SHIFT+UP/DOWN] jump a whole page up/down  (or [PgUp] / [PgDn])
+[CTRL+UP/DOWN]  jump to the first / last entry
 
 With the LIST focused: [[Header]]
 [a]             add track to the TOP of the queue
@@ -743,6 +744,10 @@ SEARCH PANE:[[Header]] [ESC] clears the search, a second [ESC] closes the editor
 
 MOVING THROUGH LISTS:[[Header]]
 [SHIFT+up/down]  page up / down      [CTRL+up/down]  first / last row
+                 [CTRL+up/down] works in the library and queue panes, the big list / queue / folder
+                 overlays, the playlist editor, the history, the cheat sheet and this wizard (also in the
+                 radio). Where a desktop keeps CTRL+up/down for itself, use [HOME] / [END] or
+                 [SHIFT+up/down].
 [PgUp] / [PgDn]  the same page keys. Not every keyboard has them without FN and some terminals
                  handle FN keys badly, so [SHIFT+up/down] does the same everywhere.
 [ESC] in the LIBRARY PANE first removes an active filter (x/T/A/L/Y/G), the next [ESC] moves to the search

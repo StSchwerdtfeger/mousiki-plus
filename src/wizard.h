@@ -75,7 +75,7 @@ struct Span {
 };
 using Row = std::vector<Span>;
 
-enum class Key { None, Left, Right, Up, Down, PageUp, PageDown, Enter, Back, Contents, Close, Search };
+enum class Key { None, Left, Right, Up, Down, PageUp, PageDown, Top, Bottom, Enter, Back, Contents, Close, Search };
 
 struct State {
     int page = 0;

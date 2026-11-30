@@ -340,13 +340,13 @@ void App::handle_history_key(int key) {
         ? static_cast<int>(std::min<size_t>(100, history_.plays().size()))
         : static_cast<int>(hist_->top_view.size());
     if (arrow && key == 'A') {
-        if (scroll_tab) hist_->scroll = std::max(0, hist_->scroll - (last_key_was_shifted() ? 10 : 1));   // SHIFT+arrow / PgUp / PgDn: a page of 10
-        else hist_->selected = std::max(0, hist_->selected - (last_key_was_shifted() ? 10 : 1));
+        if (scroll_tab) hist_->scroll = std::max(0, hist_->scroll - nav_jump(10));   // SHIFT+arrow / PgUp / PgDn: a page of 10
+        else hist_->selected = std::max(0, hist_->selected - nav_jump(10));
         return;
     }
     if (arrow && key == 'B') {
-        if (scroll_tab) hist_->scroll += (last_key_was_shifted() ? 10 : 1); // clamped against the real content while drawing
-        else hist_->selected = std::max(0, std::min(total - 1, hist_->selected + (last_key_was_shifted() ? 10 : 1)));
+        if (scroll_tab) hist_->scroll += nav_jump(10); // clamped against the real content while drawing
+        else hist_->selected = std::max(0, std::min(total - 1, hist_->selected + nav_jump(10)));
         return;
     }
 
