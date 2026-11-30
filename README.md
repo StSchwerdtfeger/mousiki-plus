@@ -24,14 +24,20 @@
 
 Mousiki Plus is in its essence a terminal music player that was originally built for macOS/Linux by the amazing [itzender5820/mousiki, v1.0](https://github.com/itzender5820/mousiki), built for people who prefer control, simplicity, and a keyboard (mousi-**key**). This Mousiki fork lets it also run natively on Windows (including quite a bunch of modifications and additions; code grew 7-8x the original length; design maintained for obvious reasons). All credits for the design, main feature set, and the core code goes to the original author. Since v2.5.0 the code base builds natively on **Linux and macOS** again but needs more testing for those OS, especially macOS since the latest addition of MilkDrop visuals, so feel free to report and contribute (see [Build it yourself (Linux / macOS)](#build-it-yourself-linux--macos) or use the [setup packages or portable versions for all three platforms in the latest release](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest)). Windows remains the primary and most tested platform (tested on Linux via WSL; reports say it also works on Nix and macOS, but not since v5.0.0). Again, feel free to give feedback in the discussions, report issues you might experience using this modified port, or contribute in any other way. 
 
-<p align="center"><img width="480" alt="preview" src="readme_images/mousiki_intro.gif" /></p>
+<p align="center">
+  <img width="480" alt="preview" src="readme_images/mousiki_intro.gif" /><br>
+  <sub><b>General Demo</b></sub>
+</p>
 
-<table align="center">
-<tr>
-<td align="center" valign="top" width="50%"><img width="430" alt="Mousiki Plus going through its colour themes" src="readme_images/mousiki_themes.gif" /><br><sub><b>32 colour themes</b></sub></td>
-<td align="center" valign="top" width="50%"><img width="430" alt="The seven frames of the top pane, thin and thick borders" src="readme_images/mousiki_pane_styles.gif" /><br><sub><b>Top pane styles and thick borders</b></sub></td>
-</tr>
-</table>
+<p align="center">
+  <img width="430" alt="Mousiki Plus going through its colour themes" src="readme_images/mousiki_themes.gif" /><br>
+  <sub><b>32 built in colour themes</b></sub>
+</p>
+
+<p align="center">
+  <img width="430" alt="The seven frames of the top pane, thin and thick borders" src="readme_images/mousiki_pane_styles.gif" /><br>
+  <sub><b>Top pane styles and thick borders</b></sub>
+</p>
 
 ## Overview
 
