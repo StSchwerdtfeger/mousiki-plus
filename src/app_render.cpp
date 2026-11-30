@@ -841,6 +841,7 @@ std::string App::render_frame(TerminalIO& term) {
     list_visible_rows_ = std::max(0, available_for_list);
 
     ensure_visible_row_meta();
+    ensure_queue_row_meta();
 
     std::ostringstream frame;
     frame << clear_prefix;

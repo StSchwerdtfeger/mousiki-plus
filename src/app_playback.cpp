@@ -1069,6 +1069,7 @@ void App::queue_add_selected_impl(bool at_end) {
     } else {
         const auto& r = online_view_[selected_];
         item = {false, r.title, r.uploader, {}, r.video_id, false, ""};
+        item.duration_sec = r.duration_sec;
     }
     if (at_end) {
         queue_.push_back(std::move(item));

@@ -20,6 +20,7 @@ struct SnapshotTrack {
     std::string title;
     std::string artist;
     std::string playlist;  // saved playlist the entry was queued from ("" = none), for the history's TOP PLAYLISTS
+    double duration_sec = -1.0;   // length of an online entry (-1 = unknown), for the queue's total running time
 };
 
 // Deliberately does NOT include anything about appearance/colors --

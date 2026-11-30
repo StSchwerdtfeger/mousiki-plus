@@ -143,6 +143,34 @@ void App::ensure_visible_row_meta() {
     }
 }
 
+// The queue's total running time needs the length of every queued local file, not only of the rows that are
+// visible in the list. A queue restored from the saved session starts with none of them known. Same in-process
+// header parse as ensure_visible_row_meta() (no subprocess), a few files per frame so that a long queue never
+// stalls the screen; what the parser cannot read stays unknown and is counted as such in the queue footer.
+void App::ensure_queue_row_meta() {
+    constexpr int kPerFrame = 24;
+    int done = 0;
+    for (const QueueItem& q : queue_) {
+        if (!q.is_local || done >= kPerFrame) continue;
+        std::string key = path_utf8(q.local_path);
+        if (queue_meta_tried_.count(key)) continue;   // unreadable for the native parser: not retried every frame
+        {
+            std::lock_guard<std::mutex> lk(row_meta_mutex_);
+            if (row_meta_cache_.count(key)) continue;
+        }
+        ++done;
+        RowMeta rm = try_native_row_meta(q.local_path);
+        if (rm.duration_sec > 0 || rm.tags_resolved) {
+            std::lock_guard<std::mutex> lk(row_meta_mutex_);
+            row_meta_cache_[key] = rm;
+            translit_learn(rm.title, rm.artist, rm.album, key);
+        } else {
+            queue_meta_tried_.insert(key);
+        }
+        if (rm.tags_resolved) row_meta_tags_version_.fetch_add(1, std::memory_order_relaxed);
+    }
+}
+
 // Re-runs quantization on the already-decoded PCM for whatever's
 // currently playing — used when the smooth/raw toggle changes mid-track,
 // so the effect shows up right away instead of only on the next track.

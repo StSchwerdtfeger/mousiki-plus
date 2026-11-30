@@ -1820,14 +1820,17 @@ std::vector<std::string> App::build_list_panel(int total_width, int height) cons
             if (online) {
                 const auto& r = online_view_[idx];
                 const int uploader_w = 18;
-                int title_w = std::max(5, inner - idx_w - 2 - 2 - uploader_w);
+                const int dur_w = 5;   // mm:ss, the same column width as the local list (--:-- when unknown)
+                int title_w = std::max(5, inner - idx_w - 2 - 2 - uploader_w - 2 - dur_w);
                 std::string t_idx = apply_font_map(std::to_string(idx + 1), settings_.font_map);
                 const int dls = download_state(r);   // (+ : a file of it is at hand -- nothing is downloaded when it plays, ~ : downloaded before, the file is gone)
                 std::string t_title = apply_font_map((dls == 1 ? "+ " : dls == 2 ? "~ " : "") + r.title, settings_.font_map);
                 std::string t_uploader = apply_font_map(r.uploader, settings_.font_map);
+                std::string t_dur = apply_font_map(fmt_mmss(r.duration_sec), settings_.font_map);
                 content = pad_right(t_idx, idx_w) + settings_.list_separator + " "
                         + pad_right(truncate_str(t_title, title_w), title_w) + settings_.list_separator + " "
-                        + pad_right(truncate_str(t_uploader, uploader_w), uploader_w);
+                        + pad_right(truncate_str(t_uploader, uploader_w), uploader_w) + settings_.list_separator + " "
+                        + t_dur;
             } else if (playlists_mode) {
                 const auto& p = playlist_->view[idx];
                 const int count_w = 10;
@@ -2017,6 +2020,25 @@ std::vector<std::string> App::build_queue_panel(int total_width, int height, boo
     std::string footer;
     const int remaining = static_cast<int>(queue_.size()) - (qst_.scroll + height);
     if (remaining > 0) footer = "( " + std::to_string(remaining) + " more )";
+    // Total running time of the whole queue (not just the visible rows). Items with no known length are counted
+    // separately, so the total is never presented as complete when it isn't.
+    if (!queue_.empty()) {
+        double total_sec = 0.0;
+        int unknown = 0;
+        for (const QueueItem& q : queue_) {
+            double d = q.duration_sec;
+            if (d <= 0 && q.is_local) {
+                std::lock_guard<std::mutex> lk(row_meta_mutex_);
+                auto it = row_meta_cache_.find(path_utf8(q.local_path));
+                if (it != row_meta_cache_.end()) d = it->second.duration_sec;
+            }
+            if (d > 0) total_sec += d; else ++unknown;
+        }
+        // (never a bare "00:00" when nothing is known; a narrow pane may cut the tail of the footer, so the short form comes first)
+        std::string total_text = unknown == static_cast<int>(queue_.size()) ? std::string("total unknown")
+                               : "total " + clock_text(total_sec) + (unknown > 0 ? " (+" + std::to_string(unknown) + " unknown)" : "");
+        footer = footer.empty() ? total_text : total_text + "  " + footer;
+    }
     out.push_back(box_bottom(total_width, footer, border_ansi_bottom));
     return out;
 }

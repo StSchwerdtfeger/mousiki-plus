@@ -92,6 +92,7 @@ SnapshotData App::build_snapshot() const {
         t.title = item.title;
         t.artist = item.artist;
         t.playlist = item.playlist;
+        t.duration_sec = item.duration_sec;
         snap.queue.push_back(std::move(t));
     }
     return snap;
@@ -121,6 +122,7 @@ void App::restore_snapshot(const SnapshotData& snap) {
     for (const auto& t : snap.queue) {
         if (t.is_local && is_book_file(t.path)) continue;
         QueueItem qi{t.is_local, t.title, t.artist, t.is_local ? path_from_utf8(t.path) : fs::path(), t.video_id, false, t.playlist};
+        qi.duration_sec = t.duration_sec;
         if (!queue_pair_filter(qi)) continue;   // (a queue saved before: a song and its video are one entry)
         queue_.push_back(std::move(qi));
     }
@@ -266,7 +268,9 @@ void App::commit_bulk_add(bool all) {
     for (size_t i = 0; i < pending_bulk_add_.items.size(); ++i) {
         if (!all && (i >= bulk_->add_selected.size() || !bulk_->add_selected[i])) continue;
         const auto& item = pending_bulk_add_.items[i];
-        queue_.push_back({false, item.title, item.uploader, {}, item.video_id, false, "", !settings_.bulk_save, settings_.bulk_video});
+        QueueItem qi{false, item.title, item.uploader, {}, item.video_id, false, "", !settings_.bulk_save, settings_.bulk_video};
+        qi.duration_sec = item.duration_sec;
+        queue_.push_back(std::move(qi));
         ++added;
     }
     clamp_queue_selected();
