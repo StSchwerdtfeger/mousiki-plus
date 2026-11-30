@@ -2919,7 +2919,8 @@ on air ends up in your local library (after a rescan with [SHIFT+r] in the playe
 
 OPEN:[[Header]] 
 As usual [s] opens the radio settings. Same frame, tab strip and editing keys as the other:
-[TAB] next tab, [UP]/[DOWN] rows, [<-/->] or [ENTER] change a value, [s] saves and closes,
+[TAB] or [SHIFT+->] next tab ([SHIFT+<-] previous), [UP]/[DOWN] rows, [<-/->] or [ENTER] change a value,
+[s] saves and closes,
 [ESC] / [q] discards (asks first when something changed).
 
 SEARCHING: [[Header]]
@@ -3014,9 +3015,9 @@ settings). Every folder in it that directly holds audio files is one book; the f
 chapters. A .cue file next to each book files records where you last stopped listening.
 The books pane walks through the folders like a tree: a folder that holds other books shows as 
 [> Name  n books], ENTER goes into it (its own audio files come first, then the folders below), 
-the first row [<- ..] ENTER goes back up or hitting [ESC]. A search shows all books flat.
 )WIZ",
-R"WIZ(
+R"WIZ(the first row [<- ..] ENTER goes back up or hitting [ESC]. A search shows all books flat.
+
 
 [[New Page]]
 4.1.1 THE AUDIO BOOK SCREEN AND ITS KEYS [[Header]]
@@ -3138,9 +3139,9 @@ NOTES: [[Header]]
 [SHIFT+n]  a note at the time you pressed [SHIFT+n] (not when you save): the field of the visualizations 
            becomes the editor. First line = title, [ENTER] goes on to the text. [CTRL+SHIFT+s] saves; 
            [ESC] stops typing, then [SHIFT+s] saves, [ENTER] types on, [ESC] again discards. 
-           The audio goes on while writing a note and the note is shown in the future when the respective 
 )WIZ",
-R"WIZ(           time stamp is passed.
+R"WIZ(           The audio goes on while writing a note and the note is shown in the future when the respective 
+           time stamp is passed.
            [CTRL+n] goes on in the big notes overlay (same text, same caret), there [CTRL+n] comes back.
            A shown note: [CTRL+n] opens it there for editing. The time stamp (@ h:mm:ss) always stays
            whole.
@@ -3275,10 +3276,10 @@ DOWN move the list in focus a whole page. CLEAR QUEUE at the bottom: tap twice.
 STATIONS (radio): the whole station list, tap a station to tune it. UP / DOWN page, BACK returns.
 [RADIO]/[PLAYER] at the top switches the mode.
 Long press on the phone: its own settings (base colours, size of the braille dots, PIN).
-
-NO CONNECTION? [[Header]] same Wi-Fi? A VPN blocks the home network unless "local network access" is allowed in it.
 )WIZ",
-R"WIZ(Windows: [f] in the overlay opens the port in the firewall. Test: http://127.0.0.1:4747 on the computer.
+R"WIZ(
+NO CONNECTION? [[Header]] same Wi-Fi? A VPN blocks the home network unless "local network access" is allowed in it.
+Windows: [f] in the overlay opens the port in the firewall. Test: http://127.0.0.1:4747 on the computer.
 SAFE: [[Header]] off by default, home network only (other addresses are turned away), PIN for every
 command, 10 wrong PINs lock that one device out for a minute (not your phone), and 30 wrong PINs from
 devices that never showed the right one close the door to such new devices for 10 minutes. A web page
@@ -3389,10 +3390,10 @@ seeks in beta. mousiki --query help gives the list of commands as its answer.
                                                                Pumpkins  (queue 2)
  queue next <words>      add it after the current title        queued next: Romance sengen - Kaneko
                                                                Ayano  (queue 3)
- queue remove <n>        remove title n                        removed Cupid de Locke
- queue shuffle           shuffle the queue                     queue shuffled
 )WIZ",
-R"WIZ( queue clear *           empty the queue (asks for yes)        queue cleared (3 titles)
+R"WIZ( queue remove <n>        remove title n                        removed Cupid de Locke
+ queue shuffle           shuffle the queue                     queue shuffled
+ queue clear *           empty the queue (asks for yes)        queue cleared (3 titles)
  search <words>          filter the local list                 3 matches for "pumpkins"
  search                  clear the filter                      filter cleared: 120 titles
  playlists               the saved playlists, numbered         1. Meow-Music
@@ -3512,10 +3513,10 @@ ALSO IN THE RADIO: [[Header]]
  alias n = <chain>, unalias    the shared aliases.cli
  settings [words]              the settings  set  can change
  set <setting> <on|off|toggle> the on/off rows: PulseWave, OnAirAscii, DummyButtons, Visualizer,
-                               StereoSound, NormalizeVolume, TuneNoise, MarqueeScrolling,
-                               UseOscilloscope, UseSpectrogram; saved at once; not over the network
 )WIZ",
-R"WIZ( hooks.cli                     on <event> = <commands>
+R"WIZ(                               StereoSound, NormalizeVolume, TuneNoise, MarqueeScrolling,
+                               UseOscilloscope, UseSpectrogram; saved at once; not over the network
+ hooks.cli                     on <event> = <commands>
    Events                      station-change, pause, resume, stream-error, idle
    Filled in                   {station} {title} {artist} {state} {volume}; at most 8 runs in 10 s
    Shared with the player      pause / resume fire in both; track-change / queue-empty only in the player
@@ -3692,13 +3693,13 @@ UseLyrics                          true
 BookForceNote                      true
 MultiViz                           false
 MultiVizMain                       0
-MultiViz2                          3
+)WIZ",
+R"WIZ(MultiViz2                          3
 MultiViz3                          0
 TopPaneRatio                       2
 MultiVizRatio                      0
 TopPaneWideSpectrum                false
-)WIZ",
-R"WIZ(UseOscilloscope                    true
+UseOscilloscope                    true
 UseSpectrogram                     true
 UseSphere                          true
 UseMilkDrop                        true
@@ -3894,12 +3895,12 @@ WizardSeen                         false
 SidPlayLength                      180
 KaraokeLyricsSize                  1
 TranslateService                   google
-TranslateTo                        en
+)WIZ",
+R"WIZ(TranslateTo                        en
 TranslateFrom                      auto
 AutoSave                           true
 AutoSaveIndicator                  true
-)WIZ",
-R"WIZ(AutoSaveDelayInSec                 30
+AutoSaveDelayInSec                 30
 AutoSaveChr                        •
 AutoSaveIndicatorType              blink
 AutoSaveC1                         (empty)

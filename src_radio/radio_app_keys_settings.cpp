@@ -400,6 +400,10 @@ bool RadioApp::key_settings(KeyCtx& kc) {
             sm.status = u.row < 0 ? "UNDONE: reset of all keys" : std::string("UNDONE: ") + kKeyActions[u.row].label + " is now \"" + key_binding(cfg, u.row) + "\"";
             return true;
         }
+        if (k == kKeyShiftLeft || k == kKeyShiftRight || (arrow && (k == 'C' || k == 'D') && last_key_was_shifted())) {   // (Windows reports it as a shifted arrow)   // SHIFT+LEFT / SHIFT+RIGHT: the previous / next tab (like TAB, as in the player's settings)
+            sm.tab = (sm.tab + (k == kKeyShiftRight || k == 'C' ? 1 : 5)) % 6; sm.row = 0; sm.col = 0; sm.status.clear();
+            return true;
+        }
         if (k == 9) {                                                  // TAB: COLORS <-> GENERAL
             sm.tab = (sm.tab + 1) % 6; sm.row = 0; sm.col = 0; sm.status.clear();
             return true;

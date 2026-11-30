@@ -2894,7 +2894,8 @@ on air ends up in your local library (after a rescan with [SHIFT+r] in the playe
 
 OPEN:[[Header]] 
 As usual [s] opens the radio settings. Same frame, tab strip and editing keys as the other:
-[TAB] next tab, [UP]/[DOWN] rows, [<-/->] or [ENTER] change a value, [s] saves and closes,
+[TAB] or [SHIFT+->] next tab ([SHIFT+<-] previous), [UP]/[DOWN] rows, [<-/->] or [ENTER] change a value,
+[s] saves and closes,
 [ESC] / [q] discards (asks first when something changed).
 
 SEARCHING: [[Header]]

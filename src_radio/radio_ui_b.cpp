@@ -1330,17 +1330,17 @@ std::vector<std::string> build_settings_impl(const RadioSettings& c, const Setti
     std::string hint;
     if (sm.search.active && !cr) hint = "[\u2191\u2193] Select  [SHIFT+\u2191\u2193] 5 rows  [ENTER] Go to the option  [ESC] Clear / back";
     else if (sm.tab == 4 && sm.editing) hint = "[ENTER] Apply  [ESC] Cancel  [\u2190\u2192] Cursor  type one key (or SPACE / TAB / BACKSPACE)";
-    else if (sm.tab == 4) hint = "[TAB] Switch  [/] Search  [ENTER] Change  [DEL] Default  [Ctrl+Shift+U] Undo  [s] Save settings  [ESC/q] Discard";
-    else if (sm.tab == 5) hint = "[TAB] Switch  [\u2191\u2193] Scroll  [ESC/q] Back";
+    else if (sm.tab == 4) hint = "[SHIFT+\u2190\u2192/TAB] Switch  [/] Search  [ENTER] Change  [DEL] Default  [Ctrl+Shift+U] Undo  [s] Save  [ESC/q] Discard";
+    else if (sm.tab == 5) hint = "[SHIFT+\u2190\u2192/TAB] Switch  [\u2191\u2193] Scroll  [ESC/q] Back";
     else if (sm.tab == 3 && sm.editing) hint = "[ENTER] Apply  [ESC] Cancel  [\u2190\u2192] Cursor  type or paste a folder (empty = default)";
     else if (sm.tab == 1 && sm.editing) hint = "[ENTER] Apply  [ESC] Cancel  [\u2190\u2192] Cursor  type a number (0 = leave the terminal as it is)";
-    else if (sm.tab == 3) hint = "[TAB] Switch  [/] Search  [ENTER] Edit / toggle  [s] Save settings  [ESC/q] Discard";
-    else if (sm.tab >= 1) hint = "[TAB] Switch  [/] Search  [←→/ENTER] Change  [s] Save settings  [ESC/q] Discard";
+    else if (sm.tab == 3) hint = "[SHIFT+\u2190\u2192/TAB] Switch  [/] Search  [ENTER] Edit / toggle  [s] Save  [ESC/q] Discard";
+    else if (sm.tab >= 1) hint = "[SHIFT+\u2190\u2192/TAB] Switch  [/] Search  [←→/ENTER] Change  [s] Save  [ESC/q] Discard";
     else if (cr && cr->editing) hint = cr->theme_row < 0 ? "[ENTER] Apply  [ESC] Cancel  [\u2190\u2192] Cursor  type the theme's name (25 characters at most)"
                                                        : "[ENTER] Apply  [ESC] Cancel  [\u2190\u2192] Cursor  type a palette number 0-255 (empty or 0 = terminal colour)";
     else if (cr) hint = "[ENTER] Edit/Open  [s] Save theme  [ESC] Discard";
     else if (sm.editing) hint = "[ENTER] Apply  [ESC] Cancel  [\u2190\u2192] Cursor  type a palette number 0-255 (empty or 0 = terminal colour)";
-    else hint = "[TAB] Switch  [/] Search  [ENTER] Edit  [e] Edit/Save theme  [SHIFT+e/i] Ex-/Import  [s] Save  [ESC/q] Discard";
+    else hint = "[SHIFT+\u2190\u2192/TAB] Switch  [/] Search  [ENTER] Edit  [e] Edit/Save theme  [SHIFT+e/i] Ex-/Import  [s] Save  [ESC/q] Discard";
     if (sm.leave_prompt == 3)
         hint = " Do you want to overwrite theme \"" + truncate_str(themes::sanitize_name(sm.theme_name), themes::kMaxNameLen) + "\"? [y] Yes, overwrite  [n / ESC] No, keep editing";
     else if (sm.leave_prompt == 2) hint = " Unsaved theme! [s] Save it  [d] Discard it  [ESC] Keep editing";
