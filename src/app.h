@@ -103,6 +103,9 @@ struct QueueItem {
     bool want_video = false;
     // The entry came from a video that is paired with this song (queue_pair_filter): the song is not queued again for its video, nor the video for the song.
     bool from_video = false;
+    // Length in seconds, -1 = unknown. Online items get it from their search result; local items are looked up in
+    // the metadata cache when the queue is drawn (see build_queue_panel), so this stays -1 for them.
+    double duration_sec = -1.0;
 };
 
 struct CoverImage;   // cover_art.h
@@ -795,6 +798,7 @@ public:
     void borrow_video_tags();
 private:
     std::unordered_map<std::string, RowMeta> row_meta_cache_;
+    std::unordered_set<std::string> queue_meta_tried_;   // queued files whose length the native parser could not read (tried once, see ensure_queue_row_meta)
     std::atomic<bool> row_meta_resolver_started_{false};
     void launch_row_meta_resolver();
     // Reads the tags of the playlist editor's tracks that are not cached yet
@@ -2457,6 +2461,7 @@ private:
     void phone_book_reveal();        // opens the way to the book that is open and sets the page that shows it
     std::string queue_playlist(const std::string& name);   // every title of a saved playlist into the queue; the message
     void ensure_visible_row_meta();
+    void ensure_queue_row_meta();   // lengths of the queued local files (for the queue's total running time)
     void recompute_waveform_for_current_track();
     std::string render_frame(TerminalIO& term);
     std::optional<std::string> render_takeover_screen(int term_cols, int W, bool hard_clear);   // the full-screen modes of render_frame() (app_render.cpp)
