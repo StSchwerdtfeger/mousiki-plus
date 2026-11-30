@@ -25,18 +25,18 @@
 Mousiki Plus is in its essence a terminal music player that was originally built for macOS/Linux by the amazing [itzender5820/mousiki, v1.0](https://github.com/itzender5820/mousiki), built for people who prefer control, simplicity, and a keyboard (mousi-**key**). This Mousiki fork lets it also run natively on Windows (including quite a bunch of modifications and additions; code grew 7-8x the original length; design maintained for obvious reasons). All credits for the design, main feature set, and the core code goes to the original author. Since v2.5.0 the code base builds natively on **Linux and macOS** again but needs more testing for those OS, especially macOS since the latest addition of MilkDrop visuals, so feel free to report and contribute (see [Build it yourself (Linux / macOS)](#build-it-yourself-linux--macos) or use the [setup packages or portable versions for all three platforms in the latest release](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest)). Windows remains the primary and most tested platform (tested on Linux via WSL; reports say it also works on Nix and macOS, but not since v5.0.0). Again, feel free to give feedback in the discussions, report issues you might experience using this modified port, or contribute in any other way. 
 
 <p align="center">
-  <img width="480" alt="preview" src="readme_images/mousiki_intro.gif" /><br>
-  <sub><b>General Demo</b></sub>
+  <img width="480" alt="preview" src="readme_images/mousiki_intro.gif" /><br>
+  <sub><b>General Demo</b></sub>
 </p>
 
 <p align="center">
-  <img width="430" alt="Mousiki Plus going through its colour themes" src="readme_images/mousiki_themes.gif" /><br>
-  <sub><b>32 built in colour themes</b></sub>
+  <img width="430" alt="Mousiki Plus going through its colour themes" src="readme_images/mousiki_themes.gif" /><br>
+  <sub><b>32 built in colour themes</b></sub>
 </p>
 
 <p align="center">
-  <img width="430" alt="The seven frames of the top pane, thin and thick borders" src="readme_images/mousiki_pane_styles.gif" /><br>
-  <sub><b>Top pane styles and thick borders</b></sub>
+  <img width="430" alt="The seven frames of the top pane, thin and thick borders" src="readme_images/mousiki_pane_styles.gif" /><br>
+  <sub><b>Top pane styles and thick borders</b></sub>
 </p>
 
 ## Overview
@@ -52,7 +52,7 @@ Mousiki Plus is in its essence a terminal music player that was originally built
 > | **Playing** with sphere, oscilloscope or spectrogram | **3-7 %**, **60 MB** | **5-7 %**, **50 MB** |
 > | **Video** 720p30 (incl. ffmpeg) | 58 % | 59 % |
 > | **MilkDrop** 480 px, 30 fps | 39 % (with a GPU) | 91 % (software rendering, no GPU) |
-> | **Low Resource Mode** (playing) | not measured yet | about **25 MB**, up to half the CPU (2.9 % instead of 5.5 %) |
+> | **Low Resource Mode** (playing) | about **34 MB** (96 MB with the old buffer), 3.3 % instead of 5.1 % | about **25 MB**, up to half the CPU (2.9 % instead of 5.5 %) |
 > | **100,000 tracks**: ready after | **1.07 s** (second start 0.94 s) | **0.75 s** (0.54 s) |
 > | *Messy Library?* check of 100,000 files | 37 s | 9 s |
 >
@@ -343,9 +343,9 @@ Mousiki was build to perform well and use as few ressources as possible. Recentl
 | 100,000 tracks: ready after | 1.07 s (second start 0.94 s) | 0.75 s (0.54 s) |
 | *Messy Library?* check of 100,000 files | 37 s | 9 s |
 
-A second Windows run (classic console instead of Windows Terminal, one scenario, one run) measured the paused player at 1.7 % of a core (0.11 % of the 16-thread machine) and 49 MB; the difference to the 0.4 % above is probably the terminal and run-to-run noise (see [`tests/performance_test`](tests/performance_test)).
+Later Windows runs measured the paused player at 1.7-2.2 % of a core (0.11 % of the 16-thread machine) and 49 MB, in the classic console and in Windows Terminal alike; the 0.4 % above, from the first run, has not been reproduced (see [`tests/performance_test`](tests/performance_test)).
 
-The new track-buffer default (24 MB instead of 64 MB) saves about 36 MB for a 3-minute track at the same CPU; Low Resource Mode takes the process to about 25 MB and halves the CPU while playing; Reduce Motion When Paused cuts a paused player from 3.2 % to 1.0 % of a core. The folder has the details, how to run the tests yourself, and a request: **macOS results** (and other machines) are welcome, post them in the GitHub Discussions.
+The new track-buffer default (24 MB instead of 64 MB) saves about 36 MB for a 3-minute track at the same CPU (on both systems); Low Resource Mode takes the process to about 25 MB on Linux and 34 MB on Windows and halves the CPU while playing; Reduce Motion When Paused cuts a paused player from 3.2 % to 1.0 % of a core. The folder has the details, how to run the tests yourself, and a request: **macOS results** (and other machines) are welcome, post them in the GitHub Discussions.
 
 ## About this fork of Mousiki v1.0.0
 

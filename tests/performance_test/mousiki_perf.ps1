@@ -76,7 +76,7 @@ param(
 
 Set-StrictMode -Version 2
 $ErrorActionPreference = "Stop"
-$ScriptVersion = "1.2"
+$ScriptVersion = "1.3"
 
 if ($Quick) {
     if (-not $PSBoundParameters.ContainsKey("Seconds")) { $Seconds = 10 }
@@ -686,7 +686,7 @@ foreach ($name in @($Results | ForEach-Object { $_.Scenario } | Select-Object -U
 [void]$md.AppendLine("")
 # the buffer / spectrogram history / idle aspect: each group against its first row
 $aspects = @($AllScenarios | Where-Object { $_.ContainsKey("Aspect") } | ForEach-Object { $_.Aspect } | Select-Object -Unique)
-$haveAspect = @($aspects | Where-Object { $a = $_; @($Results | Where-Object { $_.Scenario -in @($AllScenarios | Where-Object { $_.Aspect -eq $a } | ForEach-Object { $_.Name }) -and $null -ne $_.CpuTotalPct }).Count -gt 0 })
+$haveAspect = @($aspects | Where-Object { $a = $_; @($Results | Where-Object { $_.Scenario -in @($AllScenarios | Where-Object { $_.ContainsKey("Aspect") -and $_.Aspect -eq $a } | ForEach-Object { $_.Name }) -and $null -ne $_.CpuTotalPct }).Count -gt 0 })
 if ($haveAspect.Count -gt 0) {
     [void]$md.AppendLine("## Buffer, spectrogram history and idle")
     [void]$md.AppendLine("")
@@ -698,7 +698,7 @@ if ($haveAspect.Count -gt 0) {
         [void]$md.AppendLine("| Scenario | Setting | Memory MB | diff MB | private MB | max MB | CPU total | diff CPU | CPU terminal |")
         [void]$md.AppendLine("|---|---|---|---|---|---|---|---|---|")
         $baseMem = $null; $baseCpu = $null
-        foreach ($sc in @($AllScenarios | Where-Object { $_.Aspect -eq $a })) {
+        foreach ($sc in @($AllScenarios | Where-Object { $_.ContainsKey("Aspect") -and $_.Aspect -eq $a })) {
             $g = @($Results | Where-Object { $_.Scenario -eq $sc.Name -and $null -ne $_.CpuTotalPct })
             if ($g.Count -eq 0) { continue }
             $mem = Med $g "WorkingSetMB"; $cpu = Med $g "CpuTotalPct"

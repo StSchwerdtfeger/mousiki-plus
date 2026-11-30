@@ -53,7 +53,7 @@ The raw reports are in [`results/windows/`](results/windows) and [`results/linux
 
 | | Windows | Linux |
 |---|---|---|
-| Machine | Windows 11 Home, AMD Ryzen 9 7940HS (8 cores / 16 threads), 31 GB, RTX 4090 Laptop GPU | Ubuntu 24.04 in a virtual machine, Intel Xeon @ 2.1 GHz, **2 logical cores**, 7.8 GB |
+| Machine | Windows 11 Home, AMD Ryzen 9 7940HS (8 cores / 16 threads), 31 GB, AMD Radeon 780M Graphics | Ubuntu 24.04 in a virtual machine, Intel Xeon @ 2.1 GHz, **2 logical cores**, 7.8 GB |
 | Terminal | Windows Terminal 1.25 (Sixel pictures) | pseudo terminal of the script (Kitty graphics on) |
 | Script | v1.1 (no buffer / history / idle scenarios) | v1.2, one run |
 | Defender | real-time protection on | - |
@@ -84,15 +84,33 @@ What this says:
 - **The library**: 100,000 tracks are listed after about one second (it took about 25 s before the folder scan stopped resolving every file's real path, which makes a virus scanner check each file). The first start keeps one core busy in the background while the tags are read; the second start uses the tag cache and is idle (0.8 %).
 - **The *Messy Library?* check** is the slowest thing (37 s for 100,000 files, 1.4 cores busy). Windows Defender's real-time scan (on during the run) very likely is part of that, since the check opens and reads every file; this was not measured separately.
 
-The Windows run was made with script v1.1, before the buffer, history and idle scenarios existed. Re-running them (`-Only "buf-*,lowres-*,hist-*,idle-*"`) would complete this column; results are welcome (see below).
+The first Windows run was made with script v1.1, before the buffer, history and idle scenarios existed; those were run later (below).
 
-**Windows, a second run (2026-11-29 23:41, script v1.1, build 5.3.0, classic console `conhost`, Defender real-time on, balanced power plan, null audio device)** on the same machine (Ryzen 9 7940HS, RTX 4090 Laptop GPU, 31 GB RAM). Only one scenario was measured so far (one run, 20 s window after a 10 s warm-up):
+**Windows, a second run (2026-11-29 23:41, script v1.1, build 5.3.0, classic console `conhost`, Defender real-time on, balanced power plan, null audio device)** on the same machine (Ryzen 9 7940HS, AMD Radeon 780M Graphics, 31 GB RAM). Only one scenario was measured so far (one run, 20 s window after a 10 s warm-up):
 
 | Scenario | CPU Mousiki | + children | Machine | Terminal | Memory | Start-up |
 |---|---|---|---|---|---|---|
 | idle-paused (track loaded, 140x45) | 1.7 % | 0.0 % | 0.11 % | 0.7 % | 49 MB | 0.90 s |
 
-The memory is the same as in the first run (49 MB). The CPU of the paused player is 1.7 % of a core here against 0.4 % in the first run; the two runs differ in the terminal (the classic console instead of Windows Terminal), so they are not directly comparable, and one 20-second run does not say how much of the difference is noise. Still 0.11 % of the whole machine. The remaining scenarios (`buf-*`, `lowres-*`, `hist-*`, `idle-*`) are still to be run on Windows. (The report's Status column says "running" for this row; the script did not write a final state, the numbers are those of the window.)
+The memory is the same as in the first run (49 MB). The CPU of the paused player is 1.7 % of a core here against 0.4 % in the first run. The terminal is not the reason: the third run below (Windows Terminal, like the first one) measured the paused player at 1.8 % as well. So the 0.4 % of the first run has not been reproduced in three later runs (1.7, 2.2 and 1.8 %, all with 49 MB; 0.11 % of the whole machine); what changed between the first run and these (the build, the settings, the machine's load) was not looked into. One 20-second run is also a small sample.
+
+**Windows, the buffer, history and idle scenarios (2026-11-30 02:26, script v1.2, Windows Terminal (`-Terminal wt`), same machine; one run each, 20 s window after a 10 s warm-up).** These are the numbers the script printed; its report file was not written because of a script error (a hashtable without an `Aspect` entry under strict mode, fixed in v1.3), so the other setup lines of this run are not recorded:
+
+| | CPU of one core | Memory |
+|---|---|---|
+| 3-minute MP3, Track Buffer 64 MB (the old default: the track is held whole) | 6.6 % | 96 MB |
+| 24 MB (the new default: a moving window) | 5.1 % | 60 MB (**-36**) |
+| 8 MB (the smallest) | 5.3 % | 44 MB (-52) |
+| Low Resource Mode | 3.3 % | 34 MB (-62) |
+| 5-minute MP3, 64 MB / 24 MB / 8 MB / Low Resource | 6.4 / 4.2 / 7.3 / 2.9 % | 77 / 60 / 44 / 34 MB |
+| spectrogram history on (default) / off, sphere on screen | 4.9 / 4.3 % | 60 / 50 MB (-10) |
+| history on / off, spectrogram on screen | 4.6 / 4.4 % | 60 / 61 MB (no difference: it is shown anyway) |
+| Low Resource Mode (sphere, no history) | 3.2 % | 34 MB |
+| paused, Reduce Motion When Paused on (default) / off | **1.4 / 2.9 %** | 49 / 49 MB |
+| paused, Low Resource Mode | **0.8 %** | 33 MB |
+| paused, track loaded (`idle-paused`) | 1.8 % | 49 MB |
+
+On Windows the numbers say the same as on Linux: the 24 MB buffer saves 36 MB for a 3-minute track at about the same CPU (the single 8 MB and 5-minute readings are within the noise of a 20-second window: 5.3 % and 7.3 % against 5.1 % and 4.2 %), Low Resource Mode takes the process from 96 MB to 34 MB (-62, the same saving as on Linux) and the CPU from 5-6 % to about 3 %, the spectrogram history costs about 10 MB while another visual is shown, and Reduce Motion When Paused halves the CPU of a paused player (1.4 % against 2.9 %). The absolute memory is higher than on Linux (49 MB paused, 60 MB with the default buffer, against 40 and 51 MB), which is mostly the Windows runtime and its DLLs.
 
 ### Linux (Ubuntu 24.04 VM, 2 virtual cores, `--gfx kitty`; script v1.2)
 
@@ -109,7 +127,7 @@ The memory is the same as in the first run (49 MB). The CPU of the paused player
 | 100,000 tracks, first / second start | 1.0 / 1.1 % | - | 118 MB | up after 0.75 / 0.54 s |
 | *Messy Library?* check, 100,000 tracks | 95.3 % | - | 158 MB | **9.1 s** |
 
-**Buffer, spectrogram history and idle** (the same track or screen, one setting changed; Linux only so far):
+**Buffer, spectrogram history and idle** (the same track or screen, one setting changed; Windows and Linux):
 
 | | Memory | CPU of one core |
 |---|---|---|
