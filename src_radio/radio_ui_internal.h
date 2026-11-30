@@ -433,6 +433,9 @@ std::vector<std::string> build_settings_impl(const RadioSettings& c, const Setti
 std::vector<std::string> build_adev_overlay(const RadioSettings& c, const SettingsModel& sm);
 std::vector<std::string> build_bars_overlay(const RadioSettings& c, const UiModel& m);
 std::vector<std::string> build_settings(const RadioSettings& c, const SettingsModel& sm, int W, int rows);
+std::string settings_row_description(int id);   // the DESCRIPTION text of a GENERAL / ANIMA/VIZ row ("" = none; radio_settings_preview.cpp)
+std::vector<SetHit> settings_search_index(const RadioSettings& c);   // every option of every tab (radio_settings_search.cpp)
+void settings_search_refilter(SettingsSearch& S);                    // the hits of S.query (all options when the query is empty: none)
 void build_settings_preview(const Style& s, const UiModel& m, const RadioSettings& c, std::vector<std::string>& out);   // the preview box beside the rows of GENERAL / ANIMA/VIZ (radio_settings_preview.cpp)
 void settings_preview_end();   // the settings close: the MilkDrop preset of the preview is put back
 std::string fmt_loudness(double v);

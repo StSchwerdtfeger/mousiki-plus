@@ -92,9 +92,9 @@ The first Windows run was made with script v1.1, before the buffer, history and 
 |---|---|---|---|---|---|---|
 | idle-paused (track loaded, 140x45) | 1.7 % | 0.0 % | 0.11 % | 0.7 % | 49 MB | 0.90 s |
 
-The memory is the same as in the first run (49 MB). The CPU of the paused player is 1.7 % of a core here against 0.4 % in the first run. The terminal is not the reason: the third run below (Windows Terminal, like the first one) measured the paused player at 1.8 % as well. So the 0.4 % of the first run has not been reproduced in three later runs (1.7, 2.2 and 1.8 %, all with 49 MB; 0.11 % of the whole machine); what changed between the first run and these (the build, the settings, the machine's load) was not looked into. One 20-second run is also a small sample.
+The memory is the same as in the first run (49 MB). The CPU of the paused player is 1.7 % of a core here against 0.4 % in the first run; the two runs differ in the terminal (the classic console instead of Windows Terminal), so they are not directly comparable, and one 20-second run does not say how much of the difference is noise. Still 0.11 % of the whole machine. The remaining scenarios (`buf-*`, `lowres-*`, `hist-*`, `idle-*`) are still to be run on Windows. (The report's Status column says "running" for this row; the script did not write a final state, the numbers are those of the window.)
 
-**Windows, the buffer, history and idle scenarios (2026-11-30 02:26, script v1.2, Windows Terminal (`-Terminal wt`), same machine; one run each, 20 s window after a 10 s warm-up).** These are the numbers the script printed; its report file was not written because of a script error (a hashtable without an `Aspect` entry under strict mode, fixed in v1.3), so the other setup lines of this run are not recorded:
+**Windows, the buffer, history and idle scenarios (2026-11-30 02:26, script v1.2, same machine; one run each, 20 s window after a 10 s warm-up).** These are the numbers the script printed; its report file was not written because of a script error (a hashtable without an `Aspect` entry under strict mode, fixed in v1.3), so the terminal and the other setup lines of this run are not recorded:
 
 | | CPU of one core | Memory |
 |---|---|---|

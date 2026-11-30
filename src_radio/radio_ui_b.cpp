@@ -1,4 +1,5 @@
 // Radio mode screen (part of radio_ui.cpp, split for the build time; the helpers are declared in radio_ui_internal.h).
+#include "help_search.h"
 #include "radio_ui_internal.h"
 #include "milkdrop.h"
 #include "path_utf8.h"
@@ -1042,7 +1043,48 @@ std::vector<std::string> build_settings_impl(const RadioSettings& c, const Setti
         out.push_back(b + " " + seg_line(segs, inner) + " " + b);
     };
 
-    if (sm.tab == 1 || sm.tab == 2) {
+    if (sm.search.active && !cr) {
+        // ---- the SEARCH of the settings ("/"): the query, how many, the results; the tab strip and the preview box follow the highlighted result
+        const SettingsSearch& S = sm.search;
+        const int listw = W >= 100 ? 68 : std::max(10, inner - 2);   // (the preview box starts at column 73)
+        const int n = static_cast<int>(S.hits.size());
+        line({});
+        {
+            const std::string label = "Search: ";
+            const EditPaint p = paint_edit_field(S.query, S.edit, std::max(4, listw - display_width(label) - 1), "", true);
+            line({{"\x1b[1m" + header, label}, {"", p.s}});
+        }
+        {
+            std::string info;
+            if (muisc::helpsearch::split_words(S.query).empty()) info = "Type what you look for: an option, a word of its description, a key ...";
+            else if (n == 0) info = "Nothing found. Try fewer or other words.";
+            else info = std::to_string(n) + (n == 1 ? " option" : " options") + " -- ENTER goes to the highlighted one";
+            line({{legend, "   " + truncate_str(info, listw)}});
+        }
+        line({});
+        const int room = std::max(1, (H - 3) - static_cast<int>(out.size()));
+        const int first = std::clamp(S.sel - room / 2, 0, std::max(0, n - room));
+        for (int i = first; i < n && i < first + room; ++i) {
+            const SetHit& h = S.index[static_cast<size_t>(S.hits[static_cast<size_t>(i)])];
+            const std::string shown = utf8_take(h.line, listw - 2);
+            const bool cur = i == S.sel;
+            const std::string base = cur ? "\x1b[7m" : "";
+            std::vector<Seg> segs = {{cur ? "\x1b[7m" : "", cur ? "\u25b6 " : "  "}};
+            segs.insert(segs.begin(), {"", " "});
+            size_t pos = 0;
+            for (const auto& g : S.marks[static_cast<size_t>(i)]) {
+                if (g.first >= shown.size()) continue;
+                const size_t a2 = g.first, b2 = std::min(g.second, shown.size());
+                if (a2 < pos) continue;
+                if (a2 > pos) segs.push_back({base, shown.substr(pos, a2 - pos)});
+                segs.push_back({base + "\x1b[1;4m", shown.substr(a2, b2 - a2)});
+                pos = b2;
+            }
+            if (pos < shown.size()) segs.push_back({base, shown.substr(pos)});
+            line(segs);
+        }
+        while (static_cast<int>(out.size()) < H - 3) line({});
+    } else if (sm.tab == 1 || sm.tab == 2) {
         // ---- GENERAL and ANIMA/VIZ: rows under category headers (like the player's tabs); scrolls with the cursor
         struct DLine { std::vector<Seg> segs; int row = -1; };
         std::vector<DLine> dl;
@@ -1286,18 +1328,19 @@ std::vector<std::string> build_settings_impl(const RadioSettings& c, const Setti
     while (static_cast<int>(out.size()) < body_end) line({});
     out.push_back(bar(H - 3) + "└" + repeat(Hz, std::max(0, W - 2)) + "┘" + kReset);
     std::string hint;
-    if (sm.tab == 4 && sm.editing) hint = "[ENTER] Apply  [ESC] Cancel  [\u2190\u2192] Cursor  type one key (or SPACE / TAB / BACKSPACE)";
-    else if (sm.tab == 4) hint = "[TAB] Switch  [ENTER] Change  [DEL] Default  [Ctrl+Shift+U] Undo  [s] Save settings  [ESC/q] Discard";
+    if (sm.search.active && !cr) hint = "[\u2191\u2193] Select  [SHIFT+\u2191\u2193] 5 rows  [ENTER] Go to the option  [ESC] Clear / back";
+    else if (sm.tab == 4 && sm.editing) hint = "[ENTER] Apply  [ESC] Cancel  [\u2190\u2192] Cursor  type one key (or SPACE / TAB / BACKSPACE)";
+    else if (sm.tab == 4) hint = "[TAB] Switch  [/] Search  [ENTER] Change  [DEL] Default  [Ctrl+Shift+U] Undo  [s] Save settings  [ESC/q] Discard";
     else if (sm.tab == 5) hint = "[TAB] Switch  [\u2191\u2193] Scroll  [ESC/q] Back";
     else if (sm.tab == 3 && sm.editing) hint = "[ENTER] Apply  [ESC] Cancel  [\u2190\u2192] Cursor  type or paste a folder (empty = default)";
     else if (sm.tab == 1 && sm.editing) hint = "[ENTER] Apply  [ESC] Cancel  [\u2190\u2192] Cursor  type a number (0 = leave the terminal as it is)";
-    else if (sm.tab == 3) hint = "[TAB] Switch  [ENTER] Edit / toggle  [s] Save settings  [ESC/q] Discard";
-    else if (sm.tab >= 1) hint = "[TAB] Switch  [←→/ENTER] Change  [s] Save settings  [ESC/q] Discard";
+    else if (sm.tab == 3) hint = "[TAB] Switch  [/] Search  [ENTER] Edit / toggle  [s] Save settings  [ESC/q] Discard";
+    else if (sm.tab >= 1) hint = "[TAB] Switch  [/] Search  [←→/ENTER] Change  [s] Save settings  [ESC/q] Discard";
     else if (cr && cr->editing) hint = cr->theme_row < 0 ? "[ENTER] Apply  [ESC] Cancel  [\u2190\u2192] Cursor  type the theme's name (25 characters at most)"
                                                        : "[ENTER] Apply  [ESC] Cancel  [\u2190\u2192] Cursor  type a palette number 0-255 (empty or 0 = terminal colour)";
     else if (cr) hint = "[ENTER] Edit/Open  [s] Save theme  [ESC] Discard";
     else if (sm.editing) hint = "[ENTER] Apply  [ESC] Cancel  [\u2190\u2192] Cursor  type a palette number 0-255 (empty or 0 = terminal colour)";
-    else hint = "[TAB] Switch  [ENTER] Edit  [e] Edit/Save current state  [SHIFT+e/i] Ex-/Import theme  [s] Save settings  [ESC/q] Discard";
+    else hint = "[TAB] Switch  [/] Search  [ENTER] Edit  [e] Edit/Save theme  [SHIFT+e/i] Ex-/Import  [s] Save  [ESC/q] Discard";
     if (sm.leave_prompt == 3)
         hint = " Do you want to overwrite theme \"" + truncate_str(themes::sanitize_name(sm.theme_name), themes::kMaxNameLen) + "\"? [y] Yes, overwrite  [n / ESC] No, keep editing";
     else if (sm.leave_prompt == 2) hint = " Unsaved theme! [s] Save it  [d] Discard it  [ESC] Keep editing";

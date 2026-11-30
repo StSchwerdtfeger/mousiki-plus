@@ -1,4 +1,5 @@
 #include "radio_app.h"
+#include "radio_ui_internal.h"
 #include "path_utf8.h"
 #include "milkdrop.h"
 #if defined(_WIN32)
@@ -270,6 +271,67 @@ bool RadioApp::key_settings_edit(KeyCtx& kc) {
     return false;
 }
 
+// ------------------------------------------------------------------ the search of the settings ("/")
+void RadioApp::settings_search_open() {
+    SettingsModel& sm = ui.model.settings;
+    sm.search = SettingsSearch{};
+    sm.search.active = true;
+    sm.search.orig_tab = sm.tab; sm.search.orig_row = sm.row; sm.search.orig_col = sm.col;
+    sm.search.index = muisc::radio::detail::settings_search_index(cfg);
+    sm.status.clear();
+    set_text_entry(true);
+}
+
+void RadioApp::settings_search_close(bool keep) {
+    SettingsModel& sm = ui.model.settings;
+    if (!keep) { sm.tab = sm.search.orig_tab; sm.row = sm.search.orig_row; sm.col = sm.search.orig_col; }
+    sm.search = SettingsSearch{};
+    set_text_entry(false);
+    radio_settings_preview_end();
+}
+
+void RadioApp::settings_search_follow() {
+    SettingsModel& sm = ui.model.settings;
+    SettingsSearch& S = sm.search;
+    if (S.hits.empty()) { sm.tab = S.orig_tab; sm.row = S.orig_row; sm.col = S.orig_col; return; }
+    const SetHit& h = S.index[static_cast<size_t>(S.hits[static_cast<size_t>(std::clamp(S.sel, 0, static_cast<int>(S.hits.size()) - 1))])];
+    sm.tab = h.tab; sm.row = h.row; sm.col = h.col;
+}
+
+bool RadioApp::key_settings_search(KeyCtx& kc) {
+    const int k = kc.k;
+    const bool arrow = kc.arrow;
+    SettingsModel& sm = ui.model.settings;
+    SettingsSearch& S = sm.search;
+    const int n = static_cast<int>(S.hits.size());
+    if (!arrow && k == 27) {   // ESC clears the query first, then leaves the search
+        if (!S.query.empty()) { S.query.clear(); S.edit.reset(); S.sel = S.first = 0; muisc::radio::detail::settings_search_refilter(S); settings_search_follow(); }
+        else settings_search_close(false);
+        return true;
+    }
+    if (!arrow && (k == 13 || k == 10)) {
+        if (n > 0) {
+            settings_search_follow();
+            const int tab = sm.tab;
+            settings_search_close(true);
+            sm.status = std::string("found it: ") + muisc::radio::detail::kSettingsTabs[std::clamp(tab, 0, 5)] + " tab";
+        }
+        return true;
+    }
+    if (arrow && (k == 'A' || k == 'B')) {
+        const int step = last_key_was_shifted() ? 5 : 1;
+        S.sel = std::clamp(S.sel + (k == 'B' ? step : -step), 0, std::max(0, n - 1));
+        settings_search_follow();
+        return true;
+    }
+    if (edit_text_key(S.query, S.edit, k, 60, nullptr)) {
+        S.sel = S.first = 0;
+        muisc::radio::detail::settings_search_refilter(S);
+        settings_search_follow();
+    }
+    return true;
+}
+
 bool RadioApp::key_settings(KeyCtx& kc) {
     [[maybe_unused]] int& k = kc.k;
     [[maybe_unused]] const bool arrow = kc.arrow;
@@ -319,6 +381,8 @@ bool RadioApp::key_settings(KeyCtx& kc) {
         if (key_settings_theme(kc)) return true;   // (the THEME picker / CREATE THEME overlay)
         if (key_settings_edit(kc)) return true;    // (a field is being edited)
         if (k == 3 || k == kKeyCtrlC) { settings_close(false); running = false; return true; }
+        if (sm.search.active) return key_settings_search(kc);          // the search of the settings has the keys
+        if (!arrow && k == '/') { settings_search_open(); return true; }   // "/" (SHIFT+7 on a German keyboard): search the options of every tab
         if (k == kKeyCtrlShiftU) {                                     // undo the last key change (up to 5, newest first)
             if (key_undo.empty()) { sm.status = "nothing to undo"; return true; }
             const KeyUndo u = key_undo.back();

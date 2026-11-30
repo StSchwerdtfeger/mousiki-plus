@@ -2897,6 +2897,12 @@ As usual [s] opens the radio settings. Same frame, tab strip and editing keys as
 [TAB] next tab, [UP]/[DOWN] rows, [<-/->] or [ENTER] change a value, [s] saves and closes,
 [ESC] / [q] discards (asks first when something changed).
 
+SEARCHING: [[Header]]
+[/] ([SHIFT+7] on a German keyboard) searches the options of every tab by name, value, description or
+key: the results appear while you type, the tab bar and the preview follow the highlighted one
+([UP]/[DOWN] choose, [SHIFT+UP/DOWN] jump 5). [ENTER] goes to the option, [ESC] clears the query and
+then goes back to where you were.
+
 The settings are stored in radio_config.txt, separate from the config.txt of the player. 
 Colors are not carried over between the two modes: the radio has its own palette and its 
 own theme choice, unless the option "Shared profile" is set to true.

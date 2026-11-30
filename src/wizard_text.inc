@@ -2922,6 +2922,12 @@ As usual [s] opens the radio settings. Same frame, tab strip and editing keys as
 [TAB] next tab, [UP]/[DOWN] rows, [<-/->] or [ENTER] change a value, [s] saves and closes,
 [ESC] / [q] discards (asks first when something changed).
 
+SEARCHING: [[Header]]
+[/] ([SHIFT+7] on a German keyboard) searches the options of every tab by name, value, description or
+key: the results appear while you type, the tab bar and the preview follow the highlighted one
+([UP]/[DOWN] choose, [SHIFT+UP/DOWN] jump 5). [ENTER] goes to the option, [ESC] clears the query and
+then goes back to where you were.
+
 The settings are stored in radio_config.txt, separate from the config.txt of the player. 
 Colors are not carried over between the two modes: the radio has its own palette and its 
 own theme choice, unless the option "Shared profile" is set to true.
@@ -3009,7 +3015,8 @@ chapters. A .cue file next to each book files records where you last stopped lis
 The books pane walks through the folders like a tree: a folder that holds other books shows as 
 [> Name  n books], ENTER goes into it (its own audio files come first, then the folders below), 
 the first row [<- ..] ENTER goes back up or hitting [ESC]. A search shows all books flat.
-
+)WIZ",
+R"WIZ(
 
 [[New Page]]
 4.1.1 THE AUDIO BOOK SCREEN AND ITS KEYS [[Header]]
@@ -3017,8 +3024,7 @@ the first row [<- ..] ENTER goes back up or hitting [ESC]. A search shows all bo
 PANES: [[Header]]
 BOOKS (left)      only folders: one row per book with its number of chapters. [ENTER] opens the book.
                   [/] searches the books, [ESC] shows all books again; in the chapter pane [ESC] goes 
-)WIZ",
-R"WIZ(                  back to the library pane; in a folder of the library pane [<-] and [ESC] go one step 
+                  back to the library pane; in a folder of the library pane [<-] and [ESC] go one step 
                   up in the folder hierarchy.
 CHAPTERS (right)  takes the place of the queue: the files of the open book in natural order
                   ("Chapter 2" before "Chapter 10"). A .m4b / .mka (or an MP3 with chapter frames)
@@ -3133,12 +3139,12 @@ NOTES: [[Header]]
            becomes the editor. First line = title, [ENTER] goes on to the text. [CTRL+SHIFT+s] saves; 
            [ESC] stops typing, then [SHIFT+s] saves, [ENTER] types on, [ESC] again discards. 
            The audio goes on while writing a note and the note is shown in the future when the respective 
-           time stamp is passed.
+)WIZ",
+R"WIZ(           time stamp is passed.
            [CTRL+n] goes on in the big notes overlay (same text, same caret), there [CTRL+n] comes back.
            A shown note: [CTRL+n] opens it there for editing. The time stamp (@ h:mm:ss) always stays
            whole.
-)WIZ",
-R"WIZ([SHIFT+l]  all notes in a full-screen overlay: the list left (chapter, time, title), the note right.
+[SHIFT+l]  all notes in a full-screen overlay: the list left (chapter, time, title), the note right.
            [ENTER] (or [t]) edits it right there, [f] shows it in the field, [SHIFT+p] plays from that 
            point (the note is in the field after the overlay is closed), the right pane becomes the
            editor,
@@ -3271,11 +3277,11 @@ STATIONS (radio): the whole station list, tap a station to tune it. UP / DOWN pa
 Long press on the phone: its own settings (base colours, size of the braille dots, PIN).
 
 NO CONNECTION? [[Header]] same Wi-Fi? A VPN blocks the home network unless "local network access" is allowed in it.
-Windows: [f] in the overlay opens the port in the firewall. Test: http://127.0.0.1:4747 on the computer.
+)WIZ",
+R"WIZ(Windows: [f] in the overlay opens the port in the firewall. Test: http://127.0.0.1:4747 on the computer.
 SAFE: [[Header]] off by default, home network only (other addresses are turned away), PIN for every
 command, 10 wrong PINs lock that one device out for a minute (not your phone), and 30 wrong PINs from
-)WIZ",
-R"WIZ(devices that never showed the right one close the door to such new devices for 10 minutes. A web page
+devices that never showed the right one close the door to such new devices for 10 minutes. A web page
 in your browser cannot use the remote. Plain HTTP: use it on a network you trust. Windows asks once whether
 Mousiki may accept connections: allow private networks.
 
@@ -3385,11 +3391,11 @@ seeks in beta. mousiki --query help gives the list of commands as its answer.
                                                                Ayano  (queue 3)
  queue remove <n>        remove title n                        removed Cupid de Locke
  queue shuffle           shuffle the queue                     queue shuffled
- queue clear *           empty the queue (asks for yes)        queue cleared (3 titles)
+)WIZ",
+R"WIZ( queue clear *           empty the queue (asks for yes)        queue cleared (3 titles)
  search <words>          filter the local list                 3 matches for "pumpkins"
  search                  clear the filter                      filter cleared: 120 titles
-)WIZ",
-R"WIZ( playlists               the saved playlists, numbered         1. Meow-Music
+ playlists               the saved playlists, numbered         1. Meow-Music
  playlist <n>            queue playlist n (starts it if idle)  playlist 1 queued: 4 titles  now: ...
  filter                  list the library filters (SHIFT+t)    * jazz = artist:coltrane (permanent)
  filter add <name> <q>   a filter for this session             filter jazz = artist:coltrane ...
@@ -3508,11 +3514,11 @@ ALSO IN THE RADIO: [[Header]]
  set <setting> <on|off|toggle> the on/off rows: PulseWave, OnAirAscii, DummyButtons, Visualizer,
                                StereoSound, NormalizeVolume, TuneNoise, MarqueeScrolling,
                                UseOscilloscope, UseSpectrogram; saved at once; not over the network
- hooks.cli                     on <event> = <commands>
+)WIZ",
+R"WIZ( hooks.cli                     on <event> = <commands>
    Events                      station-change, pause, resume, stream-error, idle
    Filled in                   {station} {title} {artist} {state} {volume}; at most 8 runs in 10 s
-)WIZ",
-R"WIZ(   Shared with the player      pause / resume fire in both; track-change / queue-empty only in the player
+   Shared with the player      pause / resume fire in both; track-change / queue-empty only in the player
  quit                          only: mousiki --cmd quit
 
 [[New Page]]
@@ -3691,14 +3697,14 @@ MultiViz3                          0
 TopPaneRatio                       2
 MultiVizRatio                      0
 TopPaneWideSpectrum                false
-UseOscilloscope                    true
+)WIZ",
+R"WIZ(UseOscilloscope                    true
 UseSpectrogram                     true
 UseSphere                          true
 UseMilkDrop                        true
 MilkDropView                       false
 MilkDropPresets                    (empty)
-)WIZ",
-R"WIZ(MilkDropDefaultPreset              (empty)
+MilkDropDefaultPreset              (empty)
 MilkDropGpu                        (empty)
 MilkDropFrameRate                  30
 MilkDropResolution                 480
@@ -3892,7 +3898,8 @@ TranslateTo                        en
 TranslateFrom                      auto
 AutoSave                           true
 AutoSaveIndicator                  true
-AutoSaveDelayInSec                 30
+)WIZ",
+R"WIZ(AutoSaveDelayInSec                 30
 AutoSaveChr                        •
 AutoSaveIndicatorType              blink
 AutoSaveC1                         (empty)
@@ -3900,8 +3907,7 @@ AutoSaveC2                         (empty)
 
 [[New Page]]
 6.4 DEFAULT VALUES: HOTKEYS [[Header]]
-)WIZ",
-R"WIZ(
+
 The hotkeys as they are bound without a HKey...= line in config.txt (the word after HKey is the action).
 
 Setting                            s

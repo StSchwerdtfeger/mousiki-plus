@@ -6972,6 +6972,56 @@ def search_wav_tags(binary, root, scripts):
         sess.kill()
 
 
+def radio_settings_search(binary, root, scripts):
+    """Radio Settings: "/" (SHIFT+7 on a German keyboard) searches the options of every tab; the highlighted result moves the tab and the cursor
+    (so the preview box follows it), ENTER keeps the place, ESC clears the query and then goes back to where the cursor was."""
+    home = os.path.join(root, "rss_home")
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    with open(os.path.join(cfgdir, "stations.txt"), "w", encoding="utf-8") as f:
+        f.write("# name | genre | country | codec | kbps | url | [*] favorite\nPlain Station | Rock | US | MP3 | 128 | http://127.0.0.1:9/c | *\n")
+    with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nStartMode=radio\nWizardSeen=true\n" % os.path.join(root, "music"))
+    sess = Session(binary, home, scripts, {"MOUSIKI_RADIO_NULL": "1"})
+    try:
+        for _ in range(30):
+            sess.pump(0.5)
+            if "Plain Station" in sess.text():
+                break
+        sess.send(b"\x1b", 1.0)
+        close_wizard(sess)
+        sess.send("s", 1.5)
+        check("[/] Search" in sess.text(), "radio settings search: the hint line names the search key")
+        sess.send("/", 0.8)
+        check("Search: " in sess.text() and "Type what you look for" in sess.text(), "radio settings search: / opens the search")
+        for ch in "marquee":
+            sess.send(ch, 0.15)
+        sess.pump(0.8)
+        t = sess.text()
+        check("Marquee" in t and "option" in t, "radio settings search: Marquee is found")
+        check("[GENERAL]" in t, "radio settings search: the tab bar follows the highlighted result (GENERAL)")
+        sess.send(b"\x1b", 0.6)
+        check("Type what you look for" in sess.text(), "radio settings search: ESC clears the query")
+        sess.send(b"\x1b", 0.6)
+        check("Search: " not in sess.text() and "[COLORS]" in sess.text(), "radio settings search: ESC again goes back to the tab it came from")
+        sess.send("/", 0.6)
+        for ch in "marquee":
+            sess.send(ch, 0.15)
+        sess.pump(0.6)
+        sess.send("\r", 1.0)
+        t = sess.text()
+        check("Search: " not in t and "[GENERAL]" in t and "Marquee" in t, "radio settings search: ENTER goes to the option on its tab")
+        sess.send("/", 0.6)
+        for ch in "random channel":
+            sess.send(ch, 0.1)
+        sess.pump(0.6)
+        check("Random Channel" in sess.text(), "radio settings search: a key row of the REFERENCE tab is found too")
+        sess.send("\r", 1.0)
+        check("[REFERENCE]" in sess.text(), "radio settings search: ENTER goes to the REFERENCE tab")
+    finally:
+        sess.kill()
+
+
 def settings_search(binary, root, scripts):
     """Settings: "/" (SHIFT+7 on a German keyboard) searches the options of every tab; the highlighted result moves the tab and the cursor (so the
     preview follows), ENTER keeps the place, ESC goes back to where the cursor was."""
@@ -7622,6 +7672,8 @@ def run_scenario(name, binary, root, scripts):
         video_fx_picker_sizes(binary, root, scripts)
     elif name == "radio_shared_rows":
         radio_shared_rows(binary, root, scripts)
+    elif name == "radio_settings_search":
+        radio_settings_search(binary, root, scripts)
     elif name == "radio_settings_preview":
         radio_settings_preview(binary, root, scripts)
     elif name == "radio_sign_border":
@@ -7727,7 +7779,7 @@ def run_scenario(name, binary, root, scripts):
 
 
 SCENARIOS = ["narrow80", "narrow100", "main", "read_lyrics_play", "karaoke_timing", "book_speed_and_devices", "paging_and_translit_row",
-             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "queue_search_colors", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_pane_style", "xdg_dirs", "settings_cli_row", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch"]
+             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "queue_search_colors", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch"]
 
 
 def main():

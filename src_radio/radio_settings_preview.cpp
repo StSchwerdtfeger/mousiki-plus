@@ -247,6 +247,8 @@ void milk_end() {   // the preset from before comes back
 
 }  // namespace
 
+std::string settings_row_description(int id) { return desc_of(id); }
+
 void settings_preview_end() { milk_end(); pv().spec.set_visible(false); }
 
 void build_settings_preview(const Style& s, const UiModel& m, const RadioSettings& c, std::vector<std::string>& out) {

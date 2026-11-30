@@ -161,6 +161,25 @@ struct ListMenuModel {
 
 // The RADIO SETTINGS screen (key `s`). The renderer only needs the cursor and the cell being edited; the values
 // themselves live in the RadioSettings that is passed to render_radio_frame().
+// The search of the RADIO SETTINGS ("/", SHIFT+7 on a German keyboard): the options of every tab by name, value, category and description
+// (radio_settings_search.cpp). While it is open the highlighted result is the place the tab and the row cursor stand on, so the preview box
+// follows it; ENTER keeps that place, ESC puts the cursor back.
+struct SetHit {
+    int tab = 0, row = 0, col = 0;
+    std::string line;   // what the result list shows
+    std::string desc;   // searched, not shown
+};
+struct SettingsSearch {
+    bool active = false;
+    std::string query;
+    EditState edit;
+    int sel = 0, first = 0;
+    int orig_tab = 0, orig_row = 0, orig_col = 0;
+    std::vector<SetHit> index;
+    std::vector<int> hits;                                          // positions in `index`, best first
+    std::vector<std::vector<std::pair<size_t, size_t>>> marks;      // per hit: the matched byte ranges of its line
+};
+
 struct SettingsModel {
     bool open = false;
     int tab = 0;                  // 0 = COLORS, 1 = GENERAL, 2 = ANIMA/VIZ, 3 = PATHS
@@ -198,6 +217,7 @@ struct SettingsModel {
     int theme_io_row = 0;         // export: 0 name, 1 folder | import: 0 folder, 1 file list
     int theme_io_sel = 0;
     std::vector<std::filesystem::path> theme_io_files;
+    SettingsSearch search;   // "/": the search of the settings
 };
 
 // ---- LISTENING HISTORY menu (Shift+H): 1 HISTORY | 2 TOP CHANNELS | 3 HABITS ----------------------------------

@@ -1876,7 +1876,7 @@ The queue is a list of tracks that play **before** the normal list continues. Th
 
 ### Big queue overlay (`SHIFT+k`)
 
-The same idea as the big list overlay, for the queue: a large window that shows the QUEUE pane with many more rows. It is on `SHIFT+k` (and not on `q`) so that you cannot quit the app by accident. It shares the cursor with the small queue pane, and the queue is automatically focused while it is open, so the arrow keys move through the queue. The artist column has twice the room it has in the small pane (32 characters instead of 16, in a window wide enough for it).
+The same idea as the big list overlay, for the queue: a large window that shows the QUEUE pane with many more rows. Each row also shows the track's length (`mm:ss`) in a column at the right, when it is known (the small queue pane does not have this column). It is on `SHIFT+k` (and not on `q`) so that you cannot quit the app by accident. It shares the cursor with the small queue pane, and the queue is automatically focused while it is open, so the arrow keys move through the queue. The artist column has twice the room it has in the small pane (32 characters instead of 16, in a window wide enough for it).
 
 | Key | Action |
 |---|---|
@@ -3136,6 +3136,8 @@ Like the player's, the history is light-weight: the newest 10 000 lines are kept
 ### Radio settings
 
 `s` opens the radio's settings with the same frame, tab strip and editing keys as the player's (chapter 10): `TAB` next tab, `↑/↓` rows, `←/→` or `ENTER` change a switch, `ENTER` edits a colour, a folder or a key. **`s` saves and closes, `ESC` / `q` / `CTRL+c` discard** what was changed meanwhile and close. The settings always open on the first tab. They are stored in `radio_config.txt`; colours from the player's `config.txt` are not carried over. While a colour, folder or key is being edited (after `ENTER`), `←` / `→` move the caret (`SHIFT+←/→` marks, `HOME` / `END`, `CTRL+C/X/V` work as in every other field) and `TAB` stays in the field; only `ENTER` (apply) or `ESC` (cancel) leave it. Colour fields take digits only.
+
+**Search (`/`, `SHIFT+7` on a German keyboard).** Searches the options of every tab (the colour cells, GENERAL, ANIMA/VIZ, the folders and the keys of REFERENCE) by name, value, description or key, like the player's settings search. The results appear while you type, with the tab and the category of each; the tab strip and the preview box follow the highlighted result (`↑` / `↓` choose, `SHIFT+↑` / `SHIFT+↓` jump over five). `ENTER` goes to the tab and the row of the option, `ESC` clears the query and then goes back to the place you came from. The footer of the tabs shows `[/] Search`.
 
 <img alt="Radio settings, GENERAL tab" src="images_radio/radio_settings.jpg" width="510" />
 

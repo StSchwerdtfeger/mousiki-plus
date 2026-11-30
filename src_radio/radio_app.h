@@ -255,6 +255,10 @@ struct RadioApp {
     bool key_adev(KeyCtx& kc);
     bool key_settings(KeyCtx& kc);
     bool key_settings_theme(KeyCtx& kc);   // (a part of key_settings: the THEME picker / CREATE THEME overlay)
+    bool key_settings_search(KeyCtx& kc);  // (a part of key_settings: the search of the settings, "/")
+    void settings_search_open();
+    void settings_search_close(bool keep);
+    void settings_search_follow();         // the tab / row cursor goes to the highlighted result
     bool key_settings_edit(KeyCtx& kc);    // (a part of key_settings: a field is being edited)
     bool key_history(KeyCtx& kc);
     bool key_overlay_switch(KeyCtx& kc);   // the overlays that belong together switch directly (osci <-> spectrogram <-> their big overlays; stations <-> presets <-> station lists)
