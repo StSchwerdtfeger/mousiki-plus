@@ -48,7 +48,7 @@ Mousiki Plus is in its essence a terminal music player that was originally built
 >
 > | Measured, one run each ([details and method](#performance)) | Windows 11, Ryzen 9 7940HS | Linux, VM with 2 virtual cores |
 > |---|---|---|
-> | **Paused**, a track loaded | **1-2 %** of one core (0.4 % in the first run), **49 MB** | **1.1 %**, **40 MB** |
+> | **Paused**, a track loaded | **1-2 %** of one core, **49 MB** | **1.1 %**, **40 MB** |
 > | **Playing** with sphere, oscilloscope or spectrogram | **3-7 %**, **60 MB** | **5-7 %**, **50 MB** |
 > | **Video** 720p30 (incl. ffmpeg) | 58 % | 59 % |
 > | **MilkDrop** 480 px, 30 fps | 39 % (with a GPU) | 91 % (software rendering, no GPU) |
