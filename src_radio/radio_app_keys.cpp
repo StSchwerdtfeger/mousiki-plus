@@ -29,7 +29,9 @@ bool RadioApp::key_wizard(KeyCtx& kc) {
             else if (k == 'D') wk = wizard::Key::Left;
             else if (k == 'A') wk = last_key_was_ctrl() ? wizard::Key::Top : shifted ? wizard::Key::PageUp : wizard::Key::Up;
             else if (k == 'B') wk = last_key_was_ctrl() ? wizard::Key::Bottom : shifted ? wizard::Key::PageDown : wizard::Key::Down;
-        } else if (k == 27 || k == 'q' || k == 'Q' || key_translate(cfg, k) == 'W') wk = wizard::Key::Close;
+        } else if (k == kKeyHome) wk = wizard::Key::Top;                    // HOME / END: the start / end of a page, the first / last entry of the contents
+        else if (k == kKeyEnd) wk = wizard::Key::Bottom;
+        else if (k == 27 || k == 'q' || k == 'Q' || key_translate(cfg, k) == 'W') wk = wizard::Key::Close;
         else if (k == 13 || k == 10) wk = wizard::Key::Enter;
         else if (k == 8 || k == 127) wk = wizard::Key::Back;                 // BACKSPACE and [t]: the table of content
         else if (k == 't' || k == 'T') wk = wizard::Key::Contents;
@@ -84,7 +86,8 @@ bool RadioApp::key_cheat(KeyCtx& kc) {
             if (k == 'A') ui.model.cheat_scroll -= nav_jump(10);        // up (SHIFT / PgUp: a page); the renderer clamps both ends
             else if (k == 'B') ui.model.cheat_scroll += nav_jump(10);   // down
             else if (k == 'C' || k == 'D') { ui.model.cheat_tab = muisc::cheat_tabs::step(ui.model.cheat_tab, ui.model.cheat_tab_count, k == 'C' ? 1 : -1, false); ui.model.cheat_scroll = 0; }
-        } else if (k == '\t') { ui.model.cheat_tab = muisc::cheat_tabs::step(ui.model.cheat_tab, ui.model.cheat_tab_count, 1, true); ui.model.cheat_scroll = 0; }
+        } else if (k == kKeyHome) ui.model.cheat_scroll = 0;       // HOME / END: the top / bottom (the renderer clamps)
+        else if (k == kKeyEnd) ui.model.cheat_scroll = 1 << 20; else if (k == '\t') { ui.model.cheat_tab = muisc::cheat_tabs::step(ui.model.cheat_tab, ui.model.cheat_tab_count, 1, true); ui.model.cheat_scroll = 0; }
         else if (k == '?' || k == 27) ui.model.cheat_open = false;
         else if (k == 'j') ++ui.model.cheat_scroll;
         else if (k == 'k') --ui.model.cheat_scroll;
@@ -593,6 +596,10 @@ bool RadioApp::key_main(KeyCtx& kc) {
 
     if (k == kKeyShiftLeft || k == kKeyShiftRight) { ui.step_bank(k == kKeyShiftRight ? +1 : -1); return true; }   // main UI: previous / next preset
 
+    if (!arrow && !text_entry_active() && (k == kKeyHome || k == kKeyEnd)) {   // HOME / END: the first / last station
+        ui.model.cursor = k == kKeyHome ? 0 : std::max(0, nvis - 1);
+        return true;
+    }
     if (arrow) {   // Left / Right do nothing in the main UI any more (channels: n / b / # / presets)
         if (k == 'A') ui.model.cursor = std::max(0, ui.model.cursor - nav_jump(10));   // SHIFT+arrow / PgUp / PgDn: a page
         else if (k == 'B') ui.model.cursor = std::min(std::max(0, nvis - 1), ui.model.cursor + nav_jump(10));

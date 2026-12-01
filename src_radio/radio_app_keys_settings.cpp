@@ -529,6 +529,11 @@ bool RadioApp::key_settings(KeyCtx& kc) {
             sm.dirty = true; sm.status.clear();
             apply_audio();
         };
+        if (!arrow && !text_entry_active() && (k == kKeyHome || k == kKeyEnd)) {   // HOME / END: the first / last row
+            sm.row = k == kKeyHome ? 0 : nrows - 1;
+            fix_col();
+            return true;
+        }
         if (arrow) {
             const int step = nav_jump(10);   // SHIFT+UP / DOWN (also PgUp / PgDn): ten rows at a time
             if (k == 'A') sm.row = std::max(0, sm.row - step);

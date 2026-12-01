@@ -32,6 +32,10 @@ bool RadioApp::key_browse(KeyCtx& kc) {
             else if (bm.cursor >= 0 && bm.cursor < nres) browse_tune((*bm.results)[static_cast<size_t>(bm.cursor)]);
             return true;
         }
+        if (!in_field && !arrow && (k == kKeyHome || k == kKeyEnd)) {   // HOME / END: the first / last result
+            bm.cursor = k == kKeyHome ? 0 : std::max(0, nres - 1);
+            return true;
+        }
         if (arrow && (k == 'A' || k == 'B')) {
             if (!in_field) {                                       // RESULTS: move the cursor
                 if (k == 'A') bm.cursor = std::max(0, bm.cursor - nav_jump(10));
@@ -110,6 +114,7 @@ bool RadioApp::key_lists_menu(KeyCtx& kc) {
         if (lm.tab == 1) {
             // --- tab 2: SAVED STATION LISTS
             if (k == 9) { lm_mfocus(lm.mfocus == ListManageFocus::Search ? ListManageFocus::List : ListManageFocus::Search); return true; }
+            if (!arrow && lm.mfocus == ListManageFocus::List && (k == kKeyHome || k == kKeyEnd)) { lm.mcursor = k == kKeyHome ? 0 : std::max(0, nman - 1); return true; }   // HOME / END: the first / last list
             if (arrow && (k == 'A' || k == 'B')) {
                 lm.mcursor = k == 'A' ? std::max(0, lm.mcursor - nav_jump(10)) : std::min(std::max(0, nman - 1), lm.mcursor + nav_jump(10));
                 return true;
@@ -157,6 +162,7 @@ bool RadioApp::key_lists_menu(KeyCtx& kc) {
             return true;
         }
         if (lm.focus == ListFocus::Stations) {
+            if (!arrow && (k == kKeyHome || k == kKeyEnd)) { lm.cursor = k == kKeyHome ? 0 : std::max(0, nstat - 1); return true; }   // HOME / END: the first / last station
             if (arrow && (k == 'A' || k == 'B')) {
                 lm.cursor = k == 'A' ? std::max(0, lm.cursor - nav_jump(10)) : std::min(std::max(0, nstat - 1), lm.cursor + nav_jump(10));
                 return true;

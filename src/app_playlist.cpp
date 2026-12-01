@@ -1082,6 +1082,7 @@ void App::handle_playlist_key(int key) {
     }
     // Arrows collapse to 'A'..'D' app-wide; last_key_was_arrow() is what
     // tells a real arrow from a typed capital.
+    home_end_as_ctrl_arrow(key);   // HOME / END: the first / last row of the list that has the keys (not while text is being typed)
     const bool arrow = last_key_was_arrow();
     if (!arrow && key_is("HKeyTranslit", key)) { toggle_latin_letters(); return; }   // SHIFT+" : Latin letters on / off (create / edit and manage tabs)
     // Tab switch: plain Left/Right, as in the meta editor and Settings --

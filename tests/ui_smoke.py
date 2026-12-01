@@ -4964,6 +4964,26 @@ def ctrl_up_down_edges(binary, root, scripts):
         sess.send(CUP, 0.8)
         check(sess.text() == otop, "queue overlay: CTRL+Up is back at the top")
         sess.send(b"\x1b", 0.8)
+        # HOME / END do the same (a keyboard with the keys): the queue overlay is open's counterpart, so close it first
+        HOME, END = b"\x1b[H", b"\x1b[F"
+        sess.send(b"\t", 0.6)   # the library pane has the keys again
+        sess.send(END, 0.8)
+        check(last(sess.text()) and not first(sess.text()), "library pane: END jumps to the last track")
+        sess.send(HOME, 0.8)
+        check(first(sess.text()) and not last(sess.text()), "library pane: HOME jumps to the first track")
+        sess.send("L", 1.0)
+        sess.send(END, 0.8)
+        check(last(sess.text()), "list overlay: END jumps to the last track")
+        sess.send(HOME, 0.8)
+        check(first(sess.text()) and not last(sess.text()), "list overlay: HOME jumps to the first track")
+        sess.send(b"\x1b", 0.8)
+        sess.send("K", 1.0)
+        otop2 = sess.text()
+        sess.send(END, 0.8)
+        check(sess.text() != otop2 and "( 4 more )" not in sess.text(), "queue overlay: END shows the end of the queue")
+        sess.send(HOME, 0.8)
+        check(sess.text() == otop2, "queue overlay: HOME is back at the top")
+        sess.send(b"\x1b", 0.8)
         check(sess.alive(), "ctrl up / down: the program is still running")
     finally:
         sess.kill()

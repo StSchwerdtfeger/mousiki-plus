@@ -250,6 +250,7 @@ void App::history_queue_smart(int col, int row) {
 
 void App::handle_history_key(int key) {
     if (key == 0) return;
+    home_end_as_ctrl_arrow(key);   // HOME / END: the first / last row (the history has no text field)
     const bool arrow = last_key_was_arrow();
 
     // ESC in the smart grid only gives the focus back to the track list.

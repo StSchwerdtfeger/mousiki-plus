@@ -246,6 +246,7 @@ void App::handle_browse_key(int key) {
     // Big folder overlay (SHIFT+f): takes the keys it needs (tree navigation, search, `f`), the playback keys fall through.
     if (folder_overlay_active() && folder_overlay_key(key)) return;
     if (convert_overlay_active() && convert_overlay_key(key)) return;
+    if ((list_overlay_active() || queue_overlay_active()) && !(queue_overlay_active() && qst_.find_edit)) home_end_as_ctrl_arrow(key);   // HOME / END: the first / last row
     if (list_overlay_active()) {
         if (last_key_was_arrow() && last_key_was_ctrl() && (key == 'A' || key == 'B')) {   // CTRL+Up / Down: the first / last entry
             list_overlay_edge(key == 'A' ? -1 : 1);

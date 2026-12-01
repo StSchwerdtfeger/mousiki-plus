@@ -677,6 +677,15 @@ bool TerminalIO::wait_input(int ms) const {
 #endif
 }
 
+bool home_end_as_ctrl_arrow(int& key) {
+    if (g_last_key_was_arrow || g_text_entry_requested || (key != kKeyHome && key != kKeyEnd)) return false;
+    key = key == kKeyHome ? 'A' : 'B';
+    g_last_key_was_arrow = true;
+    g_last_key_was_ctrl = true;
+    g_last_key_was_shifted = false;
+    return true;
+}
+
 int TerminalIO::poll_key_raw() {
     reassert_raw_mode();
     g_last_key_was_shifted = false;

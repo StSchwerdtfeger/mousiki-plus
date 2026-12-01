@@ -746,7 +746,8 @@ MOVING THROUGH LISTS:[[Header]]
 [SHIFT+up/down]  page up / down      [CTRL+up/down]  first / last row
                  [CTRL+up/down] works in the library and queue panes, the big list / queue / folder
                  overlays, the playlist editor, the history, the cheat sheet and this wizard (also in the
-                 radio). Where a desktop keeps CTRL+up/down for itself, use [HOME] / [END] or
+                 radio). [HOME] / [END] do the same, but not while a text field has the keyboard (there
+                 they move the caret). Where a desktop keeps CTRL+up/down for itself, use [HOME] / [END] or
                  [SHIFT+up/down].
 [PgUp] / [PgDn]  the same page keys. Not every keyboard has them without FN and some terminals
                  handle FN keys badly, so [SHIFT+up/down] does the same everywhere.

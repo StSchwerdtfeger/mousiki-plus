@@ -518,6 +518,7 @@ void App::folder_overlay_filter() {
 }
 
 bool App::folder_overlay_key(int key) {
+    if (!fo_->search) home_end_as_ctrl_arrow(key);   // HOME / END: the first / last row (in the search field they move the caret)
     const bool arrow = last_key_was_arrow();
     const int total = static_cast<int>(fo_->view.size());
     const int rows = std::max(1, fo_->rows);

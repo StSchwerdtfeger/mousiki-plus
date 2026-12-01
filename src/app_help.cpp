@@ -243,6 +243,8 @@ void App::build_cheatsheet_screen(std::ostringstream& frame, int W) const {
         // --- Navigation & View: moving around the lists and what they show ---
         {"NAVIGATION & VIEW (MAIN UI)", "HKeyNavigateUp", "Explore list (up)"},
         {nullptr, "HKeyNavigateDown", "Explore list (down)"},
+        {nullptr, "#SHIFT+UP/DOWN  PgUp/PgDn", "Lists and overlays: a page up / down"},
+        {nullptr, "#CTRL+UP/DOWN  HOME/END", "Lists, overlays, the playlist menu and the wizard: the first / last row (HOME / END only while no text field has the keyboard)"},
         {nullptr, "HKeySwitchBetweenCards", "Switch between panels (list / queue)"},
         {nullptr, "HKeyFilterForFolder", "Filter by folder"},
         {nullptr, "HKeyClearFilter", "Clear filter"},

@@ -168,8 +168,10 @@ bool App::browse_open_key(const std::string& action, int key, int lookup_key, si
     return true;
 }
 
-bool App::browse_nav_queue_key(const std::string& action, int key, int lookup_key, size_t list_len) {
-    (void)key; (void)lookup_key; (void)list_len;
+bool App::browse_nav_queue_key(const std::string& action_in, int key, int lookup_key, size_t list_len) {
+    (void)lookup_key;
+    std::string action = action_in;
+    if (action.empty() && home_end_as_ctrl_arrow(key)) action = key == 'A' ? "HKeyNavigateUp" : "HKeyNavigateDown";   // HOME / END: the first / last row
     if (action == "HKeySwitchBetweenCards") { // Tab: toggle Up/Down + reorder focus between the list and the queue
         // The queue pane is hidden behind the big list overlay and the queue
         // always has focus inside the big queue overlay, so there is nothing

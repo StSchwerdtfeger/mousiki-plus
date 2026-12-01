@@ -519,6 +519,7 @@ void App::handle_karaoke_key(int key) {
 }
 
 void App::handle_cheatsheet_key(int key) {
+    if (!cheat_->searching) home_end_as_ctrl_arrow(key);   // HOME / END: the top / bottom
     const bool arrow = last_key_was_arrow();
     if (cheat_->searching) {   // SHIFT+s: the search field has the keyboard
         const int n = static_cast<int>(cheat_->result_rows.size());
@@ -550,6 +551,7 @@ void App::handle_wizard_key(int key) {
     // The wizard keeps its own page / part / contents state (src/wizard.cpp); here the key only has to be named.
     // Nothing reaches the player underneath: the wizard is a full-screen view like the cheat sheet, and playback
     // simply keeps running.
+    if (!wizard_->st.searching) home_end_as_ctrl_arrow(key);   // HOME / END: the start / end of a page, the first / last entry of the contents
     const bool arrow = last_key_was_arrow();
     if (wizard_->st.searching) { wizard::search_key(wizard_->st, key, arrow, arrow && last_key_was_shifted()); return; }   // SHIFT+s: the query has the keyboard
     wizard::Key wk = wizard::Key::None;

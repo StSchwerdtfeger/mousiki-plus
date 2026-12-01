@@ -211,6 +211,8 @@ const CheatRow kCheatRows[] = {
     {nullptr, "}", "Back to live"},
     // --- Navigation ---
     {"NAVIGATION (MAIN UI)", "UP / DOWN", "Move the cursor in the STATIONS list"},
+    {nullptr, "SHIFT+UP/DOWN  PgUp/PgDn", "Lists: a page up / down"},
+    {nullptr, "CTRL+UP/DOWN  HOME/END", "Lists and menus: the first / last row (HOME / END only while no text field has the keyboard)"},
     {nullptr, "SHIFT+t", "Toggle the STATIONS sort: list order <-> name A-Z (also for the search results)"},
     {nullptr, "\"", "Latin letters on / off: Japanese kana, Korean and Chinese station names and titles shown in Latin letters (the same switch as in the music player; SHIFT+' on a US keyboard)"},
     // --- Presets ---
