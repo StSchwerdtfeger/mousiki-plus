@@ -759,6 +759,9 @@ private:
         void queue_after_move(int from, int to); // a manual move just ends the current "a" run
     };
     QueueState qst_;
+    // The info row (info_row.h): when the queue lock was last toggled (its sentence shows for 4 s), and when the app started (the fleeting tips).
+    std::chrono::steady_clock::time_point lock_toggled_at_{};
+    std::chrono::steady_clock::time_point started_at_ = std::chrono::steady_clock::now();
     static constexpr int kQueueSearchRows = 3;     // the bar's box
     bool queue_find_match(const std::string& query, size_t idx) const;
     // Every tag of the queue's local files (also the ones no screen shows), read by ffprobe in the background once the search
@@ -2495,6 +2498,8 @@ private:
     std::vector<std::string> build_progress_panel(int width) const;
     std::vector<std::string> build_search_bar(int width) const;
     std::vector<std::string> build_list_panel(int width, int height) const;
+    bool info_row_shown() const;                   // the InfoBar setting, on the music player's main screen
+    std::string build_info_row(int width) const;   // the info row at the bottom of the main screen (plain text, exactly `width` columns or "")
     std::vector<std::string> build_queue_panel(int width, int height, bool wide_artist = false) const;   // wide_artist: the big overlay gives the artist column twice the room
 };
 

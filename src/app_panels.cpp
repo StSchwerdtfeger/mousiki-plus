@@ -3,6 +3,7 @@
 // Split out of app.cpp; the includes are the same as there.
 #include "terminal_font.h"
 #include "app.h"
+#include "info_row.h"
 #include "vivid.h"
 #include "app_state_sleep.h"
 #include "playlist_state.h"
@@ -348,7 +349,8 @@ constexpr int kMinListRows = 4;    // list / queue rows the window must still ha
 bool App::show_metadata_panel(int total_width) const {
     if (total_width - 4 - 2 < kMetaMinW) return false;
     const int panel_rows = disk_.height() + 2;
-    const int chrome = static_cast<int>(build_progress_panel(total_width).size() + build_search_bar(total_width).size());
+    const int chrome = static_cast<int>(build_progress_panel(total_width).size() + build_search_bar(total_width).size())
+                     + (info_row_shown() ? 1 : 0);   // the info row under the panes (info_row.h)
     return term_rows_ - 1 - 2 - (panel_rows + chrome) >= kMinListRows;
 }
 
@@ -2041,6 +2043,68 @@ std::vector<std::string> App::build_queue_panel(int total_width, int height, boo
     }
     out.push_back(box_bottom(total_width, footer, border_ansi_bottom));
     return out;
+}
+
+
+// The info row (info_row.h) is drawn under the list and queue panes on the music player's main screen, when the InfoBar setting is on.
+bool App::info_row_shown() const {
+    return settings_.info_bar && !audiobook_;
+}
+
+// The text of the info row for the current state: the search box, the queue lock, a fleeting tip, or the highlighted track.
+std::string App::build_info_row(int width) const {
+    using clock = std::chrono::steady_clock;
+    InfoRowInput in;
+    in.enabled = info_row_shown();
+    in.search_mode = (mode_ == Mode::Search);
+    in.queue_focused = qst_.focus;
+    in.queue_locked = qst_.locked;
+    if (lock_toggled_at_ != clock::time_point{})
+        in.ms_since_lock_toggle = std::chrono::duration_cast<std::chrono::milliseconds>(clock::now() - lock_toggled_at_).count();
+    in.lock_key = hotkey_text("HKeyQueueLock", "!");
+    const int64_t now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(clock::now() - started_at_).count();
+    auto key_of = [this](const std::string& action, const std::string& fallback) { return hotkey_text(action.c_str(), fallback.c_str()); };
+    in.tip = FleetingTips(default_tips(key_of)).tip_at(now_ms, in.search_mode);
+
+    // The highlighted row: the queue when it has the focus, else the list (only the local and online lists have tracks to name).
+    if (qst_.focus) {
+        if (qst_.selected >= 0 && qst_.selected < static_cast<int>(queue_.size())) {
+            const QueueItem& q = queue_[static_cast<size_t>(qst_.selected)];
+            in.is_track = true;
+            in.title = q.is_local ? list_row_title(q.local_path, q.title) : q.title;
+            in.artist = q.artist;
+            in.duration_sec = q.duration_sec;
+            if (q.is_local) {
+                std::lock_guard<std::mutex> lk(row_meta_mutex_);
+                auto it = row_meta_cache_.find(path_utf8(q.local_path));
+                if (it != row_meta_cache_.end()) {
+                    in.duration_sec = it->second.duration_sec;
+                    if (!it->second.artist.empty()) in.artist = it->second.artist;
+                    else if (it->second.tags_resolved) in.artist.clear();
+                }
+            }
+        }
+    } else if (list_source_ == ListSource::Local && selected_ >= 0 && selected_ < static_cast<int>(local_view_.size())) {
+        const auto& t = local_view_[static_cast<size_t>(selected_)];
+        in.is_track = true;
+        in.title = list_row_title(t.path, t.title);
+        in.artist = t.folder_artist;
+        std::lock_guard<std::mutex> lk(row_meta_mutex_);
+        auto it = row_meta_cache_.find(path_utf8(t.path));
+        if (it != row_meta_cache_.end()) {
+            in.duration_sec = it->second.duration_sec;
+            if (!it->second.artist.empty()) in.artist = it->second.artist;
+            else if (it->second.tags_resolved) in.artist.clear();
+        }
+    } else if (list_source_ == ListSource::Online && selected_ >= 0 && selected_ < static_cast<int>(online_view_.size())) {
+        const auto& r = online_view_[static_cast<size_t>(selected_)];
+        in.is_track = true;
+        in.title = r.title;
+        in.artist = r.uploader;
+        in.duration_sec = r.duration_sec;
+    }
+    // Folder and playlist rows (and an empty list) leave is_track false: the row is blank there.
+    return info_row_text(in, width);
 }
 
 } // namespace muisc

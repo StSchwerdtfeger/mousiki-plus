@@ -2,6 +2,7 @@
 // Part of class App (src/app.h): The keyboard: App::handle_key for the main screen.
 // Split out of app.cpp; the includes are the same as there.
 #include "app.h"
+#include "info_row.h"
 #include "app_state_vf.h"
 #include "app_state_fo.h"
 #include "playlist_state.h"
@@ -327,6 +328,8 @@ void App::handle_browse_key(int key) {
     }
     if (audiobook_ && key == 'Y' && !last_key_was_arrow()) action = "HKeyBarsMenu";   // SHIFT+y: the spectrum bars' options of the audio book (SHIFT+b is the bookmark there)
     if (audiobook_ && book_intercept(action, key)) return;   // the audio book player's own keys (and what it does not offer)
+    // SPACE: play / pause, unless a hotkey is bound to it or a text field has the keyboard (then the space is typed, as before).
+    if (space_toggles_play(key, last_key_was_arrow(), action) && !text_entry_active()) { act_play_pause(); return; }
 
     if (browse_open_key(action, key, lookup_key, list_len)) return;
     if (browse_nav_queue_key(action, key, lookup_key, list_len)) return;
