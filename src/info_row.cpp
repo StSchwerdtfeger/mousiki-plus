@@ -16,7 +16,7 @@ const int64_t kTipPeriodMs = 120000;
 std::string length_text(double sec) {
     if (sec <= 0) return "--:--";
     const long total = static_cast<long>(sec + 0.5);
-    char buf[16];
+    char buf[32];
     std::snprintf(buf, sizeof buf, "%02ld:%02ld", total / 60, total % 60);
     return buf;
 }
