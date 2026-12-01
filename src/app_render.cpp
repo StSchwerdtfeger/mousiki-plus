@@ -894,7 +894,9 @@ std::string App::render_frame(TerminalIO& term) {
     // something IS drawn here, its rows are reserved up front, so the prompt
     // and the loading indicator keep a fixed position and the layout never
     // jitters.
-    if (info_row_on) frame << "\x1b[2m" << info_line << "\x1b[0m\n";
+    // Padded to the full width: the terminal only overwrites the columns this row prints, so a shorter text would leave the end of
+    // the previous one on screen (the garbled times when the cursor moves between tracks of different lengths).
+    if (info_row_on) frame << "\x1b[2m" << pad_right(info_line, W) << "\x1b[0m\n";
     if (!prompt_lines.empty()) {
         // Same yellow-on-black as the meta menu's own confirmation footer.
         // wrap_lines() already cut these to W - 2, and the " "+...+" "
