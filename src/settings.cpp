@@ -1080,6 +1080,7 @@ const SimpleSetting kSimpleSettings[] = {
     SIMPLE_FLAG("EqualizerEnabled", nullptr, eq_enabled, "\n"),
     SIMPLE_FLAG2("ElimentDisk", "Eliment_disk", "Element_disk", element_disk, "\n"),
     SIMPLE_FLAG2("ElimentQueue", "Eliment_queue", "Element_queue", element_queue, "\n"),
+    SIMPLE_FLAG("InfoBar", nullptr, info_bar, "\n## true , false (default true) -- the row at the bottom of the main screen: the full title, artist and length of the highlighted track, the search box and queue hints, and short tips about the big menus (SHIFT+w, <, ?)\n"),
     SIMPLE_FLAG2("ElimentWaveForm", "Eliment_waveform_progress_bar", "Element_waveform", element_waveform, "\n"),
     SIMPLE_FLAG2("ElimentLyrics", "Eliment_lyrics", "Element_lyrics", element_lyrics, "\n"),
     SIMPLE_FLAG2("Visualizer", "Eliment_visualizer", "Element_visualizer", element_visualizer, "\n"),

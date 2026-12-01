@@ -1065,3 +1065,13 @@ TEST(settings_milkdrop_dither_is_its_own) {
     CHECK_EQ(back.milkdrop_dither, 3);
     CHECK_EQ(back.video_dither, 6);
 }
+
+TEST(info_bar_setting_round_trips_and_defaults_on) {
+    CHECK(Settings{}.info_bar);
+    mt::TempHome home;
+    Settings s = load_settings();
+    CHECK(s.info_bar);
+    s.info_bar = false;
+    save_settings(s);
+    CHECK(!load_settings().info_bar);
+}

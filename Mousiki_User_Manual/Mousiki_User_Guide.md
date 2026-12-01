@@ -2435,6 +2435,7 @@ With the default thin borders, **three panes I** looks like this:
 | Playback | list, loop, shuffle, stop, queue then stop | The play mode. Same as the `m` key (`loop` is the mode shown as *repeat*). With titles in the queue, *list* is **LQ** (the queue in its order; it loops while locked; unlocked it is played once, then playback stops, shown as `Q`) and *shuffle* is **SQ** (a random title of the queue, every title once per round); see *The play modes*. (`PlaybackMode=`) |
 | Show Outwritten Mode | true, false | Default **true**. (`ShowModeText=`) For 2.5 seconds after the play mode changed (`m`, or the queue filled, emptied or was locked), the small mode box grows and spells the mode out, e.g. *Shuffle Library List*. Off: the box keeps showing only its letter (`L`, `LQ`, `R`, `S`, `SQ`, `O`, `Q`). |
 | Display queue | Shows or hides the Queue panel. (Not in the audio book mode: the chapter list is always there.) |
+| Info Row | Shows or hides the row at the bottom of the main screen: the full title, artist and length of the highlighted track, the search box prefixes, the queue's *locked* explanation and short tips about the big menus (`SHIFT+w`, `<`, `?`). Off gives the row back to the panes. (`InfoBar=true` / `false`, default **on**.) |
 
 **MODES ON/OFF AND ORDER**
 

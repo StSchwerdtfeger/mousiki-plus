@@ -1944,6 +1944,11 @@ marquee.
 [Display queue:][[Legend]]                                    shows or hides the Queue panel (not in the audio book
                                                   mode).
 
+[Info Row:][[Legend]]                                        shows or hides the row at the bottom of the main screen:
+                                                  the full title, artist and length of the highlighted track,
+                                                  the search box prefixes, the queue's locked explanation and
+                                                  short tips about the big menus. (InfoBar=true / false.)
+
 [MODES ON/OFF AND ORDER:][[Header]]
 [Use Music Player / Use Radio / Use Audio Books:][[Legend]]   false = the mode is left out of the [SHIFT and +]
                                                   cycle; one mode always stays on, the remaining mode set
@@ -3617,6 +3622,7 @@ CoverChroma                        off
 CoverSearch                        default
 ElimentDummyButtons                true
 ElimentQueue                       true
+InfoBar                            true
 ElimentWaveForm                    true
 VolumeIndicator                    disk
 VolumeGradient                     false

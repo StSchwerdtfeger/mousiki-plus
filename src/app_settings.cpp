@@ -823,6 +823,7 @@ std::string App::settings_get_value(int row, int col) const {
             case kSidDiskBorder: v = settings_.disk_border; break;
             case kSidSharpCorners: v = settings_.sharp_corners; break;
             case kSidQueue: v = settings_.element_queue; break;
+            case kSidInfoBar: v = settings_.info_bar; break;
             case kSidWave: v = settings_.element_waveform; break;
             case kSidVizField: v = settings_.element_vizfield; break;
             case kSidLyricsEngine: v = settings_.element_lyrics; break;
@@ -1493,6 +1494,7 @@ void App::settings_commit_edit_impl() {
             case kSidMdUseFx: settings_.milkdrop_fx_on = is_true; milkdrop_pic_key_.clear(); break;
             case kSidMdAuto: milkdrop_auto_set(is_true); break;
             case kSidQueue: settings_.element_queue = is_true; break;
+            case kSidInfoBar: settings_.info_bar = is_true; break;
             case kSidWave: settings_.element_waveform = is_true; break;
             case kSidVizField: settings_.element_vizfield = is_true; break;
             case kSidLyricsEngine: settings_.element_lyrics = is_true; break;
