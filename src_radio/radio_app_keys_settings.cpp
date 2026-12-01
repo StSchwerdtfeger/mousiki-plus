@@ -105,8 +105,8 @@ bool RadioApp::key_settings_theme(KeyCtx& kc) {
             if (sm.theme_peek) { sm.theme_peek = false; return true; }   // any other key closes the preview
             if (!arrow && k == 'P') { sm.theme_peek = true; return true; }
             if (k == 27 || (!arrow && (k == 'q' || k == 'Q'))) { sm.theme_ui = sm.theme_ui == 3 ? 2 : 0; return true; }
-            if (arrow && (k == 'A' || k == 'B') && last_key_was_shifted()) {   // SHIFT+up / down: a page
-                sm.theme_sel = std::clamp(sm.theme_sel + (k == 'A' ? -10 : 10), 0, std::max(0, nt - 1));
+            if (arrow && (k == 'A' || k == 'B') && (last_key_was_shifted() || last_key_was_ctrl())) {   // SHIFT+up / down: a page; CTRL+up / down: the first / last theme
+                sm.theme_sel = std::clamp(sm.theme_sel + (k == 'A' ? -nav_jump(10) : nav_jump(10)), 0, std::max(0, nt - 1));
                 return true;
             }
             if ((arrow && k == 'A') || (!arrow && k == 'k')) { sm.theme_sel = std::max(0, sm.theme_sel - 1); return true; }
@@ -319,7 +319,7 @@ bool RadioApp::key_settings_search(KeyCtx& kc) {
         return true;
     }
     if (arrow && (k == 'A' || k == 'B')) {
-        const int step = last_key_was_shifted() ? 5 : 1;
+        const int step = nav_jump(5);
         S.sel = std::clamp(S.sel + (k == 'B' ? step : -step), 0, std::max(0, n - 1));
         settings_search_follow();
         return true;
@@ -529,8 +529,13 @@ bool RadioApp::key_settings(KeyCtx& kc) {
             sm.dirty = true; sm.status.clear();
             apply_audio();
         };
+        if (!arrow && !text_entry_active() && (k == kKeyHome || k == kKeyEnd)) {   // HOME / END: the first / last row
+            sm.row = k == kKeyHome ? 0 : nrows - 1;
+            fix_col();
+            return true;
+        }
         if (arrow) {
-            const int step = last_key_was_shifted() ? 10 : 1;   // SHIFT+UP / DOWN (also PgUp / PgDn): ten rows at a time
+            const int step = nav_jump(10);   // SHIFT+UP / DOWN (also PgUp / PgDn): ten rows at a time
             if (k == 'A') sm.row = std::max(0, sm.row - step);
             else if (k == 'B') sm.row = std::min(nrows - 1, sm.row + step);
             else if (sm.tab >= 1 && sm.tab <= 3) toggle(k == 'C' ? +1 : -1);

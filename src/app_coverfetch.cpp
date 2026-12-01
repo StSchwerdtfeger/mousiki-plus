@@ -954,9 +954,10 @@ std::vector<std::string> App::build_cf_list_panel(int total_width, int height) c
             const CfFetchItem& it = items[static_cast<size_t>(idx)];
             const std::string state = it.state.empty() ? "-" : it.state;
             const int state_w = std::min(static_cast<int>(display_width(state)), inner / 2);
-            const int name_w = std::max(8, inner - state_w - 6);
+            const int idxw = index_width(static_cast<size_t>(std::max(0, total)));
+            const int name_w = std::max(8, inner - state_w - (idxw + 3));
             std::string name = it.album + (it.artist.empty() ? std::string() : "  -  " + it.artist) + "  [" + std::to_string(it.folders.size()) + (it.folders.size() == 1 ? " folder]" : " folders]");
-            content = pad_right(std::to_string(idx + 1), 3) + " " + pad_right(truncate_str(name, name_w), name_w) + " " + truncate_str(state, state_w);
+            content = pad_right(std::to_string(idx + 1), idxw) + " " + pad_right(truncate_str(name, name_w), name_w) + " " + truncate_str(state, state_w);
         }
         const bool sel = idx == cf_->list_sel;
         const std::string padded = pad_right(truncate_str(content, inner), inner);

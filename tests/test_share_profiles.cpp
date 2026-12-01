@@ -120,6 +120,7 @@ TEST(radio_viz_order_use_sphere_and_shared_pause_fade_round_trip) {
     CHECK(r.pause_fade);
     CHECK(!r.auto_play);
     r.use_sphere = false;
+    r.use_chladni = false;
     r.viz_order[0] = 3; r.viz_order[1] = 2; r.viz_order[2] = 1; r.viz_order[3] = 0;
     r.last_station = "Plain Station";
     r.pause_fade = false;
@@ -127,6 +128,7 @@ TEST(radio_viz_order_use_sphere_and_shared_pause_fade_round_trip) {
     CHECK(radio::save_radio_settings(r));
     radio::RadioSettings b = radio::load_radio_settings();
     CHECK(!b.use_sphere);
+    CHECK(!b.use_chladni);
     CHECK_EQ(b.viz_order[0], 3);
     CHECK_EQ(b.viz_order[3], 0);
     CHECK_EQ(b.last_station, std::string("Plain Station"));

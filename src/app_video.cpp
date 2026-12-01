@@ -4,6 +4,7 @@
 #include <cstdio>
 #include "app.h"
 #include "milkdrop.h"
+#include "chladni.h"
 #include "app_state_device.h"
 #include "app_internal.h"
 #include "console_log.h"
@@ -203,7 +204,7 @@ void App::video_auto_apply() {
     if (audiobook_ || !settings_.video_mode || !settings_.video_auto || !current_.is_local || current_.path.empty()) return;
     if (!video_shown_for(current_.path).empty()) {
         if (!settings_.video_view) {   // the view you were on (changed with "." / ",") comes back on a track without a video
-            auto_prev_view_ = settings_.milkdrop_view ? 5 : settings_.element_lyrics ? 3 : std::clamp(settings_.lyric_viz, 0, 2); auto_prev_known_ = true;
+            auto_prev_view_ = settings_.milkdrop_view ? 5 : settings_.element_lyrics ? 3 : (settings_.lyric_viz == 6 ? 6 : std::clamp(settings_.lyric_viz, 0, 2)); auto_prev_known_ = true;
             auto_prev_set_ = true;
         }
         settings_.element_lyrics = true;
@@ -213,7 +214,7 @@ void App::video_auto_apply() {
     }
     log_event("auto video: " + path_utf8(current_.path.filename()) + " has no video: " + why_no_video());
     if (!settings_.video_view) {   // a track without a video on another view: the view you chose stays (and is remembered for "last used")
-        auto_prev_view_ = settings_.milkdrop_view ? 5 : settings_.element_lyrics ? 3 : std::clamp(settings_.lyric_viz, 0, 2); auto_prev_known_ = true;
+        auto_prev_view_ = settings_.milkdrop_view ? 5 : settings_.element_lyrics ? 3 : (settings_.lyric_viz == 6 ? 6 : std::clamp(settings_.lyric_viz, 0, 2)); auto_prev_known_ = true;
         return;
     }
     // The video had the field, this track has none. What comes now is decided by the Lyrics/Viz Default of Settings, as it says:
@@ -225,9 +226,9 @@ void App::video_auto_apply() {
     auto_prev_set_ = false;
     if (dflt == 5 || (dflt == 4 && !auto_prev_known_)) return;   // (last used, but the field was already on the video when Mousiki started: nothing to go back to, "When No Video Shows" decides)
     settings_.video_view = false;
-    const int back = dflt == 4 ? (auto_prev_view_ == 5 ? 5 : std::clamp(auto_prev_view_, 0, 3)) : dflt == 6 ? 5 : std::clamp(dflt, 0, 3);
+    const int back = dflt == 4 ? (auto_prev_view_ == 5 || auto_prev_view_ == 6 ? auto_prev_view_ : std::clamp(auto_prev_view_, 0, 3)) : dflt == 6 ? 5 : dflt == 7 ? 6 : std::clamp(dflt, 0, 3);
     if (back == 5) { settings_.element_lyrics = false; settings_.milkdrop_view = true; }   // (MilkDrop before the video)
-    else if (back <= 2) { settings_.element_lyrics = false; settings_.lyric_viz = back; }
+    else if (back <= 2 || back == 6) { settings_.element_lyrics = false; settings_.lyric_viz = back; }
     else settings_.element_lyrics = true;
 }
 
@@ -240,7 +241,7 @@ void App::video_toggle() {
     }
     refresh_local_view();   // the video files join / leave the library list
     if (settings_.video_mode && settings_.video_auto && !audiobook_ && current_.is_local && !current_.path.empty() && !video_shown_for(current_.path).empty()) {
-        if (!settings_.video_view) { auto_prev_view_ = settings_.milkdrop_view ? 5 : settings_.element_lyrics ? 3 : std::clamp(settings_.lyric_viz, 0, 2); auto_prev_known_ = true; }
+        if (!settings_.video_view) { auto_prev_view_ = settings_.milkdrop_view ? 5 : settings_.element_lyrics ? 3 : (settings_.lyric_viz == 6 ? 6 : std::clamp(settings_.lyric_viz, 0, 2)); auto_prev_known_ = true; }
         settings_.element_lyrics = true;   // turned on while a track with a video plays: the field jumps to the video at once
         settings_.video_view = true;
         settings_.milkdrop_view = false;
@@ -336,7 +337,7 @@ int App::video_pic_width() const {
 VideoLook App::video_look_for(const fs::path& track) const {
     const VideoTrackOpts o = track.empty() ? VideoTrackOpts() : video_own(path_utf8(track));
     VideoLook l;
-    l.fx = video_fx_canon(std::clamp(o.fx >= 0 ? o.fx : settings_.video_fx, 0, kVideoFxCount - 1));
+    l.fx = o.fx < 0 && !settings_.video_fx_on ? 0 : video_fx_canon(std::clamp(o.fx >= 0 ? o.fx : settings_.video_fx, 0, kVideoFxCount - 1));
     l.contrast = o.contrast >= 0 ? o.contrast : settings_.video_contrast;
     l.brightness = o.brightness >= 0 ? o.brightness : settings_.video_brightness;
     l.colors = o.colors >= 0 ? o.colors : settings_.video_colors;
@@ -364,8 +365,35 @@ VideoLook App::milkdrop_look() const {
     return l;
 }
 
+VideoLook App::chladni_look() const {
+    VideoLook l;
+    l.fx = !settings_.chladni.fx_on ? 0 : video_fx_canon(std::clamp(settings_.chladni.fx, 0, kVideoFxCount - 1));
+    l.dither = settings_.chladni.dither;
+    l.base = settings_.video_base;
+    l.fxc = settings_.video_fxc;
+    l.black = 0;
+    if (video_fx_uses_gradient(l.fx)) l.grad = video_fx_gradient(settings_);
+    return l;
+}
+
+void App::chladni_colour(int hue, int& r, int& g, int& b) const {
+    osci_palette_rgb(settings_, settings_.chladni.palette, static_cast<float>(hue) / 255.0f, r, g, b);
+}
+
+// The newest audio into the engine (the oscilloscope's ring holds it for the player and the radio alike).
+double App::chladni_feed() const {
+    chladni_mono_.resize(8192);
+    const size_t n = scope_.recent_mono(chladni_mono_.data(), chladni_mono_.size());
+    const auto now = std::chrono::steady_clock::now();
+    const double dt = std::clamp(chladni_last_ == std::chrono::steady_clock::time_point() ? 1.0 / 30.0 : std::chrono::duration<double>(now - chladni_last_).count(), 0.004, 0.25);
+    chladni_last_ = now;
+    chladni_.analyse(chladni_mono_.data(), n, std::max(8000, player_.sample_rate()), settings_.chladni, dt);
+    return dt;
+}
+
 int App::video_fx_for(const fs::path& track) const {
     const int own = track.empty() ? -1 : video_own(path_utf8(track)).fx;
+    if (own < 0 && !settings_.video_fx_on) return 0;   // (Effect Toggle off: none; a track's own effect is always in force)
     return video_fx_canon(std::clamp(own >= 0 ? own : settings_.video_fx, 0, kVideoFxCount - 1));
 }
 
@@ -625,6 +653,51 @@ private:
     double cap_;
     bool fixed_;
 };
+// The Chladni figures (chladni.h) through the same drawing: a source that makes the picture for any place it is given. The picture is drawn into
+// `slot` (kept by the App: video_draw_src hands the pointer on while it works with it) from the engine's brightness and colour index with the
+// palette of the Colors row (0 = the VIZ gradient from left to right).
+class ChladniSource {
+public:
+    using Colour = std::function<void(int hue, int& r, int& g, int& b)>;
+    ChladniSource(ChladniEngine& e, const ChladniSettings& s, VideoFrame& slot, double dt, Colour col) : e_(e), s_(s), slot_(slot), dt_(dt), col_(std::move(col)) {}
+    bool has_video() const { return true; }
+    void fit(int bw, int bh, double, int& ow, int& oh) const { ow = bw; oh = bh; }
+    void fit_cover(int bw, int bh, double, int& ow, int& oh) const { ow = bw; oh = bh; }
+    double duration() const { return 0.0; }
+    void set_buffer_mb(int) {}
+    void set_sharp(bool) {}
+    void set_rate_mode(int) {}
+    const VideoFrame* frame_for(double, int w, int h, bool, bool* fresh) {
+        w = std::max(8, w); h = std::max(8, h);
+        e_.render_image(w, h, s_, dt_, level_, hue_);
+        std::array<std::array<uint8_t, 3>, 256> pal{};
+        for (int i = 0; i < 256; ++i) { int r = 255, g = 255, b = 255; col_(i, r, g, b); pal[static_cast<size_t>(i)] = {static_cast<uint8_t>(std::clamp(r, 0, 255)), static_cast<uint8_t>(std::clamp(g, 0, 255)), static_cast<uint8_t>(std::clamp(b, 0, 255))}; }
+        slot_.w = w; slot_.h = h; slot_.pts = 0.0;
+        slot_.rgb.resize(static_cast<size_t>(w) * h * 3);
+        const bool by_x = s_.palette == 0;
+        for (int y = 0; y < h; ++y) {
+            for (int x = 0; x < w; ++x) {
+                const size_t i = static_cast<size_t>(y) * w + x;
+                const float v = level_[i] * (1.0f / 255.0f);
+                const auto& c = pal[by_x ? static_cast<size_t>(x * 255 / std::max(1, w - 1)) : hue_[i]];
+                const float hot = std::max(0.0f, v - 0.80f) * 1.6f;   // the densest part glows white, like the core of a beam
+                uint8_t* o = &slot_.rgb[i * 3];
+                for (int k = 0; k < 3; ++k) o[k] = static_cast<uint8_t>(std::min(255.0f, c[static_cast<size_t>(k)] * v + (255.0f - c[static_cast<size_t>(k)] * v) * hot * 0.5f + 0.5f));
+            }
+        }
+        if (fresh) *fresh = true;
+        return &slot_;
+    }
+    const VideoFrame* previous_frame() const { return nullptr; }
+    std::string status() const { return "chladni: starting ..."; }
+private:
+    ChladniEngine& e_;
+    const ChladniSettings& s_;
+    VideoFrame& slot_;
+    double dt_;
+    Colour col_;
+    std::vector<uint8_t> level_, hue_;
+};
 } // namespace
 
 bool App::video_draw(std::vector<std::string>& rows, int W, int H, int abs_col, int abs_row, bool second_slot, double t, int mode,
@@ -668,6 +741,44 @@ bool App::milkdrop_draw(std::vector<std::string>& rows, int W, int H, int abs_co
     return r;
 }
 
+// The Chladni figures in a place of the screen, drawn like the MilkDrop pictures (the same effects, braille or a terminal picture).
+bool App::chladni_draw(std::vector<std::string>& rows, int W, int H, int abs_col, int abs_row, bool second_slot, int mode, bool flush_bottom, bool trim_right) const {
+    chladni_drawn_ = true;
+    if (chladni_win_on_) {   // the picture is in the extra window: nothing is drawn here; a note in the place instead
+        rows.assign(static_cast<size_t>(std::max(0, H)), std::string(static_cast<size_t>(std::max(0, W)), ' '));
+        if (H > 0 && W > 8) {
+            const std::string msg = truncate_str("Chladni is in its own window (" + hotkey_text("HKeyChladniWindow", "SHIFT+7") + " brings it back)", W);
+            const int pad = std::max(0, (W - display_width(msg)) / 2);
+            rows[static_cast<size_t>(H / 2)] = std::string(static_cast<size_t>(pad), ' ') + msg + std::string(static_cast<size_t>(std::max(0, W - pad - display_width(msg))), ' ');
+        }
+        return true;
+    }
+    const double dt = chladni_feed();
+    static const auto t0 = std::chrono::steady_clock::now();
+    const double fx_t = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    ChladniSource src(chladni_, settings_.chladni, chladni_frame_, dt, [this](int h, int& r, int& g, int& b) { chladni_colour(h, r, g, b); });
+    std::vector<std::string> lyric_ref;
+    lyric_ref.swap(video_ov_ref_);
+    chladni_pass_ = true;
+    const bool r = video_draw_src(src, false, false, chladni_pic_key_, rows, W, H, abs_col, abs_row, second_slot, fx_t, mode, std::vector<std::string>(), 0, flush_bottom, trim_right, nullptr);
+    chladni_pass_ = false;
+    video_ov_ref_.swap(lyric_ref);
+    return r;
+}
+
+// One finished picture of the figures (RGB, w x h) for the extra window.
+bool App::chladni_picture(VideoFrame& out, int w, int h, double dt) const {
+    ChladniSource src(chladni_, settings_.chladni, out, dt, [this](int hue, int& r, int& g, int& b) { chladni_colour(hue, r, g, b); });
+    bool fresh = false;
+    if (!src.frame_for(0.0, w, h, false, &fresh)) return false;
+    const VideoLook look = chladni_look();
+    if (look.active()) {
+        static const auto t0 = std::chrono::steady_clock::now();
+        VideoPlayer::apply_look(out, look, std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(), false, nullptr);
+    }
+    return out.rgb.size() == static_cast<size_t>(out.w) * out.h * 3;
+}
+
 // The drawing itself, for the video (VideoPlayer) and the MilkDrop visuals (MilkdropSource). playing_one: the playing track's own video (its
 // clock, the wait for the audio hand-over); is_video: a video (its look and effects; the MilkDrop pictures have none). pic_key: the key of
 // the picture last made in this place (a size / place change makes the picture anew at once).
@@ -687,7 +798,7 @@ bool App::video_draw_src(Src& V, bool playing_one, bool is_video, std::string& p
     // --- geometry: dw x dh = what the decoder delivers; the visible part (outw x outh pixels, vcols x vrows cells) is cut from it
     // (the MilkDrop pictures are no wider than MilkDrop's own Resolution either: projectM draws them at that width, more pixels would only be
     // made up -- and a smaller picture is what keeps the big overlay smooth on Sixel, where every pixel goes through the terminal)
-    const int md_maxw = is_video ? video_pic_width() : std::min(video_pic_width(), std::max(160, settings_.milkdrop_res));
+    const int md_maxw = is_video ? video_pic_width() : std::min(video_pic_width(), std::max(160, chladni_pass_ ? 1024 : settings_.milkdrop_res));
     int vcols = 0, vrows = 0, dw = 0, dh = 0, outw = 0, outh = 0, cx0 = 0, cy0 = 0;
     {
         int fw = 0, fh = 0;
@@ -818,7 +929,7 @@ bool App::video_draw_src(Src& V, bool playing_one, bool is_video, std::string& p
         return o;
     };
     auto in_box_rows = [&](int r) { return oh > 0 && r >= orect_r && r < orect_r + oh; };
-    const VideoLook look = !is_video ? milkdrop_look() : frozen ? fxpick_bg_look(LT, video_look_for(LT)) : video_look_for(LT);
+    const VideoLook look = chladni_pass_ ? chladni_look() : !is_video ? milkdrop_look() : frozen ? fxpick_bg_look(LT, video_look_for(LT)) : video_look_for(LT);
     const int fx = look.fx;
     const bool round_corners = video_round_for(LT);
     // the interlace look combs against the frame before: cut and scaled like the frame itself (only made when a picture is made from it)
@@ -843,7 +954,7 @@ bool App::video_draw_src(Src& V, bool playing_one, bool is_video, std::string& p
         const int trim = trim_right ? std::max(1, outw / std::max(1, vcols) / 2) : 0;
         const int trim_l = trim_right && trim_left_next_ ? trim : 0;   // (beside a wall of the three panes: half a cell is left out at the left as well)   // (half a cell of the picture is left out at the right: see video_field_rows)
         const bool tc = gfxs_.proto == GfxProto::Kitty && video_res_for() > 0;   // true colour (high / full resolution on Kitty)
-        const bool adaptive = !is_video && !tc && !settings_.milkdrop_fixed_colors;   // the MilkDrop pictures: their colours from the picture itself
+        const bool adaptive = !is_video && !tc && (chladni_pass_ || !settings_.milkdrop_fixed_colors);   // the MilkDrop pictures: their colours from the picture itself
         const std::string key = std::to_string(dw) + "x" + std::to_string(dh) + "|" + std::to_string(outw) + "x" + std::to_string(outh) + "|" + std::to_string(vcols) + "x" + std::to_string(vrows) + "|" +
                                 std::to_string(abs_col + lead) + "|" + std::to_string(trim_l) + "|" + std::to_string(cx0) + "," + std::to_string(cy0) + "|" + std::to_string(cut_c) + "," + std::to_string(cut_r) + "," + std::to_string(cut_w) + "," + std::to_string(cut_h) + "|" + look.sig() + "|" + std::to_string(settings_.video_res) + "|" + (round_corners ? "r" : "-") + std::to_string(trim) + (tc ? "|t" : adaptive ? "|a" : "|p");
         const bool resized = key != pic_key || g.w != outw || g.h != outh || g.level.size() != static_cast<size_t>(outw) * outh;
@@ -871,7 +982,7 @@ bool App::video_draw_src(Src& V, bool playing_one, bool is_video, std::string& p
         // takes it, every picture the newest, and the loop -- the keys, the sound's clock -- never waits for the terminal.
         bool& owed = video_owed_[second_slot ? 1 : 0];
         const bool hold = live && !resized && write_frame_async_allowed() && write_frame_picture_busy();
-        if (!is_video) Milkdrop::instance().set_consumer_busy(hold);   // (MilkDrop leaves out the pictures the terminal could not take now anyway)
+        if (!is_video && !chladni_pass_) Milkdrop::instance().set_consumer_busy(hold);   // (MilkDrop leaves out the pictures the terminal could not take now anyway)
         bool make = fresh || owed;
         if (make && hold) { owed = true; make = false; }
         else if (make) owed = false;
@@ -1244,7 +1355,9 @@ App::VFullLayout App::vfull_layout() const {
 
 std::string App::build_video_full(int W, const char* clear_prefix) const {
     if (video_only_ && !video_opts_open_) {   // [f] Video only: the picture (the video, or the MilkDrop visuals when the overlay shows them) fills the whole window, nothing else
-        const int rows_all = std::max(2, term_rows_);
+        // (a Sixel picture that reaches the last row makes the terminal scroll by a line at every frame: whatever is not redrawn every frame -- a panel
+        // over the picture -- crawls upwards. The picture keeps the last row free then, as the big overlay's frame does.)
+        const int rows_all = std::max(2, term_rows_ - (gfxs_.proto == GfxProto::Sixel ? 1 : 0));
         std::vector<std::string> pic;
         const double el = has_track_ ? player_.poll_elapsed() : 0.0;
         bool ok1 = true;
@@ -1252,7 +1365,12 @@ std::string App::build_video_full(int W, const char* clear_prefix) const {
         if (vfull_wants_md() && milkdrop_usable()) {
             milkdrop_draw(pic, W, rows_all, 0, 0, false, 0, std::vector<std::string>(), 0);
         } else {
-            ok1 = video_draw(pic, W, rows_all, 0, 0, false, el, 3, std::vector<std::string>(), std::max(12, W * 2 / 3));   // (mode 3: centred with equal gaps)
+            // the lyric line (the track's own "Use Lyrics on Video", TAB / SHIFT+' change it) stays over the picture: [f] hides the frame, not the lyrics
+            const int lw1 = std::max(12, W * 2 / 3);
+            const int lmode1 = video_lyr_mode_for(current_.path);
+            const std::vector<std::string> lyr1 = lmode1 != 0 ? video_lyric_rows(lw1, el, lmode1, vfull_tr_idx_, false) : std::vector<std::string>();
+            video_ov_ref_ = lmode1 != 0 ? video_lyric_rows(lw1, el, lmode1, vfull_tr_idx_, true) : std::vector<std::string>();
+            ok1 = video_draw(pic, W, rows_all, 0, 0, false, el, 3, lyr1, lw1);   // (mode 3: centred with equal gaps)
         }
         video_ov_ref_.clear();
         // No video for this track: the clapperboard and its note over the whole window (as in the box), never the MilkDrop visuals

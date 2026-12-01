@@ -16,6 +16,7 @@ enum VMenuRow : int {
     kVmSize,            // Video Size
     kVmRounded,         // Rounded Corners
     kVmEffect,          // Effect
+    kVmEffToggle,       // Effect Toggle (the effect on / off at once, the choice stays)
     kVmBase,            // Base Layer (right under the effect it belongs to)
     kVmFxContrast,      // Effect Contrast (how hard the blacks of the photographic looks are)
     kVmContrast,

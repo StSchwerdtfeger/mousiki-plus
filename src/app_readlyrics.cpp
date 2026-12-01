@@ -149,7 +149,7 @@ void App::readlyrics_play() {
     if (!found) {
         t.path = rd_->track;
         t.title = path_utf8(rd_->track.stem());
-        t.folder_artist = path_utf8(rd_->track.parent_path().filename());
+        t.folder_artist = folder_artist_for(rd_->track);
     }
     start_local_track(t);
     rd_->follow = true;

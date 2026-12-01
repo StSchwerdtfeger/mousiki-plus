@@ -104,6 +104,7 @@ std::vector<std::string> build_overlay(const Style& s, const UiModel& m, const R
     if (m.overlay == 9) return build_adev_overlay(s.c, m.settings);
     if (m.overlay == 10) return build_bars_overlay(s.c, m);
     if (m.overlay == 11) return build_md_overlay(s, m);
+    if (m.overlay == 13) return build_chladni_overlay(s, m);
     const RadioSettings& c = s.c;
     const bool osci = m.overlay == 1;
     const bool sleep = m.overlay == 3;
@@ -582,6 +583,7 @@ std::vector<std::string> build_scope_big(const Style& s, const UiModel& m, const
 
 std::vector<std::string> render_radio_frame_inner(const UiModel& m, const RadioStatus& st, RadioEngine& engine, const RadioSettings& cfg, bool peek) {
     Style s(cfg);
+    radio_chladni_set_engine(&engine);
     std::vector<std::string> out;
     m.gfx.active = false;   // set again below when the scope is drawn as an image
     m.gfx2.active = false;
@@ -606,6 +608,7 @@ std::vector<std::string> render_radio_frame_inner(const UiModel& m, const RadioS
     if (m.stov.open) return build_stations_overlay(s, m, st, std::clamp(m.cols, kUiCols, kMaxCols), std::max(m.rows, kUiRows));
     if (m.overlay == 12 && !peek) return build_mdb_screen(s, m, std::clamp(m.cols, kUiCols, kMaxCols), std::max(m.rows, kUiRows));
     if (m.scope_big) return build_scope_big(s, m, st, engine, std::clamp(m.cols, kUiCols, kMaxCols), std::max(m.rows, kUiRows));
+    if (m.chladni_full) return build_chladni_full(s, m, st, engine, std::clamp(m.cols, kUiCols, kMaxCols), std::max(m.rows, kUiRows));
     if (m.spectro_full) return build_spectro_full(s, m, st, std::clamp(m.cols, kUiCols, kMaxCols), std::max(m.rows, kUiRows));
 
     // Sizing: width follows the terminal (clamped), the frame is as tall as the terminal, and only
@@ -719,6 +722,8 @@ std::vector<std::string> render_radio_frame_inner(const UiModel& m, const RadioS
     } else if (show_scope && !off_air && eff_mode == 4 && build_milkdrop_block(s, m, w0, scope)) {
         // the MilkDrop visuals (a picture, or half blocks); when they cannot run here the oscilloscope shows instead (below)
         used |= 1 << 5;
+    } else if (show_scope && !off_air && eff_mode == 5 && build_chladni_block(s, m, engine, w0, scope)) {
+        used |= 1 << 6;   // the Chladni figures (a picture or braille)
     } else if (show_scope) {
         scope = off_air ? build_satellite(s, m.t_sec, w0)
               : eff_mode == 1 ? build_sphere(s, bars, m.dt, w0)
@@ -845,7 +850,7 @@ std::vector<std::string> render_radio_frame_inner(const UiModel& m, const RadioS
             panel.push_back(box_bottom(s, pw, legend, s.border_bottom));
         } else {
             panel = build_overlay(s, m, st);
-        pw = m.overlay == 11 ? kMdOverlayW : m.overlay == 10 ? kBarsOverlayW : m.overlay == 9 ? kAdevOverlayW : m.overlay == 8 ? kUpdateOverlayW : m.overlay == 6 ? kSpectroOverlayW : m.overlay == 5 ? kRecordOverlayW : m.overlay == 4 ? kEqOverlayW : m.overlay == 3 ? kSleepOverlayW : m.overlay == 1 ? kOsciOverlayW : kNormOverlayW;
+        pw = m.overlay == 13 ? kChladniOverlayW : m.overlay == 11 ? kMdOverlayW : m.overlay == 10 ? kBarsOverlayW : m.overlay == 9 ? kAdevOverlayW : m.overlay == 8 ? kUpdateOverlayW : m.overlay == 6 ? kSpectroOverlayW : m.overlay == 5 ? kRecordOverlayW : m.overlay == 4 ? kEqOverlayW : m.overlay == 3 ? kSleepOverlayW : m.overlay == 1 ? kOsciOverlayW : kNormOverlayW;
         }
         const int ph = static_cast<int>(panel.size());
         const int x = std::max(0, (W - pw) / 2);

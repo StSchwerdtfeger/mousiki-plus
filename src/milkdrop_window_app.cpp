@@ -28,6 +28,9 @@ namespace muisc {
 
 namespace {
 
+bool g_chl = false;   // this process is the Chladni window (the same window code, its own names and geometry file)
+const char* win_name() { return g_chl ? "Chladni" : "MilkDrop"; }
+
 struct Shared {
     std::mutex m;
     MilkWinConfig cfg;
@@ -42,7 +45,7 @@ void write_error(const std::string& msg) {
     std::error_code ec;
     const std::filesystem::path dir = muisc::app_dirs::cache();
     std::filesystem::create_directories(dir, ec);
-    std::ofstream(dir / "milkdrop_window_error.txt") << msg << "\n";
+    std::ofstream(dir / (g_chl ? "chladni_window_error.txt" : "milkdrop_window_error.txt")) << msg << "\n";
 }
 
 bool read_exact(void* buf, size_t n) {
@@ -91,7 +94,7 @@ void reader_main(Shared* S) {
 // ---- window position and size, kept between runs ----------------------------------------------------------------------
 struct Geometry { int x = sdl::kPosCentered, y = sdl::kPosCentered, w = 960, h = 540; bool full = false, top = false; };
 
-std::filesystem::path geometry_file() { return muisc::app_dirs::config() / "milkdrop_window.txt"; }
+std::filesystem::path geometry_file() { return muisc::app_dirs::config() / (g_chl ? "chladni_window.txt" : "milkdrop_window.txt"); }
 
 Geometry load_geometry(const sdl::Api& A) {
     Geometry g;
@@ -127,7 +130,8 @@ void write_ppm(const std::string& path, const std::vector<uint32_t>& px, int w, 
 
 } // namespace
 
-int milkdrop_window_main() {
+int milkdrop_window_main(bool chladni) {
+    g_chl = chladni;
 #if defined(_WIN32)
     _setmode(_fileno(stdin), _O_BINARY);
 #endif
@@ -143,15 +147,15 @@ int milkdrop_window_main() {
 #if defined(_WIN32)
     A.SetHint("SDL_RENDER_DRIVER", "direct3d11");
 #endif
-    if (A.Init(sdl::kInitVideo) != 0) { write_error(std::string("MilkDrop window: SDL could not start the video system: ") + A.GetError()); return 3; }
+    if (A.Init(sdl::kInitVideo) != 0) { write_error(std::string(win_name()) + " window: SDL could not start the video system: " + A.GetError()); return 3; }
 
     Geometry geo = load_geometry(A);
-    sdl::Window* win = A.CreateWin("Mousiki MilkDrop", geo.x, geo.y, geo.w, geo.h, sdl::kWinResizable | sdl::kWinHighDpi | sdl::kWinShown);
-    if (!win) { write_error(std::string("MilkDrop window: cannot open a window: ") + A.GetError()); A.Quit(); return 4; }
+    sdl::Window* win = A.CreateWin(g_chl ? "Mousiki Chladni" : "Mousiki MilkDrop", geo.x, geo.y, geo.w, geo.h, sdl::kWinResizable | sdl::kWinHighDpi | sdl::kWinShown);
+    if (!win) { write_error(std::string(win_name()) + std::string(" window: cannot open a window: ") + A.GetError()); A.Quit(); return 4; }
     sdl::Renderer* R = A.CreateRenderer(win, -1, sdl::kRenAccelerated | sdl::kRenVsync);
     if (!R) { A.SetHint("SDL_RENDER_DRIVER", ""); R = A.CreateRenderer(win, -1, sdl::kRenAccelerated | sdl::kRenVsync); }
     if (!R) R = A.CreateRenderer(win, -1, sdl::kRenVsync);
-    if (!R) { write_error(std::string("MilkDrop window: no usable renderer: ") + A.GetError()); A.DestroyWindow(win); A.Quit(); return 5; }
+    if (!R) { write_error(std::string(win_name()) + std::string(" window: no usable renderer: ") + A.GetError()); A.DestroyWindow(win); A.Quit(); return 5; }
     if (geo.full) A.SetWindowFullscreen(win, sdl::kWinFullscreenDesktop);
     if (geo.top && A.SetWindowAlwaysOnTop) A.SetWindowAlwaysOnTop(win, 1);
 
@@ -215,14 +219,15 @@ int milkdrop_window_main() {
         }
         {
             std::string t = std::string(cfg.title, strnlen(cfg.title, sizeof cfg.title));
-            t = t.empty() ? "Mousiki MilkDrop" : t + "  -  Mousiki MilkDrop";
+            const std::string app = std::string("Mousiki ") + win_name();
+            t = t.empty() ? app : t + "  -  " + app;
             if (t != title_set) { A.SetWindowTitle(win, t.c_str()); title_set = t; }
         }
         if (fresh) {
             if (!tex || tw != pw || th != ph) {
                 if (tex) A.DestroyTexture(tex);
                 tex = A.CreateTexture(R, sdl::kFmtARGB8888, sdl::kTexStatic, pw, ph);
-                if (!tex) { write_error(std::string("MilkDrop window: cannot create a texture: ") + A.GetError()); break; }
+                if (!tex) { write_error(std::string(win_name()) + std::string(" window: cannot create a texture: ") + A.GetError()); break; }
                 A.SetTextureBlendMode(tex, sdl::kBlendNone);
                 if (A.SetTextureScaleMode) A.SetTextureScaleMode(tex, sdl::kScaleLinear);
                 if (A.SetWindowSize && (tw != pw || th != ph) && (A.GetWindowFlags(win) & sdl::kWinFullscreenDesktop) != sdl::kWinFullscreenDesktop) {

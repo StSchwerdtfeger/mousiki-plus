@@ -490,6 +490,10 @@ void apply_default_hotkeys(Settings& s) {
             // Shift+I / Shift+U: spectrogram options overlay / spectrogram full screen.
             {"HKeySpectroMenu",                 "I"},
             {"HKeySpectroFull",                 "U"},
+            // The Chladni figures: options overlay (">" = SHIFT+< on a German keyboard, SHIFT+. on a US one), full screen, extra window.
+            {"HKeyChladniMenu",                 ">"},
+            {"HKeyChladniFull",                 "ALT+G"},         // (on a Mac the OPTION key; where the terminal does not send it as Meta, rebind it in Settings -> REFERENCE)
+            {"HKeyChladniWindow",               "ALT+W"},
             // The big oscilloscope overlay (YT left, XY right, optional grid): the character of SHIFT+0 on a German keyboard
             // ("=" -- on a US keyboard the unshifted key next to backspace; ")" is the scope window).
             {"HKeyScopeBig",                    "="},
@@ -726,7 +730,7 @@ static std::string unquote(const std::string& s) {
     return t;
 }
 
-static const char* viz_default_name(int v) { return v == 0 ? "sphere" : v == 1 ? "osci" : v == 2 ? "spectro" : v == 3 ? "lyrics" : v == 5 ? "video" : v == 6 ? "milkdrop" : "last"; }
+static const char* viz_default_name(int v) { return v == 0 ? "sphere" : v == 1 ? "osci" : v == 2 ? "spectro" : v == 3 ? "lyrics" : v == 5 ? "video" : v == 6 ? "milkdrop" : v == 7 ? "chladni" : "last"; }
 
 static bool parse_bool(const std::string& v) {
     std::string s = trim_ws(v);
@@ -944,6 +948,7 @@ const SimpleSetting kSimpleSettings[] = {
     SIMPLE_FLAG("BookForceNote", nullptr, book_force_note, "\n## audio book: true = while a note is shown in the Viz/Notes field, only the note is drawn there (no MilkDrop or other picture), false = the picture stays behind it\n"),
     SIMPLE_FLAG("UseOscilloscope", nullptr, use_osci, "\n"),
     SIMPLE_FLAG("UseSpectrogram", nullptr, use_spectro, "\n"),
+    SIMPLE_FLAG("UseChladni", nullptr, use_chladni, "\n"),
     SIMPLE_FLAG("UseSphere", nullptr, use_sphere, "\n"),
     SIMPLE_FLAG("UseMilkDrop", nullptr, use_milkdrop, "\n## true , false (default true) -- the MilkDrop visuals in the \".\" cycle (when projectM and presets are installed: see the manual)\n"),
     SIMPLE_FLAG("MilkDropView", nullptr, milkdrop_view, "\n"),
@@ -967,6 +972,7 @@ const SimpleSetting kSimpleSettings[] = {
     SIMPLE_NUM("MilkDropDurationVariance", nullptr, milkdrop_var, 0, 30, "\n## 0 - 30 seconds (default 0) -- how far the time of a preset (Preset Duration) may stray at random; 0 = every preset stays the same time\n"),
     SIMPLE_FLAG("MilkDropCleanStart", nullptr, milkdrop_clean, "\n## true , false (default false) -- a preset starts from a blank picture, not from what the one before left\n"),
     SIMPLE_FLAG("MilkDropLockPreset", nullptr, milkdrop_lock, "\n## true , false (default false) -- the preset stays: the presets do not change by themselves (Lock Preset); kept for the next start\n"),
+    SIMPLE_FLAG("VideoEffectOn", nullptr, video_fx_on, "\n## true , false (default true) -- the effect (VideoFx) is put on the video; false: none, the choice stays (the Effect Toggle of the video menus; a track can have its own effect: individual video settings)\n"),
     SIMPLE_FLAG("MilkDropEffectOn", nullptr, milkdrop_fx_on, "\n## true , false (default true) -- the effect (MilkDropEffect) is put on the visuals; false: none, the choice stays\n"),
     SIMPLE_TEXT("MilkDropGpu", nullptr, milkdrop_gpu, "\n## the graphics card that draws the MilkDrop visuals (Linux): a render node such as renderD129, as listed under Settings -> ANIMA/VIZ -> MILKDROP -> MilkDrop GPU; empty = automatic (what the system gives)\n"),
     SIMPLE_TEXT("MilkDropDefaultPreset", nullptr, milkdrop_default_preset, "\n## the preset the visuals start with (a .milk file; Settings -> ANIMA/VIZ -> MILKDROP -> Default Preset); empty = one from the list\n"),
@@ -1305,6 +1311,7 @@ static Settings load_from_config(const fs::path& path) {
         if (apply_simple_setting(s, key, value)) continue;
         if (spectro_profile_key(s, key, value)) continue;
         if (spectro_config_key(s.spectro, key, value)) continue;
+        if (chladni_config_key(s.chladni, key, value)) continue;
         {
             auto it = kKeyAliases.find(key);
             if (it != kKeyAliases.end()) key = it->second;
@@ -1582,7 +1589,7 @@ static Settings load_from_config(const fs::path& path) {
                 if (item.empty()) continue;
                 int id = (item == "sphere") ? 0 : (item == "osci" || item == "oscilloscope") ? 1
                        : (item == "spectro" || item == "spectrogram") ? 2 : (item == "lyrics") ? 3 : (item == "video") ? 4
-                       : (item == "milkdrop") ? 5 : -1;
+                       : (item == "milkdrop") ? 5 : (item == "chladni") ? 6 : -1;
                 if (id >= 0 && std::find(order.begin(), order.end(), id) == order.end()) order.push_back(id);
                 item.clear();
             }
@@ -1591,8 +1598,8 @@ static Settings load_from_config(const fs::path& path) {
                 auto it = std::find(order.begin(), order.end(), 3);
                 order.insert(it == order.end() ? order.end() : it + 1, 4);
             }
-            for (int id = 0; id < 6; ++id) if (std::find(order.begin(), order.end(), id) == order.end()) order.push_back(id);   // (an older list: MilkDrop last)
-            for (int i = 0; i < 6; ++i) s.viz_order[i] = order[static_cast<size_t>(i)];
+            for (int id = 0; id < 7; ++id) if (std::find(order.begin(), order.end(), id) == order.end()) order.push_back(id);   // (an older list: MilkDrop, then Chladni last)
+            for (int i = 0; i < 7; ++i) s.viz_order[i] = order[static_cast<size_t>(i)];
             continue;
         }
         if (key == "Eliment_lyrics_placeholder_ball" || key == "Element_lyrics_placeholder_ball") {
@@ -1609,6 +1616,7 @@ static Settings load_from_config(const fs::path& path) {
             if (v == "osci" || v == "oscilloscope") s.lyric_viz = 1;
             else if (v == "sphere") s.lyric_viz = 0;
             else if (v == "spectro" || v == "spectrogram") s.lyric_viz = 2;
+            else if (v == "chladni") s.lyric_viz = 6;
             continue; // anything unrecognized keeps the current value
         }
         if (key == "viz_default") {
@@ -1620,6 +1628,7 @@ static Settings load_from_config(const fs::path& path) {
             else if (v == "lyrics") s.viz_default = 3;
             else if (v == "video") s.viz_default = 5;
             else if (v == "milkdrop") s.viz_default = 6;
+            else if (v == "chladni") s.viz_default = 7;
             else if (v == "last" || v == "last used" || v == "last_used" || v == "lastused") s.viz_default = 4;
             have_viz_default = true;
             continue;
@@ -1633,6 +1642,7 @@ static Settings load_from_config(const fs::path& path) {
             else if (v == "none" || v == "off" || v == "nothing") s.nolyrics_viz = 3;
             else if (v == "video") s.nolyrics_viz = 4;
             else if (v == "milkdrop") s.nolyrics_viz = 5;
+            else if (v == "chladni") s.nolyrics_viz = 6;
             continue;
         }
         if (key == "novideo_viz") {
@@ -1644,6 +1654,7 @@ static Settings load_from_config(const fs::path& path) {
             else if (v == "none" || v == "off" || v == "nothing") s.novideo_viz = 3;
             else if (v == "lyrics") s.novideo_viz = 4;
             else if (v == "milkdrop") s.novideo_viz = 5;
+            else if (v == "chladni") s.novideo_viz = 6;
             continue;
         }
         if (key == "osci_stereo") continue; // retired setting: old configs may still contain it, it is ignored
@@ -1949,6 +1960,10 @@ static Settings load_from_config(const fs::path& path) {
         s.element_lyrics = false;
         s.video_view = false;
         s.milkdrop_view = s.use_milkdrop;
+    } else if (s.viz_default == 7) {   // Chladni figures
+        s.element_lyrics = false;
+        s.video_view = false;
+        if (s.use_chladni) s.lyric_viz = 6;
     }
     if (!s.video_mode) s.video_view = false;
     if (!s.element_lyrics) s.video_view = false;
@@ -2377,11 +2392,11 @@ static void write_settings_body(std::ostream& out, const Settings& s) {
     out << "## false = no Viz/Lyrics field right of the meta data at all (the meta data take its width; no lyrics are fetched for it)\n";
     write_simple_setting(out, s, "ElimentLyrics");
     out << "## true = the field shows the lyrics (needs UseLyrics=true), false = it shows the visual of LyricViz. The \".\" key switches it.\n";
-    out << "LyricViz=" << (s.lyric_viz == 1 ? "osci" : s.lyric_viz == 2 ? "spectro" : "sphere") << "\n";
-    out << "## sphere = the audio-reactive ball | osci = the oscilloscope (both drawn in the VIZ colors) | spectro = the spectrogram\n";
+    out << "LyricViz=" << (s.lyric_viz == 1 ? "osci" : s.lyric_viz == 2 ? "spectro" : s.lyric_viz == 6 ? "chladni" : "sphere") << "\n";
+    out << "## sphere = the audio-reactive ball | osci = the oscilloscope (both drawn in the VIZ colors) | spectro = the spectrogram | chladni = Chladni figures\n";
     out << "## (LyricViz and ElimentLyrics are where the \".\" key left the field; the next start begins with VizDefault, see below; VizDefault=last keeps them.)\n";
     out << "VizDefault=" << viz_default_name(s.viz_default) << "\n";
-    out << "## The view the field starts with when Mousiki opens: sphere | osci | spectro | lyrics | video | milkdrop (the last two when the Video mode / MilkDrop are on) | last (= the view it was left on, \"last used\" in Settings -> ANIMA/VIZ -> Lyrics/Viz Default)\n";
+    out << "## The view the field starts with when Mousiki opens: sphere | osci | spectro | lyrics | video | milkdrop | chladni (video and milkdrop when the Video mode / MilkDrop are on) | last (= the view it was left on, \"last used\" in Settings -> ANIMA/VIZ -> Lyrics/Viz Default)\n";
     out << "VideoLyrics=" << (s.video_lyrics == 1 ? "lyrics" : s.video_lyrics == 2 ? "both" : s.video_lyrics == 3 ? "translation" : "none") << "\n";
     out << "## Include Lyrics (the & overlay): none | lyrics | both (lyrics + translation) | translation = what is shown under the video's picture (true / false of older versions still work)\n";
     out << "## (with a translation shown, the last row under the picture is used first, then the lyric block grows upwards: the picture gets smaller)\n";
@@ -2394,6 +2409,7 @@ static void write_settings_body(std::ostream& out, const Settings& s) {
     out << "## the video's picture in the small field: regular = the whole picture | cropped = two columns cut off each side | full = fills the field (the oscilloscope's space), cropped to fit, the lyric line as a small black box over it\n";
     out << "VideoFx=" << video_fx_key(s.video_fx) << "\n";
     out << "## a retro effect on the video's picture (small field and full screen): off | scanlines | crt | vhs | laserdisc | interlace | glitch | quiet glitch | phosphor green | phosphor green glow | phosphor amber | thermal | vector | neon edge | neon edge gradient | film | silent film | technicolor | risograph | halftone | halftone cmyk | halftone cmyk high-res | dither b/w | dither gradient | pixel | gradient | game boy high-res (+ gradient, b/w) | game boy low-res (+ gradient, b/w) | ega 16 | cga | zx spectrum | amstrad cpc | c64 | amiga ham | teletext | teletext high-res | ascii\n";
+    write_simple_setting(out, s, "VideoEffectOn");
     write_simple_setting(out, s, "VideoContrast");
     write_simple_setting(out, s, "VideoBrightness");
     write_simple_setting(out, s, "VideoColors");
@@ -2431,9 +2447,9 @@ write_simple_setting(out, s, "VideoLayout");
     out << "## true = video files (mp4, mkv, mov, avi, webm ...) are listed too and the \"video\" view joins the \".\" cycle after the lyrics: it plays the picture of the track's video in the field with the current lyric line under it. HKeyVideo (\"&\" = SHIFT+6 on a German keyboard, SHIFT+y elsewhere) switches it.\n";
     write_simple_setting(out, s, "VideoView");
     out << "## true = the field is on the video view right now (VizDefault=last keeps it; VizDefault=video starts with it)\n";
-    out << "NoVideoViz=" << (s.novideo_viz == 0 ? "sphere" : s.novideo_viz == 1 ? "osci" : s.novideo_viz == 2 ? "spectro" : s.novideo_viz == 3 ? "none" : s.novideo_viz == 5 ? "milkdrop" : "lyrics") << "\n";
+    out << "NoVideoViz=" << (s.novideo_viz == 0 ? "sphere" : s.novideo_viz == 1 ? "osci" : s.novideo_viz == 2 ? "spectro" : s.novideo_viz == 3 ? "none" : s.novideo_viz == 5 ? "milkdrop" : s.novideo_viz == 6 ? "chladni" : "lyrics") << "\n";
     out << "## what the video view shows while the track has no video: lyrics, sphere, osci, spectro, milkdrop or none\n";
-    out << "NoLyricsViz=" << (s.nolyrics_viz == 1 ? "osci" : s.nolyrics_viz == 2 ? "spectro" : s.nolyrics_viz == 3 ? "none" : s.nolyrics_viz == 4 ? "video" : s.nolyrics_viz == 5 ? "milkdrop" : "sphere") << "\n";
+    out << "NoLyricsViz=" << (s.nolyrics_viz == 1 ? "osci" : s.nolyrics_viz == 2 ? "spectro" : s.nolyrics_viz == 3 ? "none" : s.nolyrics_viz == 4 ? "video" : s.nolyrics_viz == 5 ? "milkdrop" : s.nolyrics_viz == 6 ? "chladni" : "sphere") << "\n";
     out << "## What the field shows while the lyrics view is on but no lyrics are available (sphere | osci | spectro | none | video | milkdrop).\n";
     out << "## Picking one turns its \"Use ...\" switch below on; switching that off again moves this pick to the next visual that is on.\n";
     write_simple_setting(out, s, "UseLyrics");
@@ -2444,6 +2460,7 @@ write_simple_setting(out, s, "VideoLayout");
     write_simple_setting(out, s, "MultiViz3");
     write_simple_setting(out, s, "UseOscilloscope");
     write_simple_setting(out, s, "UseSpectrogram");
+    write_simple_setting(out, s, "UseChladni");
     write_simple_setting(out, s, "UseSphere");
     for (const char* k : {"UseMilkDrop", "MilkDropView", "MilkDropPresets", "MilkDropDefaultPreset", "MilkDropGpu", "MilkDropFrameRate", "MilkDropResolution", "MilkDropWindowResolution", "MilkDropPresetDuration",
                           "MilkDropAuto", "MilkDropAutoVideoWas", "MilkDropShuffle", "MilkDropShuffleFavourites", "MilkDropHardCutSensitivity", "MilkDropHardCuts", "MilkDropHardCutInterval", "MilkDropLockPreset", "MilkDropTransition", "MilkDropShowName",
@@ -2457,13 +2474,14 @@ write_simple_setting(out, s, "VideoLayout");
     out << "## false = left out of the lyrics area: not in the \".\" cycle. The windows\n";
     out << "## (SHIFT+8 spectrogram, SHIFT+9 oscilloscope) and the full screen (SHIFT+u) work either way.\n";
     {
-        static const char* const viz_names[6] = {"sphere", "osci", "spectro", "lyrics", "video", "milkdrop"};
+        static const char* const viz_names[7] = {"sphere", "osci", "spectro", "lyrics", "video", "milkdrop", "chladni"};
         out << "VizOrder=";
-        for (int i = 0; i < 6; ++i) out << (i ? "," : "") << viz_names[std::clamp(s.viz_order[i], 0, 5)];
-        out << "\n## the order of the views when you press \".\" (sphere, osci, spectro, lyrics, video, milkdrop in any order); set it on Settings -> ANIMA/VIZ -> Viz Order 1..6\n";
+        for (int i = 0; i < 7; ++i) out << (i ? "," : "") << viz_names[std::clamp(s.viz_order[i], 0, 6)];
+        out << "\n## the order of the views when you press \".\" (sphere, osci, spectro, lyrics, video, milkdrop, chladni in any order); set it on Settings -> ANIMA/VIZ -> Viz Order 1..7\n";
     }
     osci_config_write(out, s, "##");
     spectro_config_write(out, s.spectro, "##");
+    chladni_config_write(out, s.chladni, "##");
     spectro_profiles_write(out, s, "##");
     out << "## Tune all of these live with SHIFT+o in the main UI\n";
     write_simple_setting(out, s, "Visualizer");
@@ -2821,7 +2839,8 @@ void copy_look(const Settings& src, Settings& dst) {
     MOUSIKI_LOOK(milkdrop_preset_secs); MOUSIKI_LOOK(milkdrop_shuffle); MOUSIKI_LOOK(milkdrop_fav_shuffle); MOUSIKI_LOOK(milkdrop_auto); MOUSIKI_LOOK(milkdrop_auto_video_was); MOUSIKI_LOOK(milkdrop_fx); MOUSIKI_LOOK(milkdrop_dither); MOUSIKI_LOOK(milkdrop_fixed_colors); MOUSIKI_LOOK(milkdrop_cut_sens); MOUSIKI_LOOK(milkdrop_fx_on); MOUSIKI_LOOK(milkdrop_default_preset); MOUSIKI_LOOK(milkdrop_hard_cuts);
     MOUSIKI_LOOK(milkdrop_transition); MOUSIKI_LOOK(milkdrop_show_name);
     MOUSIKI_LOOK(use_sphere); MOUSIKI_LOOK(viz_default); MOUSIKI_LOOK(element_visualizer); MOUSIKI_LOOK(waveform_smooth);
-    for (int i = 0; i < 6; ++i) dst.viz_order[i] = src.viz_order[i];
+    for (int i = 0; i < 7; ++i) dst.viz_order[i] = src.viz_order[i];
+    MOUSIKI_LOOK(use_chladni); dst.chladni = src.chladni;
     MOUSIKI_LOOK(meta_only); MOUSIKI_LOOK(visualizer_fluidity); MOUSIKI_LOOK(visualizer_degradation_speed); MOUSIKI_LOOK(visualizer_viscosity);
     MOUSIKI_LOOK(bars_style); MOUSIKI_LOOK(hifi_resolution); MOUSIKI_LOOK(hifi_channels); MOUSIKI_LOOK(hifi_color); MOUSIKI_LOOK(hifi_scale); MOUSIKI_LOOK(hifi_adapt); MOUSIKI_LOOK(hifi_fluidity); MOUSIKI_LOOK(hifi_degradation); MOUSIKI_LOOK(hifi_viscosity); MOUSIKI_LOOK(hifi_fscale); MOUSIKI_LOOK(hifi_gain); MOUSIKI_LOOK(hifi_range); MOUSIKI_LOOK(hifi_split);
     MOUSIKI_LOOK(viz_style); MOUSIKI_LOOK(viz_bands); MOUSIKI_LOOK(viz_density); MOUSIKI_LOOK(disk_rotation_speed);
@@ -2895,7 +2914,7 @@ Settings load_book_settings(const Settings& player, bool* wants_default_theme) {
 // The keys of config.txt that belong to the look (see copy_look): only these go into audiobook_config.txt.
 static bool is_look_key(const std::string& key) {
     static const char* const prefixes[] = {"Color", "BorderGradient", "Eliment", "Volume", "VizLyricsField", "LyricViz", "VizDefault", "NoLyricsViz",
-                                           "UseLyrics", "BookForceNote", "MultiViz", "UseOscilloscope", "UseSpectrogram", "UseSphere", "UseMilkDrop", "MilkDrop", "VizOrder", "Osci", "Scope", "Spectro",
+                                           "UseLyrics", "BookForceNote", "MultiViz", "UseOscilloscope", "UseSpectrogram", "UseChladni", "Chladni", "UseSphere", "UseMilkDrop", "MilkDrop", "VizOrder", "Osci", "Scope", "Spectro",
                                            "Visualizer", "Hifi", "TopPane", "SharpCorners", "ThickBorders", "WaveformStyle", "DiskRotationSpeed", "MetaDataOnly", "PlaybackMode", "UpperLeftCorner",
                                            "UpperRightCorner", "BottomLeftCorner", "LowerRightCorner", "Vertical", "Horizontal", "Seprator", "ListSeparator",
                                            "Normalize", "EqualizerEnabled", "EqualizerBands", "StereoPlayback"};

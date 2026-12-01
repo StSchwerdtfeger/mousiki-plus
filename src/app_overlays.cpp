@@ -103,7 +103,7 @@ bool App::list_overlay_active() const {
     if (mode_ == Mode::AudioDevice) return !adev_->from_settings;
     switch (mode_) {
         case Mode::Browse: case Mode::Search: case Mode::BulkAdd:
-        case Mode::RetryLyrics: case Mode::ClearQueue: case Mode::UpdateNotice: case Mode::QueueToPlaylist: case Mode::OsciMenu: case Mode::SpectroMenu: case Mode::NormMenu: case Mode::MilkdropMenu: case Mode::BarsMenu: case Mode::Equalizer: case Mode::SleepTimer: case Mode::MenuIndex: case Mode::Creator: case Mode::LyricsEdit: case Mode::BookOverlay: case Mode::VideoMenu: case Mode::VideoLink: case Mode::VideoSearch: return true;
+        case Mode::RetryLyrics: case Mode::ClearQueue: case Mode::UpdateNotice: case Mode::QueueToPlaylist: case Mode::OsciMenu: case Mode::SpectroMenu: case Mode::ChladniMenu: case Mode::NormMenu: case Mode::MilkdropMenu: case Mode::BarsMenu: case Mode::Equalizer: case Mode::SleepTimer: case Mode::MenuIndex: case Mode::Creator: case Mode::LyricsEdit: case Mode::BookOverlay: case Mode::VideoMenu: case Mode::VideoLink: case Mode::VideoSearch: return true;
         default: return false;
     }
 }
@@ -149,7 +149,7 @@ std::vector<LegendRow> App::list_overlay_legend(int panel_w) const {
                    "[" + hotkey_text("HKeyQueueAddEnd", "e") + "] Add to end of queue\001Add to end"}},
         {"Switch", {"[" + hotkey_text("HKeyQueueOverlay", "K") + "] Queue overlay\001Queue",
                     "[" + hotkey_text("HKeyFolderOverlay", "F") + "] Folder overlay\001Folders"}},
-        {"Other", {"[SHIFT+\u2191\u2193] Next/Prev. page\001Page", "[ESC] Close / Clear"}},
+        {"Other", {"[SHIFT+\u2191\u2193] Next/Prev. page\001Page", "[CTRL+\u2191\u2193] Top/bottom\001Top/bot.", "[ESC] Close / Clear"}},
     };
     return layout_legend_tree(groups, std::max(0, panel_w), max_lines);
 }
@@ -168,7 +168,7 @@ std::vector<LegendRow> App::queue_overlay_legend(int panel_w) const {
                    "[SHIFT+s] Shuffle order\001Shuffle", "[SHIFT+u] Undo shuffle\001Unshuffle"}},
         {"Other", {"[" + hotkey_text("HKeyQueueToPlaylist", "CTRL+SHIFT+U") + "] Queue to playlist\001To playlist",
                    "[" + join_keys(hotkey_text("HKeyListOverlay", "L"), hotkey_text("HKeyFolderOverlay", "F")) + "] List/Folder overlay\001List/Folders",
-                   "[SHIFT+\u2191\u2193] Next/Prev. page\001Page", "[" + hotkey_text("HKeySearch", "/") + "] Search\001Search", "[ESC] Close"}},
+                   "[SHIFT+\u2191\u2193] Next/Prev. page\001Page", "[CTRL+\u2191\u2193] Top/bottom\001Top/bot.", "[" + hotkey_text("HKeySearch", "/") + "] Search\001Search", "[ESC] Close"}},
     };
     return layout_legend_tree(groups, std::max(0, panel_w), max_lines);
 }
@@ -230,6 +230,14 @@ void App::list_overlay_page(int dir) {
         selected_ = std::clamp(new_scroll + rel, 0, total - 1);
     }
     list_overlay_fit_scroll(rows);
+}
+
+// CTRL+Up / Down: the first / last entry; the window follows.
+void App::list_overlay_edge(int dir) {
+    const int total = list_total_for(list_source_, local_view_.size(), online_view_.size(), playlist_->view.size(), folder_view_.size());
+    if (total <= 0) return;
+    selected_ = dir > 0 ? total - 1 : 0;
+    list_overlay_fit_scroll(std::max(1, overlay_list_rows_));
 }
 
 // The search bar and the list pane at overlay size. The list itself is the
@@ -510,6 +518,7 @@ void App::folder_overlay_filter() {
 }
 
 bool App::folder_overlay_key(int key) {
+    if (!fo_->search) home_end_as_ctrl_arrow(key);   // HOME / END: the first / last row (in the search field they move the caret)
     const bool arrow = last_key_was_arrow();
     const int total = static_cast<int>(fo_->view.size());
     const int rows = std::max(1, fo_->rows);
@@ -525,7 +534,8 @@ bool App::folder_overlay_key(int key) {
 
     // Up / Down work in the list and in the search field alike.
     if (arrow && (key == 'A' || key == 'B')) {
-        if (last_key_was_shifted()) page(key == 'A' ? -1 : 1);
+        if (last_key_was_ctrl()) move_to(key == 'A' ? 0 : total - 1);   // CTRL+Up / Down: the first / last entry
+        else if (last_key_was_shifted()) page(key == 'A' ? -1 : 1);
         else move_to(fo_->sel + (key == 'A' ? -1 : 1));
         return true;
     }
@@ -637,7 +647,7 @@ std::vector<LegendRow> App::folder_overlay_book_legend(int panel_w) const {
     const std::vector<LegendGroup> groups = {
         {"Open", {"[ENTER] Open the book / play the chapter\001Open", "[\u2190\u2192] Close/open a book\001Fold", "[" + hotkey_text("HKeyFilterForFolder", "f") + "] Book to the chapter pane\001To pane"}},
         {"Play", {"[CTRL+p] Play from the start (the overlay stays)\001Play"}},
-        {"Find", {"[/] Search", "[SHIFT+\u2191\u2193] Page", "[ESC] Close"}}};
+        {"Find", {"[/] Search", "[SHIFT+\u2191\u2193] Page", "[CTRL+\u2191\u2193] Top/bottom\001Top/bot.", "[ESC] Close"}}};
     return layout_legend_tree(groups, std::max(0, panel_w), 3);
 }
 
@@ -665,7 +675,7 @@ std::vector<LegendRow> App::folder_overlay_legend(int panel_w) const {   // (the
     const std::vector<LegendGroup> groups = {
         {"Open", {"[ENTER/\u2190\u2192] Open/close folder\001Open/close", "[" + hotkey_text("HKeyFilterForFolder", "f") + "] Folder to list\001To list", "[CTRL+p] Play"}},
         {"Switch", {"[" + hotkey_text("HKeyListOverlay", "L") + "] List overlay\001List", "[" + hotkey_text("HKeyQueueOverlay", "K") + "] Queue overlay\001Queue"}},
-        {"Other", {"[/] Search", "[SHIFT+v] Audio/video", "[" + hotkey_text("HKeyToggleMetaOnly", "N") + "] Meta data\001Meta", "[SHIFT+\u2191\u2193] Page", "[ESC] Close"}},
+        {"Other", {"[/] Search", "[SHIFT+v] Audio/video", "[" + hotkey_text("HKeyToggleMetaOnly", "N") + "] Meta data\001Meta", "[SHIFT+\u2191\u2193] Page", "[CTRL+\u2191\u2193] Top/bottom\001Top/bot.", "[ESC] Close"}},
     };
     return layout_legend_tree(groups, std::max(0, panel_w), max_lines);
 }

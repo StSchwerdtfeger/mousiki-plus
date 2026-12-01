@@ -685,6 +685,13 @@ App::App(Settings* shared, bool audiobook) : audiobook_(audiobook), settings_(sh
     // ask where a download would go. Empty config = default cache folder,
     // which is what set_download_dir() restores on its own.
     cache_.set_download_dir(path_from_utf8(settings_.download_folder));
+    {   // the library folders count as "no artist" for the lists built from a path (before the first scan has told them)
+        std::vector<std::string> dirs = settings_.local_music_paths;
+        if (!settings_.download_folder.empty()) dirs.push_back(settings_.download_folder);
+        dirs.push_back(path_utf8(cache_.cache_dir()));
+        if (audiobook_) dirs = {settings_.audiobook_path};
+        set_library_root_dirs(dirs);
+    }
     if (audiobook_) history_.set_file_name("reading_history.json");   // the reading history is a file of its own
     history_.set_dir(settings_.history_path);
     history_.load(); // listening history: a missing/corrupt file is not fatal (see HistoryStore::load)
@@ -763,7 +770,7 @@ App::App(Settings* shared, bool audiobook) : audiobook_(audiobook), settings_(sh
 // the OPTION key on a Mac; the label shown for it follows the platform (pretty_key()).
 struct NamedComboKey { const char* name; int code; };
 static const NamedComboKey kComboKeys[] = {
-    {"ALT+L", kKeyAltL}, {"ALT+C", kKeyAltC}, {"ALT+V", kKeyAltV}, {"CTRL+L", kKeyCtrlL}, {"CTRL+SHIFT+U", kKeyCtrlShiftU}, {"CTRL+SHIFT+Z", kKeyCtrlShiftZ},
+    {"ALT+L", kKeyAltL}, {"ALT+C", kKeyAltC}, {"ALT+V", kKeyAltV}, {"ALT+G", kKeyAltG}, {"ALT+W", kKeyAltW}, {"CTRL+L", kKeyCtrlL}, {"CTRL+SHIFT+U", kKeyCtrlShiftU}, {"CTRL+SHIFT+Z", kKeyCtrlShiftZ},
     {"CTRL+T", kKeyCtrlT}, {"CTRL+Z", kKeyCtrlZ},
     {"°", kKeyDegree},   // SHIFT+^ on a German keyboard: two UTF-8 bytes, joined into one key by poll_key()
 };
@@ -897,6 +904,35 @@ void App::main_translit_key() {
     const auto hk = settings_.hotkeys.find("HKeyTranslit");
     const std::string key = hk != settings_.hotkeys.end() && !hk->second.empty() ? pretty_key(hk->second) : std::string("\"");
     const bool vid = video_lyrics_translation_possible(&label);
+    if (video_full_ && !current_.path.empty()) {   // the big video overlay: the same stops as in the video view, plus "no lyrics" at the end (as TAB has it)
+        VideoTrackOpts o = cover_track_video_opts(path_utf8(current_.path));
+        const int vmode = video_lyr_mode_for(current_.path);
+        const std::string what = "full screen video: ";
+        const std::string tr = "translation" + (label.empty() ? std::string() : " (" + label + ")");
+        auto set_mode = [&](int m) { o.lyrics = m; set_cover_track_video_opts(path_utf8(current_.path), o); video_pic_key_.clear(); };
+        const bool tr_now = vid && vmode >= 2;
+        if (vmode == 0) {                                   // no lyrics -> the lyrics as they are
+            if (settings_.latin_letters) toggle_latin_letters();
+            set_mode(1);
+            status_line_ = what + "the lyric line is shown -- " + key + " again: in Latin letters";
+        } else if (tr_now && settings_.latin_letters) {     // Latin letters + the translation -> no lyrics
+            toggle_latin_letters();
+            set_mode(0);
+            status_line_ = what + "no lyrics -- " + key + " again: the lyrics as they are";
+        } else if (tr_now) {                                // the lyrics + the translation -> in Latin letters + the translation
+            toggle_latin_letters();
+            status_line_ = what + "in Latin letters + the " + tr + " -- " + key + " again: no lyrics";
+        } else if (settings_.latin_letters) {               // in Latin letters -> (with a saved translation: the lyrics + it, else) no lyrics
+            toggle_latin_letters();
+            if (vid) { set_mode(2); status_line_ = what + "the lyrics + the " + tr + " -- " + key + " again: in Latin letters + the translation"; }
+            else { set_mode(0); status_line_ = what + "no lyrics -- " + key + " again: the lyrics as they are"; }
+        } else {                                            // the lyrics as they are -> in Latin letters
+            toggle_latin_letters();
+            status_line_ = what + "in Latin letters -- " + key + " again: " + (vid ? "the lyrics + the translation" : "no lyrics");
+        }
+        force_redraw_ = true;
+        return;
+    }
     if (!vid && !main_lyrics_translation_possible(&label)) {   // (no lyrics with a translation on the screen: the plain Latin letters switch)
         main_lyr_tr_ = false;
         toggle_latin_letters();
@@ -1284,6 +1320,7 @@ void App::run_tick() {
     scope_window_sync();
     spectro_window_sync();
     milkdrop_window_sync();
+    chladni_window_sync();
     enforce_visual_switches();
     // Disk only spins while something is actually playing — frozen
     // when idle or paused, per instruction.
@@ -1419,6 +1456,7 @@ int App::run() {
         try {
             sphere_turning_ = false;   // (set again by the lyrics panel when it draws a turning sphere)
             milkdrop_drawn_ = false;   // (set by milkdrop_draw())
+            chladni_drawn_ = false;    // (set by the Chladni drawing)
             gfx3_.active = false;      // (the effect list's own picture: switched on again by fxpick_picture() when it needs the third slot)
             frame_str = render_frame(term);
             if (settings_.sharp_corners) {   // (the Settings screen is drawn sharp: with the option on it is the one that is round)
@@ -1563,7 +1601,7 @@ int App::run() {
         {
             ++gfx_tick;
             const int cap = gfx_picture_cap(gfxs_.proto, settings_.image_scale);   // Kitty 60, Sixel 30 (full) / 60 (half, third)
-            const unsigned long every = static_cast<unsigned long>(std::max(1, (settings_.osci().frame_rate + cap / 2) / cap));
+            const unsigned long every = static_cast<unsigned long>(std::max(1, ((chladni_drawn_ ? std::max(settings_.osci().frame_rate, settings_.chladni.frame_rate) : settings_.osci().frame_rate) + cap / 2) / cap));
             gfxs_.due = (gfx_tick % every) == 0;
             // The terminal is still taking the last picture (the writer thread): a new one waits (it is owed and goes out with the first frame
             // after); only a picture that must go with this frame's text, or a first one, is sent at once.
@@ -1761,6 +1799,7 @@ int App::run() {
             const bool resting = calm && still_frames >= 20;
             if (resting) fps = std::min(fps, 4);
             // MilkDrop on the screen at more pictures a second than the loop's rate: the loop follows them (MilkDrop Frame Rate 45 / 60)
+            if (chladni_drawn_ && !idle_calm) fps = std::max(fps, std::clamp(settings_.chladni.frame_rate, 10, 165));   // (the figures at Chladni's own frame rate)
             if (milkdrop_drawn_) fps = idle_calm ? 10 : std::max(fps, std::clamp(settings_.milkdrop_fps, 10, 60));
             // A video on the screen: the loop wakes up at the moment the next picture of the film is due (its time against the audio clock), so
             // every picture is shown at its own moment. (It used to wake 60 times a second: a 25 fps film then showed its pictures for 33 and 50 ms

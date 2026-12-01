@@ -158,7 +158,7 @@ bool RadioApp::key_console(KeyCtx& kc) {
         ui.model.notice = on ? "verbose log: on (this session)" : "verbose log: off";
         notice_until = ui.model.t_sec + 4;
     } else if (arrow && (k == 'A' || k == 'B')) {
-        const int step = last_key_was_shifted() ? 8 : 1;
+        const int step = nav_jump(8);
         c.up[c.pane] = std::max(0, c.up[c.pane] + (k == 'A' ? step : -step));   // (the upper end is clamped while drawing)
     } else if (k == kKeyHome) c.up[c.pane] = 1 << 20;
     else if (k == kKeyEnd) c.up[c.pane] = 0;
@@ -281,7 +281,7 @@ bool RadioApp::key_cliov(KeyCtx& kc) {
     if (o.help_open) {   // the list of the commands ([h]): UP / DOWN / PgUp / PgDn / HOME / END move, ESC, ENTER or h close it
         const int total = static_cast<int>(radio_command_list().size());
         const int page = std::max(1, o.rows - 1);
-        if (arrow && (key == 'A' || key == 'B')) o.help_sel += (key == 'A' ? -1 : 1) * ((shifted || last_key_was_page()) ? page : 1);
+        if (arrow && (key == 'A' || key == 'B')) o.help_sel += (key == 'A' ? -1 : 1) * (last_key_was_ctrl() ? 1000000 : (shifted || last_key_was_page()) ? page : 1);
         else if (!arrow && key == kKeyHome) o.help_sel = 0;
         else if (!arrow && key == kKeyEnd) o.help_sel = total - 1;
         else if (!arrow && (key == 27 || key == 13 || key == 10 || key == 'h' || key == 'H' || key == 'q')) { o.help_open = false; return true; }

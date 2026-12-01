@@ -2,6 +2,7 @@
 // track paths when files move.
 #include "playlist_manager.h"
 #include "file_name_util.h"
+#include "local_source.h"
 #include "path_utf8.h"
 #include "settings.h"   // write_text_atomic()
 #include <algorithm>
@@ -145,7 +146,7 @@ std::optional<Playlist> PlaylistManager::load(const fs::path& dir, const std::st
         PlaylistTrack t;
         t.path = p;
         t.title = path_utf8(p.stem());
-        t.artist = path_utf8(p.parent_path().filename());
+        t.artist = folder_artist_for(p);
         t.missing = !fs::exists(p, ec);
         pl.tracks.push_back(std::move(t));
     }

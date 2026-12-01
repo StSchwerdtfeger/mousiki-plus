@@ -53,12 +53,12 @@ const std::vector<SetLine>& settings_layout(int tab) {
         {true, -1, ""},
         {true, -1, "VIZ/LYRICS ORDER"},
         {false, kSidOrder1, "Viz Order 1"}, {false, kSidOrder2, "Viz Order 2"},
-        {false, kSidOrder3, "Viz Order 3"}, {false, kSidOrder4, "Viz Order 4"}, {false, kSidOrder5, "Viz Order 5"}, {false, kSidOrder6, "Viz Order 6"},
+        {false, kSidOrder3, "Viz Order 3"}, {false, kSidOrder4, "Viz Order 4"}, {false, kSidOrder5, "Viz Order 5"}, {false, kSidOrder6, "Viz Order 6"}, {false, kSidOrder7, "Viz Order 7"},
         {true, -1, ""},
         {true, -1, "TOGGLE LYRICS/VIZ"},   // the field right of the meta data
         {false, kSidVizField, "Viz/Lyrics Field"}, {false, kSidUseLyrics, "Use Lyrics Engine"}, {false, kSidUseVideo, "Use Video"},
         {false, kSidUseOsci, "Use Oscilloscope"},                                            // false: left out entirely
-        {false, kSidUseSpectro, "Use Spectrogram"}, {false, kSidUseSphere, "Use Sphere"}, {false, kSidUseMilkdrop, "Use MilkDrop"},    // (not in the "." cycle)
+        {false, kSidUseSpectro, "Use Spectrogram"}, {false, kSidUseSphere, "Use Sphere"}, {false, kSidUseMilkdrop, "Use MilkDrop"}, {false, kSidUseChladni, "Use Chladni"},    // (not in the "." cycle)
         {true, -1, ""},
         {true, -1, "WIDE SCREEN OPTIONS"},   // several visuals side by side, a taller top pane: for a big screen
         {false, kSidMultiViz, "Multi-Viz"}, {false, kSidMvMain, "Main Viz"}, {false, kSidMvSecond, "2nd Viz"}, {false, kSidMvThird, "3rd Viz"}, {false, kSidMvRatio, "Multi-Viz Ratio Override"}, {false, kSidWideSpectrum, "Wide Spectrum Bar"},
@@ -96,7 +96,7 @@ const std::vector<SetLine>& settings_layout(int tab) {
         {false, kSidScopeVivid, "Osci Gradient Vivid."}, {false, kSidSpectroVivid, "Spectro. Gradient Vivid."},
         {true, -1, ""},
         {true, -1, "VIDEO"},
-        {false, kSidVideoAuto, "Auto Video"}, {false, kSidVideoLyrics, "Include Lyrics"}, {false, kSidVideoSize, "Video Size"}, {false, kSidVideoFx, "Video Effect"}, {false, kSidVideoBase, "Video Base Layer"}, {false, kSidVideoFxContrast, "Video Effect Contrast"}, {false, kSidVideoContrast, "Video Contrast"}, {false, kSidVideoBrightness, "Video Brightness"}, {false, kSidVideoColors, "Video Colors"}, {false, kSidVideoChroma, "Video Chromatic Aberration"}, {false, kSidVideoDither, "Video Dither Pattern"}, {false, kSidVideoGradSat, "Video Gradient Saturation"}, {false, kSidVideoGradVivid, "Video Gradient Vividness"}, {false, kSidVideoRound, "Video Rounded Corners"}, {false, kSidVideoClap, "Show Clap Loading"}, {false, kSidVideoCover, "Disk/Cover/Thumbnail"}, {false, kSidVideoRes, "Video Resolution"}, {false, kSidVideoFps, "Video Frame Rate"}, {false, kSidVideoBuffer, "Video Buffer"}, {false, kSidVideoMp3, "yt-dlp mp3 from mp4"},
+        {false, kSidVideoAuto, "Auto Video"}, {false, kSidVideoLyrics, "Include Lyrics"}, {false, kSidVideoSize, "Video Size"}, {false, kSidVideoFx, "Video Effect"}, {false, kSidVideoFxOn, "Video Effect Toggle"}, {false, kSidVideoBase, "Video Base Layer"}, {false, kSidVideoFxContrast, "Video Effect Contrast"}, {false, kSidVideoContrast, "Video Contrast"}, {false, kSidVideoBrightness, "Video Brightness"}, {false, kSidVideoColors, "Video Colors"}, {false, kSidVideoChroma, "Video Chromatic Aberration"}, {false, kSidVideoDither, "Video Dither Pattern"}, {false, kSidVideoGradSat, "Video Gradient Saturation"}, {false, kSidVideoGradVivid, "Video Gradient Vividness"}, {false, kSidVideoRound, "Video Rounded Corners"}, {false, kSidVideoClap, "Show Clap Loading"}, {false, kSidVideoCover, "Disk/Cover/Thumbnail"}, {false, kSidVideoRes, "Video Resolution"}, {false, kSidVideoFps, "Video Frame Rate"}, {false, kSidVideoBuffer, "Video Buffer"}, {false, kSidVideoMp3, "yt-dlp mp3 from mp4"},
         {true, -1, ""},
         {true, -1, "BIG VIDEO OVERLAY"},
         {false, kSidBigMdNoVideo, "Milkdrop When No Video"},
@@ -112,6 +112,11 @@ const std::vector<SetLine>& settings_layout(int tab) {
         {true, -1, ""},
         {true, -1, "MILKDROP: GRAPHICS / PERFORMANCE"},
         {false, kSidMdFps, "MilkDrop Frame Rate"}, {false, kSidMdRes, "MilkDrop Resolution"}, {false, kSidMdGpu, "MilkDrop GPU"}, {false, kSidMdColors, "Sixel Colours"}, {false, kSidMdMesh, "Mesh Detail"}, {false, kSidMdAspect, "Aspect Correction"}, {false, kSidMdRatio, "Aspect Ratio"}, {false, kSidMdClean, "Clean Start"},
+        {true, -1, ""},
+        {true, -1, "CHLADNI"},   // the Chladni figures (chladni.h): the rows of the SHIFT+g overlay
+        {false, kSidChStyle, "Chladni Style"}, {false, kSidChFigure, "Chladni Figure"}, {false, kSidChShape, "Chladni Shapes"}, {false, kSidChGrains, "Chladni Grains"}, {false, kSidChVoices, "Chladni Voices"}, {false, kSidChMorph, "Chladni Morph Speed"}, {false, kSidChAgit, "Chladni Agitation"},
+        {false, kSidChLineW, "Chladni Line Width"}, {false, kSidChGlow, "Chladni Glow"}, {false, kSidChPersist, "Chladni Afterglow"}, {false, kSidChMinF, "Chladni Min Frequency"}, {false, kSidChMaxF, "Chladni Max Frequency"}, {false, kSidChComplex, "Chladni Complexity"},
+        {false, kSidChLayout, "Chladni Layout"}, {false, kSidChPalette, "Chladni Colors"}, {false, kSidChFps, "Chladni Frame Rate"}, {false, kSidChThresh, "Chladni Dot Threshold"}, {false, kSidChUseFx, "Chladni Use Effect"}, {false, kSidChFx, "Chladni Effect"}, {false, kSidChDither, "Chladni Dither Pattern"},
     };
     // The audio book player: the same tabs without what only the music player uses (the play mode, the lyrics, the disk's
     // speed, the display queue), the lyrics view called "notes", the disk's place taken by the book cover.
@@ -155,12 +160,12 @@ const std::vector<SetLine>& settings_layout(int tab) {
         {true, -1, ""},
         {true, -1, "VIZ/NOTES ORDER"},
         {false, kSidOrder1, "Viz Order 1"}, {false, kSidOrder2, "Viz Order 2"},
-        {false, kSidOrder3, "Viz Order 3"}, {false, kSidOrder4, "Viz Order 4"}, {false, kSidOrder5, "Viz Order 5"},
+        {false, kSidOrder3, "Viz Order 3"}, {false, kSidOrder4, "Viz Order 4"}, {false, kSidOrder5, "Viz Order 5"}, {false, kSidOrder6, "Viz Order 6"},
         {true, -1, ""},
         {true, -1, "TOGGLE VIZ/NOTES"},
         {false, kSidVizField, "Viz/Notes Field"}, {false, kSidUseLyrics, "Use Book Notes"}, {false, kSidBookForceNote, "Force Note"},
         {false, kSidUseOsci, "Use Oscilloscope"},
-        {false, kSidUseSpectro, "Use Spectrogram"}, {false, kSidUseSphere, "Use Sphere"}, {false, kSidUseMilkdrop, "Use MilkDrop"},
+        {false, kSidUseSpectro, "Use Spectrogram"}, {false, kSidUseSphere, "Use Sphere"}, {false, kSidUseMilkdrop, "Use MilkDrop"}, {false, kSidUseChladni, "Use Chladni"},
         {true, -1, ""},
         {true, -1, "WIDE SCREEN OPTIONS"},   // several visuals side by side, a taller top pane: for a big screen
         {false, kSidMultiViz, "Multi-Viz"}, {false, kSidMvMain, "Main Viz"}, {false, kSidMvSecond, "2nd Viz"}, {false, kSidMvThird, "3rd Viz"}, {false, kSidMvRatio, "Multi-Viz Ratio Override"}, {false, kSidWideSpectrum, "Wide Spectrum Bar"},
@@ -188,6 +193,11 @@ const std::vector<SetLine>& settings_layout(int tab) {
         {true, -1, "OSCI/SPECTRO SETTINGS"},
         {false, kSidShareProfiles, "Modes Share Settings"},
         {false, kSidSpectroHistory, "Keep Spectrogram History"},
+        {true, -1, ""},
+        {true, -1, "CHLADNI"},   // the Chladni figures (chladni.h): the rows of the SHIFT+g overlay
+        {false, kSidChStyle, "Chladni Style"}, {false, kSidChFigure, "Chladni Figure"}, {false, kSidChShape, "Chladni Shapes"}, {false, kSidChGrains, "Chladni Grains"}, {false, kSidChVoices, "Chladni Voices"}, {false, kSidChMorph, "Chladni Morph Speed"}, {false, kSidChAgit, "Chladni Agitation"},
+        {false, kSidChLineW, "Chladni Line Width"}, {false, kSidChGlow, "Chladni Glow"}, {false, kSidChPersist, "Chladni Afterglow"}, {false, kSidChMinF, "Chladni Min Frequency"}, {false, kSidChMaxF, "Chladni Max Frequency"}, {false, kSidChComplex, "Chladni Complexity"},
+        {false, kSidChLayout, "Chladni Layout"}, {false, kSidChPalette, "Chladni Colors"}, {false, kSidChFps, "Chladni Frame Rate"}, {false, kSidChThresh, "Chladni Dot Threshold"}, {false, kSidChUseFx, "Chladni Use Effect"}, {false, kSidChFx, "Chladni Effect"}, {false, kSidChDither, "Chladni Dither Pattern"},
         {true, -1, ""},
         {true, -1, "MILKDROP: GENERAL"},
         {false, kSidMdPreset, "Default Preset"}, {false, kSidMdBrowse, "Preset Overlay"}, {false, kSidMdRandom, "Random Preset"}, {false, kSidMdLock, "Lock Preset"}, {false, kSidMdShowName, "Show Preset Name"}, {false, kSidMdUseFx, "Use Effect"}, {false, kSidMdFx, "MilkDrop Effect"}, {false, kSidMdDither, "MilkDrop Dither Pattern"}, {false, kSidMdAuto, "Auto MilkDrop"},

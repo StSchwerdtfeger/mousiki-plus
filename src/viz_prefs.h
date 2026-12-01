@@ -10,6 +10,7 @@
 #include <vector>
 #include "scope_metrics.h"
 #include "spectrogram.h"
+#include "chladni.h"
 
 namespace muisc {
 
@@ -56,6 +57,7 @@ struct VizPrefs {
     int osci_mode = 0;                  // 0 = XY (L/R), 1 = YT (amplitude over time), 2 = both on top of each other (overlap), 3 = both in two rows, XY above YT, 4 = both in two columns, XY left of YT (OsciMode=xy|yt|overlap|row|col)
     std::string gfx_protocol = "auto";  // image style: auto | kitty | sixel | off
     std::string cell_pixels;            // image style: pixels of one terminal cell "WxH"; empty = ask the terminal
+    ChladniSettings chladni;            // the Chladni figures (SHIFT+g overlay, SHIFT+h full screen; chladni.h)
     SpectroSettings spectro;            // the spectrogram (SHIFT+i overlay, SHIFT+u full screen), Audacity's defaults
     // Each look has its own values (colours, scale, frequencies, gain ...): spectrogram and waterfall, each as image and as braille.
     // `spectro` holds the ones in use; spectro_sync() (call it after every edit) stores them in their slot and, when the view or the

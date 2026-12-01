@@ -132,6 +132,7 @@ void App::video_menu_change(int row, int dir) {
             video_pic_key_.clear();
             break;
         case kVmEffect: video_set_fx(video_fx_step(settings_.video_fx, dir)); break;
+        case kVmEffToggle: video_effect_toggle_general(); break;
         case kVmContrast: case kVmBrightness: case kVmColors: {   // 0 .. 100 % in steps of 5, round and round
             int& v = row == kVmContrast ? settings_.video_contrast : row == kVmBrightness ? settings_.video_brightness : settings_.video_colors;
             v = (((std::clamp(v, 0, 100) / 5) + (dir < 0 ? 20 : 1)) % 21) * 5;
@@ -221,8 +222,19 @@ void App::video_set_size(int size) {
     force_redraw_ = true;
 }
 
+// Effect Toggle of the general settings: the effect on / off at once, the choice (Effect) stays; with none chosen the first effect comes on.
+void App::video_effect_toggle_general() {
+    settings_.video_fx_on = !(settings_.video_fx_on && settings_.video_fx != 0);   // (none chosen = the effect is off already: the toggle puts the first one on)
+    if (settings_.video_fx_on && settings_.video_fx == 0) settings_.video_fx = video_fx_canon(video_fx_step(0, 1));
+    set_config_value("VideoEffectOn", settings_.video_fx_on ? "true" : "false");
+    set_config_value("VideoFx", video_fx_key(settings_.video_fx));
+    video_pic_key_.clear();
+    status_line_ = settings_.video_fx_on ? std::string("video effect toggle: on -- ") + video_fx_name(settings_.video_fx) : "video effect toggle: off -- no effect on the video (the choice stays)";
+}
+
 void App::video_set_fx(int fx) {
     settings_.video_fx = video_fx_canon(std::clamp(fx, 0, kVideoFxCount - 1));
+    if (!settings_.video_fx_on) { settings_.video_fx_on = true; set_config_value("VideoEffectOn", "true"); }   // (choosing an effect puts it on)
     const std::string n = video_fx_key(settings_.video_fx);
     set_config_value("VideoFx", n);
     video_pic_key_.clear();   // (only the picture is made again: no screen clear, the cover behind the disk stays)
@@ -311,6 +323,11 @@ void App::video_menu_temp(int row, int dir, bool reset) {
         case kVmSize: o.size = reset ? -1 : cyc(o.size, settings_.video_size, 4); break;
         case kVmRounded: o.round = reset ? -1 : ((o.round >= 0 ? o.round == 1 : settings_.video_round) ? 0 : 1); break;
         case kVmEffect: o.fx = reset ? -1 : video_fx_canon(video_fx_step(o.fx >= 0 ? o.fx : settings_.video_fx, dir)); break;
+        case kVmEffToggle: {   // (the track's own effect: none <-> the general one, or the first effect when that is none)
+            const int cur = o.fx >= 0 ? o.fx : (settings_.video_fx_on ? settings_.video_fx : 0);
+            o.fx = reset ? -1 : cur != 0 ? 0 : (settings_.video_fx != 0 ? video_fx_canon(settings_.video_fx) : video_fx_canon(video_fx_step(0, 1)));
+            break;
+        }
         case kVmBase: o.base = reset ? -1 : cyc(o.base, settings_.video_base, kBaseLayers); break;
         case kVmFxContrast: o.fxc = reset ? -1 : cyc(o.fxc, settings_.video_fxc, kFxContrasts); break;
         case kVmContrast: o.contrast = reset ? -1 : pct(o.contrast, settings_.video_contrast); break;
@@ -326,7 +343,7 @@ void App::video_menu_temp(int row, int dir, bool reset) {
     video_pic_key_.clear();
     if (row == kVmResolution || row == kVmSize) { video_for_track_.clear(); ++video_rev_; }   // (the video is read again at the new resolution)
     force_redraw_ = true;
-    status_line_ = "video: " + std::string(row == kVmLyrics ? "include lyrics" : row == kVmSize ? "size" : row == kVmRounded ? "rounded corners" : row == kVmEffect ? "effect" : row == kVmBase ? "base layer" :
+    status_line_ = "video: " + std::string(row == kVmLyrics ? "include lyrics" : row == kVmSize ? "size" : row == kVmRounded ? "rounded corners" : row == kVmEffect ? "effect" : row == kVmEffToggle ? "effect toggle" : row == kVmBase ? "base layer" :
                    row == kVmFxContrast ? "effect contrast" : row == kVmContrast ? "contrast" : row == kVmBrightness ? "brightness" : row == kVmColors ? "colors" : row == kVmChroma ? "chromatic aberration" :
                    row == kVmDither ? "dither pattern" : row == kVmGradSat ? "gradient saturation" : row == kVmGradVivid ? "gradient vividness" : "resolution") + ": " + video_vm_text(row) + " (only until this track is loaded again)";
 }
@@ -334,7 +351,7 @@ void App::video_menu_temp(int row, int dir, bool reset) {
 // A row changed from either menu (VIDEO SETTINGS, or VIDEO OPTIONS in the big video): the temporary layer while the track has individual settings,
 // else the general setting; one step for Undo change.
 void App::video_menu_step(int row, int dir, bool reset) {
-    const bool per_track = row == kVmLyrics || row == kVmSize || row == kVmRounded || row == kVmEffect || row == kVmBase || row == kVmFxContrast || row == kVmContrast ||
+    const bool per_track = row == kVmLyrics || row == kVmSize || row == kVmRounded || row == kVmEffect || row == kVmEffToggle || row == kVmBase || row == kVmFxContrast || row == kVmContrast ||
                            row == kVmBrightness || row == kVmColors || row == kVmChroma || row == kVmDither || row == kVmGradSat || row == kVmGradVivid || row == kVmResolution;
     const VmSnap before = vm_snap();
     if (per_track && video_ind_active()) video_menu_temp(row, dir, reset);
@@ -367,6 +384,10 @@ std::string App::video_vm_text(int row) const {
         case kVmSize: { const int v = pick(L.size, settings_.video_size); return std::string(v == 1 ? "cropped" : v == 2 ? "full" : v == 3 ? "framed" : "regular") + tag(L.size, settings_.video_size); }
         case kVmRounded: return std::string((L.round >= 0 ? L.round == 1 : settings_.video_round) ? "on" : "off") + tag(L.round, settings_.video_round ? 1 : 0);
         case kVmEffect: return std::string(video_fx_name(video_fx_canon(pick(L.fx, settings_.video_fx)))) + tag(L.fx >= 0 ? video_fx_canon(L.fx) : -1, video_fx_canon(settings_.video_fx));
+        case kVmEffToggle: {
+            const int fx = L.fx >= 0 ? video_fx_canon(L.fx) : (settings_.video_fx_on ? video_fx_canon(settings_.video_fx) : 0);
+            return std::string(fx != 0 ? "on" : "off") + tag(L.fx >= 0 ? (fx != 0 ? 1 : 0) : -1, 1);
+        }
         case kVmBase: return std::string(base_name(std::clamp(pick(L.base, settings_.video_base), 0, kBaseLayers - 1))) + tag(L.base, settings_.video_base);
         case kVmFxContrast: return std::string(fxc_name(std::clamp(pick(L.fxc, settings_.video_fxc), 0, kFxContrasts - 1))) + tag(L.fxc, settings_.video_fxc);
         case kVmContrast: return pct(L.contrast, settings_.video_contrast);
@@ -623,6 +644,7 @@ static const char* video_row_label(int id) {
         case kVmSize: return "Video Size";
         case kVmRounded: return "Rounded Corners";
         case kVmEffect: return "Effect";
+        case kVmEffToggle: return "Effect Toggle";
         case kVmBase: return "Base Layer";
         case kVmFxContrast: return "Effect Contrast";
         case kVmContrast: return "Contrast";

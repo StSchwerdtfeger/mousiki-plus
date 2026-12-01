@@ -146,7 +146,7 @@ void App::settings_search_key(int key) {
         return;
     }
     if (arrow && (key == 'A' || key == 'B')) {
-        const int step = last_key_was_shifted() ? 5 : 1;
+        const int step = nav_jump(5);
         ssearch_.sel = std::clamp(ssearch_.sel + (key == 'B' ? step : -step), 0, std::max(0, n - 1));
         settings_search_follow();
         return;

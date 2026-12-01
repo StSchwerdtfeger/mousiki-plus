@@ -802,6 +802,9 @@ int App::settings_max_row() const {
     }
 }
 
+// The place (0-based) of the "." cycle a "Viz Order n" row stands for (kSidOrder7 is not next to the others in SetId), -1 for any other row.
+static int viz_order_row(int id) { return id >= kSidOrder1 && id <= kSidOrder6 ? id - kSidOrder1 : id == kSidOrder7 ? 6 : -1; }
+
 static std::string vivid_text(int v) { return v < 0 ? std::string("as disk") : std::to_string(std::clamp(v, 0, 150)) + "%"; }   // (an element's vividness: -1 = as the disk)
 
 std::string App::settings_get_value(int row, int col) const {
@@ -817,6 +820,7 @@ std::string App::settings_get_value(int row, int col) const {
         // The toggle rows read straight off their bool; the pick rows return the name of their choice.
         bool v = false;
         const int vid = settings_item_id(settings_tab_, row);
+        if (vid >= kSidChStyle && vid <= kSidChDither) return chladni_row_value(settings_.chladni, kChStyle + vid - kSidChStyle);
         switch (vid) {
             case kSidDisk: return settings_.element_disk ? "Show Disk / Cover" : "Remove Field";
             case kSidDummy: v = settings_.element_dummy_buttons; break;
@@ -828,9 +832,9 @@ std::string App::settings_get_value(int row, int col) const {
             case kSidVizField: v = settings_.element_vizfield; break;
             case kSidLyricsEngine: v = settings_.element_lyrics; break;
             // "Lyrics/Viz Default" isn't a bool: it cycles sphere / osci / spectro / lyrics (see settings_options_for() and settings_commit_edit()).
-            case kSidLyricViz: return settings_.viz_default == 4 ? "last used" : settings_.viz_default == 5 ? "video" : settings_.viz_default == 6 ? "milkdrop" : viz_row_name(settings_.viz_default);
+            case kSidLyricViz: return settings_.viz_default == 4 ? "last used" : settings_.viz_default == 5 ? "video" : settings_.viz_default == 6 ? "milkdrop" : settings_.viz_default == 7 ? "chladni" : viz_row_name(settings_.viz_default);
             case kSidVisualizer: v = settings_.element_visualizer; break;
-            case kSidNoVideoViz: return settings_.novideo_viz == 0 ? "sphere" : settings_.novideo_viz == 1 ? "osci" : settings_.novideo_viz == 2 ? "spectro" : settings_.novideo_viz == 3 ? "none" : settings_.novideo_viz == 5 ? "milkdrop" : "lyrics";
+            case kSidNoVideoViz: return settings_.novideo_viz == 0 ? "sphere" : settings_.novideo_viz == 1 ? "osci" : settings_.novideo_viz == 2 ? "spectro" : settings_.novideo_viz == 3 ? "none" : settings_.novideo_viz == 5 ? "milkdrop" : settings_.novideo_viz == 6 ? "chladni" : "lyrics";
             case kSidVideoLyrics: return lyr_mode_name(settings_.video_lyrics);
             case kSidVideoSize: return settings_.video_size == 1 ? "cropped" : settings_.video_size == 2 ? "full" : settings_.video_size == 3 ? "framed" : "regular";
             case kSidVideoFx: return video_fx_name(settings_.video_fx);
@@ -880,7 +884,7 @@ std::string App::settings_get_value(int row, int col) const {
             case kSidGapless: return settings_.gapless == 2 ? "full" : settings_.gapless == 1 ? "album" : "off";
             case kSidVideoMp3: return settings_.video_mp3 ? "true" : "false";
             case kSidUseVideo: v = settings_.video_mode; break;
-            case kSidNoLyricsViz: return settings_.nolyrics_viz == 1 ? "osci" : settings_.nolyrics_viz == 2 ? "spectro" : settings_.nolyrics_viz == 3 ? "none" : settings_.nolyrics_viz == 4 ? "video" : settings_.nolyrics_viz == 5 ? "milkdrop" : "sphere";
+            case kSidNoLyricsViz: return settings_.nolyrics_viz == 1 ? "osci" : settings_.nolyrics_viz == 2 ? "spectro" : settings_.nolyrics_viz == 3 ? "none" : settings_.nolyrics_viz == 4 ? "video" : settings_.nolyrics_viz == 5 ? "milkdrop" : settings_.nolyrics_viz == 6 ? "chladni" : "sphere";
             case kSidStereo: v = settings_.stereo; break;
             case kSidPauseFade: v = settings_.pause_fade; break;
             case kSidAutoPlay: v = settings_.auto_play; break;
@@ -897,6 +901,7 @@ std::string App::settings_get_value(int row, int col) const {
             case kSidMdClean: v = settings_.milkdrop_clean; break;
             case kSidMdShowName: v = settings_.milkdrop_show_name; break;
             case kSidMdUseFx: v = settings_.milkdrop_fx_on; break;
+            case kSidVideoFxOn: v = settings_.video_fx_on; break;
             case kSidMdAuto: v = settings_.milkdrop_auto; break;
             case kSidBlackBg: v = settings_.black_background; break;
             case kSidShareProfiles: v = settings_.share_profiles; break;
@@ -955,9 +960,10 @@ std::string App::settings_get_value(int row, int col) const {
             case kSidBookForceNote: v = settings_.book_force_note; break;
             case kSidUseOsci: v = settings_.use_osci; break;
             case kSidUseSpectro: v = settings_.use_spectro; break;
+            case kSidUseChladni: v = settings_.use_chladni; break;
             case kSidUseSphere: v = settings_.use_sphere; break;
-            case kSidOrder1: case kSidOrder2: case kSidOrder3: case kSidOrder4: case kSidOrder5: case kSidOrder6:   // which view comes at that place of the "." cycle
-                return viz_row_name(settings_.viz_order[viz_order_slot(settings_.viz_order, settings_item_id(settings_tab_, row) - kSidOrder1)]);
+            case kSidOrder1: case kSidOrder2: case kSidOrder3: case kSidOrder4: case kSidOrder5: case kSidOrder6: case kSidOrder7:   // which view comes at that place of the "." cycle
+                return viz_row_name(settings_.viz_order[viz_order_slot(settings_.viz_order, viz_order_row(settings_item_id(settings_tab_, row)))]);
             case kSidUseModePlayer: v = settings_.use_mode[0]; break;
             case kSidUseModeRadio: v = settings_.use_mode[1]; break;
             case kSidUseModeBook: v = settings_.use_mode[2]; break;
@@ -1060,6 +1066,7 @@ std::vector<std::string> App::settings_options_for(int tab, int row) const {
                 std::vector<std::string> o = {"sphere", "osci", "spectro", viz_row_name(3)};
                 if (settings_.video_mode || settings_.viz_default == 5) o.push_back("video");
                 if (settings_.use_milkdrop || settings_.viz_default == 6) o.push_back("milkdrop");
+                if (settings_.use_chladni || settings_.viz_default == 7) o.push_back("chladni");
                 o.push_back("last used");
                 return o;
             }
@@ -1067,6 +1074,7 @@ std::vector<std::string> App::settings_options_for(int tab, int row) const {
                 std::vector<std::string> o = {"sphere", "osci", "spectro", "none"};
                 if (settings_.video_mode || settings_.nolyrics_viz == 4) o.push_back("video");
                 if (settings_.use_milkdrop || settings_.nolyrics_viz == 5) o.push_back("milkdrop");
+                if (settings_.use_chladni || settings_.nolyrics_viz == 6) o.push_back("chladni");
                 return o;
             }
             case kSidMvMain: case kSidMvSecond: case kSidMvThird: {   // (video and milkdrop are offered while they can run; a pick that is set stays in the list)
@@ -1101,9 +1109,13 @@ std::vector<std::string> App::settings_options_for(int tab, int row) const {
             case kSidFadeCurve: return {"linear", "exponential", "logarithmic", "logistic (S-curve)"};
             case kSidFadeThr: return {"-40 dB", "-50 dB", "-60 dB", "-70 dB", "-80 dB"};
             case kSidVideoBuffer: { std::vector<std::string> o; for (int c : kVideoBufferChoices) o.push_back(std::to_string(c) + " MB"); return o; }
-            case kSidOrder1: case kSidOrder2: case kSidOrder3: case kSidOrder4: case kSidOrder5: case kSidOrder6:
-                if (g_settings_book_layout) return {"sphere", "osci", "spectro", viz_row_name(3), "milkdrop"};   // (no video view in the audio book)
-                return {"sphere", "osci", "spectro", viz_row_name(3), "video", "milkdrop"};
+            case kSidOrder1: case kSidOrder2: case kSidOrder3: case kSidOrder4: case kSidOrder5: case kSidOrder6: case kSidOrder7:
+                if (g_settings_book_layout) return {"sphere", "osci", "spectro", viz_row_name(3), "milkdrop", "chladni"};   // (no video view in the audio book)
+                return {"sphere", "osci", "spectro", viz_row_name(3), "video", "milkdrop", "chladni"};
+            case kSidChFx: { std::vector<std::string> o; for (int i = 0; i < kVideoFxShown; ++i) o.push_back(video_fx_name(kVideoFxOrder[i])); return o; }
+            case kSidChStyle: case kSidChFigure: case kSidChShape: case kSidChGrains: case kSidChVoices: case kSidChMorph: case kSidChAgit: case kSidChLineW: case kSidChGlow: case kSidChPersist: case kSidChMinF: case kSidChMaxF:
+            case kSidChComplex: case kSidChLayout: case kSidChPalette: case kSidChFps: case kSidChThresh: case kSidChUseFx: case kSidChDither:
+                return chladni_row_options(kChStyle + oid - kSidChStyle);
             case kSidMdFps: return {"15", "20", "25", "30", "45", "60"};
             case kSidMdRes: return {"320", "480", "640", "960", "1280"};
             case kSidMdDuration: return {"off", "10 s", "15 s", "20 s", "25 s", "30 s", "45 s", "60 s", "90 s", "120 s", "180 s", "300 s"};
@@ -1225,6 +1237,13 @@ void App::settings_commit_edit_impl() {
         // "Lyrics/Viz Default" and "When No Lyrics Show" are picks among views (sphere / osci / spectro, plus lyrics or none), not
         // bools: they have to be handled BEFORE the true/false gate below, or their values would bounce off it and the row
         // would never change.
+        if (id >= kSidChStyle && id <= kSidChDither) {   // the Chladni rows: the same code as the overlay's rows
+            const int crow = kChStyle + id - kSidChStyle;
+            if (crow == kChFx) settings_.chladni.fx = video_fx_from(v);
+            else chladni_row_set(settings_.chladni, crow, v);
+            chladni_pic_key_.clear();
+            return;
+        }
         if (id == kSidVideoLyrics) { settings_.video_lyrics = v == "lyrics" ? 1 : v == "lyrics+transl." ? 2 : v == "transl." ? 3 : 0; video_pic_key_.clear(); return; }
         if (id == kSidVideoSize) { settings_.video_size = v == "cropped" ? 1 : v == "full" ? 2 : v == "framed" ? 3 : 0; video_pic_key_.clear(); return; }
         if (id == kSidVideoFx) { settings_.video_fx = video_fx_from(v); video_pic_key_.clear(); return; }
@@ -1306,6 +1325,7 @@ void App::settings_commit_edit_impl() {
             else if (v == "spectro" || v == "spectrogram") settings_.novideo_viz = 2;
             else if (v == "none" || v == "nothing") settings_.novideo_viz = 3;
             else if (v == "milkdrop") settings_.novideo_viz = 5;
+            else if (v == "chladni") settings_.novideo_viz = 6;
             return;
         }
         if (id == kSidLyricViz || id == kSidNoLyricsViz) {
@@ -1316,6 +1336,7 @@ void App::settings_commit_edit_impl() {
             else if (v == "none" && id == kSidNoLyricsViz) pick = 3;
             else if (v == "video" && id == kSidNoLyricsViz) pick = 4;
             else if (v == "milkdrop") pick = id == kSidLyricViz ? 6 : 5;
+            else if (v == "chladni") pick = id == kSidLyricViz ? 7 : 6;
             else if ((v == "lyrics" || v == "notes") && id == kSidLyricViz) pick = 3;
             else if (v == "video" && id == kSidLyricViz) pick = 5;       // the lyrics view with the video picture (needs the Video mode)
             else if (v == "last used" && id == kSidLyricViz) pick = 4;   // starts with the view it was left on
@@ -1330,21 +1351,27 @@ void App::settings_commit_edit_impl() {
                 settings_.element_lyrics = false;
                 settings_.video_view = false;
                 settings_.milkdrop_view = settings_.use_milkdrop;
+            } else if (id == kSidLyricViz && settings_.viz_default == 7) {   // the field shows the Chladni figures now
+                settings_.element_lyrics = false;
+                settings_.video_view = false;
+                settings_.milkdrop_view = false;
+                settings_.use_chladni = true;
+                settings_.lyric_viz = 6;
             }
             return; // anything unrecognized leaves the pick as it was
         }
         // "Viz Order 1..4": naming a view puts it at this place; the view that was there takes the place it left
         // (so the order stays a permutation of the four).
-        if (id >= kSidOrder1 && id <= kSidOrder6) {
+        if (viz_order_row(id) >= 0) {
             int want = -1;
-            for (int i = 0; i < 6; ++i) if (v == kVizNames[i]) want = i;
+            for (int i = 0; i < 7; ++i) if (v == kVizNames[i]) want = i;
             if (v == "notes") want = 3;
             if (v == "oscilloscope") want = 1;
             if (v == "spectrogram") want = 2;
             if (want < 0 || (want == 4 && g_settings_book_layout)) return;
-            const int place = viz_order_slot(settings_.viz_order, id - kSidOrder1);
+            const int place = viz_order_slot(settings_.viz_order, viz_order_row(id));
             order_swap_from_ = -1;
-            for (int i = 0; i < 6; ++i)
+            for (int i = 0; i < 7; ++i)
                 if (settings_.viz_order[i] == want) {
                     if (i != place) order_swap_from_ = i;
                     std::swap(settings_.viz_order[i], settings_.viz_order[place]);
@@ -1492,6 +1519,7 @@ void App::settings_commit_edit_impl() {
             case kSidMdClean: settings_.milkdrop_clean = is_true; break;
             case kSidMdShowName: settings_.milkdrop_show_name = is_true; break;
             case kSidMdUseFx: settings_.milkdrop_fx_on = is_true; milkdrop_pic_key_.clear(); break;
+            case kSidVideoFxOn: settings_.video_fx_on = is_true; video_pic_key_.clear(); break;
             case kSidMdAuto: milkdrop_auto_set(is_true); break;
             case kSidQueue: settings_.element_queue = is_true; break;
             case kSidInfoBar: settings_.info_bar = is_true; break;
@@ -1564,6 +1592,7 @@ void App::settings_commit_edit_impl() {
             case kSidBookForceNote: settings_.book_force_note = is_true; break;
             case kSidUseOsci: settings_.use_osci = is_true; break;
             case kSidUseSpectro: settings_.use_spectro = is_true; break;
+            case kSidUseChladni: settings_.use_chladni = is_true; break;
             case kSidUseSphere: settings_.use_sphere = is_true; break;
             case kSidUseModePlayer: case kSidUseModeRadio: case kSidUseModeBook: {
                 const int m = id - kSidUseModePlayer;
@@ -1761,11 +1790,13 @@ void App::settings_cycle(int dir) {
             ? std::string("starts with: video") + (settings_.video_mode ? std::string() : std::string(" (switch the Video mode on with ") + hotkey_text("HKeyVideo", "&") + ", until then it shows the lyrics)") + note
             : settings_.viz_default == 6
             ? "starts with: MilkDrop" + note
+            : settings_.viz_default == 7
+            ? "starts with: the Chladni figures" + note
             : std::string("starts with: ") + kVizNames[std::clamp(settings_.viz_default, 0, 3)] + " (the \".\" key changes the view while Mousiki runs)" + note;
     }
     if (id == kSidNoLyricsViz) {
-        static const char* const names[6] = {"sphere", "oscilloscope", "spectrogram", "nothing", "the video (when the track has one)", "MilkDrop"};
-        status_line_ = std::string("no lyrics: ") + names[std::clamp(settings_.nolyrics_viz, 0, 5)] + " is shown" + note;
+        static const char* const names[7] = {"sphere", "oscilloscope", "spectrogram", "nothing", "the video (when the track has one)", "MilkDrop", "Chladni figures"};
+        status_line_ = std::string("no lyrics: ") + names[std::clamp(settings_.nolyrics_viz, 0, 6)] + " is shown" + note;
     }
     if (id == kSidVideoLyrics) status_line_ = std::string("include lyrics: ") + lyr_mode_name(settings_.video_lyrics) + " (under the video picture of the lyrics field; the last row under the picture is used for the translation first)";
     if (id == kSidVideoSize) status_line_ = std::string("video size: ") + (settings_.video_size == 1 ? "cropped -- two columns are cut off each side of the picture" : settings_.video_size == 2 ? "full -- the picture fills the field, cropped to fit, the lyric line as a small box over it" : settings_.video_size == 3 ? "framed -- like full, one row and two columns smaller on every side" : "regular -- the whole picture") + note;
@@ -1796,10 +1827,13 @@ void App::settings_cycle(int dir) {
     if (id == kSidVideoFps) status_line_ = settings_.video_fps >= 60 ? "video frame rate: 60 -- the video's own rate, up to 60 pictures a second: smoother motion; up to 2.4 times the decoding, effect and terminal work" + note
                                                                  : "video frame rate: 25 -- every video at 25 pictures a second (light on the processor and the terminal)" + note;
     if (id == kSidVideoMp3) status_line_ = settings_.video_mp3 ? "yt-dlp mp3 from mp4: true -- SEARCH YT also saves the sound of a video as an mp3 song when no song is the target (CTRL+o in SEARCH YT changes it for one download)" : "yt-dlp mp3 from mp4: false -- SEARCH YT downloads only the video (CTRL+o in SEARCH YT asks for the mp3 for one download; CTRL+3 in FETCH VIDEOS -> VIDEO FILES makes one from a file)";
+    if (id == kSidUseChladni) status_line_ = settings_.use_chladni ? "chladni: in the \".\" cycle" + note : "chladni: switched off (not in the \".\" cycle; full screen and the window still work)" + note;
+    if (id >= kSidChStyle && id <= kSidChDither) status_line_ = "chladni " + std::string(chladni_row_label(kChStyle + id - kSidChStyle)) + ": " + chladni_row_value(settings_.chladni, kChStyle + id - kSidChStyle) + note;
+    if (id == kSidVideoFxOn) status_line_ = settings_.video_fx_on ? "video effect toggle: on -- the effect (Video Effect) is on the video" : "video effect toggle: off -- no effect on the video (the choice stays; a track's own effect is not touched)";
     if (id == kSidVideoFx) status_line_ = std::string("video effect: ") + video_fx_name(settings_.video_fx) + note;
     if (id == kSidNoVideoViz) {
-        static const char* const names[6] = {"the sphere", "the oscilloscope", "the spectrogram", "nothing", "the lyrics", "MilkDrop"};
-        status_line_ = std::string("no video: the video view shows ") + names[std::clamp(settings_.novideo_viz, 0, 5)] + note;
+        static const char* const names[7] = {"the sphere", "the oscilloscope", "the spectrogram", "nothing", "the lyrics", "MilkDrop", "the Chladni figures"};
+        status_line_ = std::string("no video: the video view shows ") + names[std::clamp(settings_.novideo_viz, 0, 6)] + note;
     }
     if (id == kSidUseVideo) {
         status_line_ = settings_.video_mode ? "video: on -- video files are listed, the video view is in the \".\" cycle" + note
@@ -1906,10 +1940,10 @@ void App::settings_cycle(int dir) {
         status_line_ = std::string(names[r]) + (on ? ": in the \".\" cycle" : ": switched off (not in the \".\" cycle; full screen and the windows " +
                               hotkey_text("HKeySpectroWindow", "(") + " / " + hotkey_text("HKeyScopeWindow", ")") + " still work)") + note;
     }
-    if (id >= kSidOrder1 && id <= kSidOrder6) {
+    if (viz_order_row(id) >= 0) {
         std::string o = "\".\" cycle: ";
         bool first = true;
-        for (int i = 0; i < 6; ++i) {
+        for (int i = 0; i < 7; ++i) {
             if (g_settings_book_layout && settings_.viz_order[i] == 4) continue;   // (the audio book has no video view)
             o += std::string(first ? "" : " > ") + viz_row_name(settings_.viz_order[i]);
             first = false;

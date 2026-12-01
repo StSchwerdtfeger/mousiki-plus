@@ -439,7 +439,7 @@ struct App::MetaPanel {
     double lyrics_delay = 0;
     // Multi-Viz: the field is a row of panes; meta_panel_field() draws one of them (the first, or a copy of the panel for a further one)
     bool secondary = false;      // a further pane: no lyrics, no caption, no note -- only the visual `force_viz` names
-    int force_viz = -1;          // >= 0: the pane shows this visual (area_viz codes: 0 sphere, 1 oscilloscope, 2 spectrogram, 4 video, 5 MilkDrop) instead of the usual view
+    int force_viz = -1;          // >= 0: the pane shows this visual (area_viz codes: 0 sphere, 1 oscilloscope, 2 spectrogram, 4 video, 5 MilkDrop, 6 Chladni) instead of the usual view
     int field_dx = 0;            // the columns the pane lies right of where the field starts (the pictures are placed by them)
     int slot_override = -1;      // -1: the cover / book rules decide the picture slot; 0 gfx_, 1 gfx2_, 2 none free (the pane falls back to text)
     bool pane_last = true;       // the last (rightmost) pane: a full size picture may take the column of padding at the right
@@ -964,6 +964,25 @@ void App::meta_panel_field(MetaPanel& m) const {
             if (area_viz == 4 && (!settings_.video_mode || audiobook_)) area_viz = 3;   // (When No Lyrics Show = video: needs the Video mode)
             if (area_viz == 5 && !(settings_.use_milkdrop && milkdrop_usable())) area_viz = 3;
             if ((area_viz == 4 || area_viz == 5) && audiobook_ && settings_.book_force_note && book_field_has_note()) area_viz = 3;   // (Force Note: no picture under the note)   // (MilkDrop: needs it on and able to run)
+            if (area_viz == 6 && !settings_.use_chladni) area_viz = 3;
+            if (area_viz == 6 && !(book_pic_img && !chladni_win_on_) && (chladni_win_on_ || (settings_.chladni.style == 1 && gfxs_.proto != GfxProto::None))) {   // the figures as a picture: the same drawing as MilkDrop
+                const bool wide = gfxs_.proto != GfxProto::None && m.pane_last;
+                const int lpad = (wide && m.wall_w > 0) ? 0 : 1;
+                const int fw = lyrics_w + (wide ? 1 : 0) - lpad;
+                const int acol = 2 + disk_w + (show_disk ? sep_w : 2) + meta_w + m.wall_w + m.field_dx + lpad;
+                std::vector<std::string> arows;
+                video_ov_ref_.clear();
+                trim_left_next_ = wide && m.wall_w > 0;
+                const bool second = m.slot_override >= 0 ? m.slot_override == 1 : (cover_pic_img || book_pic_img);
+                const bool ok = fw >= 8 && panel_h >= 3 && m.slot_override != 2 && chladni_draw(arows, fw, panel_h, acol, 1, second, 2, false, wide);
+                trim_left_next_ = false;
+                if (ok) {
+                    for (int i = 0; i < panel_h && i < static_cast<int>(arows.size()); ++i) lyric_rows[static_cast<size_t>(i)] = std::string(static_cast<size_t>(lpad), ' ') + arows[static_cast<size_t>(i)];
+                    lyrics_wide = wide;
+                    m.viz_drawn = true; m.used_mask |= 1 << 6;
+                    area_viz = -1;
+                } else area_viz = 3;
+            }
             if (area_viz == 4 || area_viz == 5) {   // the video of the track / the MilkDrop visuals fill the field (no lyric line: there are no lyrics)
                 const bool wide = gfxs_.proto != GfxProto::None && m.pane_last;
                 const int lpad = (wide && m.wall_w > 0) ? 0 : 1;
@@ -1062,6 +1081,33 @@ void App::meta_panel_field(MetaPanel& m) const {
                     }
                     lyric_rows[i] = colored + "\x1b[0m";
                 }
+                }
+            } else if (area_viz == 6) {   // the figures in braille dots (a terminal without pictures, or the braille style)
+                chladni_drawn_ = true;
+                const double cdt = chladni_feed();
+                const int pal = settings_.chladni.palette;
+                const int sc_lead = (m.wall_w > 0 && !m.secondary && lyrics_w > 8) ? 1 : 0;
+                const int sc_w = lyrics_w - sc_lead;
+                m.viz_drawn = true; m.used_mask |= 1 << 6;
+                auto cells = chladni_.render(std::max(1, sc_w), viz_rows_h, settings_.chladni, cdt);
+                for (int i = 0; i < static_cast<int>(cells.size()) && i < panel_h; ++i) {
+                    std::string colored(static_cast<size_t>(sc_lead), ' '), last_ansi;
+                    for (int cell = 0; cell < sc_w; ++cell) {
+                        const auto& c = cells[static_cast<size_t>(i)][static_cast<size_t>(cell)];
+                        if (c.braille == 0) { colored += ' '; continue; }
+                        const float t = sc_w > 1 ? static_cast<float>(cell) / static_cast<float>(sc_w - 1) : 0.0f;
+                        const float lvl = std::round(c.level / 255.0f * 7.0f) / 7.0f;
+                        const float k = 0.30f + 0.70f * lvl;
+                        std::string ansi;
+                        if (pal == 0) ansi = osci_dim_ansi(vivid_gradient_ansi(settings_.visualizer_color, settings_.visualizer_color_end, t, settings_.vivid_of(settings_.scope_vivid)), k);
+                        else { int r = 255, g = 255, b = 255; osci_palette_rgb(settings_, pal, c.hue / 255.0f, r, g, b); ansi = osci_rgb_seq(r, g, b, k); }
+                        if (ansi != last_ansi) { colored += ansi; last_ansi = ansi; }
+                        const int cp = 0x2800 + c.braille;
+                        colored += static_cast<char>(0xE0 | (cp >> 12));
+                        colored += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+                        colored += static_cast<char>(0x80 | (cp & 0x3F));
+                    }
+                    lyric_rows[static_cast<size_t>(i)] = colored + "\x1b[0m";
                 }
             } else if (area_viz == 2) {
                 // Spectrogram (like Audacity's): braille, or a picture the terminal draws (tiles sent by the main loop)
@@ -1814,7 +1860,7 @@ std::vector<std::string> App::build_list_panel(int total_width, int height) cons
     if (!qst_.focus && mode_ != Mode::Search) label += focus_indicator(settings_, border_ansi);
     out.push_back(box_top(label, total_width, border_ansi));
 
-    const int idx_w = 3;
+    const int idx_w = index_width(total);   // 3 columns; a fourth only for a list of 1000 or more
     for (int row = 0; row < height; ++row) {
         int idx = scroll_ + row;
         std::string content;
@@ -1983,11 +2029,13 @@ std::vector<std::string> App::build_queue_panel(int total_width, int height, boo
                 // list has probed the file; a track without a known length (a stream, not read yet) leaves it empty.
                 const int dur_w = (wide_artist && artist_w > 0 && inner >= 60) ? 6 : 0;
                 std::string t_dur;
-                if (dur_w > 0 && q.is_local) {
-                    double dur = -1;
-                    std::lock_guard<std::mutex> lk(row_meta_mutex_);
-                    auto it = row_meta_cache_.find(path_utf8(q.local_path));
-                    if (it != row_meta_cache_.end()) dur = it->second.duration_sec;
+                if (dur_w > 0) {
+                    double dur = q.duration_sec;   // (an online entry knows it from its search result)
+                    if (!(dur > 0) && q.is_local) {
+                        std::lock_guard<std::mutex> lk(row_meta_mutex_);
+                        auto it = row_meta_cache_.find(path_utf8(q.local_path));
+                        if (it != row_meta_cache_.end()) dur = it->second.duration_sec;
+                    }
                     if (dur > 0) t_dur = apply_font_map(fmt_mmss(dur), settings_.font_map);
                 }
                 if (artist_w == 0) content = t_title;
@@ -2029,12 +2077,12 @@ std::vector<std::string> App::build_queue_panel(int total_width, int height, boo
         int unknown = 0;
         for (const QueueItem& q : queue_) {
             double d = q.duration_sec;
-            if (d <= 0 && q.is_local) {
+            if (!(d > 0) && q.is_local) {
                 std::lock_guard<std::mutex> lk(row_meta_mutex_);
                 auto it = row_meta_cache_.find(path_utf8(q.local_path));
                 if (it != row_meta_cache_.end()) d = it->second.duration_sec;
             }
-            if (d > 0) total_sec += d; else ++unknown;
+            if (d > 0 && d < 1e7) total_sec += d; else ++unknown;   // (a length of 115 days or more, or not a number, is a wrong figure: unknown)
         }
         // (never a bare "00:00" when nothing is known; a narrow pane may cut the tail of the footer, so the short form comes first)
         std::string total_text = unknown == static_cast<int>(queue_.size()) ? std::string("total unknown")

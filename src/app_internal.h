@@ -26,6 +26,7 @@
 
 namespace muisc {
 
+
 // The sound of a video file as an mp3 (ffmpeg) in `dir` (src/app_videosearch.cpp); "" and `err` set when it fails.
 std::string video_make_mp3_file(const std::string& video, const std::filesystem::path& dir, const std::string& base, const std::string& title, std::string& err);
 
@@ -154,7 +155,7 @@ struct Framer {
 
 // mm:ss, or h:mm:ss from an hour on
 inline std::string clock_text(double sec) {
-    const long long t = static_cast<long long>(std::max(0.0, sec) + 0.5);
+    const long long t = static_cast<long long>(std::min(1e9, std::max(0.0, sec)) + 0.5);   // (min / max keep a huge figure from a file out of the integer cast)
     char b[32];
     if (t >= 3600) std::snprintf(b, sizeof b, "%lld:%02lld:%02lld", t / 3600, (t / 60) % 60, t % 60);
     else std::snprintf(b, sizeof b, "%02lld:%02lld", t / 60, t % 60);
@@ -168,8 +169,8 @@ inline bool contains_ci(const std::string& hay, const std::string& needle) {
 }
 
 inline std::string fmt_mmss(double seconds) {
-    if (seconds < 0) return "--:--";
-    int total = static_cast<int>(seconds);
+    if (!(seconds >= 0)) return "--:--";   // (also a NaN)
+    int total = static_cast<int>(std::min(seconds, 5.9e6));   // (a huge figure from a file stays out of the integer cast)
     std::ostringstream oss;
     oss.width(2); oss.fill('0'); oss << (total / 60) << ":";
     oss.width(2); oss.fill('0'); oss << (total % 60);

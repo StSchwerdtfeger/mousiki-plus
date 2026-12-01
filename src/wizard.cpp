@@ -1000,6 +1000,19 @@ bool handle_key(State& st, Key key) {
             }
             break;
         }
+        case Key::Top:       // CTRL+Up / Down: the first / last entry of the contents, the start / end of a page
+        case Key::Bottom: {
+            const Page& p = d.pages[static_cast<size_t>(st.page)];
+            const int dir = key == Key::Bottom ? 1 : -1;
+            if (p.toc && !d.entries.empty()) {
+                st.toc = step_entry(st.toc, dir, 1000000);
+                const int pg = d.entries[static_cast<size_t>(st.toc)].page;
+                if (pg != st.page) { st.page = pg; st.scroll = 0; }
+            } else {
+                st.scroll = dir > 0 ? std::max(0, st.max_scroll) : 0;
+            }
+            break;
+        }
         case Key::Enter: {
             const Page& p = d.pages[static_cast<size_t>(st.page)];
             if (p.toc) {

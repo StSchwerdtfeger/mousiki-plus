@@ -96,13 +96,13 @@ struct Settings : VizPrefs {
     // element_lyrics_placeholder_ball on/off switch ("Lyric Ball") --
     // the panel now always shows one of the two and this row picks
     // which, from the ANIMA/VIZ tab's "Lyrics/Viz" entry.
-    int lyric_viz = 1;                  // default: the oscilloscope (0 = sphere, 1 = oscilloscope, 2 = spectrogram)
+    int lyric_viz = 1;                  // default: the oscilloscope (0 = sphere, 1 = oscilloscope, 2 = spectrogram, 6 = Chladni figures)
     // What the lyrics area shows while the LYRICS view is selected but there are no lyrics to draw (nothing found /
     // fetch still running): 0 = sphere, 1 = oscilloscope, 2 = spectrogram. Before this existed the area showed
     // lyric_viz, i.e. whatever view the "." cycle had been on before the lyrics. config.txt: NoLyricsViz=sphere|osci|spectro.
     // 3 = nothing (an empty field). Picking a visual that is switched off turns its "Use ..." switch on; switching a "Use ..."
     // off moves this pick to the next visual that is on (or to "none"): enforce_visual_switches().
-    int nolyrics_viz = 1;   // 0 sphere, 1 osci, 2 spectro, 3 none, 4 video, 5 MilkDrop
+    int nolyrics_viz = 1;   // 0 sphere, 1 osci, 2 spectro, 3 none, 4 video, 5 MilkDrop, 6 Chladni
     // Settings -> ANIMA/VIZ "Use Lyrics / Use Oscilloscope / Use Spectrogram": false leaves that one out entirely (no
     // lyrics fetching, not in the "." cycle; the sphere is always there). The windows (SHIFT+8 / SHIFT+9) work anyway.
     bool use_lyrics = true;
@@ -121,11 +121,13 @@ struct Settings : VizPrefs {
     bool book_force_note = true;    // audio book: while a note is in the field, no picture (MilkDrop / video) is drawn there, only the note
     bool use_osci = true;
     bool use_spectro = true;
+    // "Use Chladni": false leaves the Chladni figures (chladni.h) out of the "." cycle. config.txt: UseChladni=.
+    bool use_chladni = true;
     // "Use Sphere": false leaves the sphere out of the "." cycle as well. config.txt: UseSphere=.
     bool use_sphere = true;
     // The order of the views in the "." cycle (ANIMA/VIZ tab: "Viz Order 1..4"): a permutation of
     // 0 = sphere, 1 = oscilloscope, 2 = spectrogram, 3 = lyrics. config.txt: VizOrder=sphere,osci,spectro,lyrics.
-    int viz_order[6] = {0, 1, 2, 3, 4, 5};   // (4 = video, "Viz Order 5"; 5 = MilkDrop, "Viz Order 6"; config.txt: VizOrder=sphere,osci,spectro,lyrics,video,milkdrop)
+    int viz_order[7] = {0, 1, 2, 3, 4, 5, 6};   // (4 = video, "Viz Order 5"; 5 = MilkDrop, "Viz Order 6"; 6 = Chladni, "Viz Order 7"; config.txt: VizOrder=sphere,osci,spectro,lyrics,video,milkdrop,chladni)
     // MilkDrop visuals (milkdrop.h; projectM installed by the user). use_milkdrop: in the "." cycle (when projectM is there). milkdrop_view: the
     // field shows them right now (like video_view; the lyrics are not fetched for it). config.txt: UseMilkDrop=, MilkDropView=, MilkDrop...=.
     bool use_milkdrop = true;
@@ -175,6 +177,7 @@ struct Settings : VizPrefs {
     int video_lyrics = 1;             // Include Lyrics (VideoLyrics=): 0 none, 1 lyrics, 2 lyrics + translation, 3 translation only (the lines under the picture)
     bool video_auto = true;           // Auto Video: a track that has a video switches the field to the video view, one without it to the Lyrics/Viz Default (VideoAuto=)
     int video_size = 2;               // Video Size of the small field (VideoSize=; default full): 0 regular, 1 cropped (two columns cut off each side), 2 full field (fills the oscilloscope's space, cropped to fit), 3 framed (like full, one row and one column smaller on every side)
+    bool video_fx_on = true;          // Effect Toggle (VideoEffectOn=): the effect (VideoFx=) is on the video (false: none, the choice stays)
     int video_fx = 0;                 // Effect (VideoFx=): 0 off, 1 scanlines, 2 crt, 3 vhs, 4 glitch, 5 pixel, 6 gradient, 7 quiet glitch
     int video_brightness = 50;        // Video Brightness (VideoBrightness=): 0..100 %, steps of 5 (50 = as it is, lower darker, higher brighter)
     int video_contrast = 0;           // Video Contrast (VideoContrast=): 0..100 %, steps of 5 (0 = as it is)
@@ -217,18 +220,18 @@ struct Settings : VizPrefs {
     int video_down_height = 720;   // config.txt: VideoDownHeight=
     // "When No Video Shows" (ANIMA/VIZ tab): what the field shows on the video view while the track has no video: 0 sphere, 1 oscilloscope,
     // 2 spectrogram, 3 nothing, 4 the lyrics (the default). config.txt: NoVideoViz=lyrics|sphere|osci|spectro|none.
-    int novideo_viz = 4;   // 0 sphere, 1 osci, 2 spectro, 3 none, 4 lyrics, 5 MilkDrop
+    int novideo_viz = 4;   // 0 sphere, 1 osci, 2 spectro, 3 none, 4 lyrics, 5 MilkDrop, 6 Chladni
     // The field shows lyrics (and they are fetched) right now: field on, lyrics allowed, lyrics view selected.
     bool lyrics_on() const { return element_vizfield && use_lyrics && element_lyrics; }
     // Is that view (0..3) switched on at all?
-    bool viz_usable(int v) const { return v == 0 ? use_sphere : v == 1 ? use_osci : v == 2 ? use_spectro : v == 3 ? use_lyrics : v == 5 ? use_milkdrop : video_mode; }
+    bool viz_usable(int v) const { return v == 0 ? use_sphere : v == 1 ? use_osci : v == 2 ? use_spectro : v == 3 ? use_lyrics : v == 5 ? use_milkdrop : v == 6 ? use_chladni : video_mode; }
     // The next / previous switched-on view after `cur` in viz_order (dir > 0 forward). `only_visuals` leaves the lyrics
     // (3) out. The video view (4) is never returned: it is not a default. Returns cur when there is no other one.
     int viz_step(int cur, int dir, bool only_visuals) const {
         int pos = 0;
-        for (int i = 0; i < 6; ++i) if (viz_order[i] == cur) pos = i;
-        for (int k = 1; k <= 6; ++k) {
-            const int c = viz_order[((pos + (dir > 0 ? k : -k)) % 6 + 6) % 6];
+        for (int i = 0; i < 7; ++i) if (viz_order[i] == cur) pos = i;
+        for (int k = 1; k <= 7; ++k) {
+            const int c = viz_order[((pos + (dir > 0 ? k : -k)) % 7 + 7) % 7];
             if (c == cur) break;
             if (viz_usable(c) && c != 4 && c != 5 && !(only_visuals && c == 3)) return c;   // (video and MilkDrop are views, not lyric_viz values)
         }

@@ -29,7 +29,7 @@ namespace muisc::radio::detail {
 
 namespace {
 
-enum PvKind { kPvNone, kPvVolume, kPvDummy, kPvBars, kPvScope, kPvSpectro, kPvSphere, kPvMilk, kPvTranslit, kPvMarquee, kPvPane, kPvPlay, kPvDesc };
+enum PvKind { kPvNone, kPvVolume, kPvDummy, kPvBars, kPvScope, kPvSpectro, kPvSphere, kPvMilk, kPvChladni, kPvTranslit, kPvMarquee, kPvPane, kPvPlay, kPvDesc };
 
 constexpr int kPreviewX = 73;     // the column of the box's left border (the longest row text ends before it)
 constexpr double kTwoPi = 6.28318530717958647692;
@@ -94,7 +94,7 @@ std::string desc_of(int id) {
             return "true: pause and resume fade over about 8 ms (no click).\nfalse: the pause cuts the sound at once.\nOne value for all modes.";
         case kRsAutoPlay:
             return "true: the radio tunes the station it was left on as soon as it starts.\nfalse: it starts silent; tune a station yourself.\nOne value for all modes (the music player starts the track it opens with).";
-        case kRsOrder1: case kRsOrder2: case kRsOrder3: case kRsOrder4:
+        case kRsOrder1: case kRsOrder2: case kRsOrder3: case kRsOrder4: case kRsOrder5:
             return "The order of the \".\" cycle in the scope block: which view comes at this place. Naming a view puts it here, the view that was here takes the place it left.\nViews that are switched off below are skipped.";
         case kRsStartMode:
             return "Which mode Mousiki opens in: the music player, the radio or the audio books.";
@@ -144,6 +144,8 @@ std::string desc_of(int id) {
             return "What the first pane shows: scope = what Viz Field / the \".\" key say, or one fixed visual. A visual that is on in another pane is not drawn twice.";
         case kRsMvSecond: case kRsMvThird:
             return "What this pane shows beside the first one: off, the sphere, the oscilloscope (braille), the spectrogram or MilkDrop. Pictures (image styles, MilkDrop) use the terminal's one picture slot of the block: a pane that cannot get it falls back to the next visual that can be drawn as text.";
+        case kRsUseChladni:
+            return "true: the Chladni figures (sand on a vibrating plate that the music drives) can be shown in the scope block (Osci/sphere = chladni). The \">\" overlay has the same options.\nfalse: they are switched off.";
         case kRsUseMilkdrop:
             return "true: MilkDrop can be shown in the scope block (Osci/sphere = milkdrop). It needs projectM and presets.\nfalse: the MilkDrop visuals are switched off.";
         case kRsMdFps:
@@ -212,16 +214,19 @@ PvKind kind_of(int id, const RadioSettings& c) {
         case kRsHifiFScale: case kRsHifiGain: case kRsHifiRange: case kRsBehavior: case kRsFluidity: case kRsDegr: case kRsVisc: return kPvBars;
         case kRsUseOsci: case kRsOsciStyle: return kPvScope;
         case kRsUseSphere: return kPvSphere;
-        case kRsMultiViz: case kRsMvMain: case kRsMvSecond: case kRsMvThird: case kRsOrder1: case kRsOrder2: case kRsOrder3: case kRsOrder4: case kRsPauseFade: case kRsAutoPlay: case kRsTermSize: return kPvDesc;
+        case kRsMultiViz: case kRsMvMain: case kRsMvSecond: case kRsMvThird: case kRsOrder1: case kRsOrder2: case kRsOrder3: case kRsOrder4: case kRsOrder5: case kRsPauseFade: case kRsAutoPlay: case kRsTermSize: return kPvDesc;
         case kRsUseSpectro: case kRsSpectroVivid: return kPvSpectro;
         case kRsScopeVivid: return kPvScope;
         case kRsSpectroHistory: return kPvDesc;
         case kRsScope:   // (Osci/sphere: what the value in use shows)
-            return c.scope_mode == 1 ? kPvSphere : c.scope_mode == 3 ? kPvSpectro : c.scope_mode == 4 ? kPvMilk : c.scope_mode == 2 ? kPvDesc : kPvScope;
+            return c.scope_mode == 1 ? kPvSphere : c.scope_mode == 3 ? kPvSpectro : c.scope_mode == 4 ? kPvMilk : c.scope_mode == 5 ? kPvChladni : c.scope_mode == 2 ? kPvDesc : kPvScope;
         case kRsMarquee: return kPvMarquee;
         case kRsLatinMacrons: case kRsLatinWo: case kRsLatinHanzi: return kPvTranslit;
         case kRsPlayback: return kPvPlay;
         case kRsMdUseFx: case kRsMdFx: case kRsMdColors: case kRsMdShowName: case kRsMdBright: case kRsMdSat: case kRsMdContrast: case kRsMdDither: return kPvMilk;
+        case kRsUseChladni: case kRsChStyle: case kRsChFigure: case kRsChShape: case kRsChGrains: case kRsChVoices: case kRsChMorph: case kRsChAgit: case kRsChLineW: case kRsChGlow: case kRsChPersist:
+        case kRsChMinF: case kRsChMaxF: case kRsChComplex: case kRsChLayout: case kRsChPalette: case kRsChFps: case kRsChThresh: case kRsChUseFx: case kRsChFx: case kRsChDither:
+            return kPvChladni;   // (the live figure; Use Chladni shows it as well)
         case kRsMdPreset: return c.md_default_preset.empty() ? kPvDesc : kPvMilk;   // (its own preset live once one is chosen; before, the description)
         default: return desc_of(id).empty() ? kPvNone : kPvDesc;
     }
@@ -232,6 +237,7 @@ struct PvOut {
     int w = 0;                       // the visible width of the rows (centred); 0 = left aligned
     std::string caption;
     bool milk = false;               // the rows are made in the box (a live preset)
+    bool chl = false;                // ... the live Chladni figure
     bool picture = false;            // the rows are placeholders for a spectrogram picture the terminal draws (main loop: pv_spectro_gfx)
 };
 
@@ -471,6 +477,7 @@ void build_settings_preview(const Style& s, const UiModel& m, const RadioSetting
         break;
     }
     case kPvMilk: o.milk = true; break;
+    case kPvChladni: o.milk = true; o.chl = true; break;
     case kPvTranslit: {
         // What the option changes, for the highlighted row: the examples with the result for each value; the value in use is lit (the same
         // examples as the player's Settings: translit_preview.cpp).
@@ -597,12 +604,13 @@ void build_settings_preview(const Style& s, const UiModel& m, const RadioSetting
         if (P.md_fresh) { P.md_fresh = false; m.gfx.w = 0; m.gfx.h = 0; m.gfx.level.clear(); m.gfx.grid.clear(); }
         m.gfx.active = false;
         const int mw = iw - 2, mh = body_h;
-        if (build_milkdrop_block(s, m, mw, pic, mh)) {
+        if (o.chl ? build_chladni_preview(s, m, mw, mh, pic) : build_milkdrop_block(s, m, mw, pic, mh)) {
             o.rows = pic;
             o.w = mw;
             if (m.gfx.active) { m.gfx.col = x0 + 2; m.gfx.row = top + 1; m.gfx.crop = 0; }
             const std::string nm = Milkdrop::instance().preset_name();
-            o.caption = id == kRsMdColors ? std::string("Sixel colours: ") + (c.md_fixed_colors ? "fixed" : "adaptive") + (m.gfx_proto == GfxProto::Sixel ? "" : " (Sixel only)")
+            if (o.chl) o.caption = "Chladni figures";
+            else o.caption = id == kRsMdColors ? std::string("Sixel colours: ") + (c.md_fixed_colors ? "fixed" : "adaptive") + (m.gfx_proto == GfxProto::Sixel ? "" : " (Sixel only)")
                                           : nm.empty() ? std::string("MilkDrop") : "MilkDrop: " + nm;
         } else {
             std::string msg;

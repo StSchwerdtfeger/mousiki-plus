@@ -1,6 +1,7 @@
 // Data and text modules that the player relies on but that had no tests: the small JSON reader/writer, the lyrics text
 // helpers, UTF-8 helpers, saved playlists and the listening history.
 #include <fstream>
+#include <limits>
 
 #include "chiptune.h"
 #include "history.h"
@@ -8,6 +9,8 @@
 #include "playlist_manager.h"
 #include "path_utf8.h"
 #include "relocate_pick.h"
+#include "snapshot.h"
+#include "app_internal.h"
 #include "test_framework.h"
 #include "TextSanitizer.h"
 #include "tiny_json.h"
@@ -595,4 +598,42 @@ TEST(a_missing_playlist_track_is_relinked_only_when_it_is_clear) {
     CHECK_EQ(pick_relocated_track(missing, {P("/music/Album B/01 Intro.mp3"), P("/music/Album C/01 Intro.mp3")}), -1);
     // two folders of the same name: not clear either
     CHECK_EQ(pick_relocated_track(missing, {P("/a/Album A/01 Intro.mp3"), P("/b/Album A/01 Intro.mp3")}), -1);
+}
+
+// ---- the length of a queued entry (the queue's total running time) ----
+TEST(snapshot_keeps_the_length_of_a_queued_entry_and_drops_nonsense) {
+    mt::TempHome home;
+    SnapshotData d;
+    SnapshotTrack a; a.is_local = false; a.video_id = "abc"; a.title = "A"; a.duration_sec = 215.5; d.queue.push_back(a);
+    SnapshotTrack b; b.is_local = false; b.video_id = "def"; b.title = "B"; d.queue.push_back(b);              // no length known
+    SnapshotTrack c; c.is_local = false; c.video_id = "ghi"; c.title = "C"; c.duration_sec = 1e300; d.queue.push_back(c);   // a wrong figure is not saved
+    save_snapshot(d);
+    SnapshotData back;
+    CHECK(load_snapshot(back));
+    CHECK_EQ(back.queue.size(), static_cast<size_t>(3));
+    CHECK_NEAR(back.queue[0].duration_sec, 215.5, 1e-9);
+    CHECK_NEAR(back.queue[1].duration_sec, -1.0, 1e-9);
+    CHECK_NEAR(back.queue[2].duration_sec, -1.0, 1e-9);
+    // an old snapshot without the field, and one written by hand with a silly figure: both load, the length stays unknown
+    std::ofstream(snapshot_path(), std::ios::binary | std::ios::trunc)
+        << "{\"queue\":[{\"is_local\":false,\"video_id\":\"x\",\"title\":\"T\",\"artist\":\"\"},"
+           "{\"is_local\":false,\"video_id\":\"y\",\"title\":\"U\",\"artist\":\"\",\"duration\":1e999},"
+           "{\"is_local\":false,\"video_id\":\"z\",\"title\":\"V\",\"artist\":\"\",\"duration\":-5}]}";
+    SnapshotData old;
+    if (load_snapshot(old)) {
+        for (const SnapshotTrack& t : old.queue) CHECK_NEAR(t.duration_sec, -1.0, 1e-9);
+    }
+}
+
+TEST(clock_and_mmss_text_survive_huge_and_odd_lengths) {
+    CHECK_EQ(clock_text(3723.0), std::string("1:02:03"));
+    CHECK_EQ(clock_text(125.0), std::string("02:05"));
+    (void)clock_text(1e300);                       // must not be undefined behaviour (the cast is bounded)
+    (void)clock_text(std::numeric_limits<double>::infinity());
+    (void)clock_text(std::numeric_limits<double>::quiet_NaN());
+    CHECK_EQ(fmt_mmss(-1.0), std::string("--:--"));
+    CHECK_EQ(fmt_mmss(std::numeric_limits<double>::quiet_NaN()), std::string("--:--"));
+    CHECK_EQ(fmt_mmss(125.0), std::string("02:05"));
+    (void)fmt_mmss(1e300);
+    (void)fmt_mmss(std::numeric_limits<double>::infinity());
 }

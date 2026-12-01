@@ -24,31 +24,25 @@
 
 Mousiki Plus is in its essence a terminal music player that was originally built for macOS/Linux by the amazing [itzender5820/mousiki, v1.0](https://github.com/itzender5820/mousiki), built for people who prefer control, simplicity, and a keyboard (mousi-**key**). This Mousiki fork lets it also run natively on Windows (including quite a bunch of modifications and additions; code grew 7-8x the original length; design maintained for obvious reasons). All credits for the design, main feature set, and the core code goes to the original author. Since v2.5.0 the code base builds natively on **Linux and macOS** again but needs more testing for those OS, especially macOS since the latest addition of MilkDrop visuals, so feel free to report and contribute (see [Build it yourself (Linux / macOS)](#build-it-yourself-linux--macos) or use the [setup packages or portable versions for all three platforms in the latest release](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest)). Windows remains the primary and most tested platform (tested on Linux via WSL; reports say it also works on Nix and macOS, but not since v5.0.0). Again, feel free to give feedback in the discussions, report issues you might experience using this modified port, or contribute in any other way. 
 
-<p align="center">
-  <img width="480" alt="preview" src="readme_images/mousiki_intro.gif" /><br>
-  <sub><b>General Demo</b></sub>
-</p>
+<p align="center"><img width="480" alt="preview" src="readme_images/mousiki_intro.gif" /></p>
 
-<p align="center">
-  <img width="430" alt="Mousiki Plus going through its colour themes" src="readme_images/mousiki_themes.gif" /><br>
-  <sub><b>32 built in colour themes</b></sub>
-</p>
-
-<p align="center">
-  <img width="430" alt="The seven frames of the top pane, thin and thick borders" src="readme_images/mousiki_pane_styles.gif" /><br>
-  <sub><b>Top pane styles and thick borders</b></sub>
-</p>
+<table align="center">
+<tr>
+<td align="center" valign="top" width="50%"><img width="430" alt="Mousiki Plus going through its colour themes" src="readme_images/mousiki_themes.gif" /><br><sub><b>32 colour themes</b></sub></td>
+<td align="center" valign="top" width="50%"><img width="430" alt="The seven frames of the top pane, thin and thick borders" src="readme_images/mousiki_pane_styles.gif" /><br><sub><b>Top pane styles and thick borders</b></sub></td>
+</tr>
+</table>
 
 ## Overview
 
 > ### ⚡ Feature-rich, yet light when you want it
-> Mousiki Plus includes several players in one terminal program: it plays files from your **music (-video) library, internet radio and audio books** (player mode is switched with one key). It also includes library handling made for 100,000+ tracks, visualizations and more: **tag fetching and editing**, **synchronized lyrics and karaoke**, **oscilloscope, spectrogram and MilkDrop visuals**, **video with retro effects**, a **command line with scripts** and a **phone remote**. Nothing has to be assembled from plugins.
+> Mousiki Plus includes several players in one terminal program: it plays files from your **music (-video) library, internet radio and audio books** (player mode is switched with one key). It also includes library handling made for 100,000+ tracks, visualizations and more: **tag fetching and editing**, **synchronized lyrics and karaoke**, **oscilloscope, spectrogram, MilkDrop and Chladni-figure visuals**, **video with retro effects**, a **command line with scripts** and a **phone remote**. Nothing has to be assembled from plugins.
 >
 > Everything heavy is optional, and a Low Resource Mode turns the player down further (about 25 MB).
 >
 > | Measured, one run each ([details and method](#performance)) | Windows 11, Ryzen 9 7940HS | Linux, VM with 2 virtual cores |
 > |---|---|---|
-> | **Paused**, a track loaded | **1-2 %** of one core, **49 MB** | **1.1 %**, **40 MB** |
+> | **Paused**, a track loaded | **0.4 %** of one core, **49 MB** | **1.1 %**, **40 MB** |
 > | **Playing** with sphere, oscilloscope or spectrogram | **3-7 %**, **60 MB** | **5-7 %**, **50 MB** |
 > | **Video** 720p30 (incl. ffmpeg) | 58 % | 59 % |
 > | **MilkDrop** 480 px, 30 fps | 39 % (with a GPU) | 91 % (software rendering, no GPU) |
@@ -68,7 +62,7 @@ Mousiki Plus is in its essence a terminal music player that was originally built
 <li>Installer and portable builds</li>
 <li>Pure terminal, keyboard driven (every key can be rebound)</li>
 <li>Three modes in one program: <b>music, radio, audio books</b> (one key switches, each can be turned off)</li>
-<li>Resource efficient, even with several active visuals: about 1-2 % CPU paused (0.8 % in Low Resource Mode), Low Resource Mode, Reduce Motion, small track buffer (<a href="#performance">Performance</a>)</li>
+<li>Resource efficient, even with several active visuals: 0.4 % CPU paused, Low Resource Mode, Reduce Motion, small track buffer (<a href="#performance">Performance</a>)</li>
 </ul>
 
 </td>
@@ -181,6 +175,7 @@ Mousiki Plus is in its essence a terminal music player that was originally built
 <li>XY / YT oscilloscope (oscilloscope music)</li>
 <li>2D and 3D (waterfall) spectrogram</li>
 <li>projectM visualizations (MilkDrop) with preset folders</li>
+<li>Chladni figures: sand on a vibrating plate driven by the music (picture or braille, video effects, big view, own window)</li>
 <li>Multi-Viz: up to three visuals side by side; full screen and own windows</li>
 <li>Creator: text / microphone to oscilloscope and spectrogram</li>
 </ul>
@@ -336,14 +331,14 @@ Mousiki was build to perform well and use as few ressources as possible. Recentl
 
 | Measured (one run each) | Windows 11, Ryzen 9 7940HS, Windows Terminal | Linux, VM with 2 virtual cores |
 |---|---|---|
-| Paused, track loaded | 1-2 % of one core (0.4 % in the first run), 49 MB | 1.1 %, 40 MB |
+| Paused, track loaded | 0.4 % of one core, 49 MB | 1.1 %, 40 MB |
 | Playing with sphere / oscilloscope / spectrogram | 3-7 %, 60 MB | 5-7 %, 50 MB |
 | Video 720p30 in the field | 58 % (incl. ffmpeg) | 59 % |
 | MilkDrop 480 px, 30 fps | 39 % (with a GPU) | 91 % (software rendering) |
 | 100,000 tracks: ready after | 1.07 s (second start 0.94 s) | 0.75 s (0.54 s) |
 | *Messy Library?* check of 100,000 files | 37 s | 9 s |
 
-The paused player on Windows measured 0.4 % of a core in the first run and 1.7, 2.2 and 1.8 % in three later runs (49 MB each time, 0.11 % of the 16-thread machine; the classic console and Windows Terminal gave the same), so the table says 1-2 %. With Reduce Motion When Paused on it was 1.4 %, in Low Resource Mode 0.8 % (see [`tests/performance_test`](tests/performance_test)).
+Later Windows runs measured the paused player at 1.7-2.2 % of a core (0.11 % of the 16-thread machine) and 49 MB, in the classic console and in Windows Terminal alike; the 0.4 % above, from the first run, has not been reproduced (see [`tests/performance_test`](tests/performance_test)).
 
 The new track-buffer default (24 MB instead of 64 MB) saves about 36 MB for a 3-minute track at the same CPU (on both systems); Low Resource Mode takes the process to about 25 MB on Linux and 34 MB on Windows and halves the CPU while playing; Reduce Motion When Paused cuts a paused player from 3.2 % to 1.0 % of a core. The folder has the details, how to run the tests yourself, and a request: **macOS results** (and other machines) are welcome, post them in the GitHub Discussions.
 

@@ -527,7 +527,7 @@ std::vector<std::string> build_cheatsheet(const Style& s, const UiModel& m, int 
 // commands, never inside one), so on a narrow terminal nothing is cut off. The pane gives the rows the legend needs.
 std::vector<LegendGroup> stations_legend_groups(const StationsOverlay& so) {
     std::vector<LegendGroup> g;
-    g.push_back({"Move", {"[\u2191\u2193] Navi.", "[ENTER] Tune/Open", "[/] Search", "[p:] Lists", "[ESC] Clear / Exit\001Exit"}, 3});
+    g.push_back({"Move", {"[\u2191\u2193] Navi.", "[CTRL+\u2191\u2193] Top/bottom\001Top/bot.", "[ENTER] Tune/Open", "[/] Search", "[p:] Lists", "[ESC] Clear / Exit\001Exit"}, 3});
     g.push_back({"Edit", {"[a] Add URL", "[SHIFT+c] Edit entry\001Edit", "[DEL] Delete\001Del",
                           so.undo_count > 0 ? "[SHIFT+u] Undo (" + std::to_string(so.undo_count) + ")\001Undo" : "[SHIFT+u] Undo"}, 3});
     g.push_back({"Playback", {"[n/b/#] Next / back / random\001Next/Back", "[p] Mute", "[x] Stop", "[+/-] Volume"}, 3});
@@ -572,8 +572,9 @@ std::vector<std::string> build_stations_overlay(const Style& s, const UiModel& m
             }
             const StationList& l = m.lists[static_cast<size_t>(m.lvisible[static_cast<size_t>(li)])];
             const std::string cnt = std::to_string(l.items.size()) + (l.items.size() == 1 ? " station" : " stations");
-            const int nw = std::max(5, inner - 3 - (2 * display_width(sep) + 3) - 13);
-            const std::string text = pad_right(std::to_string(li + 1), 3) + sep + " " + pad_right(truncate_str(shown_text(l.name), nw), nw) + " " + sep + " " + pad_right(cnt, 13);
+            const int iw = index_width(static_cast<size_t>(std::max(0, total)));
+            const int nw = std::max(5, inner - iw - (2 * display_width(sep) + 3) - 13);
+            const std::string text = pad_right(std::to_string(li + 1), iw) + sep + " " + pad_right(truncate_str(shown_text(l.name), nw), nw) + " " + sep + " " + pad_right(cnt, 13);
             out.push_back(box_line(s, seg_line({{li == lcursor && m.search_focus ? s.list_cursor : s.list, text}}, inner), s.border));
         }
         out.push_back(box_bottom(s, W, std::max(0, total - (first + body)) > 0 ? "( " + std::to_string(total - (first + body)) + " more )" : "", s.border_bottom));
@@ -789,7 +790,7 @@ std::vector<std::string> build_history_menu(const Style& s, const UiModel& m, in
     out.push_back(box_bottom(s, W, info, s.border_bottom));
 
     std::string hint;
-    if (hm.tab == 0) hint = "[←→/TAB] Tab  [1/2/3] Tab  [↑↓] Move  [HOME/END] Ends  [y] Find on YouTube + download  [ESC] Exit";
+    if (hm.tab == 0) hint = "[←→/TAB] Tab  [1/2/3] Tab  [↑↓] Move  [CTRL+↑↓] Top/bottom  [y] Find on YouTube + download  [ESC] Exit";
     else if (hm.tab == 1) hint = "[←→/TAB] Tab  [1/2/3] Tab  [↑↓] Move  [r] Flip sort  [ESC] Exit";
     else hint = "[←→/TAB] Tab  [1/2/3] Tab  [↑↓] Scroll  [ESC] Exit";
     out.push_back(seg_line(legend_segs(s.legend, s.legend_cmd, hint), W));
@@ -906,8 +907,8 @@ std::vector<std::string> build_theme_picker(const RadioSettings& c, const Settin
     if (sm.leave_prompt == 4 && sm.theme_sel >= 0 && sm.theme_sel < n)
         out.push_back(seg_line({{"\x1b[1;7m", " Do you want to delete theme \"" + truncate_str(sm.theme_list[static_cast<size_t>(sm.theme_sel)].name, themes::kMaxNameLen) + "\"? [y] Yes, delete  [n / ESC] No, keep it"}}, W));
     else
-    out.push_back(seg_line(legend_segs(legend, ansi_fg(c.legend_cmd), std::string(sm.theme_ui == 1 ? "[↑↓] Select  [SHIFT+↑↓] Page  [SHIFT+p] Preview  [ENTER] Apply  [SHIFT+d] Delete your own theme  [ESC] Back"
-                                                      : "[↑↓] Select  [SHIFT+↑↓] Page  [SHIFT+p] Preview  [ENTER] Use as template  [ESC] Back")), W));
+    out.push_back(seg_line(legend_segs(legend, ansi_fg(c.legend_cmd), std::string(sm.theme_ui == 1 ? "[↑↓] Select  [SHIFT+↑↓] Page  [CTRL+↑↓] Top/bottom  [SHIFT+p] Preview  [ENTER] Apply  [SHIFT+d] Delete your own theme  [ESC] Back"
+                                                      : "[↑↓] Select  [SHIFT+↑↓] Page  [CTRL+↑↓] Top/bottom  [SHIFT+p] Preview  [ENTER] Use as template  [ESC] Back")), W));
     out.push_back(seg_line({{"\x1b[38;5;246m", utf8_take(sm.status, W)}}, W));
     return out;
 }

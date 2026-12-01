@@ -43,6 +43,10 @@ namespace {
 constexpr size_t kFeedFrames = 1u << 16;
 std::mutex g_look_mu;
 VideoLook g_look;   // the effect over the MilkDrop window's pictures (milkdrop_window_set_look)
+std::mutex g_chl_mu;   // the Chladni picture waiting for the sender
+std::vector<uint8_t> g_chl_rgb;
+int g_chl_w = 0, g_chl_h = 0;
+bool g_chl_fresh = false;
 std::atomic<int> g_milk_w{1280}, g_milk_h{720};   // what the engine draws for the MilkDrop window   // ~1.4 s at 48 kHz; far more than the sender's 4 ms rhythm needs
 
 struct Link {
@@ -64,6 +68,7 @@ struct Link {
     const char* what = "";             // for messages
     const char* err_name = "";         // its error file
     bool frames = false;               // this window is fed pictures (the MilkDrop window), pulled from the engine by the sender
+    bool pushed = false;               // this window is fed pictures the player pushes (the Chladni window: g_chl_*)
 #if defined(_WIN32)
     HANDLE proc = nullptr;
     HANDLE pipe_w = nullptr;
@@ -74,7 +79,7 @@ struct Link {
 };
 
 Link& link_of(int k) {
-    static Link links[3];
+    static Link links[4];
     static const bool init = [] {
         links[0].arg = "--scope-window"; links[0].what = "scope window"; links[0].err_name = "scope_window_error.txt";
         links[0].cfg.resize(sizeof(ScopeWinConfig));
@@ -89,6 +94,11 @@ Link& link_of(int k) {
         { MilkWinConfig c; std::memcpy(links[2].cfg.data(), &c, sizeof c); }
         links[2].rate_at = offsetof(MilkWinConfig, rate);
         links[2].frames = true;
+        links[3].arg = "--chladni-window"; links[3].what = "Chladni window"; links[3].err_name = "chladni_window_error.txt";
+        links[3].cfg.resize(sizeof(MilkWinConfig));
+        { MilkWinConfig c; std::memcpy(links[3].cfg.data(), &c, sizeof c); }
+        links[3].rate_at = offsetof(MilkWinConfig, rate);
+        links[3].pushed = true;
         return true;
     }();
     (void)init;
@@ -242,6 +252,20 @@ void sender_main(Link* Lp) {
                 if (!send_packet(L, 3, frame_pkt.data(), static_cast<uint32_t>(frame_pkt.size()))) break;
             }
         }
+        if (L.pushed) {   // the Chladni window: the newest picture the player made
+            int fw = 0, fh = 0;
+            {
+                std::lock_guard<std::mutex> lk(g_chl_mu);
+                if (g_chl_fresh) { frame_rgb.swap(g_chl_rgb); fw = g_chl_w; fh = g_chl_h; g_chl_fresh = false; }
+            }
+            if (fw > 0 && fh > 0 && frame_rgb.size() == static_cast<size_t>(fw) * fh * 3) {
+                uint8_t hd[8] = {static_cast<uint8_t>(fw), static_cast<uint8_t>(fw >> 8), static_cast<uint8_t>(fw >> 16), static_cast<uint8_t>(fw >> 24),
+                                 static_cast<uint8_t>(fh), static_cast<uint8_t>(fh >> 8), static_cast<uint8_t>(fh >> 16), static_cast<uint8_t>(fh >> 24)};
+                frame_pkt.assign(hd, hd + 8);
+                frame_pkt.insert(frame_pkt.end(), frame_rgb.begin(), frame_rgb.end());
+                if (!send_packet(L, 3, frame_pkt.data(), static_cast<uint32_t>(frame_pkt.size()))) break;
+            }
+        }
         // a window closed by the user: nothing may be written for a while (paused), so look at the process itself
         const auto now = std::chrono::steady_clock::now();
         if (now - last_check > std::chrono::milliseconds(250)) {
@@ -249,7 +273,7 @@ void sender_main(Link* Lp) {
             std::lock_guard<std::mutex> lk(L.mtx);
             if (process_exited(L, nullptr)) break;
         }
-        std::this_thread::sleep_for(std::chrono::milliseconds(L.frames ? 2 : 4));
+        std::this_thread::sleep_for(std::chrono::milliseconds(L.frames || L.pushed ? 2 : 4));
     }
     L.feed_on.store(false);
     L.alive.store(false);
@@ -448,6 +472,17 @@ bool milkdrop_window_open(std::string* err) { return win_open(link_of(2), err); 
 void milkdrop_window_close() { win_close(link_of(2)); }
 std::string milkdrop_window_take_error() { return win_take_error(link_of(2)); }
 void milkdrop_window_set_config(const MilkWinConfig& c) { win_set_config(link_of(2), &c, sizeof c); }
+bool chladni_window_running() { return win_running(link_of(3)); }
+bool chladni_window_open(std::string* err) { return win_open(link_of(3), err); }
+void chladni_window_close() { win_close(link_of(3)); }
+std::string chladni_window_take_error() { return win_take_error(link_of(3)); }
+void chladni_window_set_config(const MilkWinConfig& c) { win_set_config(link_of(3), &c, sizeof c); }
+void chladni_window_push(const uint8_t* rgb, int w, int h) {
+    if (!rgb || w <= 0 || h <= 0) return;
+    std::lock_guard<std::mutex> lk(g_chl_mu);
+    g_chl_rgb.assign(rgb, rgb + static_cast<size_t>(w) * h * 3);
+    g_chl_w = w; g_chl_h = h; g_chl_fresh = true;
+}
 void milkdrop_window_set_size(int w, int h) { g_milk_w.store(std::clamp(w, 64, 3840)); g_milk_h.store(std::clamp(h, 64, 2160)); }
 
 } // namespace muisc

@@ -586,7 +586,7 @@ void App::refresh_playlists_after_rescan() {
                 if (has_track_ && current_.path == it.local_path) current_.path = q.tracks[k].path;
                 it.local_path = q.tracks[k].path;
                 it.title = clean_tag_text(path_utf8(it.local_path.stem()));
-                it.artist = path_utf8(it.local_path.parent_path().filename());
+                it.artist = folder_artist_for(it.local_path);
             }
             keys.push_back(path_utf8(it.local_path));
         }
@@ -1001,7 +1001,7 @@ void App::queue_self_heal(bool force) {
             if (has_track_ && current_.path == it.local_path) current_.path = q.tracks[k].path;
             it.local_path = q.tracks[k].path;
             it.title = clean_tag_text(path_utf8(it.local_path.stem()));
-            it.artist = path_utf8(it.local_path.parent_path().filename());   // (the tags are read again: row_meta_cache_ gives the artist from them)
+            it.artist = folder_artist_for(it.local_path);   // (the tags are read again: row_meta_cache_ gives the artist from them)
             ++moved;
         }
         return std::make_pair(moved, left);
@@ -1043,7 +1043,7 @@ void App::relocate_missing_tracks(Playlist& pl) const {
         const LocalTrack* pick = cand[static_cast<size_t>(at)];
         t.path = pick->path;
         t.title = clean_tag_text(path_utf8(t.path.stem()));
-        t.artist = path_utf8(t.path.parent_path().filename());
+        t.artist = folder_artist_for(t.path);
         t.missing = false;
     }
 }

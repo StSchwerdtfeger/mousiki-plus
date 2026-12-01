@@ -172,6 +172,8 @@ void App::handle_key(int key) {
     if (mode_ == Mode::ClearQueue) { handle_clear_queue_key(key); return; }
 
     if (mode_ == Mode::SpectroMenu) { handle_spectro_menu_key(key); return; }
+    if (mode_ == Mode::ChladniMenu) { handle_chladni_menu_key(key); return; }
+    if (chladni_full_ && mode_ == Mode::Browse && chladni_full_key(key)) return;
 
     if (creator_->show && mode_ == Mode::Browse) { creator_preview_key(key); return; }   // the creator's preview: ESC stops it
 
@@ -247,7 +249,12 @@ void App::handle_browse_key(int key) {
     // Big folder overlay (SHIFT+f): takes the keys it needs (tree navigation, search, `f`), the playback keys fall through.
     if (folder_overlay_active() && folder_overlay_key(key)) return;
     if (convert_overlay_active() && convert_overlay_key(key)) return;
+    if ((list_overlay_active() || queue_overlay_active()) && !(queue_overlay_active() && qst_.find_edit)) home_end_as_ctrl_arrow(key);   // HOME / END: the first / last row
     if (list_overlay_active()) {
+        if (last_key_was_arrow() && last_key_was_ctrl() && (key == 'A' || key == 'B')) {   // CTRL+Up / Down: the first / last entry
+            list_overlay_edge(key == 'A' ? -1 : 1);
+            return;
+        }
         if (last_key_was_arrow() && last_key_was_shifted() && (key == 'A' || key == 'B')) {
             list_overlay_page(key == 'A' ? -1 : 1);
             return;
@@ -272,6 +279,10 @@ void App::handle_browse_key(int key) {
             qst_.find_edit = true;
             edit_focus("queue-find", qst_.find);
             text_engage("queue-find");
+            return;
+        }
+        if (last_key_was_arrow() && last_key_was_ctrl() && (key == 'A' || key == 'B')) {   // CTRL+Up / Down: the first / last entry
+            queue_overlay_edge(key == 'A' ? -1 : 1);
             return;
         }
         if (last_key_was_arrow() && last_key_was_shifted() && (key == 'A' || key == 'B')) {

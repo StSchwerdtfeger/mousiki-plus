@@ -378,7 +378,7 @@ if(MOUSIKI_BUILD_RADIO_STANDALONE)
       src/history.cpp src/file_prints.cpp src/cache_manager.cpp src/youtube_source.cpp src/online_source.cpp
       src/terminal_ui.cpp src/sphere_visualizer.cpp src/indic_handler.cpp src/process_util.cpp src/console_log.cpp
       src/fft_visualizer.cpp src/hifi_bars.cpp src/audio_backend.cpp src/miniaudio_impl.cpp src/keyboard_layout.cpp
-      src/spectrogram.cpp src/scope_window.cpp src/themes.cpp src/border_gradient.cpp
+      src/spectrogram.cpp src/chladni.cpp src/scope_window.cpp src/themes.cpp src/border_gradient.cpp
       # shared with the player: the oscilloscope and the terminal picture output (Kitty / Sixel)
       src/oscilloscope_visualizer.cpp src/terminal_gfx.cpp src/remote_control.cpp src/cli_core.cpp src/remote_server.cpp src/remote_overlay.cpp src/qr_code.cpp src/terminal_font.cpp
       # the player's settings code: Share Profiles, Remote App, the shared oscilloscope / spectrogram rows

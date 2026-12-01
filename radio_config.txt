@@ -91,7 +91,7 @@ DummyButtons=true
 # what the VOLUME BAR is drawn with: # | ⠶ | ⣿ | ⡾⣽ (a fixed row, not repeating) | disk (the braille effect of the disk)
 VolumeGradient=false
 VolumeIndicator=disk
-# right of the station info: osci | sphere | off | spectro | milkdrop (the MilkDrop visuals, when projectM is installed)
+# right of the station info: osci | sphere | off | spectro | milkdrop (the MilkDrop visuals, when projectM is installed) | chladni (the Chladni figures)
 OsciSphere=osci
 # Multi-Viz: true = on a wide screen the scope block is split into up to three panes side by side (about 40 columns each; a narrower screen shows as many as fit)
 MultiViz=false
@@ -125,6 +125,48 @@ MilkDropMeshDetail=1
 MilkDropAspectCorrection=true
 MilkDropAspectRatio=auto
 MilkDropCleanStart=false
+# the Chladni figures (ANIMA/VIZ -> CHLADNI, the ">" overlay): false leaves them out of the "." cycle
+UseChladni=true
+# adaptive (default) , fixed -- the colours of the MilkDrop pictures on Sixel (and Kitty at standard resolution): adaptive = up to 240 colours taken from each picture (smooth gradients, a little more CPU), fixed = the fixed 256-colour palette of the videos
+ChladniStyle=image
+# image (default; Kitty graphics / Sixel, braille where the terminal has neither) , braille -- how the Chladni figures are drawn
+ChladniFigure=sand
+ChladniShapes=shifting
+# sand (default) , sand + lines -- sand that piles up along the nodal lines like on a real plate, or the same with the nodal lines drawn over it
+ChladniGrains=60000
+# 5000 .. 200000 (default 60000, steps of 5000) -- the number of sand grains (sand figures only; more = finer, more CPU)
+ChladniVoices=4
+# 1 .. 8 (default 4) -- how many spectral peaks of the music drive the plate at once (each peak is one vibration mode, the more the richer the figure)
+ChladniMorphSpeed=50
+# 0 .. 100 (default 50) -- how quickly the figure follows the music (0 = slow and calm, 100 = at once)
+ChladniAgitation=50
+# 0 .. 100 (default 50) -- how much the loudness shakes the sand (and thickens the lines)
+ChladniLineWidth=40
+# 10 .. 100 (default 40) -- the width of the nodal lines / how tightly the sand lies on them
+ChladniGlow=60
+# 0 .. 100 (default 60) -- the bloom around the figure
+ChladniAfterglow=30
+# 0 .. 95 (default 30) -- afterglow: a grain leaves a short trail
+ChladniMinFreq=55
+# 20 .. 2000 Hz (default 55) -- the lowest pitch that is mapped (the simplest figure)
+ChladniMaxFreq=3520
+# 500 .. 12000 Hz (default 3520) -- the highest pitch that is mapped (the finest figure)
+ChladniComplexity=16
+# 6 .. 24 (default 16) -- the highest mode number: the finest figure has about this many lines across
+ChladniLayout=one plate
+# one plate (default; a square plate in the middle) , fill (the plate repeats, mirrored, over the whole picture)
+ChladniColors=gradient
+# gradient (default; the VIZ gradient of Settings -> COLORS laid over the picture from left to right) or one of the oscilloscope's palettes (by distance from the centre)
+ChladniFrameRate=30
+# 30 , 45 , 60 , 90 , 120 , 165 (default 30) -- the screen refresh rate while the Chladni figures are shown
+ChladniDotThreshold=28
+# 1 .. 100 (default 28) -- braille style: the brightness (%) a dot needs to light
+ChladniEffect=off
+# the video effect over the figures (the same list as VideoFx / MilkDropEffect); off = none
+ChladniEffectOn=true
+# true , false (default true) -- the effect (ChladniEffect) is put on the figures; false: none, the choice stays
+ChladniDither=auto
+# the pattern of the dots where the Chladni effect dithers and where the picture is reduced to 256 colours: auto (default; each look's own) | blue noise | bayer 2x2 | bayer 4x4 | bayer 8x8 | interleaved noise | golden ratio
 Visualizer=true
 StereoSound=true
 # false = left out entirely: not in the "." cycle of the scope block (the sphere always is); the windows
@@ -219,6 +261,9 @@ HKeyOsciMenu=O
 HKeyScopeWindow=)
 HKeySpectroWindow=(
 HKeyMilkdropWindow=|
+HKeyChladniMenu=>
+HKeyChladniFull=G
+HKeyChladniWindow=*
 HKeySpectroMenu=I
 HKeyBarsMenu=B
 HKeySpectroFull=U

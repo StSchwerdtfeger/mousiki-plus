@@ -67,7 +67,7 @@ bool App::wizard_allowed_over_mode() const {
         case Mode::Settings:    return theme_->ui == 0 && leave_prompt_ == 0 && !ssearch_.active;   // not in the theme editor or a question
         case Mode::Cheatsheet:  return !cheat_->searching;                      // the search field takes typed text
         case Mode::Console: case Mode::History: case Mode::ReadLyrics:
-        case Mode::OsciMenu: case Mode::NormMenu: case Mode::MilkdropMenu: case Mode::BarsMenu: case Mode::SpectroMenu: case Mode::SleepTimer: case Mode::MenuIndex:
+        case Mode::OsciMenu: case Mode::NormMenu: case Mode::MilkdropMenu: case Mode::BarsMenu: case Mode::SpectroMenu: case Mode::ChladniMenu: case Mode::SleepTimer: case Mode::MenuIndex:
         case Mode::LyricsEdit: case Mode::Karaoke:
             return true;
         case Mode::Equalizer:   return !eq_->naming;                            // the "Save as:" prompt takes typed text
@@ -243,6 +243,8 @@ void App::build_cheatsheet_screen(std::ostringstream& frame, int W) const {
         // --- Navigation & View: moving around the lists and what they show ---
         {"NAVIGATION & VIEW (MAIN UI)", "HKeyNavigateUp", "Explore list (up)"},
         {nullptr, "HKeyNavigateDown", "Explore list (down)"},
+        {nullptr, "#SHIFT+UP/DOWN  PgUp/PgDn", "Lists and overlays: a page up / down"},
+        {nullptr, "#CTRL+UP/DOWN  HOME/END", "Lists, overlays, the playlist menu and the wizard: the first / last row (HOME / END only while no text field has the keyboard)"},
         {nullptr, "HKeySwitchBetweenCards", "Switch between panels (list / queue)"},
         {nullptr, "HKeyFilterForFolder", "Filter by folder"},
         {nullptr, "HKeyClearFilter", "Clear filter"},
@@ -279,10 +281,14 @@ void App::build_cheatsheet_screen(std::ostringstream& frame, int W) const {
         {nullptr, "HKeySpectroMenu", "Spectrogram options overlay: view (spectrogram / waterfall), style, motion, scale, frequencies, gain, range, window, colors, time span ... (toggle)"},
         {nullptr, "#UP/DOWN  LEFT/RIGHT", "Spectrogram overlay: pick a value / change it   [R] Audacity defaults   [ESC] close"},
         {nullptr, "HKeySpectroFull", "Spectrogram full screen with frequency labels and time ruler (toggle; ESC closes)"},
+        {nullptr, "HKeyChladniMenu", "Chladni figures options overlay: style, figure (sand / sand + lines), grains, voices, morph speed, agitation, glow, afterglow, frequency range, colors, effect ... (toggle)"},
+        {nullptr, "#UP/DOWN  LEFT/RIGHT", "Chladni overlay: pick a value / change it   [R] defaults   [ESC] close"},
+        {nullptr, "HKeyChladniFull", "Chladni figures full screen (toggle; ESC closes; LEFT/RIGHT image / braille, UP/DOWN sand / sand + lines)"},
         {nullptr, "HKeyScopeBig", "Oscilloscope full screen: YT mode left, XY mode right, braille or image style (toggle; ESC closes; the options overlay opens on top of it)"},
         {nullptr, "#SHIFT+a  SHIFT+v  SHIFT+c  SHIFT+p", "Oscilloscope full screen: axes / grid on or off   axis values on or off   grid colour (small window: type 0-255, empty = colour of inactive list elements)   grid metrics (small window: time unit, grid divisions, steady readouts in the picture names: RMS level, peak hold, L/R correlation, L/R balance)"},
         {nullptr, "HKeyScopeWindow", "Scope window: the oscilloscope in its own window, drawn by the graphics card, braille or image style as set in the SHIFT+o overlay (toggle; needs SDL2)"},
         {nullptr, "HKeyMilkdropWindow", "MilkDrop window: the MilkDrop pictures in their own window, shown at the monitor's refresh rate without the terminal's picture conversion (toggle; presets, the : menu and the preset overlay keep working here; resolution: MilkDropWindowResolution in config.txt; needs SDL2)"},
+        {nullptr, "HKeyChladniWindow", "Chladni window: the Chladni figures in their own window, shown at the monitor's refresh rate (toggle; needs SDL2)"},
         {nullptr, "HKeySpectroWindow", "Spectrogram window: the spectrogram in its own window, scrolling smoothly at the monitor's refresh rate (toggle; needs SDL2)"},
         {nullptr, "#F / F11 / T / ESC", "Scope / spectrogram window (keys inside it): fullscreen (also double-click) / always on top / close"},
         // --- Lyrics & karaoke ---
@@ -518,9 +524,10 @@ void App::build_cheatsheet_screen(std::ostringstream& frame, int W) const {
             {nullptr, "HKeyPlaylist", "Playlists: editor, import and export"},
             {nullptr, "HKeyMetaEditor", "Tag (meta data) editor"},
             {nullptr, "HKeyEqualizer", "Equalizer"},
-            {nullptr, "HKeyToggleLyrics", "Cycle the field: sphere / oscilloscope / spectrogram / lyrics / video / MilkDrop"},
+            {nullptr, "HKeyToggleLyrics", "Cycle the field: sphere / oscilloscope / spectrogram / lyrics / video / MilkDrop / Chladni"},
             {nullptr, "HKeyOscMenu", "Oscilloscope settings overlay"},
             {nullptr, "HKeySpectroMenu", "Spectrogram settings overlay"},
+            {nullptr, "HKeyChladniMenu", "Chladni figures settings overlay"},
             {nullptr, "HKeyBarsMenu", "Spectrum bars settings overlay"},
             {nullptr, "HKeyVisualsMenu", "MilkDrop visuals overlay"},
             {nullptr, "HKeyKaraoke", "Karaoke overlay"},

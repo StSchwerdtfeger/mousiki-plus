@@ -375,7 +375,7 @@ void RadioApp::frame_tick() {
             update_pending = true;
         }
         const UiModel& um = ui.model;
-        const bool main_screen = um.overlay == 0 && !um.cheat_open && !um.wizard_open && !um.scope_big && !um.spectro_full &&
+        const bool main_screen = um.overlay == 0 && !um.cheat_open && !um.wizard_open && !um.scope_big && !um.spectro_full && !um.chladni_full &&
                                  !um.menu.open && !um.browse.open && !um.settings.open && !um.lmenu.open && !um.hmenu.open && !um.stov.open;
         if (update_pending && main_screen) { update_pending = false; ui.model.overlay = 8; }
     }
@@ -454,6 +454,24 @@ void RadioApp::frame_tick() {
             notice_until = ui.model.t_sec + (e.empty() ? 3 : 10);
         }
         milkdrop_win_was = running_md;
+    }
+    {   // the Chladni window: its title, one picture a frame, and a window closed from its own side
+        const bool running_ch = chladni_window_running();
+        if (running_ch) {
+            MilkWinConfig wc;
+            std::snprintf(wc.title, sizeof wc.title, "%s", engine.status().tuned_name.c_str());
+            wc.stretch = cfg.chladni.layout == 1 ? 1 : 0;
+            chladni_window_set_config(wc);
+            std::vector<uint8_t> rgb;
+            chladni_window_frame(cfg, engine, 1024, 768, rgb);
+            chladni_window_push(rgb.data(), 1024, 768);
+        }
+        if (chladni_win_was && !running_ch) {
+            const std::string e = chladni_window_take_error();
+            ui.model.notice = e.empty() ? "Chladni window closed" : e;
+            notice_until = ui.model.t_sec + (e.empty() ? 3 : 10);
+        }
+        chladni_win_was = running_ch;
     }
     {   // the scope window (SHIFT+9): its settings / title, and a window closed from its own side
         const bool running = scope_window_running();

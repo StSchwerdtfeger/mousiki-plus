@@ -135,6 +135,15 @@ void milkdrop_window_set_look(const VideoLook& l);
 // The size the engine draws for the window (pixels across x down); cheap to call every frame.
 void milkdrop_window_set_size(int w, int h);
 // Entry point of the window process (`mousiki --milkdrop-window`).
-int milkdrop_window_main();
+int milkdrop_window_main(bool chladni = false);   // chladni: the same window for the Chladni figures (`--chladni-window`)
+
+// The Chladni window: the same picture window (milkdrop_window_main(true)); the player draws the figures and hands each finished RGB picture to
+// chladni_window_push() (the newest one waits for the sender, older ones are dropped).
+bool chladni_window_open(std::string* err);
+void chladni_window_close();
+bool chladni_window_running();
+std::string chladni_window_take_error();
+void chladni_window_set_config(const MilkWinConfig& c);
+void chladni_window_push(const uint8_t* rgb, int w, int h);
 
 } // namespace muisc

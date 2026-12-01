@@ -388,6 +388,7 @@ struct UiModel {
     // Spectrogram: full screen (SHIFT+u); where this frame put its picture (row, col, cols, rows; row -1 = none), the
     // cell rectangle an overlay covers, and whether one was drawn at all (else the feed is switched off).
     bool spectro_full = false;
+    bool chladni_full = false;            // the Chladni figures over the whole screen (key action ChladniFull)
     bool scope_big = false;                // SHIFT+0: the big oscilloscope overlay (YT left, XY right)
     bool scope_metrics_open = false;       // SHIFT+p: the grid metrics window
     int scope_metrics_row = 0;
@@ -486,6 +487,8 @@ enum MdRow { kMdPreset, kMdBrowse, kMdRandom, kMdLock, kMdName, kMdUseFx, kMdFx,
              kMdDuration, kMdShuffle, kMdFolder, kMdFavShuffle, kMdHardCuts, kMdCutSens, kMdTransition, kMdHcd, kMdVar,
              kMdFps, kMdRes, kMdGpu, kMdColors, kMdMesh, kMdAspect, kMdRatio, kMdClean };
 void md_overlay_adjust(RadioSettings& c, int row, int dir, std::string& notice);
+void chladni_overlay_adjust(RadioSettings& c, int row, int dir, std::string& note);   // the Chladni options overlay (overlay 13)
+void chladni_window_frame(const RadioSettings& c, RadioEngine& engine, int w, int h, std::vector<uint8_t>& rgb);   // one picture for the extra window
 VideoLook radio_milkdrop_look(const RadioSettings& c);   // the effect over the pictures (also the MilkDrop window's)
 // The preset overlay (overlay 12): open it (false + notice when there is no preset folder), a key (true = handled; `close` = leave it), the text a search needs.
 bool md_browse_open(RadioSettings& c, UiModel& m, std::string& notice);

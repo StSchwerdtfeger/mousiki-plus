@@ -228,9 +228,9 @@ The disk, the pictures, the waveform and the oscilloscope are drawn with **brail
 - **Rebindable keys** have an action name like `HKeyPlay` in `config.txt` and appear under **Settings → Reference**. Change them in either place.
 - **Fixed keys** are written as literal key names in the cheat sheet (for example `ESC`, `ENTER`, the arrow keys, `*`, `Y` / `N` in prompts, `CTRL+s`, `CTRL+SHIFT+x`, or the keys inside the playlist and meta editors). These cannot be rebound; *why* is listed under *Settings → REFERENCE*.
 
-### Paging: `PgUp` / `PgDn` and `SHIFT+↑` / `SHIFT+↓`
+### Paging: `PgUp` / `PgDn` and `SHIFT+↑` / `SHIFT+↓`; top / bottom: `CTRL+↑` / `CTRL+↓`
 
-Wherever a list or a page scrolls, **`PgUp` / `PgDn`** turn a whole page, exactly like **`SHIFT+↑` / `SHIFT+↓`**: the lists on the main screen and in the big overlays, the cheat sheet, the Help Wizard, the history, the playlist editor, the Read Lyrics overlay, the meta editor, the settings tabs (the radio's too: ten rows at a time), the chapter list of the audio books and the lists of the radio. Not every keyboard has the two keys `PgUp` / `PgDn` without holding `FN` (laptops), and some terminals handle `FN` combinations badly, so the `SHIFT+↑` / `SHIFT+↓` pair does the same everywhere: use whichever works on your keyboard. Same goes fpor F keys - in my case I'd have to use FN to release the FN lock, which I set up in order to use those keys for special functions of my laptop, such as handling the keyboard light, screen light etc. Key bindings where mostly decided to be as universal as possible and avoid such potential problems.
+Wherever a list or a page scrolls, **`PgUp` / `PgDn`** turn a whole page, exactly like **`SHIFT+↑` / `SHIFT+↓`**: the lists on the main screen and in the big overlays, the cheat sheet, the Help Wizard, the history, the playlist editor, the Read Lyrics overlay, the meta editor, the settings tabs (the radio's too: ten rows at a time), the chapter list of the audio books and the lists of the radio. **`CTRL+↑` / `CTRL+↓`** (and **`HOME` / `END`**, on a keyboard that has them) jump to the **first / last** row of the list that has the keys: the library and queue panes, the big list, queue and folder overlays, the playlist editor and its lists, the meta editor, the history, the cheat sheet, the Help Wizard (the start / end of a page, the first / last entry of the table of content) and the lists of the radio (its station list, Settings lists, theme list, bookmarks, station lists and more). `HOME` / `END` work in the same lists, but only while no text field has the keyboard (in a search field they move the caret); in the big folder overlay only when its search field is not active. Some desktops use `CTRL+↑↓` themselves (e.g. macOS Mission Control or a workspace switcher); there use `HOME` / `END` or `SHIFT+↑↓`. Not every keyboard has the two keys `PgUp` / `PgDn` without holding `FN` (laptops), and some terminals handle `FN` combinations badly, so the `SHIFT+↑` / `SHIFT+↓` pair does the same everywhere: use whichever works on your keyboard. Same goes fpor F keys - in my case I'd have to use FN to release the FN lock, which I set up in order to use those keys for special functions of my laptop, such as handling the keyboard light, screen light etc. Key bindings where mostly decided to be as universal as possible and avoid such potential problems.
 
 ### `ALT` on macOS (`Option`)
 
@@ -356,6 +356,7 @@ The help wizard starts with a **welcome page** (includes the spinning disk) and 
 | `t` or `BACKSPACE` | Back to the **table of content** (`TOC` in the legend), with the entry of the current page highlighted |
 | `↑` / `↓` | On the table of content: pick an entry (the page scrolls with it). On any other page that is taller than the terminal: scroll it one row; a scrollbar in the disk's gradient colours at the right edge shows that the page scrolls. |
 | `SHIFT+↑` / `SHIFT+↓` | A whole page up / down (on the table of content: jump five entries) |
+| `CTRL+↑` / `CTRL+↓` | The start / end of the page (on the table of content: the first / last entry) |
 | `ENTER` | On the welcome page: to the table of content. On the table of content: open the highlighted entry. |
 | `/` (`SHIFT+7` on a German keyboard) | **Search the whole wizard** via a search function (see below) |
 
@@ -1092,6 +1093,7 @@ The **VIDEO SETTINGS overlay** (`&`) opens from the main screen: `↑`/`↓` cho
 - *Include Lyrics* – what shows under the picture (`VideoLyrics=`, `← →` change it; also **Include Lyrics** in Settings → ANIMA/VIZ and, for one track, the individual video settings): `none` (the picture gets the whole field), `lyrics` (the current lyric line on the two reserved rows), `lyrics+transl.` (the line with its saved translation under it) or `transl.` (the translation only; a line without one shows the lyric line). The translation is shown in `( )` in the inactive lyrics colour, without highlighting of its own (the sung words are lit on the lyric line only). It uses the last row under the picture first and then grows the block upwards, so the picture gets smaller (for the whole track at once, so it does not jump from line to line); in the *framed* size the extra rows are in the picture's black box above the frame row. The translation comes from the lyrics file that was edited last (of those that have one), the one for *Translate To* first. With lyrics on, the picture sits **one row lower** (an empty row above it).
 - *Auto Video* – (`VideoAuto=`, on by default) when the Video mode is turned on while a track with a video plays, and whenever a track starts: a track **with a video** shows the video view; a track without one leaves the field on the view you chose with `.` / `,` -- only when the field was on the video view, the *Lyrics/Viz Default* decides: a view (sphere, oscilloscope, spectrogram, lyrics) is shown, *last used* goes back to the view the field had before the video, and *video* stays on the video view, where *When No Video Shows* decides what the field shows.
 - *Video Size* – the picture in the small field (`VideoSize=`, default `full`, also **Video Size** in Settings → ANIMA/VIZ). `regular`: the whole picture. `cropped`: **two columns are cut off each side** of the picture (the picture itself is not scaled, only trimmed). `full`: the picture **fills the field** (the space of the oscilloscope) and is cropped on every side to fit; the current lyric line is then a **small box with a black background** over the bottom of the picture (in a picture terminal the box is cut out of the picture), and *Include Lyrics* decides whether it is there. `framed`: like `full`, but **one row and two columns smaller on every side**, so an empty frame of one cell is left round the picture (the picture is not cropped more than in `full`, only its field is smaller).
+- *Effect Toggle* (`VideoEffectOn=`) – next to *Effect*: puts the effect on and off at once, the choice stays (like *Use Effect* of the MilkDrop settings); also in Settings → ANIMA/VIZ.
 - *Effect* – a retro look for the picture (`VideoFx=`, also **Video Effect** in Settings → ANIMA/VIZ, with a live preview), in the small field and in the big video overlay; the looks are in the table below.
 
 **Video Effect looks**
@@ -1171,7 +1173,7 @@ The **VIDEO SETTINGS overlay** (`&`) opens from the main screen: `↑`/`↓` cho
 
 ##### Big video overlay (`v`)
 
-**Big video overlay** (`v`, rebindable as *Full Screen Video*, key `HKeyVideoFull`; also the `[ Full Screen Video ]` button of the VIDEO SETTINGS overlay; **`f` = Video only** (**Viz. only** when MilkDrop is the source): the picture -- or the MilkDrop visuals -- alone over the **whole window**, no frame, legend, title or info; `f` or `ESC` brings them back, it is not kept when the overlay closes): the video over the **whole screen**, in a frame like the spectrogram's full screen. The picture fits the screen in the video's proportions and the current lyric line sits as a small black box over its bottom. `↑` / `↓` change the **effect**, `TAB` cycles the **lyric line**: off → lyrics → lyrics with the **translation** under it → the **translation only** → (with several saved translations, the next one: with it, then alone) → off (this is the track's own **Use Lyrics on Video** of its individual video settings, so the small lyrics field shows exactly the same; there are no separate `VideoFullLyrics=` / `VideoFullTranslation=` settings any more; the translations are the saved ones from READ LYRICS of the lyrics file that was edited last, the one in the translate language first; the legend names the one that is shown; when the lyrics have none, the status line says so and the lyric line shows).
+**Big video overlay** (`v`, rebindable as *Full Screen Video*, key `HKeyVideoFull`; also the `[ Full Screen Video ]` button of the VIDEO SETTINGS overlay; **`f` = Video only** (**Viz. only** when MilkDrop is the source): the picture -- or the MilkDrop visuals -- alone over the **whole window**, no frame, legend, title or info; the lyric line stays over the picture (`TAB` or `"` switch it off); `f` or `ESC` brings them back, it is not kept when the overlay closes): the video over the **whole screen**, in a frame like the spectrogram's full screen. The picture fits the screen in the video's proportions and the current lyric line sits as a small black box over its bottom. `↑` / `↓` change the **effect**, `TAB` cycles the **lyric line**: off → lyrics → lyrics with the **translation** under it → the **translation only** → (with several saved translations, the next one: with it, then alone) → off (this is the track's own **Use Lyrics on Video** of its individual video settings, so the small lyrics field shows exactly the same; there are no separate `VideoFullLyrics=` / `VideoFullTranslation=` settings any more; the translations are the saved ones from READ LYRICS of the lyrics file that was edited last, the one in the translate language first; the legend names the one that is shown; when the lyrics have none, the status line says so and the lyric line shows).
 
 The translation is shown in `( )` in the inactive lyrics colour, with no highlighting of its own, `SHIFT+↑` / `SHIFT+↓` change the **layout** (`VideoLayout=`): *Video*, *Video + Osci* (an oscilloscope, XY or YT, braille or image), *Video + Spectro* (a spectrogram or waterfall), *Video + Osci + Spectro* or *Quartet* (only when the MilkDrop visuals can run here, see below). The video fills the left two thirds of the screen; the oscilloscope / spectrogram sit in one column of the full height on its right: one of them alone, or both with the oscilloscope on top and the spectrogram below it. The **Quartet** splits the screen in four: the oscilloscope top left, the MilkDrop visuals top right, the video bottom left and the spectrogram bottom right. A screen that is too small shows fewer parts.
 
@@ -1530,6 +1532,29 @@ The key of `;` (on a German keyboard `SHIFT+,`, right beside `:`; on US / UK key
 - It works whatever the field shows and also while *Use MilkDrop* is off on the ANIMA/VIZ tab; it needs the same things as the visuals themselves (projectM and presets, see above) and **SDL2** like the scope window. It can be open at the same time as the scope and spectrogram windows.
 - Title: the playing track (radio: the station). Position, size, fullscreen and always-on-top are kept in `~/.config/mousiki/milkdrop_window.txt`; it stays open when you switch between player and radio and closes with Mousiki. It is a second copy of Mousiki (`mousiki --milkdrop-window`) that gets the pictures through a pipe; if it cannot start the status line says why (also in `~/.cache/mousiki/milkdrop_window_error.txt`).
 
+### Chladni figures
+
+**Sand on a vibrating plate, driven by the music.** A thin metal plate that vibrates in one of its standing-wave modes shakes the sand off the parts that move and leaves it on the lines that stand still. Those **nodal lines** are the figures Ernst Chladni showed in 1787, and each mode has its own: a low note gives a few wide curves, a high note a fine lattice. The Chladni view lets the music play the plate. It is one more view of the field next to the sphere, the oscilloscope, the spectrogram and MilkDrop, in the music player, the radio and the audio book player.
+
+**How the sound becomes a figure.**
+
+- The newest audio (the same signal the oscilloscope and the spectrogram see: before volume, equalizer and normalization) is analysed with a 4096-point FFT, and the strongest peaks (up to *Voices*, default 4) are found with their exact pitch.
+- A plate of side 2 vibrating in the mode (m, n) has the displacement `z(x, y) = cos(mπx)·cos(nπy) − cos(nπx)·cos(mπy)`; its pitch grows with `m² + n²`. Every peak is mapped to a mode by its pitch (geometrically between *Min Frequency* and *Max Frequency*; *Complexity* is the highest mode number, i.e. how fine the finest figure is). A pitch **between** two modes is shared by both, so a gliding voice morphs the figure smoothly instead of jumping.
+- The amplitude of each mode follows the music with an attack and a release (*Morph Speed*). In a silent moment the figure stays as it was; the loudness shakes the sand (*Agitation*).
+- **Sand** (the default): *Grains* grains run down the gradient of z² (they leave the antinodes) and hop about where the plate shakes, so they pile up along the nodal lines and jump when the music is loud. **Sand + lines** draws the nodal lines themselves over it, per pixel with a constant, anti-aliased width.
+- The picture goes through the same pipeline as the video and the MilkDrop pictures, so the **video effects** (*Effect*, *Use Effect*, *Dither Pattern*) work over it as they do over those; the default colours are the **VIZ gradient** of the Colors tab laid over the picture from left to right, like the oscilloscope's (*Colors* picks one of the oscilloscope's palettes instead, by distance from the centre).
+
+**Keys.**
+
+| Key | What it does |
+|---|---|
+| `.` / `,` | The Chladni view is the 7th place of the cycle (*Viz Order 7* moves it; *Use Chladni* leaves it out). |
+| `>` (`HKeyChladniMenu`; German keyboard `SHIFT+<`, English `SHIFT+.`) | The options overlay: the rows of the CHLADNI block of the ANIMA/VIZ tab, live. `↑` / `↓` pick a row, `←` / `→` change it, `R` puts the defaults back, `ESC` closes. |
+| `ALT+g` (`HKeyChladniFull`) | The full screen: a frame with the track and the modes that make the figure; `←` / `→` image / braille, `↑` / `↓` sand / sand + lines, `>` opens the options over it, `ESC` closes. |
+| `ALT+w` (`HKeyChladniWindow`) | The figures in **their own window** at the monitor's refresh rate (the same window as MilkDrop's: `F` / `F11` / double-click fullscreen, `T` always on top, `ESC` or `Q` close; needs SDL2; the terminal shows a note meanwhile; size 1024 x 768 pixels, position kept in `~/.config/mousiki/chladni_window.txt`). On a Mac `ALT` is the Option key; where the terminal does not send it as Meta, rebind the keys under Settings → REFERENCE. |
+
+**Cost.** The sand is simulated on the processor: 60000 grains at 30 frames a second take a few percent of one core; 200000 grains at 165 fps are for a fast machine. *Frame Rate* is the refresh rate of the screen while the figures are shown. Nothing is calculated while the view is not on the screen (or in the window).
+
 ### Spectrogram
 
 | Key | Action | What it does |
@@ -1695,6 +1720,7 @@ Opens a large window, styled like the lyrics form (`l`), that shows the same lis
 | Key | Action |
 |---|---|
 | `SHIFT+↓` / `SHIFT+↑` | Next / previous **page** (faster scrolling). At the end of the list the cursor jumps to the last / first entry. |
+| `CTRL+↓` / `CTRL+↑` | Jump to the **last / first** entry |
 | `↑` / `↓` | Move one row |
 | `ESC` or `SHIFT+l` | Close the overlay |
 
@@ -1702,7 +1728,7 @@ Everything else keeps working from inside the overlay: `ENTER` plays, `T` cycles
 
 <img alt="Big list overlay" src="images/Playback_Main_UI_TRACK_OVERLAY.jpg" width="510" />
 
-*Big list overlay can be opened via `SHIFT+l` and closed via the same command or `ESC`. Fast scrolling (scroll per page) is possible via `SHIFT+↑/↓`.*
+*Big list overlay can be opened via `SHIFT+l` and closed via the same command or `ESC`. Fast scrolling (scroll per page) is possible via `SHIFT+↑/↓`, the first / last entry via `CTRL+↑/↓`.*
 
 ### Big folder overlay (`SHIFT+f`)
 
@@ -1710,7 +1736,7 @@ A large window with a search bar and the **LOCAL AUDIO FILES FOLDER** pane: a tr
 
 | Key | Action |
 |---|---|
-| `↑` / `↓`, `SHIFT+↑` / `SHIFT+↓` | Move one row / one page |
+| `↑` / `↓`, `SHIFT+↑` / `SHIFT+↓`, `CTRL+↑` / `CTRL+↓` | Move one row / one page / to the first or last row |
 | `ENTER`, `→` / `←` | Open / close the folder (`←` on a closed folder or a file jumps to its parent folder) |
 | `f` | On a **folder**: show that folder in the LOCAL AUDIO FILES pane, exactly like `f` on a track (folder order, `c` clears it again). On a **file**: the same for the file's folder, with the file highlighted. Both close the overlay. |
 | `CTRL+p` | **Play** the highlighted file (the overlay stays open, so you can keep browsing); on a folder it only shows a hint |
@@ -1748,7 +1774,7 @@ The files are read with `ffprobe` in the background right after the overlay open
 
 ### Latin letters for Japanese, Korean and Chinese text
 
-Press **`"`** (that is `SHIFT+'` on a US keyboard; on a German keyboard `SHIFT+2`) to show / transliterate Japanese, Korean and Chinese text in Latin letters, press it again to go back. It converts what is *shown*: the titles, artists, albums and file names in the lists, the queue, the metadata panel and the editors, the lyrics in the main screen, the karaoke overlay and the Read Lyrics overlay (translations as well). The files and tags themselves are never changed. The status line says `Latin letters: on` / `off`. On the main screen, with synced lyrics in the lyrics field that have a saved translation (Read Lyrics), the key goes round four stops: the lyrics, in Latin letters, the lyrics **+ the translation** (in `( )` after every line that has one), in Latin letters **+ the translation**, and back; the translation lasts for the session. The switch is remembered (`LatinLetters=true/false` in `config.txt`; the key is `HKeyTranslit` in Settings → REFERENCE).
+Press **`"`** (that is `SHIFT+'` on a US keyboard; on a German keyboard `SHIFT+2`) to show / transliterate Japanese, Korean and Chinese text in Latin letters, press it again to go back. It converts what is *shown*: the titles, artists, albums and file names in the lists, the queue, the metadata panel and the editors, the lyrics in the main screen, the karaoke overlay and the Read Lyrics overlay (translations as well). The files and tags themselves are never changed. The status line says `Latin letters: on` / `off`. On the main screen, with synced lyrics in the lyrics field that have a saved translation (Read Lyrics), the key goes round four stops: the lyrics, in Latin letters, the lyrics **+ the translation** (in `( )` after every line that has one), in Latin letters **+ the translation**, and back; the translation lasts for the session. In the **big video overlay** the key is a second way round the lyric line, like `TAB`: the lyrics, in Latin letters, (with a saved translation: the lyrics + the translation, in Latin letters + the translation,) and **no lyrics**, then the lyrics again. The switch is remembered (`LatinLetters=true/false` in `config.txt`; the key is `HKeyTranslit` in Settings → REFERENCE).
 
 **In the radio mode** the same key switches the station names, the title that plays now, the station lists, the presets and the radio browser (the radio's cheat sheet lists it); the setting is the same one, so it carries over when you switch modes, and the radio writes `LatinLetters=` into `config.txt` for you.
 
@@ -2580,7 +2606,7 @@ The tab collects everything about the **animations and the visualizations**, in 
 
 | Setting | What it does |
 |---|---|
-| Viz Order 1 … 6 | The order of the six views (`sphere`, `osci`, `spectro`, `lyrics`, `video`, `milkdrop`) when you press `.` / `,`. Each row says which view comes at that place; `←` / `→` puts another view there, and the view that was there takes the place it left, so every view stays in the list. Exactly two rows change at a time. The status line shows the whole order and which row took the view you moved away, e.g. `"." cycle: osci > lyrics > spectro > sphere > video   (Viz Order 2 took lyrics in return)`. The `video` view is only visited while **Use Video** is on, and not for a track without a video when *When No Video Shows* is *none*. The `milkdrop` view is only visited when projectM and presets are installed and **Use MilkDrop** is on; an older list gets it at the end. (`VizOrder=osci,lyrics,spectro,sphere,video,milkdrop`) |
+| Viz Order 1 … 7 | The order of the seven views (`sphere`, `osci`, `spectro`, `lyrics`, `video`, `milkdrop`, `chladni`) when you press `.` / `,`. Each row says which view comes at that place; `←` / `→` puts another view there, and the view that was there takes the place it left, so every view stays in the list. Exactly two rows change at a time. The status line shows the whole order and which row took the view you moved away, e.g. `"." cycle: osci > lyrics > spectro > sphere > video   (Viz Order 2 took lyrics in return)`. The `video` view is only visited while **Use Video** is on, and not for a track without a video when *When No Video Shows* is *none*. The `milkdrop` view is only visited when projectM and presets are installed and **Use MilkDrop** is on; an older list gets it at the end. The `chladni` view is only visited while **Use Chladni** is on. (`VizOrder=osci,lyrics,spectro,sphere,video,milkdrop,chladni`) |
 
 **TOGGLE LYRICS/VIZ** (the field right of the meta data; before: *MAIN UI VIZ/LYRICS FIELD*, and earlier *VIZ/LYRICS FIELD*; it stands under LYRICS/VIZ FIELD and VIZ/LYRICS ORDER)
 
@@ -2592,6 +2618,7 @@ The tab collects everything about the **animations and the visualizations**, in 
 | Use Oscilloscope | `false` leaves the oscilloscope out: `.` and the **Lyrics/Viz Default** row skip it, and the picks that pointed at it (Lyrics/Viz Default, When No Lyrics Show) move on to the next visual that is on. The scope window (`)`) still works. (`UseOscilloscope=`) |
 | Use Spectrogram | `false` leaves the spectrogram out of the lyrics area: `.` skips it. Full screen (`SHIFT+u`) and the spectrogram window (`(`) still work. (`UseSpectrogram=`) For example: Use Oscilloscope and Use Spectrogram `false` = `.` only switches between the lyrics and the sphere. |
 | Use Sphere | `false` leaves the sphere out of the `.` cycle (it used to be always there). Picks that pointed at it move on to the next visual that is on; picking it in **Lyrics/Viz Default** or **When No Lyrics Show** turns it on again. (`UseSphere=`) |
+| Use Chladni | `false` leaves the Chladni figures out of the `.` / `,` cycle (the options overlay, the full screen and the window still work). Default **true**. (`UseChladni=`) |
 | Use MilkDrop | `false` leaves the MilkDrop visuals out of the `.` / `,` cycle (as long as projectM 4 and presets are installed they are in it; without them the view is simply left out). Default **true**. (`UseMilkDrop=`; it was in the MILKDROP block before: it is the last row of this block now, with the other *Use ...* switches.) |
 
 **WIDE SCREEN OPTIONS** (called MULTI-VIZ before; right below TOGGLE LYRICS/VIZ): on a very wide window -- a big 16:9 monitor with the terminal in full screen -- the field right of the meta data is wide enough for several visuals side by side. Mousiki fills the whole width of such a window (it was cut at 200 columns before; the limit is 1000 now) and, with **Multi-Viz** on, splits the field into up to three panes of at least 40 columns, with a blank column between two panes. On a narrower window only as many panes as fit are shown (the 3rd goes first, then the 2nd); with one pane everything is as before. A visual is shown once: when a pane's pick is already shown by another pane (or cannot be drawn: no video for the track, MilkDrop not installed), the pane shows the next visual that can be drawn as text (oscilloscope, spectrogram, sphere). Pictures (the video, MilkDrop, the image style of the oscilloscope) need a free picture slot of the terminal: there are two besides the cover/book picture, and a pane that finds none shows text instead. The panes follow the Lyrics/Viz settings of the first pane, the options of each visual are the usual ones (OSCI/SPECTRO SETTINGS, SPHERE, MILKDROP, the video menu). Idle (no track) the field shows one pane.
@@ -2620,6 +2647,7 @@ The rows of the video (shown in the small field, in the big video overlay and pe
 |---|---|
 | Video Size | How big the video's picture is in the small field: `regular`, `cropped` (two columns cut off each side), `full` (default; fills the field, cropped to fit, the lyric line a small black box over it) or `framed` (like `full`, one row and two columns smaller on every side). The same as *Video Size* of the VIDEO SETTINGS overlay (`VideoSize=`; default `full`); the preview shows the sample video. |
 | Video Effect | A retro look for the video's picture: `off`, `scanlines`, `crt`, `vhs`, `glitch`, `quiet glitch`, `pixel` or `gradient` and the newer ones (`VideoFx=`; the list shows them as Off, Scanlines, CRT, VHS, Glitch, Quiet Glitch, Pixel, Gradient, ...); the preview shows the sample video with the effect. |
+| Video Effect Toggle | `true`, `false` (`VideoEffectOn=`) | Default **true**. `false` takes the effect off the video at once without losing the choice under *Video Effect*; `true` puts it back (with *Video Effect* on `off` the first effect comes on). The same switch is the **Effect Toggle** row of the VIDEO SETTINGS overlay and of VIDEO OPTIONS in the big video overlay, where a track with individual video settings toggles its own effect (none <-> the general effect). A track's own effect is not touched by the general switch. |
 | Video Contrast | 0% (default) to 100% in steps of 5%: more contrast for the video's picture (`VideoContrast=`), the same measure as Cover Contrast. |
 | Video Brightness | 0% to 100% in steps of 5%, default 50%: the brightness of the video's picture (`VideoBrightness=`). 50% leaves the picture as it is, lower is darker, higher is brighter; black and white stay (a gamma curve, nothing is burnt out). A track can have its own value in the VIDEO SETTINGS overlay and in the VIDEO OPTIONS panel of the big video overlay (the Video key). |
 | Video Colors | 0% to 100% in steps of 5%, default 100%: the video's colours (`VideoColors=`). 0% is greyscale. |
@@ -2689,11 +2717,34 @@ The rows of the video (shown in the small field, in the big video overlay and pe
 | Hard Cut Interval | 3 … 120 s | Default **20 s**: the shortest time between two hard cuts (with *Hard Cuts* on); a lower value lets strong beats cut more often. (`MilkDropHardCutInterval=`) |
 | Clean Start | true, false | Default **false**: a preset starts from a blank picture, not from what the one before left (looks sharper, loses the blend of the remains). (`MilkDropCleanStart=`) |
 | Hard Cut Sensitivity | 0.5 … 6.0 | Default **2.0**: how strong a beat must be to cut to the next preset at once (lower = more cuts). Only matters with *Hard Cuts* on. (`MilkDropHardCutSensitivity=` 5 … 60 tenths.) *This replaces the old Beat Sensitivity, which projectM stores but never uses.* |
-| MilkDrop Dither Pattern | auto, none, and the patterns of Video Dither Pattern | Default **auto**. The dither of the MilkDrop pictures, **separate** from *Video Dither Pattern* (that one used to be taken over by MilkDrop). *Video Base Layer* and *Video Effect Contrast* still apply to MilkDrop. (`MilkDropDither=`) |
+| MilkDrop Dither Pattern | auto and the patterns of Video Dither Pattern | Default **auto**. The dither of the MilkDrop pictures, **separate** from *Video Dither Pattern* (that one used to be taken over by MilkDrop). *Video Base Layer* and *Video Effect Contrast* still apply to MilkDrop. (`MilkDropDither=`) |
 | Use Effect | true, false | Default **true**: false switches the effect over the MilkDrop pictures off without losing the choice under *MilkDrop Effect*. (`MilkDropEffectOn=`) |
 | Hard Cuts | true, false | Default **true**: a strong beat may change the preset at once (not while the preset is locked). (`MilkDropHardCuts=`) |
 | Preset Transition | cut, 1 … 10 s | Default **3 s**: the blend from one preset into the next. (`MilkDropTransition=`) |
 | Show Preset Name | true, false | Default **true**: the preset's name in a small box over the picture for 3 seconds after it changed. (`MilkDropShowName=`) |
+
+**CHLADNI** -- the Chladni figures (see [Chladni figures](#chladni-figures)); the same values as the options overlay (`>`).
+
+| Setting | Values | What it does |
+|---|---|---|
+| Chladni Style | image, braille | Default **image** (Kitty graphics / Sixel; braille where the terminal has neither). (`ChladniStyle=`) |
+| Chladni Figure | sand, sand + lines | Default **sand**. (`ChladniFigure=`) |
+| Chladni Shapes | classic, shifting | Default **shifting**: like a real plate, the figure changes its whole shape (crosses, diamonds, rings, stars, grids) as the music plays: the mix of each mode's two standing waves wanders with the loudness, and a glide of the pitch turns it. *classic* keeps the one pattern of the closed form, the cross-like figures. (`ChladniShapes=`) |
+| Grains | 5000 … 200000 in steps of 5000 | Default **60000**: the number of sand grains (sand figures only). (`ChladniGrains=`) |
+| Voices | 1 … 8 | Default **4**: how many of the music's strongest pitches drive the plate at once. More voices = the figure is a blend of more vibration modes (busier, richer music shows it most); 1 = one pure figure for the loudest pitch. (`ChladniVoices=`) |
+| Morph Speed | 0 … 100 % | Default **50 %**: how quickly the figure follows the music and how fast the *shifting* shapes change (0 % = slow and calm, about 1/8 of the default speed; 100 % = about 8 times as fast). (`ChladniMorphSpeed=`) |
+| Agitation | 0 … 100 % | Default **50 %**: how much the loudness shakes the sand (grains jump off the lines on loud parts; 0 % = they stay put) and thickens the lines. (`ChladniAgitation=`) |
+| Line Width | 10 … 100 % | Default **40 %**: the width of the nodal lines / how tightly the sand lies on them. (`ChladniLineWidth=`) |
+| Glow | 0 … 100 % | Default **60 %**: the bloom around the figure. (`ChladniGlow=`) |
+| Afterglow | 0 … 95 % | Default **30 %**: a grain leaves a short trail. (`ChladniAfterglow=`) |
+| Min Frequency / Max Frequency | 20 … 2000 Hz / 500 … 12000 Hz | Defaults **55 Hz / 3520 Hz**: the pitches that map to the simplest / the finest figure. (`ChladniMinFreq=`, `ChladniMaxFreq=`) |
+| Complexity | 6 … 24 | Default **16**: the highest mode number, about the number of lines across the finest figure. From about 12 up it also makes the simplest figures finer, so every note gets a finer pattern; low values give a few wide curves. (`ChladniComplexity=`) |
+| Layout | one plate, fill | Default **one plate** (a square plate in the middle); *fill*: the plate repeats, mirrored, over the whole picture. (`ChladniLayout=`) |
+| Colors | gradient, the oscilloscope's palettes | Default **gradient**: the VIZ gradient laid over the picture from left to right. (`ChladniColors=`) |
+| Frame Rate | 30, 45, 60, 90, 120, 165 | Default **30**: the screen refresh rate while the figures are shown. (`ChladniFrameRate=`) |
+| Dot Threshold | 1 … 100 % | Default **28 %**: braille style, the brightness a dot needs to light. (`ChladniDotThreshold=`) |
+| Use Effect / Effect | true, false / a video effect | Defaults **true / off**: a video effect over the figures (the effects of the video and MilkDrop). (`ChladniEffectOn=`, `ChladniEffect=`) |
+| Chladni Dither Pattern | auto and the patterns of Video Dither Pattern | Default **auto** (each look's own). (`ChladniDither=`) |
 
 The preset folders are set in **Settings → PATHS → MILKDROP PRESET PATH** (the last section): **Preset Path 1** is the regular folder (`MilkDropPresets=`; it shows the folder in effect, emptied = the usual places, see below), and **+ new path** adds as many further folders as you like (`MilkDropExtraPresets=`, one line per folder, like the local music paths; emptying a line removes it). The presets of all folders join one list of the visuals (the visuals restart when a path changes); the preset overlay shows every further folder at its top level, marked *(extra path)*, and its search covers them all. The radio and the audio book use the same folders.
 
@@ -2916,6 +2967,7 @@ All of them are also in the radio's own cheat sheet (`?`, categorized and scroll
 | `SHIFT+0` (the `=` key) | Oscilloscope full screen: YT left, XY right; inside it `SHIFT+a` grid, `SHIFT+v` axis values, `SHIFT+c` grid colour, `SHIFT+p` grid metrics, `SHIFT+o` options (see chapter 3, *Oscilloscope full screen*) |
 | `.` / `,` | Scope block: oscilloscope → sphere → spectrogram → **MilkDrop** (only when projectM is installed, see [MilkDrop visuals](#milkdrop-visuals)), skipping what **Use oscilloscope / Use spectrogram** switch off on the ANIMA/VIZ tab (OSCI/SPECTRO SETTINGS; the same key that cycles the lyrics area in the player; an old `HKeyScopeToggle=o` line in `radio_config.txt` is ignored and rewritten as `.`) |
 | `g` / `h` | The next / previous effect of the MilkDrop visuals while they show in the scope block (otherwise `g` is the preset slot 16 as ever). `e` in the preset overlay turns the effect on / off. |
+| `>` / `G` / `*` | The **Chladni figures** (sand on a vibrating plate driven by the sound, see [Chladni figures](#chladni-figures)): `>` the options overlay (`HKeyChladniMenu`, the rows of the CHLADNI block, `r` defaults), `G` (`SHIFT+g`, `HKeyChladniFull`) the full screen (`←` / `→` image / braille, `↑` / `↓` sand / sand + lines, `ESC` closes) and `*` (`HKeyChladniWindow`) the figures in their own window. The view itself is the 6th place of the `.` / `,` cycle (`OsciSphere=chladni`). |
 | `:` | The **visuals overlay** of MilkDrop: the preset (`←` / `→`, `ENTER` random, `n` / `b`, `l` lock) and the radio's MilkDrop options (the same rows as the player's `:`, with **Use Effect**, **MilkDrop Effect** and **Sixel Colours**; only the per-track options are not there -- a station has no track to pin them to), plus *Show in the Scope Block* (rebindable as *MilkDrop Visuals Overlay*, key action `VisualsMenu`) |
 | `v` / `SHIFT+v` | Loudness normalization on/off / its overlay |
 | `SHIFT+e` | Equalizer overlay |
@@ -3202,8 +3254,9 @@ BORDER_COLOR, METADATA, VIZ, LIST, HEADER, LEGEND and TAB_NAMES work as in the p
 | SPECTRUM BARS | **On/Off** (the spectrum bars under the station info), **Bars Gradient Vividness** (0–150 %, default 0; `BarsVividness=`), Bars Behavior (preset), Bars Fluidity, Bars Degradation, Bars Viscosity and the **Bars Style** (Classic / Hi-Fi with its Resolution, Channels and Color rows), as in the player |
 | OSCI/SPECTRO SETTINGS | **Modes Share Settings** (`ShareProfiles=`: the radio uses the player's oscilloscope and spectrogram settings instead of its own; the same row as in the player's ANIMA/VIZ tab) and **Osci style** (`braille` or `image`). |
 | MILKDROP | **MilkDrop Frame Rate**, **MilkDrop Resolution**, **MilkDrop GPU** (automatic or a card, Linux), **Default Preset** (ENTER opens the preset overlay, `d` clears it), **Preset Overlay**, **Random Preset**, **Lock Preset**, **Preset Duration**, **Shuffle All Presets**, **Hard Cuts**, **Hard Cut Sensitivity**, **Preset Transition**, **Show Preset Name**, **Shuffle Folder**, **Shuffle Favourites**, **Hard Cut Interval**, **Duration Variance**, **Mesh Detail**, **Aspect Correction**, **Aspect Ratio**, **Clean Start**, **Use Effect**, **MilkDrop Effect**, **Sixel Colours**, **MilkDrop Brightness**, **MilkDrop Saturation**, **MilkDrop Contrast**, **MilkDrop Dither Pattern**: the same rows, defaults and keys as the player's MILKDROP block, but the radio's own values (`radio_config.txt`); the preview box shows the preset of the highlighted row live. The visuals overlay `:` changes the same values. |
-| VIZ ORDER | **Viz Order 1 … 4**: the order of the `.` / `,` cycle of the scope block (`osci`, `sphere`, `spectro`, `milkdrop`); `←` / `→` puts another view at that place and the view that was there takes the place it left (`VizOrder=osci,sphere,spectro,milkdrop`). |
-| VIZ TOGGLE | **Viz Field** (what the scope block shows now: oscilloscope, sphere, off, spectrogram, milkdrop), **Use Oscilloscope**, **Use Spectrogram**, **Use Sphere**, **Use MilkDrop** (`false` leaves that view out of the cycle; if all are off the sphere stays; full screen `SHIFT+u` and the windows `)` / `(` still work; `UseOscilloscope=`, `UseSpectrogram=`, `UseSphere=`, `UseMilkDrop=`). |
+| VIZ ORDER | **Viz Order 1 … 5**: the order of the `.` / `,` cycle of the scope block (`osci`, `sphere`, `spectro`, `milkdrop`, `chladni`); `←` / `→` puts another view at that place and the view that was there takes the place it left (`VizOrder=osci,sphere,spectro,milkdrop,chladni`). |
+| VIZ TOGGLE | **Viz Field** (what the scope block shows now: oscilloscope, sphere, off, spectrogram, milkdrop, chladni), **Use Oscilloscope**, **Use Spectrogram**, **Use Sphere**, **Use MilkDrop**, **Use Chladni** (`false` leaves that view out of the cycle; if all are off the sphere stays; full screen `SHIFT+u` / `G` and the windows `)` / `(` / `*` still work; `UseOscilloscope=`, `UseSpectrogram=`, `UseSphere=`, `UseMilkDrop=`, `UseChladni=`). |
+| CHLADNI | The same rows as the player's CHLADNI block (Style, Figure, Grains, Voices, Morph Speed, Agitation, Line Width, Glow, Afterglow, Min / Max Frequency, Complexity, Layout, Colors, Frame Rate, Dot Threshold, Use Effect, Effect, Dither Pattern; `Chladni*=` in `radio_config.txt`), with a live figure as the preview. |
 | WIDE SCREEN OPTIONS | **Multi-Viz** (`MultiViz=`, default `false`), **Main Viz** (`MultiVizMain=`: `scope` = the scope block as *Viz Field* says, or `sphere`, `osci`, `spectro`, `milkdrop`), **2nd Viz** (`MultiViz2=`, default `spectro`) and **3rd Viz** (`MultiViz3=`, default `off`): on a wide window (the radio fills up to 1000 columns now) the scope block is split into up to three panes of at least 40 columns, as in the player (see *MULTI-VIZ* in the ANIMA/VIZ settings of the music player). The oscilloscope of a further pane is drawn in braille (the image style and MilkDrop's picture have one picture slot in the radio: the first pane has it, or the first further pane when the first needs none). With nothing tuned the sign and the satellite show as ever. |
 
 The player's Waveform Style, Disk Speed, Lyrics Alignment and Lyrics Animation do not exist in the radio, so those categories are missing. The radio's Share Profiles row sits in OSCI/SPECTRO SETTINGS on this tab, not on the GENERAL tab.
@@ -3299,9 +3352,12 @@ The keys of the radio as `HKey<Action>=` lines (the REFERENCE tab changes them; 
 | `HKeyOsciMenu` | `O` | oscilloscope tuning | `HKeyEqMenu` | `E` | equalizer |
 | `HKeySpectroMenu` | `I` | spectrogram menu | `HKeyBarsMenu` | `B` | spectrum bars menu |
 | `HKeySpectroFull` | `U` | spectrogram full screen | `HKeyNormMenu` | `V` | loudness overlay |
+| `HKeyChladniMenu` | `>` | Chladni options | `HKeyChladniFull` | `ALT+g` | Chladni full screen |
+| `HKeyChladniWindow` | `ALT+w` | Chladni window | | | |
 | `HKeyScopeBig` | `=` | oscilloscope full screen | `HKeyScopeToggle` | `.` | next view of the field |
 | `HKeyScopeToggleBack` | `,` | previous view of the field | `HKeyScopeWindow` | `)` | scope window |
 | `HKeySpectroWindow` | `(` | spectrogram window | `HKeyMilkdropWindow` | `\|` | MilkDrop window |
+| `HKeyChladniMenu` | `>` | Chladni options (radio) | `HKeyChladniFull` / `HKeyChladniWindow` | `G` / `*` | Chladni full screen / window (radio) |
 | `HKeyVideoFx` | `g` | next effect of the MilkDrop visuals | `HKeyVideoFxBack` | `h` | previous effect |
 | `HKeySettings` | `s` | settings | `HKeyAudioDevice` | `&` | choose audio device |
 | `HKeyWizard` | `W` | help wizard | `HKeyCheatsheet` | `?` | cheat sheet |
@@ -3855,7 +3911,7 @@ Switches, numbers and texts of the GENERAL tab and the files they belong to.
 | `CoverBrightness` | `50` | `MilkDropEffectOn` | `true` |
 | `CoverColors` | `0` | `MilkDropAspectRatio` | `auto` |
 | `CoverGradientSaturation` | `30` | `MilkDropSixelColors` | `adaptive` |
-| `DiskVividness` | `0` | `VizOrder` | `sphere,osci,spectro,lyrics,video,milkdrop` |
+| `DiskVividness` | `0` | `VizOrder` | `sphere,osci,spectro,lyrics,video,milkdrop,chladni` |
 | `WaveformVividness` | `0` | `OsciDecay` | `0.80` |
 | `ScopeVividness` | `as disk` | `OsciDotThreshold` | `0.28` |
 | `SpectrogramVividness` | `as disk` | `OsciTailBrightness` | `0.45` |
@@ -3969,6 +4025,17 @@ ANIMA/VIZ tab: visuals, video, MilkDrop, the field, emoji, marquee, stereo and l
 | `FullScreen` | `false` | `ConsoleVerbosity` | `basic` |
 | `ReduceMotionWhenPaused` | `true` | `SleepFade` | `true` |
 | `LowResourceMode` | `false` | `MilkDropDither` | `auto` |
+| `UseChladni` | `true` | `ChladniStyle` | `image` |
+| `ChladniFigure` | `sand` | `ChladniShapes` | `shifting` |
+| `ChladniGrains` | `60000` | | |
+| `ChladniVoices` | `4` | `ChladniMorphSpeed` | `50` |
+| `ChladniAgitation` | `50` | `ChladniLineWidth` | `40` |
+| `ChladniGlow` | `60` | `ChladniAfterglow` | `30` |
+| `ChladniMinFreq` | `55` | `ChladniMaxFreq` | `3520` |
+| `ChladniComplexity` | `16` | `ChladniLayout` | `one plate` |
+| `ChladniColors` | `gradient` | `ChladniFrameRate` | `30` |
+| `ChladniDotThreshold` | `28` | `ChladniEffect` | `off` |
+| `ChladniEffectOn` | `true` | `ChladniDither` | `auto` |
 | `ReduceMotionUnfocused` | `false` | `ReduceMotionDelay` | `3` |
 | `RateCap96` | `true` | `MenuIndexClassic` | `false` |
 | `PauseFade` | `true` | `WizardSeen` | `false` |

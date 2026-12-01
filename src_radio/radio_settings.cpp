@@ -172,13 +172,20 @@ const std::vector<SettingsLine>& rs_layout(int tab) {
         {false, kRsScopeVivid, "Osci Gradient Vivid."}, {false, kRsSpectroVivid, "Spectro. Gradient Vivid."},
         {true, -1, ""},
         {true, -1, "VIZ ORDER"},   // the order of the "." cycle
-        {false, kRsOrder1, "Viz Order 1"}, {false, kRsOrder2, "Viz Order 2"}, {false, kRsOrder3, "Viz Order 3"}, {false, kRsOrder4, "Viz Order 4"},
+        {false, kRsOrder1, "Viz Order 1"}, {false, kRsOrder2, "Viz Order 2"}, {false, kRsOrder3, "Viz Order 3"}, {false, kRsOrder4, "Viz Order 4"}, {false, kRsOrder5, "Viz Order 5"},
         {true, -1, ""},
         {true, -1, "VIZ TOGGLE"},   // the field right of the station info
-        {false, kRsScope, "Viz Field"}, {false, kRsUseOsci, "Use Oscilloscope"}, {false, kRsUseSpectro, "Use Spectrogram"}, {false, kRsUseSphere, "Use Sphere"}, {false, kRsUseMilkdrop, "Use MilkDrop"},
+        {false, kRsScope, "Viz Field"}, {false, kRsUseOsci, "Use Oscilloscope"}, {false, kRsUseSpectro, "Use Spectrogram"}, {false, kRsUseSphere, "Use Sphere"}, {false, kRsUseMilkdrop, "Use MilkDrop"}, {false, kRsUseChladni, "Use Chladni"},
         {true, -1, ""},
         {true, -1, "WIDE SCREEN OPTIONS"},   // several visuals side by side when the screen is wide enough
         {false, kRsMultiViz, "Multi-Viz"}, {false, kRsMvMain, "Main Viz"}, {false, kRsMvSecond, "2nd Viz"}, {false, kRsMvThird, "3rd Viz"},
+        {true, -1, ""},
+        {true, -1, "CHLADNI"},   // the Chladni figures: sand on a vibrating plate that the music drives
+        {false, kRsChStyle, "Chladni Style"}, {false, kRsChFigure, "Chladni Figure"}, {false, kRsChShape, "Chladni Shapes"}, {false, kRsChGrains, "Chladni Grains"}, {false, kRsChVoices, "Chladni Voices"},
+        {false, kRsChMorph, "Chladni Morph Speed"}, {false, kRsChAgit, "Chladni Agitation"}, {false, kRsChLineW, "Chladni Line Width"}, {false, kRsChGlow, "Chladni Glow"},
+        {false, kRsChPersist, "Chladni Afterglow"}, {false, kRsChMinF, "Chladni Min Frequency"}, {false, kRsChMaxF, "Chladni Max Frequency"}, {false, kRsChComplex, "Chladni Complexity"},
+        {false, kRsChLayout, "Chladni Layout"}, {false, kRsChPalette, "Chladni Colors"}, {false, kRsChFps, "Chladni Frame Rate"}, {false, kRsChThresh, "Chladni Dot Threshold"},
+        {false, kRsChUseFx, "Chladni Use Effect"}, {false, kRsChFx, "Chladni Effect"}, {false, kRsChDither, "Chladni Dither Pattern"},
         {true, -1, ""},
         {true, -1, "MILKDROP"},   // the MilkDrop visuals in the scope block (projectM, when installed)
         {false, kRsMdFps, "MilkDrop Frame Rate"}, {false, kRsMdRes, "MilkDrop Resolution"}, {false, kRsMdGpu, "MilkDrop GPU"},
@@ -230,7 +237,7 @@ int radio_mv_from_name(const std::string& v) {
     return l == "sphere" ? 1 : (l == "osci" || l == "oscilloscope") ? 2 : (l == "spectro" || l == "spectrogram") ? 3 : l == "milkdrop" ? 5 : 0;
 }
 std::string scope_mode_name(const RadioSettings& s) {
-    return s.scope_mode == 1 ? "sphere" : s.scope_mode == 2 ? "off" : s.scope_mode == 3 ? "spectro" : s.scope_mode == 4 ? "milkdrop" : "osci";
+    return s.scope_mode == 1 ? "sphere" : s.scope_mode == 2 ? "off" : s.scope_mode == 3 ? "spectro" : s.scope_mode == 4 ? "milkdrop" : s.scope_mode == 5 ? "chladni" : "osci";
 }
 
 namespace {
@@ -284,6 +291,7 @@ bool* flag_of(RadioSettings& s, int id) {
         case kRsAutoPlay: return &s.auto_play;
         case kRsBlackBg: return &s.black_background;
         case kRsUseMilkdrop: return &s.use_milkdrop;
+        case kRsUseChladni: return &s.use_chladni;
         case kRsMultiViz: return &s.multiviz;
         case kRsMdShuffle: return &s.md_shuffle;
         case kRsMdHardCuts: return &s.md_hard_cuts;
@@ -367,7 +375,10 @@ std::string rs_row_value(const RadioSettings& s, int tab, int row) {
         case kRsMvMain: return radio_mv_name(s.mv_main, true);
         case kRsMvSecond: return radio_mv_name(s.mv_2, false);
         case kRsMvThird: return radio_mv_name(s.mv_3, false);
-        case kRsOrder1: case kRsOrder2: case kRsOrder3: case kRsOrder4: { static const char* n[4] = {"osci", "sphere", "spectro", "milkdrop"}; return n[std::clamp(s.viz_order[id - kRsOrder1], 0, 3)]; }
+        case kRsOrder1: case kRsOrder2: case kRsOrder3: case kRsOrder4: case kRsOrder5: { static const char* n[5] = {"osci", "sphere", "spectro", "milkdrop", "chladni"}; return n[std::clamp(s.viz_order[id - kRsOrder1], 0, 4)]; }
+        case kRsChStyle: case kRsChFigure: case kRsChShape: case kRsChGrains: case kRsChVoices: case kRsChMorph: case kRsChAgit: case kRsChLineW: case kRsChGlow: case kRsChPersist: case kRsChMinF: case kRsChMaxF:
+        case kRsChComplex: case kRsChLayout: case kRsChPalette: case kRsChFps: case kRsChThresh: case kRsChUseFx: case kRsChFx: case kRsChDither:
+            return chladni_row_value(s.chladni, kChStyle + (id - kRsChStyle));
         case kRsOsciStyle: return s.osci_style == 1 ? "image" : "braille";
         case kRsMdPreset: return (s.md_default_preset.empty() ? std::string("none (one from the list)") : truncate_str(muisc::path_utf8(muisc::path_from_utf8(s.md_default_preset).stem()), 40)) + "  [ENTER] choose, [d] clear";
         case kRsMdBrowse: return "[ENTER] open";
@@ -463,15 +474,20 @@ void rs_row_change(RadioSettings& s, int tab, int row, int dir) {
         case kRsHifiRange: s.hifi_range = std::clamp(s.hifi_range + 4 * dir, 40, 100); break;
         case kRsDegr: cycle_int(s.bar_degradation(), 1, 10, dir); break;
         case kRsVisc: cycle_int(s.bar_viscosity(), 0, 10, dir); break;
-        case kRsOrder1: case kRsOrder2: case kRsOrder3: case kRsOrder4: {   // the place takes the next / previous view; the place that held it takes the old one (a swap)
+        case kRsOrder1: case kRsOrder2: case kRsOrder3: case kRsOrder4: case kRsOrder5: {   // the place takes the next / previous view; the place that held it takes the old one (a swap)
             const int slot = id - kRsOrder1;
             const int old = s.viz_order[slot];
-            const int nw = ((old + (dir < 0 ? 3 : 1)) % 4 + 4) % 4;
-            for (int i = 0; i < 4; ++i) if (s.viz_order[i] == nw) s.viz_order[i] = old;
+            const int nw = ((old + (dir < 0 ? 4 : 1)) % 5 + 5) % 5;
+            for (int i = 0; i < 5; ++i) if (s.viz_order[i] == nw) s.viz_order[i] = old;
             s.viz_order[slot] = nw;
             break;
         }
-        case kRsScope: step(s.scope_mode, 5); break;   // osci, sphere, off, spectro, milkdrop (an unusable MilkDrop shows the oscilloscope: radio_milkdrop.cpp)
+        case kRsChUseFx: s.chladni.fx_on = dir == 0 ? !s.chladni.fx_on : dir > 0; break;
+        case kRsChFx: s.chladni.fx = video_fx_step(s.chladni.fx, dir == 0 ? 1 : dir); break;
+        case kRsChStyle: case kRsChFigure: case kRsChShape: case kRsChGrains: case kRsChVoices: case kRsChMorph: case kRsChAgit: case kRsChLineW: case kRsChGlow: case kRsChPersist: case kRsChMinF: case kRsChMaxF:
+        case kRsChComplex: case kRsChLayout: case kRsChPalette: case kRsChFps: case kRsChThresh: case kRsChDither:
+            chladni_adjust(s.chladni, kChStyle + (id - kRsChStyle), dir == 0 ? 1 : dir); break;
+        case kRsScope: step(s.scope_mode, 6); break;   // osci, sphere, off, spectro, milkdrop, chladni (an unusable MilkDrop shows the oscilloscope: radio_milkdrop.cpp)
         case kRsOsciStyle: step(s.osci_style, 2); break;
         case kRsMvMain: case kRsMvSecond: case kRsMvThird: {   // as scope / off, sphere, osci, spectro, (video: not in the radio), milkdrop
             int& pick = id == kRsMvMain ? s.mv_main : id == kRsMvSecond ? s.mv_2 : s.mv_3;
@@ -516,18 +532,18 @@ void osci_adjust(RadioSettings& s, int row, int dir) {
     }
 }
 static std::string viz_order_text(const RadioSettings& s) {
-    static const char* n[4] = {"osci", "sphere", "spectro", "milkdrop"};
+    static const char* n[5] = {"osci", "sphere", "spectro", "milkdrop", "chladni"};
     std::string t;
-    for (int i = 0; i < 4; ++i) t += std::string(i ? "," : "") + n[std::clamp(s.viz_order[i], 0, 3)];
+    for (int i = 0; i < 5; ++i) t += std::string(i ? "," : "") + n[std::clamp(s.viz_order[i], 0, 4)];
     return t;
 }
-int radio_viz_mode(int viz) { static const int m[4] = {0, 1, 3, 4}; return m[std::clamp(viz, 0, 3)]; }
+int radio_viz_mode(int viz) { static const int m[5] = {0, 1, 3, 4, 5}; return m[std::clamp(viz, 0, 4)]; }
 int radio_next_scope_mode(const RadioSettings& s, int cur, bool back, bool milkdrop_ok) {
-    int pos = back ? 4 : -1;   // (a block that is off: the first / last of the order)
-    for (int i = 0; i < 4; ++i) if (radio_viz_mode(s.viz_order[i]) == cur) pos = i;
-    for (int k = 1; k <= 4; ++k) {
-        const int m = radio_viz_mode(s.viz_order[((pos + (back ? -k : k)) % 4 + 4) % 4]);
-        if ((m == 0 && !s.use_osci) || (m == 1 && !s.use_sphere) || (m == 3 && !s.use_spectro) || (m == 4 && !milkdrop_ok)) continue;
+    int pos = back ? 5 : -1;   // (a block that is off: the first / last of the order)
+    for (int i = 0; i < 5; ++i) if (radio_viz_mode(s.viz_order[i]) == cur) pos = i;
+    for (int k = 1; k <= 5; ++k) {
+        const int m = radio_viz_mode(s.viz_order[((pos + (back ? -k : k)) % 5 + 5) % 5]);
+        if ((m == 0 && !s.use_osci) || (m == 1 && !s.use_sphere) || (m == 3 && !s.use_spectro) || (m == 4 && !milkdrop_ok) || (m == 5 && !s.use_chladni)) continue;
         return m;
     }
     return cur;
@@ -535,7 +551,7 @@ int radio_next_scope_mode(const RadioSettings& s, int cur, bool back, bool milkd
 void radio_enforce_visuals(RadioSettings& s) {
     const int m = s.scope_mode;
     if (m == 2) return;   // (off stays off)
-    const bool bad = (m == 0 && !s.use_osci) || (m == 1 && !s.use_sphere) || (m == 3 && !s.use_spectro) || (m == 4 && !s.use_milkdrop);
+    const bool bad = (m == 0 && !s.use_osci) || (m == 1 && !s.use_sphere) || (m == 3 && !s.use_spectro) || (m == 4 && !s.use_milkdrop) || (m == 5 && !s.use_chladni);
     if (!bad) return;
     const int nx = radio_next_scope_mode(s, m, false, s.use_milkdrop);
     s.scope_mode = nx == m ? 1 : nx;   // none is on: the sphere is always there
@@ -988,6 +1004,9 @@ const KeyAction kKeyActions[] = {
     {nullptr, "ScopeToggle", "Cycle Osci / Sphere / Spectro / MilkDrop", "."},   // "." like the player's lyrics-area cycle (was "o" up to v3.0.0)
     {nullptr, "ScopeToggleBack", "Cycle Back Osci / Sphere / Spectro / MilkDrop", ","},   // the player's "," (the lyrics-area cycle the other way)
     {nullptr, "VisualsMenu", "MilkDrop Visuals Overlay", ":"},
+    {nullptr, "ChladniMenu", "Chladni Options Overlay", ">"},
+    {nullptr, "ChladniFull", "Chladni Full Screen", "G"},
+    {nullptr, "ChladniWindow", "Chladni Window", "*"},
     {nullptr, "VideoFx", "Next MilkDrop Effect", "g"},          // while MilkDrop shows in the scope block (else "g" is the preset slot key as ever)
     {nullptr, "VideoFxBack", "Previous MilkDrop Effect", "h"},   // as in the music player and the audio book
     {"TIMESHIFT", "Pause", "Pause / Resume (keeps buffering)", "SPACE"},
@@ -1205,11 +1224,11 @@ RadioSettings load_radio_settings(std::string* source_out) {
         std::string part;
         while (std::getline(in, part, ',')) {
             const std::string n = ascii_lower_str(trim_ws(part));
-            const int id = n == "osci" ? 0 : n == "sphere" ? 1 : n == "spectro" ? 2 : n == "milkdrop" ? 3 : -1;
+            const int id = n == "osci" ? 0 : n == "sphere" ? 1 : n == "spectro" ? 2 : n == "milkdrop" ? 3 : n == "chladni" ? 4 : -1;
             if (id >= 0 && std::find(order.begin(), order.end(), id) == order.end()) order.push_back(id);
         }
-        for (int id = 0; id < 4; ++id) if (std::find(order.begin(), order.end(), id) == order.end()) order.push_back(id);
-        for (int i = 0; i < 4; ++i) s.viz_order[i] = order[static_cast<size_t>(i)];
+        for (int id = 0; id < 5; ++id) if (std::find(order.begin(), order.end(), id) == order.end()) order.push_back(id);
+        for (int i = 0; i < 5; ++i) s.viz_order[i] = order[static_cast<size_t>(i)];
     }
     if (auto v = get("LastStation")) s.last_station = *v;
     if (auto v = get("WizardSeen")) s.wizard_seen = as_bool(*v, s.wizard_seen);
@@ -1217,8 +1236,10 @@ RadioSettings load_radio_settings(std::string* source_out) {
     if (auto v = get("DummyButtons")) s.dummy_buttons = as_bool(*v, s.dummy_buttons);
     if (auto v = get("VolumeGradient")) s.volume_gradient = as_bool(*v, s.volume_gradient);
     if (auto v = get("VolumeIndicator")) { const int st = muisc::volume_style_from_name(*v); if (st >= 0) s.volume_indicator = st; }
-    if (auto v = get("OsciSphere")) { const std::string l = ascii_lower_str(*v); s.scope_mode = l == "sphere" ? 1 : l == "off" ? 2 : (l == "spectro" || l == "spectrogram") ? 3 : l == "milkdrop" ? 4 : 0; }
+    if (auto v = get("OsciSphere")) { const std::string l = ascii_lower_str(*v); s.scope_mode = l == "sphere" ? 1 : l == "off" ? 2 : (l == "spectro" || l == "spectrogram") ? 3 : l == "milkdrop" ? 4 : l == "chladni" ? 5 : 0; }
     if (auto v = get("UseMilkDrop")) s.use_milkdrop = as_bool(*v, s.use_milkdrop);
+    if (auto v = get("UseChladni")) s.use_chladni = as_bool(*v, s.use_chladni);
+    for (const auto& [k, v] : kv) chladni_config_key(s.chladni, k, v);
     if (auto v = get("MultiViz")) s.multiviz = as_bool(*v, s.multiviz);
     if (auto v = get("MultiVizMain")) s.mv_main = radio_mv_from_name(*v);
     if (auto v = get("MultiViz2")) s.mv_2 = radio_mv_from_name(*v);
@@ -1431,7 +1452,7 @@ static void write_radio_file(std::ostream& o, const RadioSettings& s) {
          "# what the VOLUME BAR is drawn with: # | \xE2\xA0\xB6 | \xE2\xA3\xBF | \xE2\xA1\xBE\xE2\xA3\xBD (a fixed row, not repeating) | disk (the braille effect of the disk)\n"
          "VolumeGradient=" << (s.volume_gradient ? "true" : "false") << "\n"
          "VolumeIndicator=" << muisc::kVolIndicatorNames[std::clamp(s.volume_indicator, 0, muisc::kVolStyleCount - 1)] << "\n"
-         "# right of the station info: osci | sphere | off | spectro | milkdrop (the MilkDrop visuals, when projectM is installed)\n"
+         "# right of the station info: osci | sphere | off | spectro | milkdrop (the MilkDrop visuals, when projectM is installed) | chladni (the Chladni figures)\n"
          "OsciSphere=" << scope_mode_name(s) << "\n"
          "# Multi-Viz: on a wide screen the scope block is split into up to three panes side by side (about 40 columns each; a narrower screen shows as many as fit)\n"
          "MultiViz=" << (s.multiviz ? "true" : "false") << "\n"
@@ -1441,6 +1462,8 @@ static void write_radio_file(std::ostream& o, const RadioSettings& s) {
          "MultiViz3=" << radio_mv_name(s.mv_3, false) << "\n"
          "# the MilkDrop visuals (ANIMA/VIZ -> MILKDROP, the \":\" overlay): false leaves them out of the \".\" cycle\n"
          "UseMilkDrop=" << (s.use_milkdrop ? "true" : "false") << "\n"
+         "# the Chladni figures (ANIMA/VIZ -> CHLADNI, the \">\" overlay): false leaves them out of the \".\" cycle\n"
+         "UseChladni=" << (s.use_chladni ? "true" : "false") << "\n"
          "# pictures a second (15 .. 60), drawn at most this many pixels across (320 .. 1280; then scaled to the block)\n"
          "MilkDropFrameRate=" << s.md_fps << "\n"
          "MilkDropResolution=" << s.md_res << "\n"
@@ -1482,7 +1505,7 @@ static void write_radio_file(std::ostream& o, const RadioSettings& s) {
          "UseOscilloscope=" << (s.use_osci ? "true" : "false") << "\n"
          "UseSpectrogram=" << (s.use_spectro ? "true" : "false") << "\n"
          "UseSphere=" << (s.use_sphere ? "true" : "false") << "\n"
-         "# the order of the \".\" cycle (SHIFT+. the other way round): osci, sphere, spectro, milkdrop in some order\n"
+         "# the order of the \".\" cycle (SHIFT+. the other way round): osci, sphere, spectro, milkdrop, chladni in some order\n"
          "VizOrder=" << viz_order_text(s) << "\n"
          "# the station that was tuned last (what Auto-Play tunes at the start)\n"
          "LastStation=" << s.last_station << "\n"
@@ -1576,6 +1599,7 @@ static void write_radio_file(std::ostream& o, const RadioSettings& s) {
          "ListSeparator=" << s.list_separator << "\n";
     spectro_config_write(o, s.spectro, "#");
     spectro_profiles_write(o, s, "#");
+    chladni_config_write(o, s.chladni, "#");
     o << "\n";
 }
 
@@ -1587,6 +1611,7 @@ static std::string viz_text(const VizPrefs& v) {
     osci_config_write(o, t, "#");
     spectro_config_write(o, t.spectro, "#");
     spectro_profiles_write(o, t, "#");
+    chladni_config_write(o, t.chladni, "#");
     return o.str();
 }
 

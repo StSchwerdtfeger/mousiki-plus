@@ -83,6 +83,8 @@ public:
     // The largest absolute sample of the newest `frames` frames, and a ring made of the given stereo block (the newest audio is its end):
     // the big overlay draws the scope for a moment a little ahead of the playing position (see App::scope_ring_ahead()).
     float recent_peak(size_t frames);
+    // The newest `frames` frames as one mono signal ((L + R) / 2, oldest first) -- what the Chladni figures listen to. Returns how many were written.
+    size_t recent_mono(float* out, size_t frames);
     void replace_ring(const float* interleaved_lr, size_t frames);
     std::vector<std::vector<Cell>> render(int cols, int rows, const Params& params);
     // Steady readouts for the big overlay's picture names (SHIFT+p there): levels in dBFS (0 dB = full scale), the L/R correlation

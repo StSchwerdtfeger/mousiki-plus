@@ -72,7 +72,7 @@ bool App::queue_overlay_active() const {
     if (mode_ == Mode::AudioDevice) return !adev_->from_settings;
     switch (mode_) {
         case Mode::Browse: case Mode::Search: case Mode::BulkAdd:
-        case Mode::RetryLyrics: case Mode::ClearQueue: case Mode::UpdateNotice: case Mode::QueueToPlaylist: case Mode::OsciMenu: case Mode::SpectroMenu: case Mode::NormMenu: case Mode::MilkdropMenu: case Mode::BarsMenu: case Mode::Equalizer: case Mode::SleepTimer: case Mode::MenuIndex: case Mode::Creator: case Mode::LyricsEdit: case Mode::BookOverlay: case Mode::VideoMenu: case Mode::VideoLink: case Mode::VideoSearch: return true;
+        case Mode::RetryLyrics: case Mode::ClearQueue: case Mode::UpdateNotice: case Mode::QueueToPlaylist: case Mode::OsciMenu: case Mode::SpectroMenu: case Mode::ChladniMenu: case Mode::NormMenu: case Mode::MilkdropMenu: case Mode::BarsMenu: case Mode::Equalizer: case Mode::SleepTimer: case Mode::MenuIndex: case Mode::Creator: case Mode::LyricsEdit: case Mode::BookOverlay: case Mode::VideoMenu: case Mode::VideoLink: case Mode::VideoSearch: return true;
         default: return false;
     }
 }
@@ -209,6 +209,13 @@ void App::queue_overlay_page(int dir) {
         qst_.scroll = new_scroll;
         qst_.selected = std::clamp(new_scroll + rel, 0, total - 1);
     }
+    clamp_queue_selected();
+}
+
+// CTRL+Up / Down: the first / last entry; the window follows.
+void App::queue_overlay_edge(int dir) {
+    if (queue_.empty()) return;
+    qst_.selected = dir > 0 ? static_cast<int>(queue_.size()) - 1 : 0;
     clamp_queue_selected();
 }
 

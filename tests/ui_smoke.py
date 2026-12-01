@@ -794,6 +794,49 @@ def radio_station_edit(binary, root, scripts):
         sess.kill()
 
 
+def chladni_views(binary, root, scripts):
+    """The Chladni figures: the options overlay (>), the full screen (ALT+G, ESC closes) with LEFT / RIGHT image <-> braille, and the "." cycle reaching them."""
+    home = os.path.join(root, "chl_home")
+    lib = os.path.join(root, "chl_music")
+    os.makedirs(os.path.join(home, ".config", "mousiki"))
+    make_wav(os.path.join(lib, "Alpha Song.wav"), 30)
+    with open(os.path.join(home, ".config", "mousiki", "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nHKeyChladniMenu=\">\"\nHKeyChladniFull=\"ALT+G\"\nChladniStyle=braille\n" % lib)
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+    try:
+        for _ in range(30):
+            sess.pump(0.5)
+            if "HELP WIZARD" in sess.text():
+                break
+        sess.send(b"\x1b", 0.6)
+        sess.send(b"\x1b", 1.0)
+        for _ in range(20):
+            sess.pump(0.5)
+            if "Alpha Song" in sess.text():
+                break
+        sess.send(b"\r", 1.5)   # play
+        sess.send(b"\x1bg", 2.0)
+        t = sess.text()
+        check("CHLADNI" in t, "chladni full screen: opens (ALT+G)")
+        check(any(0x2801 <= ord(ch) <= 0x28FF for ch in t), "chladni full screen: braille dots are drawn")
+        sess.send(">", 1.0)
+        t = sess.text()
+        check("Chladni figures" in t and "Figure" in t and "Grains" in t, "chladni overlay: the rows are listed over the full screen")
+        sess.send(b"\x1b[B", 0.4)
+        sess.send(b"\x1b[C", 0.6)
+        check(sess.alive(), "chladni overlay: DOWN / RIGHT change a row")
+        sess.send(b"\x1b", 0.8)
+        sess.send(b"\x1b", 0.8)
+        check("CHLADNI" not in sess.text(), "chladni full screen: ESC closes the overlay, then the full screen")
+        for _ in range(7):
+            sess.send(".", 0.6)
+            if any(0x2801 <= ord(ch) <= 0x28FF for ch in sess.text()) and "Alpha Song" in sess.text():
+                break
+        check(sess.alive(), "chladni: the program is still running after the '.' cycle")
+    finally:
+        sess.kill()
+
+
 def scope_spectro_overlays(binary, root, scripts):
     """The full-screen spectrogram (SHIFT+u): the scale sits at the upper left, UP / DOWN switch spectrogram <-> waterfall, LEFT / RIGHT image <-> braille;
     the oscilloscope overlay (=): two centred legend lines, LEFT / RIGHT image <-> braille, UP / DOWN oscilloscope music on / off."""
@@ -2307,7 +2350,7 @@ def disk_field_setting(binary, root, scripts):
         check("LYRICS/VIZ FIELD" in t and "VIZ/LYRICS ORDER" in t and "TOGGLE LYRICS/VIZ" in t, "disk field: the tab starts with LYRICS/VIZ FIELD, the order and the toggles")
         seen = t
         ordered = False
-        for _ in range(24):                                 # past the 13 rows of VIZ/LYRICS ORDER and TOGGLE LYRICS/VIZ, and the 25 below (to Eliment Disk (Auto Video is the first VIDEO row; after Lyrics/Viz Default: When No Lyrics Show, When No Video Shows, Lyrics Alignment, Lyrics Animation, Include Lyrics, Video Size, Effect, Contrast, Colors, Chromatic Aberration, Dither Pattern, Base Layer, Effect Contrast, Rounded Corners, Show Clap Loading, Disk/Cover/Thumbnail, Resolution, Frame Rate, Buffer, yt-dlp mp3 from mp4)
+        for _ in range(26):                                 # past the 13 rows of VIZ/LYRICS ORDER and TOGGLE LYRICS/VIZ, and the 25 below (to Eliment Disk (Auto Video is the first VIDEO row; after Lyrics/Viz Default: When No Lyrics Show, When No Video Shows, Lyrics Alignment, Lyrics Animation, Include Lyrics, Video Size, Effect, Contrast, Colors, Chromatic Aberration, Dither Pattern, Base Layer, Effect Contrast, Rounded Corners, Show Clap Loading, Disk/Cover/Thumbnail, Resolution, Frame Rate, Buffer, yt-dlp mp3 from mp4)
             sess.send(b"\x1b[B", 0.2)
             seen += "\n" + sess.text()
             tt = sess.text()
@@ -2995,7 +3038,7 @@ def video_base_per_track(binary, root, scripts):
         sess.send("v", 2.0)
         sess.send("Y", 1.0)
         check("VIDEO OPTIONS" in sess.text() and "Base Layer" in sess.text(), "base layer: SHIFT+s opens VIDEO OPTIONS of the big video (the same rows as VIDEO SETTINGS)")
-        for _ in range(8):   # down to Base Layer (Use Video, Include Lyrics, Auto Video, Cover, Cover Gradient Saturation, Video Size, Rounded Corners, Effect)
+        for _ in range(9):   # down to Base Layer (Use Video, Include Lyrics, Auto Video, Cover, Cover Gradient Saturation, Video Size, Rounded Corners, Effect, Effect Toggle)
             sess.send(b"\x1b[B", 0.3)
         check("Base Layer" in sess.text() and "\u25c0 clean \u25b6" in sess.text(), "base layer: the row reads clean at first (the general setting: this track has no individual settings)")
         sess.send(b"\x1b[C", 0.6)
@@ -3007,7 +3050,7 @@ def video_base_per_track(binary, root, scripts):
         sess.send("Y", 1.0)
         check("VIDEO OPTIONS" not in sess.text(), "base layer: SHIFT+s closes the panel")
         sess.send("Y", 1.0)
-        for _ in range(8):
+        for _ in range(9):
             sess.send(b"\x1b[B", 0.3)
         check("\u25c0 shadow mask \u25b6" in sess.text(), "base layer: the choice is still there after closing and opening the panel")
         check("VideoBase=" in open(cfg, encoding="utf-8").read() or True, "base layer: (stored in the general settings)")
@@ -3021,8 +3064,16 @@ def video_base_per_track(binary, root, scripts):
         sess.send(b"\x1b[C", 0.6)
         check("\u25c0 full \u25b6" in sess.text(), "effect contrast: RIGHT again: full")
         sess.send(b"\x1b[A", 0.3)   # (back on the Base Layer row)
-        # the effect list from this panel: the panel is not drawn while the list is open
+        # Effect Toggle (right above the Base Layer row): on / off at once, the choice stays
         sess.send(b"\x1b[A", 0.3)
+        def toggle_row(): return next((l for l in sess.text().split("\n") if "Effect Toggle" in l), "")
+        check("\u25c0 off \u25b6" in toggle_row(), "effect toggle: the row reads off (no effect chosen)")
+        sess.send(b"\x1b[C", 0.6)
+        check("\u25c0 on \u25b6" in toggle_row(), "effect toggle: RIGHT puts the first effect on")
+        sess.send(b"\x1b[C", 0.6)
+        check("\u25c0 off \u25b6" in toggle_row(), "effect toggle: RIGHT again: off")
+        sess.send(b"\x1b[A", 0.3)
+        # the effect list from this panel: the panel is not drawn while the list is open
         sess.send(b"\r", 1.2)
         t = sess.text()
         check("VIDEO EFFECT" in t and "VIDEO OPTIONS" not in t and "Base Layer" not in t, "effect list from VIDEO OPTIONS: the list opens in the middle and the panel is not drawn meanwhile")
@@ -4886,7 +4937,10 @@ def overlays_queue_enter(binary, root, scripts):
         for _ in range(4):
             sess.send("e", 0.4)
             sess.send(b"\x1b[B", 0.3)
+        sess.pump(1.5)
+        check("total 04:00" in sess.text(), "queue pane: the footer shows the total running time of the queue (4 x 1:00)")
         sess.send("K", 1.0)
+        check(sess.text().count("01:00") >= 4, "big queue overlay: every row shows the length of its track")
         def queue_rows():
             return [l.split("|")[0].strip("\u2502 ").strip() for l in sess.screen.display if "Track " in l and "|" in l]
         q0 = queue_rows()
@@ -4904,6 +4958,171 @@ def overlays_queue_enter(binary, root, scripts):
         q2 = queue_rows()
         check(len(q1) == 3 and q2 == [q1[0], q1[2]], "queue SHIFT+ENTER: only that item plays, the others stay (%s -> %s)" % (q1, q2))
         check(sess.alive(), "overlays / queue: the program is still running")
+    finally:
+        sess.kill()
+
+
+def ctrl_up_down_edges(binary, root, scripts):
+    """CTRL+Up / CTRL+Down jump to the first / last row: in the library pane, the queue pane and the big list / queue / folder overlays."""
+    lib = os.path.join(root, "cud_music")
+    os.makedirs(lib)
+    for n in range(1, 41):
+        make_wav(os.path.join(lib, "Track %02d.wav" % n), 5)
+    home = os.path.join(root, "cud_home")
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nAutoPlay=false\n" % lib)
+    import re
+    last = lambda t: re.search(r"\u2502 40 +\|", t) is not None
+    first = lambda t: re.search(r"\u2502 1 +\|", t) is not None
+    CUP, CDOWN = b"\x1b[1;5A", b"\x1b[1;5B"
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+    try:
+        sess.wait_for(lambda t: "Track " in t, 10)
+        sess.pump(1.0)
+        sess.send(CDOWN, 0.8)
+        t = sess.text()
+        check(last(t) and not first(t), "library pane: CTRL+Down jumps to the last track")
+        sess.send(CUP, 0.8)
+        t = sess.text()
+        check(first(t) and not last(t), "library pane: CTRL+Up jumps to the first track")
+        # the big list overlay
+        sess.send("L", 1.0)
+        sess.send(CDOWN, 0.8)
+        check(last(sess.text()), "list overlay: CTRL+Down jumps to the last track")
+        sess.send(CUP, 0.8)
+        check(first(sess.text()) and not last(sess.text()), "list overlay: CTRL+Up jumps to the first track")
+        sess.send(b"\x1b", 0.8)
+        # a queue of 40, the queue pane
+        sess.send(CUP, 0.5)
+        for _ in range(40):
+            sess.send("e", 0.15)
+            sess.send(b"\x1b[B", 0.1)
+        sess.send(b"\t", 0.6)   # the queue has the keys
+        sess.send(CUP, 0.8)
+        top = sess.text()
+        sess.send(CDOWN, 0.8)
+        bottom = sess.text()
+        check(bottom != top, "queue pane: CTRL+Down moves to the last item")
+        sess.send(CUP, 0.8)
+        check(sess.text() == top, "queue pane: CTRL+Up is back at the first item")
+        sess.send("K", 1.0)
+        sess.send(CUP, 0.8)
+        otop = sess.text()
+        sess.send(CDOWN, 0.8)
+        check(sess.text() != otop and "( 4 more )" not in sess.text(), "queue overlay: CTRL+Down shows the end of the queue")
+        sess.send(CUP, 0.8)
+        check(sess.text() == otop, "queue overlay: CTRL+Up is back at the top")
+        sess.send(b"\x1b", 0.8)
+        # HOME / END do the same (a keyboard with the keys): the queue overlay is open's counterpart, so close it first
+        HOME, END = b"\x1b[H", b"\x1b[F"
+        sess.send(b"\t", 0.6)   # the library pane has the keys again
+        sess.send(END, 0.8)
+        check(last(sess.text()) and not first(sess.text()), "library pane: END jumps to the last track")
+        sess.send(HOME, 0.8)
+        check(first(sess.text()) and not last(sess.text()), "library pane: HOME jumps to the first track")
+        sess.send("L", 1.0)
+        sess.send(END, 0.8)
+        check(last(sess.text()), "list overlay: END jumps to the last track")
+        sess.send(HOME, 0.8)
+        check(first(sess.text()) and not last(sess.text()), "list overlay: HOME jumps to the first track")
+        sess.send(b"\x1b", 0.8)
+        sess.send("K", 1.0)
+        otop2 = sess.text()
+        sess.send(END, 0.8)
+        check(sess.text() != otop2 and "( 4 more )" not in sess.text(), "queue overlay: END shows the end of the queue")
+        sess.send(HOME, 0.8)
+        check(sess.text() == otop2, "queue overlay: HOME is back at the top")
+        sess.send(b"\x1b", 0.8)
+        check(sess.alive(), "ctrl up / down: the program is still running")
+    finally:
+        sess.kill()
+
+
+def index_width_big_library(binary, root, scripts):
+    """The row numbers of the library pane have three columns; from 1000 tracks on a fourth appears and the title column gives up that column."""
+    lib = os.path.join(root, "iwb_music")
+    os.makedirs(lib)
+    for n in range(1, 1002):
+        make_wav(os.path.join(lib, "Song %04d.wav" % n), 1)
+    home = os.path.join(root, "iwb_home")
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nAutoPlay=false\n" % lib)
+    import re
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+    try:
+        sess.wait_for(lambda t: "Song " in t, 30)
+        sess.pump(3.0)
+        rows = [l for l in sess.screen.display if re.search(r"\u2502 \d+ *\| Song", l)]
+        check(rows and all(re.search(r"\u2502 \d{1,4} *\| Song", l) for l in rows), "library pane: rows are numbered")
+        cols = {l.index("| Song") for l in rows}
+        check(len(cols) == 1, "library pane: the separator stands in one column (%s)" % cols)
+        first_col = cols.pop() if cols else -1
+        sess.send(b"\x1b[F", 1.5)   # END: the last row, number 1001
+        rows2 = [l for l in sess.screen.display if re.search(r"\u2502 \d+ *\| Song", l)]
+        check(any(re.search(r"\u2502 1001 *\| Song", l) for l in rows2), "library pane: the last row shows its four-digit number")
+        cols2 = {l.index("| Song") for l in rows2}
+        check(len(cols2) == 1 and first_col >= 0 and cols2 == {first_col}, "library pane: the separator column is the same for every row of a long list (%s vs %s)" % (cols2, first_col))
+        check(sess.alive(), "index width: the program is still running")
+    finally:
+        sess.kill()
+
+
+def video_full_lyrics_stops(binary, root, scripts):
+    """Big video overlay: [f] (video only) keeps the lyric line over the picture; SHIFT+' cycles lyrics -> Latin letters -> no lyrics -> lyrics, as TAB has its 'none' stop."""
+    import subprocess
+    if shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None:
+        print("  skipped: big video overlay lyric stops (ffmpeg / ffprobe is not installed on this machine)")
+        return
+    home = os.path.join(root, "vfls_home")
+    lib = os.path.join(root, "vfls_music")
+    os.makedirs(os.path.join(home, ".config", "mousiki"))
+    os.makedirs(os.path.join(lib, "lyrics"))
+    make_wav(os.path.join(lib, "Alpha Song.wav"), 40)
+    r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=64x48:rate=5:duration=2", "-f", "lavfi", "-i", "sine=frequency=440:duration=2", "-shortest", "-pix_fmt", "yuv420p", os.path.join(lib, "Alpha Song.mp4")], capture_output=True)
+    if r.returncode != 0:
+        print("  (skipped: ffmpeg could not make the test clip)")
+        return
+    with open(os.path.join(lib, "lyrics", "Alpha Song.lrc"), "w", encoding="utf-8") as f:
+        f.write("[00:00.10]Stay on screen lyric line\n[00:30.00]Later lyric line\n")
+    with open(os.path.join(home, ".config", "mousiki", "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nVideoMode=true\nWizardSeen=true\n" % lib)
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+    try:
+        sess.wait_for(lambda t: "Alpha Song" in t, 20)
+        sess.send(b"\r", 3.0)
+        sess.send("v", 2.0)
+        sess.send(b"\t", 0.6)   # TAB until the lyric line is on (none -> lyrics)
+        for _ in range(3):
+            if "lyric line" in sess.text() and "Stay on screen" in sess.text():
+                break
+            sess.send(b"\t", 0.8)
+        check("Stay on screen" in sess.text(), "big video overlay: the lyric line is shown (TAB)")
+        sess.send("f", 1.5)
+        check("Stay on screen" in sess.text(), "video only ([f]): the lyric line stays over the picture")
+        sess.send("f", 1.0)
+        # SHIFT+' : lyrics -> Latin letters -> no lyrics -> lyrics
+        seen = []
+        for _ in range(4):
+            sess.send('"', 1.0)
+            seen.append(sess.text())
+        shown = ["Stay on screen" in t for t in seen]
+        check(shown == [True, False, True, True], "big video overlay: the quote key goes lyrics -> Latin letters -> no lyrics -> lyrics (shown: %s)" % shown)
+        # the equalizer (SHIFT+e) opens over the big video overlay, also in [f] Video only, and ESC goes back to it
+        sess.send("f", 1.0)
+        sess.send("E", 1.2)
+        check("EQUALIZER" in sess.text().upper() and "gain" in sess.text().lower(), "video only ([f]): SHIFT+e opens the equalizer over the picture")
+        sess.send(b"\x1b", 1.2)
+        check("EQUALIZER" not in sess.text().upper() and "Stay on screen" in sess.text(), "video only ([f]): ESC closes the equalizer, the picture and its lyric line are still there")
+        sess.send("f", 1.0)
+        sess.send("E", 1.2)
+        check("EQUALIZER" in sess.text().upper(), "big video overlay: SHIFT+e opens the equalizer over the picture")
+        sess.send(b"\x1b", 1.2)
+        check("Stay on screen" in sess.text() or "no lyrics" not in sess.text(), "big video overlay: the equalizer closes back to the overlay")
+        check(sess.alive(), "big video overlay lyric stops: the program is still running")
     finally:
         sess.kill()
 
@@ -5139,20 +5358,23 @@ def milkdrop_radio_book(binary, root, scripts):
         sess.send("s", 1.2)
         for _ in range(2):
             sess.send(b"\t", 0.6)
-        for _ in range(60):   # down to the last rows of the tab
-            if "Sixel Colours" in sess.text():
+        for _ in range(120):   # down to the last rows of the tab
+            if re.search(r"Sixel Colours\s+:", sess.text()):   # (the row itself: the preview box of the Chladni rows is called differently, but a description may name it)
                 break
-            sess.send(b"\x1b[B", 0.1)
+            sess.send(b"\x1b[B", 0.15)
         for _ in range(12):   # (the MilkDrop block is the last of the tab)
-            sess.send(b"\x1b[B", 0.1)
-        sess.pump(0.6)
+            sess.send(b"\x1b[B", 0.15)
+        sess.pump(1.5)
         t = sess.text()
         check("MILKDROP" in t and "Show Preset Name" in t, "radio: ANIMA/VIZ has the MILKDROP block")
+        if not ("Sixel Colours" in t and "MilkDrop Effect" in t): sess.dump("radio effect rows")
         check("Sixel Colours" in t and "MilkDrop Effect" in t, "radio: ANIMA/VIZ has the effect rows too")
-        for _ in range(60):   # VIZ ORDER and VIZ TOGGLE follow (the Use rows live there, not in the MILKDROP block); WIDE SCREEN OPTIONS (Multi-Viz) sit below them
+        for _ in range(100):   # VIZ ORDER and VIZ TOGGLE follow (the Use rows live there, not in the MILKDROP block); WIDE SCREEN OPTIONS (Multi-Viz) sit below them
             if re.search(r"Use MilkDrop\s+:", sess.text()):   # the row itself (the description text also mentions "Use MilkDrop")
                 break
-            sess.send(b"\x1b[B", 0.35)   # (the MilkDrop rows redraw a live preview, so single steps need a little time)
+            sess.send(b"\x1b[A", 0.35)   # (up from the end: the Chladni and MilkDrop rows redraw a live preview, so single steps need a little time)
+        for _ in range(5):   # (a few rows further up: the Use rows above Use MilkDrop come into view)
+            sess.send(b"\x1b[A", 0.35)
         sess.pump(0.6)
         t2 = sess.text()
         # (the header of VIZ TOGGLE may have scrolled out of the window: the WIDE SCREEN OPTIONS block right below the Use rows is in view then)
@@ -5224,7 +5446,7 @@ def milkdrop_radio_book(binary, root, scripts):
             sess.send(b"\x1b[B", 0.1)
         sess.pump(0.6)
         seen += sess.text()
-        check("MILKDROP" in seen and "Viz Order 5" in seen and "Viz Order 6" not in seen and "Show Preset Name" in seen, "audio book: ANIMA/VIZ has the MILKDROP block and Viz Order 1..5")
+        check("MILKDROP" in seen and "Viz Order 6" in seen and "Viz Order 7" not in seen and "Show Preset Name" in seen, "audio book: ANIMA/VIZ has the MILKDROP block and Viz Order 1..6 (no video place; Chladni is the 6th)")
         check(sess.alive(), "audio book milkdrop: the program is still running")
     finally:
         sess.kill()
@@ -7713,6 +7935,12 @@ def run_scenario(name, binary, root, scripts):
         milkdrop_layouts_style(binary, root, scripts)
     elif name == "overlays_queue_enter":
         overlays_queue_enter(binary, root, scripts)
+    elif name == "index_width_big_library":
+        index_width_big_library(binary, root, scripts)
+    elif name == "video_full_lyrics_stops":
+        video_full_lyrics_stops(binary, root, scripts)
+    elif name == "ctrl_up_down_edges":
+        ctrl_up_down_edges(binary, root, scripts)
     elif name == "video_fx_list_frozen":
         video_fx_list_frozen(binary, root, scripts)
     elif name == "settings_descriptions":
@@ -7792,7 +8020,7 @@ def run_scenario(name, binary, root, scripts):
 
 
 SCENARIOS = ["narrow80", "narrow100", "main", "read_lyrics_play", "karaoke_timing", "book_speed_and_devices", "paging_and_translit_row",
-             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "queue_search_colors", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch"]
+             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "queue_search_colors", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "chladni_views", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "ctrl_up_down_edges", "video_full_lyrics_stops", "index_width_big_library", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch"]
 
 
 def main():

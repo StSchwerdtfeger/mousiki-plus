@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
+#include <mutex>
 #include <set>
 #include <unordered_map>
 #if defined(_WIN32)
@@ -21,6 +22,32 @@ namespace {
 // keeps the call sites below short.
 inline std::string path_str(const fs::path& p) { return path_utf8(p); }
 } // namespace
+
+namespace {
+std::mutex& root_dirs_mutex() { static std::mutex m; return m; }
+std::set<std::string>& root_dirs() { static std::set<std::string> s; return s; }
+// A folder as one comparable string: normalised, no trailing separator.
+std::string dir_key(const fs::path& p) {
+    std::string s = path_str(p.lexically_normal());
+    while (s.size() > 1 && (s.back() == '/' || s.back() == '\\')) s.pop_back();
+    return s;
+}
+} // namespace
+
+void set_library_root_dirs(const std::vector<std::string>& roots_utf8) {
+    std::set<std::string> n;
+    for (const std::string& r : roots_utf8) if (!r.empty()) n.insert(dir_key(path_from_utf8(r)));
+    std::lock_guard<std::mutex> lk(root_dirs_mutex());
+    root_dirs() = std::move(n);
+}
+
+std::string folder_artist_for(const fs::path& file) {
+    const fs::path dir = file.parent_path();
+    std::string name = path_str(dir.filename());
+    if (name.empty()) return "-";
+    std::lock_guard<std::mutex> lk(root_dirs_mutex());
+    return root_dirs().count(dir_key(dir)) ? std::string("-") : name;
+}
 
 bool LocalSource::is_audio_file(const fs::path& p) {
     // (.m4b: the audio book format; the others are what ffmpeg decodes and a music collection may hold: Windows Media, AIFF, Monkey's Audio,
@@ -67,6 +94,11 @@ std::vector<LocalTrack> LocalSource::scan(const std::vector<std::string>& custom
     }
 
     if (roots.empty()) return tracks;
+    {   // (the lists that build rows from a path alone use these folders: no folder name as artist for a library folder itself)
+        std::vector<std::string> utf;
+        for (const auto& r : roots) utf.push_back(path_str(r));
+        set_library_root_dirs(utf);
+    }
 
     // Dedupe by resolved (symlink-following) path — if one root is a
     // symlink that overlaps with the other (common on Android, e.g.
@@ -168,11 +200,7 @@ std::vector<LocalTrack> LocalSource::scan(const std::vector<std::string>& custom
                 }
                 if (!seen_canonical.insert(key).second) continue; // already listed via another root
 
-                std::string folder = path_str(entry.path().parent_path().filename());
-                // Compare as UTF-8 strings. Round-tripping `folder` back
-                // through fs::path(std::string) would re-encode it via the
-                // ANSI code page and make the comparison fail (or throw).
-                if (folder.empty() || folder == path_str(root.filename())) folder = "-";
+                const std::string folder = folder_artist_for(entry.path());   // ("-" for a file directly in any library folder, not only in the root it was found through)
                 tracks.push_back({path_str(entry.path().stem()), entry.path(), folder});
             }
         }

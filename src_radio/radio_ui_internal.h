@@ -9,6 +9,8 @@
 #include "corners.h"
 #include "scope_big.h"
 #include "scope_window.h"
+#include "chladni.h"
+#include "video_fx.h"
 #include "keyboard_layout.h"
 #include "mode_switch.h"
 #include "help_search.h"
@@ -211,6 +213,8 @@ const CheatRow kCheatRows[] = {
     {nullptr, "}", "Back to live"},
     // --- Navigation ---
     {"NAVIGATION (MAIN UI)", "UP / DOWN", "Move the cursor in the STATIONS list"},
+    {nullptr, "SHIFT+UP/DOWN  PgUp/PgDn", "Lists: a page up / down"},
+    {nullptr, "CTRL+UP/DOWN  HOME/END", "Lists and menus: the first / last row (HOME / END only while no text field has the keyboard)"},
     {nullptr, "SHIFT+t", "Toggle the STATIONS sort: list order <-> name A-Z (also for the search results)"},
     {nullptr, "\"", "Latin letters on / off: Japanese kana, Korean and Chinese station names and titles shown in Latin letters (the same switch as in the music player; SHIFT+' on a US keyboard)"},
     // --- Presets ---
@@ -346,6 +350,19 @@ constexpr int kMdOverlayW = 62;
 bool build_milkdrop_block(const Style& s, const UiModel& m, int scope_w, std::vector<std::string>& rows, int prows = kPanelH);   // (prows: the rows of the block; the preset overlay's preview is taller)
 std::vector<std::string> build_md_overlay(const Style& s, const UiModel& m);
 std::vector<std::string> build_mdb_screen(const Style& s, const UiModel& m, int W, int rows_total);   // overlay 12: the preset overlay (the whole screen: the list and a live preview)
+
+// The Chladni figures (radio_chladni.cpp): the scope block's rows (a picture where the terminal has one, else coloured braille), and the pieces the
+// full screen, the overlay's preview and the extra window use.
+constexpr int kChladniOverlayW = 62;
+bool build_chladni_block(const Style& s, const UiModel& m, RadioEngine& engine, int scope_w, std::vector<std::string>& rows, int prows = kPanelH);
+std::vector<std::string> radio_chladni_braille(const Style& s, RadioEngine& engine, int cols, int rows);
+void radio_chladni_picture(const Style& s, RadioEngine& engine, int w, int h, std::vector<uint8_t>& rgb, double* dt_out);
+VideoLook radio_chladni_look(const RadioSettings& c);
+muisc::ChladniEngine& radio_chladni_engine();
+bool build_chladni_preview(const Style& s, const UiModel& m, int w, int h, std::vector<std::string>& rows);   // the Settings screen's live figure (needs the engine of the frame being drawn)
+void radio_chladni_set_engine(RadioEngine* e);
+std::vector<std::string> build_chladni_overlay(const Style& s, const UiModel& m);   // overlay 13
+std::vector<std::string> build_chladni_full(const Style& s, const UiModel& m, const RadioStatus& st, RadioEngine& engine, int W, int rows_total);
 
 // ===========================================================================================
 // Overlays over the main screen: SHIFT+o oscilloscope tuning, SHIFT+v loudness normalisation (same rows, ranges and

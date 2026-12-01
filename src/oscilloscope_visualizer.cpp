@@ -73,6 +73,16 @@ float OscilloscopeVisualizer::recent_peak(size_t frames) {
     return pk;
 }
 
+size_t OscilloscopeVisualizer::recent_mono(float* out, size_t frames) {
+    const size_t n = std::min(frames, static_cast<size_t>(kRingFrames));
+    std::lock_guard<std::mutex> lk(mtx_);
+    for (size_t i = 0; i < n; ++i) {
+        const size_t idx = (static_cast<size_t>(write_) + kRingFrames - n + i) % kRingFrames;
+        out[i] = 0.5f * (ch0_[idx] + ch1_[idx]);
+    }
+    return n;
+}
+
 void OscilloscopeVisualizer::replace_ring(const float* interleaved_lr, size_t frames) {
     if (!interleaved_lr || frames == 0) return;
     if (frames > static_cast<size_t>(kRingFrames)) { interleaved_lr += 2 * (frames - static_cast<size_t>(kRingFrames)); frames = static_cast<size_t>(kRingFrames); }
