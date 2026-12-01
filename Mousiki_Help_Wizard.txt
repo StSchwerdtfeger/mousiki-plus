@@ -119,7 +119,8 @@ TABLE OF CONTENT: [[Header]]
    2.5.2 Oscilloscope
    2.5.3 Spectrogram and Extra Windows
    2.5.4 MilkDrop
-   2.5.5 Creator
+   2.5.5 Chladni Figures
+   2.5.6 Creator
 
   2.6 Sound and Sleep Timer[[Header]]
    2.6.1 Equalizer
@@ -1356,6 +1357,9 @@ SETTING[[Header]]                       [WHAT IT DOES][[Header]]
 [Video Colors][[Legend]]                  0 = greyscale.
 [Video Chromatic Aberration][[Legend]]    Colour fringes; works with every effect. Cover Chromatic Aberration
                               does the same for covers.
+[Video Effect Toggle][[Legend]]          The effect on or off at once; the choice under Video Effect stays
+                              (true by default). Also a row of the VIDEO SETTINGS overlay and of VIDEO
+                              OPTIONS in the big video overlay.
 [Video Base Layer][[Legend]]              The structure under CRT, VHS, Glitch, Quiet Glitch and the Phosphor looks:
                               scanlines (as it was), aperture grille, shadow mask, slot mask, clean
                               (default); right under Video Effect.
@@ -1416,8 +1420,12 @@ KEY[[Header]]                     ACTION[[Header]]
 [SHIFT+UP/DOWN]         layout: video / + oscilloscope / + spectrogram / + both, in a column right
                         of the video / quartet (osci top left, MilkDrop top right, video bottom
                         left, spectrogram bottom right; when projectM is installed)
+[SHIFT+'] (the " key)   like [TAB], with the Latin letters: lyrics / Latin letters / (with a
+                        saved translation: lyrics + translation / Latin letters + translation) /
+                        no lyrics
 [f]                     the picture alone over the whole window (legend "Video only"; with
-                        the MilkDrop visuals "Viz. only"); [f] or [ESC] brings the frame back
+                        the MilkDrop visuals "Viz. only"); the lyric line stays over the picture
+                        (switch it off with [TAB] or [SHIFT+']); [f] or [ESC] brings the frame back
 [m]                     the video or the MilkDrop visuals (VideoFullSource=). With the visuals,
                         [SHIFT+UP/DOWN] goes through their own layouts: MilkDrop / + osci /
                         + osci and spectrogram / quartet / video left and MilkDrop right
@@ -1476,13 +1484,15 @@ KEY[[Legend]]         ACTION[[Legend]]
 The visualizations, one key. The music player shows them in the field right of the meta data
 (where the lyrics are), the radio in the scope block right of the station info.
 
-[,/.]   cycles the field: lyrics (player only), sphere, oscilloscope, spectrogram, MilkDrop back and forth
+[,/.]   cycles the field: lyrics (player only), sphere, oscilloscope, spectrogram, MilkDrop, Chladni back
+        and forth
 [:]     the MilkDrop visuals overlay (all three modes; the audio book keeps its own MilkDrop options)
 
 WHAT IS IN THE CYCLE: [[Header]]
 A view that is switched off in the settings tab ANIMA/VIZ (Use Lyrics Engine, Use Oscilloscope, Use
-Spectrogram, Use Sphere, Use MilkDrop) is skipped by [,/.]. The order of the views is set on the tab
-ANIMA/VIZ (Viz Order 1 to 6). The view Mousiki starts with is Lyrics/Viz Default on the same tab; [,/.]
+Spectrogram, Use Sphere, Use MilkDrop, Use Chladni) is skipped by [,/.]. The order of the views is set on
+the tab
+ANIMA/VIZ (Viz Order 1 to 7). The view Mousiki starts with is Lyrics/Viz Default on the same tab; [,/.]
 only changes the visualizations while the program runs.
 
 WHAT THEY SHOW: [[Header]]
@@ -1567,6 +1577,7 @@ refresh rate (60, 120, 165 Hz ...):
 [)]   scope window            German keyboard SHIFT+9, English keyboard SHIFT+0
 [(]   spectrogram window      German keyboard SHIFT+8, English keyboard SHIFT+9
 [;]   MilkDrop window         German keyboard SHIFT+, (beside [:]), US / UK keyboard [|] (SHIFT+\)
+[ALT+w] Chladni window        every keyboard (see 2.5.5)
 With the waterfall chosen ([SHIFT+i], View) the spectrogram window shows it too, at the refresh rate of
 the monitor, the graphs gliding back smoothly.
 Spectrogram and waterfall, image and braille, each keep their own values (colors, scale, gain ...):
@@ -1649,7 +1660,46 @@ MilkDropWindowResolution). All visuals analyze the decoded signal, so volume, eq
 never change the picture.
 
 [[New Page]]
-2.5.5 CREATOR [[Header]]
+2.5.5 CHLADNI FIGURES [[Header]]
+
+Sand on a vibrating plate: the music drives a metal plate, the sand is shaken off the parts that move
+and piles up along the lines that stand still. Those nodal lines make the old Chladni figures, and
+every pitch has its own: low notes draw a few wide curves, high notes a fine lattice. In the field
+next to the oscilloscope, the spectrogram and MilkDrop: [,/.] steps to it. Music player, radio and
+audio book player have it.
+
+KEYS: [[Header]]
+[>]       options overlay (German keyboard SHIFT+<, US keyboard SHIFT+.): the same rows as Settings ->
+          ANIMA/VIZ -> CHLADNI, live; [R] puts the defaults back
+[ALT+g]   full screen: LEFT / RIGHT image / braille, UP / DOWN sand / sand + lines; [>] opens the
+          options over it, [ESC] closes
+[ALT+w]   its own window at the monitor's refresh rate (2.5.3; [F] fullscreen, [T] on top, [ESC] close)
+(On a Mac ALT is the Option key; where the terminal does not send it as Meta, rebind it in the
+settings tab REFERENCE.)
+In the radio the same three: [>] options overlay, [SHIFT+g] full screen, [*] window (rebind them in
+Settings -> REFERENCE; the Chladni rows are in the radio's ANIMA/VIZ tab and OsciSphere=chladni).
+
+HOW THE SOUND MAKES THE FIGURE: [[Header]]
+The newest sound is split into pitches; the strongest peaks (Voices, 1 to 8) each drive one vibration
+mode of the plate. The higher the pitch the finer the figure (MinFreq / MaxFreq: the pitches that
+map to the simplest / the finest one, Complexity: how fine the finest one is); a pitch between two
+modes is shared by both, so a gliding voice morphs the figure smoothly. How fast it follows the
+music is Morph Speed. In a silent moment the figure stays, the loudness shakes the sand (Agitation).
+
+LOOKS: [[Header]]
+Style image (Kitty graphics / Sixel; braille where the terminal has neither) or braille dots. Figure:
+sand (grains: Grains 5000 to 200000) or sand + lines (the nodal lines drawn over the sand). Line Width,
+Glow (bloom) and Afterglow (a grain leaves a trail) tune the picture. Shapes: shifting (default) lets the
+figure change its whole shape like a real plate does (crosses, diamonds, rings, stars, grids; the loudness
+and a glide of the pitch move it), classic keeps the cross-like figures. Layout: one plate in the middle
+or fill (the plate repeats, mirrored, over the whole picture). Colors: gradient (default) lays the VIZ
+gradient of the colors tab over the picture from left to right, the other colors are the
+oscilloscope's palettes, by distance from the centre. The video effects work here as well: Effect /
+Use Effect / Chladni Dither Pattern are the rows of the video and MilkDrop. Frame Rate (30 to 165)
+is the screen's refresh rate while the figures are on; Dot Threshold is for the braille style.
+
+[[New Page]]
+2.5.6 CREATOR [[Header]]
 
 OPEN:[[Header]] [^] (on a German keyboard: [^] then [SPACE]) opens the creator. The first row picks the
 mode: Text to sound, or Microphone.
@@ -2258,7 +2308,7 @@ Latin letters are switched with ["] (SHIFT+' on a US keyboard, SHIFT+2 on a Germ
 [Use Video:][[Legend]]                                        The video mode ([&] key) as a setting; the video view
                                                   is the 5th place of the [,/.] cycle (Viz Order 5).
                                                   The preview plays a short sample video in a loop.
-[Use Lyrics Engine / Use Oscilloscope / Use Spectrogram / Use Sphere / Use MilkDrop:][[Legend]]
+[Use Lyrics Engine / Use Oscilloscope / Use Spectrogram / Use Sphere / Use MilkDrop / Use Chladni:][[Legend]]
                                                   When a Viz. is set to false it leaves that view out of
                                                   the [,/.] cycle entirely. The oscilloscope/spectrogram,
                                                   overlays and their extra window modes remain functional!
@@ -2293,6 +2343,8 @@ Latin letters are switched with ["] (SHIFT+' on a US keyboard, SHIFT+2 on a Germ
 [Video Colors][[Legend]]                                      0 = greyscale .. 100 % as they are.
 [Video Chromatic Aberration][[Legend]]                        Red and blue pushed apart: off / subtle / medium /
                                                   strong.
+[Video Effect Toggle][[Legend]]                              The effect on or off at once; the choice under Video
+                                                  Effect stays (also in the video menus).
 [Video Base Layer][[Legend]]                                  The structure under the tube looks: scanlines /
                                                   aperture grille / shadow mask / slot mask / clean
                                                   (default).
@@ -2463,6 +2515,28 @@ Latin letters are switched with ["] (SHIFT+' on a US keyboard, SHIFT+2 on a Germ
                                                   Dither Pattern. Also a row of the [:] visuals overlay
                                                   (PICTURE) in the player and the radio.
 
+
+[CHLADNI:][[Header]]
+[Chladni Style / Figure:][[Legend]]                           image or braille; sand or sand + lines
+                                                  (ChladniStyle, ChladniFigure).
+[Shapes:][[Legend]]                                           shifting (default): the figure changes its
+                                                  shape like a real plate; classic: the cross-like
+                                                  figures only (ChladniShapes).
+[Grains / Voices:][[Legend]]                                  60000 grains, 4 spectral peaks (defaults;
+                                                  ChladniGrains, ChladniVoices).
+[Morph Speed / Agitation / Line Width:][[Legend]]             50 %, 50 %, 40 % (ChladniMorphSpeed,
+                                                  ChladniAgitation, ChladniLineWidth).
+[Glow / Afterglow:][[Legend]]                                 60 %, 30 % (ChladniGlow, ChladniAfterglow).
+[Min / Max Frequency / Complexity:][[Legend]]                 55 Hz, 3520 Hz, 16 (ChladniMinFreq,
+                                                  ChladniMaxFreq, ChladniComplexity).
+[Layout / Colors:][[Legend]]                                  one plate, gradient (ChladniLayout,
+                                                  ChladniColors).
+[Frame Rate / Dot Threshold:][[Legend]]                       30 fps, 28 % (ChladniFrameRate,
+                                                  ChladniDotThreshold).
+[Use Effect / Effect / Dither Pattern:][[Legend]]             on, off, auto: the video effect over the figures
+                                                  (ChladniEffectOn, ChladniEffect, ChladniDither).
+                                                  The keys: HKeyChladniMenu [>], HKeyChladniFull
+                                                  [ALT+g], HKeyChladniWindow [ALT+w].
 
 [SPHERE:][[Header]]
 [Pause Sphere:][[Legend]]                                     false (default) = the sphere keeps turning while the
@@ -3636,6 +3710,7 @@ BigVideoMilkdropNoVideo            false
 VideoCover                         cover
 VideoSize                          full
 VideoFx                            off
+VideoEffectOn                      true
 VideoContrast                      0
 VideoBrightness                    50
 VideoColors                        100
@@ -3678,6 +3753,7 @@ UseOscilloscope                    true
 UseSpectrogram                     true
 UseSphere                          true
 UseMilkDrop                        true
+UseChladni                         true
 MilkDropView                       false
 MilkDropPresets                    (empty)
 MilkDropDefaultPreset              (empty)
@@ -3709,6 +3785,26 @@ MilkDropEffectOn                   true
 MilkDropDither                     auto
 MilkDropAspectRatio                auto
 MilkDropSixelColors                adaptive
+ChladniStyle                       image
+ChladniFigure                      sand
+ChladniShapes                      shifting
+ChladniGrains                      60000
+ChladniVoices                      4
+ChladniMorphSpeed                  50
+ChladniAgitation                   50
+ChladniLineWidth                   40
+ChladniGlow                        60
+ChladniAfterglow                   30
+ChladniMinFreq                     55
+ChladniMaxFreq                     3520
+ChladniComplexity                  16
+ChladniLayout                      one plate
+ChladniColors                      gradient
+ChladniFrameRate                   30
+ChladniDotThreshold                28
+ChladniEffect                      off
+ChladniEffectOn                    true
+ChladniDither                      auto
 VizOrder                           sphere,osci,spectro,lyrics,video,m
 OsciDecay                          0.80
 OsciDotThreshold                   0.28
@@ -3940,6 +4036,9 @@ SpectroWindow                      (
 MilkdropWindow                     ;
 QueueAddEnd                        e
 SpectroFull                        U
+ChladniMenu                        >
+ChladniFull                        ALT+G
+ChladniWindow                      ALT+W
 NormMenu                           V
 VisualsMenu                        :
 VideoFx                            g

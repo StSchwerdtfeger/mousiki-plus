@@ -370,7 +370,7 @@ std::string RadioApp::cli_exec(const std::string& line_in, cli::Job& job, bool& 
     if (name == "open" || name == "edit") {   // the screens of the radio that belong to the command line
         UiModel& um = ui.model;
         const bool busy = um.cheat_open || um.wizard_open || um.hmenu.open || um.settings.open || um.menu.open || um.browse.open || um.lmenu.open || um.stov.open ||
-                          um.overlay != 0 || um.scope_big || um.spectro_full || um.cliov.open;
+                          um.overlay != 0 || um.scope_big || um.spectro_full || um.chladni_full || um.cliov.open;
         if (busy) return fail("close the open screen first (ESC)");
         if (name == "edit") {
             const std::string n = cli::unquote(arg);

@@ -48,7 +48,7 @@ constexpr int kPreviewX = 71;      // the column of the box's left border
 constexpr int kPreviewMinW = 107;  // narrower terminals have no room: no preview
 
 enum PvKind { kPvNone, kPvLyrics, kPvDisk, kPvCover, kPvVolume, kPvBars, kPvWave, kPvScope, kPvSpectro, kPvSphere,
-              kPvTranslit, kPvEmoji, kPvMarquee, kPvVideo, kPvClap, kPvDesc, kPvPlayback, kPvMilk, kPvPane };
+              kPvTranslit, kPvEmoji, kPvMarquee, kPvVideo, kPvClap, kPvDesc, kPvPlayback, kPvMilk, kPvChladni, kPvPane };
 
 }  // namespace
 
@@ -254,11 +254,13 @@ std::string pv_desc(int id, const Settings& s) {
 PvKind kind_of(int id, const Settings& s) {
     switch (id) {
         case kSidLyrAlign: case kSidLyrAnim: case kSidUseLyrics: return kPvLyrics;
-        case kSidUseVideo: case kSidVideoLyrics: case kSidVideoSize: case kSidVideoFx: case kSidVideoRes: case kSidVideoFps: case kSidVideoBuffer: case kSidVideoContrast: case kSidVideoBrightness: case kSidVideoColors: case kSidVideoChroma: case kSidVideoDither: case kSidVideoBase: case kSidVideoFxContrast: case kSidVideoGradSat: case kSidVideoGradVivid: case kSidVideoRound: return kPvVideo;   // (a sample video; the lyrics preview when it is not there)
+        case kSidUseVideo: case kSidVideoLyrics: case kSidVideoSize: case kSidVideoFx: case kSidVideoFxOn: case kSidVideoRes: case kSidVideoFps: case kSidVideoBuffer: case kSidVideoContrast: case kSidVideoBrightness: case kSidVideoColors: case kSidVideoChroma: case kSidVideoDither: case kSidVideoBase: case kSidVideoFxContrast: case kSidVideoGradSat: case kSidVideoGradVivid: case kSidVideoRound: return kPvVideo;   // (a sample video; the lyrics preview when it is not there)
         case kSidVideoCover: return kPvNone;
         case kSidVideoClap: return kPvClap;
         case kSidMdPreset: return s.milkdrop_default_preset.empty() ? kPvDesc : kPvMilk;   // (Default Preset: its own preset live once one is chosen; before, the description)
         case kSidMdUseFx: case kSidMdFx: case kSidMdDither: case kSidMdColors: case kSidMdShowName: case kSidMdBright: case kSidMdSat: case kSidMdContrast: return kPvMilk;   // (a live preset: with the effect, the name box and the Sixel colours as set)
+        case kSidUseChladni: case kSidChStyle: case kSidChFigure: case kSidChShape: case kSidChGrains: case kSidChVoices: case kSidChMorph: case kSidChAgit: case kSidChLineW: case kSidChGlow: case kSidChPersist:
+        case kSidChMinF: case kSidChMaxF: case kSidChComplex: case kSidChLayout: case kSidChPalette: case kSidChFps: case kSidChThresh: case kSidChUseFx: case kSidChFx: case kSidChDither: return kPvChladni;
         case kSidDisk: case kSidDiskSpeed: case kSidDiskBorder: case kSidDiskVivid: return kPvDisk;
         case kSidSharpCorners: case kSidThickBorders: return kPvPane;
         case kSidAlbumCover: case kSidCoverMode: case kSidCoverContrast: case kSidCoverBrightness: case kSidCoverColors: case kSidCoverGradSat: case kSidCoverVivid: case kSidCoverChroma:
@@ -277,6 +279,7 @@ PvKind kind_of(int id, const Settings& s) {
             if (id == kSidLyricViz && v == 4) v = (s.element_lyrics || s.video_view) ? 3 : s.lyric_viz;   // the view in use right now
             if (id == kSidLyricViz && v == 5) return kPvVideo;    // video: the sample video
             if (id == kSidLyricViz && v == 6) return kPvMilk;     // milkdrop: a preset
+            if (id == kSidLyricViz && v == 7) return kPvChladni;  // the Chladni figures
             if (id == kSidNoLyricsViz && v == 4) return kPvVideo;
             if (id == kSidNoLyricsViz && v == 5) return kPvMilk;
             if (id == kSidNoVideoViz && v == 5) return kPvMilk;
@@ -308,6 +311,7 @@ struct PvOut {
     bool picture = false;   // the rows are placeholders for a spectrogram picture the terminal draws (rows x w cells)
     int cover_mode = -1;    // >= 0: the rows are placeholders for the sample cover as a picture (Kitty / Sixel) in that Cover Mode
     bool milk = false;      // MilkDrop: the rows are made in the box (a live preset)
+    bool chl = false;       // the Chladni figures: the rows are made in the box (live)
     bool clap = false;      // Show Clap Loading: the rows are made in the box (the loading picture of a video as it would show)
     bool video = false;     // the rows are placeholders for the sample video as a picture (vw x vh pixels shown on vcols x vrows cells)
     int vcols = 0, vrows = 0, vw = 0, vh = 0, cw0 = 10, ch0 = 20;
@@ -805,7 +809,7 @@ void App::settings_preview_draw(std::ostringstream& frame, int W, int MAX_Y, int
         if (fr && (fr->w != dw || fr->h != dh)) { vscaled = VideoPlayer::resample(*fr, dw, dh); fr = &vscaled; }
         {
             VideoLook look;
-            look.fx = settings_.video_fx; look.contrast = settings_.video_contrast; look.brightness = settings_.video_brightness; look.colors = settings_.video_colors; look.chroma = settings_.video_chroma; look.dither = settings_.video_dither; look.base = settings_.video_base; look.fxc = settings_.video_fxc;
+            look.fx = settings_.video_fx_on ? settings_.video_fx : 0; look.contrast = settings_.video_contrast; look.brightness = settings_.video_brightness; look.colors = settings_.video_colors; look.chroma = settings_.video_chroma; look.dither = settings_.video_dither; look.base = settings_.video_base; look.fxc = settings_.video_fxc;
             if (video_fx_uses_gradient(look.fx)) look.grad = video_fx_gradient(settings_);
             if (fr && look.active()) { vfx = *fr; VideoPlayer::apply_look(vfx, look, vt, !picture, V.previous_frame()); fr = &vfx; }
         }
@@ -918,6 +922,7 @@ void App::settings_preview_draw(std::ostringstream& frame, int W, int MAX_Y, int
         break;
     }
     case kPvMilk: out.milk = true; break;
+    case kPvChladni: out.chl = true; break;
     case kPvClap: {   // what shows while a video loads: the text note, the small clapperboard (a picture or braille) or nothing
         out.clap = true;
         out.caption = settings_.video_clap == 1 ? "loading: clap" : settings_.video_clap == 0 ? "loading: text note" : "loading: none";
@@ -981,6 +986,15 @@ void App::settings_preview_draw(std::ostringstream& frame, int W, int MAX_Y, int
             const int pad = std::max(0, (iw - display_width(msg)) / 2);
             out.rows[static_cast<size_t>(body_h / 2)] = std::string(static_cast<size_t>(pad), ' ') + msg + std::string(static_cast<size_t>(std::max(0, iw - pad - display_width(msg))), ' ');
         }
+    }
+    if (out.chl) {   // the live Chladni figure (a picture in Kitty / Sixel terminals, braille otherwise)
+        std::vector<std::string> pic;
+        gfx_.active = false;
+        if (chladni_draw(pic, cw, body_h, inner_x, top, false, 0, false, false)) {
+            out.rows = pic;
+            if (gfxs_.proto != GfxProto::None && gfx_.active && gfx_.w > 0) pv_cover_pic_ = true;
+        }
+        out.caption = "Chladni figures";
     }
     if (out.milk) {   // the live preset, drawn like the preset overlay's preview (a picture in Kitty / Sixel terminals, braille otherwise)
         std::vector<std::string> pic;

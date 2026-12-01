@@ -105,6 +105,16 @@ bool App::browse_open_key(const std::string& action, int key, int lookup_key, si
     } else if (action == "HKeySpectroMenu") { // SHIFT+i: spectrogram options
         spectro_.menu_row = kSrView;
         mode_ = Mode::SpectroMenu;
+    } else if (action == "HKeyChladniMenu") { // ">": Chladni options
+        chladni_menu_row_ = kChStyle;
+        mode_ = Mode::ChladniMenu;
+    } else if (action == "HKeyChladniFull") { // ALT+G: Chladni full screen on / off
+        chladni_full_ = !chladni_full_;
+        if (chladni_full_) { scope_big_ = false; spectro_.full = false; }
+        force_redraw_ = true;
+        status_line_ = chladni_full_ ? "chladni: full screen (ESC or " + hotkey_text("HKeyChladniFull", "ALT+G") + " closes, " + hotkey_text("HKeyChladniMenu", ">") + " options)" : "";
+    } else if (action == "HKeyChladniWindow") { // ALT+W: the figures in their own window
+        chladni_window_toggle();
     } else if (action == "HKeyScopeBig") { // SHIFT+0: the big oscilloscope overlay on / off
         scope_big_ = !scope_big_;
         spectro_.full = false;
@@ -287,9 +297,9 @@ bool App::browse_playback_key(const std::string& action, int key, int lookup_key
         // Views switched off on the ANIMA/VIZ tab (Use Lyrics / Oscilloscope / Spectrogram / Sphere) are left out.
         // The Video view (4) is the fifth place of the order (Viz Order 5) while the Video mode is on; it is the lyrics view with the picture.
         const bool vid = settings_.video_mode && !audiobook_;
-        const int cur = settings_.milkdrop_view ? 5 : settings_.element_lyrics ? ((vid && settings_.video_view) ? 4 : 3) : settings_.lyric_viz == 1 ? 1 : settings_.lyric_viz == 2 ? 2 : 0;
+        const int cur = settings_.milkdrop_view ? 5 : settings_.element_lyrics ? ((vid && settings_.video_view) ? 4 : 3) : settings_.lyric_viz == 1 ? 1 : settings_.lyric_viz == 2 ? 2 : settings_.lyric_viz == 6 ? 6 : 0;
         std::vector<int> ord;
-        for (int i = 0; i < 6; ++i) if (settings_.viz_order[i] != 4 || vid) ord.push_back(settings_.viz_order[i]);   // (Viz Order 1..6)
+        for (int i = 0; i < 7; ++i) if (settings_.viz_order[i] != 4 || vid) ord.push_back(settings_.viz_order[i]);   // (Viz Order 1..7)
         const bool md_ok = milkdrop_usable();   // MilkDrop (5): only when projectM and presets are installed (and Use MilkDrop is on)
         // the video view is skipped for a track without a video when "When No Video Shows" is *nothing* (it would show an empty field)
         const bool video_view_usable = vid && (settings_.novideo_viz != 3 || (has_track_ && !video_shown_for(current_.path).empty()));
@@ -305,7 +315,7 @@ bool App::browse_playback_key(const std::string& action, int key, int lookup_key
                 if (c == 4 ? video_view_usable : c == 5 ? md_ok : settings_.viz_usable(c)) { next = c; break; }
             }
         }
-        static const char* const view_names[6] = {"sphere", "oscilloscope", "spectrogram", "lyrics", "video", "milkdrop"};
+        static const char* const view_names[7] = {"sphere", "oscilloscope", "spectrogram", "lyrics", "video", "milkdrop", "chladni"};
         if (next != cur && cur == 5) settings_.milkdrop_view = false;   // (leaving MilkDrop: the render thread stops by itself once nothing asks for pictures)
         if (!settings_.element_vizfield) {
             status_line_ = "the Viz/Lyrics field is switched off (Settings > ANIMA/VIZ > Viz/Lyrics Field)";
@@ -316,7 +326,7 @@ bool App::browse_playback_key(const std::string& action, int key, int lookup_key
             settings_.video_view = false;
             settings_.milkdrop_view = true;
             status_line_ = "lyrics area: milkdrop (" + visuals_key_text() + " opens its options)";
-        } else if (next >= 3) {                    // -> lyrics, or the video (lyrics with the picture)
+        } else if (next >= 3 && next <= 5) {       // -> lyrics, or the video (lyrics with the picture)
             // lyrics -> video (or back) keeps the lyrics that are there: fetching again would blank them for a moment (the no-lyrics visual with a "cached" caption)
             const bool have_lyrics = settings_.element_lyrics && lyrics_.ready && lyrics_.path == current_.path;
             if (next == 4 && cur != 4) { auto_prev_view_ = cur; auto_prev_known_ = true; }   // (the view the video took the field from: "last used" brings it back on a track without a video)
@@ -332,7 +342,7 @@ bool App::browse_playback_key(const std::string& action, int key, int lookup_key
         } else {
             settings_.element_lyrics = false;
             settings_.video_view = false;
-            settings_.lyric_viz = next;   // 0 sphere, 1 osci, 2 spectro
+            settings_.lyric_viz = next;   // 0 sphere, 1 osci, 2 spectro, 6 chladni
             status_line_ = std::string("lyrics area: ") + view_names[next];
         }
     } else {

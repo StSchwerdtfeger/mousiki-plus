@@ -680,7 +680,7 @@ void App::playlist_import_run() {
             PlaylistTrack t;
             t.path = p;
             t.title = path_utf8(p.stem());
-            t.artist = path_utf8(p.parent_path().filename());
+            t.artist = folder_artist_for(p);
             t.missing = !fs::exists(p, ec);
             if (t.missing && !all_local_tracks_.empty()) {   // not here: is the song in the own library?
                 MatchEntry me;
@@ -1482,8 +1482,7 @@ std::vector<std::string> App::build_playlist_tracks_panel(int total_width, int h
             if (tag_title.empty()) tag_title = "-";
             if (tag_album.empty()) tag_album = "-";
             if (tag_artist.empty()) {
-                std::string folder = path_utf8(t.path.parent_path().filename());
-                tag_artist = folder.empty() ? std::string("-") : folder;
+                tag_artist = folder_artist_for(t.path);
             }
             std::string file_txt = t.missing ? (t.title + " [missing]") : t.title;
             std::string c_file = apply_font_map(file_txt, settings_.font_map);

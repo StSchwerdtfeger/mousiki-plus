@@ -124,6 +124,9 @@ constexpr int kKeyCtrlShiftRight = 323;
 constexpr int kKeyAltC = 324;
 // Alt+V -- the FETCH VIDEOS overlay (main UI); bindable (HKeyVideoFetch).
 constexpr int kKeyAltV = 331;
+// Alt+G / Alt+W -- the Chladni figures: full screen / extra window; bindable (HKeyChladniFull, HKeyChladniWindow).
+constexpr int kKeyAltG = 334;
+constexpr int kKeyAltW = 335;
 
 // The character '°' (SHIFT+^ on a German / Austrian / Swiss keyboard): outside text fields poll_key() joins its two UTF-8 bytes
 // (C2 B0) into this one key, so it can be a hotkey (the CHOOSE AUDIO DEVICE overlay, HKeyAudioDevice). In a text field the bytes

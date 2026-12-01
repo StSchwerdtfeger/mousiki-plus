@@ -57,7 +57,7 @@ TEST(organigram_player_tree_has_the_asked_structure) {
     CHECK_EQ(org::children_of(t, cats[1]).size(), static_cast<size_t>(4));
     CHECK_EQ(org::children_of(t, cats[2]).size(), static_cast<size_t>(3));   // the three big overlays
     CHECK_EQ(org::children_of(t, cats[3]).size(), static_cast<size_t>(2));   // playlists, listening history
-    CHECK_EQ(org::children_of(t, cats[5]).size(), static_cast<size_t>(6));   // Spectrum Bars, Spectrogram, Oscilloscope, Video, Creator, MilkDrop
+    CHECK_EQ(org::children_of(t, cats[5]).size(), static_cast<size_t>(7));   // Spectrum Bars, Spectrogram, Oscilloscope, Video, Creator, MilkDrop, Chladni
     CHECK_EQ(org::children_of(t, cats[6]).size(), static_cast<size_t>(4));
     // Meta Data Menu has two branches: fetch / convert and the looks
     const auto meta = org::children_of(t, cats[4]);
@@ -243,10 +243,10 @@ TEST(organigram_visualizations_are_grouped) {
     int vis = -1;
     for (int i = 0; i < t.count; ++i) if (std::string(t.n[i].title) == "Visualizations") vis = i;
     const auto kids = org::children_of(t, vis);
-    CHECK_EQ(kids.size(), static_cast<size_t>(6));   // bars, Spectrogram, Oscilloscope, Video, Creator, MilkDrop
+    CHECK_EQ(kids.size(), static_cast<size_t>(7));   // bars, Spectrogram, Oscilloscope, Video, Creator, MilkDrop, Chladni
     int groups = 0;
     for (int k : kids) if (!t.n[k].action) { ++groups; CHECK(org::children_of(t, k).size() >= 2); }   // options, overlay (, extra window)
-    CHECK_EQ(groups, 4);   // Spectrogram, Oscilloscope, Video, MilkDrop
+    CHECK_EQ(groups, 5);   // Spectrogram, Oscilloscope, Video, MilkDrop, Chladni
     const org::Theme th = theme();
     int spec = kids[1];
     const auto leaves = org::children_of(t, spec);
@@ -263,6 +263,9 @@ TEST(organigram_visualizations_are_grouped) {
         if (t.n[k].action && std::string(t.n[k].action) == "HKeyVisualsMenu") opts = true;
     }
     CHECK(win && opts);
+    int chl = -1;   // Chladni is a group too: options, overlay and its extra window
+    for (int k : kids) if (std::string(t.n[k].title) == "Chladni Figures") chl = k;
+    CHECK(chl > 0 && org::children_of(t, chl).size() == 3);
     const org::Tree rt = org::radio_tree();
     bool rwin = false;
     for (int i = 0; i < rt.count; ++i) if (rt.n[i].action && std::string(rt.n[i].action) == "MilkdropWindow") rwin = true;

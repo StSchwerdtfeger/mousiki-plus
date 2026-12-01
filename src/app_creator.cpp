@@ -453,7 +453,7 @@ void App::creator_remember_previous() {
     if (has_track_ && current_.is_local && !current_.path.empty()) {
         creator_->prev.path = current_.path;
         creator_->prev.title = path_utf8(current_.path.stem());
-        creator_->prev.folder_artist = path_utf8(current_.path.parent_path().filename());
+        creator_->prev.folder_artist = folder_artist_for(current_.path);
         creator_->prev_valid = true;
     }
 }

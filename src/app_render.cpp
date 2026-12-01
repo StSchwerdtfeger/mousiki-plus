@@ -615,7 +615,7 @@ std::string App::render_frame(TerminalIO& term) {
         if (m == Mode::AudioDevice) return adev_->from_settings ? 1 : 0;     // over the settings screen or over the main screen
         if (m == Mode::LibraryCheck) return 1;                                // over the settings screen
         switch (m) {
-            case Mode::Browse: case Mode::Search: case Mode::BulkAdd: case Mode::RetryLyrics: case Mode::ClearQueue: case Mode::UpdateNotice: case Mode::QueueToPlaylist: case Mode::OsciMenu: case Mode::SpectroMenu: case Mode::NormMenu: case Mode::MilkdropMenu: case Mode::BarsMenu: case Mode::Equalizer: case Mode::SleepTimer: case Mode::Creator: case Mode::LyricsEdit: case Mode::BookOverlay: case Mode::AudioDevice: case Mode::VideoMenu: case Mode::VideoLink: case Mode::VideoSearch: return 0;
+            case Mode::Browse: case Mode::Search: case Mode::BulkAdd: case Mode::RetryLyrics: case Mode::ClearQueue: case Mode::UpdateNotice: case Mode::QueueToPlaylist: case Mode::OsciMenu: case Mode::SpectroMenu: case Mode::ChladniMenu: case Mode::NormMenu: case Mode::MilkdropMenu: case Mode::BarsMenu: case Mode::Equalizer: case Mode::SleepTimer: case Mode::Creator: case Mode::LyricsEdit: case Mode::BookOverlay: case Mode::AudioDevice: case Mode::VideoMenu: case Mode::VideoLink: case Mode::VideoSearch: return 0;
             case Mode::Settings: case Mode::ColorEdit: case Mode::LibraryCheck: return 1;
             case Mode::MenuIndex: return settings_.menu_index_classic ? 0 : 12;   // the organigram over the whole screen; the classic view is an overlay
             case Mode::Console: return 2;
@@ -760,13 +760,14 @@ std::string App::render_frame(TerminalIO& term) {
             return out;
         }
     }
-    if (video_full_ && (mode_ == Mode::Browse || mode_ == Mode::OsciMenu || mode_ == Mode::SpectroMenu || mode_ == Mode::MilkdropMenu)) {
+    if (video_full_ && (mode_ == Mode::Browse || mode_ == Mode::OsciMenu || mode_ == Mode::SpectroMenu || mode_ == Mode::MilkdropMenu || mode_ == Mode::Equalizer)) {
         std::string out = build_video_full(W, clear_prefix);
         frame_main_len_ = out.size();
         gfxs_.ok = gfx_.active;
-        if (mode_ == Mode::OsciMenu || mode_ == Mode::SpectroMenu || mode_ == Mode::MilkdropMenu) {   // the layout's oscilloscope / spectrogram / MilkDrop options over the picture
+        if (mode_ == Mode::OsciMenu || mode_ == Mode::SpectroMenu || mode_ == Mode::MilkdropMenu || mode_ == Mode::Equalizer) {   // the layout's oscilloscope / spectrogram / MilkDrop options, or the equalizer, over the picture
             std::ostringstream floating;
-            if (mode_ == Mode::OsciMenu) draw_floating_panel(floating, build_osci_menu_panel(), kOsciMenuPanelWidth, W);
+            if (mode_ == Mode::Equalizer) draw_floating_panel(floating, build_eq_panel(), kEqPanelWidth, W);
+            else if (mode_ == Mode::OsciMenu) draw_floating_panel(floating, build_osci_menu_panel(), kOsciMenuPanelWidth, W);
             else if (mode_ == Mode::MilkdropMenu) draw_floating_panel(floating, build_milkdrop_menu_panel(), kMdMenuPanelWidth, W);
             else draw_floating_panel(floating, build_spectro_menu_panel(), kSpectroMenuPanelWidth, W);
             out += floating.str();
@@ -779,6 +780,20 @@ std::string App::render_frame(TerminalIO& term) {
             if (fxpick_.open) draw_fxpick(floating, W);
             else if (vdel_stage_ > 0) draw_floating_panel(floating, build_video_delete_panel(), 64, W, 0, true);
             else draw_floating_panel(floating, build_video_opts_panel(), kVideoOptsPanelWidth, W);
+            out += floating.str();
+            cut_gfx_holes();
+        }
+        return out;
+    }
+
+    // ALT+G: the Chladni figures over the whole screen (the options overlay can sit on top of it)
+    if (chladni_full_ && (mode_ == Mode::Browse || mode_ == Mode::ChladniMenu)) {
+        std::string out = build_chladni_full(W, clear_prefix);
+        frame_main_len_ = out.size();
+        gfxs_.ok = gfx_.active;
+        if (mode_ == Mode::ChladniMenu) {
+            std::ostringstream floating;
+            draw_floating_panel(floating, build_chladni_menu_panel(), kChladniMenuPanelWidth, W);
             out += floating.str();
             cut_gfx_holes();
         }
@@ -1003,6 +1018,8 @@ std::string App::render_frame(TerminalIO& term) {
         draw_floating_panel(floating, build_osci_menu_panel(), kOsciMenuPanelWidth, W, 0, false, 2);   // starts on row 2 and only grows downwards (braille / image style have different row counts)
     } else if (mode_ == Mode::SpectroMenu) {
         draw_floating_panel(floating, build_spectro_menu_panel(), kSpectroMenuPanelWidth, W);
+    } else if (mode_ == Mode::ChladniMenu) {
+        draw_floating_panel(floating, build_chladni_menu_panel(), kChladniMenuPanelWidth, W);
     } else if (mode_ == Mode::BarsMenu) {   // under the upper pane: the spectrum bars (the bottom of its meta column) stay free
         draw_floating_panel(floating, build_bars_menu_panel(W), kBarsMenuPanelWidth, W, 0, false,
                             static_cast<int>(build_metadata_panel(W).size()) + 1);

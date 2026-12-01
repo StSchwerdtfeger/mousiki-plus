@@ -171,6 +171,8 @@ void App::handle_key(int key) {
     if (mode_ == Mode::ClearQueue) { handle_clear_queue_key(key); return; }
 
     if (mode_ == Mode::SpectroMenu) { handle_spectro_menu_key(key); return; }
+    if (mode_ == Mode::ChladniMenu) { handle_chladni_menu_key(key); return; }
+    if (chladni_full_ && mode_ == Mode::Browse && chladni_full_key(key)) return;
 
     if (creator_->show && mode_ == Mode::Browse) { creator_preview_key(key); return; }   // the creator's preview: ESC stops it
 

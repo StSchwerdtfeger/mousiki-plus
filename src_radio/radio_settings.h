@@ -116,7 +116,7 @@ struct RadioSettings : VizPrefs {
     int mv_main = 0;
     int mv_2 = 3;
     int mv_3 = 0;
-    int scope_mode = 0;                         // right of the station info: 0 = oscilloscope, 1 = sphere, 2 = off, 3 = spectrogram, 4 = MilkDrop; default: the oscilloscope
+    int scope_mode = 0;                         // right of the station info: 0 = oscilloscope, 1 = sphere, 2 = off, 3 = spectrogram, 4 = MilkDrop, 5 = Chladni; default: the oscilloscope
     // The MilkDrop visuals (src/milkdrop.h) in the scope block: ANIMA/VIZ -> MILKDROP and the visuals overlay (":"). The radio's own values (radio_config.txt),
     // the same keys as the player's config.txt; MilkDropPresets= is the player's (one preset folder for all modes, read at the start).
     bool use_milkdrop = true;
@@ -181,7 +181,8 @@ struct RadioSettings : VizPrefs {
     bool use_osci = true;                       // GENERAL "Use oscilloscope": false = never in the scope block / "." cycle
     bool use_spectro = true;                    // GENERAL "Use spectrogram": the same for the spectrogram
     bool use_sphere = true;                     // "Use Sphere": the same for the sphere (it stays as the last resort when everything is off)
-    int viz_order[4] = {0, 1, 2, 3};            // the order of the "." cycle: 0 osci, 1 sphere, 2 spectro, 3 milkdrop (VizOrder=osci,sphere,spectro,milkdrop)
+    int viz_order[5] = {0, 1, 2, 3, 4};         // the order of the "." cycle: 0 osci, 1 sphere, 2 spectro, 3 milkdrop, 4 chladni (VizOrder=osci,sphere,spectro,milkdrop,chladni)
+    bool use_chladni = true;                    // ANIMA/VIZ "Use Chladni": the Chladni figures (the settings themselves are VizPrefs::chladni)
     bool pause_fade = true;                     // PauseFade= in the player's config.txt (one value for all modes): the pause fades over about 8 ms
     bool auto_play = false;                     // AutoPlay= in the player's config.txt: the radio tunes the station it was left on at the start
     std::string last_station;                   // LastStation=: the name of the station that was tuned last (what Auto-Play tunes)
@@ -298,6 +299,9 @@ enum RsId {
     kRsUseSphere, kRsOrder1, kRsOrder2, kRsOrder3, kRsOrder4,   // Use Sphere; Viz Order 1..4 (the order of the "." cycle)
     kRsMediaKeys,     // the system's media controls / media keys (MediaKeys= in the player's config.txt)
     kRsScopeVivid, kRsSpectroVivid, kRsSpectroHistory,   // OSCI/SPECTRO SETTINGS: gradient vividness of the oscilloscope / spectrogram, Keep Spectrogram History (the player's rows of the same name)
+    kRsUseChladni, kRsOrder5,   // Use Chladni; Viz Order 5
+    kRsChStyle, kRsChFigure, kRsChShape, kRsChGrains, kRsChVoices, kRsChMorph, kRsChAgit, kRsChLineW, kRsChGlow, kRsChPersist, kRsChMinF, kRsChMaxF, kRsChComplex,
+    kRsChLayout, kRsChPalette, kRsChFps, kRsChThresh, kRsChUseFx, kRsChFx, kRsChDither,   // the CHLADNI rows: chladni.h ChladniRow = kChStyle + (id - kRsChStyle)
     kRsTermDefaultFont, // leave the terminal's own font alone (one value for all modes: TerminalDefaultFont= in the player's config.txt)
 };
 int rs_row_id(int tab, int row);   // the id of a row (-1: none); the preview box beside the rows picks its content by it
@@ -328,8 +332,8 @@ std::vector<std::string> radio_md_shuffle_paths(const RadioSettings& c);     // 
 std::vector<std::string> radio_md_folder_choices();                          // Favourites, Recommended, the folders of the user
 std::string radio_md_folder_step(const RadioSettings& c, int dir);           // the setting value ("" = Favourites) one choice on
 int radio_md_step(int which, int cur, int dir);   // MilkDrop rows: 0 frame rate, 1 resolution, 2 preset duration -> the next step
-int radio_viz_mode(int viz);                                              // the scope_mode of a viz_order value (0 osci, 1 sphere, 2 spectro, 3 milkdrop -> 0, 1, 3, 4)
-int radio_next_scope_mode(const RadioSettings& s, int cur, bool back, bool milkdrop_ok);   // the next view of the "." cycle that is switched on (cur itself when none)
+int radio_viz_mode(int viz);                                              // the scope_mode of a viz_order value (0 osci, 1 sphere, 2 spectro, 3 milkdrop, 4 chladni -> 0, 1, 3, 4, 5)
+int radio_next_scope_mode(const RadioSettings& s, int cur, bool back, bool milkdrop_ok);   // the next view of the "." cycle that is switched on (cur itself when none; Chladni when Use Chladni is on)
 std::string radio_mv_name(int pick, bool main_pane);                    // "scope" / "off" | "sphere" | "osci" | "spectro" | "milkdrop"
 int radio_mv_from_name(const std::string& v);
 std::string scope_mode_name(const RadioSettings& s);                    // "osci" | "sphere" | "off" | "spectro" | "milkdrop"

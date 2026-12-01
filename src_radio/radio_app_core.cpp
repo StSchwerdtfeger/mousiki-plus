@@ -245,6 +245,26 @@ void RadioApp::toggle_milkdrop_window() {
     } else { ui.model.notice = err; notice_until = ui.model.t_sec + 10; }
 }
 
+void RadioApp::toggle_chladni_window() {
+    if (chladni_window_running()) {
+        chladni_window_close();
+        chladni_win_was = false;
+        ui.model.notice = "Chladni window closed"; notice_until = ui.model.t_sec + 3;
+        return;
+    }
+    std::string err;
+    MilkWinConfig c;
+    std::snprintf(c.title, sizeof c.title, "%s", engine.status().tuned_name.c_str());
+    c.stretch = cfg.chladni.layout == 1 ? 1 : 0;
+    chladni_window_set_config(c);
+    if (chladni_window_open(&err)) {
+        chladni_win_was = true;
+        ui.model.notice = "Chladni window opened: F / double-click fullscreen, T always on top, ESC or " +
+                          window_key_label("ChladniWindow") + " closes";
+        notice_until = ui.model.t_sec + 6;
+    } else { ui.model.notice = err; notice_until = ui.model.t_sec + 10; }
+}
+
 void RadioApp::toggle_spectro_window() {
     if (spectro_window_running()) {
         spectro_window_close();

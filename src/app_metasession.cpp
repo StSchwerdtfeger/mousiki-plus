@@ -424,7 +424,7 @@ void App::meta_play_hovering() {
     if (!found) { // a fetch-list entry that is no longer in the scanned library
         t.path = path_from_utf8(p);
         t.title = clean_tag_text(path_utf8(t.path.stem()));
-        t.folder_artist = path_utf8(t.path.parent_path().filename());
+        t.folder_artist = folder_artist_for(t.path);
     }
     start_local_track(t);
     meta_->status = "playing: " + t.title;

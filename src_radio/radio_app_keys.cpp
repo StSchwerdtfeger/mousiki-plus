@@ -259,25 +259,29 @@ bool RadioApp::key_overlay_switch(KeyCtx& kc) {
         out_clear_next = true;
         return true;
     }
-    const bool in_a = um.overlay == 1 || um.overlay == 6 || um.overlay == 10 || um.overlay == 11 || um.overlay == 12 || um.scope_big || um.spectro_full;
+    const bool in_a = um.overlay == 1 || um.overlay == 6 || um.overlay == 10 || um.overlay == 11 || um.overlay == 12 || um.overlay == 13 || um.scope_big || um.spectro_full || um.chladni_full;
     if (!in_a) return false;
-    enum { kNone, kOsci, kSpec, kBig, kFull, kBars, kMd } to = kNone;
+    enum { kNone, kOsci, kSpec, kBig, kFull, kBars, kMd, kCh, kChFull } to = kNone;
     if (kt == key_translate(cfg, key_of(cfg, "OsciMenu"))) to = kOsci;
     else if (kt == key_translate(cfg, key_of(cfg, "SpectroMenu"))) to = kSpec;
     else if (kt == key_translate(cfg, key_of(cfg, "ScopeBig"))) to = kBig;
     else if (kt == key_translate(cfg, key_of(cfg, "SpectroFull"))) to = kFull;
     else if (kt == key_translate(cfg, key_of(cfg, "BarsMenu"))) to = kBars;
     else if (kt == key_translate(cfg, key_of(cfg, "VisualsMenu"))) to = kMd;
+    else if (kt == key_translate(cfg, key_of(cfg, "ChladniMenu"))) to = kCh;
+    else if (kt == key_translate(cfg, key_of(cfg, "ChladniFull"))) to = kChFull;
     if (to == kNone) return false;
     const bool in_md = um.overlay == 11 || um.overlay == 12;
     if (in_md && (to == kBars || to == kMd || to == kFull)) return false;   // (Shift+b / Shift+u are keys of the MilkDrop overlays)
     if (um.overlay == 12 && (um.mdb.typing || um.mdb.naming)) return false;
     // what the key does anyway (closes / toggles the overlay it belongs to) stays the overlay's own business
     if ((to == kOsci && um.overlay == 1) || (to == kSpec && um.overlay == 6) || (to == kBars && um.overlay == 10) || (to == kMd && um.overlay == 11)) return false;
+    if ((to == kCh && um.overlay == 13) || (to == kChFull && um.chladni_full)) return false;   // (their own keys close them)
     if ((to == kBig && um.scope_big && um.overlay != 6) || (to == kFull && um.spectro_full && um.overlay != 1)) return false;
     if (um.overlay == 12) { bool closed = false; std::string n2; md_browse_key(cfg, um, 27, false, n2, closed); set_text_entry(false); }
     settings_save();
     um.scope_big_color_edit = false; um.scope_metrics_open = false;
+    if (to != kCh && to != kChFull) um.chladni_full = false;
     switch (to) {
         case kOsci: if (um.overlay == 6 || um.spectro_full) um.scope_big = false;   // (from the big oscilloscope its options open over it, as in the player)
                     um.spectro_full = false; um.overlay = 1; um.overlay_row = 0; break;
@@ -286,6 +290,8 @@ bool RadioApp::key_overlay_switch(KeyCtx& kc) {
         case kFull: um.scope_big = false; um.spectro_full = true; um.overlay = 6; um.overlay_row = kSrView; break;
         case kBars: um.scope_big = false; um.spectro_full = false; um.overlay = 10; um.overlay_row = 0; um.bars_scroll = 0; break;
         case kMd:   um.scope_big = false; um.spectro_full = false; um.overlay = 11; um.overlay_row = 0; break;
+        case kCh:   um.scope_big = false; um.spectro_full = false; um.overlay = 13; um.overlay_row = kChStyle; break;   // (over the Chladni full screen when that is open)
+        case kChFull: um.scope_big = false; um.spectro_full = false; um.chladni_full = true; um.overlay = 0; break;
         case kNone: break;
     }
     out_clear_next = true;
@@ -418,6 +424,27 @@ bool RadioApp::key_overlays_b(KeyCtx& kc) {
         if (!note.empty()) { ui.model.notice = note; notice_until = ui.model.t_sec + 4; }
         return true;
     }
+    if (ui.model.overlay == 13 && !ui.model.cheat_open) {  // the Chladni options overlay (">")
+        int& orow = ui.model.overlay_row;
+        std::string note;
+        if (k == 3 || k == kKeyCtrlC) { ui.model.overlay = 0; settings_save(); running = false; return true; }
+        const std::vector<int> vis = chladni_visible_rows(cfg.chladni);
+        int at = 0;
+        for (size_t i = 0; i < vis.size(); ++i) if (vis[i] <= orow) at = static_cast<int>(i);
+        const int n = static_cast<int>(vis.size());
+        if (arrow) {
+            if (k == 'A') orow = vis[static_cast<size_t>((at + n - 1) % n)];
+            else if (k == 'B') orow = vis[static_cast<size_t>((at + 1) % n)];
+            else if (k == 'C' || k == 'D') { chladni_overlay_adjust(cfg, vis[static_cast<size_t>(at)], k == 'C' ? +1 : -1, note); ui.model.settings.dirty = true; }
+        } else if (k == 13 || k == 10 || k == ' ') { chladni_overlay_adjust(cfg, vis[static_cast<size_t>(at)], +1, note); ui.model.settings.dirty = true; }
+        else if (k == 'r' || k == 'R') { chladni_reset(cfg.chladni); note = "chladni: defaults"; ui.model.settings.dirty = true; }
+        else if (k == key_of(cfg, "ChladniFull")) { ui.model.chladni_full = !ui.model.chladni_full; if (ui.model.chladni_full) ui.model.scope_big = false; out_clear_next = true; }
+        else if (k == key_of(cfg, "ChladniWindow")) toggle_chladni_window();
+        else if (k == 27 || k == key_of(cfg, "ChladniMenu")) { ui.model.overlay = 0; settings_save(); out_clear_next = true; return true; }
+        if (!vis.empty() && std::find(vis.begin(), vis.end(), orow) == vis.end()) orow = vis[0];   // (the row went away: a figure change hides grains / line width)
+        if (!note.empty()) { ui.model.notice = note; notice_until = ui.model.t_sec + 4; }
+        return true;
+    }
     if (ui.model.overlay == 11 && !ui.model.cheat_open) {  // the MilkDrop visuals overlay (":")
         int& orow = ui.model.overlay_row;
         std::string note;
@@ -523,6 +550,18 @@ bool RadioApp::key_overlays_b(KeyCtx& kc) {
         if (!arrow && k == 'C') { um.scope_big_color_edit = true; um.scope_big_color_buf.clear(); return true; }   // SHIFT+c: grid colour
     }
 
+    if (ui.model.chladni_full && ui.model.overlay == 0 && !ui.model.cheat_open && arrow && (k == 'A' || k == 'B' || k == 'C' || k == 'D')) {
+        if (k == 'C' || k == 'D') chladni_adjust(cfg.chladni, kChStyle, +1);   // image <-> braille
+        else chladni_adjust(cfg.chladni, kChFigure, k == 'B' ? +1 : -1);       // sand -> lines -> both
+        settings_save();
+        out_clear_next = true;
+        return true;
+    }
+    if (ui.model.chladni_full && ui.model.overlay == 0 && !ui.model.cheat_open && !arrow && (k == 27 || k == key_of(cfg, "ChladniFull"))) {   // ESC / the key leaves the full screen
+        ui.model.chladni_full = false;
+        out_clear_next = true;
+        return true;
+    }
     if (ui.model.spectro_full && ui.model.overlay == 0 && !ui.model.cheat_open && arrow && (k == 'A' || k == 'B' || k == 'C' || k == 'D')) {
         spectro_adjust(cfg.spectro, (k == 'C' || k == 'D') ? kSrStyle : kSrView, (k == 'C' || k == 'B') ? +1 : -1);   // image <-> braille, spectrogram <-> waterfall
         cfg.spectro_sync();
@@ -691,10 +730,14 @@ bool RadioApp::key_main(KeyCtx& kc) {
             const bool back = key_translate(cfg, k) == ',';
             cfg.scope_mode = radio_next_scope_mode(cfg, cfg.scope_mode, back, md_ok);
             if (cfg.scope_mode == 4) { ui.model.notice = "scope block: milkdrop (" + window_key_label("VisualsMenu") + " opens its options)"; notice_until = ui.model.t_sec + 4; }
+            if (cfg.scope_mode == 5) { ui.model.notice = "scope block: chladni (" + window_key_label("ChladniMenu") + " opens its options, " + window_key_label("ChladniFull") + " full screen)"; notice_until = ui.model.t_sec + 4; }
             ui.model.settings.dirty = true;
             break;
         }
         case ':': ui.model.overlay = 11; ui.model.overlay_row = 0; break;   // the MilkDrop visuals overlay
+        case '>': ui.model.overlay = 13; ui.model.overlay_row = kChStyle; break;   // the Chladni options overlay
+        case 'G': ui.model.chladni_full = !ui.model.chladni_full; if (ui.model.chladni_full) { ui.model.scope_big = false; ui.model.spectro_full = false; } out_clear_next = true; break;   // Chladni full screen
+        case '*': toggle_chladni_window(); break;   // the Chladni figures in their own window
         case 'B': ui.model.overlay = 10; ui.model.overlay_row = 0; ui.model.bars_scroll = 0; break;   // Shift+B: spectrum bars options
         case 'I': ui.model.overlay = 6; ui.model.overlay_row = kSrView; break;   // Shift+I: spectrogram options
         case 'U':                              // Shift+U: spectrogram full screen

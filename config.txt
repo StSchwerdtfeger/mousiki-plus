@@ -157,6 +157,8 @@ VideoSize=full
 ## the video's picture in the small field: regular = the whole picture | cropped = two columns cut off each side | full = fills the field (the oscilloscope's space), cropped to fit, the lyric line as a small black box over it | framed = like full, but one row and two columns smaller on every side (an empty frame)
 VideoFx=off
 ## a retro effect on the video's picture (small field and full screen): off | scanlines | crt | vhs | laserdisc | interlace | glitch | quiet glitch | phosphor green | phosphor green glow | phosphor amber | thermal | vector | neon edge | neon edge gradient | film | silent film | technicolor | risograph | halftone | halftone cmyk | halftone cmyk high-res | dither b/w | dither gradient | pixel | gradient | game boy high-res (+ gradient, b/w) | game boy low-res (+ gradient, b/w) | ega 16 | cga | zx spectrum | amstrad cpc | c64 | amiga ham | teletext | teletext high-res | ascii
+VideoEffectOn=true
+## true , false (default true) -- the effect (VideoFx) is put on the video; false: none, the choice stays (the Effect Toggle of the video menus; a track can have its own effect: individual video settings)
 VideoContrast=0
 ## 0 .. 100 (percent, steps of 5) -- more contrast for the video's picture (0 = as it is)
 VideoBrightness=50
@@ -237,6 +239,8 @@ PauseSphere=false
 ## true , false (default false) -- true: the sphere stops while the track is paused (false: it goes on turning at the full frame rate)
 UseMilkDrop=true
 ## true , false (default true) -- the MilkDrop visuals in the "." cycle (when projectM and presets are installed: see the manual)
+UseChladni=true
+## true , false (default true) -- the Chladni figures (sand on a vibrating plate that the music drives) in the "." cycle of the lyrics area
 MilkDropView=false
 MilkDropPresets=
 ## the folder of the MilkDrop presets (.milk); empty = the usual places (~/.local/share/projectM/presets, /usr/local/share/projectM/presets, /usr/share/projectM/presets; Windows: milkdrop\presets next to mousiki.exe, %LOCALAPPDATA%\projectM\presets)
@@ -300,6 +304,45 @@ MilkDropDither=auto
 ## the pattern of the dots where the MilkDrop effect dithers (Game Boy, EGA 16, Dither B/W and Gradient) and where the picture is reduced to the 256 colours of a terminal's picture protocol (e.g. sixel): auto (default; each look's own) | blue noise | bayer 2x2 | bayer 4x4 | bayer 8x8 | interleaved noise | golden ratio -- its own, the video's pattern (VideoDither) belongs to the video
 MilkDropSixelColors=adaptive
 ## adaptive (default) , fixed -- the colours of the MilkDrop pictures on Sixel (and Kitty at standard resolution): adaptive = up to 240 colours taken from each picture (smooth gradients, a little more CPU), fixed = the fixed 256-colour palette of the videos
+ChladniStyle=image
+## image (default; Kitty graphics / Sixel, braille where the terminal has neither) , braille -- how the Chladni figures are drawn
+ChladniFigure=sand
+ChladniShapes=shifting
+## sand (default) , sand + lines -- sand that piles up along the nodal lines like on a real plate, or the same with the nodal lines drawn over it
+ChladniGrains=60000
+## 5000 .. 200000 (default 60000, steps of 5000) -- the number of sand grains (sand figures only; more = finer, more CPU)
+ChladniVoices=4
+## 1 .. 8 (default 4) -- how many spectral peaks of the music drive the plate at once (each peak is one vibration mode, the more the richer the figure)
+ChladniMorphSpeed=50
+## 0 .. 100 (default 50) -- how quickly the figure follows the music (0 = slow and calm, 100 = at once)
+ChladniAgitation=50
+## 0 .. 100 (default 50) -- how much the loudness shakes the sand (and thickens the lines)
+ChladniLineWidth=40
+## 10 .. 100 (default 40) -- the width of the nodal lines / how tightly the sand lies on them
+ChladniGlow=60
+## 0 .. 100 (default 60) -- the bloom around the figure
+ChladniAfterglow=30
+## 0 .. 95 (default 30) -- afterglow: a grain leaves a short trail
+ChladniMinFreq=55
+## 20 .. 2000 Hz (default 55) -- the lowest pitch that is mapped (the simplest figure)
+ChladniMaxFreq=3520
+## 500 .. 12000 Hz (default 3520) -- the highest pitch that is mapped (the finest figure)
+ChladniComplexity=16
+## 6 .. 24 (default 16) -- the highest mode number: the finest figure has about this many lines across
+ChladniLayout=one plate
+## one plate (default; a square plate in the middle) , fill (the plate repeats, mirrored, over the whole picture)
+ChladniColors=gradient
+## gradient (default; the VIZ gradient of Settings -> COLORS laid over the picture from left to right) or one of the oscilloscope's palettes (by distance from the centre)
+ChladniFrameRate=30
+## 30 , 45 , 60 , 90 , 120 , 165 (default 30) -- the screen refresh rate while the Chladni figures are shown
+ChladniDotThreshold=28
+## 1 .. 100 (default 28) -- braille style: the brightness (%) a dot needs to light
+ChladniEffect=off
+## the video effect over the figures (the same list as VideoFx / MilkDropEffect); off = none
+ChladniEffectOn=true
+## true , false (default true) -- the effect (ChladniEffect) is put on the figures; false: none, the choice stays
+ChladniDither=auto
+## the pattern of the dots where the Chladni effect dithers and where the picture is reduced to 256 colours: auto (default; each look's own) | blue noise | bayer 2x2 | bayer 4x4 | bayer 8x8 | interleaved noise | golden ratio
 ## false = left out entirely: not in the "." cycle of the lyrics area. The windows
 ## (SHIFT+8 spectrogram, SHIFT+9 oscilloscope on a German keyboard) and the full screen (SHIFT+u) work either way.
 ## Switching a view off moves LyricViz / NoLyricsViz on to the next visual that is on, and UseLyrics=false turns ElimentLyrics off.
@@ -845,6 +888,9 @@ HKeyQueueMoveBottom="%"
 HKeyOscMenu="O"
 HKeySpectroMenu="I"
 HKeySpectroFull="U"
+HKeyChladniMenu=">"
+HKeyChladniFull="ALT+G"
+HKeyChladniWindow="ALT+W"
 HKeyScopeBig="="
 HKeyScopeWindow=")"
 HKeySpectroWindow="("

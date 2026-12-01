@@ -62,6 +62,10 @@ inline const Node kPlayerTree[] = {
     {3, "MilkDrop Options", "HKeyVisualsMenu", ":", "Options"},
     {3, "MilkDrop Overlay", "#mdoverlay", "v", "Overlay"},   // (the big video overlay, switched to the MilkDrop visuals: v, then m there)
     {3, "MilkDrop Extra Window (Max. Screen Refresh Rate)", "HKeyMilkdropWindow", ";", "Extra Window"},
+    {2, "Chladni Figures", nullptr, nullptr},
+    {3, "Chladni Options", "HKeyChladniMenu", ">", "Options"},
+    {3, "Chladni Overlay", "HKeyChladniFull", "ALT+G", "Overlay"},
+    {3, "Chladni Extra Window (Max. Screen Refresh Rate)", "HKeyChladniWindow", "ALT+W", "Extra Window"},
     {2, "Creator", "HKeyCreator", "^"},
     {1, "Lyrics", nullptr, nullptr, nullptr, 'L'},
     {2, "Refetch Lyrics", "HKeyRetryLyrics", "l"},
@@ -102,6 +106,10 @@ inline const Node kBookTree[] = {
     {2, "Oscilloscope", nullptr, nullptr},
     {3, "Oscilloscope Options", "HKeyOscMenu", "O", "Options"},
     {3, "Oscilloscope Overlay", "HKeyScopeBig", "=", "Overlay"},
+    {2, "Chladni Figures", nullptr, nullptr},
+    {3, "Chladni Options", "HKeyChladniMenu", ">", "Options"},
+    {3, "Chladni Overlay", "HKeyChladniFull", "ALT+G", "Overlay"},
+    {3, "Chladni Extra Window", "HKeyChladniWindow", "ALT+W", "Extra Window"},
     {2, "MilkDrop Visuals", "HKeyVisualsMenu", ":", "MilkDrop"},
 };
 
@@ -136,6 +144,10 @@ inline const Node kRadioTree[] = {
     {2, "MilkDrop", nullptr, nullptr},
     {3, "MilkDrop Options", "VisualsMenu", "", "Options"},
     {3, "MilkDrop Extra Window", "MilkdropWindow", "", "Extra Window"},
+    {2, "Chladni Figures", nullptr, nullptr},
+    {3, "Chladni Options", "ChladniMenu", "", "Options"},
+    {3, "Chladni Overlay", "ChladniFull", "", "Overlay"},
+    {3, "Chladni Extra Window", "ChladniWindow", "", "Extra Window"},
 };
 
 inline Tree player_tree() { return make_tree(kPlayerTree); }

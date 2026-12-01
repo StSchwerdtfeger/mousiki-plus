@@ -18,7 +18,7 @@ std::string settings_row_description(int id, const Settings& s);
 enum SetId {
     kSidVizField, kSidDisk, kSidDummy, kSidQueue, kSidWave, kSidLyricsEngine, kSidLyricViz, kSidVisualizer, kSidNoLyricsViz,
     kSidStereo, kSidNormalize, kSidMetaOnly, kSidEmoji, kSidMarquee, kSidUseLyrics, kSidUseOsci, kSidUseSpectro, kSidUseSphere,
-    kSidOrder1, kSidOrder2, kSidOrder3, kSidOrder4, kSidOrder5, kSidOrder6, kSidUseVideo, kSidNoVideoViz, kSidVideoSize, kSidVideoFx, kSidVideoContrast, kSidVideoBrightness, kSidVideoColors, kSidVideoChroma, kSidVideoDither, kSidVideoBase, kSidVideoFxContrast, kSidVideoGradSat, kSidVideoGradVivid, kSidVideoRound, kSidVideoClap, kSidVideoCover, kSidVideoRes, kSidVideoFps, kSidVideoBuffer, kSidVideoMp3, kSidCoverChroma,
+    kSidOrder1, kSidOrder2, kSidOrder3, kSidOrder4, kSidOrder5, kSidOrder6, kSidUseVideo, kSidNoVideoViz, kSidVideoSize, kSidVideoFx, kSidVideoFxOn, kSidVideoContrast, kSidVideoBrightness, kSidVideoColors, kSidVideoChroma, kSidVideoDither, kSidVideoBase, kSidVideoFxContrast, kSidVideoGradSat, kSidVideoGradVivid, kSidVideoRound, kSidVideoClap, kSidVideoCover, kSidVideoRes, kSidVideoFps, kSidVideoBuffer, kSidVideoMp3, kSidCoverChroma,
     kSidPlayback, kSidModeText, kSidStartMode, kSidBlackBg, kSidShareProfiles, kSidRemoteApp, kSidUpdateCheck, kSidMediaKeys, kSidUseTermSettings, kSidTermSize, kSidFullScreen, kSidLatinLookup, kSidLatinMacrons, kSidLatinWo, kSidLatinHanzi, kSidLyricsVariants, kSidRateCap, kSidTrackBuffer,
     kSidVisFluidity, kSidWaveStyle, kSidDiskSpeed, kSidVisDegr, kSidVisVisc, kSidLyrAlign, kSidLyrAnim,
     kSidVolIndicator,
@@ -50,6 +50,9 @@ enum SetId {
     kSidLowResource,   // RESOURCES: Low Resource Mode (a small Track Buffer, no spectrogram history, at most 15 pictures a second, Reduce Motion on)
     kSidReduceUnfocused, kSidReduceDelay,   // RESOURCES: the focus-based Reduce Motion and the idle delay
     kSidMdDither,      // MILKDROP: the dither pattern of the MilkDrop pictures (its own; the video's is Video Dither Pattern)
+    kSidOrder7, kSidUseChladni,   // Viz Order 7 (Chladni), Use Chladni
+    // CHLADNI (ANIMA/VIZ): the rows of the Chladni overlay, in the order of ChladniRow (chladni.h): kSidChStyle + (row - kChStyle)
+    kSidChStyle, kSidChFigure, kSidChShape, kSidChGrains, kSidChVoices, kSidChMorph, kSidChAgit, kSidChLineW, kSidChGlow, kSidChPersist, kSidChMinF, kSidChMaxF, kSidChComplex, kSidChLayout, kSidChPalette, kSidChFps, kSidChThresh, kSidChUseFx, kSidChFx, kSidChDither,
 };
 // True while the audio book player is the mode that runs (set by App::run()): its GENERAL and ANIMA/VIZ tabs leave out what only
 // belongs to the music player and name the lyrics view "notes".
@@ -76,7 +79,7 @@ inline int settings_item_line(int tab, int row) {
     for (const auto& l : settings_layout(tab)) { if (!l.header && n++ == row) return line; ++line; }
     return 0;
 }
-inline const char* const kVizNames[6] = {"sphere", "osci", "spectro", "lyrics", "video", "milkdrop"};   // viz_order values, row values
+inline const char* const kVizNames[7] = {"sphere", "osci", "spectro", "lyrics", "video", "milkdrop", "chladni"};   // viz_order values, row values
 // The name of mode `m` (0 music player, 1 radio, 2 audio books) on a row: the words of config.txt.
 inline const char* mode_row_name(int m) { return m == 1 ? "radio" : m == 2 ? "audiobook" : "player"; }
 // The values of the Start Mode row (config.txt keeps StartMode=player / radio / audiobook; mode_index() reads both spellings).
@@ -84,10 +87,10 @@ inline const char* start_mode_row_name(int m) { return m == 1 ? "radio" : m == 2
 // The name of view `i` on a row: the audio book player calls the lyrics view "notes".
 // The place in the six-place order a "Viz Order n" row (0-based) stands for: the audio book has no video view, so its rows skip the place
 // the video holds (Viz Order 1..5 there: sphere, osci, spectro, notes, milkdrop in some order).
-inline int viz_order_slot(const int (&order)[6], int row_idx) {
+inline int viz_order_slot(const int (&order)[7], int row_idx) {
     if (!g_settings_book_layout) return row_idx;
     int n = -1;
-    for (int i = 0; i < 6; ++i) if (order[i] != 4 && ++n == row_idx) return i;
+    for (int i = 0; i < 7; ++i) if (order[i] != 4 && ++n == row_idx) return i;
     return row_idx;
 }
 // Multi-Viz picks (Settings.mv_main / mv_2 / mv_3): 0 = the field as the Lyrics/Viz settings show it (first pane) or off (the others).
@@ -95,6 +98,6 @@ inline const char* mv_pick_name(int pick, bool main_pane) {
     static const char* const kNames[6] = {"off", "sphere", "osci", "spectro", "video", "milkdrop"};
     return pick == 0 && main_pane ? "as field" : kNames[pick < 0 ? 0 : pick > 5 ? 5 : pick];
 }
-inline const char* viz_row_name(int i) { return (g_settings_book_layout && i == 3) ? "notes" : kVizNames[i < 0 ? 0 : i > 5 ? 5 : i]; }
+inline const char* viz_row_name(int i) { return (g_settings_book_layout && i == 3) ? "notes" : kVizNames[i < 0 ? 0 : i > 6 ? 6 : i]; }
 
 } // namespace muisc

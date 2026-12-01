@@ -67,7 +67,7 @@
 namespace muisc {
 namespace org { struct Theme; }   // (organigram.h)
 
-enum class Mode { Browse, Search, Settings, ColorEdit, Console, Cheatsheet, BulkAdd, RetryLyrics, Playlist, MetaEdit, CoverFetch, History, ClearQueue, OsciMenu, NormMenu, BarsMenu, Equalizer, SleepTimer, LyricsEdit, Karaoke, SpectroMenu, Wizard, ReadLyrics, Creator, MenuIndex, UpdateNotice, QueueToPlaylist, BookOverlay, AudioDevice, VideoMenu, VideoLink, VideoSearch, VideoFetch, CliScripts, MilkdropMenu, LibraryCheck };
+enum class Mode { Browse, Search, Settings, ColorEdit, Console, Cheatsheet, BulkAdd, RetryLyrics, Playlist, MetaEdit, CoverFetch, History, ClearQueue, OsciMenu, NormMenu, BarsMenu, Equalizer, SleepTimer, LyricsEdit, Karaoke, SpectroMenu, ChladniMenu, Wizard, ReadLyrics, Creator, MenuIndex, UpdateNotice, QueueToPlaylist, BookOverlay, AudioDevice, VideoMenu, VideoLink, VideoSearch, VideoFetch, CliScripts, MilkdropMenu, LibraryCheck };
 enum class ListSource { Local, Online, Playlist, Folder };
 
 // One row of the main UI's "/f:" folder list: a folder that directly
@@ -442,6 +442,20 @@ private:
     std::vector<std::string> milkdrop_name_box(int width, bool always = false) const;   // the rows of that box (none when it is not shown)
     std::string visuals_key_text() const;
     VideoLook milkdrop_look() const;
+    // The Chladni figures (chladni.h): the engine, its audio feed (the oscilloscope's ring), the picture and the drawing in a place of the screen.
+    mutable ChladniEngine chladni_;
+    mutable std::vector<float> chladni_mono_;
+    mutable VideoFrame chladni_frame_;
+    mutable bool chladni_pass_ = false;     // video_draw_src is drawing the Chladni picture (not a video, not MilkDrop)
+    mutable bool chladni_drawn_ = false;    // the frame just built shows the figures (they move: the screen runs at Chladni's frame rate)
+    mutable bool chladni_win_on_ = false;   // the picture is in its own window
+    mutable std::string chladni_pic_key_;
+    mutable std::chrono::steady_clock::time_point chladni_last_{};
+    VideoLook chladni_look() const;
+    bool chladni_picture(VideoFrame& out, int w, int h, double dt) const;   // a finished picture with the effect (the extra window)
+    double chladni_feed() const;   // feeds the engine, returns the seconds since the last frame
+    void chladni_colour(int hue, int& r, int& g, int& b) const;
+    bool chladni_draw(std::vector<std::string>& rows, int W, int H, int abs_col, int abs_row, bool second_slot, int mode, bool flush_bottom, bool trim_right) const;
     mutable int md_pic_w_ = 0, md_pic_h_ = 0;   // the size of the last MilkDrop picture sent (the visuals overlay's numbers)        // the look of the MilkDrop pictures (their own effect, MilkDropEffect=)
     mutable std::array<std::array<uint8_t, 3>, 256> pic_pal_buf_{};   // (a picture's own palette, taken from the worker)   // the visuals overlay's key for legends / status lines ("no key: ..." when it has none)
     void milkdrop_apply_settings() const;   // Settings -> the engine (cheap when nothing changed)
@@ -608,6 +622,7 @@ private:
     void milkdrop_overlay_open();   // the big video overlay, on the MilkDrop visuals ("<" -> MilkDrop -> Overlay: v, then m there)
     void video_set_size(int size);
     void video_set_fx(int fx);
+    void video_effect_toggle_general();
     void video_track_fx_step(int dir);   // the next / previous effect of this track (Style Option's "Video Effect")
     bool video_only_ = false;   // [f] in the big video overlay: the picture alone over the whole window (no border, legend or info); not kept
     bool video_full_ = false;   // HKeyVideoFull: the video over the whole screen
@@ -2103,6 +2118,18 @@ private:
     std::vector<std::string> build_spectro_menu_panel() const;
     std::string build_spectro_full(int W, const char* clear_prefix) const;
     void spectro_menu_adjust(int dir);
+    // The Chladni figures: options overlay (HKeyChladniMenu), full screen (HKeyChladniFull) and the extra window (HKeyChladniWindow, app_chladni.cpp).
+    static constexpr int kChladniMenuPanelWidth = 52;
+    int chladni_menu_row_ = 1;
+    bool chladni_full_ = false;
+    std::vector<std::string> build_chladni_menu_panel() const;
+    std::string build_chladni_full(int W, const char* clear_prefix) const;
+    std::vector<std::string> chladni_braille_rows(int cols, int rows, double dt) const;
+    void chladni_menu_adjust(int dir);
+    void handle_chladni_menu_key(int key);
+    bool chladni_full_key(int key);   // keys of the full screen; true = used
+    void chladni_window_toggle();
+    void chladni_window_sync(bool check_alive = true);
     size_t frame_main_len_ = std::string::npos;   // render_frame(): end of the main screen's lines (the overlays follow)
     void scope_window_toggle();
     void scope_window_sync(bool check_alive = true);

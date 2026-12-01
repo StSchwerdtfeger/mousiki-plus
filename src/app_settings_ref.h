@@ -63,6 +63,9 @@ inline const RefHotkeyRow kRefRows[] = {
     {nullptr, "HKeyScopeWindow", "Scope Window"},     // the oscilloscope in its own (graphics card) window
     {nullptr, "HKeyMilkdropWindow", "MilkDrop Window"},   // the MilkDrop pictures in their own (graphics card) window
     {nullptr, "HKeySpectroWindow", "Spectrogram Window"}, // the spectrogram in its own (graphics card) window
+    {nullptr, "HKeyChladniMenu", "Chladni Options"},
+    {nullptr, "HKeyChladniFull", "Chladni Full Screen"},
+    {nullptr, "HKeyChladniWindow", "Chladni Window"},   // the Chladni figures in their own (graphics card) window
     // --- Search ---
     {"SEARCH", "HKeySearch", "Search Local"},   // the prefixes typed in the box (y: sc: b: p: f: r: a:) are fixed, see the cheat sheet
     // --- Queue ---

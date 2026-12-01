@@ -121,7 +121,8 @@ TABLE OF CONTENT: [[Header]]
    2.5.2 Oscilloscope
    2.5.3 Spectrogram and Extra Windows
    2.5.4 MilkDrop
-   2.5.5 Creator
+   2.5.5 Chladni Figures
+   2.5.6 Creator
 
   2.6 Sound and Sleep Timer[[Header]]
    2.6.1 Equalizer
@@ -1368,6 +1369,9 @@ SETTING[[Header]]                       [WHAT IT DOES][[Header]]
 [Video Colors][[Legend]]                  0 = greyscale.
 [Video Chromatic Aberration][[Legend]]    Colour fringes; works with every effect. Cover Chromatic Aberration
                               does the same for covers.
+[Video Effect Toggle][[Legend]]          The effect on or off at once; the choice under Video Effect stays
+                              (true by default). Also a row of the VIDEO SETTINGS overlay and of VIDEO
+                              OPTIONS in the big video overlay.
 [Video Base Layer][[Legend]]              The structure under CRT, VHS, Glitch, Quiet Glitch and the Phosphor looks:
                               scanlines (as it was), aperture grille, shadow mask, slot mask, clean
                               (default); right under Video Effect.
@@ -1428,8 +1432,12 @@ KEY[[Header]]                     ACTION[[Header]]
 [SHIFT+UP/DOWN]         layout: video / + oscilloscope / + spectrogram / + both, in a column right
                         of the video / quartet (osci top left, MilkDrop top right, video bottom
                         left, spectrogram bottom right; when projectM is installed)
+[SHIFT+'] (the " key)   like [TAB], with the Latin letters: lyrics / Latin letters / (with a
+                        saved translation: lyrics + translation / Latin letters + translation) /
+                        no lyrics
 [f]                     the picture alone over the whole window (legend "Video only"; with
-                        the MilkDrop visuals "Viz. only"); [f] or [ESC] brings the frame back
+                        the MilkDrop visuals "Viz. only"); the lyric line stays over the picture
+                        (switch it off with [TAB] or [SHIFT+']); [f] or [ESC] brings the frame back
 [m]                     the video or the MilkDrop visuals (VideoFullSource=). With the visuals,
                         [SHIFT+UP/DOWN] goes through their own layouts: MilkDrop / + osci /
                         + osci and spectrogram / quartet / video left and MilkDrop right
@@ -1456,7 +1464,8 @@ with a video are highlighted) and shows a preview of the connected video.
 
 [ Delete COMPLETE VIDEO FILE connected to track ]   Deletes the video file of the song you are on
                                                     (two questions).
-[ Delete Connection (Not the Video itself) ] / [DEL]
+)WIZ",
+R"WIZ([ Delete Connection (Not the Video itself) ] / [DEL]
                                                     Only removes the connection; the video file
                                                     stays.
 
@@ -1467,8 +1476,7 @@ when no song is the target).
 
 [FETCH VIDEOS [ALT+v] (macOS: [SHIFT+d]):]
 Finds the videos of many songs at once, shows the video files and deletes unused ones. See 2.3.7
-)WIZ",
-R"WIZ(VIDEO FETCH (Curating Your Files).
+VIDEO FETCH (Curating Your Files).
 
 SEARCH AND LISTS:[[Header]]
 A normal search lists songs and the videos without a song of their name.
@@ -1489,13 +1497,15 @@ KEY[[Legend]]         ACTION[[Legend]]
 The visualizations, one key. The music player shows them in the field right of the meta data
 (where the lyrics are), the radio in the scope block right of the station info.
 
-[,/.]   cycles the field: lyrics (player only), sphere, oscilloscope, spectrogram, MilkDrop back and forth
+[,/.]   cycles the field: lyrics (player only), sphere, oscilloscope, spectrogram, MilkDrop, Chladni back
+        and forth
 [:]     the MilkDrop visuals overlay (all three modes; the audio book keeps its own MilkDrop options)
 
 WHAT IS IN THE CYCLE: [[Header]]
 A view that is switched off in the settings tab ANIMA/VIZ (Use Lyrics Engine, Use Oscilloscope, Use
-Spectrogram, Use Sphere, Use MilkDrop) is skipped by [,/.]. The order of the views is set on the tab
-ANIMA/VIZ (Viz Order 1 to 6). The view Mousiki starts with is Lyrics/Viz Default on the same tab; [,/.]
+Spectrogram, Use Sphere, Use MilkDrop, Use Chladni) is skipped by [,/.]. The order of the views is set on
+the tab
+ANIMA/VIZ (Viz Order 1 to 7). The view Mousiki starts with is Lyrics/Viz Default on the same tab; [,/.]
 only changes the visualizations while the program runs.
 
 WHAT THEY SHOW: [[Header]]
@@ -1580,13 +1590,15 @@ refresh rate (60, 120, 165 Hz ...):
 [)]   scope window            German keyboard SHIFT+9, English keyboard SHIFT+0
 [(]   spectrogram window      German keyboard SHIFT+8, English keyboard SHIFT+9
 [;]   MilkDrop window         German keyboard SHIFT+, (beside [:]), US / UK keyboard [|] (SHIFT+\)
+[ALT+w] Chladni window        every keyboard (see 2.5.5)
 With the waterfall chosen ([SHIFT+i], View) the spectrogram window shows it too, at the refresh rate of
 the monitor, the graphs gliding back smoothly.
 Spectrogram and waterfall, image and braille, each keep their own values (colors, scale, gain ...):
 switching
 View or Style in [SHIFT+i] brings that look's values in. Each view also remembers its own style: braille
 for the spectrogram does not make the waterfall braille, and a view never opened starts as an image with
-defaults.
+)WIZ",
+R"WIZ(defaults.
 In the window: [F] or [F11] switches to fullscreen, [T] always on top, [ESC] or [Q] close.
 The MilkDrop window gets finished pictures instead of audio: the engine stays in the player, so presets,
 [:] and the preset overlay work as usual; the terminal shows a note meanwhile.
@@ -1595,8 +1607,7 @@ problem can only close the window, never stall the music or the terminal.
 Position and size are remembered, and the windows stay open when you switch player <-> radio.
 
 NOTE: They need SDL2 (Windows packages include it; Linux: libsdl2-2.0-0, macOS: brew install sdl2).[[Legend]]
-)WIZ",
-R"WIZ(
+
 [[New Page]]
 2.5.4 MILKDROP [[Header]]
 
@@ -1663,7 +1674,47 @@ MilkDropWindowResolution). All visuals analyze the decoded signal, so volume, eq
 never change the picture.
 
 [[New Page]]
-2.5.5 CREATOR [[Header]]
+2.5.5 CHLADNI FIGURES [[Header]]
+
+Sand on a vibrating plate: the music drives a metal plate, the sand is shaken off the parts that move
+and piles up along the lines that stand still. Those nodal lines make the old Chladni figures, and
+every pitch has its own: low notes draw a few wide curves, high notes a fine lattice. In the field
+next to the oscilloscope, the spectrogram and MilkDrop: [,/.] steps to it. Music player, radio and
+audio book player have it.
+
+KEYS: [[Header]]
+[>]       options overlay (German keyboard SHIFT+<, US keyboard SHIFT+.): the same rows as Settings ->
+          ANIMA/VIZ -> CHLADNI, live; [R] puts the defaults back
+[ALT+g]   full screen: LEFT / RIGHT image / braille, UP / DOWN sand / sand + lines; [>] opens the
+          options over it, [ESC] closes
+[ALT+w]   its own window at the monitor's refresh rate (2.5.3; [F] fullscreen, [T] on top, [ESC] close)
+(On a Mac ALT is the Option key; where the terminal does not send it as Meta, rebind it in the
+settings tab REFERENCE.)
+In the radio the same three: [>] options overlay, [SHIFT+g] full screen, [*] window (rebind them in
+Settings -> REFERENCE; the Chladni rows are in the radio's ANIMA/VIZ tab and OsciSphere=chladni).
+
+HOW THE SOUND MAKES THE FIGURE: [[Header]]
+The newest sound is split into pitches; the strongest peaks (Voices, 1 to 8) each drive one vibration
+mode of the plate. The higher the pitch the finer the figure (MinFreq / MaxFreq: the pitches that
+map to the simplest / the finest one, Complexity: how fine the finest one is); a pitch between two
+modes is shared by both, so a gliding voice morphs the figure smoothly. How fast it follows the
+music is Morph Speed. In a silent moment the figure stays, the loudness shakes the sand (Agitation).
+
+LOOKS: [[Header]]
+Style image (Kitty graphics / Sixel; braille where the terminal has neither) or braille dots. Figure:
+sand (grains: Grains 5000 to 200000) or sand + lines (the nodal lines drawn over the sand). Line Width,
+Glow (bloom) and Afterglow (a grain leaves a trail) tune the picture. Shapes: shifting (default) lets the
+figure change its whole shape like a real plate does (crosses, diamonds, rings, stars, grids; the loudness
+and a glide of the pitch move it), classic keeps the cross-like figures. Layout: one plate in the middle
+or fill (the plate repeats, mirrored, over the whole picture). Colors: gradient (default) lays the VIZ
+gradient of the colors tab over the picture from left to right, the other colors are the
+)WIZ",
+R"WIZ(oscilloscope's palettes, by distance from the centre. The video effects work here as well: Effect /
+Use Effect / Chladni Dither Pattern are the rows of the video and MilkDrop. Frame Rate (30 to 165)
+is the screen's refresh rate while the figures are on; Dot Threshold is for the braille style.
+
+[[New Page]]
+2.5.6 CREATOR [[Header]]
 
 OPEN:[[Header]] [^] (on a German keyboard: [^] then [SPACE]) opens the creator. The first row picks the
 mode: Text to sound, or Microphone.
@@ -1725,8 +1776,7 @@ Electronic, Hip-Hop, Acoustic, Loudness), then come your own.
 
 PREAMP: [[Header]]
 Boosting bands would clip, so the level is lowered by the height of your loudest point (e.g. -7.1 dB
-)WIZ",
-R"WIZ(for Bass Boost). A strong boost is therefore slightly quieter: turn the volume up. When the
+for Bass Boost). A strong boost is therefore slightly quieter: turn the volume up. When the
 equalizer is off it is bypassed completely.
 
 NOTE:[[Header]] The radio keeps its own curve and its own presets (in radio_config.txt).
@@ -1815,7 +1865,8 @@ in), [ESC] closes. The device in use is marked "in use".
 SWITCHING: [[Header]]
 A track that plays goes on at the same place on the new device (a paused one stays paused); the radio
 stream goes on without stopping. A device that is not there (unplugged) plays on the default one until
-it is back, the overlay then lists it as "(not found)".
+)WIZ",
+R"WIZ(it is back, the overlay then lists it as "(not found)".
 
 ONE CHOICE FOR ALL MODES: [[Header]]
 The choice is written to config.txt at once (AudioDevice=, the name as the system gives it; empty
@@ -1889,8 +1940,7 @@ MOVING AND EDITING: [[Header]]
 [ENTER]      a switch or a pick from words (true / false, a look ...): changes it, like [->]; a number, a
              colour or a path: edit it as free text
 
-)WIZ",
-R"WIZ(SEARCHING: [[Header]]
+SEARCHING: [[Header]]
 [/] ([SHIFT+7] on a German keyboard) searches the options of every tab by name, value, description or
 key. Type a few words: the results appear while you type, the tab bar and the live preview follow the
 highlighted one ([UP]/[DOWN] choose, [SHIFT+UP/DOWN] jump 5). [ENTER] goes to the tab and the row of the
@@ -1964,7 +2014,8 @@ marquee.
                                                   opens with.
 
 [Display queue:][[Legend]]                                    shows or hides the Queue panel (not in the audio book
-                                                  mode).
+)WIZ",
+R"WIZ(                                                  mode).
 
 [MODES ON/OFF AND ORDER:][[Header]]
 [Use Music Player / Use Radio / Use Audio Books:][[Legend]]   false = the mode is left out of the [SHIFT and +]
@@ -2005,8 +2056,7 @@ marquee.
                                                   "CaskaydiaMono Nerd Font Mono, Mousiki Corners", and
                                                   restart Windows Terminal. Without the font the lines
                                                   are heavy but the round corners stay thin. Each mode
-)WIZ",
-R"WIZ(                                                  keeps its own value.
+                                                  keeps its own value.
 
 [AUDIO:][[Header]]
 [Choose Audio Device:][[Legend]]                              shows the sound output in use (System Default unless
@@ -2061,7 +2111,8 @@ R"WIZ(                                                  keeps its own value.
                                                   track; costs next to no CPU or memory. Long tracks (over
                                                   about 3 minutes at the default 64 MB) are cut too: the
                                                   end once the whole file has been read, a few seconds in.
-[Silence Below:][[Legend]]                                     -40 ... -80 dB (default -60): what counts as silence.
+)WIZ",
+R"WIZ([Silence Below:][[Legend]]                                     -40 ... -80 dB (default -60): what counts as silence.
 
 [TERMINAL:][[Header]]
 [Black Background:][[Legend]]                                 on = the terminal is black and plain text takes the
@@ -2100,8 +2151,7 @@ R"WIZ(                                                  keeps its own value.
 
 [Reduce Motion When Paused:][[Legend]]                       true = paused (or nothing playing) and untouched for
                                                   the Reduce Motion Delay (3 seconds): the screen is
-)WIZ",
-R"WIZ(                                                  redrawn about 10 times a second, and 4 times a second
+                                                  redrawn about 10 times a second, and 4 times a second
                                                   once it has stood still for 2 seconds (less CPU, less
                                                   traffic over SSH). MilkDrop is drawn at 10 pictures a
                                                   second then. Any key brings the full rate back. A
@@ -2155,7 +2205,8 @@ R"WIZ(                                                  redrawn about 10 times a
                                                   widgets/playerctl, macOS Now Playing; the system media
                                                   keys control Mousiki. Has not been tested well for every
                                                   OS. Feel free to report issues on Github!
-
+)WIZ",
+R"WIZ(
 [AUDIO BOOK NAMES:][[Header]]
 In the audio book mode some rows carry the book's own names (same meaning as in the other modes):
 [Viz/Notes Field:][[Legend]] = Viz/Lyrics Field: the field under the meta data (the book's notes, the oscilloscope,
@@ -2197,8 +2248,7 @@ This category is only available in the audio book mode only...
                                                   the risky ones (joined ones like the black cat, flags,
                                                   skin tones, red heart-style forms, keycaps) become ?;
                                                   Off = every emoji itself is drawn.
-)WIZ",
-R"WIZ(
+
 [Marquee Scrolling:][[Legend]]                                on (default) = a name that is too long for its column
                                                   scrolls while the row is hovered; off = it is cut off
                                                   with ...
@@ -2264,7 +2314,8 @@ Latin letters are switched with ["] (SHIFT+' on a US keyboard, SHIFT+2 on a Germ
 [LYRICS/VIZ FIELD:][[Header]]  
 [Lyrics/Viz Default:][[Legend]]                               With what the view field starts with.
 [When No Lyrics Show][[Legend]]                               What the lyrics area shows when there are no lyrics:
-                                                  the view you pick, or nothing.
+)WIZ",
+R"WIZ(                                                  the view you pick, or nothing.
 [When No Video Shows][[Legend]]                               What the video view shows when the track has no video:
                                                   the lyrics (default), a visual or nothing.
 
@@ -2277,7 +2328,7 @@ Latin letters are switched with ["] (SHIFT+' on a US keyboard, SHIFT+2 on a Germ
 [Use Video:][[Legend]]                                        The video mode ([&] key) as a setting; the video view
                                                   is the 5th place of the [,/.] cycle (Viz Order 5).
                                                   The preview plays a short sample video in a loop.
-[Use Lyrics Engine / Use Oscilloscope / Use Spectrogram / Use Sphere / Use MilkDrop:][[Legend]]
+[Use Lyrics Engine / Use Oscilloscope / Use Spectrogram / Use Sphere / Use MilkDrop / Use Chladni:][[Legend]]
                                                   When a Viz. is set to false it leaves that view out of
                                                   the [,/.] cycle entirely. The oscilloscope/spectrogram,
                                                   overlays and their extra window modes remain functional!
@@ -2306,13 +2357,14 @@ Latin letters are switched with ["] (SHIFT+' on a US keyboard, SHIFT+2 on a Germ
                                                     video shows it.
 [Video Size][[Legend]] Regular / cropped / full / framed picture in the small field.
 [Video Effect][[Legend]]                                      A retro look for the picture (also in the full screen
-)WIZ",
-R"WIZ(                                                  video, with a preview here).
+                                                  video, with a preview here).
 [Video Contrast][[Legend]]                                    More contrast for the picture, like Cover Contrast.
 [Video Brightness][[Legend]]                                  50 % = as it is, lower darker, higher brighter.
 [Video Colors][[Legend]]                                      0 = greyscale .. 100 % as they are.
 [Video Chromatic Aberration][[Legend]]                        Red and blue pushed apart: off / subtle / medium /
                                                   strong.
+[Video Effect Toggle][[Legend]]                              The effect on or off at once; the choice under Video
+                                                  Effect stays (also in the video menus).
 [Video Base Layer][[Legend]]                                  The structure under the tube looks: scanlines /
                                                   aperture grille / shadow mask / slot mask / clean
                                                   (default).
@@ -2360,7 +2412,8 @@ R"WIZ(                                                  video, with a preview he
                                                   cover keeps the disk.
 
 [Cover Mode:][[Legend]]                                       chooses how it is shown (seven ways):
-                                                  1. Just Cover - the cover in its own colours. 2. Cover
+)WIZ",
+R"WIZ(                                                  1. Just Cover - the cover in its own colours. 2. Cover
                                                   with Gradient - a grey version of the cover under the
                                                   disk's gradient colours, a slow wave that moves
                                                   diagonally over the picture, from the upper left to the
@@ -2396,8 +2449,7 @@ R"WIZ(                                                  video, with a preview he
 [Cover Brightness:][[Legend]]                                 0% .. 100% in steps of 5% (default 50%). Cover behind
                                                   Disk looks: the cover is spread over the whole
                                                   brightness range (bright like the plain disk), its dark
-)WIZ",
-R"WIZ(                                                  parts are lifted to at least this share and it is
+                                                  parts are lifted to at least this share and it is
                                                   sharpened. Audio book cover with the wave: a brightness
                                                   curve, 50% = as it is, more = brighter, less = darker.
 [Cover Colors:][[Legend]]                                     0% .. 100% in steps of 5% (default 0%). How much of the
@@ -2442,7 +2494,8 @@ R"WIZ(                                                  parts are lifted to at l
                                                   cover.jpg and its like), the file's picture last
                                                   Within File First: inside the file; then only a closely
                                                   named picture of the folder (no cover.jpg)
-                                                  Image in Folder Only: never looks inside the files
+)WIZ",
+R"WIZ(                                                  Image in Folder Only: never looks inside the files
                                                   Within File Only: never looks in the folder
 
 
@@ -2485,10 +2538,31 @@ R"WIZ(                                                  parts are lifted to at l
                                                   (PICTURE) in the player and the radio.
 
 
+[CHLADNI:][[Header]]
+[Chladni Style / Figure:][[Legend]]                           image or braille; sand or sand + lines
+                                                  (ChladniStyle, ChladniFigure).
+[Shapes:][[Legend]]                                           shifting (default): the figure changes its
+                                                  shape like a real plate; classic: the cross-like
+                                                  figures only (ChladniShapes).
+[Grains / Voices:][[Legend]]                                  60000 grains, 4 spectral peaks (defaults;
+                                                  ChladniGrains, ChladniVoices).
+[Morph Speed / Agitation / Line Width:][[Legend]]             50 %, 50 %, 40 % (ChladniMorphSpeed,
+                                                  ChladniAgitation, ChladniLineWidth).
+[Glow / Afterglow:][[Legend]]                                 60 %, 30 % (ChladniGlow, ChladniAfterglow).
+[Min / Max Frequency / Complexity:][[Legend]]                 55 Hz, 3520 Hz, 16 (ChladniMinFreq,
+                                                  ChladniMaxFreq, ChladniComplexity).
+[Layout / Colors:][[Legend]]                                  one plate, gradient (ChladniLayout,
+                                                  ChladniColors).
+[Frame Rate / Dot Threshold:][[Legend]]                       30 fps, 28 % (ChladniFrameRate,
+                                                  ChladniDotThreshold).
+[Use Effect / Effect / Dither Pattern:][[Legend]]             on, off, auto: the video effect over the figures
+                                                  (ChladniEffectOn, ChladniEffect, ChladniDither).
+                                                  The keys: HKeyChladniMenu [>], HKeyChladniFull
+                                                  [ALT+g], HKeyChladniWindow [ALT+w].
+
 [SPHERE:][[Header]]
 [Pause Sphere:][[Legend]]                                     false (default) = the sphere keeps turning while the
-)WIZ",
-R"WIZ(                                                  track is paused, at the full frame rate; true = it
+                                                  track is paused, at the full frame rate; true = it
                                                   stops while paused and the screen calms down.
 
 
@@ -2520,7 +2594,8 @@ R"WIZ(                                                  track is paused, at the 
                                                   program (default: Hi-Fi).
 [Hi-Fi Resolution:][[Legend]]                                 (Hi-Fi only) Fine = a step per dot column, Rough = a
                                                   step per two dot columns.
-[Hi-Fi Channels:][[Legend]]                                   (Hi-Fi only) Stereo or Mono (only for the display).
+)WIZ",
+R"WIZ([Hi-Fi Channels:][[Legend]]                                   (Hi-Fi only) Stereo or Mono (only for the display).
 [Hi-Fi Channel Gap:][[Legend]]                                (Hi-Fi only) Add or remove the empty dot column between
                                                   the two channels (default: add).
 [Hi-Fi Height:][[Legend]]                                     (Hi-Fi only) Full, Medium, Low or Very low: Medium, Low
@@ -2589,8 +2664,7 @@ R"WIZ(                                                  track is paused, at the 
 2.8.5 PATHS TAB [[Header]]
 
 [LOCAL PATH][[Header]] the folders scanned for music (several, plus "+ new path"; one LocalMusicPath= line
-)WIZ",
-R"WIZ(each in config.txt)
+each in config.txt)
 [DOWNLOAD PATH][[Header]]                                     where [y] saves streams
 [PLAYLIST PATH][[Header]]                                     one folder for all playlists
 [PLAYLIST EXPORT PATH][[Header]]                              where [e] writes M3U8 / M3U (default: playlists\export)
@@ -2621,7 +2695,8 @@ have unsaved changes.
 
 [[New Page]]
 2.8.6 REFERENCE TAB (HOTKEYS) [[Header]]
-
+)WIZ",
+R"WIZ(
 REFERENCE TAB: [[Header]]
 The longest tab. It lists every rebindable command, grouped like the cheat sheet (PLAYBACK,
 NAVIGATION & VIEW, VIZ, LYRICS & KARAOKE (LYRICS & KARAOKE there), VISUALIZATIONS, SEARCH, QUEUE,
@@ -2719,8 +2794,7 @@ FROM TOP TO BOTTOM: [[Header]]
 TOP PANE:[[Header]] 
 Consists of the ON AIR sign (OFF AIR while nothing is live), the station info (station, title,
 artist, genre, bitrate, sampling rate, type, country), a spectrum under it and the oscilloscope,
-)WIZ",
-R"WIZ(sphere or spectrogram on the right.
+sphere or spectrogram on the right.
 
 FREQUENCY BAND (MHz):[[Header]] 
 Shows a tuning dial. The needle shows the tuned station, dots mark the other stations of your list. 
@@ -2767,7 +2841,8 @@ Press one on the main screen to recall that slot. [SHIFT+<-/->] switches to the 
 preset. The name of the active preset list is in the pane title: e.g. PRESETS (Morning).
 
 THE PRESETS MENU:[[Header]] 
-[SHIFT+p] opens it and is where preset lists can be created. A small [◀] behind a pane's 
+)WIZ",
+R"WIZ([SHIFT+p] opens it and is where preset lists can be created. A small [◀] behind a pane's 
 title shows which pane is focused, just as in the music player. Names are 1 to 24 characters 
 and unique. Every change is written to presets.txt at once.
 
@@ -2881,8 +2956,7 @@ RECORD, INCLUDING THE MINUTES BEFORE YOU PRESSED: [[Header]]
 -> The last 1 / 5 / 10 / 15 / 30 minutes
 -> Everything buffered
 A row says "only m:ss" when the buffer does not reach that far back and then starts at the oldest audio.
-)WIZ",
-R"WIZ(
+
 [UP]/[DOWN] choose   [ENTER] or [y] start   [ESC] cancel   [y] again while it runs: stop
 While it runs the footer of the dial shows REC mm:ss.
 
@@ -2931,7 +3005,8 @@ As usual [s] opens the radio settings. Same frame, tab strip and editing keys as
 
 SEARCHING: [[Header]]
 [/] ([SHIFT+7] on a German keyboard) searches the options of every tab by name, value, description or
-key: the results appear while you type, the tab bar and the preview follow the highlighted one
+)WIZ",
+R"WIZ(key: the results appear while you type, the tab bar and the preview follow the highlighted one
 ([UP]/[DOWN] choose, [SHIFT+UP/DOWN] jump 5). [ENTER] goes to the option, [ESC] clears the query and
 then goes back to where you were.
 
@@ -3017,8 +3092,7 @@ chapter that plays is paused and everything stays as it was.
 
 SETTING IT UP: [[Header]] 
 Settings -> PATHS -> AUDIO BOOK PATH takes ONE folder (also listed in the radio's
-)WIZ",
-R"WIZ(settings). Every folder in it that directly holds audio files is one book; the files in it are its
+settings). Every folder in it that directly holds audio files is one book; the files in it are its
 chapters. A .cue file next to each book files records where you last stopped listening.
 The books pane walks through the folders like a tree: a folder that holds other books shows as 
 [> Name  n books], ENTER goes into it (its own audio files come first, then the folders below), 
@@ -3053,7 +3127,8 @@ PLAYBACK SPEED: [[Header]]
              Times, bookmarks, notes and the progress bar stay in the time of the book: at 1.5x a 60
              minute chapter still shows 60:00, it just takes 40 minutes. The music player and the
              radio always play at 1.0x. 
-
+)WIZ",
+R"WIZ(
 THE DEFAULT PICTURE: [[Header]] 
 An image of a women rading a book (a grey version of a colour picture) takes the place of the disk. 
 It is drawn as small braille dots (a 60 x 60 dot field) and stays still; the colour wave of the 
@@ -3138,8 +3213,7 @@ turns it off, since it can become annoying and auto-mark is always on anyways.
 
 [ENTER] on a chapter with SEVERAL time stamps lists them: Auto-mark, Bookmark 1, 2 ..., the notes by
 title, and the start of the chapter; the choice opens the resume offer.
-)WIZ",
-R"WIZ(
+
 [CTRL+SHIFT+u] brings back the last deleted time stamp (up to 30).
 
 NOTES: [[Header]]
@@ -3178,7 +3252,8 @@ book, chapter, time; the newest first, notes last.
            (on the spot / 10 / 20 / 30 / 60 s before / start).
 [SHIFT+p]  opens the book and plays from the time stamp at once; the list stays.
 [SHIFT+d]  discards a time stamp of any kind - a warning asks first; [y] confirms this step.
-[SHIFT+b]  turns an auto-mark into a regular bookmark.
+)WIZ",
+R"WIZ([SHIFT+b]  turns an auto-mark into a regular bookmark.
 [SHIFT+t]  sorting: by the date the stamp was set (newest first), by book (A-Z, the highest chapter 
            and the furthest mark first).
 [ESC]      back to the date sorting, and closes.
@@ -3276,8 +3351,7 @@ drawn by Mousiki in the colours of your theme. In the radio: the ON AIR sign, th
 prev/next station, pause, live, stop.
 
 LISTS (player): on top the local list (tap a title: it plays), below the saved playlists (tap one: its
-)WIZ",
-R"WIZ(titles go into the queue, starts it when nothing plays). A tap on the other list gives it the focus; UP /
+titles go into the queue, starts it when nothing plays). A tap on the other list gives it the focus; UP /
 DOWN move the list in focus a whole page. CLEAR QUEUE at the bottom: tap twice.
 
 STATIONS (radio): the whole station list, tap a station to tune it. UP / DOWN page, BACK returns.
@@ -3312,7 +3386,8 @@ language; the radio has its own commands (5.1.8).
 WHERE TO TYPE IT: [[Header]]
  Where        How to get there                What happens
  -----------  ------------------------------  ----------------------------------------------------
- /c:          [/] then type  c:               The search bar becomes COMMAND LINE. [ENTER] runs the
+)WIZ",
+R"WIZ( /c:          [/] then type  c:               The search bar becomes COMMAND LINE. [ENTER] runs the
                                               line, the reply runs along the top border (a long one
                                               scrolls), [ESC] leaves like any search. The library
                                               pane shows COMMAND HISTORY / OUTPUT meanwhile;
@@ -3392,8 +3467,7 @@ seeks in beta. mousiki --query help gives the list of commands as its answer.
  Command                 What it does                          Answer, for example
  ----------------------  ------------------------------------  ----------------------------------
  queue                   show the queue                        queue: 2 titles / 1. Cupid de Locke
-)WIZ",
-R"WIZ( queue <words>           add the first match to the end        queued Cupid de Locke - The Smashing
+ queue <words>           add the first match to the end        queued Cupid de Locke - The Smashing
                                                                Pumpkins  (queue 2)
  queue next <words>      add it after the current title        queued next: Romance sengen - Kaneko
                                                                Ayano  (queue 3)
@@ -3425,7 +3499,8 @@ R"WIZ( queue <words>           add the first match to the end        queued Cupi
 5.1.6 CLI: SCRIPTS, TIMERS, ALIASES, HOOKS [[Header]]
 
  Command                 What it does                          Example
- ----------------------  ------------------------------------  ----------------------------------
+)WIZ",
+R"WIZ( ----------------------  ------------------------------------  ----------------------------------
  echo <text>             print text (for scripts)              echo good night
  log <text>              write a line into the console log     log night mode on
  wait <time>             a script waits: 5, 5s, 2m, 1h30m      wait 90s
@@ -3513,8 +3588,7 @@ WHERE TO TYPE IT: [[Header]]
  "cs:" + words    searches the scripts, ENTER opens the script overlay (CTRL+S save, CTRL+R run)
  SHIFT+c          the console (log, status messages, command line, TAB goes round); in the player it is
                   t, in the radio t is a preset key
-)WIZ",
-R"WIZ( Settings         GENERAL -> CLI / REMOTE / UPDATES -> CLI Scripts opens the overlay
+ Settings         GENERAL -> CLI / REMOTE / UPDATES -> CLI Scripts opens the overlay
 
 ALSO IN THE RADIO: [[Header]]
  alias n = <chain>, unalias    the shared aliases.cli
@@ -3550,7 +3624,8 @@ HTTP FOR HOME ASSISTANT AND SCRIPTS ON OTHER COMPUTERS: [[Header]]
     403 = wrong PIN or RemoteAppCli is off, 504 = no answer within wait (4 s, up to 30).
     GET /api/status?pin=<PIN> gives the playing state as JSON.
     The PIN can also come in a header (X-Mousiki-Pin: <PIN>) instead of ?pin=: it then stays out of logs.
-
+)WIZ",
+R"WIZ(
 LIMITS: [[Header]]
  A name (not an IP address)   needs RemoteAppHosts=name1,name2 in config.txt (DNS rebinding protection: any
                               other Host is refused)
@@ -3666,6 +3741,7 @@ BigVideoMilkdropNoVideo            false
 VideoCover                         cover
 VideoSize                          full
 VideoFx                            off
+VideoEffectOn                      true
 VideoContrast                      0
 VideoBrightness                    50
 VideoColors                        100
@@ -3691,8 +3767,7 @@ VideoLayoutSpectroStyle            default
 VideoLayoutSpectroView             default
 VideoLayoutScales                  true
 VideoDownHeight                    720
-)WIZ",
-R"WIZ(VideoMode                          true
+VideoMode                          true
 VideoView                          false
 NoVideoViz                         lyrics
 NoLyricsViz                        osci
@@ -3709,6 +3784,7 @@ UseOscilloscope                    true
 UseSpectrogram                     true
 UseSphere                          true
 UseMilkDrop                        true
+UseChladni                         true
 MilkDropView                       false
 MilkDropPresets                    (empty)
 MilkDropDefaultPreset              (empty)
@@ -3740,6 +3816,27 @@ MilkDropEffectOn                   true
 MilkDropDither                     auto
 MilkDropAspectRatio                auto
 MilkDropSixelColors                adaptive
+ChladniStyle                       image
+ChladniFigure                      sand
+ChladniShapes                      shifting
+ChladniGrains                      60000
+ChladniVoices                      4
+ChladniMorphSpeed                  50
+ChladniAgitation                   50
+ChladniLineWidth                   40
+ChladniGlow                        60
+ChladniAfterglow                   30
+ChladniMinFreq                     55
+)WIZ",
+R"WIZ(ChladniMaxFreq                     3520
+ChladniComplexity                  16
+ChladniLayout                      one plate
+ChladniColors                      gradient
+ChladniFrameRate                   30
+ChladniDotThreshold                28
+ChladniEffect                      off
+ChladniEffectOn                    true
+ChladniDither                      auto
 VizOrder                           sphere,osci,spectro,lyrics,video,m
 OsciDecay                          0.80
 OsciDotThreshold                   0.28
@@ -3893,8 +3990,7 @@ TrimThreshold                      -60
 NormalizeTargetLufs                -16
 NormalizeMaxBoostDb                9
 EqualizerEnabled                   false
-)WIZ",
-R"WIZ(EqualizerBands                     0,0,0,0,0,0,0,0,0,0
+EqualizerBands                     0,0,0,0,0,0,0,0,0,0
 ConsoleVerbosity                   basic
 SleepFade                          true
 MenuIndexClassic                   false
@@ -3934,7 +4030,8 @@ DecreaseVolume                     -
 AddHoveringSongToQueue             a
 RemoveHoveringSongFromQueue        d
 SwitchBetweenCards                 TAB
-FilterForFolder                    f
+)WIZ",
+R"WIZ(FilterForFolder                    f
 ClearFilter                        c
 Quit                               q
 DownloadStream                     y
@@ -3972,6 +4069,9 @@ SpectroWindow                      (
 MilkdropWindow                     ;
 QueueAddEnd                        e
 SpectroFull                        U
+ChladniMenu                        >
+ChladniFull                        ALT+G
+ChladniWindow                      ALT+W
 NormMenu                           V
 VisualsMenu                        :
 VideoFx                            g

@@ -222,32 +222,40 @@ void App::milkdrop_window_sync(bool check_alive) {
 //     is on (When No Lyrics Show to "none" when there is none; Lyrics/Viz to the lyrics when they are all that is left).
 // Returns a sentence about what was changed ("" = nothing), for the status line.
 std::string App::enforce_visual_switches(int changed) {
-    static const char* const names[4] = {"sphere", "oscilloscope", "spectrogram", "lyrics"};
-    static const char* const use_rows[4] = {"Use Sphere", "Use Oscilloscope", "Use Spectrogram", "Use Lyrics"};
+    // (indexed by the view's number: 0 sphere, 1 oscilloscope, 2 spectrogram, 3 lyrics, 4 video, 5 MilkDrop, 6 Chladni)
+    static const char* const names[7] = {"sphere", "oscilloscope", "spectrogram", "lyrics", "video", "milkdrop", "chladni"};
+    static const char* const use_rows[7] = {"Use Sphere", "Use Oscilloscope", "Use Spectrogram", "Use Lyrics", "Use Video", "Use MilkDrop", "Use Chladni"};
     Settings& s = settings_;
     std::string note;
     auto add = [&](const std::string& t) { note += (note.empty() ? "" : "; ") + t; };
-    auto set_use = [&](int v, bool on) { (v == 0 ? s.use_sphere : v == 1 ? s.use_osci : v == 2 ? s.use_spectro : s.use_lyrics) = on; };
+    auto set_use = [&](int v, bool on) { (v == 0 ? s.use_sphere : v == 1 ? s.use_osci : v == 2 ? s.use_spectro : v == 6 ? s.use_chladni : s.use_lyrics) = on; };
+    auto is_visual = [](int v) { return v <= 2 || v == 6; };   // the pictures that can stand in for the lyrics: sphere, oscilloscope, spectrogram, Chladni
+    // viz_default counts MilkDrop as 6 and Chladni as 7 (4 = last used, 5 = video); the others use the view's number
+    auto def_view = [&]() { return s.viz_default == 7 ? 6 : s.viz_default; };
+    const bool def_is_visual = (s.viz_default <= 2 || s.viz_default == 3 || s.viz_default == 7);
     // 1. explicit picks
-    if (changed == kSidLyricViz && s.viz_default <= 3 && !s.viz_usable(s.viz_default)) { set_use(s.viz_default, true); add(std::string(use_rows[s.viz_default]) + " turned on"); }
-    if (changed == kSidNoLyricsViz && s.nolyrics_viz <= 2 && !s.viz_usable(s.nolyrics_viz)) { set_use(s.nolyrics_viz, true); add(std::string(use_rows[s.nolyrics_viz]) + " turned on"); }
-    if (changed == kSidNoVideoViz && s.novideo_viz <= 2 && !s.viz_usable(s.novideo_viz)) { set_use(s.novideo_viz, true); add(std::string(use_rows[s.novideo_viz]) + " turned on"); }
+    if (changed == kSidLyricViz && def_is_visual && !s.viz_usable(def_view())) { set_use(def_view(), true); add(std::string(use_rows[def_view()]) + " turned on"); }
+    if (changed == kSidNoLyricsViz && is_visual(s.nolyrics_viz) && !s.viz_usable(s.nolyrics_viz)) { set_use(s.nolyrics_viz, true); add(std::string(use_rows[s.nolyrics_viz]) + " turned on"); }
+    if (changed == kSidNoVideoViz && is_visual(s.novideo_viz) && !s.viz_usable(s.novideo_viz)) { set_use(s.novideo_viz, true); add(std::string(use_rows[s.novideo_viz]) + " turned on"); }
     // 2. what a switch that is off takes with it
     if (!s.use_lyrics && s.element_lyrics) { s.element_lyrics = false; add("the field no longer shows the lyrics"); }
-    if (s.viz_default <= 3 && !s.viz_usable(s.viz_default)) {
-        const int n = s.viz_step(s.viz_default, 1, false);
-        if (n != s.viz_default) { s.viz_default = n; add(std::string("Lyrics/Viz Default -> ") + kVizNames[n]); }
+    if (def_is_visual && s.viz_default != 3 && !s.viz_usable(def_view())) {
+        const int n = s.viz_step(def_view(), 1, false);
+        if (n != def_view()) { s.viz_default = n == 6 ? 7 : n; add(std::string("Lyrics/Viz Default -> ") + names[n]); }
+    } else if (s.viz_default == 3 && !s.viz_usable(3)) {
+        const int n = s.viz_step(3, 1, false);
+        if (n != 3) { s.viz_default = n == 6 ? 7 : n; add(std::string("Lyrics/Viz Default -> ") + names[n]); }
     }
-    if (s.nolyrics_viz <= 2 && !s.viz_usable(s.nolyrics_viz)) {
+    if (is_visual(s.nolyrics_viz) && !s.viz_usable(s.nolyrics_viz)) {
         const int n = s.viz_step(s.nolyrics_viz, 1, true);
         s.nolyrics_viz = n != s.nolyrics_viz ? n : 3;
         add(std::string("When No Lyrics Show -> ") + (s.nolyrics_viz == 3 ? "none" : names[s.nolyrics_viz]));
     }
-    if (s.novideo_viz <= 2 && !s.viz_usable(s.novideo_viz)) {
+    if (is_visual(s.novideo_viz) && !s.viz_usable(s.novideo_viz)) {
         s.novideo_viz = 4;
         add("When No Video Shows -> lyrics");
     }
-    if (s.lyric_viz <= 2 && !s.viz_usable(s.lyric_viz)) {
+    if (is_visual(s.lyric_viz) && !s.viz_usable(s.lyric_viz)) {
         const int n = s.viz_step(s.lyric_viz, 1, true);
         if (n != s.lyric_viz) { s.lyric_viz = n; add(std::string("Lyrics/Viz -> ") + names[n]); }
         else if (s.use_lyrics && !s.element_lyrics) { s.element_lyrics = true; add("Lyrics Engine turned on (no visual is left)"); }

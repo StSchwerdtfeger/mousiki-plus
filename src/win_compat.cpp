@@ -586,6 +586,8 @@ int win_poll_key() {
             g_last_key_was_arrow = false;
             return kKeyAltV;
         }
+        if ((st & LEFT_ALT_PRESSED) != 0 && !ctrl && k.wVirtualKeyCode == 'G') { g_last_key_was_arrow = false; return kKeyAltG; }   // Alt+G: the Chladni full screen
+        if ((st & LEFT_ALT_PRESSED) != 0 && !ctrl && k.wVirtualKeyCode == 'W') { g_last_key_was_arrow = false; return kKeyAltW; }   // Alt+W: the Chladni window
     }
 
     // Ctrl+C / Ctrl+X / Ctrl+V -- the clipboard keys of the single-line text

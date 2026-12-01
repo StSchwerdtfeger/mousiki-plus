@@ -70,6 +70,12 @@ int main(int argc, char** argv) {
         // (_Exit: with its reader thread still inside fread() on stdin, a normal exit() waits for stdin's lock for ever -- the window would be gone but the process not)
         std::_Exit(muisc::milkdrop_window_main());
     }
+    if (argc > 1 && std::string(argv[1]) == "--chladni-window") {   // the Chladni window (finished pictures from the player)
+#if defined(_WIN32)
+        muisc::win_bootstrap_env();
+#endif
+        std::_Exit(muisc::milkdrop_window_main(true));
+    }
 #if defined(_WIN32)
     // Order matters. Both of these have to happen before App's constructor
     // runs: it loads settings, which resolves $HOME, and it may log, which
@@ -185,6 +191,7 @@ int main(int argc, char** argv) {
         muisc::scope_window_close();            // the scope window (if open) closes with the program
         muisc::spectro_window_close();          // and the spectrogram window
         muisc::milkdrop_window_close();         // and the MilkDrop window
+        muisc::chladni_window_close();          // and the Chladni window
         muisc::terminal_release_alt_screen();   // (only does something when a mode ended for a switch and the other one never started)
         muisc::terminal_font::restore();        // the terminal's own font again (Terminal.app window, iTerm2 profile, console window)
     } catch (const std::exception& e) {

@@ -730,6 +730,8 @@ int TerminalIO::poll_key_raw() {
         if (seq[0] == 'l' || seq[0] == 'L') { g_last_key_was_arrow = false; return kKeyAltL; }
         if (seq[0] == 'c' || seq[0] == 'C') { g_last_key_was_arrow = false; return kKeyAltC; }   // Alt+C: the cover fetch overlay
         if (seq[0] == 'v' || seq[0] == 'V') { g_last_key_was_arrow = false; return kKeyAltV; }   // Alt+V: the fetch videos overlay
+        if (seq[0] == 'g' || seq[0] == 'G') { g_last_key_was_arrow = false; return kKeyAltG; }   // Alt+G: the Chladni full screen
+        if (seq[0] == 'w' || seq[0] == 'W') { g_last_key_was_arrow = false; return kKeyAltW; }   // Alt+W: the Chladni window
         // Option/Alt+Left and +Right as macOS Terminal.app and iTerm2 send them
         // out of the box: the readline word-movement pair ESC b / ESC f rather
         // than xterm's "ESC [ 1 ; 3 D" / "ESC [ 1 ; 3 C" (still handled below).

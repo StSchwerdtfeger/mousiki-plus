@@ -12,6 +12,13 @@ namespace muisc {
 
 namespace fs = std::filesystem;
 
+// The "artist" a file gets from its folder while its tags are not read (lists, queue, video fetch): the folder's name -- but "-" (none)
+// for a folder the user set as a library folder (a music path, the download folder: whatever yt-dlp writes lands directly in it, and
+// "MeowerShell-yt-dlp - Title" is not an artist) and for a file with no folder name. LocalSource::scan() remembers the folders it
+// was given; the lists that build rows from a path call this, so they all agree.
+std::string folder_artist_for(const fs::path& file);
+void set_library_root_dirs(const std::vector<std::string>& roots_utf8);
+
 // A folder with a file of this name is the creator's folder (the ^ overlay): the library scan leaves its files out, they are
 // only reachable through the overlay's "Created files..." list.
 inline constexpr const char* kCreatorMarker = ".mousiki-creator";
