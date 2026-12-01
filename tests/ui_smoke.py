@@ -6679,9 +6679,11 @@ def settings_cli_row(binary, root, scripts):
                 if label in line and "Preview:" not in line:
                     return line
             return ""
-        for _ in range(17):          # Top Pane Style, Top Pane Ratio, Disk Border, Sharp Corners, Playback, Show Outwritten Mode, Start Mode, Display queue, 6 mode rows, Choose Audio Device, Stereo, Normalize, Rate Cap
-            sess.send(b"\x1b[B", 0.1)
-        sess.send(b"\x1b[B", 0.4)    # Pause Fade
+        for _ in range(60):          # down to Pause Fade (its ↔ marker shows the cursor; no counting, rows above may be added or removed)
+            if "↔" in find("Pause Fade"):
+                break
+            sess.send(b"\x1b[B", 0.15)
+        sess.pump(0.4)
         check("Pause Fade" in find("Pause Fade") and "true" in find("Pause Fade"), "pause fade: the row exists in AUDIO and is true by default: %r" % find("Pause Fade"))
         sess.send(b"\x1b[C", 0.6)
         check("false" in find("Pause Fade"), "pause fade: RIGHT switches it off")
