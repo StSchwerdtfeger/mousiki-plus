@@ -835,8 +835,9 @@ std::vector<std::string> build_lists(const Style& s, const UiModel& m, const Rad
             const StationList& l = m.lists[static_cast<size_t>(m.lvisible[static_cast<size_t>(li)])];
             const std::string cnt = std::to_string(l.items.size()) + (l.items.size() == 1 ? " station" : " stations");
             const int cw = 13;
-            const int nw = std::max(5, inner - 3 - (2 * display_width(s.c.list_separator) + 3) - cw);
-            const std::string text = pad_right(std::to_string(li + 1), 3) + s.c.list_separator + " " + pad_right(truncate_str(shown_text(l.name), nw), nw)
+            const int iw = index_width(static_cast<size_t>(std::max(0, lvis_n)));
+            const int nw = std::max(5, inner - iw - (2 * display_width(s.c.list_separator) + 3) - cw);
+            const std::string text = pad_right(std::to_string(li + 1), iw) + s.c.list_separator + " " + pad_right(truncate_str(shown_text(l.name), nw), nw)
                                    + " " + s.c.list_separator + " " + pad_right(cnt, cw);
             const bool hov = li == lcursor && m.search_focus;
             left.push_back(box_line(s, seg_line({{hov ? s.list_cursor : s.list, text}}, inner), s.border));
@@ -1347,7 +1348,7 @@ std::vector<std::string> build_lists_menu(const Style& s, const UiModel& m, cons
         const int cursor = std::clamp(lm.mcursor, 0, std::max(0, vn - 1));
         const int first = follow_scroll(scroll_id(5), cursor, L, vn);
         const std::string sep = s.c.list_separator;
-        const int idx_w = 3, count_w = 13;
+        const int idx_w = index_width(static_cast<size_t>(std::max(0, vn))), count_w = 13;
         const int name_w = std::max(5, inner - idx_w - (2 * display_width(sep) + 3) - count_w);
         out.push_back(box_top(s, W, pane_title(s, "STATION LISTS (" + std::to_string(vn) + ")", lm.mfocus == ListManageFocus::List), s.border));
         bool any_hover = false;

@@ -572,8 +572,9 @@ std::vector<std::string> build_stations_overlay(const Style& s, const UiModel& m
             }
             const StationList& l = m.lists[static_cast<size_t>(m.lvisible[static_cast<size_t>(li)])];
             const std::string cnt = std::to_string(l.items.size()) + (l.items.size() == 1 ? " station" : " stations");
-            const int nw = std::max(5, inner - 3 - (2 * display_width(sep) + 3) - 13);
-            const std::string text = pad_right(std::to_string(li + 1), 3) + sep + " " + pad_right(truncate_str(shown_text(l.name), nw), nw) + " " + sep + " " + pad_right(cnt, 13);
+            const int iw = index_width(static_cast<size_t>(std::max(0, total)));
+            const int nw = std::max(5, inner - iw - (2 * display_width(sep) + 3) - 13);
+            const std::string text = pad_right(std::to_string(li + 1), iw) + sep + " " + pad_right(truncate_str(shown_text(l.name), nw), nw) + " " + sep + " " + pad_right(cnt, 13);
             out.push_back(box_line(s, seg_line({{li == lcursor && m.search_focus ? s.list_cursor : s.list, text}}, inner), s.border));
         }
         out.push_back(box_bottom(s, W, std::max(0, total - (first + body)) > 0 ? "( " + std::to_string(total - (first + body)) + " more )" : "", s.border_bottom));

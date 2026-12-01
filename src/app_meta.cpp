@@ -538,7 +538,7 @@ std::vector<std::string> App::build_meta_library_panel(int total_width, int heig
         const int rtotal = static_cast<int>(rows.size());
         const int cur = meta_folder_cursor(rows);
         const int rscroll = std::clamp(cur - height / 2, 0, std::max(0, rtotal - height));
-        const int fidx_w = 3;
+        const int fidx_w = index_width(meta_->lib_view.size());
         for (int row = 0; row < height; ++row) {
             const int ri = rscroll + row;
             std::string content;
@@ -578,7 +578,7 @@ std::vector<std::string> App::build_meta_library_panel(int total_width, int heig
     }
 
     int scroll = std::clamp(meta_->lib_selected - height / 2, 0, std::max(0, total - height));
-    const int idx_w = 3;
+    const int idx_w = index_width(static_cast<size_t>(std::max(0, total)));
     for (int row = 0; row < height; ++row) {
         int idx = scroll + row;
         std::string content;
@@ -806,7 +806,7 @@ std::vector<std::string> App::build_meta_fetch_panel(int total_width, int height
     }
 
     int scroll = std::clamp(meta_->fetch_selected - height / 2, 0, std::max(0, total - height));
-    const int idx_w = 3;
+    const int idx_w = index_width(static_cast<size_t>(std::max(0, total)));
     for (int row = 0; row < height; ++row) {
         int idx = scroll + row;
         std::string content;

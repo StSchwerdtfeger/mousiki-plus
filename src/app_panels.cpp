@@ -1812,7 +1812,7 @@ std::vector<std::string> App::build_list_panel(int total_width, int height) cons
     if (!qst_.focus && mode_ != Mode::Search) label += focus_indicator(settings_, border_ansi);
     out.push_back(box_top(label, total_width, border_ansi));
 
-    const int idx_w = 3;
+    const int idx_w = index_width(total);   // 3 columns; a fourth only for a list of 1000 or more
     for (int row = 0; row < height; ++row) {
         int idx = scroll_ + row;
         std::string content;

@@ -4989,6 +4989,37 @@ def ctrl_up_down_edges(binary, root, scripts):
         sess.kill()
 
 
+def index_width_big_library(binary, root, scripts):
+    """The row numbers of the library pane have three columns; from 1000 tracks on a fourth appears and the title column gives up that column."""
+    lib = os.path.join(root, "iwb_music")
+    os.makedirs(lib)
+    for n in range(1, 1002):
+        make_wav(os.path.join(lib, "Song %04d.wav" % n), 1)
+    home = os.path.join(root, "iwb_home")
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nAutoPlay=false\n" % lib)
+    import re
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+    try:
+        sess.wait_for(lambda t: "Song " in t, 30)
+        sess.pump(3.0)
+        rows = [l for l in sess.screen.display if re.search(r"\u2502 \d+ *\| Song", l)]
+        check(rows and all(re.search(r"\u2502 \d{1,4} *\| Song", l) for l in rows), "library pane: rows are numbered")
+        cols = {l.index("| Song") for l in rows}
+        check(len(cols) == 1, "library pane: the separator stands in one column (%s)" % cols)
+        first_col = cols.pop() if cols else -1
+        sess.send(b"\x1b[F", 1.5)   # END: the last row, number 1001
+        rows2 = [l for l in sess.screen.display if re.search(r"\u2502 \d+ *\| Song", l)]
+        check(any(re.search(r"\u2502 1001 *\| Song", l) for l in rows2), "library pane: the last row shows its four-digit number")
+        cols2 = {l.index("| Song") for l in rows2}
+        check(len(cols2) == 1 and first_col >= 0 and cols2 == {first_col}, "library pane: the separator column is the same for every row of a long list (%s vs %s)" % (cols2, first_col))
+        check(sess.alive(), "index width: the program is still running")
+    finally:
+        sess.kill()
+
+
 def video_fx_list_frozen(binary, root, scripts):
     """The effect list: in Settings its preview is a picture (Kitty) of the sample video (the cat) when the track has no video; over the main
     screen the video in the field stands still while the list is open (one decoder: the list's preview plays) and comes back to life when it closes;
@@ -7790,6 +7821,8 @@ def run_scenario(name, binary, root, scripts):
         milkdrop_layouts_style(binary, root, scripts)
     elif name == "overlays_queue_enter":
         overlays_queue_enter(binary, root, scripts)
+    elif name == "index_width_big_library":
+        index_width_big_library(binary, root, scripts)
     elif name == "ctrl_up_down_edges":
         ctrl_up_down_edges(binary, root, scripts)
     elif name == "video_fx_list_frozen":
@@ -7871,7 +7904,7 @@ def run_scenario(name, binary, root, scripts):
 
 
 SCENARIOS = ["narrow80", "narrow100", "main", "read_lyrics_play", "karaoke_timing", "book_speed_and_devices", "paging_and_translit_row",
-             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "queue_search_colors", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "ctrl_up_down_edges", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch"]
+             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "queue_search_colors", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "ctrl_up_down_edges", "index_width_big_library", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch"]
 
 
 def main():

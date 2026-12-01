@@ -254,6 +254,12 @@ bool last_key_was_ctrl();
 // HOME / END as CTRL+Up / CTRL+Down (the first / last row) for a list that has the keys: rewrites `key` and the key flags the way the
 // CTRL+arrow is reported. Does nothing while a text field has the keyboard (there the keys move the caret). Returns true when it did.
 bool home_end_as_ctrl_arrow(int& key);
+// Width of the row numbers of a list of `total` entries: three columns, a fourth (fifth ...) only once the list is long enough to need it.
+inline int index_width(size_t total, int min_w = 3) {
+    int digits = 1;
+    for (size_t n = total; n >= 10; n /= 10) ++digits;
+    return digits > min_w ? digits : min_w;
+}
 // Up / Down step: 1 row, a page (SHIFT) or "all the way" (CTRL; the caller clamps).
 inline int nav_jump(int page) { return last_key_was_ctrl() ? 1000000 : (last_key_was_shifted() ? page : 1); }
 

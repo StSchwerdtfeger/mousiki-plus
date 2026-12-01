@@ -1578,7 +1578,7 @@ std::vector<std::string> App::build_playlist_manage_panel(int total_width, int h
     }
 
     int scroll = std::clamp(playlist_->manage_selected - list_height / 2, 0, std::max(0, total - list_height));
-    const int idx_w = 3;
+    const int idx_w = index_width(static_cast<size_t>(std::max(0, total)));
     for (int row = 0; row < list_height; ++row) {
         int idx = scroll + row;
         std::string content;
