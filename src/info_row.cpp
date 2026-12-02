@@ -10,9 +10,10 @@ namespace muisc {
 namespace {
 
 const char* kSep = " \xc2\xb7 ";   // " · "
-const int64_t kLockHintMs = 4000;
 const int64_t kHoverMs = 2500;    // the track's information
-const int64_t kLegendMs = 5000;   // the legend after it
+const int64_t kLockMs = 2500;     // the queue lock's explanation
+const int64_t kPlayMs = 5000;     // what a track that has just started has
+const int64_t kLegendMs = 5000;   // the legend after it (legend_mode 1)
 const int64_t kHoldMs = 1000;     // a marquee waits on its start
 const int kColsPerSec = 14;       // ... and scrolls this fast
 const int kGap = 4;               // the seam between one round and the next
@@ -29,14 +30,15 @@ std::string search_text() {
     return "/ Local   /y: YouTube   /sc: SoundCloud   /b: Bandcamp   /p: Playlists   /f: Folders   /c: Command   [ESC] Cancel/Clear";
 }
 
-std::string lock_text(const InfoRowInput& in) {
-    const std::string key = "[" + in.lock_key + "] ";
-    if (in.queue_locked) return "queue locked: a played track goes to the end of the queue   " + key + "unlock";
-    return "queue unlocked: a played track leaves the queue   " + key + "lock";
-}
-
 int64_t one_round_ms(const std::string& text) {   // the time one round of the marquee takes
     return static_cast<int64_t>(display_width(text) + kGap) * 1000 / kColsPerSec;
+}
+
+// How long `text` stays: `base`, or longer when it scrolls (shown whole `rounds` times).
+int64_t shown_ms(const InfoRowInput& in, const std::string& text, int width, int64_t base, int rounds) {
+    if (text.empty()) return 0;
+    if (display_width(text) <= width || !in.scroll) return base;
+    return std::max(base, kHoldMs + rounds * one_round_ms(text));
 }
 
 // A text that is cut or scrolls to `width` columns, `elapsed_ms` after it appeared.
@@ -45,7 +47,16 @@ std::string windowed(const InfoRowInput& in, const std::string& text, int width,
     return info_marquee(text, width, elapsed_ms);
 }
 
-bool lock_recent(const InfoRowInput& in) { return in.ms_since_lock_toggle >= 0 && in.ms_since_lock_toggle <= kLockHintMs; }
+// The text that belongs to the last change.
+std::string message_text(const InfoRowInput& in) {
+    switch (in.kind) {
+        case InfoKind::Lock: return info_lock_text(in);
+        case InfoKind::Play: return in.play_text;
+        case InfoKind::Search: return search_text();
+        case InfoKind::Hover: return in.is_track ? info_track_text(in) : std::string();
+    }
+    return std::string();
+}
 
 }  // namespace
 
@@ -59,6 +70,18 @@ std::string info_track_text(const InfoRowInput& in) {
     return out;
 }
 
+std::string play_info_text(bool lyrics, bool translation, int plays) {
+    std::string out = std::string("Lyrics [") + (lyrics ? "+" : "-") + "]" + kSep + "Transl. [" + (translation ? "+" : "-") + "]";
+    if (plays >= 0) out += std::string(kSep) + "Plays: " + std::to_string(plays);
+    return out;
+}
+
+std::string info_lock_text(const InfoRowInput& in) {
+    const std::string key = "[" + in.lock_key + "]";
+    if (in.queue_locked) return "Queue Locked. Use " + key + " to unlock  = a played track moves to the end of the queue";
+    return "Queue Unlocked. Use " + key + " to lock  = a played track is removed from the queue";
+}
+
 std::string info_marquee(const std::string& text, int width, int64_t elapsed_ms) {
     if (width <= 0) return std::string();
     if (display_width(text) <= width) return text;
@@ -69,27 +92,31 @@ std::string info_marquee(const std::string& text, int width, int64_t elapsed_ms)
     return pad_right(utf8_skip_take(round + round + round, start, width), width);   // (three rounds: a full window is always there)
 }
 
-int64_t info_hover_ms(const InfoRowInput& in, int width) {
-    const std::string t = info_track_text(in);
-    if (!in.is_track) return 0;
-    if (display_width(t) <= width || !in.scroll) return kHoverMs;
-    return std::max(kHoverMs, kHoldMs + 2 * one_round_ms(t));   // shown as a whole at least twice
+int64_t info_message_ms(const InfoRowInput& in, int width) {
+    switch (in.kind) {
+        case InfoKind::Search: return 0;
+        case InfoKind::Lock: return shown_ms(in, info_lock_text(in), width, kLockMs, 2);
+        case InfoKind::Play: return shown_ms(in, in.play_text, width, kPlayMs, 2);
+        case InfoKind::Hover: return in.is_track ? shown_ms(in, info_track_text(in), width, kHoverMs, 2) : 0;
+    }
+    return 0;
 }
 
 int64_t info_legend_ms(const InfoRowInput& in, int width) {
-    if (in.legend.empty()) return 0;
-    if (display_width(in.legend) <= width || !in.scroll) return kLegendMs;
-    return std::max(kLegendMs, kHoldMs + one_round_ms(in.legend));
+    if (in.legend.empty() || in.legend_mode == 0) return 0;
+    return shown_ms(in, in.legend, width, kLegendMs, 1);
 }
 
 std::string info_row_text(const InfoRowInput& in, int width) {
     if (!in.enabled || width <= 0) return std::string();
     const int64_t t = std::max<int64_t>(0, in.ms_since_change);
-    if (in.search_mode) return windowed(in, search_text(), width, t);
-    if (in.queue_focused || lock_recent(in)) return windowed(in, lock_text(in), width, t);
-    const int64_t hover = info_hover_ms(in, width);
-    if (t < hover) return windowed(in, info_track_text(in), width, t);
-    if (t - hover < info_legend_ms(in, width)) return windowed(in, in.legend, width, t - hover);
+    if (in.kind == InfoKind::Search) return windowed(in, search_text(), width, t);   // (as long as the search box is open)
+    const int64_t msg = info_message_ms(in, width);
+    if (t < msg) return windowed(in, message_text(in), width, t);
+    if (in.legend_mode == 0 || in.legend.empty()) return std::string();
+    const int64_t t2 = t - msg;
+    if (in.legend_mode == 2) return windowed(in, in.legend, width, t2);   // (for good: a legend that scrolls goes on scrolling)
+    if (t2 < info_legend_ms(in, width)) return windowed(in, in.legend, width, t2);
     return std::string();
 }
 
@@ -103,9 +130,10 @@ std::string default_legend(const std::function<std::string(const std::string&, c
     const std::string pre = "SHIFT+";
     const bool shifted = a.rfind(pre, 0) == 0 && b.rfind(pre, 0) == 0 && c.rfind(pre, 0) == 0;
     const std::string big = shifted ? a + "/" + b.substr(pre.size()) + "/" + c.substr(pre.size()) : a + "/" + b + "/" + c;
-    return "[" + key_of("HKeyMenus", "<") + "] Menu Index" + kSep + "[" + key_of("HKeyWizard", "W") + "] Help Wizard" + kSep +
+    const std::string viz = key_of("HKeyToggleLyricsBack", ",") + "/" + key_of("HKeyToggleLyrics", ".");
+    return "[" + key_of("HKeyMenus", "<") + "] Menu Index" + kSep + "[" + key_of("HKeyWizard", "W") + "] Wizard" + kSep +
            "[" + key_of("HKeyCheatsheet", "?") + "] Cheat Sheet" + kSep + "[" + key_of("HKeySetting", "s") + "] Settings" + kSep +
-           "[" + big + "] Big Lib./Queue/Folder Overlay";
+           "[" + big + "] Lib./Queue/Folder" + kSep + "[" + viz + "] Viz.";
 }
 
 }  // namespace muisc

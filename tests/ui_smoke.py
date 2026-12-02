@@ -5000,6 +5000,7 @@ def ctrl_up_down_edges(binary, root, scripts):
         sess.send(CUP, 0.8)
         check(first(sess.text()) and not last(sess.text()), "list overlay: CTRL+Up jumps to the first track")
         sess.send(b"\x1b", 0.8)
+        body = lambda: "\n".join(sess.screen.display[:-1])   # (the info row on the last row changes by itself: it is left out of the comparisons)
         # a queue of 40, the queue pane
         sess.send(CUP, 0.5)
         for _ in range(40):
@@ -5007,19 +5008,19 @@ def ctrl_up_down_edges(binary, root, scripts):
             sess.send(b"\x1b[B", 0.1)
         sess.send(b"\t", 0.6)   # the queue has the keys
         sess.send(CUP, 0.8)
-        top = sess.text()
+        top = body()
         sess.send(CDOWN, 0.8)
-        bottom = sess.text()
+        bottom = body()
         check(bottom != top, "queue pane: CTRL+Down moves to the last item")
         sess.send(CUP, 0.8)
-        check(sess.text() == top, "queue pane: CTRL+Up is back at the first item")
+        check(body() == top, "queue pane: CTRL+Up is back at the first item")
         sess.send("K", 1.0)
         sess.send(CUP, 0.8)
-        otop = sess.text()
+        otop = body()
         sess.send(CDOWN, 0.8)
-        check(sess.text() != otop and "( 4 more )" not in sess.text(), "queue overlay: CTRL+Down shows the end of the queue")
+        check(body() != otop and "( 4 more )" not in sess.text(), "queue overlay: CTRL+Down shows the end of the queue")
         sess.send(CUP, 0.8)
-        check(sess.text() == otop, "queue overlay: CTRL+Up is back at the top")
+        check(body() == otop, "queue overlay: CTRL+Up is back at the top")
         sess.send(b"\x1b", 0.8)
         # HOME / END do the same (a keyboard with the keys): the queue overlay is open's counterpart, so close it first
         HOME, END = b"\x1b[H", b"\x1b[F"
@@ -5035,11 +5036,11 @@ def ctrl_up_down_edges(binary, root, scripts):
         check(first(sess.text()) and not last(sess.text()), "list overlay: HOME jumps to the first track")
         sess.send(b"\x1b", 0.8)
         sess.send("K", 1.0)
-        otop2 = sess.text()
+        otop2 = body()
         sess.send(END, 0.8)
-        check(sess.text() != otop2 and "( 4 more )" not in sess.text(), "queue overlay: END shows the end of the queue")
+        check(body() != otop2 and "( 4 more )" not in sess.text(), "queue overlay: END shows the end of the queue")
         sess.send(HOME, 0.8)
-        check(sess.text() == otop2, "queue overlay: HOME is back at the top")
+        check(body() == otop2, "queue overlay: HOME is back at the top")
         sess.send(b"\x1b", 0.8)
         check(sess.alive(), "ctrl up / down: the program is still running")
     finally:
@@ -7290,27 +7291,50 @@ def queue_marquee(binary, root, scripts):
 
 
 def info_row(binary, root, scripts):
-    """The info row is the LAST terminal row (no pane gives a row up for it): the highlighted track's information for a moment, then the legend,
-    then nothing; with InfoBar=false the row stays empty."""
+    """The info row is the LAST terminal row (no pane gives a row up for it): what a started track has (Lyrics / Transl. / Plays) for a moment, then the
+    legend, then nothing (Info Legend on (temp.)); a highlighted track shows its information; the search box its prefixes; Info Legend on (perm.)
+    keeps the legend; with the legend off there is none."""
     home = os.path.join(root, "ir_home")
     lib = os.path.join(root, "ir_music")
     os.makedirs(os.path.join(home, ".config", "mousiki"))
     make_wav(os.path.join(lib, "Info Row Song.wav"), 30)
+    make_wav(os.path.join(lib, "Second Song.wav"), 30)
     with open(os.path.join(home, ".config", "mousiki", "config.txt"), "w", encoding="utf-8") as f:
         f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\n" % lib)
     sess = Session(binary, home, scripts, quiet_stderr=True)
     try:
         sess.wait_for(lambda t: "Info Row Song" in t)
         last = lambda: sess.screen.display[-1]
-        check(sess.wait_for(lambda t: "WAV" in sess.screen.display[-1] and "\u00b7" in sess.screen.display[-1], 4), "info row: the last terminal row names the highlighted track (title \u00b7 ... format \u00b7 time): %r" % last().strip())
-        check(sess.wait_for(lambda t: "Menu Index" in sess.screen.display[-1] and "Cheat Sheet" in sess.screen.display[-1] and "SHIFT+l/k/f" in sess.screen.display[-1], 5), "info row: then the legend of the big menus: %r" % last().strip())
-        check(sess.wait_for(lambda t: sess.screen.display[-1].strip() == "", 9), "info row: and then nothing: %r" % last().strip())
+        check(sess.wait_for(lambda t: "Lyrics [" in last() and "Transl. [" in last() and "Plays: " in last(), 5), "info row: a started track shows Lyrics / Transl. / Plays on the last terminal row: %r" % last().strip())
+        check(sess.wait_for(lambda t: "Menu Index" in last() and "Cheat Sheet" in last() and "[SHIFT+l/k/f] Lib./Queue/Folder" in last() and "Viz." in last(), 7), "info row: then the legend of the basic commands: %r" % last().strip())
+        check(sess.wait_for(lambda t: last().strip() == "", 9), "info row: and then nothing: %r" % last().strip())
         rows = sess.screen.display
         check(any(l.startswith("\u2570") or l.startswith("\u2514") for l in rows[-3:-1]), "info row: the panes keep their rows (the bottom border sits right above it)")
+        sess.send("\x1b[B", 0.3)   # another track under the cursor
+        check(sess.wait_for(lambda t: "WAV" in last() and "\u00b7" in last(), 4), "info row: a highlighted track shows title \u00b7 ... format \u00b7 time: %r" % last().strip())
         sess.send("/", 0.8)
-        check("[ESC] Cancel/Clear" in sess.screen.display[-1] and "/ Local" in sess.screen.display[-1], "info row: the search box shows its prefixes: %r" % last().strip())
+        check("[ESC] Cancel/Clear" in last() and "/ Local" in last(), "info row: the search box shows its prefixes: %r" % last().strip())
+        sess.send(b"\x1b", 0.5)
+        sess.send("\t", 0.3)   # the queue pane has the focus: the lock is explained for a moment
+        check(sess.wait_for(lambda t: "Queue Locked. Use [!] to unlock" in last(), 4), "info row: the queue pane explains the lock: %r" % last().strip())
+        check(sess.wait_for(lambda t: "Queue Locked" not in last(), 5), "info row: ... for 2.5 seconds")
     finally:
         sess.kill()
+    # Info Legend on (perm.): the legend stays; off: none
+    for val, tag in (("2", "perm"), ("0", "off")):
+        home2 = os.path.join(root, "ir_home_" + tag)
+        os.makedirs(os.path.join(home2, ".config", "mousiki"))
+        with open(os.path.join(home2, ".config", "mousiki", "config.txt"), "w", encoding="utf-8") as f:
+            f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nInfoLegend=%s\n" % (lib, val))
+        s2 = Session(binary, home2, scripts, quiet_stderr=True)
+        try:
+            s2.wait_for(lambda t: "Info Row Song" in t)
+            s2.pump(14.0)
+            l = s2.screen.display[-1]
+            if val == "2": check("Menu Index" in l, "info row: Info Legend on (perm.) keeps the legend: %r" % l.strip())
+            else: check(l.strip() == "", "info row: Info Legend off shows no legend: %r" % l.strip())
+        finally:
+            s2.kill()
 
 
 def settings_search(binary, root, scripts):

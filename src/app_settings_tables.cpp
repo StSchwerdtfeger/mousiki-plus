@@ -7,11 +7,14 @@ namespace muisc {
 
 const std::vector<SetLine>& settings_layout(int tab) {
     static const std::vector<SetLine> on_off = {
+        {true, -1, "INFO BAR"},
+        {false, kSidInfoBar, "Info Row"}, {false, kSidInfoLegend, "Info Legend"},
+        {true, -1, ""},
         {true, -1, "MAIN UI PANE STYLE"},
         {false, kSidPaneStyle, "Top Pane Style"}, {false, kSidTopPaneRatio, "Top Pane Ratio"}, {false, kSidDiskBorder, "Classic Disk Border"}, {false, kSidSharpCorners, "Sharp Corners"}, {false, kSidThickBorders, "Thick Borders"},
         {true, -1, ""},
         {true, -1, "MODES"},
-        {false, kSidPlayback, "Playback"}, {false, kSidModeText, "Show Outwritten Mode"}, {false, kSidStartMode, "Start Mode"}, {false, kSidQueue, "Display queue"}, {false, kSidInfoBar, "Info Row"},
+        {false, kSidPlayback, "Playback"}, {false, kSidModeText, "Show Outwritten Mode"}, {false, kSidStartMode, "Start Mode"}, {false, kSidQueue, "Display queue"},
         {true, -1, ""},
         {true, -1, "MODES ON/OFF AND ORDER"},   // SHIFT and + / SHIFT and - walk through the modes that are on, in this order
         {false, kSidUseModePlayer, "Use Music Player"}, {false, kSidUseModeRadio, "Use Radio"}, {false, kSidUseModeBook, "Use Audio Books"},

@@ -65,6 +65,7 @@ namespace muisc {
 namespace {
 constexpr int kFadeLenChoices[] = {1000, 2000, 3000, 4000, 5000, 6000, 8000, 10000, 12000, 15000, 20000};
 std::string fade_len_label(int ms) { return std::to_string((ms + 500) / 1000) + " s"; }
+std::string info_legend_name(int m) { return m == 2 ? "on (perm.)" : m == 1 ? "on (temp.)" : "off"; }
 std::string fade_curve_name(int c) { return c == 1 ? "exponential" : c == 2 ? "logarithmic" : c == 3 ? "logistic (S-curve)" : "linear"; }
 }  // namespace
 
@@ -953,6 +954,7 @@ std::string App::settings_get_value(int row, int col) const {
             case kSidFadeTrim: v = settings_.fade_trim; break;
             case kSidFadeLen: return fade_len_label(settings_.fade_len_ms);
             case kSidFadeCurve: return fade_curve_name(settings_.fade_curve);
+            case kSidInfoLegend: return info_legend_name(settings_.info_legend);
             case kSidFadeThr: return std::to_string(settings_.fade_trim_db) + " dB";
             case kSidMetaOnly: v = settings_.meta_only; break;
             case kSidEmoji: return settings_.emoji_mode == 1 ? "Safe" : settings_.emoji_mode == 2 ? "All" : "Off";
@@ -1110,6 +1112,7 @@ std::vector<std::string> App::settings_options_for(int tab, int row) const {
             case kSidGapless: return {"off", "album", "full"};
             case kSidFadeLen: { std::vector<std::string> o; for (int ms : kFadeLenChoices) o.push_back(fade_len_label(ms)); return o; }
             case kSidFadeCurve: return {"linear", "exponential", "logarithmic", "logistic (S-curve)"};
+            case kSidInfoLegend: return {"on (temp.)", "on (perm.)", "off"};
             case kSidFadeThr: return {"-40 dB", "-50 dB", "-60 dB", "-70 dB", "-80 dB"};
             case kSidVideoBuffer: { std::vector<std::string> o; for (int c : kVideoBufferChoices) o.push_back(std::to_string(c) + " MB"); return o; }
             case kSidOrder1: case kSidOrder2: case kSidOrder3: case kSidOrder4: case kSidOrder5: case kSidOrder6: case kSidOrder7:
@@ -1308,6 +1311,7 @@ void App::settings_commit_edit_impl() {
         if (id == kSidVideoMp3) { settings_.video_mp3 = v == "true"; return; }
         if (id == kSidVideoFps) { settings_.video_fps = v == "60" ? 60 : 25; return; }
         if (id == kSidFadeLen) { settings_.fade_len_ms = std::clamp(static_cast<int>(std::lround(std::atof(v.c_str()) * 1000.0)), 500, 20000); apply_fade_options(); return; }
+        if (id == kSidInfoLegend) { settings_.info_legend = v == "on (perm.)" ? 2 : v == "off" ? 0 : 1; return; }
         if (id == kSidFadeCurve) { settings_.fade_curve = v == "exponential" ? 1 : v == "logarithmic" ? 2 : v.rfind("logistic", 0) == 0 ? 3 : 0; apply_fade_options(); return; }
         if (id == kSidFadeThr) { settings_.fade_trim_db = std::clamp(muisc::atoi_safe(v.c_str()), -90, -20); apply_fade_options(); return; }
         if (id == kSidGapless) { settings_.gapless = v == "full" ? 2 : v == "album" ? 1 : 0; return; }
@@ -1878,6 +1882,7 @@ void App::settings_cycle(int dir) {
     if (id == kSidFadeOut) status_line_ = settings_.fade_out ? "fade out: on -- a track fades out at its end" : "fade out: off";
     if (id == kSidFadeCross) status_line_ = settings_.fade_cross ? "crossfade: on -- the end of a track and the start of the next one overlap (the next track is loaded early, as for gapless full)" : "crossfade: off";
     if (id == kSidFadeLen) status_line_ = "fade length: " + fade_len_label(settings_.fade_len_ms) + " -- a track that is too short gets a shorter fade";
+    if (id == kSidInfoLegend) status_line_ = "info legend: " + info_legend_name(settings_.info_legend) + (settings_.info_legend == 2 ? " -- the legend of the basic commands shows whenever the info row has nothing else to say" : settings_.info_legend == 1 ? " -- the legend shows for 5 seconds after the other texts" : " -- no legend");
     if (id == kSidFadeCurve) status_line_ = "fade curve: " + fade_curve_name(settings_.fade_curve);
     if (id == kSidFadeTrim) status_line_ = settings_.fade_trim ? "cut silence: on -- the silence at the start and the end of a track is not played" : "cut silence: off";
     if (id == kSidFadeThr) status_line_ = "silence below " + std::to_string(settings_.fade_trim_db) + " dB counts as silence";

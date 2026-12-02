@@ -167,6 +167,10 @@ std::string pv_desc(int id, const Settings& s) {
             return "The end of a track and the start of the next one overlap for the Length set below; the next track is loaded early (this switches Gapless Playback to full while it is on). A track shorter than twice the Length gets a shorter overlap. Not in the audio book player.";
         case kSidFadeLen:
             return "How long a fade in, fade out or crossfade lasts. A short track gets a shorter fade.";
+        case kSidInfoBar:
+            return "The info row is the last row of the terminal; no pane gets smaller for it. Hover over a track and it shows Title, Artist, Year, Genre, Format and Time for 2.5 s. When a track starts it shows Lyrics [+/-], Transl. [+/-] and Plays for 5 s. The search box shows its prefixes, the queue explains its lock for 2.5 s. A text that is too wide scrolls (Marquee Scrolling). Colour: INFO in the Colors tab.";
+        case kSidInfoLegend:
+            return "The legend of the basic commands in the info row ([<] Menu Index, Wizard, Cheat Sheet, Settings, Lib./Queue/Folder, Viz.).\non (temp.): for 5 s after the other texts.\non (perm.): always, whenever the info row has nothing else to show; it steps aside for the other texts and comes back.\noff: no legend.";
         case kSidFadeCurve:
             return "How the volume moves during a fade.\nlinear: even steps.\nexponential: slow at first, fast at the end of a fade in.\nlogarithmic: fast at first, slow at the end of a fade in.\nlogistic: an S-curve, soft at both ends.\nA crossfade keeps the loudness even in the middle.";
         case kSidFadeTrim:

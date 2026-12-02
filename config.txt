@@ -132,8 +132,10 @@ CoverChroma=off
 CoverSearch=default
 ElimentDummyButtons=true
 ElimentQueue=true
-## true , false (default true) -- the info row, the last row of the terminal: title, artist, year, genre, format and time of the highlighted track for 2.5 s, then a legend of the big menus for 5 s (a text that is too wide scrolls), the search box prefixes and the queue lock hint; its colour is ColorInfo
+## true , false (default true) -- the info row, the last row of the terminal: title, artist, year, genre, format and time of the highlighted track for 2.5 s, what a track that has just started has (lyrics, translation, plays) for 5 s, the search box prefixes and the queue lock hint (a text that is too wide scrolls); its colour is ColorInfo
 InfoBar=true
+## 0 , 1 , 2 (default 1) -- the legend of the basic commands in the info row: 0 off, 1 on (temp.): for 5 s after the other texts, 2 on (perm.): whenever no other text is shown
+InfoLegend=1
 ## Progress Waveform = the braille waveform in the progress bar (off: a plain bar)
 ElimentWaveForm=true
 ## VolumeIndicator = what the VOLUME BAR is drawn with: # , ⠶ , ⣿ , ⡾⣽ or disk. ⡾⣽ is a fixed, not repeating row of braille characters; disk uses the braille effect of the disk animation (a strip of dots that is turned, the centre of the circle is two cells in from the left). Settings -> ON/OFF -> Volume Indicator

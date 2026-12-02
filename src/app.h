@@ -37,6 +37,7 @@
 #include "remote_overlay.h"
 #include "fft_visualizer.h"
 #include "history.h"
+#include "info_row.h"
 #include "local_source.h"
 #include "lyrics_fetcher.h"
 #include "lyrics_translate.h"
@@ -775,11 +776,18 @@ private:
         void queue_after_move(int from, int to); // a manual move just ends the current "a" run
     };
     QueueState qst_;
-    // The info row (info_row.h): when the queue lock was last toggled (its sentence shows for 4 s), and what the row is about (the clock of
-    // its texts starts again when that changes).
+    // The info row (info_row.h): when the queue lock was last toggled, and what the row is about (the clock of its texts starts again
+    // when that changes: the search box, the queue lock, a track that started, another track highlighted).
     std::chrono::steady_clock::time_point lock_toggled_at_{};
-    mutable std::string info_key_;
+    mutable bool info_init_ = false, info_search_ = false, info_qfocus_ = false;
+    mutable long long info_toggles_ = 0;
+    mutable std::string info_pk_, info_hk_;
+    mutable InfoKind info_kind_ = InfoKind::Hover;
     mutable std::chrono::steady_clock::time_point info_since_ = std::chrono::steady_clock::now();
+    mutable std::string info_plays_id_;
+    mutable size_t info_plays_n_ = static_cast<size_t>(-1);
+    mutable int info_plays_ = -1;
+    int info_play_count() const;                   // plays of the track that plays now (-1: not countable)
     static constexpr int kQueueSearchRows = 3;     // the bar's box
     bool queue_find_match(const std::string& query, size_t idx) const;
     // Every tag of the queue's local files (also the ones no screen shows), read by ffprobe in the background once the search

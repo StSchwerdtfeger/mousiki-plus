@@ -2106,17 +2106,32 @@ bool App::info_row_shown() const {
     return settings_.info_bar && !audiobook_;
 }
 
-// The text of the info row for the current state: the search box, the queue lock, or the highlighted track and then the legend.
+// How often the track that plays has been played (the live record included), counted in the history; -1 = not countable.
+int App::info_play_count() const {
+    if (!has_track_) return -1;
+    const std::string id = history_track_id(current_.is_local, path_utf8(current_.path), current_.video_id);
+    if (id.empty()) return -1;
+    if (id != info_plays_id_ || history_.plays().size() != info_plays_n_) {
+        int n = 0;
+        for (const HistoryPlay& p : history_.plays()) if (p.id == id) ++n;
+        const auto it = history_.archive().titles.find(id);
+        if (it != history_.archive().titles.end()) n += it->second.plays;
+        info_plays_id_ = id;
+        info_plays_n_ = history_.plays().size();
+        info_plays_ = n;
+    }
+    return info_plays_;
+}
+
+// The text of the info row for the current state: the search box, the queue lock, a track that has just started, or the highlighted track,
+// and then the legend of the basic commands.
 std::string App::build_info_row(int width) const {
     using clock = std::chrono::steady_clock;
     InfoRowInput in;
     in.enabled = info_row_shown();
+    in.legend_mode = std::clamp(settings_.info_legend, 0, 2);
     in.scroll = settings_.marquee;
-    in.search_mode = (mode_ == Mode::Search);
-    in.queue_focused = qst_.focus;
     in.queue_locked = qst_.locked;
-    if (lock_toggled_at_ != clock::time_point{})
-        in.ms_since_lock_toggle = std::chrono::duration_cast<std::chrono::milliseconds>(clock::now() - lock_toggled_at_).count();
     in.lock_key = hotkey_text("HKeyQueueLock", "!");
     auto key_of = [this](const std::string& action, const std::string& fallback) { return hotkey_text(action.c_str(), fallback.c_str()); };
     in.legend = default_legend(key_of);
@@ -2152,11 +2167,44 @@ std::string App::build_info_row(int width) const {
     }
     // Folder and playlist rows (and an empty list) leave is_track false: only the legend follows there.
 
-    // The clock of the row starts again when what it is about changes: another track, the search box, the lock hint.
-    const std::string key = std::string(in.search_mode ? "s" : "-") + (in.queue_focused ? "q" : "-") + std::to_string(in.ms_since_lock_toggle >= 0 && in.ms_since_lock_toggle <= 4000 ? 1 : 0) +
-                            (qst_.locked ? "L" : "U") + "|" + identity;
-    if (key != info_key_) { info_key_ = key; info_since_ = clock::now(); }
-    in.ms_since_change = std::chrono::duration_cast<std::chrono::milliseconds>(clock::now() - info_since_).count();
+    // What the row is about is what changed last: the search box, the queue lock, a track that started, another track highlighted.
+    // Its clock starts again at every change.
+    const bool searching = (mode_ == Mode::Search);
+    const bool qf = qst_.focus;
+    const long long toggles = static_cast<long long>(lock_toggled_at_.time_since_epoch().count());
+    const std::string pk = has_track_ ? std::to_string(static_cast<long long>(load_started_at_.time_since_epoch().count())) + "|" + path_utf8(current_.path) : std::string();
+    const clock::time_point now = clock::now();
+    if (!info_init_) {
+        info_init_ = true;
+        info_kind_ = has_track_ ? InfoKind::Play : InfoKind::Hover;
+        info_since_ = now;
+    } else if (searching != info_search_ || qf != info_qfocus_ || toggles != info_toggles_) {
+        if (searching) info_kind_ = InfoKind::Search;
+        else if ((qf && !info_qfocus_) || toggles != info_toggles_) info_kind_ = InfoKind::Lock;
+        else info_kind_ = InfoKind::Hover;
+        info_since_ = now;
+    } else if (pk != info_pk_ && !pk.empty()) {
+        info_kind_ = InfoKind::Play;
+        info_since_ = now;
+    } else if (identity != info_hk_) {
+        info_kind_ = InfoKind::Hover;
+        info_since_ = now;
+    }
+    info_search_ = searching; info_qfocus_ = qf; info_toggles_ = toggles; info_pk_ = pk; info_hk_ = identity;
+    in.kind = info_kind_;
+    in.ms_since_change = std::chrono::duration_cast<std::chrono::milliseconds>(now - info_since_).count();
+
+    if (in.kind == InfoKind::Play && in.ms_since_change < 60000) {   // what the track that started has: lyrics, a translation, how often it was played
+        bool lyr = false, tr = false;
+        std::vector<LyricLine> lines;
+        {
+            std::lock_guard<std::mutex> lock(lyrics_.mutex);
+            if (lyrics_.ready) lines = lyrics_.result.lines;
+        }
+        lyr = !lines.empty();
+        if (lyr) tr = !video_translations(lines).empty();
+        in.play_text = play_info_text(lyr, tr, info_play_count());
+    }
     return info_row_text(in, width);
 }
 

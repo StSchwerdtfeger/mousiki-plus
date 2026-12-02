@@ -2420,10 +2420,17 @@ Sets the colours of the interface. Each row has a name (drawn in the **header co
 
 <img alt="Settings, GENERAL tab" src="images/Settings_ON_OFF_TAB.jpg" width="510" />
 
-*The GENERAL tab: its categories (MODES, MODES ON/OFF AND ORDER, AUDIO, TERMINAL, CLI / REMOTE / UPDATES, TEXT AND TRANSLITERATION (JAP./KOR./CHIN.)). (The folder settings are on the PATHS tab; the screenshot is from before the categories.)*
+*The GENERAL tab: its categories (INFO BAR, MAIN UI PANE STYLE, MODES, MODES ON/OFF AND ORDER, AUDIO, TERMINAL, CLI / REMOTE / UPDATES, TEXT AND TRANSLITERATION (JAP./KOR./CHIN.)). (The folder settings are on the PATHS tab; the screenshot is from before the categories.)*
 
 
 The tab has several categories (in the header colour); change a row with `←`/`→`:
+
+**INFO BAR**
+
+| Setting | Values | What it does |
+|---|---|---|
+| Info Row | true, false | Shows or hides the info row: **the last row of the terminal**, the one the panes never use, so no pane gets smaller for it. Hover over a track of the library list and it shows, for 2.5 seconds, `Title · Artist · Year · Genre · Format · Time` (what the track does not have is left out). When a track **starts**, the row shows for 5 seconds `Lyrics [+]` / `[-]`, `Transl. [+]` / `[-]` (a saved translation of the lyrics) and `Plays: 210` (how often the track was played, this play included). In the queue pane, and for 2.5 seconds after the lock key, it explains the lock: *Queue Locked. Use [!] to unlock = a played track moves to the end of the queue* / *Queue Unlocked. Use [!] to lock = a played track is removed from the queue*. The search box shows its prefixes (`/ Local`, `/y: YouTube`, `/sc: SoundCloud`, `/b: Bandcamp`, `/p: Playlists`, `/f: Folders`, `/c: Command`, `[ESC] Cancel/Clear`) while it is open. A text that is too wide for the terminal scrolls as a marquee (*Marquee Scrolling*) and stays until it has passed by twice. The colour is the INFO row of the Colors tab (`ColorInfo=`). (`InfoBar=`, default **true**.) |
+| Info Legend | on (temp.), on (perm.), off | The legend of the basic commands: `[<] Menu Index · [SHIFT+w] Wizard · [?] Cheat Sheet · [s] Settings · [SHIFT+l/k/f] Lib./Queue/Folder · [,/.] Viz.` (with your own keys). **on (temp.)** (default): it shows for 5 seconds after the other texts. **on (perm.)**: it is always there when the row has nothing else to show; it steps aside for the other texts and comes back when they are gone. **off**: no legend. (`InfoLegend=` `1`, `2`, `0`.) |
 
 **MAIN UI PANE STYLE**
 
@@ -2462,7 +2469,6 @@ With the default thin borders, **three panes I** looks like this:
 | Playback | list, loop, shuffle, stop, queue then stop | The play mode. Same as the `m` key (`loop` is the mode shown as *repeat*). With titles in the queue, *list* is **LQ** (the queue in its order; it loops while locked; unlocked it is played once, then playback stops, shown as `Q`) and *shuffle* is **SQ** (a random title of the queue, every title once per round); see *The play modes*. (`PlaybackMode=`) |
 | Show Outwritten Mode | true, false | Default **true**. (`ShowModeText=`) For 2.5 seconds after the play mode changed (`m`, or the queue filled, emptied or was locked), the small mode box grows and spells the mode out, e.g. *Shuffle Library List*. Off: the box keeps showing only its letter (`L`, `LQ`, `R`, `S`, `SQ`, `O`, `Q`). |
 | Display queue | Shows or hides the Queue panel. (Not in the audio book mode: the chapter list is always there.) |
-| Info Row | Shows or hides the info row: **the last row of the terminal**, the one the panes never use, so no pane gets smaller for it. Hover over a track of the library list and it shows, for 2.5 seconds, `Title · Artist · Year · Genre · Format · Time` (what the track does not have is left out); then a legend of the big entry points for 5 seconds (`[<] Menu Index · [SHIFT+w] Help Wizard · [?] Cheat Sheet · [s] Settings · [SHIFT+l/k/f] Big Lib./Queue/Folder Overlay`, with your own keys), then the row stays empty until another track is highlighted. A text that is too wide for the terminal scrolls as a marquee (*Marquee Scrolling*): the track's information stays until it has passed by twice, the legend until once. The search box shows its prefixes (`/ Local`, `/y: YouTube`, `/sc: SoundCloud`, `/b: Bandcamp`, `/p: Playlists`, `/f: Folders`, `/c: Command`, `[ESC] Cancel/Clear`), the queue (focused, or for 4 seconds after the lock key) explains *locked* / *unlocked*. The colour is the INFO row of the Colors tab (`ColorInfo=`). (`InfoBar=true` / `false`, default **on**.) |
 
 **MODES ON/OFF AND ORDER**
 

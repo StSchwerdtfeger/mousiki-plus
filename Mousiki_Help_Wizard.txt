@@ -1991,6 +1991,24 @@ of the radio station "TEST Stereo Chords": no file, no internet - Mousiki makes 
 the transliteration examples, the emoji (note, radio, space invader, book, black cat) and the
 marquee.
 
+[INFO BAR:][[Header]]
+[Info Row:][[Legend]]                                         shows or hides the last row of the terminal (no pane
+                                                  gets smaller for it). Hover over a track: Title,
+                                                  Artist, Year, Genre, Format and time for 2.5 s. When a
+                                                  track starts: Lyrics [+/-], Transl. [+/-] and Plays
+                                                  for 5 s. The queue explains locked / unlocked for
+                                                  2.5 s; the search box shows its prefixes. A text that
+                                                  is too wide scrolls (Marquee Scrolling). Colour: INFO
+                                                  in the Colors tab. (InfoBar=true / false.)
+
+[Info Legend:][[Legend]]                                      the legend of the basic commands ([<] Menu Index
+                                                  · [SHIFT+w] Wizard · [?] Cheat Sheet · [s] Settings ·
+                                                  [SHIFT+l/k/f] Lib./Queue/Folder · [,/.] Viz.). on
+                                                  (temp.): 5 s after the other texts. on (perm.): always
+                                                  there when the row has nothing else to show; it steps
+                                                  aside for the other texts and comes back. off: none.
+                                                  (InfoLegend=1 / 2 / 0.)
+
 [MODES:][[Header]]
 [Playback:][[Legend]] the play mode (works like using [m] in the main player UI; [j] steps back;
                                                   all player modes have playback modes, but not all of the
@@ -2001,14 +2019,6 @@ marquee.
 
 [Display queue:][[Legend]]                                    shows or hides the Queue panel (not in the audio book
                                                   mode).
-
-[Info Row:][[Legend]]                                        shows or hides the last row of the terminal (no pane
-                                                  gets smaller for it). Hover over a track: Title,
-                                                  Artist, Year, Genre, Format and time for 2.5 s, then
-                                                  a legend of the big menus for 5 s. A text that is too
-                                                  wide scrolls (Marquee Scrolling). The search box shows
-                                                  its prefixes, the queue explains locked / unlocked.
-                                                  Colour: INFO in the Colors tab. (InfoBar=true / false.)
 
 [MODES ON/OFF AND ORDER:][[Header]]
 [Use Music Player / Use Radio / Use Audio Books:][[Legend]]   false = the mode is left out of the [SHIFT and +]
@@ -3720,6 +3730,7 @@ CoverSearch                        default
 ElimentDummyButtons                true
 ElimentQueue                       true
 InfoBar                            true
+InfoLegend                         1
 ElimentWaveForm                    true
 VolumeIndicator                    disk
 VolumeGradient                     false

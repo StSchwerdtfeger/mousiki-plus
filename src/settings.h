@@ -72,6 +72,7 @@ struct Settings : VizPrefs {
     int cover_search = 0;                // 0 default (file, then folder), 1 folder first, 2 within file first, 3 image in folder only, 4 within file only
     bool element_dummy_buttons = true;
     bool element_queue = true;           // replaces the old queue_visible
+    int info_legend = 1;                // the legend of the basic commands in the info row: 0 off, 1 on (temp.), 2 on (perm.)
     bool info_bar = true;                // the info row at the bottom of the main screen (info_row.h)
     bool element_waveform = true;
     // "Volume Indicator" (GENERAL tab): what the VOLUME BAR is drawn with. 0 = "#", 1 = "⠶", 2 = "⣿", 3 = "⡾⣽" (a fixed row of
