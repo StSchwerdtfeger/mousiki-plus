@@ -40,6 +40,12 @@ Mousiki Plus is in its essence a terminal music player that was originally built
   <sub><b>Top pane styles and thick borders</b></sub>
 </p>
 
+<p align="center">
+  <img width="600" alt="The visualisations: Chladni figures, oscilloscope in XY mode, spectrogram waterfall, spectrogram and more" src="readme_images/mousiki_visualisations.gif" />
+  <br>
+  <sub><b>Visualisations</b></sub>
+</p>
+
 ## Overview
 
 > ### ⚡ Feature-rich, yet light when you want it
