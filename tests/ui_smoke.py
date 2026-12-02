@@ -2356,7 +2356,7 @@ def disk_field_setting(binary, root, scripts):
         check("LYRICS/VIZ FIELD" in t and "VIZ/LYRICS ORDER" in t and "TOGGLE LYRICS/VIZ" in t, "disk field: the tab starts with LYRICS/VIZ FIELD, the order and the toggles")
         seen = t
         ordered = False
-        for _ in range(26):                                 # past the 13 rows of VIZ/LYRICS ORDER and TOGGLE LYRICS/VIZ, and the 25 below (to Eliment Disk (Auto Video is the first VIDEO row; after Lyrics/Viz Default: When No Lyrics Show, When No Video Shows, Lyrics Alignment, Lyrics Animation, Include Lyrics, Video Size, Effect, Contrast, Colors, Chromatic Aberration, Dither Pattern, Base Layer, Effect Contrast, Rounded Corners, Show Clap Loading, Disk/Cover/Thumbnail, Resolution, Frame Rate, Buffer, yt-dlp mp3 from mp4)
+        for _ in range(27):                                 # past the 14 rows (Extra Window Bar is one of them) of VIZ/LYRICS ORDER and TOGGLE LYRICS/VIZ, and the 25 below (to Eliment Disk (Auto Video is the first VIDEO row; after Lyrics/Viz Default: When No Lyrics Show, When No Video Shows, Lyrics Alignment, Lyrics Animation, Include Lyrics, Video Size, Effect, Contrast, Colors, Chromatic Aberration, Dither Pattern, Base Layer, Effect Contrast, Rounded Corners, Show Clap Loading, Disk/Cover/Thumbnail, Resolution, Frame Rate, Buffer, yt-dlp mp3 from mp4)
             sess.send(b"\x1b[B", 0.2)
             seen += "\n" + sess.text()
             tt = sess.text()
@@ -7091,7 +7091,7 @@ def radio_cli_typed(binary, root, scripts):
         # the settings row
         sess.send("s", 1.2)
         sess.send(b"\t", 0.6)
-        for _ in range(13):
+        for _ in range(14):
             sess.send(b"\x1b[B", 0.15)
         sess.pump(0.4)
         check("CLI / REMOTE / UPDATES" in sess.text() and "CLI Scripts" in sess.text(), "radio settings: the category is CLI / REMOTE / UPDATES with the row CLI Scripts")

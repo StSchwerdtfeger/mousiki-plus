@@ -1450,6 +1450,8 @@ int App::run() {
         else if (woke_for_input) ++false_wakes;
         woke_for_input = false;
         run_tick();
+        const auto t_after_tick = std::chrono::steady_clock::now();
+        auto t_after_render = t_after_tick;
 
         // A layout bug on some odd terminal size (a negative width reaching a
         // std::string, a vector sized from a negative row count, ...) would
@@ -1467,6 +1469,7 @@ int App::run() {
             chladni_drawn_ = false;    // (set by the Chladni drawing)
             gfx3_.active = false;      // (the effect list's own picture: switched on again by fxpick_picture() when it needs the third slot)
             frame_str = render_frame(term);
+            t_after_render = std::chrono::steady_clock::now();
             if (settings_.sharp_corners) {   // (the Settings screen is drawn sharp: with the option on it is the one that is round)
                 if (mode_ == Mode::Settings || mode_ == Mode::ColorEdit) roundify_corners(frame_str); else sharpen_corners(frame_str);
             }
@@ -1718,7 +1721,7 @@ int App::run() {
             static std::chrono::steady_clock::time_point last_slow{};
             if ((build_ms > 40.0 || write_ms > 40.0 || (async_write && write_frame_last_ms() > 40.0)) && gfx_.active && done - last_slow >= std::chrono::milliseconds(400)) {
                 last_slow = done;
-                ConsoleLog::instance().log_basic("slow frame: built in " + std::to_string(static_cast<int>(build_ms)) + " ms, " + (async_write ? "waited " + std::to_string(static_cast<int>(write_ms)) + " ms for the writer (the terminal took " + std::to_string(static_cast<int>(write_frame_last_ms())) + " ms for the last frame), " : "the terminal took " + std::to_string(static_cast<int>(write_ms)) + " ms, ") +
+                ConsoleLog::instance().log_basic("slow frame: built in " + std::to_string(static_cast<int>(build_ms)) + " ms (input and tick " + std::to_string(static_cast<int>(std::chrono::duration<double, std::milli>(t_after_tick - frame_start).count())) + ", render_frame " + std::to_string(static_cast<int>(std::chrono::duration<double, std::milli>(t_after_render - t_after_tick).count())) + ", the rest " + std::to_string(static_cast<int>(std::chrono::duration<double, std::milli>(built - t_after_render).count())) + "), " + (async_write ? "waited " + std::to_string(static_cast<int>(write_ms)) + " ms for the writer (the terminal took " + std::to_string(static_cast<int>(write_frame_last_ms())) + " ms for the last frame), " : "the terminal took " + std::to_string(static_cast<int>(write_ms)) + " ms, ") +
                                                  std::to_string(wire_kib) + " KiB (picture " + std::to_string(gfx_.w) + "x" + std::to_string(gfx_.h) + "; look " + (video_timing().worker.load() ? "(on the worker) " : "") +
                                                  std::to_string(static_cast<int>(video_timing().look_ms.load())) + " ms [grade " + std::to_string(static_cast<int>(video_timing().grade_ms.load())) + ", effect " +
                                                  std::to_string(video_timing().fx.load()) + ": " + std::to_string(static_cast<int>(video_timing().fx_ms.load())) + ", threads " + std::to_string(video_timing().threads.load()) + "], colours " + std::to_string(static_cast<int>(video_timing().quant_ms.load())) + " ms, encoding " +
@@ -1768,6 +1771,13 @@ int App::run() {
                                   video_timing().look_ms.load(), video_timing().quant_ms.load(), video_timing().encode_ms.load(), video_timing().worker.load() ? " (look on the worker)" : "",
                                   Milkdrop::instance().frame_ms(), rss_kib >= 0 ? (std::to_string(rss_kib / 1024) + " MiB").c_str() : "n/a");
                     ConsoleLog::instance().log_basic(buf);
+                    if (video_.has_video()) {   // is the film the slow part? the decoder's rate against the rate it is wanted at, and how many pictures wait ahead
+                        static uint64_t last_decoded = 0;
+                        const uint64_t dn = video_.decoded_total();
+                        ConsoleLog::instance().log_basic("video: the decoder delivered " + std::to_string(static_cast<int>(static_cast<double>(dn - last_decoded) / span + 0.5)) + " pictures/s (wanted " +
+                                                         std::to_string(video_.frames_per_second()) + "), " + std::to_string(video_.queued()) + " wait in the buffer");
+                        last_decoded = dn;
+                    }
                     sum = Sum();
                 }
                 }

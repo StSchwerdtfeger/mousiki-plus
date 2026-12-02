@@ -6,6 +6,7 @@
 //   * while the audio is paused no frame is taken (the last one stays)
 //   * the frame size is chosen by the caller (the field's pixels), the video's own proportions are kept
 // Two ways to show a frame: as a picture (Kitty / Sixel: a palette of 240 colours, ordered dither) or as braille dots.
+#include <atomic>
 #include <array>
 #include <chrono>
 #include <condition_variable>
@@ -74,6 +75,8 @@ public:
     void stop();                  // ends the decoder (the source stays)
     // What the picture is doing while there is no frame: "starting ..." or why it failed ("ffmpeg: ..."); "" once a frame was shown.
     std::string status();
+    size_t queued();                  // decoded pictures waiting to be shown (the buffer ahead of the picture)
+    uint64_t decoded_total() const { return decoded_total_.load(std::memory_order_relaxed); }   // pictures the decoder has delivered since the start of the program
     int frames_per_second() const;   // the rate the decoder runs at (25, or the video's own up to 60)
 
     // ---- turning a frame into something the terminal shows (pure functions, tested) ----
@@ -138,6 +141,7 @@ private:
     double duration_ = 0.0;
 
     std::mutex m_;
+    std::atomic<uint64_t> decoded_total_{0};
     std::condition_variable cv_;
     std::deque<VideoFrame> q_;         // decoded, not shown yet
     VideoFrame prev_;                  // the one before it (for the interlace look)

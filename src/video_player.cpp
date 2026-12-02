@@ -1314,6 +1314,7 @@ void VideoPlayer::run(uint64_t gen, double from, int w, int h) {
         if (n == 1) { const bool hwf = g_hw_decode.load(std::memory_order_relaxed); const int thf = g_decode_threads.load(std::memory_order_relaxed); std::thread(log_decode_path, path_, from, hwf, thf).detach(); }
         if (n == 1) ConsoleLog::instance().log_basic("video: first frame after " + std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started_at_).count()) + " ms (" + std::to_string(w) + "x" + std::to_string(h) + ")");
         q_.push_back(std::move(f));
+        decoded_total_.fetch_add(1, std::memory_order_relaxed);
     }
     bool none = false;
     {
@@ -1331,6 +1332,8 @@ void VideoPlayer::run(uint64_t gen, double from, int w, int h) {
         if (gen == gen_) note_ = "video: ffmpeg gave no picture" + (first.empty() ? std::string() : ": " + first.substr(0, 80)) + " (see the console log)";
     }
 }
+
+size_t VideoPlayer::queued() { std::lock_guard<std::mutex> lk(m_); return q_.size(); }
 
 size_t VideoPlayer::queue_max(size_t frame_bytes) const {   // (m_ is held by the caller)
     return std::max(kQueueMin, buffer_bytes_ / std::max<size_t>(1, frame_bytes));
