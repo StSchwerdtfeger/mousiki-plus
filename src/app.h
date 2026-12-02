@@ -775,9 +775,11 @@ private:
         void queue_after_move(int from, int to); // a manual move just ends the current "a" run
     };
     QueueState qst_;
-    // The info row (info_row.h): when the queue lock was last toggled (its sentence shows for 4 s), and when the app started (the fleeting tips).
+    // The info row (info_row.h): when the queue lock was last toggled (its sentence shows for 4 s), and what the row is about (the clock of
+    // its texts starts again when that changes).
     std::chrono::steady_clock::time_point lock_toggled_at_{};
-    std::chrono::steady_clock::time_point started_at_ = std::chrono::steady_clock::now();
+    mutable std::string info_key_;
+    mutable std::chrono::steady_clock::time_point info_since_ = std::chrono::steady_clock::now();
     static constexpr int kQueueSearchRows = 3;     // the bar's box
     bool queue_find_match(const std::string& query, size_t idx) const;
     // Every tag of the queue's local files (also the ones no screen shows), read by ffprobe in the background once the search
@@ -1406,6 +1408,9 @@ private:
         mutable int meta_idx[3] = {-1, -1, -1};
         mutable std::chrono::steady_clock::time_point meta_since[3];
         mutable std::chrono::steady_clock::time_point pl_track_since;
+        // --- the queue pane (main screen) and the big queue overlay: the title and the artist of the row under the cursor scroll when too long ---
+        mutable int q_idx[2][2] = {{-1, -1}, {-1, -1}};   // [0 pane / 1 overlay][0 title / 1 artist]
+        mutable std::chrono::steady_clock::time_point q_since[2][2];
     };
     MarqueeState marquee_;
 
@@ -1767,6 +1772,8 @@ private:
     struct SetHit {
         int tab = 0, row = 0;
         std::string label, category, value, desc, line;   // line: what a result row shows (label, value, place), the text the search marks
+        std::string full;                                 // the same with nothing cut: what the highlighted row scrolls (marquee) when line is cut
+        bool cut = false;                                 // a label or value was too wide for its column
     };
     struct SettingsSearch {
         bool active = false;
@@ -1777,6 +1784,8 @@ private:
         mutable std::vector<int> hits;                    // indexes into `index`, best first (for the query)
         mutable std::vector<std::vector<std::pair<size_t, size_t>>> marks;   // the matched byte ranges of each shown result's line
         mutable std::string cache_query = "\x01";
+        mutable int marq_idx = -1;                         // the marquee of the highlighted result (restarts when another one is highlighted)
+        mutable std::chrono::steady_clock::time_point marq_since{};
     } ssearch_;
     void settings_search_open();
     void settings_search_close(bool keep);
@@ -2125,6 +2134,7 @@ private:
     static constexpr int kChladniMenuPanelWidth = 52;
     int chladni_menu_row_ = 1;
     bool chladni_full_ = false;
+    bool chladni_only_ = false;   // [f] in the Chladni full screen: the picture alone over the whole window (no border, legend or title); not kept
     std::vector<std::string> build_chladni_menu_panel() const;
     std::string build_chladni_full(int W, const char* clear_prefix) const;
     std::vector<std::string> chladni_braille_rows(int cols, int rows, double dt) const;

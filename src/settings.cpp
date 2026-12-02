@@ -939,12 +939,12 @@ const SimpleSetting kSimpleSettings[] = {
     SIMPLE_FLAG("VideoLayoutScales", nullptr, vl_scales, "\n"),
     SIMPLE_FLAG("UseLyrics", nullptr, use_lyrics, "\n"),
     SIMPLE_FLAG("MultiViz", nullptr, multiviz, "\n## true , false (default false) -- Multi-Viz: on a wide screen the Viz/Lyrics field is split into up to three panes side by side (about 40 columns each; on a narrower screen the panes that do not fit are left out)\n"),
-    SIMPLE_NUM("MultiVizMain", nullptr, mv_main, 0, 5, "\n## 0 the field as Lyrics/Viz Default shows it (default) , 1 sphere , 2 oscilloscope , 3 spectrogram , 4 video , 5 MilkDrop -- what the first pane of Multi-Viz shows\n"),
-    SIMPLE_NUM("MultiViz2", nullptr, mv_2, 0, 5, "\n## 0 off , 1 sphere , 2 oscilloscope , 3 spectrogram (default) , 4 video , 5 MilkDrop -- what the second pane of Multi-Viz shows (a visual another pane shows already is not shown twice)\n"),
-    SIMPLE_NUM("TopPaneRatio", nullptr, top_pane_ratio, 0, 4, "\n## 0 keep the top pane row size (as tall as the disk) , 1 = 1:2 , 2 = 1:1 (default) , 3 = 3:2 , 4 = 2:1 -- Wide Screen Options: the rows of the main screen shared between the top pane (disk | meta data | field) and the list / queue below it (top : bottom). Never smaller than the disk; a small window stays as it is\n"),
+    SIMPLE_NUM("MultiVizMain", nullptr, mv_main, 0, 6, "\n## 0 the field as Lyrics/Viz Default shows it (default) , 1 sphere , 2 oscilloscope , 3 spectrogram , 4 video , 5 MilkDrop , 6 Chladni figures -- what the first pane of Multi-Viz shows\n"),
+    SIMPLE_NUM("MultiViz2", nullptr, mv_2, 0, 6, "\n## 0 off , 1 sphere , 2 oscilloscope , 3 spectrogram (default) , 4 video , 5 MilkDrop , 6 Chladni figures -- what the second pane of Multi-Viz shows (a visual another pane shows already is not shown twice)\n"),
+    SIMPLE_NUM("TopPaneRatio", nullptr, top_pane_ratio, 0, 4, "\n## 0 keep the top pane row size (as tall as the disk) , 1 = 1:2 , 2 = 1:1 (default) , 3 = 3:2 , 4 = 2:1 -- Wide Screen Options: the rows of the main screen shared between the top pane (disk | meta data | field) and the list / queue below it (top : bottom). Never smaller than the disk; a small window (like the default 120x34) stays as it is, the ratio only takes effect on a taller terminal\n"),
     SIMPLE_NUM("MultiVizRatio", nullptr, mv_ratio, 0, 4, "\n## 0 off (default: Top Pane Ratio is used) , 1 = 1:2 , 2 = 1:1 , 3 = 3:2 , 4 = 2:1 -- Wide Screen Options: Multi-Viz Ratio Override, the top pane : list ratio used instead of Top Pane Ratio while two or more Multi-Viz panes fit the screen\n"),
     SIMPLE_FLAG("TopPaneWideSpectrum", nullptr, wide_spectrum, "\n## true , false (default false) -- Wide Screen Options: the meta data column with its spectrum bar grows to the same width as the viz field (1:1) on a wide screen; off: at most 42 columns\n"),
-    SIMPLE_NUM("MultiViz3", nullptr, mv_3, 0, 5, "\n## 0 off (default) , 1 sphere , 2 oscilloscope , 3 spectrogram , 4 video , 5 MilkDrop -- what the third pane of Multi-Viz shows\n"),
+    SIMPLE_NUM("MultiViz3", nullptr, mv_3, 0, 6, "\n## 0 off (default) , 1 sphere , 2 oscilloscope , 3 spectrogram , 4 video , 5 MilkDrop , 6 Chladni figures -- what the third pane of Multi-Viz shows\n"),
     SIMPLE_FLAG("BookForceNote", nullptr, book_force_note, "\n## audio book: true = while a note is shown in the Viz/Notes field, only the note is drawn there (no MilkDrop or other picture), false = the picture stays behind it\n"),
     SIMPLE_FLAG("UseOscilloscope", nullptr, use_osci, "\n"),
     SIMPLE_FLAG("UseSpectrogram", nullptr, use_spectro, "\n"),
@@ -1063,6 +1063,7 @@ const SimpleSetting kSimpleSettings[] = {
     SIMPLE_QUOTED("Horizontal", "horizontal", box_horizontal, ";\n"),
     SIMPLE_QUOTED("ListSeparator", "list_separator", list_separator, "\n"),
     SIMPLE_COLOUR("ColorLegendCommand", "legend_cmd_color", legend_cmd_color),
+    SIMPLE_COLOUR("ColorInfo", "info_color", info_color),
     SIMPLE_FLAG("AutoPlay", nullptr, auto_play, "\n## true , false (default false) -- false: when the music player starts, the track it opens with (the restored session or the first track of the library) is loaded and stands paused; the play / pause key (p) starts it. true: it starts playing at once\n"),
     SIMPLE_FLAG("ReduceMotionUnfocused", nullptr, reduce_motion_unfocused, "\n## true , false (default false) -- true: when the terminal window has lost the keyboard focus (you are in another window) and nothing was touched for the ReduceMotionDelay, the screen is redrawn only about 10 times a second (4 when nothing moves) even while a track plays; MilkDrop is drawn at 10 pictures a second. A playing video and a turning sphere keep their full rate. It needs a terminal that reports the focus (most do: Windows Terminal, iTerm2, kitty, WezTerm, GNOME Terminal, Konsole, xterm; tmux needs 'set -g focus-events on'); in one that does not, the window counts as focused. The focus coming back brings the full rate at once. Low Resource Mode switches it on.\n"),
     SIMPLE_NUM("ReduceMotionDelay", nullptr, reduce_motion_delay, 1, 600, "\n## 1 - 600 seconds (default 3) -- how long nothing is touched (no key) before Reduce Motion When Paused / Reduce Motion When Unfocused calm the screen down.\n"),
@@ -1289,7 +1290,7 @@ static Settings load_from_config(const fs::path& path) {
             {"ColorLyricsInactiveFg", "inactive_line_color"}, {"ColorLyricsInactiveBg", "inactive_line_bg_color"},
             {"ColorLyricsActiveLineFg", "active_line_color"}, {"ColorLyricsActiveLineBg", "active_line_bg_color"},
             {"ColorLyricsActiveWordFg", "active_word_color"}, {"ColorLyricsActiveWordBg", "active_word_bg_color"},
-            {"ColorHeader", "header_color"}, {"ColorLegend", "legend_color"}, {"ColorLegendCommand", "legend_cmd_color"}, {"ColorTabCurrent", "tab_current_color"}, {"ColorTabOther", "tab_other_color"},
+            {"ColorHeader", "header_color"}, {"ColorLegend", "legend_color"}, {"ColorLegendCommand", "legend_cmd_color"}, {"ColorInfo", "info_color"}, {"ColorTabCurrent", "tab_current_color"}, {"ColorTabOther", "tab_other_color"},
             {"ColorChangeFg", "change_text_color"}, {"ColorChangeBg", "change_bg_color"},
             {"ColorFocus", "focus_color"},
             {"MetaDataOnly", "meta_only"},
@@ -2209,7 +2210,7 @@ static void migrate_legacy_colors(Settings& s) {
                            &s.progress_remaining_color, &s.progress_timestamp_color, &s.search_text_color, &s.search_inactive_text_color,
                            &s.list_color, &s.list_playing_color, &s.list_cursor_color, &s.queue_color, &s.queue_playing_color,
                            &s.queue_cursor_color, &s.inactive_line_color, &s.active_line_color, &s.active_word_color, &s.header_color,
-                           &s.legend_color, &s.legend_cmd_color, &s.tab_current_color, &s.tab_other_color, &s.change_text_color, &s.focus_color,
+                           &s.legend_color, &s.legend_cmd_color, &s.info_color, &s.tab_current_color, &s.tab_other_color, &s.change_text_color, &s.focus_color,
                            &s.button_color, &s.status_color, &s.lyr_inactive_color, &s.lyr_active_line_color, &s.lyr_active_word_color})
         *f = themes::legacy_to_palette(*f, ColorRole::Text);
     for (std::string* f : {&s.search_bg_color, &s.search_inactive_bg_color, &s.list_inactive_bg_color, &s.list_playing_bg_color,
@@ -2313,6 +2314,8 @@ static void write_settings_body(std::ostream& out, const Settings& s) {
     write_simple_setting(out, s, "ColorLegend");
     out << "# ... and the descriptions behind those keys (\"Close\" in \"[ESC] Close\")\n";
     write_simple_setting(out, s, "ColorLegendCommand");
+    out << "# The info row at the bottom of the main screen (title, artist ... of the highlighted track, then the legend of the big menus)\n";
+    write_simple_setting(out, s, "ColorInfo");
     write_simple_setting(out, s, "ColorTabCurrent");
     write_simple_setting(out, s, "ColorTabOther");
     out << "\n# \"This field is actively being typed into\" (a PATHS row, a hex colour value, a\n";
@@ -2825,7 +2828,7 @@ void copy_look(const Settings& src, Settings& dst) {
     MOUSIKI_LOOK(list_playing_bg_color); MOUSIKI_LOOK(list_cursor_bg_color);
     MOUSIKI_LOOK(queue_color); MOUSIKI_LOOK(queue_inactive_bg_color); MOUSIKI_LOOK(queue_playing_color); MOUSIKI_LOOK(queue_playing_bg_color);
     MOUSIKI_LOOK(queue_cursor_color); MOUSIKI_LOOK(queue_cursor_bg_color);
-    MOUSIKI_LOOK(button_color); MOUSIKI_LOOK(header_color); MOUSIKI_LOOK(legend_color); MOUSIKI_LOOK(legend_cmd_color);
+    MOUSIKI_LOOK(button_color); MOUSIKI_LOOK(header_color); MOUSIKI_LOOK(legend_color); MOUSIKI_LOOK(legend_cmd_color); MOUSIKI_LOOK(info_color);
     MOUSIKI_LOOK(tab_current_color); MOUSIKI_LOOK(tab_other_color); MOUSIKI_LOOK(change_text_color); MOUSIKI_LOOK(change_bg_color);
     MOUSIKI_LOOK(focus_color); MOUSIKI_LOOK(visualizer_color); MOUSIKI_LOOK(visualizer_color_end);
     MOUSIKI_LOOK(meta_key_color); MOUSIKI_LOOK(meta_val_color); MOUSIKI_LOOK(status_color); MOUSIKI_LOOK(pl_active_bg_color);

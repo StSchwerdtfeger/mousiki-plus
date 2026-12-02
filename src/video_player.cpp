@@ -1573,13 +1573,15 @@ void VideoPlayer::quantize_adaptive(const VideoFrame& f, std::vector<uint8_t>& h
     level.assign(n, 255);
     pal = {};
     if (f.rgb.size() < n * 3 || n == 0) return;
-    ncol = std::clamp(ncol, 2, 240);
+    ncol = std::clamp(ncol, 2, 240) - 1;   // (one colour is kept for black: see below)
+    constexpr int kDark = 10;              // a pixel this dark is black: it does not pull the dark colours of the picture up, and it is drawn pure black
     // --- the histogram: 32 x 32 x 32 bins (every 2nd pixel of every 2nd row is plenty for the palette)
     static thread_local std::vector<uint32_t> hist;
     hist.assign(32768, 0);
     for (int y = 0; y < f.h; y += 2)
         for (int x = 0; x < f.w; x += 2) {
             const size_t i = (static_cast<size_t>(y) * f.w + x) * 3;
+            if (std::max({f.rgb[i], f.rgb[i + 1], f.rgb[i + 2]}) <= kDark) continue;
             ++hist[(static_cast<size_t>(f.rgb[i] >> 3) << 10) | (static_cast<size_t>(f.rgb[i + 1] >> 3) << 5) | (f.rgb[i + 2] >> 3)];
         }
     // --- median cut over the occupied bins
@@ -1626,7 +1628,7 @@ void VideoPlayer::quantize_adaptive(const VideoFrame& f, std::vector<uint8_t>& h
         boxes[static_cast<size_t>(best)] = l;
         boxes.push_back(r);
     }
-    const int np = std::max(1, static_cast<int>(boxes.size()));
+    int np = static_cast<int>(boxes.size());
     for (int i = 0; i < static_cast<int>(boxes.size()); ++i) {   // each colour: the mean of its box, weighted by the pixels
         double s[3] = {0, 0, 0}, w = 0;
         for (size_t k = boxes[static_cast<size_t>(i)].a; k < boxes[static_cast<size_t>(i)].b; ++k)
@@ -1634,6 +1636,9 @@ void VideoPlayer::quantize_adaptive(const VideoFrame& f, std::vector<uint8_t>& h
         for (size_t k = boxes[static_cast<size_t>(i)].a; k < boxes[static_cast<size_t>(i)].b; ++k) w += bins[k].cnt;
         for (int c = 0; c < 3; ++c) pal[static_cast<size_t>(i)][static_cast<size_t>(c)] = static_cast<uint8_t>(std::clamp(std::lround(s[c] / std::max(1.0, w)), 0L, 255L));
     }
+    const int black = np;   // the last colour: pure black
+    pal[static_cast<size_t>(black)] = {0, 0, 0};
+    ++np;
     // --- every pixel: the nearest colour of the palette (looked up once per bin, shared by the threads)
     static thread_local std::unique_ptr<std::atomic<int16_t>[]> lut;
     if (!lut) lut.reset(new std::atomic<int16_t>[32768]);
@@ -1655,6 +1660,7 @@ void VideoPlayer::quantize_adaptive(const VideoFrame& f, std::vector<uint8_t>& h
         for (int y = ry0; y < ry1; ++y)
             for (int x = 0; x < f.w; ++x) {
                 const size_t i = static_cast<size_t>(y) * f.w + x;
+                if (std::max({f.rgb[i * 3], f.rgb[i * 3 + 1], f.rgb[i * 3 + 2]}) <= kDark) { hue[i] = static_cast<uint8_t>(black); continue; }
                 // a nudge of up to half a bin either way, the same pattern every frame (calm to encode)
                 const int d = (fx_dither_rank(qpat, x, y) * 8) / 1024 - 4;
                 auto q = [&](int v) { return std::clamp(v + d, 0, 255) >> 3; };

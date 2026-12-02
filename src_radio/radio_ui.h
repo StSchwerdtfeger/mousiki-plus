@@ -167,6 +167,8 @@ struct ListMenuModel {
 struct SetHit {
     int tab = 0, row = 0, col = 0;
     std::string line;   // what the result list shows
+    std::string full;   // the same with nothing cut: the highlighted result scrolls it (marquee) when `line` is cut
+    bool cut = false;   // a label or value was too wide for its column
     std::string desc;   // searched, not shown
 };
 struct SettingsSearch {
@@ -178,6 +180,8 @@ struct SettingsSearch {
     std::vector<SetHit> index;
     std::vector<int> hits;                                          // positions in `index`, best first
     std::vector<std::vector<std::pair<size_t, size_t>>> marks;      // per hit: the matched byte ranges of its line
+    mutable int marquee_row = -1;                                   // the marquee of the highlighted result
+    mutable double marquee_since = 0.0;
 };
 
 struct SettingsModel {
@@ -389,6 +393,7 @@ struct UiModel {
     // cell rectangle an overlay covers, and whether one was drawn at all (else the feed is switched off).
     bool spectro_full = false;
     bool chladni_full = false;            // the Chladni figures over the whole screen (key action ChladniFull)
+    bool chladni_only = false;            // [f] in that full screen: the picture alone over the whole window (no border, legend or title); not kept
     bool scope_big = false;                // SHIFT+0: the big oscilloscope overlay (YT left, XY right)
     bool scope_metrics_open = false;       // SHIFT+p: the grid metrics window
     int scope_metrics_row = 0;

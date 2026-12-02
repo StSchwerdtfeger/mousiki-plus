@@ -17,9 +17,8 @@
 // shape with it (crosses, diamonds, rings, stars, grids). "shifting" lets b of every mode wander (b = cos(phase)): slowly with the music's loudness,
 // and a glide of the pitch turns the phases, so the shapes follow the melody. "classic" keeps b = -1.
 //
-// Two ways to draw the plate (ChladniSettings::figure): "sand" -- grains that run down the gradient of z^2 and hop about where the
-// plate shakes, so they pile up along the nodal lines like real sand (and jump when the music is loud) -- and "sand + lines", which also draws the nodal
-// lines themselves over it (evaluated per pixel with a constant, anti-aliased width). (A figure of lines alone was too restless and is gone.)
+// The plate is drawn as sand: grains that run down the gradient of z^2 and hop about where the plate shakes, so they pile up along the nodal
+// lines like real sand (and jump when the music is loud).
 //
 // Output is the same kind the oscilloscope delivers (brightness 0..255 plus a "hue" 0..255 per pixel), so the terminal pictures
 // (Kitty / Sixel), the braille cells, the palettes, the gradient and the video effects work on it unchanged.
@@ -31,9 +30,23 @@
 
 namespace muisc {
 
+// What differs between the two ways to draw (image / braille): the rows below are kept once for each. The braille grid has a few dozen dots
+// where the image has hundreds of pixels, so it wants fewer grains, thinner lines, less glow and its own dot threshold.
+struct ChladniLook {
+    int grains = 25000;
+    int line_width = 25;
+    int glow = 10;
+    int persist = 25;
+    int palette = 0;
+    int frame_rate = 30;
+    int threshold = 40;     // braille: brightness (%) a dot needs to light
+    int fx = 0;
+    bool fx_on = true;
+    int dither = 0;
+};
+
 struct ChladniSettings {
     int style = 1;          // 0 = braille, 1 = image (Kitty graphics / Sixel; braille where the terminal has neither)
-    int figure = 0;         // 0 = sand, 1 = sand + nodal lines
     int shape = 1;          // 0 = classic: every mode keeps the same antisymmetric pattern (the cross-like figures); 1 = shifting: the mix of each mode's two standing waves drifts, so the figure changes its shape
     int grains = 60000;     // sand: number of grains, 5000 .. 200000 (steps of 5000)
     int voices = 4;         // how many spectral peaks drive the plate at once, 1 .. 8
@@ -53,9 +66,13 @@ struct ChladniSettings {
     int fx = 0;             // video_fx.h effect number (0 = none)
     bool fx_on = true;      // Use Effect
     int dither = 0;         // dither pattern for the looks that dither (0 = auto, see video_fx.h)
+    // The rows that differ between the two styles (figure, grains, line width, glow, afterglow, colors, frame rate, dot threshold, effect, dither) hold
+    // the values of the style in `style` (the code reads them as before); `alt` holds those of the other style. chladni_set_style() swaps them.
+    ChladniLook alt;
 };
+void chladni_set_style(ChladniSettings& s, int style);   // 0 braille, 1 image: the style's own values move into the rows
 
-enum ChladniRow { kChDisplay, kChStyle, kChFigure, kChShape, kChGrains, kChVoices, kChMorph, kChAgitation, kChLineWidth, kChGlow, kChPersist,
+enum ChladniRow { kChDisplay, kChStyle, kChShape, kChGrains, kChVoices, kChMorph, kChAgitation, kChLineWidth, kChGlow, kChPersist,
                   kChMinFreq, kChMaxFreq, kChComplexity, kChLayout, kChPalette, kChFrameRate, kChThreshold, kChUseFx, kChFx, kChDither,
                   kChladniRowCount };
 // The rows the overlay shows (after "Display"): grains only for sand, line width only for lines, the dot threshold only for braille.

@@ -412,21 +412,22 @@ std::string* color_cell(Settings& s, int row, int col) {
         case 18: return col == 0 ? &s.tab_current_color : &s.tab_other_color; // TAB NAMES: current / other (both text colours)
         case 19: return col == 0 ? &s.change_text_color : &s.change_bg_color; // CHANGE: a field actively being typed into
         case 20: return col == 0 ? &s.focus_color : nullptr; // FOCUS: the pane focus indicator, text color only
+        case 21: return col == 0 ? &s.info_color : nullptr; // INFO: the info row at the bottom of the main screen, text color only
         default: return nullptr;
     }
 }
 
 // The Colors tab, top to bottom: row 0 = THEME | CREATE THEME, row 1 = BORDER_COLOR, row 2 = SMOOTHNESS (rough /
-// smooth), rows 3.. = the other colour rows. color_cell() and the theme creator count the colour rows alone (0..20).
+// smooth), rows 3.. = the other colour rows. color_cell() and the theme creator count the colour rows alone (0..21).
 int color_row_of_tab(int t) { return t == 1 ? 0 : (t >= 3 ? t - 2 : -1); }
 int tab_row_of_color(int c) { return c == 0 ? 1 : c + 2; }
-// The Colours tab is 25 lines long (THEME, a rule, 21 colour rows, SMOOTHNESS and one more rule). A window that is too short for
+// The Colours tab is 26 lines long (THEME, a rule, 22 colour rows, SMOOTHNESS and one more rule). A window that is too short for
 // all of them shows a part, scrolled so that the chosen row stays in view (the same rule as the PATHS tab: the row in the middle).
 int colors_line_of(int c) { return 2 + c + (c >= 1 ? 1 : 0) + (c >= 5 ? 1 : 0); }   // the line of colour row c (0 = the first line of the tab)
 int colors_sel_line(int settings_row) {
     if (settings_row <= 0) return 0;
     if (settings_row == 2) return 3;   // SMOOTHNESS
-    for (int c = 0; c < 21; ++c) if (tab_row_of_color(c) == settings_row) return colors_line_of(c);
+    for (int c = 0; c < 22; ++c) if (tab_row_of_color(c) == settings_row) return colors_line_of(c);
     return 0;
 }
 int colors_first_line(int settings_row, int visible) {
@@ -462,6 +463,7 @@ const ThemeKey kThemeKeys[] = {
     {"ColorTabCurrent", &Settings::tab_current_color},      {"ColorTabOther", &Settings::tab_other_color},
     {"ColorChangeFg", &Settings::change_text_color},        {"ColorChangeBg", &Settings::change_bg_color},
     {"ColorFocus", &Settings::focus_color},
+    {"ColorInfo", &Settings::info_color},
 };
 
 themes::Theme theme_capture(const Settings& s, themes::Theme base) {
@@ -744,7 +746,7 @@ void App::handle_theme_key(int key) {
         return;
     }
     if (key == 'B') {
-        if (theme_->row < 20) { ++theme_->row; if (theme_->col == 1 && !color_cell(theme_->draft, theme_->row, 1)) theme_->col = 0; }
+        if (theme_->row < 21) { ++theme_->row; if (theme_->col == 1 && !color_cell(theme_->draft, theme_->row, 1)) theme_->col = 0; }
         return;
     }
     if (key == 'C') {
@@ -784,7 +786,7 @@ int App::settings_max_row() const {
     // scrollable text (both computed dynamically, not hardcoded, so they
     // track the actual font_map/about_app_text() content).
     switch (settings_tab_) {
-        case 0: return 22; // THEME row + 21 colour rows + the SMOOTHNESS row (the extras are SEARCH, SEARCH INACTIVE, HEADER, LEGEND, TAB NAMES, CHANGE and FOCUS)
+        case 0: return 23; // THEME row + 22 colour rows + the SMOOTHNESS row (the extras are SEARCH, SEARCH INACTIVE, HEADER, LEGEND, TAB NAMES, CHANGE, FOCUS and INFO)
         case 1: case 2: return settings_item_count(settings_tab_) - 1; // GENERAL / ANIMA/VIZ: the rows of the layout
         case 3: return path_row_count() - 1; // PATHS: every selectable path/"+ new path" row
         case 4: {
@@ -1082,6 +1084,7 @@ std::vector<std::string> App::settings_options_for(int tab, int row) const {
                 std::vector<std::string> o = {mv_pick_name(0, oid == kSidMvMain), mv_pick_name(1, false), mv_pick_name(2, false), mv_pick_name(3, false)};
                 if ((settings_.video_mode && !audiobook_) || cur == 4) o.push_back(mv_pick_name(4, false));
                 if (settings_.use_milkdrop || cur == 5) o.push_back(mv_pick_name(5, false));
+                if (settings_.use_chladni || cur == 6) o.push_back(mv_pick_name(6, false));
                 return o;
             }
             case kSidNoVideoViz: {
@@ -1113,7 +1116,7 @@ std::vector<std::string> App::settings_options_for(int tab, int row) const {
                 if (g_settings_book_layout) return {"sphere", "osci", "spectro", viz_row_name(3), "milkdrop", "chladni"};   // (no video view in the audio book)
                 return {"sphere", "osci", "spectro", viz_row_name(3), "video", "milkdrop", "chladni"};
             case kSidChFx: { std::vector<std::string> o; for (int i = 0; i < kVideoFxShown; ++i) o.push_back(video_fx_name(kVideoFxOrder[i])); return o; }
-            case kSidChStyle: case kSidChFigure: case kSidChShape: case kSidChGrains: case kSidChVoices: case kSidChMorph: case kSidChAgit: case kSidChLineW: case kSidChGlow: case kSidChPersist: case kSidChMinF: case kSidChMaxF:
+            case kSidChStyle: case kSidChShape: case kSidChGrains: case kSidChVoices: case kSidChMorph: case kSidChAgit: case kSidChLineW: case kSidChGlow: case kSidChPersist: case kSidChMinF: case kSidChMaxF:
             case kSidChComplex: case kSidChLayout: case kSidChPalette: case kSidChFps: case kSidChThresh: case kSidChUseFx: case kSidChDither:
                 return chladni_row_options(kChStyle + oid - kSidChStyle);
             case kSidMdFps: return {"15", "20", "25", "30", "45", "60"};
@@ -1311,8 +1314,9 @@ void App::settings_commit_edit_impl() {
         if (id == kSidVideoBuffer) { const int mb = muisc::atoi_safe(v.c_str()); int best = kVideoBufferChoices[0]; for (int c : kVideoBufferChoices) if (mb >= c) best = c; settings_.video_buffer = best; return; }
         if (id == kSidMvMain || id == kSidMvSecond || id == kSidMvThird) {
             int pick = 0;
-            for (int k = 0; k <= 5; ++k) if (v == mv_pick_name(k, id == kSidMvMain)) pick = k;
+            for (int k = 0; k <= 6; ++k) if (v == mv_pick_name(k, id == kSidMvMain)) pick = k;
             (id == kSidMvMain ? settings_.mv_main : id == kSidMvSecond ? settings_.mv_2 : settings_.mv_3) = pick;
+            if (pick == 6) settings_.use_chladni = true;
             if (pick == 5) settings_.use_milkdrop = true;   // (picking a visual that is switched off turns it on, as the other picks do)
             if (pick >= 1 && pick <= 3) { if (pick == 1) settings_.use_sphere = true; else if (pick == 2) settings_.use_osci = true; else settings_.use_spectro = true; }
             force_redraw_ = true;

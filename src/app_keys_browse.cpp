@@ -110,6 +110,7 @@ bool App::browse_open_key(const std::string& action, int key, int lookup_key, si
         mode_ = Mode::ChladniMenu;
     } else if (action == "HKeyChladniFull") { // ALT+G: Chladni full screen on / off
         chladni_full_ = !chladni_full_;
+        chladni_only_ = false;
         if (chladni_full_) { scope_big_ = false; spectro_.full = false; }
         force_redraw_ = true;
         status_line_ = chladni_full_ ? "chladni: full screen (ESC or " + hotkey_text("HKeyChladniFull", "ALT+G") + " closes, " + hotkey_text("HKeyChladniMenu", ">") + " options)" : "";

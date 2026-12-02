@@ -181,7 +181,7 @@ const std::vector<SettingsLine>& rs_layout(int tab) {
         {false, kRsMultiViz, "Multi-Viz"}, {false, kRsMvMain, "Main Viz"}, {false, kRsMvSecond, "2nd Viz"}, {false, kRsMvThird, "3rd Viz"},
         {true, -1, ""},
         {true, -1, "CHLADNI"},   // the Chladni figures: sand on a vibrating plate that the music drives
-        {false, kRsChStyle, "Chladni Style"}, {false, kRsChFigure, "Chladni Figure"}, {false, kRsChShape, "Chladni Shapes"}, {false, kRsChGrains, "Chladni Grains"}, {false, kRsChVoices, "Chladni Voices"},
+        {false, kRsChStyle, "Chladni Style"}, {false, kRsChShape, "Chladni Shapes"}, {false, kRsChGrains, "Chladni Grains"}, {false, kRsChVoices, "Chladni Voices"},
         {false, kRsChMorph, "Chladni Morph Speed"}, {false, kRsChAgit, "Chladni Agitation"}, {false, kRsChLineW, "Chladni Line Width"}, {false, kRsChGlow, "Chladni Glow"},
         {false, kRsChPersist, "Chladni Afterglow"}, {false, kRsChMinF, "Chladni Min Frequency"}, {false, kRsChMaxF, "Chladni Max Frequency"}, {false, kRsChComplex, "Chladni Complexity"},
         {false, kRsChLayout, "Chladni Layout"}, {false, kRsChPalette, "Chladni Colors"}, {false, kRsChFps, "Chladni Frame Rate"}, {false, kRsChThresh, "Chladni Dot Threshold"},
@@ -228,13 +228,13 @@ const char* rs_row_label(int tab, int row) {
 const int kOnOffRowCount = rs_row_count(1);
 const int kAnimRowCount = rs_row_count(2);
 
-// Multi-Viz picks (RadioSettings::mv_main / mv_2 / mv_3): 0 = the scope block as it is (first pane) / off (the others), 1 sphere, 2 osci, 3 spectro, 5 milkdrop.
+// Multi-Viz picks (RadioSettings::mv_main / mv_2 / mv_3): 0 = the scope block as it is (first pane) / off (the others), 1 sphere, 2 osci, 3 spectro, 5 milkdrop, 6 chladni.
 std::string radio_mv_name(int pick, bool main_pane) {
-    return pick == 1 ? "sphere" : pick == 2 ? "osci" : pick == 3 ? "spectro" : pick == 5 ? "milkdrop" : main_pane ? "scope" : "off";
+    return pick == 1 ? "sphere" : pick == 2 ? "osci" : pick == 3 ? "spectro" : pick == 5 ? "milkdrop" : pick == 6 ? "chladni" : main_pane ? "scope" : "off";
 }
 int radio_mv_from_name(const std::string& v) {
     const std::string l = ascii_lower_str(v);
-    return l == "sphere" ? 1 : (l == "osci" || l == "oscilloscope") ? 2 : (l == "spectro" || l == "spectrogram") ? 3 : l == "milkdrop" ? 5 : 0;
+    return l == "sphere" ? 1 : (l == "osci" || l == "oscilloscope") ? 2 : (l == "spectro" || l == "spectrogram") ? 3 : l == "milkdrop" ? 5 : l == "chladni" ? 6 : 0;
 }
 std::string scope_mode_name(const RadioSettings& s) {
     return s.scope_mode == 1 ? "sphere" : s.scope_mode == 2 ? "off" : s.scope_mode == 3 ? "spectro" : s.scope_mode == 4 ? "milkdrop" : s.scope_mode == 5 ? "chladni" : "osci";
@@ -376,7 +376,7 @@ std::string rs_row_value(const RadioSettings& s, int tab, int row) {
         case kRsMvSecond: return radio_mv_name(s.mv_2, false);
         case kRsMvThird: return radio_mv_name(s.mv_3, false);
         case kRsOrder1: case kRsOrder2: case kRsOrder3: case kRsOrder4: case kRsOrder5: { static const char* n[5] = {"osci", "sphere", "spectro", "milkdrop", "chladni"}; return n[std::clamp(s.viz_order[id - kRsOrder1], 0, 4)]; }
-        case kRsChStyle: case kRsChFigure: case kRsChShape: case kRsChGrains: case kRsChVoices: case kRsChMorph: case kRsChAgit: case kRsChLineW: case kRsChGlow: case kRsChPersist: case kRsChMinF: case kRsChMaxF:
+        case kRsChStyle: case kRsChShape: case kRsChGrains: case kRsChVoices: case kRsChMorph: case kRsChAgit: case kRsChLineW: case kRsChGlow: case kRsChPersist: case kRsChMinF: case kRsChMaxF:
         case kRsChComplex: case kRsChLayout: case kRsChPalette: case kRsChFps: case kRsChThresh: case kRsChUseFx: case kRsChFx: case kRsChDither:
             return chladni_row_value(s.chladni, kChStyle + (id - kRsChStyle));
         case kRsOsciStyle: return s.osci_style == 1 ? "image" : "braille";
@@ -484,18 +484,19 @@ void rs_row_change(RadioSettings& s, int tab, int row, int dir) {
         }
         case kRsChUseFx: s.chladni.fx_on = dir == 0 ? !s.chladni.fx_on : dir > 0; break;
         case kRsChFx: s.chladni.fx = video_fx_step(s.chladni.fx, dir == 0 ? 1 : dir); break;
-        case kRsChStyle: case kRsChFigure: case kRsChShape: case kRsChGrains: case kRsChVoices: case kRsChMorph: case kRsChAgit: case kRsChLineW: case kRsChGlow: case kRsChPersist: case kRsChMinF: case kRsChMaxF:
+        case kRsChStyle: case kRsChShape: case kRsChGrains: case kRsChVoices: case kRsChMorph: case kRsChAgit: case kRsChLineW: case kRsChGlow: case kRsChPersist: case kRsChMinF: case kRsChMaxF:
         case kRsChComplex: case kRsChLayout: case kRsChPalette: case kRsChFps: case kRsChThresh: case kRsChDither:
             chladni_adjust(s.chladni, kChStyle + (id - kRsChStyle), dir == 0 ? 1 : dir); break;
         case kRsScope: step(s.scope_mode, 6); break;   // osci, sphere, off, spectro, milkdrop, chladni (an unusable MilkDrop shows the oscilloscope: radio_milkdrop.cpp)
         case kRsOsciStyle: step(s.osci_style, 2); break;
         case kRsMvMain: case kRsMvSecond: case kRsMvThird: {   // as scope / off, sphere, osci, spectro, (video: not in the radio), milkdrop
             int& pick = id == kRsMvMain ? s.mv_main : id == kRsMvSecond ? s.mv_2 : s.mv_3;
-            static const int kOrder[5] = {0, 1, 2, 3, 5};
+            static const int kOrder[6] = {0, 1, 2, 3, 5, 6};
             int at = 0;
-            for (int i = 0; i < 5; ++i) if (kOrder[i] == pick) at = i;
-            pick = kOrder[((at + (dir < 0 ? 4 : 1)) % 5 + 5) % 5];
-            if (pick == 5) s.use_milkdrop = true;   // (picking a visual that is switched off turns it on)
+            for (int i = 0; i < 6; ++i) if (kOrder[i] == pick) at = i;
+            pick = kOrder[((at + (dir < 0 ? 5 : 1)) % 6 + 6) % 6];
+            if (pick == 6) s.use_chladni = true;
+            else if (pick == 5) s.use_milkdrop = true;   // (picking a visual that is switched off turns it on)
             else if (pick == 1) s.use_sphere = true; else if (pick == 2) s.use_osci = true; else if (pick == 3) s.use_spectro = true;
             break;
         }

@@ -114,7 +114,7 @@ const std::vector<SetLine>& settings_layout(int tab) {
         {false, kSidMdFps, "MilkDrop Frame Rate"}, {false, kSidMdRes, "MilkDrop Resolution"}, {false, kSidMdGpu, "MilkDrop GPU"}, {false, kSidMdColors, "Sixel Colours"}, {false, kSidMdMesh, "Mesh Detail"}, {false, kSidMdAspect, "Aspect Correction"}, {false, kSidMdRatio, "Aspect Ratio"}, {false, kSidMdClean, "Clean Start"},
         {true, -1, ""},
         {true, -1, "CHLADNI"},   // the Chladni figures (chladni.h): the rows of the SHIFT+g overlay
-        {false, kSidChStyle, "Chladni Style"}, {false, kSidChFigure, "Chladni Figure"}, {false, kSidChShape, "Chladni Shapes"}, {false, kSidChGrains, "Chladni Grains"}, {false, kSidChVoices, "Chladni Voices"}, {false, kSidChMorph, "Chladni Morph Speed"}, {false, kSidChAgit, "Chladni Agitation"},
+        {false, kSidChStyle, "Chladni Style"}, {false, kSidChShape, "Chladni Shapes"}, {false, kSidChGrains, "Chladni Grains"}, {false, kSidChVoices, "Chladni Voices"}, {false, kSidChMorph, "Chladni Morph Speed"}, {false, kSidChAgit, "Chladni Agitation"},
         {false, kSidChLineW, "Chladni Line Width"}, {false, kSidChGlow, "Chladni Glow"}, {false, kSidChPersist, "Chladni Afterglow"}, {false, kSidChMinF, "Chladni Min Frequency"}, {false, kSidChMaxF, "Chladni Max Frequency"}, {false, kSidChComplex, "Chladni Complexity"},
         {false, kSidChLayout, "Chladni Layout"}, {false, kSidChPalette, "Chladni Colors"}, {false, kSidChFps, "Chladni Frame Rate"}, {false, kSidChThresh, "Chladni Dot Threshold"}, {false, kSidChUseFx, "Chladni Use Effect"}, {false, kSidChFx, "Chladni Effect"}, {false, kSidChDither, "Chladni Dither Pattern"},
     };
@@ -195,7 +195,7 @@ const std::vector<SetLine>& settings_layout(int tab) {
         {false, kSidSpectroHistory, "Keep Spectrogram History"},
         {true, -1, ""},
         {true, -1, "CHLADNI"},   // the Chladni figures (chladni.h): the rows of the SHIFT+g overlay
-        {false, kSidChStyle, "Chladni Style"}, {false, kSidChFigure, "Chladni Figure"}, {false, kSidChShape, "Chladni Shapes"}, {false, kSidChGrains, "Chladni Grains"}, {false, kSidChVoices, "Chladni Voices"}, {false, kSidChMorph, "Chladni Morph Speed"}, {false, kSidChAgit, "Chladni Agitation"},
+        {false, kSidChStyle, "Chladni Style"}, {false, kSidChShape, "Chladni Shapes"}, {false, kSidChGrains, "Chladni Grains"}, {false, kSidChVoices, "Chladni Voices"}, {false, kSidChMorph, "Chladni Morph Speed"}, {false, kSidChAgit, "Chladni Agitation"},
         {false, kSidChLineW, "Chladni Line Width"}, {false, kSidChGlow, "Chladni Glow"}, {false, kSidChPersist, "Chladni Afterglow"}, {false, kSidChMinF, "Chladni Min Frequency"}, {false, kSidChMaxF, "Chladni Max Frequency"}, {false, kSidChComplex, "Chladni Complexity"},
         {false, kSidChLayout, "Chladni Layout"}, {false, kSidChPalette, "Chladni Colors"}, {false, kSidChFps, "Chladni Frame Rate"}, {false, kSidChThresh, "Chladni Dot Threshold"}, {false, kSidChUseFx, "Chladni Use Effect"}, {false, kSidChFx, "Chladni Effect"}, {false, kSidChDither, "Chladni Dither Pattern"},
         {true, -1, ""},

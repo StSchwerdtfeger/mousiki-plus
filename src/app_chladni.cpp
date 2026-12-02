@@ -85,6 +85,24 @@ std::vector<std::string> App::chladni_braille_rows(int cols, int rows, double dt
 // The full-screen view: a frame with the track as its title and what the plate plays ("modes 3/8 + 5/9"), the figure filling the rest.
 std::string App::build_chladni_full(int W, const char* clear_prefix) const {
     chladni_drawn_ = true;
+    if (chladni_only_ && mode_ != Mode::ChladniMenu) {   // [f] Picture only: the figures fill the whole window, nothing else
+        // (a Sixel picture that reaches the last row makes the terminal scroll by a line at every frame: it keeps the last row free then)
+        const int rows_all = std::max(2, term_rows_ - (gfxs_.proto == GfxProto::Sixel ? 1 : 0));
+        std::vector<std::string> pic;
+        bool image1 = false;
+        if (chladni_win_on_ || (settings_.chladni.style == 1 && gfxs_.proto != GfxProto::None)) {
+            image1 = chladni_draw(pic, W, rows_all, 0, 0, false, 3, false, false);
+            if (!image1) pic.clear();
+        }
+        if (!image1) { const double dt1 = chladni_feed(); pic = chladni_braille_rows(W, rows_all, dt1); }
+        std::ostringstream fo;
+        fo << clear_prefix << "\x1b[?25l";
+        for (int r = 0; r < rows_all; ++r) {
+            fo << (r < static_cast<int>(pic.size()) ? pic[static_cast<size_t>(r)] : std::string(static_cast<size_t>(W), ' '))
+               << (r + 1 < rows_all ? "\n" : "");   // (no line break after the last row: the terminal must not scroll)
+        }
+        return clamp_output_rows(fo.str(), term_rows_);
+    }
     const int H = std::max(6, term_rows_ - 1);
     const int cols = std::max(4, W - 2);
     const int rows = std::max(2, H - 2);
@@ -111,25 +129,23 @@ std::string App::build_chladni_full(int W, const char* clear_prefix) const {
         else f << (r < static_cast<int>(body.size()) ? body[static_cast<size_t>(r)] : std::string(static_cast<size_t>(cols), ' '));
         f << bar << "\n";
     }
-    const std::string keys = "[" + hotkey_text("HKeyChladniMenu", ">") + "] Options  [" + hotkey_text("HKeyChladniWindow", "ALT+W") + "] Window  [" + hotkey_text("HKeyChladniFull", "ALT+G") + " / ESC] Close";
-    const std::string foot = scope_pick_head({"[LEFT/RIGHT] Image / Braille  [UP/DOWN] Sand / Sand + lines  " + keys,
-                                              "[←→] Image / Braille  [↑↓] Figure  " + keys, keys}, W - 6);
+    const std::string keys = "[" + hotkey_text("HKeyChladniMenu", ">") + "] Options  [f] Picture only  [" + hotkey_text("HKeyChladniWindow", "ALT+W") + "] Window  [" + hotkey_text("HKeyChladniFull", "ALT+G") + " / ESC] Close";
+    const std::string foot = scope_pick_head({"[LEFT/RIGHT] Image / Braille  " + keys, keys}, W - 6);
     f << centred_bottom(settings_, W, foot, border_bottom) << "\n";
     return clamp_output_rows(f.str(), term_rows_);
 }
 
-// The arrows inside the full screen: LEFT / RIGHT image <-> braille, UP / DOWN sand -> lines -> both.
+// The arrows inside the full screen: LEFT / RIGHT image <-> braille.
 bool App::chladni_full_key(int key) {
-    if (key == 27 && !last_key_was_arrow()) { chladni_full_ = false; force_redraw_ = true; return true; }
-    if (!last_key_was_arrow() || (key != 'A' && key != 'B' && key != 'C' && key != 'D')) return false;
-    ChladniSettings& s = settings_.chladni;
-    if (key == 'C' || key == 'D') {
-        chladni_adjust(s, kChStyle, 1);
-        status_line_ = s.style == 1 ? (gfxs_.proto == GfxProto::None ? "chladni style: image (this terminal has neither Kitty graphics nor Sixel: braille is drawn)" : "chladni style: image") : "chladni style: braille";
-    } else {
-        chladni_adjust(s, kChFigure, key == 'B' ? 1 : -1);
-        status_line_ = "chladni figure: " + chladni_row_value(s, kChFigure);
+    if (key == 27 && !last_key_was_arrow()) {   // (ESC first brings the border back, then it closes)
+        if (chladni_only_) chladni_only_ = false; else chladni_full_ = false;
+        chladni_pic_key_.clear(); force_redraw_ = true; return true;
     }
+    if (key == 'f' && !last_key_was_arrow()) { chladni_only_ = !chladni_only_; chladni_pic_key_.clear(); force_redraw_ = true; return true; }
+    if (!last_key_was_arrow() || (key != 'C' && key != 'D')) return false;
+    ChladniSettings& s = settings_.chladni;
+    chladni_adjust(s, kChStyle, 1);
+    status_line_ = s.style == 1 ? (gfxs_.proto == GfxProto::None ? "chladni style: image (this terminal has neither Kitty graphics nor Sixel: braille is drawn)" : "chladni style: image") : "chladni style: braille";
     chladni_pic_key_.clear();
     save_settings(settings_);
     force_redraw_ = true;
@@ -153,7 +169,7 @@ void App::handle_chladni_menu_key(int key) {
     std::string act = resolve_hotkey_action(key);
     if (act.empty() && key >= 'a' && key <= 'z') act = resolve_hotkey_action(key - 32);
     if (act.empty() && key >= 'A' && key <= 'Z') act = resolve_hotkey_action(key + 32);
-    if (!arrow && act == "HKeyChladniFull") { chladni_full_ = !chladni_full_; if (chladni_full_) { spectro_.full = false; scope_big_ = false; } force_redraw_ = true; return; }
+    if (!arrow && act == "HKeyChladniFull") { chladni_full_ = !chladni_full_; chladni_only_ = false; if (chladni_full_) { spectro_.full = false; scope_big_ = false; } force_redraw_ = true; return; }
     if (!arrow && act == "HKeyChladniWindow") { chladni_window_toggle(); return; }
     if (!arrow && act == "HKeyScopeWindow") { scope_window_toggle(); return; }
     if (!arrow && act == "HKeySpectroWindow") { spectro_window_toggle(); return; }

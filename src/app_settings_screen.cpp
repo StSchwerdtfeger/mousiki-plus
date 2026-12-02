@@ -221,13 +221,13 @@ void App::build_theme_screen(std::ostringstream& frame, int W, int player_h) con
     }
 
     // ---- CREATE THEME ----
-    static const char* grp[21] = {"BORDER_COLOR", "DISK", "METADATA", "VIZ", "PROGRESS_BAR",
-                                  "SEARCH", "", "LIST", "", "", "QUEUE", "", "", "LYRICS", "", "", "HEADER", "LEGEND", "TAB_NAMES", "CHANGE", "FOCUS"};
-    static const char* l1n[21] = {"TOP", "TOP", "KEY", "LEFT", "PLAYED", "FG", "INACTIVE  FG",
+    static const char* grp[22] = {"BORDER_COLOR", "DISK", "METADATA", "VIZ", "PROGRESS_BAR",
+                                  "SEARCH", "", "LIST", "", "", "QUEUE", "", "", "LYRICS", "", "", "HEADER", "LEGEND", "TAB_NAMES", "CHANGE", "FOCUS", "INFO"};
+    static const char* l1n[22] = {"TOP", "TOP", "KEY", "LEFT", "PLAYED", "FG", "INACTIVE  FG",
                                   "INACTIVE  FG", "PLAYING   FG", "CURSOR    FG", "INACTIVE  FG", "PLAYING   FG", "CURSOR    FG",
-                                  "INACTIVE  FG", "ACTIVE L  FG", "ACTIVE W  FG", "TEXT", "KEY-CMD", "CURRENT", "TEXT", "TEXT"};
-    static const char* l2n[21] = {"BOTTOM", "BOTTOM", "VAL", "RIGHT", "PENDING", "BG", "BG", "BG", "BG", "BG", "BG", "BG", "BG", "BG", "BG", "BG",
-                                  "", "COMMAND", "OTHER", "BG", ""};
+                                  "INACTIVE  FG", "ACTIVE L  FG", "ACTIVE W  FG", "TEXT", "KEY-CMD", "CURRENT", "TEXT", "TEXT", "TEXT"};
+    static const char* l2n[22] = {"BOTTOM", "BOTTOM", "VAL", "RIGHT", "PENDING", "BG", "BG", "BG", "BG", "BG", "BG", "BG", "BG", "BG", "BG", "BG",
+                                  "", "COMMAND", "OTHER", "BG", "", ""};
     top_border("CREATE THEME");
 
     const bool editing = (mode_ == Mode::ColorEdit);
@@ -267,12 +267,12 @@ void App::build_theme_screen(std::ostringstream& frame, int W, int player_h) con
     pos(3, 1, B(3) + "├" + repeat("─", W - 2) + "┤" + R);
 
     const int visible = std::max(1, MAX_Y - 4);
-    const int scroll = (theme_->row < 0) ? 0 : std::clamp(theme_->row - visible / 2, 0, std::max(0, 21 - visible));
+    const int scroll = (theme_->row < 0) ? 0 : std::clamp(theme_->row - visible / 2, 0, std::max(0, 22 - visible));
     int y = 4;
     for (int r = 0; r < visible && y < MAX_Y; ++r, ++y) {
         box_row(y);
         const int i = scroll + r;
-        if (i >= 21) continue;
+        if (i >= 22) continue;
         pos(y, 3, header_sgr(settings_) + pad(grp[i], 15) + R); pos(y, 18, ":");
         pos(y, 20, pad(l1n[i], 14, false)); pos(y, 35, ":");
         const std::string v0 = [&] { const std::string* c = color_cell(const_cast<Settings&>(theme_->draft), i, 0); return c ? *c : std::string(); }();
@@ -371,17 +371,17 @@ void App::settings_tab_colors(SettingsPaint& c) const {
     colors_first = colors_first_line(settings_row_, colors_visible);
     y = 3 - colors_first;
     clip_top = 3;
-    static const char* grp[21]  = {"BORDER_COLOR", "DISK", "METADATA", "VIZ", "PROGRESS_BAR",
-                                    "SEARCH", "", "LIST", "", "", "QUEUE", "", "", "LYRICS", "", "", "HEADER", "LEGEND", "TAB_NAMES", "CHANGE", "FOCUS"};
-    static const char* l1n[21]  = {"TOP", "TOP", "KEY", "LEFT", "PLAYED",
+    static const char* grp[22]  = {"BORDER_COLOR", "DISK", "METADATA", "VIZ", "PROGRESS_BAR",
+                                    "SEARCH", "", "LIST", "", "", "QUEUE", "", "", "LYRICS", "", "", "HEADER", "LEGEND", "TAB_NAMES", "CHANGE", "FOCUS", "INFO"};
+    static const char* l1n[22]  = {"TOP", "TOP", "KEY", "LEFT", "PLAYED",
                                     "FG", "INACTIVE  FG",
                                     "INACTIVE  FG", "PLAYING   FG", "CURSOR    FG",
                                     "INACTIVE  FG", "PLAYING   FG", "CURSOR    FG",
                                     "INACTIVE  FG", "ACTIVE L  FG", "ACTIVE W  FG",
-                                    "TEXT", "KEY-CMD", "CURRENT", "TEXT", "TEXT"};
-    static const char* l2n[21]  = {"BOTTOM", "BOTTOM", "VAL", "RIGHT", "PENDING",
+                                    "TEXT", "KEY-CMD", "CURRENT", "TEXT", "TEXT", "TEXT"};
+    static const char* l2n[22]  = {"BOTTOM", "BOTTOM", "VAL", "RIGHT", "PENDING",
                                     "BG", "BG", "BG", "BG", "BG", "BG", "BG", "BG", "BG", "BG", "BG",
-                                    "", "COMMAND", "OTHER", "BG", ""}; // HEADER, LEGEND and FOCUS are foreground-only fields: no background cell at all
+                                    "", "COMMAND", "OTHER", "BG", "", ""}; // HEADER, LEGEND and FOCUS are foreground-only fields: no background cell at all
     // THEME | CREATE THEME (row 0): pick a ready-made colour scheme, or make one of your own.
     {
         pos(y, 1, B(y) + "\u2502" + R); pos(y, W, B(y) + "\u2502" + R);
@@ -395,7 +395,7 @@ void App::settings_tab_colors(SettingsPaint& c) const {
         y++;
         pos(y, 1, B(y) + "\u251c" + repeat("\u2500", W - 2) + "\u2524" + R); y++;
     }
-    for (int i = 0; i < 21; ++i) {
+    for (int i = 0; i < 22; ++i) {
         if (i == 1) { // SMOOTHNESS: how the frame's colour runs from BORDER_COLOR TOP to BOTTOM
             pos(y, 1, B(y) + "\u2502" + R); pos(y, W, B(y) + "\u2502" + R);
             pos(y, 3, header_sgr(settings_) + pad("", 15) + R); pos(y, 18, ":");

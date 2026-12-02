@@ -33,7 +33,6 @@ template <size_t N> int step_list(const int (&list)[N], int cur, int dir) {
 const int kMinFreqs[] = {20, 30, 40, 55, 80, 110, 160, 220, 330, 440};
 const int kMaxFreqs[] = {880, 1320, 1760, 2640, 3520, 5000, 7040, 10000, 14080, 20000};
 const int kFrameRates[] = {30, 45, 60, 90, 120, 165};
-const char* const kFigureNames[2] = {"sand", "sand + lines"};
 const char* const kShapeNames[2] = {"classic", "shifting"};
 inline uint8_t u8(float v) { return static_cast<uint8_t>(std::clamp(v, 0.0f, 255.0f) + 0.5f); }
 
@@ -41,7 +40,7 @@ inline uint8_t u8(float v) { return static_cast<uint8_t>(std::clamp(v, 0.0f, 255
 
 // ---- settings -----------------------------------------------------------------------------------------------------
 const char* chladni_row_label(int row) {
-    static const char* const L[kChladniRowCount] = {"Display", "Style", "Figure", "Shapes", "Grains", "Voices", "Morph speed", "Agitation", "Line width", "Glow",
+    static const char* const L[kChladniRowCount] = {"Display", "Style", "Shapes", "Grains", "Voices", "Morph speed", "Agitation", "Line width", "Glow",
         "Afterglow", "Min frequency", "Max frequency", "Complexity", "Layout", "Colors", "Frame rate", "Dot threshold", "Use Effect", "Effect", "Dither pattern"};
     return row >= 0 && row < kChladniRowCount ? L[row] : "";
 }
@@ -49,7 +48,6 @@ const char* chladni_row_label(int row) {
 std::string chladni_row_value(const ChladniSettings& s, int row) {
     switch (row) {
         case kChStyle: return s.style == 1 ? "image" : "braille";
-        case kChFigure: return kFigureNames[std::clamp(s.figure, 0, 1)];
         case kChShape: return kShapeNames[std::clamp(s.shape, 0, 1)];
         case kChGrains: return std::to_string(s.grains);
         case kChVoices: return std::to_string(s.voices);
@@ -72,11 +70,23 @@ std::string chladni_row_value(const ChladniSettings& s, int row) {
     return "";
 }
 
+namespace {
+void swap_look(ChladniSettings& s) {
+    std::swap(s.grains, s.alt.grains); std::swap(s.line_width, s.alt.line_width); std::swap(s.glow, s.alt.glow);
+    std::swap(s.persist, s.alt.persist); std::swap(s.palette, s.alt.palette); std::swap(s.frame_rate, s.alt.frame_rate); std::swap(s.threshold, s.alt.threshold);
+    std::swap(s.fx, s.alt.fx); std::swap(s.fx_on, s.alt.fx_on); std::swap(s.dither, s.alt.dither);
+}
+}  // namespace
+
+void chladni_set_style(ChladniSettings& s, int style) {
+    style = style == 0 ? 0 : 1;
+    if (style != s.style) { swap_look(s); s.style = style; }
+}
+
 void chladni_adjust(ChladniSettings& s, int row, int dir) {
     const int d = dir > 0 ? 1 : -1;
     switch (row) {
-        case kChStyle: s.style = dir > 0 ? 1 : 0; break;
-        case kChFigure: s.figure = ((std::clamp(s.figure, 0, 1) + d) % 2 + 2) % 2; break;
+        case kChStyle: chladni_set_style(s, dir > 0 ? 1 : 0); break;
         case kChShape: s.shape = dir > 0 ? 1 : 0; break;
         case kChGrains: s.grains = std::clamp((s.grains / 5000 + d) * 5000, 5000, 200000); break;
         case kChVoices: s.voices = std::clamp(s.voices + d, 1, 8); break;
@@ -100,7 +110,6 @@ void chladni_adjust(ChladniSettings& s, int row, int dir) {
 bool chladni_row_visible(const ChladniSettings& s, int row) {
     if (row == kChDisplay) return false;
     if (row == kChGrains) return true;
-    if (row == kChLineWidth) return true;   // (sand lies tighter or looser on the lines: it matters for both)
     if (row == kChThreshold) return s.style == 0;
     return true;
 }
@@ -150,20 +159,30 @@ bool chladni_row_set(ChladniSettings& s, int row, const std::string& text) {
 
 void chladni_reset(ChladniSettings& s) {
     ChladniSettings d;
-    d.style = s.style;
+    chladni_set_style(d, s.style);
     s = d;
 }
 
 bool chladni_config_key(ChladniSettings& s, const std::string& key, const std::string& value) {
     const std::string lk = ascii_lower_str(key);
     if (lk.compare(0, 7, "chladni") != 0) return false;
-    const std::string n = lk.substr(7);
+    std::string n = lk.substr(7);
+    // "ChladniBraille<Key>" is the braille look of a key that differs between the styles (the plain key is the image look)
+    static const char* const kLookKeys[] = {"grains", "linewidth", "glow", "afterglow", "colors", "framerate", "dotthreshold", "effect", "effecton", "dither"};
+    if (n == "figure" || n == "braillefigure") return true;   // (gone: the figure is always sand; an old config keeps loading)
+    int look_style = -1;
+    {
+        const bool br = n.compare(0, 7, "braille") == 0;
+        const std::string base = br ? n.substr(7) : n;
+        for (const char* k : kLookKeys) if (base == k) { look_style = br ? 0 : 1; n = base; break; }
+    }
+    struct Restore { ChladniSettings& s; bool swapped; ~Restore() { if (swapped) swap_look(s); } } restore{s, look_style >= 0 && look_style != s.style};
+    if (restore.swapped) swap_look(s);
     std::string v = ascii_lower_str(value);
     while (!v.empty() && (v.back() == ' ' || v.back() == '\r' || v.back() == '\t')) v.pop_back();
     while (!v.empty() && (v.front() == ' ' || v.front() == '\t')) v.erase(v.begin());
     auto on = [&](bool def) { return v.empty() ? def : !(v == "false" || v == "off" || v == "0" || v == "no"); };
-    if (n == "style") s.style = v == "braille" ? 0 : 1;
-    else if (n == "figure") s.figure = (v == "sand + lines" || v == "both" || v == "lines") ? 1 : 0;   // ("lines" alone is gone: it was too restless)
+    if (n == "style") chladni_set_style(s, v == "braille" ? 0 : 1);
     else if (n == "shapes" || n == "shape") s.shape = (v == "classic" || v == "fixed") ? 0 : 1;
     else if (n == "grains") s.grains = std::clamp((to_int(v, s.grains) + 2500) / 5000 * 5000, 5000, 200000);
     else if (n == "voices") s.voices = std::clamp(to_int(v, s.voices), 1, 8);
@@ -186,33 +205,41 @@ bool chladni_config_key(ChladniSettings& s, const std::string& key, const std::s
     return true;
 }
 
-void chladni_config_write(std::ostream& out, const ChladniSettings& s, const char* c, const char* p) {
+void chladni_config_write(std::ostream& out, const ChladniSettings& cur, const char* c, const char* p) {
     std::ostringstream o;
+    ChladniSettings s = cur, br = cur;   // s: the image look (the plain keys), br: the braille look (the Braille keys)
+    chladni_set_style(s, 1);
+    chladni_set_style(br, 0);
     o << c << " Chladni figures (\">\" overlay, ALT+G full screen, ALT+W window): sand on a vibrating plate that the music drives. Style braille|image,\n"
-      << c << " Figure sand|sand + lines, Shapes classic|shifting (shifting: the figure changes its shape like a real plate), Grains 5000-200000, Voices 1-8 (spectral peaks that drive the plate), MorphSpeed 0-100, Agitation 0-100,\n"
+      << c << " Shapes classic|shifting (shifting: the figure changes its shape like a real plate), Grains 5000-200000, Voices 1-8 (spectral peaks that drive the plate), MorphSpeed 0-100, Agitation 0-100,\n"
       << c << " LineWidth 10-100, Glow 0-100, Afterglow 0-95, MinFreq / MaxFreq (Hz: the pitches that map to the simplest / finest figure), Complexity 6-24,\n"
       << c << " Layout one plate|fill, Colors = the oscilloscope's palettes (gradient = the VIZ gradient), FrameRate 30-165, DotThreshold 1-100 (braille),\n"
-      << c << " Effect = a video effect over the picture (as VideoFx), EffectOn true|false, Dither auto|blue noise|bayer 2x2|... (as VideoDither)\n";
-    o << p << "Style=" << (s.style == 1 ? "image" : "braille") << "\n"
-      << p << "Figure=" << kFigureNames[std::clamp(s.figure, 0, 1)] << "\n"
+      << c << " Effect = a video effect over the picture (as VideoFx), EffectOn true|false, Dither auto|blue noise|bayer 2x2|... (as VideoDither).\n"
+      << c << " Grains, LineWidth, Glow, Afterglow, Colors, FrameRate, DotThreshold, Effect, EffectOn and Dither are kept for each style: the plain keys are the\n"
+      << c << " image style's, the keys with Braille in front (BrailleGrains, ...) the braille style's.\n";
+    o << p << "Style=" << (cur.style == 1 ? "image" : "braille") << "\n"
       << p << "Shapes=" << kShapeNames[std::clamp(s.shape, 0, 1)] << "\n"
-      << p << "Grains=" << s.grains << "\n"
       << p << "Voices=" << s.voices << "\n"
       << p << "MorphSpeed=" << s.morph << "\n"
       << p << "Agitation=" << s.agitation << "\n"
-      << p << "LineWidth=" << s.line_width << "\n"
-      << p << "Glow=" << s.glow << "\n"
-      << p << "Afterglow=" << s.persist << "\n"
       << p << "MinFreq=" << s.min_freq << "\n"
       << p << "MaxFreq=" << s.max_freq << "\n"
       << p << "Complexity=" << s.complexity << "\n"
-      << p << "Layout=" << (s.layout == 1 ? "fill" : "one plate") << "\n"
-      << p << "Colors=" << kOsciPaletteNames[std::clamp(s.palette, 0, kOsciPaletteCount - 1)] << "\n"
-      << p << "FrameRate=" << s.frame_rate << "\n"
-      << p << "DotThreshold=" << s.threshold << "\n"
-      << p << "Effect=" << video_fx_key(s.fx) << "\n"
-      << p << "EffectOn=" << (s.fx_on ? "true" : "false") << "\n"
-      << p << "Dither=" << dither_name(std::clamp(s.dither, 0, kDitherPatterns - 1)) << "\n";
+      << p << "Layout=" << (s.layout == 1 ? "fill" : "one plate") << "\n";
+    auto look = [&](const ChladniSettings& l, const char* pre) {
+        o << p << pre << "Grains=" << l.grains << "\n"
+          << p << pre << "LineWidth=" << l.line_width << "\n"
+          << p << pre << "Glow=" << l.glow << "\n"
+          << p << pre << "Afterglow=" << l.persist << "\n"
+          << p << pre << "Colors=" << kOsciPaletteNames[std::clamp(l.palette, 0, kOsciPaletteCount - 1)] << "\n"
+          << p << pre << "FrameRate=" << l.frame_rate << "\n"
+          << p << pre << "DotThreshold=" << l.threshold << "\n"
+          << p << pre << "Effect=" << video_fx_key(l.fx) << "\n"
+          << p << pre << "EffectOn=" << (l.fx_on ? "true" : "false") << "\n"
+          << p << pre << "Dither=" << dither_name(std::clamp(l.dither, 0, kDitherPatterns - 1)) << "\n";
+    };
+    look(s, "");
+    look(br, "Braille");
     out << o.str();
 }
 
@@ -291,7 +318,6 @@ struct ChladniEngine::Impl {
     double sand_clock = 0.0;
     // buffers
     std::vector<float> lv, bloom_a, bloom_b;
-    std::vector<float> tcx, tsx, tcy, tsy;
     std::string text;
 
     Impl() {
@@ -535,35 +561,6 @@ struct ChladniEngine::Impl {
         }
     }
 
-    // Nodal lines per pixel: v = exp(-(d / half-width)^2), d = |z| / |grad z| in pixels, so every line has the same width.
-    void lines(const Geo& g, const ChladniSettings& s, float* out) {
-        const int w = g.w, h = g.h;
-        const int nmax = std::min(std::max(max_n, 2), kMaxMode);
-        const int stride = nmax + 1;
-        tcx.assign(static_cast<size_t>(w) * stride, 0.0f); tsx = tcx;
-        tcy.assign(static_cast<size_t>(h) * stride, 0.0f); tsy = tcy;
-        for (int x = 0; x < w; ++x) trig((x + 0.5f - g.cx) / g.unit, nmax, &tcx[static_cast<size_t>(x) * stride], &tsx[static_cast<size_t>(x) * stride]);
-        for (int y = 0; y < h; ++y) trig((y + 0.5f - g.cy) / g.unit, nmax, &tcy[static_cast<size_t>(y) * stride], &tsy[static_cast<size_t>(y) * stride]);
-        const float scale_px = std::max(1.0f, g.unit / 180.0f);   // thicker lines on a bigger picture
-        float hw = (0.55f + 1.9f * s.line_width / 100.0f) * scale_px;
-        hw *= 1.0f + 0.9f * (s.agitation / 100.0f) * level_fast;
-        const float gmin = 0.02f * std::sqrt(g2);
-        const float inv_hw2 = 1.0f / (hw * hw);
-        for (int y = 0; y < h; ++y) {
-            const float yy = (y + 0.5f - g.cy) / g.unit;
-            const bool y_in = g.fill || std::fabs(yy) <= 1.0f;
-            for (int x = 0; x < w; ++x) {
-                const float xx = (x + 0.5f - g.cx) / g.unit;
-                if (!y_in || (!g.fill && std::fabs(xx) > 1.0f)) { out[static_cast<size_t>(y) * w + x] = 0.0f; continue; }
-                float z, zx, zy;
-                field(&tcx[static_cast<size_t>(x) * stride], &tsx[static_cast<size_t>(x) * stride], &tcy[static_cast<size_t>(y) * stride], &tsy[static_cast<size_t>(y) * stride], z, zx, zy);
-                const float gm = std::max(std::sqrt(zx * zx + zy * zy), gmin);
-                const float d = std::fabs(z) / gm * g.unit;   // pixels
-                out[static_cast<size_t>(y) * w + x] = std::exp(-d * d * inv_hw2);
-            }
-        }
-    }
-
     // Soft bloom: the picture is shrunk by 4, blurred twice and added back.
     void add_bloom(float* v, int w, int h, float strength) {
         if (strength <= 0.0f) return;
@@ -599,12 +596,11 @@ struct ChladniEngine::Impl {
     }
 
     // One picture: the brightness in `lv` (0 .. 1), w * h.
-    void paint(int w, int h, const ChladniSettings& s, double dt) {
+    void paint(int w, int h, const ChladniSettings& s, double dt, bool coarse = false) {
         dt = std::clamp(dt, 0.001, 0.25);
         const Geo g = geo(w, h, s);
         lv.assign(static_cast<size_t>(w) * h, 0.0f);
-        const bool want_sand = true, want_lines = s.figure == 1;
-        if (want_sand) {
+        {
             ensure_sand(std::clamp(s.grains, 5000, 200000));
             if (acc_w != w || acc_h != h) { acc.assign(static_cast<size_t>(w) * h, 0.0f); acc_w = w; acc_h = h; }
             // simulate in fixed steps of about 1/60 s, at most 5 per picture
@@ -623,14 +619,15 @@ struct ChladniEngine::Impl {
             const float want = 1.25f / std::max(0.8f, mean * 1.1f);
             exposure += (want - exposure) * 0.15f;
             for (size_t i = 0; i < acc.size(); ++i) lv[i] = 1.0f - std::exp(-acc[i] * exposure);
-        }
-        if (want_lines) {
-            std::vector<float> ln(static_cast<size_t>(w) * h);
-            lines(g, s, ln.data());
-            const float k = want_sand ? 0.55f : 1.0f;
-            for (size_t i = 0; i < lv.size(); ++i) lv[i] = std::min(1.0f, lv[i] + k * ln[i] * (1.0f - lv[i] * 0.5f));
+            if (coarse) {   // braille: the dots are few, so a thin haze of sand between the lines would light all of them: only the sand that has piled up stays
+                const float lo = 0.3f, hi = 0.9f;
+                for (float& v : lv) { const float t = std::clamp((v - lo) / (hi - lo), 0.0f, 1.0f); v = t * t * (3.0f - 2.0f * t); }
+            }
         }
         add_bloom(lv.data(), w, h, s.glow / 100.0f);
+        if (!coarse) {   // black is black: the faint haze of stray grains and of the glow is cut away, so the background is the terminal's own
+            for (float& v : lv) v = v <= 0.12f ? 0.0f : (v - 0.12f) * (1.0f / 0.88f);
+        }
     }
 };
 
@@ -667,7 +664,7 @@ void ChladniEngine::render_image(int w, int h, const ChladniSettings& s, double 
 std::vector<std::vector<ChladniEngine::Cell>> ChladniEngine::render(int cols, int rows, const ChladniSettings& s, double dt) {
     cols = std::max(1, cols); rows = std::max(1, rows);
     const int w = cols * 2, h = rows * 4;
-    p_->paint(w, h, s, dt);
+    p_->paint(w, h, s, dt, true);
     std::vector<std::vector<Cell>> out(static_cast<size_t>(rows), std::vector<Cell>(static_cast<size_t>(cols)));
     const float thr = std::clamp(s.threshold, 1, 100) / 100.0f;
     const Impl::Geo g = Impl::geo(w, h, s);

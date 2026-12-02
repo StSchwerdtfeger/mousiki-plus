@@ -110,7 +110,7 @@ struct RadioSettings : VizPrefs {
     bool volume_gradient = false;               // "gradient" right of the Volume indicator: the filled bar takes the oscilloscope colours (osci_left -> osci_right)
     int volume_indicator = 4;                   // what the VOLUME BAR is drawn with: 0 "#", 1 "⠶", 2 "⣿", 3 "⡾⣽", 4 "disk" (volume_bar.h; the default: the animation)
     // Multi-Viz: on a wide screen the scope block is split into up to three panes side by side (about 40 columns each). The picks:
-    // mv_main 0 = the scope block as Osci/sphere shows it (Viz Field), 1 sphere, 2 oscilloscope, 3 spectrogram, 5 MilkDrop;
+    // mv_main 0 = the scope block as Osci/sphere shows it (Viz Field), 1 sphere, 2 oscilloscope, 3 spectrogram, 5 MilkDrop, 6 Chladni;
     // mv_2 / mv_3 0 = off, else the same visuals. A visual that another pane shows already is not drawn twice.
     bool multiviz = false;
     int mv_main = 0;
@@ -300,7 +300,7 @@ enum RsId {
     kRsMediaKeys,     // the system's media controls / media keys (MediaKeys= in the player's config.txt)
     kRsScopeVivid, kRsSpectroVivid, kRsSpectroHistory,   // OSCI/SPECTRO SETTINGS: gradient vividness of the oscilloscope / spectrogram, Keep Spectrogram History (the player's rows of the same name)
     kRsUseChladni, kRsOrder5,   // Use Chladni; Viz Order 5
-    kRsChStyle, kRsChFigure, kRsChShape, kRsChGrains, kRsChVoices, kRsChMorph, kRsChAgit, kRsChLineW, kRsChGlow, kRsChPersist, kRsChMinF, kRsChMaxF, kRsChComplex,
+    kRsChStyle, kRsChShape, kRsChGrains, kRsChVoices, kRsChMorph, kRsChAgit, kRsChLineW, kRsChGlow, kRsChPersist, kRsChMinF, kRsChMaxF, kRsChComplex,
     kRsChLayout, kRsChPalette, kRsChFps, kRsChThresh, kRsChUseFx, kRsChFx, kRsChDither,   // the CHLADNI rows: chladni.h ChladniRow = kChStyle + (id - kRsChStyle)
     kRsTermDefaultFont, // leave the terminal's own font alone (one value for all modes: TerminalDefaultFont= in the player's config.txt)
 };

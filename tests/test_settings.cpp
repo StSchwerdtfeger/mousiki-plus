@@ -171,9 +171,9 @@ TEST(multi_viz_settings_default_off_round_trip_and_are_part_of_the_look) {
     {
         std::ofstream(home.path() / ".config" / "mousiki" / "config.txt") << "MultiViz2=99\nMultiViz3=-4\nMultiVizMain=7\n";
         const Settings odd = load_settings();
-        CHECK(odd.mv_2 >= 0 && odd.mv_2 <= 5);
+        CHECK(odd.mv_2 >= 0 && odd.mv_2 <= 6);
         CHECK(odd.mv_3 >= 0 && odd.mv_3 <= 5);
-        CHECK(odd.mv_main >= 0 && odd.mv_main <= 5);
+        CHECK(odd.mv_main >= 0 && odd.mv_main <= 6);
     }
     CHECK(std::string(mv_pick_name(0, true)) == "as field");
     CHECK(std::string(mv_pick_name(0, false)) == "off");

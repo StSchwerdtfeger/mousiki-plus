@@ -143,7 +143,7 @@ static TrackMetadata probe_metadata_impl(const fs::path& file, const std::string
     // kind wins, and the key is compared case-insensitively: Vorbis comments
     // come back as TAG:DATE / TAG:ALBUM, ID3 as TAG:date.
     ProcResult r = run_capture({"ffprobe", "-v", "error",
-                                "-show_entries", "format_tags=artist,date,year,title,album:stream_tags=artist,date,year,title,album:stream=sample_rate,codec_name",
+                                "-show_entries", "format_tags=artist,date,year,title,album,genre:stream_tags=artist,date,year,title,album,genre:stream=sample_rate,codec_name",
                                 "-of", "default=noprint_wrappers=1", path_utf8(file)});
     if (!r.ok() && r.out.empty()) return md;
 
@@ -151,7 +151,7 @@ static TrackMetadata probe_metadata_impl(const fs::path& file, const std::string
     std::string line;
     const bool is_video_ext = LocalSource::is_video_file(file);
     if (is_video_ext) md.type = "video + audio";
-    bool got_title = false, got_artist = false, got_album = false, got_year = false, got_rate = false, got_codec = false;
+    bool got_title = false, got_artist = false, got_album = false, got_year = false, got_genre = false, got_rate = false, got_codec = false;
     while (std::getline(stream, line)) {
         auto eq = line.find('=');
         if (eq == std::string::npos) continue;
@@ -175,6 +175,8 @@ static TrackMetadata probe_metadata_impl(const fs::path& file, const std::string
             if (!got_album) { md.album = val; got_album = true; }
         } else if (key == "tag:date" || key == "tag:year") {
             if (!got_year) { md.year = val.substr(0, 4); got_year = true; }
+        } else if (key == "tag:genre") {
+            if (!got_genre) { md.genre = val; got_genre = true; }
         }
     }
     // Tracker modules and game music: ffprobe reports the decoded PCM ("PCM_F32LE"); the file type says more.

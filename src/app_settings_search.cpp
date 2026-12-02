@@ -36,18 +36,22 @@ std::vector<App::SetHit> App::settings_search_build_index() {
         h.value = settings_get_value(row, 0);
         if (h.value == "0" && tab == 1 && settings_item_id(1, row) == kSidTermSize) h.value = "off";
         h.desc = desc;
-        h.line = pad_to(label, 26) + pad_to(h.value, 14) + std::string(kSearchTabNames[tab]) + " / " + category;
+        // (the columns are 26 and 14 wide: what is wider is cut with "..." there, and the highlighted result scrolls its whole text)
+        h.cut = display_width(label) > 25 || display_width(h.value) > 13;
+        const std::string where = std::string(kSearchTabNames[tab]) + " / " + category;
+        h.line = pad_to(display_width(label) > 25 ? truncate_str(label, 25) : label, 26) + pad_to(display_width(h.value) > 13 ? truncate_str(h.value, 13) : h.value, 14) + where;
+        h.full = label + "   " + (h.value.empty() ? std::string() : h.value + "   ") + where;
         out.push_back(std::move(h));
     };
     // COLORS: THEME, SMOOTHNESS and the colour rows
     {
-        static const char* grp[21] = {"BORDER_COLOR", "DISK", "METADATA", "VIZ", "PROGRESS_BAR", "SEARCH", "SEARCH INACTIVE", "LIST", "LIST", "LIST", "QUEUE", "QUEUE", "QUEUE",
-                                      "LYRICS", "LYRICS", "LYRICS", "HEADER", "LEGEND", "TAB_NAMES", "CHANGE", "FOCUS"};
-        static const char* l1n[21] = {"top", "top", "key", "left", "played", "foreground", "foreground", "inactive", "playing", "cursor", "inactive", "playing", "cursor",
-                                      "inactive line", "active line", "active word", "text", "keys", "current tab", "text", "colour"};
+        static const char* grp[22] = {"BORDER_COLOR", "DISK", "METADATA", "VIZ", "PROGRESS_BAR", "SEARCH", "SEARCH INACTIVE", "LIST", "LIST", "LIST", "QUEUE", "QUEUE", "QUEUE",
+                                      "LYRICS", "LYRICS", "LYRICS", "HEADER", "LEGEND", "TAB_NAMES", "CHANGE", "FOCUS", "INFO"};
+        static const char* l1n[22] = {"top", "top", "key", "left", "played", "foreground", "foreground", "inactive", "playing", "cursor", "inactive", "playing", "cursor",
+                                      "inactive line", "active line", "active word", "text", "keys", "current tab", "text", "colour", "colour"};
         add(0, 0, "THEME", "COLORS", "Pick a ready-made colour scheme or create your own theme");
         add(0, 2, "SMOOTHNESS", "COLORS", "How the colour of the frame runs from top to bottom: smooth or rough");
-        for (int i = 0; i < 21; ++i)
+        for (int i = 0; i < 22; ++i)
             add(0, tab_row_of_color(i), std::string(grp[i]) + " " + l1n[i], "COLORS", "Colour (foreground and background) of this element");
     }
     // GENERAL / ANIMA/VIZ
@@ -171,7 +175,7 @@ void App::settings_search_paint(std::ostringstream& frame, int W, int MAX_Y, con
         if (!words.empty()) {
             for (size_t i = 0; i < S.index.size(); ++i) {
                 const SetHit& h = S.index[i];
-                const std::string doc = h.line + "  " + h.desc;   // (the description is searched, only the line is shown)
+                const std::string doc = h.line + (h.cut ? "  " + h.full : std::string()) + "  " + h.desc;   // (the description is searched, only the line is shown; a cut label is searched whole)
                 helpsearch::Hit m = helpsearch::match(words, doc);
                 if (helpsearch::worth_showing(m)) res.push_back({static_cast<int>(i), std::move(m)});
             }
@@ -233,18 +237,24 @@ void App::settings_search_paint(std::ostringstream& frame, int W, int MAX_Y, con
     for (int i = S.first; i < n && y < 3 + visible; ++i, ++y) {
         bars(y);
         const SetHit& h = S.index[static_cast<size_t>(S.hits[static_cast<size_t>(i)])];
-        const std::string shown = utf8_take(h.line, listw - 2);
+        const int avail = listw - 2;
+        const bool over = h.cut || display_width(h.line) > avail;
+        const bool sel = i == S.sel;
+        // too wide: the highlighted result scrolls its whole text, the others end in "..."
+        const bool scrolls = sel && over;
+        const std::string shown = scrolls ? marquee_or_truncate(h.full, avail, S.hits[static_cast<size_t>(i)], S.marq_idx, S.marq_since)
+                                          : (display_width(h.line) > avail ? truncate_str(h.line, avail) : h.line);
+        const size_t shown_limit = scrolls ? 0 : (display_width(h.line) > avail ? (shown.size() >= 3 ? shown.size() - 3 : 0) : shown.size());   // (no marks on a scrolling text or on the dots)
         std::string painted;
         size_t pos = 0;
         for (const auto& g : S.marks[static_cast<size_t>(i)]) {
-            if (g.first >= shown.size()) continue;
-            const size_t a = g.first, b = std::min(g.second, shown.size());
+            if (g.first >= shown_limit) continue;
+            const size_t a = g.first, b = std::min(g.second, shown_limit);
             if (a < pos) continue;
             painted += shown.substr(pos, a - pos) + mark_sgr + shown.substr(a, b - a) + R;
             pos = b;
         }
         painted += shown.substr(pos);
-        const bool sel = i == S.sel;
         put(y, 3, (sel ? cursor_sgr + "▶ " + R : std::string("  ")) + painted);
     }
     for (; y < MAX_Y; ++y) bars(y);

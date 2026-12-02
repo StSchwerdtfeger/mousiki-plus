@@ -819,9 +819,15 @@ def chladni_views(binary, root, scripts):
         t = sess.text()
         check("CHLADNI" in t, "chladni full screen: opens (ALT+G)")
         check(any(0x2801 <= ord(ch) <= 0x28FF for ch in t), "chladni full screen: braille dots are drawn")
+        check("[f] Picture only" in t, "chladni full screen: the legend names [f]")
+        sess.send("f", 1.0)
+        t = sess.text()
+        check("CHLADNI" not in t and "\u256d" not in t and "\u2570" not in t and any(0x2801 <= ord(ch) <= 0x28FF for ch in t), "chladni full screen: [f] shows the picture alone (no border, no title)")
+        sess.send(b"\x1b", 0.8)
+        check("CHLADNI" in sess.text(), "chladni full screen: ESC brings the frame back first")
         sess.send(">", 1.0)
         t = sess.text()
-        check("Chladni figures" in t and "Figure" in t and "Grains" in t, "chladni overlay: the rows are listed over the full screen")
+        check("Chladni figures" in t and "Shapes" in t and "Grains" in t, "chladni overlay: the rows are listed over the full screen")
         sess.send(b"\x1b[B", 0.4)
         sess.send(b"\x1b[C", 0.6)
         check(sess.alive(), "chladni overlay: DOWN / RIGHT change a row")
@@ -7255,6 +7261,58 @@ def radio_settings_search(binary, root, scripts):
         sess.kill()
 
 
+def queue_marquee(binary, root, scripts):
+    """The title of the queue row under the cursor scrolls when it does not fit: in the big queue overlay (K) and in the QUEUE pane."""
+    home = os.path.join(root, "qm_home")
+    lib = os.path.join(root, "qm_music")
+    os.makedirs(os.path.join(home, ".config", "mousiki"))
+    name = "Aa a very long song title that cannot fit into any queue column of this terminal however wide it is made today"
+    make_wav(os.path.join(lib, name + ".wav"), 30)
+    with open(os.path.join(home, ".config", "mousiki", "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\n" % lib)
+    sess = Session(binary, home, scripts, quiet_stderr=True)
+    try:
+        sess.wait_for(lambda t: "a very long song" in t)
+        sess.send("e", 0.6)
+        sess.send("K", 1.2)
+        def title_line():
+            for l in sess.text().splitlines():
+                if "Aa a very" in l or "very long" in l or "song title" in l or "fit into" in l or "column of this" in l or "made today" in l or "however wide" in l:
+                    return l
+            return ""
+        a = title_line()
+        check(bool(a), "queue overlay: the long title is listed")
+        sess.pump(5.0)
+        b = title_line()
+        check(bool(b) and a != b, "queue overlay: the title of the row under the cursor scrolls (marquee)")
+    finally:
+        sess.kill()
+
+
+def info_row(binary, root, scripts):
+    """The info row is the LAST terminal row (no pane gives a row up for it): the highlighted track's information for a moment, then the legend,
+    then nothing; with InfoBar=false the row stays empty."""
+    home = os.path.join(root, "ir_home")
+    lib = os.path.join(root, "ir_music")
+    os.makedirs(os.path.join(home, ".config", "mousiki"))
+    make_wav(os.path.join(lib, "Info Row Song.wav"), 30)
+    with open(os.path.join(home, ".config", "mousiki", "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\n" % lib)
+    sess = Session(binary, home, scripts, quiet_stderr=True)
+    try:
+        sess.wait_for(lambda t: "Info Row Song" in t)
+        last = lambda: sess.screen.display[-1]
+        check(sess.wait_for(lambda t: "WAV" in sess.screen.display[-1] and "\u00b7" in sess.screen.display[-1], 4), "info row: the last terminal row names the highlighted track (title \u00b7 ... format \u00b7 time): %r" % last().strip())
+        check(sess.wait_for(lambda t: "Menu Index" in sess.screen.display[-1] and "Cheat Sheet" in sess.screen.display[-1] and "SHIFT+l/k/f" in sess.screen.display[-1], 5), "info row: then the legend of the big menus: %r" % last().strip())
+        check(sess.wait_for(lambda t: sess.screen.display[-1].strip() == "", 9), "info row: and then nothing: %r" % last().strip())
+        rows = sess.screen.display
+        check(any(l.startswith("\u2570") or l.startswith("\u2514") for l in rows[-3:-1]), "info row: the panes keep their rows (the bottom border sits right above it)")
+        sess.send("/", 0.8)
+        check("[ESC] Cancel/Clear" in sess.screen.display[-1] and "/ Local" in sess.screen.display[-1], "info row: the search box shows its prefixes: %r" % last().strip())
+    finally:
+        sess.kill()
+
+
 def settings_search(binary, root, scripts):
     """Settings: "/" (SHIFT+7 on a German keyboard) searches the options of every tab; the highlighted result moves the tab and the cursor (so the
     preview follows), ENTER keeps the place, ESC goes back to where the cursor was."""
@@ -7263,12 +7321,25 @@ def settings_search(binary, root, scripts):
     os.makedirs(os.path.join(home, ".config", "mousiki"))
     make_wav(os.path.join(lib, "Alpha Song.wav"), 30)
     with open(os.path.join(home, ".config", "mousiki", "config.txt"), "w", encoding="utf-8") as f:
-        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\n" % lib)
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nTopPaneRatio=0\n" % lib)
     sess = Session(binary, home, scripts, quiet_stderr=True)
     try:
         sess.wait_for(lambda t: "Alpha Song" in t)
         sess.send("s", 1.5)
         check("SETTINGS" in sess.text() and "[/] Search" in sess.text(), "settings search: the legend names the search key")
+        # a result that is wider than its columns scrolls (marquee) while it is highlighted
+        sess.send("/", 0.6)
+        for ch in "top pane ratio":
+            sess.send(ch, 0.1)
+        sess.pump(0.5)
+        hl = lambda s: [l for l in s.text().splitlines() if "\u25b6" in l and "Top Pane Ratio" in l or ("\u25b6" in l and "Keep top" in l)]
+        first = hl(sess)
+        sess.pump(4.0)
+        later = hl(sess)
+        check(bool(first) and "(Keep top" in first[0], "settings search: a wide value is shown whole in the highlighted result")
+        check(bool(first) and bool(later) and first[0] != later[0], "settings search: a too wide highlighted result scrolls (marquee)")
+        sess.send(b"\x1b", 0.5)
+        sess.send(b"\x1b", 0.6)
         sess.send("/", 0.8)
         check("Search: " in sess.text() and "Type what you look for" in sess.text(), "settings search: / opens the search")
         for ch in "thick":
@@ -8020,7 +8091,7 @@ def run_scenario(name, binary, root, scripts):
 
 
 SCENARIOS = ["narrow80", "narrow100", "main", "read_lyrics_play", "karaoke_timing", "book_speed_and_devices", "paging_and_translit_row",
-             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "queue_search_colors", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "chladni_views", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "ctrl_up_down_edges", "video_full_lyrics_stops", "index_width_big_library", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch"]
+             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "queue_search_colors", "queue_marquee", "info_row", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "chladni_views", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "ctrl_up_down_edges", "video_full_lyrics_stops", "index_width_big_library", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch"]
 
 
 def main():

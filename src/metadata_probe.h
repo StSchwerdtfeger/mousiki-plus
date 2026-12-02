@@ -17,6 +17,7 @@ struct TrackMetadata {
     std::string artist = "-";
     std::string album = "-";
     std::string year = "-";
+    std::string genre = "-";
     std::string sampling = "-";
     std::string type = "audio only";
     std::string format = "-";

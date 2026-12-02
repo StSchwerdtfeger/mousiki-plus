@@ -10,7 +10,7 @@ namespace muisc {
 std::string* color_cell(Settings& s, int row, int col);
 int color_row_of_tab(int t);
 int tab_row_of_color(int c);
-constexpr int kColorsLines = 25;   // the Colours tab is 25 lines long
+constexpr int kColorsLines = 26;   // the Colours tab is 26 lines long
 int colors_line_of(int c);
 int colors_sel_line(int settings_row);
 int colors_first_line(int settings_row, int visible);

@@ -140,7 +140,7 @@ std::string pv_desc(int id, const Settings& s) {
         case kSidMultiViz:
             return "On a wide screen (a big monitor in full screen) the Viz/Lyrics field is split into up to three panes side by side, about 40 columns each: the first shows the field as usual (or the Main Viz), the others the 2nd and 3rd Viz. On a narrower screen only as many panes as fit are shown; off: one view.";
         case kSidTopPaneRatio:
-            return "How the rows of the main screen are shared between the top pane (disk, meta data, viz field) and the list or queue below it. (Keep top pane row size): the top pane is as tall as the disk. 1:2, 1:1, 3:2, 2:1: top pane to list, so a tall screen gives the viz field more rows. The pane is never smaller than the disk, which is what the meta data and the spectrum bar need.";
+            return "How the rows of the main screen are shared between the top pane (disk, meta data, viz field) and the list or queue below it. (Keep top pane row size): the top pane is as tall as the disk. 1:2, 1:1, 3:2, 2:1: top pane to list, so a tall screen gives the viz field more rows. The pane is never smaller than the disk, which is what the meta data and the spectrum bar need. It only shows on a bigger terminal: at a small size like the default 120x34 there are no spare rows, so the top pane stays as tall as the disk whatever the ratio is.";
         case kSidMvRatio:
             return "A ratio (top pane : list) used instead of Top Pane Ratio while two or more Multi-Viz panes fit the screen width, so a big screen can have a taller pane for several visuals and a normal one for a single view. off: Top Pane Ratio is always used.";
         case kSidWideSpectrum:
@@ -148,7 +148,7 @@ std::string pv_desc(int id, const Settings& s) {
         case kSidMvMain:
             return "What the first pane shows: as field = what Lyrics/Viz Default and the \".\" key say (lyrics, a visual, the video ...), or one fixed visual. A visual that is on in another pane is not drawn twice.";
         case kSidMvSecond: case kSidMvThird:
-            return "What this pane shows beside the first one: off, the sphere, the oscilloscope, the spectrogram, the video of the track or MilkDrop. Pictures (video, MilkDrop, image styles) need a free picture slot of the terminal: two at most besides the disk's cover; a pane without one falls back to the next visual that can be drawn as text.";
+            return "What this pane shows beside the first one: off, the sphere, the oscilloscope, the spectrogram, the video of the track, MilkDrop or the Chladni figures. Pictures (video, MilkDrop, Chladni, image styles) need a free picture slot of the terminal: two at most besides the disk's cover; a pane without one falls back to the next visual that can be drawn as text.";
         case kSidLibReport:
             return "[ENTER] checks the whole library and shows a report: how many files, duplicates (the same bytes, the same download, the same song by artist + title + length) and the per-track data (plays, styles, video links) of files that went missing, with the files that look like them. [w] writes the report as a .txt file. Nothing is changed.";
         case kSidLibDups:
@@ -259,7 +259,7 @@ PvKind kind_of(int id, const Settings& s) {
         case kSidVideoClap: return kPvClap;
         case kSidMdPreset: return s.milkdrop_default_preset.empty() ? kPvDesc : kPvMilk;   // (Default Preset: its own preset live once one is chosen; before, the description)
         case kSidMdUseFx: case kSidMdFx: case kSidMdDither: case kSidMdColors: case kSidMdShowName: case kSidMdBright: case kSidMdSat: case kSidMdContrast: return kPvMilk;   // (a live preset: with the effect, the name box and the Sixel colours as set)
-        case kSidUseChladni: case kSidChStyle: case kSidChFigure: case kSidChShape: case kSidChGrains: case kSidChVoices: case kSidChMorph: case kSidChAgit: case kSidChLineW: case kSidChGlow: case kSidChPersist:
+        case kSidUseChladni: case kSidChStyle: case kSidChShape: case kSidChGrains: case kSidChVoices: case kSidChMorph: case kSidChAgit: case kSidChLineW: case kSidChGlow: case kSidChPersist:
         case kSidChMinF: case kSidChMaxF: case kSidChComplex: case kSidChLayout: case kSidChPalette: case kSidChFps: case kSidChThresh: case kSidChUseFx: case kSidChFx: case kSidChDither: return kPvChladni;
         case kSidDisk: case kSidDiskSpeed: case kSidDiskBorder: case kSidDiskVivid: return kPvDisk;
         case kSidSharpCorners: case kSidThickBorders: return kPvPane;

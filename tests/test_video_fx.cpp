@@ -11,6 +11,23 @@
 
 using namespace muisc;
 
+TEST(adaptive_palette_keeps_black_pure_black) {
+    VideoFrame f;
+    f.w = 64; f.h = 64;
+    f.rgb.assign(64 * 64 * 3, 0);
+    for (int y = 20; y < 30; ++y) for (int x = 20; x < 40; ++x) { uint8_t* p = &f.rgb[(static_cast<size_t>(y) * 64 + x) * 3]; p[0] = 160; p[1] = 60; p[2] = 200; }
+    for (int x = 0; x < 64; ++x) { uint8_t* p = &f.rgb[static_cast<size_t>(x) * 3]; p[0] = 3; p[1] = 2; p[2] = 8; }   // a hair above black
+    std::vector<uint8_t> hue, level;
+    std::array<std::array<uint8_t, 3>, 256> pal{};
+    VideoPlayer::quantize_adaptive(f, hue, level, pal);
+    for (size_t i : {size_t(0), size_t(63), size_t(64 * 5 + 5), size_t(64 * 60 + 60)}) {
+        CHECK_EQ(int(pal[hue[i]][0]), 0);
+        CHECK_EQ(int(pal[hue[i]][1]), 0);
+        CHECK_EQ(int(pal[hue[i]][2]), 0);
+    }
+    CHECK(pal[hue[64 * 25 + 30]][0] > 100);   // the picture's colour is still its own
+}
+
 TEST(video_interlace_look_does_not_flicker_on_a_still_picture) {
     const int W = 160, H = 90;
     VideoFrame f;

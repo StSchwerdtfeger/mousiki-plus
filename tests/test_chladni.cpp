@@ -41,7 +41,6 @@ TEST(chladni_sand_collects_on_the_nodal_lines) {
     ChladniEngine e;
     ChladniSettings s;
     s.grains = 60000;
-    s.figure = 0;
     e.set_modes_for_test({{2, 5}}, {1.0f});
     std::vector<uint8_t> level, hue;
     for (int i = 0; i < 200; ++i) e.render_image(160, 120, s, 1.0 / 30.0, level, hue);
@@ -95,7 +94,7 @@ TEST(chladni_rows_take_every_option_they_list) {
         CHECK(!std::string(chladni_row_label(r)).empty());
     }
     ChladniSettings t = s;
-    CHECK(!chladni_row_set(t, kChFigure, "nonsense"));
+    CHECK(!chladni_row_set(t, kChShape, "nonsense"));
     for (int i = 0; i < 40; ++i) chladni_adjust(t, kChGrains, +1);
     CHECK_EQ(t.grains, 200000);   // stops at the end
     for (int i = 0; i < 60; ++i) chladni_adjust(t, kChGrains, -1);
@@ -103,18 +102,19 @@ TEST(chladni_rows_take_every_option_they_list) {
     chladni_reset(t);
     CHECK_EQ(t.grains, ChladniSettings().grains);
     // the rows that only mean something for one figure
-    ChladniSettings sand; sand.figure = 0; sand.style = 1;
+    ChladniSettings sand; sand.style = 1;
     CHECK(chladni_row_visible(sand, kChGrains));
     CHECK(chladni_row_visible(sand, kChLineWidth));   // (the sand lies tighter or looser on the lines)
     CHECK(!chladni_row_visible(sand, kChThreshold));   // braille only
-    ChladniSettings both; both.figure = 1;
-    CHECK(chladni_row_visible(both, kChGrains));
-    CHECK(chladni_row_visible(both, kChLineWidth));
+    ChladniSettings old_cfg;   // a config of an older version names the figure: still read, nothing changes
+    CHECK(chladni_config_key(old_cfg, "ChladniFigure", "sand + lines"));
+    CHECK(chladni_config_key(old_cfg, "ChladniBrailleFigure", "sand + lines"));
+    CHECK_EQ(old_cfg.grains, ChladniSettings().grains);
 }
 
 TEST(chladni_config_round_trip) {
     ChladniSettings s;
-    s.style = 0; s.figure = 1; s.shape = 0; s.grains = 35000; s.voices = 6; s.morph = 77; s.agitation = 12; s.line_width = 66; s.glow = 5; s.persist = 90;
+    s.style = 0; s.shape = 0; s.grains = 35000; s.voices = 6; s.morph = 77; s.agitation = 12; s.line_width = 66; s.glow = 5; s.persist = 90;
     s.min_freq = 80; s.max_freq = 5000; s.complexity = 20; s.layout = 1; s.palette = 3; s.frame_rate = 90; s.threshold = 44; s.fx = 5; s.fx_on = false; s.dither = 2;
     std::ostringstream o;
     chladni_config_write(o, s, "#");
@@ -135,6 +135,40 @@ TEST(chladni_config_round_trip) {
     CHECK_EQ(r.dither, s.dither);
     ChladniSettings d;
     CHECK(!chladni_config_key(d, "SomethingElse", "1"));
+}
+
+TEST(chladni_braille_and_image_keep_their_own_values) {
+    ChladniSettings s;   // image
+    CHECK_EQ(s.grains, 60000);
+    chladni_set_style(s, 0);
+    CHECK_EQ(s.style, 0);
+    CHECK_EQ(s.grains, 25000);
+    CHECK_EQ(s.glow, 10);
+    s.grains = 30000;
+    chladni_adjust(s, kChStyle, 1);   // the style row switches too
+    CHECK_EQ(s.style, 1);
+    CHECK_EQ(s.grains, 60000);
+    chladni_set_style(s, 0);
+    CHECK_EQ(s.grains, 30000);
+    // the file: the plain keys are the image style's, the Braille keys the braille style's, whatever order they come in
+    std::ostringstream o;
+    chladni_config_write(o, s, "#");
+    CHECK(o.str().find("ChladniBrailleGrains=30000") != std::string::npos);
+    CHECK(o.str().find("\nChladniGrains=60000") != std::string::npos);
+    ChladniSettings r;
+    CHECK(chladni_config_key(r, "ChladniBrailleGrains", "40000"));
+    CHECK(chladni_config_key(r, "ChladniStyle", "braille"));
+    CHECK(chladni_config_key(r, "ChladniGrains", "70000"));
+    CHECK_EQ(r.style, 0);
+    CHECK_EQ(r.grains, 40000);
+    chladni_set_style(r, 1);
+    CHECK_EQ(r.grains, 70000);
+    // a reset keeps the style and puts both sets back
+    chladni_reset(s);
+    CHECK_EQ(s.style, 0);
+    CHECK_EQ(s.grains, 25000);
+    chladni_set_style(s, 1);
+    CHECK_EQ(s.grains, 60000);
 }
 
 TEST(chladni_shifting_shapes_change_the_figure_and_classic_does_not) {

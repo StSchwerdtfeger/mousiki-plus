@@ -143,7 +143,7 @@ std::string desc_of(int id) {
         case kRsMvMain:
             return "What the first pane shows: scope = what Viz Field / the \".\" key say, or one fixed visual. A visual that is on in another pane is not drawn twice.";
         case kRsMvSecond: case kRsMvThird:
-            return "What this pane shows beside the first one: off, the sphere, the oscilloscope (braille), the spectrogram or MilkDrop. Pictures (image styles, MilkDrop) use the terminal's one picture slot of the block: a pane that cannot get it falls back to the next visual that can be drawn as text.";
+            return "What this pane shows beside the first one: off, the sphere, the oscilloscope (braille), the spectrogram, MilkDrop or the Chladni figures. Pictures (image styles, MilkDrop, Chladni) use the terminal's one picture slot of the block: a pane that cannot get it falls back to the next visual that can be drawn as text.";
         case kRsUseChladni:
             return "true: the Chladni figures (sand on a vibrating plate that the music drives) can be shown in the scope block (Osci/sphere = chladni). The \">\" overlay has the same options.\nfalse: they are switched off.";
         case kRsUseMilkdrop:
@@ -224,7 +224,7 @@ PvKind kind_of(int id, const RadioSettings& c) {
         case kRsLatinMacrons: case kRsLatinWo: case kRsLatinHanzi: return kPvTranslit;
         case kRsPlayback: return kPvPlay;
         case kRsMdUseFx: case kRsMdFx: case kRsMdColors: case kRsMdShowName: case kRsMdBright: case kRsMdSat: case kRsMdContrast: case kRsMdDither: return kPvMilk;
-        case kRsUseChladni: case kRsChStyle: case kRsChFigure: case kRsChShape: case kRsChGrains: case kRsChVoices: case kRsChMorph: case kRsChAgit: case kRsChLineW: case kRsChGlow: case kRsChPersist:
+        case kRsUseChladni: case kRsChStyle: case kRsChShape: case kRsChGrains: case kRsChVoices: case kRsChMorph: case kRsChAgit: case kRsChLineW: case kRsChGlow: case kRsChPersist:
         case kRsChMinF: case kRsChMaxF: case kRsChComplex: case kRsChLayout: case kRsChPalette: case kRsChFps: case kRsChThresh: case kRsChUseFx: case kRsChFx: case kRsChDither:
             return kPvChladni;   // (the live figure; Use Chladni shows it as well)
         case kRsMdPreset: return c.md_default_preset.empty() ? kPvDesc : kPvMilk;   // (its own preset live once one is chosen; before, the description)

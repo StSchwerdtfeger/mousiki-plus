@@ -438,7 +438,7 @@ bool RadioApp::key_overlays_b(KeyCtx& kc) {
             else if (k == 'C' || k == 'D') { chladni_overlay_adjust(cfg, vis[static_cast<size_t>(at)], k == 'C' ? +1 : -1, note); ui.model.settings.dirty = true; }
         } else if (k == 13 || k == 10 || k == ' ') { chladni_overlay_adjust(cfg, vis[static_cast<size_t>(at)], +1, note); ui.model.settings.dirty = true; }
         else if (k == 'r' || k == 'R') { chladni_reset(cfg.chladni); note = "chladni: defaults"; ui.model.settings.dirty = true; }
-        else if (k == key_of(cfg, "ChladniFull")) { ui.model.chladni_full = !ui.model.chladni_full; if (ui.model.chladni_full) ui.model.scope_big = false; out_clear_next = true; }
+        else if (k == key_of(cfg, "ChladniFull")) { ui.model.chladni_full = !ui.model.chladni_full; ui.model.chladni_only = false; if (ui.model.chladni_full) ui.model.scope_big = false; out_clear_next = true; }
         else if (k == key_of(cfg, "ChladniWindow")) toggle_chladni_window();
         else if (k == 27 || k == key_of(cfg, "ChladniMenu")) { ui.model.overlay = 0; settings_save(); out_clear_next = true; return true; }
         if (!vis.empty() && std::find(vis.begin(), vis.end(), orow) == vis.end()) orow = vis[0];   // (the row went away: a figure change hides grains / line width)
@@ -550,15 +550,25 @@ bool RadioApp::key_overlays_b(KeyCtx& kc) {
         if (!arrow && k == 'C') { um.scope_big_color_edit = true; um.scope_big_color_buf.clear(); return true; }   // SHIFT+c: grid colour
     }
 
-    if (ui.model.chladni_full && ui.model.overlay == 0 && !ui.model.cheat_open && arrow && (k == 'A' || k == 'B' || k == 'C' || k == 'D')) {
-        if (k == 'C' || k == 'D') chladni_adjust(cfg.chladni, kChStyle, +1);   // image <-> braille
-        else chladni_adjust(cfg.chladni, kChFigure, k == 'B' ? +1 : -1);       // sand -> lines -> both
+    if (ui.model.chladni_full && ui.model.overlay == 0 && !ui.model.cheat_open && arrow && (k == 'C' || k == 'D')) {
+        chladni_adjust(cfg.chladni, kChStyle, +1);   // image <-> braille
         settings_save();
+        out_clear_next = true;
+        return true;
+    }
+    if (ui.model.chladni_full && ui.model.overlay == 0 && !ui.model.cheat_open && !arrow && k == 'f') {   // [f]: the picture alone / with its frame
+        ui.model.chladni_only = !ui.model.chladni_only;
+        out_clear_next = true;
+        return true;
+    }
+    if (ui.model.chladni_full && ui.model.overlay == 0 && !ui.model.cheat_open && !arrow && k == 27 && ui.model.chladni_only) {   // (ESC first brings the frame back)
+        ui.model.chladni_only = false;
         out_clear_next = true;
         return true;
     }
     if (ui.model.chladni_full && ui.model.overlay == 0 && !ui.model.cheat_open && !arrow && (k == 27 || k == key_of(cfg, "ChladniFull"))) {   // ESC / the key leaves the full screen
         ui.model.chladni_full = false;
+        ui.model.chladni_only = false;
         out_clear_next = true;
         return true;
     }
@@ -736,7 +746,7 @@ bool RadioApp::key_main(KeyCtx& kc) {
         }
         case ':': ui.model.overlay = 11; ui.model.overlay_row = 0; break;   // the MilkDrop visuals overlay
         case '>': ui.model.overlay = 13; ui.model.overlay_row = kChStyle; break;   // the Chladni options overlay
-        case 'G': ui.model.chladni_full = !ui.model.chladni_full; if (ui.model.chladni_full) { ui.model.scope_big = false; ui.model.spectro_full = false; } out_clear_next = true; break;   // Chladni full screen
+        case 'G': ui.model.chladni_full = !ui.model.chladni_full; ui.model.chladni_only = false; if (ui.model.chladni_full) { ui.model.scope_big = false; ui.model.spectro_full = false; } out_clear_next = true; break;   // Chladni full screen
         case '*': toggle_chladni_window(); break;   // the Chladni figures in their own window
         case 'B': ui.model.overlay = 10; ui.model.overlay_row = 0; ui.model.bars_scroll = 0; break;   // Shift+B: spectrum bars options
         case 'I': ui.model.overlay = 6; ui.model.overlay_row = kSrView; break;   // Shift+I: spectrogram options

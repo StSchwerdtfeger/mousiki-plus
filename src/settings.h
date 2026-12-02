@@ -371,6 +371,8 @@ struct Settings : VizPrefs {
     // The descriptions behind the keys of those legends ("[ESC] Close": the keys use legend_color, "Close" this one);
     // the Colors tab's LEGEND row, second cell (COMMAND), or ColorLegendCommand=.
     std::string legend_cmd_color = "213";
+    // The info row at the bottom of the main screen (info_row.h): the Colors tab's INFO row, or ColorInfo=.
+    std::string info_color = "244";
     std::string tab_current_color = "199";   // settings / playlist / history tab strips: the current tab "[NAME]" and the "< \u2194 >" hint
     std::string tab_other_color = "227";     // ... the other tab names
 

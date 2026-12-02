@@ -270,7 +270,7 @@ page (the first basics), a second [ESC] closes it. [SHIFT+w] opens it again.
 press [s] again to save. Press [SHIFT+r] to rescan after you added new files.
 
 [Play something:][[Header]] with the focus on the search bar or the local files pane (change it
-with [TAB]) move with [UP/DOWN] to a song and press [ENTER]. [p] or [SPACE] pauses, [n] / [b] next
+with [TAB]) move with [UP/DOWN] to a song and press [ENTER]. [p] / [SPACE] pauses, [n] / [b] next
 and previous, [LEFT/RIGHT] seek 5 seconds, [+] / [-] volume.
 
 [Find things:][[Header]] [/] and type a few letters of a title, artist or folder. Typos are
@@ -419,7 +419,7 @@ SEARCH, LOCAL AUDIO FILES and QUEUE can be changed via [TAB], where the [◀] is
 for the current focus. Commands that work no matter which pane is focused are [n] for next
 song in list and [b] song before current song in a list (while a LOCKED queue has titles, in
 any pane, [b] plays the previously played queue song), [r] plays the track again from
-its beginning, [p] play/pause, [+/-] change
+its beginning, [p] / [SPACE] play/pause, [+/-] change
 volume, [x] mute, [SHIFT+n] to toggle if either the filename or the meta data track name
 is shown in the track lists, as well as all commands that open certain overlays (such as
 the settings, oscilloscope parameter overlay etc.).
@@ -434,7 +434,7 @@ Shows the progress of an audio file. Use [<-/->] to seek through a track (in ste
 
 VOLUME, PLAY/PAUSE, PLAYEBACK MODES: [[Header_line]]
 The volume can be changed via [+/-].
-If a track shall be played or paused can be controlled via [p].
+If a track shall be played or paused can be controlled via [p] or [SPACE].
 A track can be muted by using [x].
 Playback modes such as e.g. R for repeat or S for shuffle can be changed via [m]. For more
 details see PLAYBACK MODES[[Header]].
@@ -1275,7 +1275,7 @@ Another font for Japanese, Chinese, Korean, Cyrillic and Greek letters is also a
 may have different sizing options.
 
 KEYS THAT KEEP WORKING IN KARAOKE: [[Header]]
-[p] play/pause   [n] / [b] next / previous   [#] shuffle   [<-/->] seek   [+/-] volume
+[p] / [SPACE] play/pause   [n] / [b] next / previous   [#] shuffle   [<-/->] seek   [+/-] volume
 [x] mute   [m] mode
 [ALT+L] (macOS [SHIFT+j]) the lyrics timing overlay, right over the big lyrics: easiest to judge an offset
 
@@ -1671,8 +1671,9 @@ audio book player have it.
 KEYS: [[Header]]
 [>]       options overlay (German keyboard SHIFT+<, US keyboard SHIFT+.): the same rows as Settings ->
           ANIMA/VIZ -> CHLADNI, live; [R] puts the defaults back
-[ALT+g]   full screen: LEFT / RIGHT image / braille, UP / DOWN sand / sand + lines; [>] opens the
-          options over it, [ESC] closes
+[ALT+g]   full screen: LEFT / RIGHT image / braille; [f] the picture alone over the whole
+          window (no border or legend; [ESC] brings them back); [>] opens the options over
+          it, [ESC] closes
 [ALT+w]   its own window at the monitor's refresh rate (2.5.3; [F] fullscreen, [T] on top, [ESC] close)
 (On a Mac ALT is the Option key; where the terminal does not send it as Meta, rebind it in the
 settings tab REFERENCE.)
@@ -1687,8 +1688,8 @@ modes is shared by both, so a gliding voice morphs the figure smoothly. How fast
 music is Morph Speed. In a silent moment the figure stays, the loudness shakes the sand (Agitation).
 
 LOOKS: [[Header]]
-Style image (Kitty graphics / Sixel; braille where the terminal has neither) or braille dots. Figure:
-sand (grains: Grains 5000 to 200000) or sand + lines (the nodal lines drawn over the sand). Line Width,
+Style image (Kitty graphics / Sixel; braille where the terminal has neither) or braille dots. Sand
+(grains: Grains 5000 to 200000). Line Width (how tightly the sand lies on the nodal lines),
 Glow (bloom) and Afterglow (a grain leaves a trail) tune the picture. Shapes: shifting (default) lets the
 figure change its whole shape like a real plate does (crosses, diamonds, rings, stars, grids; the loudness
 and a glide of the pitch move it), classic keeps the cross-like figures. Layout: one plate in the middle
@@ -1952,7 +1953,8 @@ A THEME row and the color rows, each with one or two value cells, a swatch and a
 Colors are numbers of the 256-color terminal palette (1-255) in every field, text or background;
 0 or empty means "no color" (the terminal's own). Black is 16.
 BORDER_COLOR, DISK, METADATA, VIZ, PROGRESS_BAR, LIST, QUEUE, LYRICS, HEADER, LEGEND, TAB_NAMES,
-CHANGE (a field you type in) and FOCUS (the [◀] behind the title of an active pane).
+CHANGE (a field you type in), FOCUS (the [◀] behind the title of an active pane) and INFO (the row
+at the bottom of the main screen).
 [<-/->] pick the cell, then [ENTER] to type a number.
 The border can fade from the top to the bottom color line by line (BorderGradient smooth / rough).
 
@@ -2000,10 +2002,13 @@ marquee.
 [Display queue:][[Legend]]                                    shows or hides the Queue panel (not in the audio book
                                                   mode).
 
-[Info Row:][[Legend]]                                        shows or hides the row at the bottom of the main screen:
-                                                  the full title, artist and length of the highlighted track,
-                                                  the search box prefixes, the queue's locked explanation and
-                                                  short tips about the big menus. (InfoBar=true / false.)
+[Info Row:][[Legend]]                                        shows or hides the last row of the terminal (no pane
+                                                  gets smaller for it). Hover over a track: Title,
+                                                  Artist, Year, Genre, Format and time for 2.5 s, then
+                                                  a legend of the big menus for 5 s. A text that is too
+                                                  wide scrolls (Marquee Scrolling). The search box shows
+                                                  its prefixes, the queue explains locked / unlocked.
+                                                  Colour: INFO in the Colors tab. (InfoBar=true / false.)
 
 [MODES ON/OFF AND ORDER:][[Header]]
 [Use Music Player / Use Radio / Use Audio Books:][[Legend]]   false = the mode is left out of the [SHIFT and +]
@@ -2026,7 +2031,9 @@ marquee.
                                                   screen are shared between the top pane and the list
                                                   below it: 1:2, 1:1 (default), 3:2, 2:1 (top : bottom) or
                                                   (Keep top pane row size), as tall as the disk. Never
-                                                  smaller than the disk. Multi-Viz keeps working.
+                                                  smaller than the disk. Multi-Viz keeps working. Does
+                                                  not apply to small terminals like the default 120x34:
+                                                  there the pane stays as tall as the disk.
 
 [Sharp Corners:][[Legend]]                                    true = sharp frame corners everywhere (the Settings
                                                   screen, sharp by itself, gets round ones then); default
@@ -2325,8 +2332,8 @@ Latin letters are switched with ["] (SHIFT+' on a US keyboard, SHIFT+2 on a Germ
 [Main Viz][[Legend]]                                          What the 1st pane shows: as field (the lyrics / the view
                                                   of Lyrics/Viz Default and [.]) or a fixed visual.
 [2nd Viz / 3rd Viz][[Legend]]                                 What the other panes show: off, sphere, osci, spectro,
-                                                  video, milkdrop. A visual is shown once; one that
-                                                  cannot be drawn gives way to the next one that can.
+                                                  video, milkdrop, chladni. A visual is shown once; one
+                                                  that cannot be drawn gives way to the next one that can.
 [Multi-Viz Ratio Override][[Legend]]                          A ratio used instead of Top Pane Ratio while two or more
                                                   Multi-Viz panes fit the screen. off: Top Pane Ratio.
 [Wide Spectrum Bar][[Legend]]                                 On a wide screen the meta data column with its spectrum
@@ -2522,8 +2529,7 @@ Latin letters are switched with ["] (SHIFT+' on a US keyboard, SHIFT+2 on a Germ
 
 
 [CHLADNI:][[Header]]
-[Chladni Style / Figure:][[Legend]]                           image or braille; sand or sand + lines
-                                                  (ChladniStyle, ChladniFigure).
+[Chladni Style:][[Legend]]                                    image or braille (ChladniStyle).
 [Shapes:][[Legend]]                                           shifting (default): the figure changes its
                                                   shape like a real plate; classic: the cross-like
                                                   figures only (ChladniShapes).
@@ -2540,6 +2546,16 @@ Latin letters are switched with ["] (SHIFT+' on a US keyboard, SHIFT+2 on a Germ
                                                   ChladniDotThreshold).
 [Use Effect / Effect / Dither Pattern:][[Legend]]             on, off, auto: the video effect over the figures
                                                   (ChladniEffectOn, ChladniEffect, ChladniDither).
+[Braille / image:][[Legend]]                                   The two styles keep their own Grains, Line
+                                                  Width, Glow, Afterglow, Colors, Frame Rate, Dot
+                                                  Threshold, Effect and Dither: the rows show the style
+                                                  that is set; the Braille keys of config.txt
+                                                  (ChladniBrailleGrains,
+                                                  ChladniBrailleLineWidth, ChladniBrailleGlow,
+                                                  ChladniBrailleAfterglow, ChladniBrailleColors,
+                                                  ChladniBrailleFrameRate, ChladniBrailleDotThreshold,
+                                                  ChladniBrailleEffect, ChladniBrailleEffectOn,
+                                                  ChladniBrailleDither) are the braille ones.
                                                   The keys: HKeyChladniMenu [>], HKeyChladniFull
                                                   [ALT+g], HKeyChladniWindow [ALT+w].
 
@@ -3643,6 +3659,7 @@ ColorTabOther                      227
 ColorChangeFg                      231
 ColorChangeBg                      199
 ColorFocus                         183
+ColorInfo                          244
 ColorSearchFg                      231
 ColorSearchBg                      199
 ColorSearchInactiveFg              75
@@ -3792,7 +3809,6 @@ MilkDropDither                     auto
 MilkDropAspectRatio                auto
 MilkDropSixelColors                adaptive
 ChladniStyle                       image
-ChladniFigure                      sand
 ChladniShapes                      shifting
 ChladniGrains                      60000
 ChladniVoices                      4
@@ -3811,6 +3827,16 @@ ChladniDotThreshold                28
 ChladniEffect                      off
 ChladniEffectOn                    true
 ChladniDither                      auto
+ChladniBrailleGrains               25000
+ChladniBrailleLineWidth            25
+ChladniBrailleGlow                 10
+ChladniBrailleAfterglow            25
+ChladniBrailleColors               gradient
+ChladniBrailleFrameRate            30
+ChladniBrailleDotThreshold         40
+ChladniBrailleEffect               off
+ChladniBrailleEffectOn             true
+ChladniBrailleDither               auto
 VizOrder                           sphere,osci,spectro,lyrics,video,m
 OsciDecay                          0.80
 OsciDotThreshold                   0.28

@@ -95,7 +95,7 @@ VolumeIndicator=disk
 OsciSphere=osci
 # Multi-Viz: true = on a wide screen the scope block is split into up to three panes side by side (about 40 columns each; a narrower screen shows as many as fit)
 MultiViz=false
-# the first pane: scope (as OsciSphere= says, default) | sphere | osci | spectro | milkdrop; the 2nd and 3rd pane: off | sphere | osci | spectro | milkdrop (a visual is not shown twice)
+# the first pane: scope (as OsciSphere= says, default) | sphere | osci | spectro | milkdrop | chladni; the 2nd and 3rd pane: off | sphere | osci | spectro | milkdrop | chladni (a visual is not shown twice)
 MultiVizMain=scope
 MultiViz2=spectro
 MultiViz3=off
@@ -130,11 +130,10 @@ UseChladni=true
 # adaptive (default) , fixed -- the colours of the MilkDrop pictures on Sixel (and Kitty at standard resolution): adaptive = up to 240 colours taken from each picture (smooth gradients, a little more CPU), fixed = the fixed 256-colour palette of the videos
 ChladniStyle=image
 # image (default; Kitty graphics / Sixel, braille where the terminal has neither) , braille -- how the Chladni figures are drawn
-ChladniFigure=sand
 ChladniShapes=shifting
-# sand (default) , sand + lines -- sand that piles up along the nodal lines like on a real plate, or the same with the nodal lines drawn over it
+# shifting (default) , classic -- shifting: the figure changes its whole shape like a real plate does as the music plays; classic: the cross-like figures only
 ChladniGrains=60000
-# 5000 .. 200000 (default 60000, steps of 5000) -- the number of sand grains (sand figures only; more = finer, more CPU)
+# 5000 .. 200000 (default 60000, steps of 5000) -- the number of sand grains (more = finer, more CPU)
 ChladniVoices=4
 # 1 .. 8 (default 4) -- how many spectral peaks of the music drive the plate at once (each peak is one vibration mode, the more the richer the figure)
 ChladniMorphSpeed=50
@@ -167,6 +166,26 @@ ChladniEffectOn=true
 # true , false (default true) -- the effect (ChladniEffect) is put on the figures; false: none, the choice stays
 ChladniDither=auto
 # the pattern of the dots where the Chladni effect dithers and where the picture is reduced to 256 colours: auto (default; each look's own) | blue noise | bayer 2x2 | bayer 4x4 | bayer 8x8 | interleaved noise | golden ratio
+ChladniBrailleGrains=25000
+# 5000 .. 200000 (default 25000, steps of 5000) -- braille style: the number of sand grains (the dot grid is coarse, fewer are enough)
+ChladniBrailleLineWidth=25
+# 10 .. 100 (default 25) -- braille style: the width of the nodal lines / how tightly the sand lies on them
+ChladniBrailleGlow=10
+# 0 .. 100 (default 10) -- braille style: the bloom around the figure
+ChladniBrailleAfterglow=25
+# 0 .. 95 (default 25) -- braille style: afterglow, a grain leaves a short trail
+ChladniBrailleColors=gradient
+# gradient (default) or one of the oscilloscope's palettes -- braille style: the colours (ChladniColors is the image style's)
+ChladniBrailleFrameRate=30
+# 30 , 45 , 60 , 90 , 120 , 165 (default 30) -- braille style: the screen refresh rate while the Chladni figures are shown
+ChladniBrailleDotThreshold=40
+# 1 .. 100 (default 40) -- braille style: the brightness (%) a dot needs to light
+ChladniBrailleEffect=off
+# braille style: the video effect over the figures (the same list as ChladniEffect); off = none
+ChladniBrailleEffectOn=true
+# true , false (default true) -- braille style: the effect (ChladniBrailleEffect) is put on the figures
+ChladniBrailleDither=auto
+# braille style: the dither pattern of the Chladni effect (as ChladniDither)
 Visualizer=true
 StereoSound=true
 # false = left out entirely: not in the "." cycle of the scope block (the sphere always is); the windows

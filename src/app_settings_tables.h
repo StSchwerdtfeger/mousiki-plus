@@ -52,7 +52,7 @@ enum SetId {
     kSidMdDither,      // MILKDROP: the dither pattern of the MilkDrop pictures (its own; the video's is Video Dither Pattern)
     kSidOrder7, kSidUseChladni,   // Viz Order 7 (Chladni), Use Chladni
     // CHLADNI (ANIMA/VIZ): the rows of the Chladni overlay, in the order of ChladniRow (chladni.h): kSidChStyle + (row - kChStyle)
-    kSidChStyle, kSidChFigure, kSidChShape, kSidChGrains, kSidChVoices, kSidChMorph, kSidChAgit, kSidChLineW, kSidChGlow, kSidChPersist, kSidChMinF, kSidChMaxF, kSidChComplex, kSidChLayout, kSidChPalette, kSidChFps, kSidChThresh, kSidChUseFx, kSidChFx, kSidChDither,
+    kSidChStyle, kSidChShape, kSidChGrains, kSidChVoices, kSidChMorph, kSidChAgit, kSidChLineW, kSidChGlow, kSidChPersist, kSidChMinF, kSidChMaxF, kSidChComplex, kSidChLayout, kSidChPalette, kSidChFps, kSidChThresh, kSidChUseFx, kSidChFx, kSidChDither,
 };
 // True while the audio book player is the mode that runs (set by App::run()): its GENERAL and ANIMA/VIZ tabs leave out what only
 // belongs to the music player and name the lyrics view "notes".
@@ -95,8 +95,8 @@ inline int viz_order_slot(const int (&order)[7], int row_idx) {
 }
 // Multi-Viz picks (Settings.mv_main / mv_2 / mv_3): 0 = the field as the Lyrics/Viz settings show it (first pane) or off (the others).
 inline const char* mv_pick_name(int pick, bool main_pane) {
-    static const char* const kNames[6] = {"off", "sphere", "osci", "spectro", "video", "milkdrop"};
-    return pick == 0 && main_pane ? "as field" : kNames[pick < 0 ? 0 : pick > 5 ? 5 : pick];
+    static const char* const kNames[7] = {"off", "sphere", "osci", "spectro", "video", "milkdrop", "chladni"};
+    return pick == 0 && main_pane ? "as field" : kNames[pick < 0 ? 0 : pick > 6 ? 6 : pick];
 }
 inline const char* viz_row_name(int i) { return (g_settings_book_layout && i == 3) ? "notes" : kVizNames[i < 0 ? 0 : i > 6 ? 6 : i]; }
 

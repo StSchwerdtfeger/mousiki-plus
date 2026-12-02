@@ -313,7 +313,7 @@ OscilloscopeVisualizer::Params osci_scope_params(const Settings& s, double dt, i
 void overlay_meta_entry(TrackMetadata& md, const MetaEditEntry& e, const fs::path& cur) {
     auto dash = [](const std::string& v) { return v.empty() ? std::string("-") : v; };
     const int ti = static_cast<int>(MetaField::Title), ar = static_cast<int>(MetaField::Artist);
-    const int al = static_cast<int>(MetaField::Album), yr = static_cast<int>(MetaField::Year);
+    const int al = static_cast<int>(MetaField::Album), yr = static_cast<int>(MetaField::Year), ge = static_cast<int>(MetaField::Genre);
     const int fn = static_cast<int>(MetaField::FileName);
     if (e.edited[ti]) {
         md.name = e.value[ti].empty() ? path_utf8(cur.stem()) : e.value[ti];
@@ -323,6 +323,7 @@ void overlay_meta_entry(TrackMetadata& md, const MetaEditEntry& e, const fs::pat
     if (e.edited[ar]) md.artist = dash(e.value[ar]);
     if (e.edited[al]) md.album = dash(e.value[al]);
     if (e.edited[yr]) md.year = dash(e.value[yr]);
+    if (e.edited[ge]) md.genre = dash(e.value[ge]);
 }
 
 // What the main screen shows: the loaded metadata_ with the pending meta-editor
@@ -349,8 +350,7 @@ constexpr int kMinListRows = 4;    // list / queue rows the window must still ha
 bool App::show_metadata_panel(int total_width) const {
     if (total_width - 4 - 2 < kMetaMinW) return false;
     const int panel_rows = disk_.height() + 2;
-    const int chrome = static_cast<int>(build_progress_panel(total_width).size() + build_search_bar(total_width).size())
-                     + (info_row_shown() ? 1 : 0);   // the info row under the panes (info_row.h)
+    const int chrome = static_cast<int>(build_progress_panel(total_width).size() + build_search_bar(total_width).size());
     return term_rows_ - 1 - 2 - (panel_rows + chrome) >= kMinListRows;
 }
 
@@ -380,7 +380,7 @@ App::TopLayout App::top_layout(int total_width) const {
     if (panestyle::split(pstyle) && pstyle != 4 && t.show_viz && t.lyrics_w - 2 >= kVizMinW) { t.wall_w = 2; t.lyrics_w -= 2; }
     if (settings_.multiviz && t.show_viz && has_track_) {
         int n = 0;
-        for (const int pk : {settings_.mv_2, settings_.mv_3}) if (pk >= 1 && pk <= 5) ++n;
+        for (const int pk : {settings_.mv_2, settings_.mv_3}) if (pk >= 1 && pk <= 6) ++n;
         while (n > 0 && t.lyrics_w < (n + 1) * kMultiVizPaneMin + n) --n;
         t.panes = n + 1;
     }
@@ -672,8 +672,8 @@ void App::meta_panel_info(MetaPanel& m) const {
         kv("Artist", shown.artist, 1, 1);
         kv("Album", shown.album, 1, 2);
         kv("Year", shown.year);
+        kv("Genre", shown.genre);
         kv("Sampling", sampling_text(metadata_.sampling));
-        kv("Type", metadata_.type);
         kv("Format", format_text());
         kv("File size", metadata_.file_size);
         kv("Location", metadata_.location, 2);
@@ -1327,11 +1327,11 @@ std::vector<std::string> App::build_metadata_panel(int total_width) const {
     const int wall2 = m.wall_w > 0 ? 2 + (show_disk ? disk_w + sep_w : 2) + meta_w + 1 : -1;
     // Multi-Viz: a field wide enough for it is a row of panes (the first draws what the field shows, the others the 2nd / 3rd Viz). A pane is at
     // least kMultiVizPaneMin columns wide; the 3rd pane goes first when the field is too narrow, then the 2nd.
-    std::vector<int> mv_picks;   // the visual codes of the further panes (settings: 1 sphere, 2 oscilloscope, 3 spectrogram, 4 video, 5 MilkDrop)
+    std::vector<int> mv_picks;   // the visual codes of the further panes (settings: 1 sphere, 2 oscilloscope, 3 spectrogram, 4 video, 5 MilkDrop, 6 Chladni)
     int mv_main_w = lyrics_w;
     const bool mv_on = settings_.multiviz && show_viz && has_track_ && panel_h >= 4;
     if (mv_on) {
-        for (const int pk : {settings_.mv_2, settings_.mv_3}) if (pk >= 1 && pk <= 5) mv_picks.push_back(pk);
+        for (const int pk : {settings_.mv_2, settings_.mv_3}) if (pk >= 1 && pk <= 6) mv_picks.push_back(pk);
         while (!mv_picks.empty() && lyrics_w < (static_cast<int>(mv_picks.size()) + 1) * kMultiVizPaneMin + static_cast<int>(mv_picks.size())) mv_picks.pop_back();
         const int n = static_cast<int>(mv_picks.size()) + 1;
         const int cells = lyrics_w - (n - 1);   // (one blank column between two panes)
@@ -1352,8 +1352,8 @@ std::vector<std::string> App::build_metadata_panel(int total_width) const {
     m.pane_last = mv_picks.empty();
     {
         const int mp = settings_.mv_main;   // the first pane: 0 = the field as it is, else a fixed visual (when that cannot be drawn, the field as it is)
-        const int code = mp == 4 ? 4 : mp == 5 ? 5 : mp - 1;   // (area_viz codes)
-        if (!mv_picks.empty() && mp >= 1 && mp <= 5) {
+        const int code = mp >= 4 ? mp : mp - 1;   // (area_viz codes)
+        if (!mv_picks.empty() && mp >= 1 && mp <= 6) {
             MetaPanel keep = m;
             m.force_viz = code;
             meta_panel_field(m);
@@ -1366,7 +1366,7 @@ std::vector<std::string> App::build_metadata_panel(int total_width) const {
         const int dx = lyrics_w + 1 + static_cast<int>(pi) * (mv_pane_w + 1);   // columns right of the field's start
         const int pw = last ? field_w_all - dx : mv_pane_w;
         // the wanted visual, then the ones that can be drawn as text instead (a visual another pane shows is not drawn twice)
-        int cand[4] = {mv_picks[pi] == 4 ? 4 : mv_picks[pi] == 5 ? 5 : mv_picks[pi] - 1, 1, 2, 0};
+        int cand[4] = {mv_picks[pi] >= 4 ? mv_picks[pi] : mv_picks[pi] - 1, 1, 2, 0};
         bool done = false;
         for (int c : cand) {
             if (m.used_mask & (1 << c)) continue;
@@ -2003,6 +2003,7 @@ std::vector<std::string> App::build_queue_panel(int total_width, int height, boo
             out.push_back(bar + " " + queue_ansi + padded + "\x1b[0m " + bar);
         }
     } else {
+        bool any_hover = false;
         for (int row = 0; row < height; ++row) {
             int idx = qst_.scroll + row;
             std::string content;
@@ -2038,11 +2039,16 @@ std::vector<std::string> App::build_queue_panel(int total_width, int height, boo
                     }
                     if (dur > 0) t_dur = apply_font_map(fmt_mmss(dur), settings_.font_map);
                 }
-                if (artist_w == 0) content = t_title;
+                const bool hov = qst_.focus && idx == qst_.selected;   // (the row under the cursor scrolls its title and artist when they are too long)
+                const int wd = wide_artist ? 1 : 0;
+                if (hov) any_hover = true;
+                if (artist_w == 0) content = hov ? marquee_or_truncate(t_title, inner, idx, marquee_.q_idx[wd][0], marquee_.q_since[wd][0]) : t_title;
                 else {
                     const int dur_cols = dur_w > 0 ? dur_w + sep_w : 0;
                     const int title_w = std::max(5, inner - artist_w - sep_w - dur_cols);
-                    content = pad_right(truncate_str(t_title, title_w), title_w) + settings_.list_separator + " " + pad_right(truncate_str(t_artist, artist_w), artist_w);
+                    const std::string title_s = hov ? marquee_or_truncate(t_title, title_w, idx, marquee_.q_idx[wd][0], marquee_.q_since[wd][0]) : pad_right(truncate_str(t_title, title_w), title_w);
+                    const std::string artist_s = hov ? marquee_or_truncate(t_artist, artist_w, idx, marquee_.q_idx[wd][1], marquee_.q_since[wd][1]) : pad_right(truncate_str(t_artist, artist_w), artist_w);
+                    content = title_s + settings_.list_separator + " " + artist_s;
                     if (dur_w > 0) content = pad_right(content, inner - dur_w) + std::string(static_cast<size_t>(std::max(0, dur_w - display_width(t_dur))), ' ') + t_dur;
                     else content = truncate_str(content, inner);
                 }
@@ -2064,6 +2070,7 @@ std::vector<std::string> App::build_queue_panel(int total_width, int height, boo
             else color_ansi = ansi_for(settings_.queue_color, false) + bg_ansi_for(settings_.queue_inactive_bg_color);
             out.push_back(bar + " " + color_ansi + padded + "\x1b[0m " + bar);
         }
+        if (!any_hover) { const int wd = wide_artist ? 1 : 0; marquee_.q_idx[wd][0] = marquee_.q_idx[wd][1] = -1; }   // (nothing under the cursor: the next row starts from its beginning)
     }
 
     // Like the LOCAL AUDIO pane: how many titles are below the visible rows.
@@ -2099,59 +2106,57 @@ bool App::info_row_shown() const {
     return settings_.info_bar && !audiobook_;
 }
 
-// The text of the info row for the current state: the search box, the queue lock, a fleeting tip, or the highlighted track.
+// The text of the info row for the current state: the search box, the queue lock, or the highlighted track and then the legend.
 std::string App::build_info_row(int width) const {
     using clock = std::chrono::steady_clock;
     InfoRowInput in;
     in.enabled = info_row_shown();
+    in.scroll = settings_.marquee;
     in.search_mode = (mode_ == Mode::Search);
     in.queue_focused = qst_.focus;
     in.queue_locked = qst_.locked;
     if (lock_toggled_at_ != clock::time_point{})
         in.ms_since_lock_toggle = std::chrono::duration_cast<std::chrono::milliseconds>(clock::now() - lock_toggled_at_).count();
     in.lock_key = hotkey_text("HKeyQueueLock", "!");
-    const int64_t now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(clock::now() - started_at_).count();
     auto key_of = [this](const std::string& action, const std::string& fallback) { return hotkey_text(action.c_str(), fallback.c_str()); };
-    in.tip = FleetingTips(default_tips(key_of)).tip_at(now_ms, in.search_mode);
+    in.legend = default_legend(key_of);
 
-    // The highlighted row: the queue when it has the focus, else the list (only the local and online lists have tracks to name).
-    if (qst_.focus) {
-        if (qst_.selected >= 0 && qst_.selected < static_cast<int>(queue_.size())) {
-            const QueueItem& q = queue_[static_cast<size_t>(qst_.selected)];
-            in.is_track = true;
-            in.title = q.is_local ? list_row_title(q.local_path, q.title) : q.title;
-            in.artist = q.artist;
-            in.duration_sec = q.duration_sec;
-            if (q.is_local) {
-                std::lock_guard<std::mutex> lk(row_meta_mutex_);
-                auto it = row_meta_cache_.find(path_utf8(q.local_path));
-                if (it != row_meta_cache_.end()) {
-                    in.duration_sec = it->second.duration_sec;
-                    if (!it->second.artist.empty()) in.artist = it->second.artist;
-                    else if (it->second.tags_resolved) in.artist.clear();
-                }
-            }
-        }
-    } else if (list_source_ == ListSource::Local && selected_ >= 0 && selected_ < static_cast<int>(local_view_.size())) {
+    // The highlighted row of the list (only the local and online lists have tracks to name).
+    std::string identity;   // what the row is about: when it changes, the clock of the row starts again
+    if (list_source_ == ListSource::Local && selected_ >= 0 && selected_ < static_cast<int>(local_view_.size())) {
         const auto& t = local_view_[static_cast<size_t>(selected_)];
         in.is_track = true;
+        identity = path_utf8(t.path);
         in.title = list_row_title(t.path, t.title);
         in.artist = t.folder_artist;
+        std::string ext = path_utf8(t.path.extension());
+        if (!ext.empty() && ext[0] == '.') ext.erase(0, 1);
+        for (char& c : ext) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        in.format = ext;
         std::lock_guard<std::mutex> lk(row_meta_mutex_);
-        auto it = row_meta_cache_.find(path_utf8(t.path));
+        auto it = row_meta_cache_.find(identity);
         if (it != row_meta_cache_.end()) {
             in.duration_sec = it->second.duration_sec;
             if (!it->second.artist.empty()) in.artist = it->second.artist;
             else if (it->second.tags_resolved) in.artist.clear();
+            in.year = it->second.year;
+            in.genre = it->second.genre;
         }
     } else if (list_source_ == ListSource::Online && selected_ >= 0 && selected_ < static_cast<int>(online_view_.size())) {
         const auto& r = online_view_[static_cast<size_t>(selected_)];
         in.is_track = true;
+        identity = "online:" + r.title + "|" + r.uploader;
         in.title = r.title;
         in.artist = r.uploader;
         in.duration_sec = r.duration_sec;
     }
-    // Folder and playlist rows (and an empty list) leave is_track false: the row is blank there.
+    // Folder and playlist rows (and an empty list) leave is_track false: only the legend follows there.
+
+    // The clock of the row starts again when what it is about changes: another track, the search box, the lock hint.
+    const std::string key = std::string(in.search_mode ? "s" : "-") + (in.queue_focused ? "q" : "-") + std::to_string(in.ms_since_lock_toggle >= 0 && in.ms_since_lock_toggle <= 4000 ? 1 : 0) +
+                            (qst_.locked ? "L" : "U") + "|" + identity;
+    if (key != info_key_) { info_key_ = key; info_since_ = clock::now(); }
+    in.ms_since_change = std::chrono::duration_cast<std::chrono::milliseconds>(clock::now() - info_since_).count();
     return info_row_text(in, width);
 }
 
