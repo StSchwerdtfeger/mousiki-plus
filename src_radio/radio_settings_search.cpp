@@ -33,7 +33,10 @@ std::vector<SetHit> settings_search_index(const RadioSettings& c) {
     auto add = [&](int tab, int row, int col, const std::string& label, const std::string& value, const std::string& category, const std::string& desc) {
         SetHit h;
         h.tab = tab; h.row = row; h.col = col;
-        h.line = pad_to(utf8_take(label, 25), 26) + pad_to(utf8_take(value, 13), 14) + kSettingsTabs[tab] + (category.empty() ? std::string() : " / " + category);
+        h.cut = display_width(label) > 25 || display_width(value) > 13;
+        const std::string where = std::string(kSettingsTabs[tab]) + (category.empty() ? std::string() : " / " + category);
+        h.line = pad_to(display_width(label) > 25 ? truncate_str(label, 25) : label, 26) + pad_to(display_width(value) > 13 ? truncate_str(value, 13) : value, 14) + where;
+        h.full = label + "   " + (value.empty() ? std::string() : value + "   ") + where;
         h.desc = desc;
         out.push_back(std::move(h));
     };
@@ -93,7 +96,7 @@ void settings_search_refilter(SettingsSearch& S) {
     if (!words.empty()) {
         for (size_t i = 0; i < S.index.size(); ++i) {
             const SetHit& h = S.index[i];
-            helpsearch::Hit m = helpsearch::match(words, h.line + "  " + h.desc);   // (the description is searched, only the line is shown)
+            helpsearch::Hit m = helpsearch::match(words, h.line + (h.cut ? "  " + h.full : std::string()) + "  " + h.desc);   // (the description is searched, only the line is shown)
             if (helpsearch::worth_showing(m)) res.push_back({static_cast<int>(i), std::move(m)});
         }
         std::stable_sort(res.begin(), res.end(), [](const Res& a, const Res& b) { return helpsearch::better(a.hit, b.hit); });

@@ -1,6 +1,7 @@
 // Radio mode screen (part of radio_ui.cpp, split for the build time; the helpers are declared in radio_ui_internal.h).
 #include "help_search.h"
 #include "radio_ui_internal.h"
+#include <chrono>
 #include "milkdrop.h"
 #include "path_utf8.h"
 #include "cheat_tabs.h"
@@ -1067,15 +1068,20 @@ std::vector<std::string> build_settings_impl(const RadioSettings& c, const Setti
         const int first = std::clamp(S.sel - room / 2, 0, std::max(0, n - room));
         for (int i = first; i < n && i < first + room; ++i) {
             const SetHit& h = S.index[static_cast<size_t>(S.hits[static_cast<size_t>(i)])];
-            const std::string shown = utf8_take(h.line, listw - 2);
+            const int avail = listw - 2;
             const bool cur = i == S.sel;
+            const bool over = h.cut || display_width(h.line) > avail;
+            const bool scrolls = cur && over;   // too wide: the highlighted result scrolls its whole text (marquee), the others end in "..."
+            const std::string shown = scrolls ? marquee_or_truncate(S.marquee_row, S.marquee_since, std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(), h.full, avail, S.hits[static_cast<size_t>(i)])
+                                              : (display_width(h.line) > avail ? truncate_str(h.line, avail) : h.line);
+            const size_t shown_limit = scrolls ? 0 : (display_width(h.line) > avail ? (shown.size() >= 3 ? shown.size() - 3 : 0) : shown.size());
             const std::string base = cur ? "\x1b[7m" : "";
             std::vector<Seg> segs = {{cur ? "\x1b[7m" : "", cur ? "\u25b6 " : "  "}};
             segs.insert(segs.begin(), {"", " "});
             size_t pos = 0;
             for (const auto& g : S.marks[static_cast<size_t>(i)]) {
-                if (g.first >= shown.size()) continue;
-                const size_t a2 = g.first, b2 = std::min(g.second, shown.size());
+                if (g.first >= shown_limit) continue;
+                const size_t a2 = g.first, b2 = std::min(g.second, shown_limit);
                 if (a2 < pos) continue;
                 if (a2 > pos) segs.push_back({base, shown.substr(pos, a2 - pos)});
                 segs.push_back({base + "\x1b[1;4m", shown.substr(a2, b2 - a2)});

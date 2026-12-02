@@ -687,17 +687,17 @@ std::vector<std::string> render_radio_frame_inner(const UiModel& m, const RadioS
     // Multi-Viz: a scope block wide enough is a row of panes (the first draws the scope block as usual, the others the 2nd / 3rd Viz).
     // A pane is at least 40 columns wide; the 3rd pane goes first when the block is too narrow, then the 2nd.
     constexpr int kMvPaneMin = 40;
-    std::vector<int> mv_picks;   // codes: 1 sphere, 2 oscilloscope, 3 spectrogram, 5 MilkDrop
+    std::vector<int> mv_picks;   // codes: 1 sphere, 2 oscilloscope, 3 spectrogram, 5 MilkDrop, 6 Chladni
     int eff_mode = cfg.scope_mode;
     int w0 = scope_w;            // the width of the first pane
     if (cfg.multiviz && show_scope && !off_air) {
-        for (const int pk : {cfg.mv_2, cfg.mv_3}) if (pk >= 1 && pk <= 5 && pk != 4) mv_picks.push_back(pk);
+        for (const int pk : {cfg.mv_2, cfg.mv_3}) if (pk >= 1 && pk <= 6 && pk != 4) mv_picks.push_back(pk);
         while (!mv_picks.empty() && scope_w < (static_cast<int>(mv_picks.size()) + 1) * kMvPaneMin + static_cast<int>(mv_picks.size())) mv_picks.pop_back();
         if (!mv_picks.empty()) {
             const int n = static_cast<int>(mv_picks.size()) + 1;
             const int cells = scope_w - (n - 1);
             w0 = cells / n + cells % n;
-            if (cfg.mv_main != 0) eff_mode = cfg.mv_main == 1 ? 1 : cfg.mv_main == 2 ? 0 : cfg.mv_main == 3 ? 3 : 4;
+            if (cfg.mv_main != 0) eff_mode = cfg.mv_main == 1 ? 1 : cfg.mv_main == 2 ? 0 : cfg.mv_main == 3 ? 3 : cfg.mv_main == 6 ? 5 : 4;
         }
     }
     int used = 0;   // bit per visual code (as the picks') that a pane shows
@@ -760,6 +760,8 @@ std::vector<std::string> render_radio_frame_inner(const UiModel& m, const RadioS
                 const int trail = last && pw > 8 ? 1 : 0;   // (a blank column before the right border)
                 if (cfg.spectro.style == 1 && m.gfx_proto != GfxProto::None && !spectro_img) { sp2_img = true; sp_dx = dx; sp_pw = pw; sp2_trail = trail; rows.assign(kPanelH, gfx_hole(pw)); }
                 else { rows = spectro().braille(cfg.spectro, pw - trail, kPanelH); for (std::string& r : rows) r += spaces(trail); }
+            } else if (c == 6) {   // the Chladni figures: a picture needs the slot m.gfx as well
+                if ((m.gfx.active && m.gfx_proto != GfxProto::None && cfg.chladni.style == 1) || !build_chladni_block(s, m, engine, pw, rows)) continue;
             } else {   // MilkDrop: its picture needs the slot m.gfx; when that is taken only the text version (no graphics terminal) can be drawn
                 if ((m.gfx.active && m.gfx_proto != GfxProto::None) || !build_milkdrop_block(s, m, pw, rows)) continue;
             }
