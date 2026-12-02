@@ -59,6 +59,8 @@ struct GfxFrame {
 GfxProto gfx_probe(const std::string& pref);
 // Pixels per cell: the terminal's report, `override_wxh` ("10x20"), or a guess.
 void gfx_cell_pixels(const std::string& override_wxh, int& w, int& h);
+// Settings -> Processing Threads: how many threads share the Sixel encoding of a big picture (0 = automatic: half of the cores, at most 4).
+void gfx_set_threads(int n);
 // Escape codes that put the picture on screen (cursor moves included; the cursor position is not kept) / take it away.
 std::string gfx_emit(GfxProto proto, const GfxFrame& f);
 std::string gfx_clear(GfxProto proto, int id = 0);   // id: the picture's GfxFrame::id

@@ -158,7 +158,9 @@ inline SixelPlace& sixel_slot(int id) { return g_sixel_place[std::clamp(id, 0, 3
 
 // ---- the parts of sixel_emit that run in several threads for a big picture ----
 constexpr size_t kParMinPixels = 500000;   // below this (about 900 x 560) one thread is quicker than waking the others
+std::atomic<int> g_gfx_threads{0};   // gfx_set_threads(): Settings -> Processing Threads (0 = automatic)
 int par_threads() {
+    if (const int f = g_gfx_threads.load(std::memory_order_relaxed); f > 0) return std::min(f, 16);
     static const int n = [] {
         if (const char* e = std::getenv("MOUSIKI_FX_THREADS")) { const int v = std::atoi(e); if (v >= 1) return std::min(v, 8); }
         return std::clamp(static_cast<int>(std::max(1u, std::thread::hardware_concurrency())) / 2, 1, 4);
@@ -374,6 +376,8 @@ std::string sixel_emit(const GfxFrame& f) {
 }
 
 } // namespace
+
+void gfx_set_threads(int n) { g_gfx_threads.store(std::max(0, std::min(n, 16)), std::memory_order_relaxed); }
 
 std::string gfx_emit(GfxProto proto, const GfxFrame& f) {
     if (proto == GfxProto::None || !f.active || f.cols <= 0 || f.rows <= 0) return "";

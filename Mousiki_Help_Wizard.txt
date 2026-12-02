@@ -2386,6 +2386,11 @@ Latin letters are switched with ["] (SHIFT+' on a US keyboard, SHIFT+2 on a Germ
 [Video Resolution][[Legend]]                                  standard / high / full: how sharp the picture is.
 [Video Frame Rate][[Legend]]                                  25 / 60: 60 = the video's own rate, up to 60 pictures a
                                                   second.
+[Video Hardware Decoding][[Legend]]                            true / false: the graphics card decodes the video where
+                                                  it can (next video or seek); false if a picture is
+                                                  garbled.
+[Processing Threads][[Legend]]                                 auto / 1 - 16: threads for the video's looks, Sixel
+                                                  encoding and decoder (auto = half the cores, at most 4).
 [Video Buffer][[Legend]]                                      MB of decoded frames kept ahead of the picture.
 [Show Clap Loading][[Legend]]                                  text note / clap (a small clapperboard in the border
                                                    colours) / none: what shows while a video loads.
@@ -3763,6 +3768,8 @@ VideoEffectContrast                reduced
 VideoDither                        interleaved noise
 VideoResolution                    standard
 VideoFrameRate                     25
+VideoHardwareDecoding              false
+ProcessingThreads                  auto
 VideoBuffer                        32
 VideoMp3                           true
 VideoLayout                        0

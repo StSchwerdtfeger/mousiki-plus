@@ -454,6 +454,7 @@ private:
     mutable std::string chladni_pic_key_;
     mutable std::chrono::steady_clock::time_point chladni_last_{};
     VideoLook chladni_look() const;
+    void apply_processing_options() const;   // Settings -> VIDEO: Processing Threads and Video Hardware Decoding reach the video code
     void chladni_window_post() const;   // the newest settings / colours / effect to the thread that draws the window's pictures
     bool chladni_picture(VideoFrame& out, int w, int h, double dt) const;   // a finished picture with the effect (the extra window)
     double chladni_feed() const;   // feeds the engine, returns the seconds since the last frame

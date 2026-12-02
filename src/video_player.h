@@ -101,6 +101,9 @@ public:
     // The whole look: the grade, then the effect.
     // How many threads share the rows of the looks: 0 = automatic (half of the cores, at most 4; MOUSIKI_FX_THREADS= overrides), 1 = none.
     static void set_fx_threads(int n);
+    // Settings -> VIDEO: the decoder uses the graphics card where it can (-hwaccel auto); its thread count (0 = ffmpeg's own choice). Read when ffmpeg is started.
+    static void set_hw_decode(bool on);
+    static void set_decode_threads(int n);
     static void apply_look(VideoFrame& f, const VideoLook& look, double t, bool braille = false, const VideoFrame* prev = nullptr);
     // The frame that was on screen before the current one (nullptr: none, or another size).
     const VideoFrame* previous_frame() const;

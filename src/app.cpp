@@ -1323,6 +1323,7 @@ void App::run_tick() {
     sleep_timer_tick();
     creator_resume_tick();
     player_.set_scope_raw(settings_.osci().music);   // oscilloscope music mode: the scopes get the unprocessed signal
+    apply_processing_options();
     scope_window_sync();
     spectro_window_sync();
     milkdrop_window_sync();

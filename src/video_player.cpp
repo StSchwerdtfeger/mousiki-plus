@@ -1045,6 +1045,10 @@ void VideoPlayer::apply_look(VideoFrame& f, const VideoLook& look, double t, boo
     }
 }
 
+static std::atomic<bool> g_hw_decode{false};
+static std::atomic<int> g_decode_threads{0};
+void VideoPlayer::set_hw_decode(bool on) { g_hw_decode.store(on, std::memory_order_relaxed); }
+void VideoPlayer::set_decode_threads(int n) { g_decode_threads.store(std::clamp(n, 0, 16), std::memory_order_relaxed); }
 void VideoPlayer::set_fx_threads(int n) { g_fx_threads.store(std::max(0, std::min(n, 16)), std::memory_order_relaxed); }
 
 VideoPlayer::VideoPlayer() = default;
@@ -1218,9 +1222,13 @@ bool VideoPlayer::next_pts(double& pts) {
 void VideoPlayer::run(uint64_t gen, double from, int w, int h) {
     const bool sharp = run_sharp_;
     const int rnum = run_num_, rden = run_den_;
-    const std::vector<std::string> args = {"ffmpeg", "-v", "error", "-nostdin", "-ss", fmt_seconds(from), "-i", path_, "-an", "-sn", "-dn",
+    std::vector<std::string> args = {"ffmpeg", "-v", "error", "-nostdin"};
+    if (g_hw_decode.load(std::memory_order_relaxed)) { args.push_back("-hwaccel"); args.push_back("auto"); }   // (no hardware: ffmpeg falls back to the processor by itself)
+    if (const int th = g_decode_threads.load(std::memory_order_relaxed); th > 0) { args.push_back("-threads"); args.push_back(std::to_string(th)); }
+    const std::vector<std::string> rest = {"-ss", fmt_seconds(from), "-i", path_, "-an", "-sn", "-dn",
                                            "-vf", "fps=" + std::to_string(rnum) + (rden != 1 ? "/" + std::to_string(rden) : std::string()) + ",scale=" + std::to_string(w) + ":" + std::to_string(h) + ":flags=" + (sharp ? "lanczos" : "bilinear"),
                                            "-pix_fmt", "rgb24", "-f", "rawvideo", "-"};
+    args.insert(args.end(), rest.begin(), rest.end());
     ConsoleLog::instance().log_basic("video: " + command_text(args));
     std::unique_ptr<ChildProcess> child = spawn_capture(args, false);
     if (!child) {

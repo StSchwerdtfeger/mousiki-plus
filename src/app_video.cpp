@@ -828,6 +828,13 @@ private:
     std::thread th_;
 };
 
+void App::apply_processing_options() const {
+    VideoPlayer::set_fx_threads(settings_.proc_threads);
+    VideoPlayer::set_decode_threads(settings_.proc_threads);
+    VideoPlayer::set_hw_decode(settings_.video_hw);
+    gfx_set_threads(settings_.proc_threads);
+}
+
 void App::chladni_window_post() const {
     if (!chladni_wk_) chladni_wk_ = std::make_shared<ChladniWinWorker>(&scope_);
     ChladniWinWorker::Job j;

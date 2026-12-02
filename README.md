@@ -49,7 +49,7 @@ Mousiki Plus is in its essence a terminal music player that was originally built
 >
 > | Measured, one run each ([details and method](#performance)) | Windows 11, Ryzen 9 7940HS | Linux, VM with 2 virtual cores |
 > |---|---|---|
-> | **Paused**, a track loaded | **0.4 %** of one core, **49 MB** | **1.1 %**, **40 MB** |
+> | **Paused**, a track loaded | **about 2 %** of one core, **49 MB** | **1.1 %**, **40 MB** |
 > | **Playing** with sphere, oscilloscope or spectrogram | **3-7 %**, **60 MB** | **5-7 %**, **50 MB** |
 > | **Video** 720p30 (incl. ffmpeg) | 58 % | 59 % |
 > | **MilkDrop** 480 px, 30 fps | 39 % (with a GPU) | 91 % (software rendering, no GPU) |
@@ -69,7 +69,7 @@ Mousiki Plus is in its essence a terminal music player that was originally built
 <li>Installer and portable builds</li>
 <li>Pure terminal, keyboard driven (every key can be rebound)</li>
 <li>Three modes in one program: <b>music, radio, audio books</b> (one key switches, each can be turned off)</li>
-<li>Resource efficient, even with several active visuals: 0.4 % CPU paused, Low Resource Mode, Reduce Motion, small track buffer (<a href="#performance">Performance</a>)</li>
+<li>Resource efficient, even with several active visuals: about 2 % CPU paused, Low Resource Mode, Reduce Motion, small track buffer (<a href="#performance">Performance</a>)</li>
 </ul>
 
 </td>
@@ -338,14 +338,14 @@ Mousiki was build to perform well and use as few ressources as possible. Recentl
 
 | Measured (one run each) | Windows 11, Ryzen 9 7940HS, Windows Terminal | Linux, VM with 2 virtual cores |
 |---|---|---|
-| Paused, track loaded | 0.4 % of one core, 49 MB | 1.1 %, 40 MB |
+| Paused, track loaded | 1.7-2.2 % of one core (later runs), 49 MB | 1.1 %, 40 MB |
 | Playing with sphere / oscilloscope / spectrogram | 3-7 %, 60 MB | 5-7 %, 50 MB |
 | Video 720p30 in the field | 58 % (incl. ffmpeg) | 59 % |
 | MilkDrop 480 px, 30 fps | 39 % (with a GPU) | 91 % (software rendering) |
 | 100,000 tracks: ready after | 1.07 s (second start 0.94 s) | 0.75 s (0.54 s) |
 | *Messy Library?* check of 100,000 files | 37 s | 9 s |
 
-Later Windows runs measured the paused player at 1.7-2.2 % of a core (0.11 % of the 16-thread machine) and 49 MB, in the classic console and in Windows Terminal alike; the 0.4 % above, from the first run, has not been reproduced (see [`tests/performance_test`](tests/performance_test)).
+The first Windows run measured 0.4 %, but that has not been reproduced: later runs measured the paused player at 1.7-2.2 % of a core (0.11 % of the 16-thread machine) and 49 MB, in the classic console and in Windows Terminal alike, which is the figure used above (see [`tests/performance_test`](tests/performance_test)).
 
 The new track-buffer default (24 MB instead of 64 MB) saves about 36 MB for a 3-minute track at the same CPU (on both systems); Low Resource Mode takes the process to about 25 MB on Linux and 34 MB on Windows and halves the CPU while playing; Reduce Motion When Paused cuts a paused player from 3.2 % to 1.0 % of a core. The folder has the details, how to run the tests yourself, and a request: **macOS results** (and other machines) are welcome, post them in the GitHub Discussions.
 
