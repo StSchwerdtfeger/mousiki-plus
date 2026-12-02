@@ -16,7 +16,7 @@ std::string settings_row_description(int id, const Settings& s);
 // only, so settings_item_id() turns it into the id that settings_get_value() / settings_options_for() /
 // settings_commit_edit() / settings_cycle() and the renderer work with. Adding a row = one id + one line in a layout.
 enum SetId {
-    kSidVizField, kSidDisk, kSidDummy, kSidQueue, kSidWave, kSidLyricsEngine, kSidLyricViz, kSidVisualizer, kSidNoLyricsViz,
+    kSidVizField, kSidDisk, kSidDummy, kSidQueue, kSidInfoBar, kSidWave, kSidLyricsEngine, kSidLyricViz, kSidVisualizer, kSidNoLyricsViz,
     kSidStereo, kSidNormalize, kSidMetaOnly, kSidEmoji, kSidMarquee, kSidUseLyrics, kSidUseOsci, kSidUseSpectro, kSidUseSphere,
     kSidOrder1, kSidOrder2, kSidOrder3, kSidOrder4, kSidOrder5, kSidOrder6, kSidUseVideo, kSidNoVideoViz, kSidVideoSize, kSidVideoFx, kSidVideoFxOn, kSidVideoContrast, kSidVideoBrightness, kSidVideoColors, kSidVideoChroma, kSidVideoDither, kSidVideoBase, kSidVideoFxContrast, kSidVideoGradSat, kSidVideoGradVivid, kSidVideoRound, kSidVideoClap, kSidVideoCover, kSidVideoRes, kSidVideoFps, kSidVideoBuffer, kSidVideoMp3, kSidCoverChroma,
     kSidPlayback, kSidModeText, kSidStartMode, kSidBlackBg, kSidShareProfiles, kSidRemoteApp, kSidUpdateCheck, kSidMediaKeys, kSidUseTermSettings, kSidTermSize, kSidFullScreen, kSidLatinLookup, kSidLatinMacrons, kSidLatinWo, kSidLatinHanzi, kSidLyricsVariants, kSidRateCap, kSidTrackBuffer,

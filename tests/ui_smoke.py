@@ -6901,9 +6901,11 @@ def settings_cli_row(binary, root, scripts):
                 if label in line and "Preview:" not in line:
                     return line
             return ""
-        for _ in range(17):          # Top Pane Style, Top Pane Ratio, Disk Border, Sharp Corners, Playback, Show Outwritten Mode, Start Mode, Display queue, 6 mode rows, Choose Audio Device, Stereo, Normalize, Rate Cap
-            sess.send(b"\x1b[B", 0.1)
-        sess.send(b"\x1b[B", 0.4)    # Pause Fade
+        for _ in range(60):          # down to Pause Fade (its ↔ marker shows the cursor; no counting, rows above may be added or removed)
+            if "↔" in find("Pause Fade"):
+                break
+            sess.send(b"\x1b[B", 0.15)
+        sess.pump(0.4)
         check("Pause Fade" in find("Pause Fade") and "true" in find("Pause Fade"), "pause fade: the row exists in AUDIO and is true by default: %r" % find("Pause Fade"))
         sess.send(b"\x1b[C", 0.6)
         check("false" in find("Pause Fade"), "pause fade: RIGHT switches it off")
@@ -7724,7 +7726,9 @@ def hostile_text(binary, root, scripts):
         bad = [b"\x1bPq#0;2;0;0;0", b"\x1b[3;9r", b"\x1b_Ga=d,d=A", b"\x1b[10;10Hxx", b"\x1b]0;owned", b"\xc2\x9b2J", b"\x1bPq\x1b\\", b"\x1b[2;3rist", b"\x1b[5;5Hbum"]
         for b in bad:
             check(b not in raw, "hostile text: %r never reaches the terminal" % b)
-        check(b"\x07" not in raw.replace(b"\x1b]", b""), "hostile text: no bell from a name")
+        # The program's own terminal commands (OSC sequences such as the iTerm profile switch) end in a bell too: remove each
+        # complete sequence first, so only a bell that the name itself caused is counted. Terminal-independent.
+        check(b"\x07" not in re.sub(rb"\x1b\][^\x07\x1b]*(\x07|\x1b\\)", b"", raw), "hostile text: no bell from a name")
     finally:
         sess.kill()
 

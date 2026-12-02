@@ -843,8 +843,12 @@ std::string App::render_frame(TerminalIO& term) {
     // lines tall in every case, so there is no jitter and no scroll. The resolving/downloading note
     // itself is shown in the search box's top border (build_search_bar).
     int status_rows = static_cast<int>(prompt_lines.size());
+    // The info row (info_row.h) is one row under the panes, reserved while it is on -- a blank row when there is nothing to say, so
+    // the frame does not jump -- and never with a prompt up (the prompt wins; it is the only thing that may take this row).
+    const bool info_row_on = info_row_shown() && prompt_lines.empty();
+    const std::string info_line = info_row_on ? build_info_row(W) : std::string();
     int fixed_h = static_cast<int>(metadata_lines.size() + progress_lines.size() + search_lines.size())
-                + status_rows; // rows really drawn under the list box (0 when none are)
+                + status_rows + (info_row_on ? 1 : 0); // rows really drawn under the list box (0 when none are)
     // The budget counts the box's own top and bottom border rows (build_list_panel() and
     // build_queue_panel() add them to the content rows they are given). clamp_output_rows() keeps
     // term_rows_ - 1 lines, so the frame ends with the prompt or loading row, or with the list box's
@@ -905,6 +909,9 @@ std::string App::render_frame(TerminalIO& term) {
     // something IS drawn here, its rows are reserved up front, so the prompt
     // and the loading indicator keep a fixed position and the layout never
     // jitters.
+    // Padded to the full width: the terminal only overwrites the columns this row prints, so a shorter text would leave the end of
+    // the previous one on screen (the garbled times when the cursor moves between tracks of different lengths).
+    if (info_row_on) frame << "\x1b[2m" << pad_right(info_line, W) << "\x1b[0m\n";
     if (!prompt_lines.empty()) {
         // Same yellow-on-black as the meta menu's own confirmation footer.
         // wrap_lines() already cut these to W - 2, and the " "+...+" "

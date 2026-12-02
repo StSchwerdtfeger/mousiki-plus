@@ -1176,6 +1176,7 @@ void App::queue_undo_clear() {
 // the end of the queue, so the queue loops. Unlocked: a played track leaves it.
 void App::queue_toggle_lock() {
     qst_.locked = !qst_.locked;
+    lock_toggled_at_ = std::chrono::steady_clock::now();
     qst_.next_run = 0;
     queue_reset_lap();
     log_event(qst_.locked ? "queue locked: played tracks move to the end of the queue"
