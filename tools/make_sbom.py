@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes the software bill of materials (SBOM) of a Mousiki release: CycloneDX 1.5, JSON.
 
-  python tools/make_sbom.py --out packaging/dist/Mousiki-5.3.0-sbom.cdx.json [--version 5.3.0]
+  python tools/make_sbom.py --out packaging/dist/Mousiki-5.4.0-sbom.cdx.json [--version 5.4.0]
 
 Lists Mousiki itself, the libraries shipped as source (third_party/VENDORED.json) and the bundled tools (packaging/pins.json:
 yt-dlp, FFmpeg, Python ... with their exact download address and SHA-256, and SDL2 from packaging/release.py; projectM and the MilkDrop presets from

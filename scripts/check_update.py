@@ -1,4 +1,4 @@
-"""Asks GitHub which release of Mousiki Plus is the newest one and prints {"ok": true, "tag": "v5.3.0", "url": "..."}.
+"""Asks GitHub which release of Mousiki Plus is the newest one and prints {"ok": true, "tag": "v5.4.0", "url": "..."}.
 With the argument yt-dlp/yt-dlp it asks for the newest yt-dlp release instead ({"ok": true, "tag": "2026.10.26", ...}).
 
 Called by Mousiki at start-up (at most once a day; switch it off with UpdateCheck=false in config.txt). Only the public
