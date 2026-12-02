@@ -115,6 +115,7 @@ struct LyricsFileHit;      // (readlyrics_state.h)
 struct ReadLyricsState;    // the READ LYRICS reader
 struct PlaylistState;
 struct MetaState;
+struct ChladniWinWorker;   // the thread that draws the Chladni window's pictures (app_video.cpp)
 struct BookState;
 struct CreatorState;
 struct CoverFetchState;
@@ -453,6 +454,7 @@ private:
     mutable std::string chladni_pic_key_;
     mutable std::chrono::steady_clock::time_point chladni_last_{};
     VideoLook chladni_look() const;
+    void chladni_window_post() const;   // the newest settings / colours / effect to the thread that draws the window's pictures
     bool chladni_picture(VideoFrame& out, int w, int h, double dt) const;   // a finished picture with the effect (the extra window)
     double chladni_feed() const;   // feeds the engine, returns the seconds since the last frame
     void chladni_colour(int hue, int& r, int& g, int& b) const;
@@ -1350,6 +1352,7 @@ private:
     // by whoever renders the lyrics panel. mutable, like sphere_, because
     // that renderer is const and the panel's visuals are animation state.
     mutable OscilloscopeVisualizer scope_;
+    mutable std::shared_ptr<ChladniWinWorker> chladni_wk_;   // (declared after scope_: it reads the scope's ring, so it ends first)
     mutable std::string last_lyrics_status_;
     mutable double viz_dt_ = 0.08;
     double present_lead_s_ = 0.0;     // how far ahead of the playing position the big overlay's picture and scope are drawn (about one terminal write), 0 = not

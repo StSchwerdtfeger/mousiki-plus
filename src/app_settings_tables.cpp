@@ -7,7 +7,7 @@ namespace muisc {
 
 const std::vector<SetLine>& settings_layout(int tab) {
     static const std::vector<SetLine> on_off = {
-        {true, -1, "INFO BAR"},
+        {true, -1, "MAIN UI INFO BAR"},
         {false, kSidInfoBar, "Info Row"}, {false, kSidInfoLegend, "Info Legend"},
         {true, -1, ""},
         {true, -1, "MAIN UI PANE STYLE"},
@@ -119,7 +119,7 @@ const std::vector<SetLine>& settings_layout(int tab) {
         {true, -1, "CHLADNI"},   // the Chladni figures (chladni.h): the rows of the SHIFT+g overlay
         {false, kSidChStyle, "Chladni Style"}, {false, kSidChShape, "Chladni Shapes"}, {false, kSidChGrains, "Chladni Grains"}, {false, kSidChVoices, "Chladni Voices"}, {false, kSidChMorph, "Chladni Morph Speed"}, {false, kSidChAgit, "Chladni Agitation"},
         {false, kSidChLineW, "Chladni Line Width"}, {false, kSidChGlow, "Chladni Glow"}, {false, kSidChPersist, "Chladni Afterglow"}, {false, kSidChMinF, "Chladni Min Frequency"}, {false, kSidChMaxF, "Chladni Max Frequency"}, {false, kSidChComplex, "Chladni Complexity"},
-        {false, kSidChLayout, "Chladni Layout"}, {false, kSidChPalette, "Chladni Colors"}, {false, kSidChFps, "Chladni Frame Rate"}, {false, kSidChThresh, "Chladni Dot Threshold"}, {false, kSidChUseFx, "Chladni Use Effect"}, {false, kSidChFx, "Chladni Effect"}, {false, kSidChDither, "Chladni Dither Pattern"},
+        {false, kSidChLayout, "Chladni Layout"}, {false, kSidChPalette, "Chladni Colors"}, {false, kSidChFps, "Chladni Frame Rate"}, {false, kSidChThresh, "Chladni Dot Threshold"}, {false, kSidChUseFx, "Chladni Use Effect"}, {false, kSidChFx, "Chladni Effect"}, {false, kSidChDither, "Chladni Dither Pattern"}, {false, kSidChWinRes, "Chladni Window Resolution"},
     };
     // The audio book player: the same tabs without what only the music player uses (the play mode, the lyrics, the disk's
     // speed, the display queue), the lyrics view called "notes", the disk's place taken by the book cover.
@@ -200,7 +200,7 @@ const std::vector<SetLine>& settings_layout(int tab) {
         {true, -1, "CHLADNI"},   // the Chladni figures (chladni.h): the rows of the SHIFT+g overlay
         {false, kSidChStyle, "Chladni Style"}, {false, kSidChShape, "Chladni Shapes"}, {false, kSidChGrains, "Chladni Grains"}, {false, kSidChVoices, "Chladni Voices"}, {false, kSidChMorph, "Chladni Morph Speed"}, {false, kSidChAgit, "Chladni Agitation"},
         {false, kSidChLineW, "Chladni Line Width"}, {false, kSidChGlow, "Chladni Glow"}, {false, kSidChPersist, "Chladni Afterglow"}, {false, kSidChMinF, "Chladni Min Frequency"}, {false, kSidChMaxF, "Chladni Max Frequency"}, {false, kSidChComplex, "Chladni Complexity"},
-        {false, kSidChLayout, "Chladni Layout"}, {false, kSidChPalette, "Chladni Colors"}, {false, kSidChFps, "Chladni Frame Rate"}, {false, kSidChThresh, "Chladni Dot Threshold"}, {false, kSidChUseFx, "Chladni Use Effect"}, {false, kSidChFx, "Chladni Effect"}, {false, kSidChDither, "Chladni Dither Pattern"},
+        {false, kSidChLayout, "Chladni Layout"}, {false, kSidChPalette, "Chladni Colors"}, {false, kSidChFps, "Chladni Frame Rate"}, {false, kSidChThresh, "Chladni Dot Threshold"}, {false, kSidChUseFx, "Chladni Use Effect"}, {false, kSidChFx, "Chladni Effect"}, {false, kSidChDither, "Chladni Dither Pattern"}, {false, kSidChWinRes, "Chladni Window Resolution"},
         {true, -1, ""},
         {true, -1, "MILKDROP: GENERAL"},
         {false, kSidMdPreset, "Default Preset"}, {false, kSidMdBrowse, "Preset Overlay"}, {false, kSidMdRandom, "Random Preset"}, {false, kSidMdLock, "Lock Preset"}, {false, kSidMdShowName, "Show Preset Name"}, {false, kSidMdUseFx, "Use Effect"}, {false, kSidMdFx, "MilkDrop Effect"}, {false, kSidMdDither, "MilkDrop Dither Pattern"}, {false, kSidMdAuto, "Auto MilkDrop"},

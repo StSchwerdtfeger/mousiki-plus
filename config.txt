@@ -337,6 +337,8 @@ ChladniComplexity=16
 ## 6 .. 24 (default 16) -- the highest mode number: the finest figure has about this many lines across
 ChladniLayout=one plate
 ## one plate (default; a square plate in the middle) , fill (the plate repeats, mirrored, over the whole picture)
+ChladniWindowResolution=800
+## 320 .. 1920 (default 800; the Settings row steps 480 , 640 , 800 , 1024 , 1280) -- the pixels across of the pictures the extra Chladni window shows (4:3; the window scales them to its own size). Less is lighter for the processor: 640 needs about two thirds of what 1024 does
 ChladniColors=gradient
 ## gradient (default; the VIZ gradient of Settings -> COLORS laid over the picture from left to right) or one of the oscilloscope's palettes (by distance from the centre)
 ChladniFrameRate=30
@@ -915,8 +917,8 @@ HKeyOscMenu="O"
 HKeySpectroMenu="I"
 HKeySpectroFull="U"
 HKeyChladniMenu=">"
-HKeyChladniFull="ALT+G"
-HKeyChladniWindow="ALT+W"
+HKeyChladniFull="CTRL+G"
+HKeyChladniWindow="CTRL+W"
 HKeyScopeBig="="
 HKeyScopeWindow=")"
 HKeySpectroWindow="("

@@ -64,8 +64,8 @@ inline const Node kPlayerTree[] = {
     {3, "MilkDrop Extra Window (Max. Screen Refresh Rate)", "HKeyMilkdropWindow", ";", "Extra Window"},
     {2, "Chladni Figures", nullptr, nullptr},
     {3, "Chladni Options", "HKeyChladniMenu", ">", "Options"},
-    {3, "Chladni Overlay", "HKeyChladniFull", "ALT+G", "Overlay"},
-    {3, "Chladni Extra Window (Max. Screen Refresh Rate)", "HKeyChladniWindow", "ALT+W", "Extra Window"},
+    {3, "Chladni Overlay", "HKeyChladniFull", "CTRL+G", "Overlay"},
+    {3, "Chladni Extra Window (Max. Screen Refresh Rate)", "HKeyChladniWindow", "CTRL+W", "Extra Window"},
     {2, "Creator", "HKeyCreator", "^"},
     {1, "Lyrics", nullptr, nullptr, nullptr, 'L'},
     {2, "Refetch Lyrics", "HKeyRetryLyrics", "l"},
@@ -108,8 +108,8 @@ inline const Node kBookTree[] = {
     {3, "Oscilloscope Overlay", "HKeyScopeBig", "=", "Overlay"},
     {2, "Chladni Figures", nullptr, nullptr},
     {3, "Chladni Options", "HKeyChladniMenu", ">", "Options"},
-    {3, "Chladni Overlay", "HKeyChladniFull", "ALT+G", "Overlay"},
-    {3, "Chladni Extra Window", "HKeyChladniWindow", "ALT+W", "Extra Window"},
+    {3, "Chladni Overlay", "HKeyChladniFull", "CTRL+G", "Overlay"},
+    {3, "Chladni Extra Window", "HKeyChladniWindow", "CTRL+W", "Extra Window"},
     {2, "MilkDrop Visuals", "HKeyVisualsMenu", ":", "MilkDrop"},
 };
 

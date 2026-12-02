@@ -2007,14 +2007,14 @@ of the radio station "TEST Stereo Chords": no file, no internet - Mousiki makes 
 the transliteration examples, the emoji (note, radio, space invader, book, black cat) and the
 marquee.
 
-[INFO BAR:][[Header]]
+[MAIN UI INFO BAR:][[Header]]
 [Info Row:][[Legend]]                                         shows or hides the last row of the terminal (no pane
                                                   gets smaller for it). Hover over a track: Title,
                                                   Artist, Year, Genre, Format and time for 2.5 s. When a
                                                   track starts: Lyrics [+/-], Transl. [+/-] and Plays
                                                   for 5 s. The queue explains locked / unlocked for
 )WIZ",
-R"WIZ(                                                  2.5 s; the search box shows its prefixes. A text that
+R"WIZ(                                                  8 s; the search box shows its prefixes. A text that
                                                   is too wide scrolls (Marquee Scrolling). Colour: INFO
                                                   in the Colors tab. (InfoBar=true / false.)
 
@@ -2578,6 +2578,9 @@ R"WIZ(                                                  Vividness).
                                                   ChladniDotThreshold).
 [Use Effect / Effect / Dither Pattern:][[Legend]]             on, off, auto: the video effect over the figures
                                                   (ChladniEffectOn, ChladniEffect, ChladniDither).
+[Window Resolution:][[Legend]]                                 800 x 600 (480 - 1280 pixels across): the size of the
+                                                  pictures of the Chladni window; less is lighter
+                                                  (ChladniWindowResolution).
 [Braille / image:][[Legend]]                                   The two styles keep their own Grains, Line
                                                   Width, Glow, Afterglow, Colors, Frame Rate, Dot
                                                   Threshold, Effect and Dither: the rows show the style
@@ -2587,11 +2590,12 @@ R"WIZ(                                                  Vividness).
                                                   ChladniBrailleAfterglow, ChladniBrailleColors,
                                                   ChladniBrailleFrameRate, ChladniBrailleDotThreshold,
                                                   ChladniBrailleEffect, ChladniBrailleEffectOn,
-                                                  ChladniBrailleDither) are the braille ones.
-                                                  The keys: HKeyChladniMenu [>], HKeyChladniFull
-                                                  [ALT+g], HKeyChladniWindow [ALT+w].
 )WIZ",
-R"WIZ(
+R"WIZ(                                                  ChladniBrailleDither) are the braille ones.
+                                                  The keys: HKeyChladniMenu [>], HKeyChladniFull
+                                                  [CTRL+g], HKeyChladniWindow [CTRL+w] (ALT+g / ALT+w work
+                                                  too, where the terminal sends Option / Alt as Meta).
+
 [SPHERE:][[Header]]
 [Pause Sphere:][[Legend]]                                     false (default) = the sphere keeps turning while the
                                                   track is paused, at the full frame rate; true = it
@@ -2682,7 +2686,8 @@ R"WIZ(
 [Keep Spectrogram History:][[Legend]]                         on (default) = the spectrogram keeps analysing the
                                                   sound while a track plays, shown or not, so its picture
                                                   is complete when opened (about 11 MB of RAM). off = it
-                                                  analyses only while a spectrogram is shown and for 10 s
+)WIZ",
+R"WIZ(                                                  analyses only while a spectrogram is shown and for 10 s
                                                   after, then gives its memory back; a spectrogram opened
                                                   later starts empty and fills as the music goes on.
 
@@ -2692,8 +2697,7 @@ R"WIZ(
 
 
 [[New Page]]
-)WIZ",
-R"WIZ(2.8.5 PATHS TAB [[Header]]
+2.8.5 PATHS TAB [[Header]]
 
 [LOCAL PATH][[Header]] the folders scanned for music (several, plus "+ new path"; one LocalMusicPath= line
 each in config.txt)
@@ -2812,7 +2816,8 @@ current song"); the visualization field is the scope block right of the station 
 oscilloscope, sphere, spectrogram and MilkDrop (there are no lyrics). The spectrogram has its waterfall
 view here too ([SHIFT+i], View). [:] opens the MilkDrop visuals overlay with the player's rows and its
 preset overlay ([P]: folders, Favourites, Recommended, search); the radio keeps its own MilkDrop options
-(radio_config.txt, ANIMA/VIZ -> MILKDROP). No video effect rows there.
+)WIZ",
+R"WIZ((radio_config.txt, ANIMA/VIZ -> MILKDROP). No video effect rows there.
 
 LETTERS ARE MORE OFTEN CASE SENSITIVE IN THE RADIO: [[Header]]
 [r] recalls a preset slot, [R] reconnects the station.
@@ -2823,8 +2828,7 @@ LETTERS ARE MORE OFTEN CASE SENSITIVE IN THE RADIO: [[Header]]
 FROM TOP TO BOTTOM: [[Header]]
 
 TOP PANE:[[Header]] 
-)WIZ",
-R"WIZ(Consists of the ON AIR sign (OFF AIR while nothing is live), the station info (station, title,
+Consists of the ON AIR sign (OFF AIR while nothing is live), the station info (station, title,
 artist, genre, bitrate, sampling rate, type, country), a spectrum under it and the oscilloscope,
 sphere or spectrogram on the right.
 
@@ -2973,7 +2977,8 @@ The size is [s] Settings[[Header]] ->> GENERAL[[Header]] ->> Timeshift buffer (5
 default 30). The file is radio_timeshift.pcm in ~/.cache/mousiki/ and takes about 11.5 MB per minute
 (about 345 MB for 30 minutes). It is written by the stream thread and never touched by the screen
 loop, so the interface stays as fast as without it. It is deleted when the radio closes.
-If a pause lasts longer than the buffer, the oldest part is overwritten and playback continues
+)WIZ",
+R"WIZ(If a pause lasts longer than the buffer, the oldest part is overwritten and playback continues
 from the oldest audio that is still there.
 
 
@@ -2983,8 +2988,7 @@ from the oldest audio that is still there.
 
 RECORD, INCLUDING THE MINUTES BEFORE YOU PRESSED: [[Header]]
 [y] opens the RECORD overlay. It freezes the moment you pressed, so no time is lost while you choose:
-)WIZ",
-R"WIZ(-> From now on (when this opened)
+-> From now on (when this opened)
 -> The last 1 / 5 / 10 / 15 / 30 minutes
 -> Everything buffered
 A row says "only m:ss" when the buffer does not reach that far back and then starts at the oldest audio.
@@ -3112,15 +3116,15 @@ All of them live in the config folder: ~/.config/mousiki/ (Windows: %USERPROFILE
 4.0 AUDIO BOOK PLAYER INTRODUCTION: [[Header]]
 
 The audio book player is the third mode of Mousiki Plus and represents the music player 
-shaped for listening to books. 
+)WIZ",
+R"WIZ(shaped for listening to books. 
 
 [SHIFT and +] (German keyboard) / ['] (English keyboard) go to the next mode,
 [SHIFT and -] (German) / [;] (English) back to the previous one. By default the order is
 music player, radio, audio books; Settings -> GENERAL -> MODES switches modes off and changes the order.
 
 LIKE THE RADIO, IT IS ANOTHER PLAYER INSIDE THE PROGRAM: [[Header]] when you leave it, the
-)WIZ",
-R"WIZ(chapter that plays is paused and everything stays as it was.
+chapter that plays is paused and everything stays as it was.
 
 SETTING IT UP: [[Header]] 
 Settings -> PATHS -> AUDIO BOOK PATH takes ONE folder (also listed in the radio's
@@ -3235,14 +3239,14 @@ The audio is paused while the question is open. Settings -> GENERAL -> BOOKMARKS
 turns it off, since it can become annoying and auto-mark is always on anyways.
 
 [ENTER] on a chapter that was left but not bookmarked asks "Do you want to continue where you left?":
-  [y] Continue there (the only answer that starts the chapter)   
+)WIZ",
+R"WIZ(  [y] Continue there (the only answer that starts the chapter)   
   [n] Leave, keep the auto-mark, nothing is played
   [b] Convert auto-mark to bookmark and leave (nothing is played)   [ESC] cancel.
 
 [ENTER] on a chapter with ONE bookmark offers: on the spot / 10 / 20 / 30 / 60 seconds before / the start
 ([UP]/[DOWN] + [ENTER] or [1] to [6]; [ESC] does not play it).
-)WIZ",
-R"WIZ(
+
 [ENTER] on a chapter with SEVERAL time stamps lists them: Auto-mark, Bookmark 1, 2 ..., the notes by
 title, and the start of the chapter; the choice opens the resume offer.
 
@@ -3373,14 +3377,14 @@ opens, logged in), change the PORT or the PIN ([n] a new one). [ESC] back, [s] s
 with your own build as well as with an installed Mousiki. The phone must be in the same network.
 
 ANDROID APP: [[Header]] Mousiki Remote (remote_app/android): enter the address and the PIN once,
-or let it find Mousiki in the network.
+)WIZ",
+R"WIZ(or let it find Mousiki in the network.
 
 PHONE BROWSER: [[Header]] open the address and enter the PIN.
 The phone shows the disk, the meta data, the progress bar, the dummy buttons (working: seek,
 play/pause) and boxes for prev, random, next, volume, mute, playback mode, LISTS and manual --
 drawn by Mousiki in the colours of your theme. In the radio: the ON AIR sign, the station,
-)WIZ",
-R"WIZ(prev/next station, pause, live, stop.
+prev/next station, pause, live, stop.
 
 LISTS (player): on top the local list (tap a title: it plays), below the saved playlists (tap one: its
 titles go into the queue, starts it when nothing plays). A tap on the other list gives it the focus; UP /
@@ -3489,15 +3493,15 @@ the folder of the title (the artist folder).
 
 A title loads in the background. next, prev, shuffle, track <n> and play <words> wait while another
 title is still loading (up to 4 s) and answer when the new title plays, with the title that really
-plays; the commands after them wait too: "next; next; get title" skips two titles, "play beta; seek 30"
+)WIZ",
+R"WIZ(plays; the commands after them wait too: "next; next; get title" skips two titles, "play beta; seek 30"
 seeks in beta. mousiki --query help gives the list of commands as its answer.
 
 [[New Page]]
 5.1.5 CLI COMMANDS: QUEUE, LISTS, SCREENS, SETTINGS [[Header]]
 
  Command                 What it does                          Answer, for example
-)WIZ",
-R"WIZ( ----------------------  ------------------------------------  ----------------------------------
+ ----------------------  ------------------------------------  ----------------------------------
  queue                   show the queue                        queue: 2 titles / 1. Cupid de Locke
  queue <words>           add the first match to the end        queued Cupid de Locke - The Smashing
                                                                Pumpkins  (queue 2)
@@ -3612,13 +3616,13 @@ The radio understands chains, wait, in, if, run, scripts and timers like the pla
  get <what>              volume state station title artist     get station -> Jazz FM
                          muted behind
 Example:  mousiki --cli "tune jazz; volume 40; in 30m stop"
-Scripts in the same cli folder are shared; use commands both modes know in them (or -command).
+)WIZ",
+R"WIZ(Scripts in the same cli folder are shared; use commands both modes know in them (or -command).
 WHERE TO TYPE IT: [[Header]]
  "/" then "c:"    in the SEARCH box = command line. The STATIONS pane shows the history and the answers
                   (ENTER runs, UP/DOWN recall, CTRL+RIGHT completes, ESC leaves)
  "cs:" + words    searches the scripts, ENTER opens the script overlay (CTRL+S save, CTRL+R run)
-)WIZ",
-R"WIZ( SHIFT+c          the console (log, status messages, command line, TAB goes round); in the player it is
+ SHIFT+c          the console (log, status messages, command line, TAB goes round); in the player it is
                   t, in the radio t is a preset key
  Settings         GENERAL -> CLI / REMOTE / UPDATES -> CLI Scripts opens the overlay
 
@@ -3784,7 +3788,8 @@ VideoGradientVividness             0
 VideoRound                         true
 VideoClap                          none
 VideoChroma                        subtle
-VideoBase                          clean
+)WIZ",
+R"WIZ(VideoBase                          clean
 VideoBaseDefault                   clean
 VideoEffectContrast                reduced
 VideoDither                        interleaved noise
@@ -3794,8 +3799,7 @@ VideoBuffer                        32
 VideoMp3                           true
 VideoLayout                        0
 VideoFullSource                    video
-)WIZ",
-R"WIZ(VideoFullMilkDropLayout            0
+VideoFullMilkDropLayout            0
 VideoLayoutOsciStyle               default
 VideoLayoutOsciMode                default
 VideoLayoutSpectroStyle            default
@@ -3870,6 +3874,7 @@ ChladniDotThreshold                28
 ChladniEffect                      off
 ChladniEffectOn                    true
 ChladniDither                      auto
+ChladniWindowResolution            800
 ChladniBrailleGrains               25000
 ChladniBrailleLineWidth            25
 ChladniBrailleGlow                 10
@@ -3984,7 +3989,8 @@ BookCover                          false
 UpdateCheck                        true
 TrackBufferMB                      24
 TerminalCols                       120
-TerminalRows                       32
+)WIZ",
+R"WIZ(TerminalRows                       32
 UseTerminalSettings                false
 FullScreen                         false
 ReduceMotionWhenPaused             true
@@ -3996,8 +4002,7 @@ PauseFade                          true
 AutoPlay                           false
 Gapless                            off
 PauseSphere                        false
-)WIZ",
-R"WIZ(MediaKeys                          true
+MediaKeys                          true
 RemoteAppCli                       false
 RemoteAppHosts                     (empty)
 PlaybackMode                       list
@@ -4113,8 +4118,8 @@ MilkdropWindow                     ;
 QueueAddEnd                        e
 SpectroFull                        U
 ChladniMenu                        >
-ChladniFull                        ALT+G
-ChladniWindow                      ALT+W
+ChladniFull                        CTRL+G
+ChladniWindow                      CTRL+W
 NormMenu                           V
 VisualsMenu                        :
 VideoFx                            g

@@ -29,6 +29,10 @@ static std::string full_text() {
     return std::string("Weightless") + kDot + "Marconi Union" + kDot + "2011" + kDot + "Ambient" + kDot + "FLAC" + kDot + "07:42";
 }
 
+namespace {
+std::string trimmed(const std::string& t) { const size_t a = t.find_first_not_of(' '); return a == std::string::npos ? std::string() : t.substr(a); }
+}  // namespace
+
 TEST(info_row_shows_title_artist_year_genre_format_and_time) {
     CHECK_EQ(info_row_text(track_in(), 120), full_text());
 }
@@ -60,9 +64,9 @@ TEST(info_row_track_information_gives_way_to_the_legend_and_then_to_nothing) {
     in.ms_since_change = 2499;
     CHECK_EQ(info_row_text(in, 120), full_text());
     in.ms_since_change = 2500;
-    CHECK_EQ(info_row_text(in, 120), std::string("[<] Menu Index"));
+    CHECK_EQ(trimmed(info_row_text(in, 120)), std::string("[<] Menu Index"));
     in.ms_since_change = 2500 + 4999;
-    CHECK_EQ(info_row_text(in, 120), std::string("[<] Menu Index"));
+    CHECK_EQ(trimmed(info_row_text(in, 120)), std::string("[<] Menu Index"));
     in.ms_since_change = 2500 + 5000;
     CHECK_EQ(info_row_text(in, 120), std::string());
     in.enabled = false;
@@ -79,16 +83,16 @@ TEST(info_row_legend_modes_off_temp_and_perm) {
     CHECK_EQ(info_row_text(in, 120), full_text());
     in.legend_mode = 2;   // perm.: after the other text the legend stays
     in.ms_since_change = 2600;
-    CHECK_EQ(info_row_text(in, 120), std::string("[<] Menu Index"));
+    CHECK_EQ(trimmed(info_row_text(in, 120)), std::string("[<] Menu Index"));
     in.ms_since_change = 600000;
-    CHECK_EQ(info_row_text(in, 120), std::string("[<] Menu Index"));
+    CHECK_EQ(trimmed(info_row_text(in, 120)), std::string("[<] Menu Index"));
     in.ms_since_change = 100;   // ... and it steps aside for another text
     CHECK_EQ(info_row_text(in, 120), full_text());
     in = track_in();
     in.legend_mode = 2;
     in.is_track = false;   // a folder row: the legend at once
     in.ms_since_change = 0;
-    CHECK_EQ(info_row_text(in, 120), std::string("[<] Menu Index"));
+    CHECK_EQ(trimmed(info_row_text(in, 120)), std::string("[<] Menu Index"));
     in.legend_mode = 1;
     in.ms_since_change = 5000;
     CHECK_EQ(info_row_text(in, 120), std::string());
@@ -98,12 +102,12 @@ TEST(info_row_a_folder_or_playlist_row_shows_only_the_legend) {
     InfoRowInput in = track_in();
     in.is_track = false;
     in.ms_since_change = 0;
-    CHECK_EQ(info_row_text(in, 120), std::string("[<] Menu Index"));
+    CHECK_EQ(trimmed(info_row_text(in, 120)), std::string("[<] Menu Index"));
     in.ms_since_change = 5000;
     CHECK_EQ(info_row_text(in, 120), std::string());
 }
 
-TEST(info_row_queue_lock_explanation_shows_for_two_and_a_half_seconds) {
+TEST(info_row_queue_lock_explanation_shows_for_eight_seconds) {
     InfoRowInput in = track_in();
     in.kind = InfoKind::Lock;
     in.queue_locked = true;
@@ -115,8 +119,10 @@ TEST(info_row_queue_lock_explanation_shows_for_two_and_a_half_seconds) {
     t = info_row_text(in, 300);
     CHECK(t.find("Queue Unlocked. Use [!] to lock") != std::string::npos);
     CHECK(t.find("removed from the queue") != std::string::npos);
-    in.ms_since_change = 2500;   // gone; the legend is next
-    CHECK_EQ(info_row_text(in, 300), std::string("[<] Menu Index"));
+    in.ms_since_change = 7999;
+    CHECK(info_row_text(in, 300).find("Queue Unlocked") != std::string::npos);
+    in.ms_since_change = 8000;   // gone; the legend is next
+    CHECK_EQ(trimmed(info_row_text(in, 300)), std::string("[<] Menu Index"));
     in.legend_mode = 0;
     CHECK_EQ(info_row_text(in, 300), std::string());
 }
@@ -130,7 +136,7 @@ TEST(info_row_a_started_track_shows_lyrics_translation_and_plays_for_five_second
     in.ms_since_change = 4999;
     CHECK_EQ(info_row_text(in, 120), in.play_text);
     in.ms_since_change = 5000;
-    CHECK_EQ(info_row_text(in, 120), std::string("[<] Menu Index"));
+    CHECK_EQ(trimmed(info_row_text(in, 120)), std::string("[<] Menu Index"));
 }
 
 TEST(info_row_a_text_that_is_too_wide_scrolls_and_is_shown_whole_at_least_twice) {
@@ -154,7 +160,7 @@ TEST(info_row_a_text_that_is_too_wide_scrolls_and_is_shown_whole_at_least_twice)
     }
     CHECK(saw_year && saw_time);
     in.ms_since_change = hover - 1;
-    CHECK(info_row_text(in, w) != std::string("[<] Menu Index"));
+    CHECK(trimmed(info_row_text(in, w)) != std::string("[<] Menu Index"));
     in.ms_since_change = hover;
     CHECK(info_row_text(in, w).find("Menu") != std::string::npos);
     CHECK_EQ(info_message_ms(in, 200), 2500);   // a text that fits stays 2.5 seconds
@@ -218,4 +224,15 @@ TEST(space_toggles_play_only_when_unbound) {
     CHECK(!space_toggles_play(' ', false, "HKeyFoo"));
     CHECK(!space_toggles_play('x', false, ""));
     CHECK(!space_toggles_play(' ', true, ""));
+}
+
+TEST(info_row_the_legend_is_centred_when_it_fits) {
+    InfoRowInput in = track_in();
+    in.kind = InfoKind::Hover;
+    in.is_track = false;   // a folder row: the legend at once
+    in.legend = "[<] Menu Index";
+    const std::string t = info_row_text(in, 40);
+    CHECK_EQ(t, std::string(13, ' ') + "[<] Menu Index");   // (40 - 14) / 2 spaces in front
+    in.legend = std::string(100, 'x');
+    CHECK(info_row_text(in, 40).find_first_not_of(' ') == 0);   // too wide: the whole row, no padding in front
 }

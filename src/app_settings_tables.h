@@ -52,7 +52,7 @@ enum SetId {
     kSidMdDither,      // MILKDROP: the dither pattern of the MilkDrop pictures (its own; the video's is Video Dither Pattern)
     kSidOrder7, kSidUseChladni,   // Viz Order 7 (Chladni), Use Chladni
     // CHLADNI (ANIMA/VIZ): the rows of the Chladni overlay, in the order of ChladniRow (chladni.h): kSidChStyle + (row - kChStyle)
-    kSidChStyle, kSidChShape, kSidChGrains, kSidChVoices, kSidChMorph, kSidChAgit, kSidChLineW, kSidChGlow, kSidChPersist, kSidChMinF, kSidChMaxF, kSidChComplex, kSidChLayout, kSidChPalette, kSidChFps, kSidChThresh, kSidChUseFx, kSidChFx, kSidChDither,
+    kSidChStyle, kSidChShape, kSidChGrains, kSidChVoices, kSidChMorph, kSidChAgit, kSidChLineW, kSidChGlow, kSidChPersist, kSidChMinF, kSidChMaxF, kSidChComplex, kSidChLayout, kSidChPalette, kSidChFps, kSidChThresh, kSidChUseFx, kSidChFx, kSidChDither, kSidChWinRes,
 };
 // True while the audio book player is the mode that runs (set by App::run()): its GENERAL and ANIMA/VIZ tabs leave out what only
 // belongs to the music player and name the lyrics view "notes".

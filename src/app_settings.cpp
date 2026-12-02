@@ -823,7 +823,7 @@ std::string App::settings_get_value(int row, int col) const {
         // The toggle rows read straight off their bool; the pick rows return the name of their choice.
         bool v = false;
         const int vid = settings_item_id(settings_tab_, row);
-        if (vid >= kSidChStyle && vid <= kSidChDither) return chladni_row_value(settings_.chladni, kChStyle + vid - kSidChStyle);
+        if (vid >= kSidChStyle && vid <= kSidChWinRes) return chladni_row_value(settings_.chladni, kChStyle + vid - kSidChStyle);
         switch (vid) {
             case kSidDisk: return settings_.element_disk ? "Show Disk / Cover" : "Remove Field";
             case kSidDummy: v = settings_.element_dummy_buttons; break;
@@ -1120,7 +1120,7 @@ std::vector<std::string> App::settings_options_for(int tab, int row) const {
                 return {"sphere", "osci", "spectro", viz_row_name(3), "video", "milkdrop", "chladni"};
             case kSidChFx: { std::vector<std::string> o; for (int i = 0; i < kVideoFxShown; ++i) o.push_back(video_fx_name(kVideoFxOrder[i])); return o; }
             case kSidChStyle: case kSidChShape: case kSidChGrains: case kSidChVoices: case kSidChMorph: case kSidChAgit: case kSidChLineW: case kSidChGlow: case kSidChPersist: case kSidChMinF: case kSidChMaxF:
-            case kSidChComplex: case kSidChLayout: case kSidChPalette: case kSidChFps: case kSidChThresh: case kSidChUseFx: case kSidChDither:
+            case kSidChComplex: case kSidChLayout: case kSidChPalette: case kSidChFps: case kSidChThresh: case kSidChUseFx: case kSidChDither: case kSidChWinRes:
                 return chladni_row_options(kChStyle + oid - kSidChStyle);
             case kSidMdFps: return {"15", "20", "25", "30", "45", "60"};
             case kSidMdRes: return {"320", "480", "640", "960", "1280"};
@@ -1243,7 +1243,7 @@ void App::settings_commit_edit_impl() {
         // "Lyrics/Viz Default" and "When No Lyrics Show" are picks among views (sphere / osci / spectro, plus lyrics or none), not
         // bools: they have to be handled BEFORE the true/false gate below, or their values would bounce off it and the row
         // would never change.
-        if (id >= kSidChStyle && id <= kSidChDither) {   // the Chladni rows: the same code as the overlay's rows
+        if (id >= kSidChStyle && id <= kSidChWinRes) {   // the Chladni rows: the same code as the overlay's rows
             const int crow = kChStyle + id - kSidChStyle;
             if (crow == kChFx) settings_.chladni.fx = video_fx_from(v);
             else chladni_row_set(settings_.chladni, crow, v);
@@ -1836,7 +1836,7 @@ void App::settings_cycle(int dir) {
                                                                  : "video frame rate: 25 -- every video at 25 pictures a second (light on the processor and the terminal)" + note;
     if (id == kSidVideoMp3) status_line_ = settings_.video_mp3 ? "yt-dlp mp3 from mp4: true -- SEARCH YT also saves the sound of a video as an mp3 song when no song is the target (CTRL+o in SEARCH YT changes it for one download)" : "yt-dlp mp3 from mp4: false -- SEARCH YT downloads only the video (CTRL+o in SEARCH YT asks for the mp3 for one download; CTRL+3 in FETCH VIDEOS -> VIDEO FILES makes one from a file)";
     if (id == kSidUseChladni) status_line_ = settings_.use_chladni ? "chladni: in the \".\" cycle" + note : "chladni: switched off (not in the \".\" cycle; full screen and the window still work)" + note;
-    if (id >= kSidChStyle && id <= kSidChDither) status_line_ = "chladni " + std::string(chladni_row_label(kChStyle + id - kSidChStyle)) + ": " + chladni_row_value(settings_.chladni, kChStyle + id - kSidChStyle) + note;
+    if (id >= kSidChStyle && id <= kSidChWinRes) status_line_ = "chladni " + std::string(chladni_row_label(kChStyle + id - kSidChStyle)) + ": " + chladni_row_value(settings_.chladni, kChStyle + id - kSidChStyle) + note;
     if (id == kSidVideoFxOn) status_line_ = settings_.video_fx_on ? "video effect toggle: on -- the effect (Video Effect) is on the video" : "video effect toggle: off -- no effect on the video (the choice stays; a track's own effect is not touched)";
     if (id == kSidVideoFx) status_line_ = std::string("video effect: ") + video_fx_name(settings_.video_fx) + note;
     if (id == kSidNoVideoViz) {

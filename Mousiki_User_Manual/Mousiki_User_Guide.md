@@ -1549,8 +1549,8 @@ The key of `;` (on a German keyboard `SHIFT+,`, right beside `:`; on US / UK key
 |---|---|
 | `.` / `,` | The Chladni view is the 7th place of the cycle (*Viz Order 7* moves it; *Use Chladni* leaves it out). |
 | `>` (`HKeyChladniMenu`; German keyboard `SHIFT+<`, English `SHIFT+.`) | The options overlay: the rows of the CHLADNI block of the ANIMA/VIZ tab, live. `↑` / `↓` pick a row, `←` / `→` change it, `R` puts the defaults back, `ESC` closes. |
-| `ALT+g` (`HKeyChladniFull`) | The full screen: a frame with the track and the modes that make the figure; `←` / `→` image / braille, `f` the picture alone over the whole window (no border, title or legend; `ESC` first brings them back), `>` opens the options over it, `ESC` closes. |
-| `ALT+w` (`HKeyChladniWindow`) | The figures in **their own window** at the monitor's refresh rate (the same window as MilkDrop's: `F` / `F11` / double-click fullscreen, `T` always on top, `ESC` or `Q` close; needs SDL2; the terminal shows a note meanwhile; size 1024 x 768 pixels, position kept in `~/.config/mousiki/chladni_window.txt`). On a Mac `ALT` is the Option key; where the terminal does not send it as Meta, rebind the keys under Settings → REFERENCE. |
+| `CTRL+g` (`HKeyChladniFull`; `ALT+g` works too) | The full screen: a frame with the track and the modes that make the figure; `←` / `→` image / braille, `f` the picture alone over the whole window (no border, title or legend; `ESC` first brings them back), `>` opens the options over it, `ESC` closes. |
+| `CTRL+w` (`HKeyChladniWindow`; `ALT+w` works too) | The figures in **their own window** at the monitor's refresh rate (the same window as MilkDrop's: `F` / `F11` / double-click fullscreen, `T` always on top, `ESC` or `Q` close; needs SDL2; the terminal shows a note meanwhile; size 1024 x 768 pixels, position kept in `~/.config/mousiki/chladni_window.txt`). The two keys are `CTRL` combinations on purpose: on a Mac the Option key types a character (`©`, `∑`) unless the terminal is set to send it as Meta, while `CTRL+g` / `CTRL+w` need no setting. |
 
 **Cost.** The sand is simulated on the processor: 60000 grains at 30 frames a second take a few percent of one core; 200000 grains at 165 fps are for a fast machine. *Frame Rate* is the refresh rate of the screen while the figures are shown. Nothing is calculated while the view is not on the screen (or in the window).
 
@@ -2420,16 +2420,16 @@ Sets the colours of the interface. Each row has a name (drawn in the **header co
 
 <img alt="Settings, GENERAL tab" src="images/Settings_ON_OFF_TAB.jpg" width="510" />
 
-*The GENERAL tab: its categories (INFO BAR, MAIN UI PANE STYLE, MODES, MODES ON/OFF AND ORDER, AUDIO, TERMINAL, CLI / REMOTE / UPDATES, TEXT AND TRANSLITERATION (JAP./KOR./CHIN.)). (The folder settings are on the PATHS tab; the screenshot is from before the categories.)*
+*The GENERAL tab: its categories (MAIN UI INFO BAR, MAIN UI PANE STYLE, MODES, MODES ON/OFF AND ORDER, AUDIO, TERMINAL, CLI / REMOTE / UPDATES, TEXT AND TRANSLITERATION (JAP./KOR./CHIN.)). (The folder settings are on the PATHS tab; the screenshot is from before the categories.)*
 
 
 The tab has several categories (in the header colour); change a row with `←`/`→`:
 
-**INFO BAR**
+**MAIN UI INFO BAR**
 
 | Setting | Values | What it does |
 |---|---|---|
-| Info Row | true, false | Shows or hides the info row: **the last row of the terminal**, the one the panes never use, so no pane gets smaller for it. Hover over a track of the library list and it shows, for 2.5 seconds, `Title · Artist · Year · Genre · Format · Time` (what the track does not have is left out). When a track **starts**, the row shows for 5 seconds `Lyrics [+]` / `[-]`, `Transl. [+]` / `[-]` (a saved translation of the lyrics) and `Plays: 210` (how often the track was played, this play included). In the queue pane, and for 2.5 seconds after the lock key, it explains the lock: *Queue Locked. Use [!] to unlock = a played track moves to the end of the queue* / *Queue Unlocked. Use [!] to lock = a played track is removed from the queue*. The search box shows its prefixes (`/ Local`, `/y: YouTube`, `/sc: SoundCloud`, `/b: Bandcamp`, `/p: Playlists`, `/f: Folders`, `/c: Command`, `[ESC] Cancel/Clear`) while it is open. A text that is too wide for the terminal scrolls as a marquee (*Marquee Scrolling*) and stays until it has passed by twice. The colour is the INFO row of the Colors tab (`ColorInfo=`). (`InfoBar=`, default **true**.) |
+| Info Row | true, false | Shows or hides the info row: **the last row of the terminal**, the one the panes never use, so no pane gets smaller for it. Hover over a track of the library list and it shows, for 2.5 seconds, `Title · Artist · Year · Genre · Format · Time` (what the track does not have is left out). When a track **starts**, the row shows for 5 seconds `Lyrics [+]` / `[-]`, `Transl. [+]` / `[-]` (a saved translation of the lyrics) and `Plays: 210` (how often the track was played, this play included). In the queue pane, and for 8 seconds after the lock key, it explains the lock: *Queue Locked. Use [!] to unlock = a played track moves to the end of the queue* / *Queue Unlocked. Use [!] to lock = a played track is removed from the queue*. The search box shows its prefixes (`/ Local`, `/y: YouTube`, `/sc: SoundCloud`, `/b: Bandcamp`, `/p: Playlists`, `/f: Folders`, `/c: Command`, `[ESC] Cancel/Clear`) while it is open. A text that is too wide for the terminal scrolls as a marquee (*Marquee Scrolling*) and stays until it has passed by twice. The colour is the INFO row of the Colors tab (`ColorInfo=`). (`InfoBar=`, default **true**.) |
 | Info Legend | on (temp.), on (perm.), off | The legend of the basic commands: `[<] Menu Index · [SHIFT+w] Wizard · [?] Cheat Sheet · [s] Settings · [SHIFT+l/k/f] Lib./Queue/Folder · [,/.] Viz.` (with your own keys). **on (temp.)** (default): it shows for 5 seconds after the other texts. **on (perm.)**: it is always there when the row has nothing else to show; it steps aside for the other texts and comes back when they are gone. **off**: no legend. (`InfoLegend=` `1`, `2`, `0`.) |
 
 **MAIN UI PANE STYLE**
@@ -2750,6 +2750,7 @@ The rows of the video (shown in the small field, in the big video overlay and pe
 | Dot Threshold | 1 … 100 % | Default **28 %**: braille style, the brightness a dot needs to light. (`ChladniDotThreshold=`) |
 | Use Effect / Effect | true, false / a video effect | Defaults **true / off**: a video effect over the figures (the effects of the video and MilkDrop). (`ChladniEffectOn=`, `ChladniEffect=`) |
 | Chladni Dither Pattern | auto and the patterns of Video Dither Pattern | Default **auto** (each look's own). (`ChladniDither=`) |
+| Chladni Window Resolution | 480, 640, 800, 1024, 1280 | Default **800** (800 x 600): the pixels across of the pictures of the extra Chladni window (`CTRL+W`), 4:3; the window scales them to its own size. The sand is soft, so less looks almost the same and costs much less: the pictures are drawn on a thread of their own (the screen and the keys never wait for them), and 640 needs about two thirds of the work of 1024. (`ChladniWindowResolution=`) |
 
 The preset folders are set in **Settings → PATHS → MILKDROP PRESET PATH** (the last section): **Preset Path 1** is the regular folder (`MilkDropPresets=`; it shows the folder in effect, emptied = the usual places, see below), and **+ new path** adds as many further folders as you like (`MilkDropExtraPresets=`, one line per folder, like the local music paths; emptying a line removes it). The presets of all folders join one list of the visuals (the visuals restart when a path changes); the preset overlay shows every further folder at its top level, marked *(extra path)*, and its search covers them all. The radio and the audio book use the same folders.
 
@@ -3357,8 +3358,8 @@ The keys of the radio as `HKey<Action>=` lines (the REFERENCE tab changes them; 
 | `HKeyOsciMenu` | `O` | oscilloscope tuning | `HKeyEqMenu` | `E` | equalizer |
 | `HKeySpectroMenu` | `I` | spectrogram menu | `HKeyBarsMenu` | `B` | spectrum bars menu |
 | `HKeySpectroFull` | `U` | spectrogram full screen | `HKeyNormMenu` | `V` | loudness overlay |
-| `HKeyChladniMenu` | `>` | Chladni options | `HKeyChladniFull` | `ALT+g` | Chladni full screen |
-| `HKeyChladniWindow` | `ALT+w` | Chladni window | | | |
+| `HKeyChladniMenu` | `>` | Chladni options | `HKeyChladniFull` | `CTRL+g` | Chladni full screen |
+| `HKeyChladniWindow` | `CTRL+w` | Chladni window | | | |
 | `HKeyScopeBig` | `=` | oscilloscope full screen | `HKeyScopeToggle` | `.` | next view of the field |
 | `HKeyScopeToggleBack` | `,` | previous view of the field | `HKeyScopeWindow` | `)` | scope window |
 | `HKeySpectroWindow` | `(` | spectrogram window | `HKeyMilkdropWindow` | `\|` | MilkDrop window |
@@ -4042,6 +4043,7 @@ ANIMA/VIZ tab: visuals, video, MilkDrop, the field, emoji, marquee, stereo and l
 | `ChladniColors` | `gradient` | `ChladniFrameRate` | `30` |
 | `ChladniDotThreshold` | `28` | `ChladniEffect` | `off` |
 | `ChladniEffectOn` | `true` | `ChladniDither` | `auto` |
+| `ChladniWindowResolution` | `800` | | |
 | `ChladniBrailleGrains` | `25000` | | |
 | `ChladniBrailleLineWidth` | `25` | `ChladniBrailleGlow` | `10` |
 | `ChladniBrailleAfterglow` | `25` | `ChladniBrailleColors` | `gradient` |

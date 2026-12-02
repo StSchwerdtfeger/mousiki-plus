@@ -123,10 +123,14 @@ constexpr int kKeyCtrlShiftRight = 323;
 // Alt+C -- the cover fetch overlay (main UI). A modifier combination, so a sentinel like kKeyAltL; bindable (HKeyCoverFetch).
 constexpr int kKeyAltC = 324;
 // Alt+V -- the FETCH VIDEOS overlay (main UI); bindable (HKeyVideoFetch).
-constexpr int kKeyAltV = 331;
+constexpr int kKeyAltV = 333;   // (was 331, the value of kKeyCtrl3: Alt+V and Ctrl+3 were the same key)
 // Alt+G / Alt+W -- the Chladni figures: full screen / extra window; bindable (HKeyChladniFull, HKeyChladniWindow).
 constexpr int kKeyAltG = 334;
 constexpr int kKeyAltW = 335;
+// Ctrl+G / Ctrl+W -- the same two commands on keys that need no Option / Alt setting (a Mac terminal types (c) / a sum sign for Option+g / Option+w
+// unless "Option as Meta" is switched on): the defaults of HKeyChladniFull / HKeyChladniWindow. Control bytes 0x07 / 0x17.
+constexpr int kKeyCtrlG = 336;
+constexpr int kKeyCtrlW = 337;
 
 // The character '°' (SHIFT+^ on a German / Austrian / Swiss keyboard): outside text fields poll_key() joins its two UTF-8 bytes
 // (C2 B0) into this one key, so it can be a hotkey (the CHOOSE AUDIO DEVICE overlay, HKeyAudioDevice). In a text field the bytes

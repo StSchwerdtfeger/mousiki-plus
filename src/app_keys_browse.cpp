@@ -108,13 +108,13 @@ bool App::browse_open_key(const std::string& action, int key, int lookup_key, si
     } else if (action == "HKeyChladniMenu") { // ">": Chladni options
         chladni_menu_row_ = kChStyle;
         mode_ = Mode::ChladniMenu;
-    } else if (action == "HKeyChladniFull") { // ALT+G: Chladni full screen on / off
+    } else if (action == "HKeyChladniFull") { // CTRL+G: Chladni full screen on / off
         chladni_full_ = !chladni_full_;
         chladni_only_ = false;
         if (chladni_full_) { scope_big_ = false; spectro_.full = false; }
         force_redraw_ = true;
-        status_line_ = chladni_full_ ? "chladni: full screen (ESC or " + hotkey_text("HKeyChladniFull", "ALT+G") + " closes, " + hotkey_text("HKeyChladniMenu", ">") + " options)" : "";
-    } else if (action == "HKeyChladniWindow") { // ALT+W: the figures in their own window
+        status_line_ = chladni_full_ ? "chladni: full screen (ESC or " + hotkey_text("HKeyChladniFull", "CTRL+G") + " closes, " + hotkey_text("HKeyChladniMenu", ">") + " options)" : "";
+    } else if (action == "HKeyChladniWindow") { // CTRL+W: the figures in their own window
         chladni_window_toggle();
     } else if (action == "HKeyScopeBig") { // SHIFT+0: the big oscilloscope overlay on / off
         scope_big_ = !scope_big_;

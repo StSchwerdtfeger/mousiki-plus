@@ -49,8 +49,8 @@ std::vector<std::string> App::build_chladni_menu_panel() const {
         return bar + " " + border_bottom + std::string(static_cast<size_t>(left), ' ') + tx + std::string(static_cast<size_t>(std::max(0, inner - left - display_width(tx))), ' ') + "\x1b[0m" + " " + bar;
     };
     auto leg_bot = [&](const std::string& tx) { return centred_bottom(settings_, W, tx, border_bottom); };
-    push_legend_block(lines, W, border_bottom, {"[UP/DOWN] select  [LEFT/RIGHT] change", "[R] defaults  [" + hotkey_text("HKeyChladniFull", "ALT+G") + "] full screen  [" + hotkey_text("HKeyChladniWindow", "ALT+W") + "] window",
-                                                "[" + hotkey_text("HKeyChladniMenu", ">") + " / ESC] close"}, leg_in, leg_bot);
+    push_legend_block(lines, W, border_bottom, {"[\xe2\x86\x91\xe2\x86\x93] Select  [\xe2\x86\x90\xe2\x86\x92] Change  [R] Defaults", "[" + hotkey_text("HKeyChladniFull", "CTRL+G") + "] Full screen  [" + hotkey_text("HKeyChladniWindow", "CTRL+W") + "] Window",
+                                                "[" + hotkey_text("HKeyChladniMenu", ">") + " / ESC] Close"}, leg_in, leg_bot);
     return lines;
 }
 
@@ -129,7 +129,7 @@ std::string App::build_chladni_full(int W, const char* clear_prefix) const {
         else f << (r < static_cast<int>(body.size()) ? body[static_cast<size_t>(r)] : std::string(static_cast<size_t>(cols), ' '));
         f << bar << "\n";
     }
-    const std::string keys = "[" + hotkey_text("HKeyChladniMenu", ">") + "] Options  [f] Picture only  [" + hotkey_text("HKeyChladniWindow", "ALT+W") + "] Window  [" + hotkey_text("HKeyChladniFull", "ALT+G") + " / ESC] Close";
+    const std::string keys = "[" + hotkey_text("HKeyChladniMenu", ">") + "] Options  [f] Picture only  [" + hotkey_text("HKeyChladniWindow", "CTRL+W") + "] Window  [" + hotkey_text("HKeyChladniFull", "CTRL+G") + " / ESC] Close";
     const std::string foot = scope_pick_head({"[LEFT/RIGHT] Image / Braille  " + keys, keys}, W - 6);
     f << centred_bottom(settings_, W, foot, border_bottom) << "\n";
     return clamp_output_rows(f.str(), term_rows_);
@@ -185,6 +185,7 @@ void App::chladni_window_toggle() {
     if (chladni_window_running()) {
         chladni_window_close();
         chladni_win_on_ = false;
+        chladni_wk_.reset();
         chladni_pic_key_.clear();
         force_redraw_ = true;
         status_line_ = "Chladni window closed";
@@ -199,15 +200,17 @@ void App::chladni_window_toggle() {
         return;
     }
     force_redraw_ = true;
-    status_line_ = "Chladni window opened: F / double-click fullscreen, T always on top, ESC or " + hotkey_text("HKeyChladniWindow", "ALT+W") + " closes";
+    status_line_ = "Chladni window opened: F / double-click fullscreen, T always on top, ESC or " + hotkey_text("HKeyChladniWindow", "CTRL+W") + " closes";
 }
 
-// Every frame while the window is open: the audio into the engine, one picture at the window's size, the effect over it, off to the window.
+// Every frame while the window is open: the title, and the newest settings to the thread that makes the pictures (audio into its own engine, one picture
+// at the window's size, the effect over it, off to the window).
 void App::chladni_window_sync(bool check_alive) {
     if (!chladni_win_on_ && check_alive && chladni_window_running()) chladni_win_on_ = true;   // opened in the radio
-    if (!chladni_win_on_) return;
+    if (!chladni_win_on_) { chladni_wk_.reset(); return; }
     if (check_alive && !chladni_window_running()) {   // closed from its side (its X, ESC, q) or failed
         chladni_win_on_ = false;
+        chladni_wk_.reset();
         chladni_pic_key_.clear();
         force_redraw_ = true;
         const std::string e = chladni_window_take_error();
@@ -222,9 +225,7 @@ void App::chladni_window_sync(bool check_alive) {
     std::snprintf(c.title, sizeof c.title, "%s", title.c_str());
     chladni_window_set_config(c);
     if (!check_alive) return;   // (first call, before the window exists: only the title)
-    const double dt = chladni_feed();
-    VideoFrame vf;
-    if (chladni_picture(vf, 1024, 768, dt)) chladni_window_push(vf.rgb.data(), vf.w, vf.h);
+    chladni_window_post();   // (the pictures are made by a thread of their own: the screen and the sound never wait for them)
 }
 
 } // namespace muisc

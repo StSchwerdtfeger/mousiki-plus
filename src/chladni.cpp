@@ -11,6 +11,7 @@
 #include <ostream>
 #include <sstream>
 #include "kiss_fftr.h"
+#include "par_pool.h"
 
 namespace muisc {
 
@@ -18,6 +19,7 @@ namespace {
 
 constexpr double kPi = 3.14159265358979323846;
 constexpr int kFft = 4096;               // analysis window (about 85 ms at 48 kHz: a note's pitch is clear, a change shows within a few frames)
+constexpr int kSandSlices = 4;           // the grains are simulated in this many slices (fixed, so a picture does not depend on the number of cores)
 constexpr int kMaxMode = 24;             // the largest mode number the tables hold
 constexpr int kMaxActive = 24;           // modes that make the figure at one time (the strongest)
 constexpr float kLambdaLo = 5.0f;        // m^2 + n^2 of the simplest mode (1, 2)
@@ -33,6 +35,7 @@ template <size_t N> int step_list(const int (&list)[N], int cur, int dir) {
 const int kMinFreqs[] = {20, 30, 40, 55, 80, 110, 160, 220, 330, 440};
 const int kMaxFreqs[] = {880, 1320, 1760, 2640, 3520, 5000, 7040, 10000, 14080, 20000};
 const int kFrameRates[] = {30, 45, 60, 90, 120, 165};
+const int kWinResolutions[] = {480, 640, 800, 1024, 1280};
 const char* const kShapeNames[2] = {"classic", "shifting"};
 inline uint8_t u8(float v) { return static_cast<uint8_t>(std::clamp(v, 0.0f, 255.0f) + 0.5f); }
 
@@ -41,7 +44,7 @@ inline uint8_t u8(float v) { return static_cast<uint8_t>(std::clamp(v, 0.0f, 255
 // ---- settings -----------------------------------------------------------------------------------------------------
 const char* chladni_row_label(int row) {
     static const char* const L[kChladniRowCount] = {"Display", "Style", "Shapes", "Grains", "Voices", "Morph speed", "Agitation", "Line width", "Glow",
-        "Afterglow", "Min frequency", "Max frequency", "Complexity", "Layout", "Colors", "Frame rate", "Dot threshold", "Use Effect", "Effect", "Dither pattern"};
+        "Afterglow", "Min frequency", "Max frequency", "Complexity", "Layout", "Colors", "Frame rate", "Dot threshold", "Use Effect", "Effect", "Dither pattern", "Window resolution"};
     return row >= 0 && row < kChladniRowCount ? L[row] : "";
 }
 
@@ -66,6 +69,7 @@ std::string chladni_row_value(const ChladniSettings& s, int row) {
         case kChUseFx: return s.fx_on ? "on" : "off";
         case kChFx: return video_fx_name(video_fx_canon(s.fx));
         case kChDither: return dither_name(std::clamp(s.dither, 0, kDitherPatterns - 1));
+        case kChWinRes: { const int w = std::clamp(s.win_res, 320, 1920); return std::to_string(w) + " x " + std::to_string(w * 3 / 4); }
     }
     return "";
 }
@@ -103,6 +107,7 @@ void chladni_adjust(ChladniSettings& s, int row, int dir) {
         case kChFrameRate: s.frame_rate = step_list(kFrameRates, s.frame_rate, d); break;
         case kChThreshold: s.threshold = std::clamp(s.threshold + 2 * d, 1, 100); break;
         case kChDither: s.dither = ((std::clamp(s.dither, 0, kDitherPatterns - 1) + d) % kDitherPatterns + kDitherPatterns) % kDitherPatterns; break;
+        case kChWinRes: s.win_res = step_list(kWinResolutions, s.win_res, d); break;
         default: break;   // the effect rows belong to the caller (the effect list)
     }
 }
@@ -201,6 +206,7 @@ bool chladni_config_key(ChladniSettings& s, const std::string& key, const std::s
     else if (n == "effect") s.fx = video_fx_from(v);
     else if (n == "effecton") s.fx_on = on(true);
     else if (n == "dither") s.dither = dither_from(v);
+    else if (n == "windowresolution") s.win_res = std::clamp(to_int(v, s.win_res), 320, 1920);
     else return false;
     return true;
 }
@@ -210,11 +216,11 @@ void chladni_config_write(std::ostream& out, const ChladniSettings& cur, const c
     ChladniSettings s = cur, br = cur;   // s: the image look (the plain keys), br: the braille look (the Braille keys)
     chladni_set_style(s, 1);
     chladni_set_style(br, 0);
-    o << c << " Chladni figures (\">\" overlay, ALT+G full screen, ALT+W window): sand on a vibrating plate that the music drives. Style braille|image,\n"
+    o << c << " Chladni figures (\">\" overlay, CTRL+G full screen, CTRL+W window): sand on a vibrating plate that the music drives. Style braille|image,\n"
       << c << " Shapes classic|shifting (shifting: the figure changes its shape like a real plate), Grains 5000-200000, Voices 1-8 (spectral peaks that drive the plate), MorphSpeed 0-100, Agitation 0-100,\n"
       << c << " LineWidth 10-100, Glow 0-100, Afterglow 0-95, MinFreq / MaxFreq (Hz: the pitches that map to the simplest / finest figure), Complexity 6-24,\n"
       << c << " Layout one plate|fill, Colors = the oscilloscope's palettes (gradient = the VIZ gradient), FrameRate 30-165, DotThreshold 1-100 (braille),\n"
-      << c << " Effect = a video effect over the picture (as VideoFx), EffectOn true|false, Dither auto|blue noise|bayer 2x2|... (as VideoDither).\n"
+      << c << " WindowResolution 320-1920 (the row steps 480|640|800|1024|1280; pixels across of the window's picture, 4:3), Effect = a video effect over the picture (as VideoFx), EffectOn true|false, Dither auto|blue noise|bayer 2x2|... (as VideoDither).\n"
       << c << " Grains, LineWidth, Glow, Afterglow, Colors, FrameRate, DotThreshold, Effect, EffectOn and Dither are kept for each style: the plain keys are the\n"
       << c << " image style's, the keys with Braille in front (BrailleGrains, ...) the braille style's.\n";
     o << p << "Style=" << (cur.style == 1 ? "image" : "braille") << "\n"
@@ -225,7 +231,8 @@ void chladni_config_write(std::ostream& out, const ChladniSettings& cur, const c
       << p << "MinFreq=" << s.min_freq << "\n"
       << p << "MaxFreq=" << s.max_freq << "\n"
       << p << "Complexity=" << s.complexity << "\n"
-      << p << "Layout=" << (s.layout == 1 ? "fill" : "one plate") << "\n";
+      << p << "Layout=" << (s.layout == 1 ? "fill" : "one plate") << "\n"
+      << p << "WindowResolution=" << s.win_res << "\n";
     auto look = [&](const ChladniSettings& l, const char* pre) {
         o << p << pre << "Grains=" << l.grains << "\n"
           << p << pre << "LineWidth=" << l.line_width << "\n"
@@ -318,11 +325,13 @@ struct ChladniEngine::Impl {
     double sand_clock = 0.0;
     // buffers
     std::vector<float> lv, bloom_a, bloom_b;
+    std::vector<uint8_t> hue_tab; int hue_w = 0, hue_h = 0, hue_layout = -1;   // render_image(): the colour index of every pixel
+    std::vector<int> bl_x0, bl_x1, bl_xi; std::vector<float> bl_tx; int bl_w = 0, bl_bw = 0;   // add_bloom(): the interpolation tables of one picture width
     std::string text;
 
     Impl() {
         win.resize(kFft);
-        for (int i = 0; i < kFft; ++i) win[i] = 0.5f * (1.0f - std::cos(2.0 * kPi * i / (kFft - 1)));
+        for (int i = 0; i < kFft; ++i) win[i] = static_cast<float>(0.5 * (1.0 - std::cos(2.0 * kPi * i / (kFft - 1))));
         in.assign(kFft, 0.0f);
         spec.assign(kFft / 2 + 1, kiss_fft_cpx{});
         fft = kiss_fftr_alloc(kFft, 0, nullptr, nullptr);
@@ -499,9 +508,37 @@ struct ChladniEngine::Impl {
         ngr = count;
     }
 
+    struct SandCtx { Impl* self; uint32_t* rng; int n, nmax; float kappa, sdt, inv_g2, inv_zs, sig0, sigv, maxstep; };
+    static void sand_slice(void* vp, int c) {
+            SandCtx& k = *static_cast<SandCtx*>(vp);
+            Impl& I = *k.self;
+            uint32_t r = k.rng[c];
+            auto fr = [&r]() { r ^= r << 13; r ^= r >> 17; r ^= r << 5; return static_cast<float>(r >> 8) * (1.0f / 16777216.0f); };
+            auto gr = [&fr]() { return (fr() + fr() + fr() - 1.5f) * 2.0f; };
+            float cx[kMaxMode + 2], sx[kMaxMode + 2], cy[kMaxMode + 2], sy[kMaxMode + 2];
+            const int i0 = static_cast<int>(static_cast<int64_t>(k.n) * c / kSandSlices), i1 = static_cast<int>(static_cast<int64_t>(k.n) * (c + 1) / kSandSlices);
+            for (int i = i0; i < i1; ++i) {
+                float x = I.gx[i], y = I.gy[i];
+                I.trig(x, k.nmax, cx, sx);
+                I.trig(y, k.nmax, cy, sy);
+                float z, zx, zy;
+                I.field(cx, sx, cy, sy, z, zx, zy);
+                float dx = -k.kappa * k.sdt * z * zx * k.inv_g2, dy = -k.kappa * k.sdt * z * zy * k.inv_g2;
+                const float dl = std::sqrt(dx * dx + dy * dy);
+                if (dl > k.maxstep) { const float f = k.maxstep / dl; dx *= f; dy *= f; }
+                const float az = std::fabs(z) * k.inv_zs;
+                const float sg = k.sig0 + k.sigv * az * az;
+                x += dx + sg * gr();
+                y += dy + sg * gr();
+                if (x > 1.0f) x -= 2.0f; else if (x < -1.0f) x += 2.0f;
+                if (y > 1.0f) y -= 2.0f; else if (y < -1.0f) y += 2.0f;
+                I.gx[i] = x; I.gy[i] = y;
+            }
+            k.rng[c] = r;
+        }
+
     void step_sand(const ChladniSettings& s, double dt, int steps, int cap_n) {
         if (ngr <= 0) return;
-        float cx[kMaxMode + 2], sx[kMaxMode + 2], cy[kMaxMode + 2], sy[kMaxMode + 2];
         const int nmax = std::min(std::max(max_n, 2), kMaxMode);
         const float kappa = 15.0f;                                                   // 1/s: how fast sand runs to the lines
         const float sdt = static_cast<float>(dt / steps);
@@ -515,25 +552,13 @@ struct ChladniEngine::Impl {
         const float sig0 = 0.0016f * lw * spacing * 8.0f;
         const float sigv = (0.004f + 0.05f * agit * level_fast) * spacing * 4.0f;
         const float maxstep = 0.45f * spacing;
-        for (int st = 0; st < steps; ++st) {
-            for (int i = 0; i < ngr; ++i) {
-                float x = gx[i], y = gy[i];
-                trig(x, nmax, cx, sx);
-                trig(y, nmax, cy, sy);
-                float z, zx, zy;
-                field(cx, sx, cy, sy, z, zx, zy);
-                float dx = -kappa * sdt * z * zx * inv_g2, dy = -kappa * sdt * z * zy * inv_g2;
-                const float dl = std::sqrt(dx * dx + dy * dy);
-                if (dl > maxstep) { const float k = maxstep / dl; dx *= k; dy *= k; }
-                const float az = std::fabs(z) * inv_zs;
-                const float sg = sig0 + sigv * az * az;
-                x += dx + sg * grand();
-                y += dy + sg * grand();
-                if (x > 1.0f) x -= 2.0f; else if (x < -1.0f) x += 2.0f;
-                if (y > 1.0f) y -= 2.0f; else if (y < -1.0f) y += 2.0f;
-                gx[i] = x; gy[i] = y;
-            }
-        }
+        // The grains do not touch each other, so they are split into a fixed number of slices (the same on every machine, each with a random generator
+        // of its own, so a picture does not depend on how many cores there are) and run on the shared worker pool: the biggest cost of a picture.
+        constexpr int kSlices = kSandSlices;
+        uint32_t slice_rng[kSandSlices];
+        for (int c = 0; c < kSlices; ++c) slice_rng[c] = (static_cast<uint32_t>(frand() * 16777216.0f) * 2654435761u + static_cast<uint32_t>(c) * 0x9E3779B9u) | 1u;
+        SandCtx ctx{this, slice_rng, ngr, nmax, kappa, sdt, inv_g2, inv_zs, sig0, sigv, maxstep};
+        for (int st = 0; st < steps; ++st) ParPool::instance().run(kSlices, &Impl::sand_slice, &ctx);
         (void)cap_n;
     }
 
@@ -566,7 +591,22 @@ struct ChladniEngine::Impl {
         if (strength <= 0.0f) return;
         const int bw = std::max(1, w / 4), bh = std::max(1, h / 4);
         bloom_a.assign(static_cast<size_t>(bw) * bh, 0.0f);
-        for (int y = 0; y < h; ++y) { const int by = std::min(bh - 1, y / 4); for (int x = 0; x < w; ++x) bloom_a[static_cast<size_t>(by) * bw + std::min(bw - 1, x / 4)] += v[static_cast<size_t>(y) * w + x] * (1.0f / 16.0f); }
+        // (the column of each pixel and its two neighbours with their weight are worked out once per picture width, not per pixel)
+        if (static_cast<int>(bl_x0.size()) != w || bl_w != w || bl_bw != bw) {
+            bl_w = w; bl_bw = bw;
+            bl_x0.resize(static_cast<size_t>(w)); bl_x1.resize(static_cast<size_t>(w)); bl_tx.resize(static_cast<size_t>(w)); bl_xi.resize(static_cast<size_t>(w));
+            for (int x = 0; x < w; ++x) {
+                const float fx = std::clamp((x + 0.5f) / 4.0f - 0.5f, 0.0f, static_cast<float>(bw - 1));
+                const int x0 = static_cast<int>(fx);
+                bl_x0[static_cast<size_t>(x)] = x0; bl_x1[static_cast<size_t>(x)] = std::min(bw - 1, x0 + 1); bl_tx[static_cast<size_t>(x)] = fx - x0;
+                bl_xi[static_cast<size_t>(x)] = std::min(bw - 1, x / 4);
+            }
+        }
+        for (int y = 0; y < h; ++y) {
+            float* row = &bloom_a[static_cast<size_t>(std::min(bh - 1, y / 4)) * bw];
+            const float* src = &v[static_cast<size_t>(y) * w];
+            for (int x = 0; x < w; ++x) row[bl_xi[static_cast<size_t>(x)]] += src[x] * (1.0f / 16.0f);
+        }
         bloom_b.assign(bloom_a.size(), 0.0f);
         for (int pass = 0; pass < 2; ++pass) {
             for (int y = 0; y < bh; ++y) for (int x = 0; x < bw; ++x) {
@@ -583,14 +623,15 @@ struct ChladniEngine::Impl {
             const float fy = std::clamp((y + 0.5f) / 4.0f - 0.5f, 0.0f, static_cast<float>(bh - 1));
             const int y0 = static_cast<int>(fy), y1 = std::min(bh - 1, y0 + 1);
             const float ty = fy - y0;
+            const float* r0 = &bloom_a[static_cast<size_t>(y0) * bw];
+            const float* r1 = &bloom_a[static_cast<size_t>(y1) * bw];
+            float* out = &v[static_cast<size_t>(y) * w];
             for (int x = 0; x < w; ++x) {
-                const float fx = std::clamp((x + 0.5f) / 4.0f - 0.5f, 0.0f, static_cast<float>(bw - 1));
-                const int x0 = static_cast<int>(fx), x1 = std::min(bw - 1, x0 + 1);
-                const float tx = fx - x0;
-                const float b = (bloom_a[static_cast<size_t>(y0) * bw + x0] * (1 - tx) + bloom_a[static_cast<size_t>(y0) * bw + x1] * tx) * (1 - ty) +
-                                (bloom_a[static_cast<size_t>(y1) * bw + x0] * (1 - tx) + bloom_a[static_cast<size_t>(y1) * bw + x1] * tx) * ty;
-                float& o = v[static_cast<size_t>(y) * w + x];
-                o = std::min(1.0f, o + k * b * (1.0f - o));
+                const int x0 = bl_x0[static_cast<size_t>(x)], x1 = bl_x1[static_cast<size_t>(x)];
+                const float tx = bl_tx[static_cast<size_t>(x)];
+                const float b = (r0[x0] * (1 - tx) + r0[x1] * tx) * (1 - ty) + (r1[x0] * (1 - tx) + r1[x1] * tx) * ty;
+                const float o = out[x];
+                out[x] = std::min(1.0f, o + k * b * (1.0f - o));
             }
         }
     }
@@ -618,7 +659,16 @@ struct ChladniEngine::Impl {
             const float mean = cnt > 20 ? static_cast<float>(sum / cnt) : 2.0f;
             const float want = 1.25f / std::max(0.8f, mean * 1.1f);
             exposure += (want - exposure) * 0.15f;
-            for (size_t i = 0; i < acc.size(); ++i) lv[i] = 1.0f - std::exp(-acc[i] * exposure);
+            {   // 1 - exp(-x) through a table (one exp per pixel was the biggest cost of a picture: 0.8 M pixels at 1024 x 768); the error is below 2e-5
+                static const std::vector<float> lut = [] { std::vector<float> t(1026); for (size_t i = 0; i < t.size(); ++i) t[i] = 1.0f - std::exp(-static_cast<float>(i) * (12.0f / 1024.0f)); return t; }();
+                const float sc = 1024.0f / 12.0f;
+                for (size_t i = 0; i < acc.size(); ++i) {
+                    const float x = acc[i] * exposure * sc;
+                    if (x >= 1024.0f) { lv[i] = 1.0f; continue; }
+                    const int k = static_cast<int>(x);
+                    lv[i] = lut[static_cast<size_t>(k)] + (lut[static_cast<size_t>(k) + 1] - lut[static_cast<size_t>(k)]) * (x - k);
+                }
+            }
             if (coarse) {   // braille: the dots are few, so a thin haze of sand between the lines would light all of them: only the sand that has piled up stays
                 const float lo = 0.3f, hi = 0.9f;
                 for (float& v : lv) { const float t = std::clamp((v - lo) / (hi - lo), 0.0f, 1.0f); v = t * t * (3.0f - 2.0f * t); }
@@ -649,16 +699,21 @@ void ChladniEngine::render_image(int w, int h, const ChladniSettings& s, double 
     level.resize(static_cast<size_t>(w) * h);
     hue.resize(level.size());
     const Impl::Geo g = Impl::geo(w, h, s);
-    for (int y = 0; y < h; ++y) {
-        const float yy = (y + 0.5f - g.cy) / g.unit;
-        for (int x = 0; x < w; ++x) {
-            const size_t i = static_cast<size_t>(y) * w + x;
-            level[i] = u8(p_->lv[i] * 255.0f);
-            // the distance from the middle of the plate (0 .. 255 over one plate half): palettes other than "gradient" draw rings
-            const float xx = (x + 0.5f - g.cx) / g.unit;
-            hue[i] = u8(std::min(1.0f, std::sqrt(xx * xx + yy * yy) * 0.7071f * (s.layout == 1 ? 0.7f : 1.0f)) * 255.0f);
+    // the colour index of a pixel depends only on where it is (not on the sand): worked out once per picture size and layout, not 0.8 M square roots a frame
+    if (p_->hue_w != w || p_->hue_h != h || p_->hue_layout != s.layout || p_->hue_tab.size() != level.size()) {
+        p_->hue_w = w; p_->hue_h = h; p_->hue_layout = s.layout;
+        p_->hue_tab.resize(level.size());
+        for (int y = 0; y < h; ++y) {
+            const float yy = (y + 0.5f - g.cy) / g.unit;
+            for (int x = 0; x < w; ++x) {
+                const float xx = (x + 0.5f - g.cx) / g.unit;
+                p_->hue_tab[static_cast<size_t>(y) * w + x] = u8(std::min(1.0f, std::sqrt(xx * xx + yy * yy) * 0.7071f * (s.layout == 1 ? 0.7f : 1.0f)) * 255.0f);
+            }
         }
     }
+    hue = p_->hue_tab;
+    const float* lv = p_->lv.data();
+    for (size_t i = 0; i < level.size(); ++i) level[i] = u8(lv[i] * 255.0f);
 }
 
 std::vector<std::vector<ChladniEngine::Cell>> ChladniEngine::render(int cols, int rows, const ChladniSettings& s, double dt) {

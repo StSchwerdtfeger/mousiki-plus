@@ -456,6 +456,9 @@ TEST(settings_cover_look_keys_are_ctrl_t_and_ctrl_z) {
     CHECK_EQ(s.hotkeys["HKeyCoverNext"], std::string("CTRL+Z"));
     CHECK_EQ(combo_key_name(kKeyCtrlT), std::string("CTRL+T"));
     CHECK_EQ(combo_key_name(kKeyCtrlZ), std::string("CTRL+Z"));
+    CHECK_EQ(combo_key_name(kKeyCtrlG), std::string("CTRL+G"));
+    CHECK_EQ(combo_key_name(kKeyCtrlW), std::string("CTRL+W"));
+    CHECK(kKeyAltV != kKeyCtrl3);
 }
 
 TEST(settings_new_command_on_a_taken_key_is_left_unbound_and_said) {

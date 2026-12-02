@@ -58,6 +58,7 @@ struct ChladniSettings {
     int min_freq = 55;      // Hz: the lowest pitch that is mapped (the simplest figure)
     int max_freq = 3520;    // Hz: the highest pitch that is mapped (the finest figure)
     int complexity = 16;    // highest mode number, 6 .. 24 (the finest figure has about this many lines across)
+    int win_res = 800;      // the extra window's picture: pixels across (4:3); the window scales it to its own size -- 640 | 800 | 1024 | 1280
     int layout = 0;         // 0 = one plate (square, in the middle), 1 = fill: the plate repeats (mirrored) to fill the whole picture
     int palette = 0;        // the oscilloscope's palettes: 0 = the VIZ gradient laid over the picture from left to right, the others by distance from the centre
     int frame_rate = 30;    // screen refresh while this visual is shown: 30 | 45 | 60 | 90 | 120 | 165 fps
@@ -73,7 +74,7 @@ struct ChladniSettings {
 void chladni_set_style(ChladniSettings& s, int style);   // 0 braille, 1 image: the style's own values move into the rows
 
 enum ChladniRow { kChDisplay, kChStyle, kChShape, kChGrains, kChVoices, kChMorph, kChAgitation, kChLineWidth, kChGlow, kChPersist,
-                  kChMinFreq, kChMaxFreq, kChComplexity, kChLayout, kChPalette, kChFrameRate, kChThreshold, kChUseFx, kChFx, kChDither,
+                  kChMinFreq, kChMaxFreq, kChComplexity, kChLayout, kChPalette, kChFrameRate, kChThreshold, kChUseFx, kChFx, kChDither, kChWinRes,
                   kChladniRowCount };
 // The rows the overlay shows (after "Display"): grains only for sand, line width only for lines, the dot threshold only for braille.
 bool chladni_row_visible(const ChladniSettings& s, int row);

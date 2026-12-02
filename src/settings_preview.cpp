@@ -264,7 +264,7 @@ PvKind kind_of(int id, const Settings& s) {
         case kSidMdPreset: return s.milkdrop_default_preset.empty() ? kPvDesc : kPvMilk;   // (Default Preset: its own preset live once one is chosen; before, the description)
         case kSidMdUseFx: case kSidMdFx: case kSidMdDither: case kSidMdColors: case kSidMdShowName: case kSidMdBright: case kSidMdSat: case kSidMdContrast: return kPvMilk;   // (a live preset: with the effect, the name box and the Sixel colours as set)
         case kSidUseChladni: case kSidChStyle: case kSidChShape: case kSidChGrains: case kSidChVoices: case kSidChMorph: case kSidChAgit: case kSidChLineW: case kSidChGlow: case kSidChPersist:
-        case kSidChMinF: case kSidChMaxF: case kSidChComplex: case kSidChLayout: case kSidChPalette: case kSidChFps: case kSidChThresh: case kSidChUseFx: case kSidChFx: case kSidChDither: return kPvChladni;
+        case kSidChMinF: case kSidChMaxF: case kSidChComplex: case kSidChLayout: case kSidChPalette: case kSidChFps: case kSidChThresh: case kSidChUseFx: case kSidChFx: case kSidChDither: case kSidChWinRes: return kPvChladni;
         case kSidDisk: case kSidDiskSpeed: case kSidDiskBorder: case kSidDiskVivid: return kPvDisk;
         case kSidSharpCorners: case kSidThickBorders: return kPvPane;
         case kSidAlbumCover: case kSidCoverMode: case kSidCoverContrast: case kSidCoverBrightness: case kSidCoverColors: case kSidCoverGradSat: case kSidCoverVivid: case kSidCoverChroma:

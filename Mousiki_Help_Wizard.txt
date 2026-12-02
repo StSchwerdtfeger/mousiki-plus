@@ -1991,13 +1991,13 @@ of the radio station "TEST Stereo Chords": no file, no internet - Mousiki makes 
 the transliteration examples, the emoji (note, radio, space invader, book, black cat) and the
 marquee.
 
-[INFO BAR:][[Header]]
+[MAIN UI INFO BAR:][[Header]]
 [Info Row:][[Legend]]                                         shows or hides the last row of the terminal (no pane
                                                   gets smaller for it). Hover over a track: Title,
                                                   Artist, Year, Genre, Format and time for 2.5 s. When a
                                                   track starts: Lyrics [+/-], Transl. [+/-] and Plays
                                                   for 5 s. The queue explains locked / unlocked for
-                                                  2.5 s; the search box shows its prefixes. A text that
+                                                  8 s; the search box shows its prefixes. A text that
                                                   is too wide scrolls (Marquee Scrolling). Colour: INFO
                                                   in the Colors tab. (InfoBar=true / false.)
 
@@ -2556,6 +2556,9 @@ Latin letters are switched with ["] (SHIFT+' on a US keyboard, SHIFT+2 on a Germ
                                                   ChladniDotThreshold).
 [Use Effect / Effect / Dither Pattern:][[Legend]]             on, off, auto: the video effect over the figures
                                                   (ChladniEffectOn, ChladniEffect, ChladniDither).
+[Window Resolution:][[Legend]]                                 800 x 600 (480 - 1280 pixels across): the size of the
+                                                  pictures of the Chladni window; less is lighter
+                                                  (ChladniWindowResolution).
 [Braille / image:][[Legend]]                                   The two styles keep their own Grains, Line
                                                   Width, Glow, Afterglow, Colors, Frame Rate, Dot
                                                   Threshold, Effect and Dither: the rows show the style
@@ -2567,7 +2570,8 @@ Latin letters are switched with ["] (SHIFT+' on a US keyboard, SHIFT+2 on a Germ
                                                   ChladniBrailleEffect, ChladniBrailleEffectOn,
                                                   ChladniBrailleDither) are the braille ones.
                                                   The keys: HKeyChladniMenu [>], HKeyChladniFull
-                                                  [ALT+g], HKeyChladniWindow [ALT+w].
+                                                  [CTRL+g], HKeyChladniWindow [CTRL+w] (ALT+g / ALT+w work
+                                                  too, where the terminal sends Option / Alt as Meta).
 
 [SPHERE:][[Header]]
 [Pause Sphere:][[Legend]]                                     false (default) = the sphere keeps turning while the
@@ -3838,6 +3842,7 @@ ChladniDotThreshold                28
 ChladniEffect                      off
 ChladniEffectOn                    true
 ChladniDither                      auto
+ChladniWindowResolution            800
 ChladniBrailleGrains               25000
 ChladniBrailleLineWidth            25
 ChladniBrailleGlow                 10
@@ -4080,8 +4085,8 @@ MilkdropWindow                     ;
 QueueAddEnd                        e
 SpectroFull                        U
 ChladniMenu                        >
-ChladniFull                        ALT+G
-ChladniWindow                      ALT+W
+ChladniFull                        CTRL+G
+ChladniWindow                      CTRL+W
 NormMenu                           V
 VisualsMenu                        :
 VideoFx                            g

@@ -30,7 +30,7 @@ struct InfoRowInput {
 
 // The plain text of the row, at most `width` columns (never wraps). "" = a blank row.
 // The search box's hints stay while you search. Otherwise, counted from the last change: the text of that change -- the track's
-// information (2.5 s), the queue lock's explanation (2.5 s) or what the track that started has (5 s); a text that scrolls stays until it has
+// information (2.5 s), the queue lock's explanation (8 s) or what the track that started has (5 s); a text that scrolls stays until it has
 // been shown twice -- and then the legend: for 5 s (legend_mode 1) or for good (2); nothing when the legend is off.
 std::string info_row_text(const InfoRowInput& in, int width);
 

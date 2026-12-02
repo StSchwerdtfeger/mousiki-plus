@@ -11,7 +11,7 @@ namespace {
 
 const char* kSep = " \xc2\xb7 ";   // " · "
 const int64_t kHoverMs = 2500;    // the track's information
-const int64_t kLockMs = 2500;     // the queue lock's explanation
+const int64_t kLockMs = 8000;     // the queue lock's explanation
 const int64_t kPlayMs = 5000;     // what a track that has just started has
 const int64_t kLegendMs = 5000;   // the legend after it (legend_mode 1)
 const int64_t kHoldMs = 1000;     // a marquee waits on its start
@@ -45,6 +45,13 @@ int64_t shown_ms(const InfoRowInput& in, const std::string& text, int width, int
 std::string windowed(const InfoRowInput& in, const std::string& text, int width, int64_t elapsed_ms) {
     if (display_width(text) <= width || !in.scroll) return truncate_str(text, width);
     return info_marquee(text, width, elapsed_ms);
+}
+
+// The legend sits in the middle of the row when it fits (a text that scrolls or is cut uses the whole width).
+std::string centred_legend(const InfoRowInput& in, const std::string& legend, int width, int64_t elapsed_ms) {
+    const int w = display_width(legend);
+    if (w < width) return std::string(static_cast<size_t>((width - w) / 2), ' ') + legend;
+    return windowed(in, legend, width, elapsed_ms);
 }
 
 // The text that belongs to the last change.
@@ -115,8 +122,8 @@ std::string info_row_text(const InfoRowInput& in, int width) {
     if (t < msg) return windowed(in, message_text(in), width, t);
     if (in.legend_mode == 0 || in.legend.empty()) return std::string();
     const int64_t t2 = t - msg;
-    if (in.legend_mode == 2) return windowed(in, in.legend, width, t2);   // (for good: a legend that scrolls goes on scrolling)
-    if (t2 < info_legend_ms(in, width)) return windowed(in, in.legend, width, t2);
+    if (in.legend_mode == 2) return centred_legend(in, in.legend, width, t2);   // (for good: a legend that scrolls goes on scrolling)
+    if (t2 < info_legend_ms(in, width)) return centred_legend(in, in.legend, width, t2);
     return std::string();
 }
 

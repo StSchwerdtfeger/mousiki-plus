@@ -3,6 +3,7 @@
 // The sound is the player's as always; the picture only follows its clock (video_player.h).
 #include <cstdio>
 #include "app.h"
+#include "scope_window.h"
 #include "milkdrop.h"
 #include "chladni.h"
 #include "app_state_device.h"
@@ -747,7 +748,7 @@ bool App::chladni_draw(std::vector<std::string>& rows, int W, int H, int abs_col
     if (chladni_win_on_) {   // the picture is in the extra window: nothing is drawn here; a note in the place instead
         rows.assign(static_cast<size_t>(std::max(0, H)), std::string(static_cast<size_t>(std::max(0, W)), ' '));
         if (H > 0 && W > 8) {
-            const std::string msg = truncate_str("Chladni is in its own window (" + hotkey_text("HKeyChladniWindow", "SHIFT+7") + " brings it back)", W);
+            const std::string msg = truncate_str("Chladni is in its own window (" + hotkey_text("HKeyChladniWindow", "CTRL+W") + " brings it back)", W);
             const int pad = std::max(0, (W - display_width(msg)) / 2);
             rows[static_cast<size_t>(H / 2)] = std::string(static_cast<size_t>(pad), ' ') + msg + std::string(static_cast<size_t>(std::max(0, W - pad - display_width(msg))), ' ');
         }
@@ -764,6 +765,83 @@ bool App::chladni_draw(std::vector<std::string>& rows, int W, int H, int abs_col
     chladni_pass_ = false;
     video_ov_ref_.swap(lyric_ref);
     return r;
+}
+
+// The pictures of the extra window are made by a thread of its own, with an engine of its own: the sand takes 8-20 ms a picture, and on the thread
+// of the screen it held back the terminal, the keys and the video. The screen's thread only hands it the newest settings (chladni_window_post());
+// the worker reads the sound from the scope's ring (which has its own lock), keeps the frame rate of the Chladni settings and pushes each finished
+// picture to the window (a new one replaces an older one that was not taken yet).
+struct ChladniWinWorker {
+    struct Job {
+        ChladniSettings s;
+        std::array<std::array<uint8_t, 3>, 256> pal{};
+        VideoLook look;
+        int rate = 48000, w = 800, h = 600;
+    };
+    explicit ChladniWinWorker(OscilloscopeVisualizer* sc) : scope_(sc) { th_ = std::thread([this] { run(); }); }
+    ~ChladniWinWorker() {
+        { std::lock_guard<std::mutex> lk(m_); stop_ = true; }
+        cv_.notify_all();
+        if (th_.joinable()) th_.join();
+    }
+    void post(Job&& j) {
+        { std::lock_guard<std::mutex> lk(m_); job_ = std::move(j); has_ = true; }
+        cv_.notify_all();
+    }
+private:
+    void run() {
+        using clk = std::chrono::steady_clock;
+        std::vector<float> mono(8192);
+        VideoFrame vf;
+        const auto t0 = clk::now();
+        auto last = clk::now(), next = last;
+        for (;;) {
+            Job j;
+            {
+                std::unique_lock<std::mutex> lk(m_);
+                cv_.wait(lk, [this] { return stop_ || has_; });
+                if (stop_) return;
+                j = job_;   // (kept: the newest settings stay in force until the next ones arrive)
+                const auto period = std::chrono::duration_cast<clk::duration>(std::chrono::duration<double>(1.0 / std::max(30, j.s.frame_rate)));
+                const auto now = clk::now();
+                next = std::max(next + period, now);
+                if (next > now) { if (cv_.wait_until(lk, next, [this] { return stop_; })) return; }
+            }
+            const auto now = clk::now();
+            const double dt = std::clamp(std::chrono::duration<double>(now - last).count(), 0.004, 0.25);
+            last = now;
+            const size_t n = scope_->recent_mono(mono.data(), mono.size());
+            eng_.analyse(mono.data(), n, j.rate, j.s, dt);
+            ChladniSource src(eng_, j.s, vf, dt, [&j](int hue, int& r, int& g, int& b) { const auto& c = j.pal[static_cast<size_t>(hue & 255)]; r = c[0]; g = c[1]; b = c[2]; });
+            bool fresh = false;
+            if (!src.frame_for(0.0, j.w, j.h, false, &fresh)) continue;
+            if (j.look.active()) VideoPlayer::apply_look(vf, j.look, std::chrono::duration<double>(now - t0).count(), false, nullptr);
+            if (vf.rgb.size() == static_cast<size_t>(vf.w) * vf.h * 3) chladni_window_push(vf.rgb.data(), vf.w, vf.h);
+        }
+    }
+    OscilloscopeVisualizer* scope_;
+    ChladniEngine eng_;
+    std::mutex m_;
+    std::condition_variable cv_;
+    Job job_;
+    bool has_ = false, stop_ = false;
+    std::thread th_;
+};
+
+void App::chladni_window_post() const {
+    if (!chladni_wk_) chladni_wk_ = std::make_shared<ChladniWinWorker>(&scope_);
+    ChladniWinWorker::Job j;
+    j.s = settings_.chladni;
+    j.look = chladni_look();
+    j.rate = std::max(8000, player_.sample_rate());
+    j.w = std::clamp(settings_.chladni.win_res, 320, 1920) & ~1;
+    j.h = (j.w * 3 / 4) & ~1;
+    for (int i = 0; i < 256; ++i) {
+        int r = 255, g = 255, b = 255;
+        chladni_colour(i, r, g, b);
+        j.pal[static_cast<size_t>(i)] = {static_cast<uint8_t>(std::clamp(r, 0, 255)), static_cast<uint8_t>(std::clamp(g, 0, 255)), static_cast<uint8_t>(std::clamp(b, 0, 255))};
+    }
+    chladni_wk_->post(std::move(j));
 }
 
 // One finished picture of the figures (RGB, w x h) for the extra window.

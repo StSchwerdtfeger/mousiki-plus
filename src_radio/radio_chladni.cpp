@@ -211,7 +211,7 @@ std::vector<std::string> build_chladni_overlay(const Style& s, const UiModel& m)
         lines.push_back(row(std::string(sel ? "> " : "  ") + pad_right(chladni_row_label(r), 22) + pad_left(val, inner - 24), sel));
     }
     lines.push_back(row("", false));
-    lines.push_back(box_line(s, s.legend + pad_right(truncate_str("[UP/DOWN] select  [LEFT/RIGHT] change  [R] defaults", inner), inner) + kReset, s.border));
+    lines.push_back(box_line(s, s.legend + pad_right(truncate_str("[\xe2\x86\x91\xe2\x86\x93] Select  [\xe2\x86\x90\xe2\x86\x92] Change  [R] Defaults", inner), inner) + kReset, s.border));
     lines.push_back(box_bottom(s, W, "[" + menus_key_label(c, "ChladniMenu") + " / ESC] Close", s.border_bottom));
     return lines;
 }

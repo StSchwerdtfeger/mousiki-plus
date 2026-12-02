@@ -771,7 +771,7 @@ App::App(Settings* shared, bool audiobook) : audiobook_(audiobook), settings_(sh
 struct NamedComboKey { const char* name; int code; };
 static const NamedComboKey kComboKeys[] = {
     {"ALT+L", kKeyAltL}, {"ALT+C", kKeyAltC}, {"ALT+V", kKeyAltV}, {"ALT+G", kKeyAltG}, {"ALT+W", kKeyAltW}, {"CTRL+L", kKeyCtrlL}, {"CTRL+SHIFT+U", kKeyCtrlShiftU}, {"CTRL+SHIFT+Z", kKeyCtrlShiftZ},
-    {"CTRL+T", kKeyCtrlT}, {"CTRL+Z", kKeyCtrlZ},
+    {"CTRL+T", kKeyCtrlT}, {"CTRL+Z", kKeyCtrlZ}, {"CTRL+G", kKeyCtrlG}, {"CTRL+W", kKeyCtrlW},
     {"°", kKeyDegree},   // SHIFT+^ on a German keyboard: two UTF-8 bytes, joined into one key by poll_key()
 };
 
@@ -830,6 +830,12 @@ std::string App::resolve_hotkey_action(int key) const {
         if (hotkey_string_to_key(key_str) != key) continue;
         if (ambiguous && was_arrow != (key_str.rfind("ARROW_KEY_", 0) == 0)) continue;
         return action;
+    }
+    // ALT+G / ALT+W still work (where the terminal sends Option / Alt as Meta) while the two commands sit on their CTRL+G / CTRL+W defaults.
+    if (key == kKeyAltG || key == kKeyAltW) {
+        const char* act = key == kKeyAltG ? "HKeyChladniFull" : "HKeyChladniWindow";
+        const auto it = settings_.hotkeys.find(act);
+        if (it != settings_.hotkeys.end() && it->second == (key == kKeyAltG ? "CTRL+G" : "CTRL+W")) return act;
     }
     return "";
 }

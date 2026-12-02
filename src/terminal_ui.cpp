@@ -841,6 +841,8 @@ int TerminalIO::poll_key_raw() {
                 if (mod == 5 && (code == 'y' || code == 'Y')) { g_last_key_was_arrow = false; return 25; } // Ctrl+Y (undo in a text field)
                 if (mod == 5 && (code == 'f' || code == 'F')) { g_last_key_was_arrow = false; return kKeyCtrlF; } // Ctrl+F
                 if (mod == 5 && (code == 'o' || code == 'O')) { g_last_key_was_arrow = false; return kKeyCtrlO; } // Ctrl+O
+                if (mod == 5 && (code == 'g' || code == 'G')) { g_last_key_was_arrow = false; return kKeyCtrlG; } // Ctrl+G
+                if (mod == 5 && (code == 'w' || code == 'W')) { g_last_key_was_arrow = false; return kKeyCtrlW; } // Ctrl+W
                 if (mod == 5 && code == '2') { g_last_key_was_arrow = false; return kKeyCtrl2; } // Ctrl+2
                 if (mod == 5 && code == '3') { g_last_key_was_arrow = false; return kKeyCtrl3; } // Ctrl+3
                 // "1;<mod> A" -- an arrow (or Home/End) pressed WITH a
@@ -903,6 +905,8 @@ int TerminalIO::poll_key_raw() {
     if (c == 0x14) { g_last_key_was_arrow = false; return kKeyCtrlT; }   // Ctrl+T: the cover look one step back
     if (c == 0x06) { g_last_key_was_arrow = false; return kKeyCtrlF; }   // Ctrl+F
     if (c == 0x0f) { g_last_key_was_arrow = false; return kKeyCtrlO; }   // Ctrl+O
+    if (c == 0x07) { g_last_key_was_arrow = false; return kKeyCtrlG; }   // Ctrl+G: the Chladni full screen
+    if (c == 0x17) { g_last_key_was_arrow = false; return kKeyCtrlW; }   // Ctrl+W: the Chladni window
     if (c == 0x00) { g_last_key_was_arrow = false; return kKeyCtrl2; }   // Ctrl+2 (a terminal sends the NUL byte for it)
     if (c == 0x1a) { g_last_key_was_arrow = false; return kKeyCtrlZ; }   // Ctrl+Z: one step forward (VSUSP is off, see below)
     g_last_key_was_arrow = false;

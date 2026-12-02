@@ -492,8 +492,8 @@ void apply_default_hotkeys(Settings& s) {
             {"HKeySpectroFull",                 "U"},
             // The Chladni figures: options overlay (">" = SHIFT+< on a German keyboard, SHIFT+. on a US one), full screen, extra window.
             {"HKeyChladniMenu",                 ">"},
-            {"HKeyChladniFull",                 "ALT+G"},         // (on a Mac the OPTION key; where the terminal does not send it as Meta, rebind it in Settings -> REFERENCE)
-            {"HKeyChladniWindow",               "ALT+W"},
+            {"HKeyChladniFull",                 "CTRL+G"},        // (no Option / Alt setting needed on a Mac; ALT+G works too where the terminal sends Alt as Meta)
+            {"HKeyChladniWindow",               "CTRL+W"},
             // The big oscilloscope overlay (YT left, XY right, optional grid): the character of SHIFT+0 on a German keyboard
             // ("=" -- on a US keyboard the unshifted key next to backspace; ")" is the scope window).
             {"HKeyScopeBig",                    "="},
@@ -615,6 +615,15 @@ void apply_default_hotkeys(Settings& s) {
                 for (const auto& [action, key] : s.hotkeys) if (action != "HKeyScopeWindow" && key == ")") taken = true;
                 if (!taken) sw->second = ")";
             }
+        }
+        // Migration: the Chladni full screen / window moved from ALT+G / ALT+W to CTRL+G / CTRL+W (an Option key that types a character on a Mac
+        // needed a terminal setting). ALT+G / ALT+W keep working beside them; a key of the user's own is left alone.
+        for (const auto& [name, from, to] : {std::tuple<const char*, const char*, const char*>{"HKeyChladniFull", "ALT+G", "CTRL+G"}, {"HKeyChladniWindow", "ALT+W", "CTRL+W"}}) {
+            auto it = s.hotkeys.find(name);
+            if (it == s.hotkeys.end() || it->second != from) continue;
+            bool taken = false;
+            for (const auto& [action, key] : s.hotkeys) if (action != name && key == to) taken = true;
+            if (!taken) it->second = to;
         }
         // Migration: SHIFT+b opens the spectrum bars overlay (the meta editor keeps it for the tag fetch, the audio book for the bookmark);
         // the audio book bookmark got a command of its own (it was HKeyFetchTags); the user's own binding is kept.

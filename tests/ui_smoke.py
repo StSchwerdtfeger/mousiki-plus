@@ -795,13 +795,13 @@ def radio_station_edit(binary, root, scripts):
 
 
 def chladni_views(binary, root, scripts):
-    """The Chladni figures: the options overlay (>), the full screen (ALT+G, ESC closes) with LEFT / RIGHT image <-> braille, and the "." cycle reaching them."""
+    """The Chladni figures: the options overlay (>), the full screen (CTRL+G, ESC closes) with LEFT / RIGHT image <-> braille, and the "." cycle reaching them."""
     home = os.path.join(root, "chl_home")
     lib = os.path.join(root, "chl_music")
     os.makedirs(os.path.join(home, ".config", "mousiki"))
     make_wav(os.path.join(lib, "Alpha Song.wav"), 30)
     with open(os.path.join(home, ".config", "mousiki", "config.txt"), "w", encoding="utf-8") as f:
-        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nHKeyChladniMenu=\">\"\nHKeyChladniFull=\"ALT+G\"\nChladniStyle=braille\n" % lib)
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nHKeyChladniMenu=\">\"\nHKeyChladniFull=\"CTRL+G\"\nChladniStyle=braille\n" % lib)
     sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
     try:
         for _ in range(30):
@@ -815,9 +815,9 @@ def chladni_views(binary, root, scripts):
             if "Alpha Song" in sess.text():
                 break
         sess.send(b"\r", 1.5)   # play
-        sess.send(b"\x1bg", 2.0)
+        sess.send(b"\x07", 2.0)
         t = sess.text()
-        check("CHLADNI" in t, "chladni full screen: opens (ALT+G)")
+        check("CHLADNI" in t, "chladni full screen: opens (CTRL+G)")
         check(any(0x2801 <= ord(ch) <= 0x28FF for ch in t), "chladni full screen: braille dots are drawn")
         check("[f] Picture only" in t, "chladni full screen: the legend names [f]")
         sess.send("f", 1.0)
@@ -7317,7 +7317,7 @@ def info_row(binary, root, scripts):
         sess.send(b"\x1b", 0.5)
         sess.send("\t", 0.3)   # the queue pane has the focus: the lock is explained for a moment
         check(sess.wait_for(lambda t: "Queue Locked. Use [!] to unlock" in last(), 4), "info row: the queue pane explains the lock: %r" % last().strip())
-        check(sess.wait_for(lambda t: "Queue Locked" not in last(), 5), "info row: ... for 2.5 seconds")
+        check(sess.wait_for(lambda t: "Queue Locked" not in last(), 12), "info row: ... for 8 seconds")
     finally:
         sess.kill()
     # Info Legend on (perm.): the legend stays; off: none

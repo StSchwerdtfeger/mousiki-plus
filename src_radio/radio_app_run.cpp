@@ -463,8 +463,9 @@ void RadioApp::frame_tick() {
             wc.stretch = cfg.chladni.layout == 1 ? 1 : 0;
             chladni_window_set_config(wc);
             std::vector<uint8_t> rgb;
-            chladni_window_frame(cfg, engine, 1024, 768, rgb);
-            chladni_window_push(rgb.data(), 1024, 768);
+            const int cw = std::clamp(cfg.chladni.win_res, 320, 1920), ch = cw * 3 / 4;
+            chladni_window_frame(cfg, engine, cw, ch, rgb);
+            chladni_window_push(rgb.data(), cw, ch);
         }
         if (chladni_win_was && !running_ch) {
             const std::string e = chladni_window_take_error();
