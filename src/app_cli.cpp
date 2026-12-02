@@ -7,6 +7,7 @@
 //   Script  a script or the startup file, Remote: `mousiki --cmd`, the phone, a hook: such a command is refused unless written `force <command>`
 // There is no command that deletes files, playlists or settings. `set` only reaches flags and numbers (settings.h: cli_setting_set).
 #include "app.h"
+#include "scope_window.h"
 #include "remote_control.h"
 #include "console_log.h"
 #include "utf8_util.h"
@@ -75,6 +76,7 @@ const Cmd kCmds[] = {
     {"set",           "<setting> <value>",           "change and save a flag / number setting (settings lists them)", 3, false, false},
     {"settings",      "[words]",                     "the settings that set can change",                        3, false, false},
     {"open",          "<where>",                     "open console, settings, cheatsheet, wizard, history, queue, folders, equalizer, playlist", 3, false, false},
+    {"window",        "<scope|spectro|milkdrop|chladni|video|all> [on|off|toggle]", "the extra windows (oscilloscope, spectrogram, MilkDrop, Chladni, video): open / close / toggle one, or all at once", 3, false, true},
     {"edit",          "[script]",                    "open the script overlay (library and editor), on a script",   3, false, false},
     {"rescan",        "",                            "scan the music folders again",                            0, false, false},
     {"library-check", "",                            "open the Messy Library? report (the check runs in the background; status shows library_check)", 0, false, false},
@@ -104,7 +106,7 @@ const Cmd* find_cmd(const std::string& n) {
 const std::pair<const char*, const char*> kAlias[] = {
     {"toggle", "play-pause"}, {"pp", "play-pause"}, {"vol", "volume"}, {"vol-up", "volume-up"}, {"vol-down", "volume-down"},
     {"m", "playback-mode"}, {"mode", "playback-mode"}, {"previous", "prev"}, {"skip", "next"}, {"clearqueue", "clear-queue"},
-    {"q", "queue"}, {"s", "search"}, {"find", "search"}, {"?", "help"}, {"now", "status"}, {"exit", "quit"}, {"sleep", "wait"},
+    {"q", "queue"}, {"windows", "window"}, {"s", "search"}, {"find", "search"}, {"?", "help"}, {"now", "status"}, {"exit", "quit"}, {"sleep", "wait"},
 };
 
 std::string join_lines(const std::vector<std::string>& v) {
@@ -371,7 +373,7 @@ std::string App::cli_exec(const std::string& line_in, cli::Job& job, bool& ok, b
     // from the web server (/api/cli: Home Assistant & co): the harmless set -- nothing that quits, changes settings or scripts, opens
     // screens or empties the queue, and no `force` (so also `run` of a script cannot do more than the endpoint itself)
     if (job.origin == Origin::Network) {
-        static const char* const kDenied[] = {"quit", "force", "yes", "set", "alias", "unalias", "edit", "open", "clear-queue", "rescan", "library-check", "wizard", "switch-mode", "update"};
+        static const char* const kDenied[] = {"quit", "force", "yes", "set", "alias", "unalias", "edit", "open", "clear-queue", "rescan", "library-check", "wizard", "switch-mode", "update", "window"};
         for (const char* d : kDenied)
             if (name == d) return fail(name + " is not allowed over the network (use it at the keyboard, or `mousiki --cli` on this computer)");
         if (name == "queue" && ascii_lower_str(cli::trim(arg)).compare(0, 5, "clear") == 0) return fail("queue clear is not allowed over the network");
@@ -427,7 +429,7 @@ std::string App::cli_exec(const std::string& line_in, cli::Job& job, bool& ok, b
             if (!c) return fail("no command \"" + arg + "\"");
             return std::string(c->name) + (c->usage[0] ? " " : "") + c->usage + "  --  " + c->help + (c->caution ? "  (asks for yes; force in scripts)" : "");
         }
-        std::string r = "commands (a line may hold several, separated by ;  ESC leaves  UP/DOWN history  CTRL+RIGHT completes):";
+        std::string r = "commands (a line may hold several, separated by ;  ESC leaves  ↑↓ history  CTRL+→ completes):";
         for (const Cmd& c : kCmds) r += std::string("\n  ") + c.name + (c.usage[0] ? " " : "") + c.usage + "  --  " + c.help + (c.caution ? (job.origin == Origin::Typed ? "  [asks for yes]" : "  [needs force]") : "");
         r += "\nshort forms: vol m toggle q s now skip; scripts: <config>/cli/*.cli, startup.cli runs at the start; there is no command that deletes anything; help <command> for one";
         return r;   // (the answer itself: the output pane shows the list, no need to look into the log)
@@ -610,6 +612,38 @@ std::string App::cli_exec(const std::string& line_in, cli::Job& job, bool& ok, b
         else return fail("open console | settings | cheatsheet | wizard | history | queue | folders | equalizer | playlist | scripts");
         return "opened " + w;
     }
+    if (name == "window") {   // the extra visualisation windows (a separate process each; SDL2 is needed)
+        const std::vector<std::string> w = cli::split_words(ascii_lower_str(arg));
+        if (w.empty() || w.size() > 2) return fail("window <scope|spectro|milkdrop|chladni|video|all> [on|off|toggle]");
+        const std::string& which = w[0];
+        const std::string how = w.size() > 1 ? w[1] : "toggle";
+        if (how != "on" && how != "off" && how != "toggle" && how != "open" && how != "close") return fail("window " + which + " on | off | toggle");
+        struct W { const char* name; const char* alt; bool (*running)(); void (App::*toggle)(); };
+        static const W kWins[] = {
+            {"scope", "oscilloscope", &scope_window_running, &App::scope_window_toggle},
+            {"spectro", "spectrogram", &spectro_window_running, &App::spectro_window_toggle},
+            {"milkdrop", "milk", &milkdrop_window_running, &App::milkdrop_window_toggle},
+            {"chladni", "figures", &chladni_window_running, &App::chladni_window_toggle},
+            {"video", "", &video_window_running, &App::video_window_toggle},
+        };
+        const bool all = which == "all";
+        const W* one = nullptr;
+        for (const W& x : kWins) if (which == x.name || (x.alt[0] && which == x.alt)) one = &x;
+        if (!all && !one) return fail("window: scope | spectro | milkdrop | chladni | video | all");
+        bool want_on;
+        if (how == "on" || how == "open") want_on = true;
+        else if (how == "off" || how == "close") want_on = false;
+        else if (all) { bool any = false; for (const W& x : kWins) any = any || x.running(); want_on = !any; }   // (toggle all: all closed -> open them; any open -> close them)
+        else want_on = !one->running();
+        std::string done;
+        for (const W& x : kWins) {
+            if (!all && &x != one) continue;
+            if (x.running() == want_on) continue;
+            (this->*x.toggle)();
+            done += (done.empty() ? "" : ", ") + std::string(x.name) + (x.running() == want_on ? (want_on ? " opened" : " closed") : " (" + status_line_ + ")");
+        }
+        return done.empty() ? std::string(all ? "the windows are already " : "that window is already ") + (want_on ? "open" : "closed") : done;
+    }
     if (name == "edit") {
         if (mode_ != Mode::Browse && mode_ != Mode::Search && mode_ != Mode::Console) return fail("close the open screen first (ESC)");
         const std::string n = cli::unquote(arg);
@@ -649,7 +683,7 @@ std::string App::cli_exec(const std::string& line_in, cli::Job& job, bool& ok, b
         if (const size_t sp = arg.find_first_of(" \t"); sp != std::string::npos) { sub = arg.substr(0, sp); rest = cli::unquote(cli::trim(arg.substr(sp + 1))); }
         const std::string ls = ascii_lower_str(sub);
         if (arg.empty() || ls == "list") {
-            std::string r = "queue: " + std::to_string(queue_.size()) + (queue_.size() == 1 ? " title" : " titles") + " (file names are shown for local files; SHIFT+UP / DOWN scrolls the output)";
+            std::string r = "queue: " + std::to_string(queue_.size()) + (queue_.size() == 1 ? " title" : " titles") + " (file names are shown for local files; SHIFT+↑↓ scrolls the output)";
             for (size_t i = 0; i < queue_.size() && i < 100; ++i) {
                 const QueueItem& q = queue_[i];
                 const std::string name = q.is_local && !q.local_path.empty() ? path_utf8(q.local_path.filename()) : q.title;

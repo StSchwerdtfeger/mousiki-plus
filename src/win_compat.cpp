@@ -620,6 +620,7 @@ int win_poll_key() {
             if (k.wVirtualKeyCode == 'F' && (wc_ctrl == 0x06 || wc_ctrl == 0)) { g_last_key_was_arrow = false; return kKeyCtrlF; }
             if (k.wVirtualKeyCode == 'O' && (wc_ctrl == 0x0f || wc_ctrl == 0)) { g_last_key_was_arrow = false; return kKeyCtrlO; }
             if (k.wVirtualKeyCode == 'G' && (wc_ctrl == 0x07 || wc_ctrl == 0)) { g_last_key_was_arrow = false; return kKeyCtrlG; }
+            if (k.wVirtualKeyCode == 'E' && (wc_ctrl == 0x05 || wc_ctrl == 0)) { g_last_key_was_arrow = false; return kKeyCtrlE; }
             if (k.wVirtualKeyCode == 'W' && (wc_ctrl == 0x17 || wc_ctrl == 0)) { g_last_key_was_arrow = false; return kKeyCtrlW; }
             if (k.wVirtualKeyCode == '2' && (wc_ctrl == 0 || wc_ctrl == '2')) { g_last_key_was_arrow = false; return kKeyCtrl2; }
         }

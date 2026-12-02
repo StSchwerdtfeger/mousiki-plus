@@ -50,6 +50,7 @@ const RCmd kRadioCmds[] = {
     {"run", "<script>", "run a script from the cli folder"},
     {"scripts", "", "the scripts in the cli folder"},
     {"open", "<where>", "open console, scripts, settings, history, cheatsheet"},
+    {"window", "<scope|spectro|milkdrop|chladni|all> [on|off|toggle]", "the extra windows (oscilloscope, spectrogram, MilkDrop, Chladni): open / close / toggle one, or all at once"},
     {"edit", "[script]", "the script overlay (an editor for the scripts of the cli folder)"},
     {"alias", "[name = commands]", "your own short name for commands (alias night = volume 25; stop); alone: list them"},
     {"unalias", "<name>", "remove an alias"},
@@ -83,7 +84,7 @@ bool is_radio_command(const std::string& name) {
 
 const std::pair<const char*, const char*> kRadioAlias[] = {
     {"pp", "play-pause"}, {"toggle", "play-pause"}, {"previous", "prev"}, {"skip", "next"}, {"vol", "volume"}, {"v", "volume"}, {"m", "mute"},
-    {"?", "help"}, {"now", "status"}, {"sleep", "wait"}, {"st", "stations"}, {"t", "tune"},
+    {"?", "help"}, {"now", "status"}, {"sleep", "wait"}, {"st", "stations"}, {"t", "tune"}, {"windows", "window"},
 };
 
 std::string lower(std::string s) { for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c))); return s; }
@@ -281,7 +282,7 @@ std::string RadioApp::cli_exec(const std::string& line_in, cli::Job& job, bool& 
         if (job.origin == cli::Origin::Typed) return fail("quit is not a command of the radio command line: close the radio with [" + window_key_label("Quit") + "] (`mousiki --cmd quit` does it from outside)");
         return fail("quit is not a command of the radio command line: use `mousiki --cmd quit` (there is nothing here to confirm it)");
     }
-    if (net && (name == "set" || name == "alias" || name == "unalias" || name == "edit" || name == "force" || name == "open")) return fail(name + " is not allowed over the network");
+    if (net && (name == "set" || name == "alias" || name == "unalias" || name == "edit" || name == "force" || name == "open" || name == "window")) return fail(name + " is not allowed over the network");
     // the aliases of the user (aliases.cli): a name that is none of the commands (a command is never shadowed)
     if (!cli_aliases_loaded) { cli_aliases = cli::load_aliases(); cli_aliases_loaded = true; }
     if (!is_radio_command(name)) {
@@ -366,6 +367,36 @@ std::string RadioApp::cli_exec(const std::string& line_in, cli::Job& job, bool& 
         std::string r = "radio commands (`;` chains them, `wait 5s` pauses a script, `-cmd` goes on after an error):";
         for (const RCmd& c : kRadioCmds) r += std::string("\n  ") + c.name + (*c.usage ? " " : "") + c.usage + "  --  " + c.help;
         return r;
+    }
+    if (name == "window" || name == "windows") {   // the extra visualisation windows (a separate process each; SDL2 is needed)
+        const std::vector<std::string> w = cli::split_words(lower(arg));
+        if (w.empty() || w.size() > 2) return fail("window <scope|spectro|milkdrop|chladni|all> [on|off|toggle]");
+        const std::string how = w.size() > 1 ? w[1] : "toggle";
+        if (how != "on" && how != "off" && how != "toggle" && how != "open" && how != "close") return fail("window " + w[0] + " on | off | toggle");
+        struct W { const char* name; const char* alt; bool (*running)(); void (RadioApp::*toggle)(); };
+        static const W kWins[] = {
+            {"scope", "oscilloscope", &muisc::scope_window_running, &RadioApp::toggle_scope_window},
+            {"spectro", "spectrogram", &muisc::spectro_window_running, &RadioApp::toggle_spectro_window},
+            {"milkdrop", "milk", &muisc::milkdrop_window_running, &RadioApp::toggle_milkdrop_window},
+            {"chladni", "figures", &muisc::chladni_window_running, &RadioApp::toggle_chladni_window},
+        };
+        const bool all = w[0] == "all";
+        const W* one = nullptr;
+        for (const W& x : kWins) if (w[0] == x.name || w[0] == x.alt) one = &x;
+        if (!all && !one) return fail(w[0] == "video" ? "the radio has no video window" : "window: scope | spectro | milkdrop | chladni | all");
+        bool want_on;
+        if (how == "on" || how == "open") want_on = true;
+        else if (how == "off" || how == "close") want_on = false;
+        else if (all) { bool any = false; for (const W& x : kWins) any = any || x.running(); want_on = !any; }
+        else want_on = !one->running();
+        std::string done;
+        for (const W& x : kWins) {
+            if (!all && &x != one) continue;
+            if (x.running() == want_on) continue;
+            (this->*x.toggle)();
+            done += (done.empty() ? "" : ", ") + std::string(x.name) + (x.running() == want_on ? (want_on ? " opened" : " closed") : " (" + ui.model.notice + ")");
+        }
+        return done.empty() ? std::string(all ? "the windows are already " : "that window is already ") + (want_on ? "open" : "closed") : done;
     }
     if (name == "open" || name == "edit") {   // the screens of the radio that belong to the command line
         UiModel& um = ui.model;

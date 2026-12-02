@@ -131,6 +131,8 @@ constexpr int kKeyAltW = 335;
 // unless "Option as Meta" is switched on): the defaults of HKeyChladniFull / HKeyChladniWindow. Control bytes 0x07 / 0x17.
 constexpr int kKeyCtrlG = 336;
 constexpr int kKeyCtrlW = 337;
+// Ctrl+E (control byte 0x05): the video window (HKeyVideoExtraWindow).
+constexpr int kKeyCtrlE = 338;
 
 // The character '°' (SHIFT+^ on a German / Austrian / Swiss keyboard): outside text fields poll_key() joins its two UTF-8 bytes
 // (C2 B0) into this one key, so it can be a hotkey (the CHOOSE AUDIO DEVICE overlay, HKeyAudioDevice). In a text field the bytes

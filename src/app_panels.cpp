@@ -1815,7 +1815,7 @@ std::vector<std::string> App::build_cli_list_panel(int total_width, int height) 
             lines.push_back({"type a command: help | status | play <words> | queue <words> | volume 40 | in 45m pause", 3});
             lines.push_back({"[ENTER] runs it, [UP]/[DOWN] earlier lines, [CTRL+RIGHT] completes, [ESC] leaves", 3});
         }
-        footer = "SHIFT+UP/DOWN scroll";
+        footer = "SHIFT+↑↓ scroll";
     }
     std::vector<std::string> out;
     out.push_back(box_top(scripts ? "SCRIPTS" : "COMMAND HISTORY / OUTPUT", total_width, border_ansi));

@@ -66,6 +66,9 @@ const std::vector<SetLine>& settings_layout(int tab) {
         {true, -1, "WIDE SCREEN OPTIONS"},   // several visuals side by side, a taller top pane: for a big screen
         {false, kSidMultiViz, "Multi-Viz"}, {false, kSidMvMain, "Main Viz"}, {false, kSidMvSecond, "2nd Viz"}, {false, kSidMvThird, "3rd Viz"}, {false, kSidMvRatio, "Multi-Viz Ratio Override"}, {false, kSidWideSpectrum, "Wide Spectrum Bar"},
         {true, -1, ""},
+        {true, -1, "EXTRA WINDOWS"},   // the oscilloscope, spectrogram, MilkDrop, Chladni and video windows
+        {false, kSidWindowBar, "Extra Window Bar"},
+        {true, -1, ""},
         {true, -1, "LYRICS"},
         {false, kSidLyrAlign, "Lyrics Alignment"}, {false, kSidLyrAnim, "Lyrics Animation"},
         {true, -1, ""},

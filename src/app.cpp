@@ -771,7 +771,7 @@ App::App(Settings* shared, bool audiobook) : audiobook_(audiobook), settings_(sh
 struct NamedComboKey { const char* name; int code; };
 static const NamedComboKey kComboKeys[] = {
     {"ALT+L", kKeyAltL}, {"ALT+C", kKeyAltC}, {"ALT+V", kKeyAltV}, {"ALT+G", kKeyAltG}, {"ALT+W", kKeyAltW}, {"CTRL+L", kKeyCtrlL}, {"CTRL+SHIFT+U", kKeyCtrlShiftU}, {"CTRL+SHIFT+Z", kKeyCtrlShiftZ},
-    {"CTRL+T", kKeyCtrlT}, {"CTRL+Z", kKeyCtrlZ}, {"CTRL+G", kKeyCtrlG}, {"CTRL+W", kKeyCtrlW},
+    {"CTRL+T", kKeyCtrlT}, {"CTRL+Z", kKeyCtrlZ}, {"CTRL+G", kKeyCtrlG}, {"CTRL+W", kKeyCtrlW}, {"CTRL+E", kKeyCtrlE},
     {"°", kKeyDegree},   // SHIFT+^ on a German keyboard: two UTF-8 bytes, joined into one key by poll_key()
 };
 
@@ -1328,6 +1328,7 @@ void App::run_tick() {
     spectro_window_sync();
     milkdrop_window_sync();
     chladni_window_sync();
+    video_window_sync();
     enforce_visual_switches();
     // Disk only spins while something is actually playing — frozen
     // when idle or paused, per instruction.
@@ -1862,6 +1863,12 @@ int App::run() {
         save_settings(settings_);
         if (settings_.autosave_enabled && !audiobook_) save_snapshot(build_snapshot());
         suspended_ = true;
+        // The threads that make the pictures of the Chladni / video windows keep their last job for ever and would go on pushing pictures
+        // into a window that the radio feeds now (two sources in one window: it flickers and glitches): they stop here, and are made again on return.
+        chladni_wk_.reset();
+        video_wk_.reset();
+        chladni_pic_key_.clear();
+        video_pic_key_.clear();
         remote::stop();
         return kExitSwitchMode;
     }

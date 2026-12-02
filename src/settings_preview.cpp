@@ -137,6 +137,8 @@ std::vector<std::string> split_lines_nl(const std::string& t) {
 // The short texts of the DESCRIPTION box: what an option does, in a few plain lines. "" = no description (the row has a preview or none).
 std::string pv_desc(int id, const Settings& s) {
     switch (id) {
+        case kSidWindowBar:
+            return "The title bar of the extra windows (oscilloscope, spectrogram, MilkDrop, Chladni, video).\nalways: the system's bar, as before.\nauto: no bar; it comes when the mouse touches the top edge of the window and goes when the mouse leaves it.\nnever: no bar at all (ESC or Q close the window).\nWithout a bar, a click on the picture and a drag moves the window; a double click is the full screen.";
         case kSidMultiViz:
             return "On a wide screen (a big monitor in full screen) the Viz/Lyrics field is split into up to three panes side by side, about 40 columns each: the first shows the field as usual (or the Main Viz), the others the 2nd and 3rd Viz. On a narrower screen only as many panes as fit are shown; off: one view.";
         case kSidTopPaneRatio:

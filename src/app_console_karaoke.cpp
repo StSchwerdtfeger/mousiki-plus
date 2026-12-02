@@ -114,12 +114,12 @@ void App::build_console_screen(std::ostringstream& frame, int W, int target_heig
     };
     const bool verbose = ConsoleLog::instance().level() == LogVerbosity::Verbose;
     const std::string log_title = std::string("CONSOLE / LOGS") + (verbose ? " (verbose)" : "");
-    const std::vector<std::string> tab_legend = {"[TAB] other pane | UP/DOWN scroll (SHIFT: page) | HOME / END | [v] Verbose log for this session | [t / ESC] close",
-                                                 "[TAB] pane | UP/DOWN scroll | HOME / END | [v] Verbose log for this session | [t] close",
-                                                 "[TAB] pane | UP/DOWN | [v] Verbose log for this session | [t] close",
+    const std::vector<std::string> tab_legend = {"[TAB] other pane | ↑↓ scroll (SHIFT: page) | HOME / END | [v] Verbose log for this session | [t / ESC] close",
+                                                 "[TAB] pane | ↑↓ scroll | HOME / END | [v] Verbose log for this session | [t] close",
+                                                 "[TAB] pane | ↑↓ | [v] Verbose log for this session | [t] close",
                                                  "[TAB] pane | [v] verbose log | [t] close"};
     pane(log_title, ConsoleLog::instance().lines(), log_rows, 0,
-         !two ? legend({"UP/DOWN scroll | HOME / END | [v] Verbose log for this session | [t / ESC] close", "UP/DOWN | HOME/END | [v] verbose | [t] close"}) : std::string());
+         !two ? legend({"↑↓ scroll | HOME / END | [v] Verbose log for this session | [t / ESC] close", "↑↓ | HOME/END | [v] verbose | [t] close"}) : std::string());
     if (status_rows >= 2) pane("STATUS MESSAGES", status_history_, status_rows, 1, last_is_status ? legend(tab_legend) : std::string());
     if (cli_rows > 0) {
         // the command pane: the last replies, then the line being typed (a caret when this pane has the keys)
@@ -141,8 +141,8 @@ void App::build_console_screen(std::ostringstream& frame, int W, int target_heig
         } else {
             frame << box_line("> " + truncate_str(cli_buf_, inner - 2), W, border) << "\n";
         }
-        frame << box_bottom(W, legend(focus ? std::vector<std::string>{"[ENTER] run | UP/DOWN history | SHIFT+UP/DOWN scroll | [TAB] pane | [ESC] clear / close | try: help",
-                                                                         "[ENTER] run | UP/DOWN history | SHIFT+UP/DOWN scroll | [TAB] pane | [ESC] close",
+        frame << box_bottom(W, legend(focus ? std::vector<std::string>{"[ENTER] run | ↑↓ history | SHIFT+↑↓ scroll | [TAB] pane | [ESC] clear / close | try: help",
+                                                                         "[ENTER] run | ↑↓ history | SHIFT+↑↓ scroll | [TAB] pane | [ESC] close",
                                                                          "[ENTER] run | [TAB] pane | [ESC] close"}
                                                : tab_legend), border) << "\n";
     }

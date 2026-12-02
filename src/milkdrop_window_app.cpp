@@ -4,6 +4,7 @@
 #include "app_dirs.h"
 #include "scope_window.h"
 #include "scope_sdl.h"
+#include "settings.h"
 #include "string_util.h"
 
 #include <algorithm>
@@ -28,8 +29,8 @@ namespace muisc {
 
 namespace {
 
-bool g_chl = false;   // this process is the Chladni window (the same window code, its own names and geometry file)
-const char* win_name() { return g_chl ? "Chladni" : "MilkDrop"; }
+int g_kind = 0;   // 0 = the MilkDrop window, 1 = the Chladni window, 2 = the video window (the same window code, its own names and geometry file)
+const char* win_name() { return g_kind == 1 ? "Chladni" : g_kind == 2 ? "Video" : "MilkDrop"; }
 
 struct Shared {
     std::mutex m;
@@ -45,7 +46,7 @@ void write_error(const std::string& msg) {
     std::error_code ec;
     const std::filesystem::path dir = muisc::app_dirs::cache();
     std::filesystem::create_directories(dir, ec);
-    std::ofstream(dir / (g_chl ? "chladni_window_error.txt" : "milkdrop_window_error.txt")) << msg << "\n";
+    std::ofstream(dir / (g_kind == 1 ? "chladni_window_error.txt" : g_kind == 2 ? "video_window_error.txt" : "milkdrop_window_error.txt")) << msg << "\n";
 }
 
 bool read_exact(void* buf, size_t n) {
@@ -94,7 +95,7 @@ void reader_main(Shared* S) {
 // ---- window position and size, kept between runs ----------------------------------------------------------------------
 struct Geometry { int x = sdl::kPosCentered, y = sdl::kPosCentered, w = 960, h = 540; bool full = false, top = false; };
 
-std::filesystem::path geometry_file() { return muisc::app_dirs::config() / (g_chl ? "chladni_window.txt" : "milkdrop_window.txt"); }
+std::filesystem::path geometry_file() { return muisc::app_dirs::config() / (g_kind == 1 ? "chladni_window.txt" : g_kind == 2 ? "video_window.txt" : "milkdrop_window.txt"); }
 
 Geometry load_geometry(const sdl::Api& A) {
     Geometry g;
@@ -130,8 +131,8 @@ void write_ppm(const std::string& path, const std::vector<uint32_t>& px, int w, 
 
 } // namespace
 
-int milkdrop_window_main(bool chladni) {
-    g_chl = chladni;
+int milkdrop_window_main(int kind) {
+    g_kind = kind;
 #if defined(_WIN32)
     _setmode(_fileno(stdin), _O_BINARY);
 #endif
@@ -150,7 +151,7 @@ int milkdrop_window_main(bool chladni) {
     if (A.Init(sdl::kInitVideo) != 0) { write_error(std::string(win_name()) + " window: SDL could not start the video system: " + A.GetError()); return 3; }
 
     Geometry geo = load_geometry(A);
-    sdl::Window* win = A.CreateWin(g_chl ? "Mousiki Chladni" : "Mousiki MilkDrop", geo.x, geo.y, geo.w, geo.h, sdl::kWinResizable | sdl::kWinHighDpi | sdl::kWinShown);
+    sdl::Window* win = A.CreateWin(g_kind == 1 ? "Mousiki Chladni" : g_kind == 2 ? "Mousiki Video" : "Mousiki MilkDrop", geo.x, geo.y, geo.w, geo.h, sdl::kWinResizable | sdl::kWinHighDpi | sdl::kWinShown);
     if (!win) { write_error(std::string(win_name()) + std::string(" window: cannot open a window: ") + A.GetError()); A.Quit(); return 4; }
     sdl::Renderer* R = A.CreateRenderer(win, -1, sdl::kRenAccelerated | sdl::kRenVsync);
     if (!R) { A.SetHint("SDL_RENDER_DRIVER", ""); R = A.CreateRenderer(win, -1, sdl::kRenAccelerated | sdl::kRenVsync); }
@@ -158,6 +159,8 @@ int milkdrop_window_main(bool chladni) {
     if (!R) { write_error(std::string(win_name()) + std::string(" window: no usable renderer: ") + A.GetError()); A.DestroyWindow(win); A.Quit(); return 5; }
     if (geo.full) A.SetWindowFullscreen(win, sdl::kWinFullscreenDesktop);
     if (geo.top && A.SetWindowAlwaysOnTop) A.SetWindowAlwaysOnTop(win, 1);
+    sdl::Chrome chrome;
+    chrome.init(A, win, muisc::config_value("ExtraWindowBar"));
 
     const char* shot_path = std::getenv("MOUSIKI_MILK_SHOT");   // tests: save the Nth picture shown as a PPM picture
     const int shot_frame = std::getenv("MOUSIKI_MILK_SHOT_FRAME") ? muisc::atoi_safe(std::getenv("MOUSIKI_MILK_SHOT_FRAME")) : 3;
@@ -196,12 +199,14 @@ int milkdrop_window_main(bool chladni) {
                     A.SetWindowAlwaysOnTop(win, geo.top ? 1 : 0);
                 }
             } else if (type == sdl::kEvMouseDown) {
+                chrome.mouse_down(A, win, ev);
                 if (ev[18] >= 2) {
                     const bool full = (A.GetWindowFlags(win) & sdl::kWinFullscreenDesktop) == sdl::kWinFullscreenDesktop;
                     A.SetWindowFullscreen(win, full ? 0 : sdl::kWinFullscreenDesktop);
                 }
             }
         }
+        chrome.update(A, win, A.GetPerformanceCounter(), static_cast<double>(A.GetPerformanceFrequency()));
         if (S.eof.load()) quit = true;
         if (quit) break;
         const uint32_t fl = A.GetWindowFlags(win);
@@ -258,7 +263,17 @@ int milkdrop_window_main(bool chladni) {
                 dst.x = (ow - dst.w) / 2;
                 dst.y = (oh - dst.h) / 2;
             }
-            A.RenderCopy(R, tex, nullptr, &dst);
+            if (cfg.stretch) {   // fill the window without distorting the picture: the part that does not fit is cropped evenly (a 4:3 picture in a 16:9 window loses the top and the bottom)
+                const double k = std::max(static_cast<double>(ow) / tw, static_cast<double>(oh) / th);
+                sdl::Rect src{0, 0, tw, th};
+                src.w = std::clamp(static_cast<int>(std::lround(ow / k)), 1, tw);
+                src.h = std::clamp(static_cast<int>(std::lround(oh / k)), 1, th);
+                src.x = (tw - src.w) / 2;
+                src.y = (th - src.h) / 2;
+                A.RenderCopy(R, tex, &src, &dst);
+            } else {
+                A.RenderCopy(R, tex, nullptr, &dst);
+            }
         }
         if (fresh && have_pic) ++pics;
         if (shot_path && fresh && pics == shot_frame) {

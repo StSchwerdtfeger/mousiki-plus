@@ -128,7 +128,7 @@ std::vector<std::string> build_overlay(const Style& s, const UiModel& m, const R
             lines.push_back(row(std::string(on ? "> " : "  ") + pad_right(spectro_row_label(r), 22) + pad_left(val, inner - 24), on));
         }
         lines.push_back(row("", false));
-        push_legend_block(s, lines, W, {"[UP/DOWN] select  [LEFT/RIGHT] change", "[R] Audacity defaults  [SHIFT+u] full screen", "[SHIFT+i / ESC] close"});
+        push_legend_block(s, lines, W, {"[↑↓] select  [←→] change", "[R] Audacity defaults  [SHIFT+u] full screen", "[SHIFT+i / ESC] close"});
         return lines;
     }
     if (rec) {
@@ -157,7 +157,7 @@ std::vector<std::string> build_overlay(const Style& s, const UiModel& m, const R
         }
         lines.push_back(row("The recording runs until [y] is pressed again; it is", false, "\x1b[90m"));
         lines.push_back(row("taken from the timeshift buffer (GENERAL tab).", false, "\x1b[90m"));
-        lines.push_back(box_bottom(s, W, "[UP/DOWN] [ENTER/y] record  [ESC] cancel", s.border_bottom));
+        lines.push_back(box_bottom(s, W, "[↑↓] [ENTER/y] record  [ESC] cancel", s.border_bottom));
     } else if (eqo) {
         // Same panel as the music player's (build_eq_panel): 13 rows of 2 dB, band values and names, status row, legends.
         const EqUi& u = m.eq;
@@ -213,7 +213,7 @@ std::vector<std::string> build_overlay(const Style& s, const UiModel& m, const R
             push_legend_block(s, lines, W, {"Type a name (max " + std::to_string(kEqNameMaxBytes) + " characters)", "An existing custom name is replaced", "[ENTER] save  [ESC] cancel"});
         } else {
             lines.push_back(row(u.status, false));
-            push_legend_block(s, lines, W, {"[</>] band  [UP/DOWN] gain  [,/.] preset  [0] zero", "[S] save preset  [DEL/X] delete preset", "[SPACE] on/off  [R] flat  [SHIFT+e / ESC] close"});
+            push_legend_block(s, lines, W, {"[</>] band  [↑↓] gain  [,/.] preset  [0] zero", "[S] save preset  [DEL/X] delete preset", "[SPACE] on/off  [R] flat  [SHIFT+e / ESC] close"});
         }
     } else if (sleep) {
         auto clock = [](double sec) {
@@ -238,7 +238,7 @@ std::vector<std::string> build_overlay(const Style& s, const UiModel& m, const R
         lines.push_back(row(two(m.overlay_row == 6, "Off", m.sleep_running == 0 ? "(no timer)" : ""), m.overlay_row == 6));
         lines.push_back(row(c.sleep_fade ? "The volume glides down to 0 over the last part," : "The stream stops when the time is up.", false, "\x1b[90m"));
         lines.push_back(row(c.sleep_fade ? "then the stream stops (fade = 10 % of the time)." : "", false, "\x1b[90m"));
-        lines.push_back(box_bottom_centred(s, W, "[UP/DOWN] [ENTER] set  [ESC] close", s.border_bottom));
+        lines.push_back(box_bottom_centred(s, W, "[↑↓] [ENTER] set  [ESC] close", s.border_bottom));
     } else if (osci) {
         lines.push_back(box_top(s, W, c.osci_style == 1 ? "Oscilloscope - image" : "Oscilloscope - braille", s.border));
         const std::vector<int> ids = osci_visible_rows(c);
@@ -250,7 +250,7 @@ std::vector<std::string> build_overlay(const Style& s, const UiModel& m, const R
         if (c.scope_mode == 2) {
             lines.push_back(row("The scope is switched off (ANIMA/VIZ tab: Osci/sphere)", false, "\x1b[90m"));
             lines.push_back(box_bottom_centred(s, W, "[R] reset  [SHIFT+o / ESC] close", s.border_bottom));
-        } else push_legend_block(s, lines, W, {"[UP/DOWN] select   [LEFT/RIGHT] change", "[R] reset  [SHIFT+o / ESC] close"});
+        } else push_legend_block(s, lines, W, {"[↑↓] select   [←→] change", "[R] reset  [SHIFT+o / ESC] close"});
     } else {
         const std::string vals[3] = {c.normalize ? "on" : "off", fmt_loudness(c.normalize_target_lufs) + " LUFS",
                                      fmt_loudness(c.normalize_max_boost_db) + " dB"};
@@ -266,7 +266,7 @@ std::vector<std::string> build_overlay(const Style& s, const UiModel& m, const R
             lines.push_back(row(std::string(on ? "> " : "  ") + pad_right(kNormKnobs[i].label, 18) + pad_left(vals[i], 12), on));
         }
         lines.push_back(row(live, false, "\x1b[90m"));
-        push_legend_block(s, lines, W, {"[UP/DOWN] select   [LEFT/RIGHT] change", "[SPACE] on/off  [R] reset  [SHIFT+v / ESC] close"});
+        push_legend_block(s, lines, W, {"[↑↓] select   [←→] change", "[SPACE] on/off  [R] reset  [SHIFT+v / ESC] close"});
     }
     return lines;
 }
@@ -366,7 +366,7 @@ std::vector<std::string> build_spectro_full(const Style& s, const UiModel& m, co
     }
     {
         const std::string keys = "[SHIFT+i] Options  [SHIFT+u / ESC] Close";
-        const std::string foot = scope_pick_head({"[LEFT/RIGHT] Image / Braille  [UP/DOWN] Spectrogram / Waterfall  " + keys,
+        const std::string foot = scope_pick_head({"[←→] Image / Braille  [↑↓] Spectrogram / Waterfall  " + keys,
                                                   "[\u2190\u2192] Image / Braille  [\u2191\u2193] Spectro / Waterfall  " + keys, keys}, W - 6);
         out.push_back(box_bottom_centred(s, W, foot, s.border_bottom));
     }
@@ -407,7 +407,7 @@ std::vector<std::string> build_scope_metrics_panel(const Style& s, const UiModel
         lines.push_back(row(r.first, r.second, head));
     }
     lines.push_back(row("Readouts are averaged and update twice a second.", false, false));
-    lines.push_back(row("[UP/DOWN] select  [LEFT/RIGHT] change", false, false));
+    lines.push_back(row("[↑↓] select  [←→] change", false, false));
     lines.push_back(box_bottom(s, W, "[R] reset  [SHIFT+p / ESC] close", s.border_bottom));
     return lines;
 }
@@ -527,8 +527,8 @@ std::vector<std::string> build_scope_big(const Style& s, const UiModel& m, const
     out.push_back(box_top(s, W, truncate_str(title, W - 6), s.border));
     for (const std::string& line : body) out.push_back(bar + line + bar);
     {   // the key legend: two centred lines -- what changes the picture in the last row, the rest in the bottom border
-        const std::string l1 = scope_pick_head({"[LEFT/RIGHT] Image / Braille   [UP/DOWN] Osci music mode on / off   [SHIFT+a] Grid   [SHIFT+v] Values",
-                                                "[LEFT/RIGHT] Image / Braille   [UP/DOWN] Osci music on / off   [SHIFT+a] Grid   [SHIFT+v] Values",
+        const std::string l1 = scope_pick_head({"[←→] Image / Braille   [↑↓] Osci music mode on / off   [SHIFT+a] Grid   [SHIFT+v] Values",
+                                                "[←→] Image / Braille   [↑↓] Osci music on / off   [SHIFT+a] Grid   [SHIFT+v] Values",
                                                 "[\u2190\u2192] Image / Braille  [\u2191\u2193] Osci music  [SHIFT+a/v] Grid / Values"}, inner);
         const int w1 = display_width(l1), left1 = std::max(0, (inner - w1) / 2);
         out.push_back(bar + s.legend + std::string(static_cast<size_t>(left1), ' ') + l1 + kReset + std::string(static_cast<size_t>(std::max(0, inner - left1 - w1)), ' ') + bar);

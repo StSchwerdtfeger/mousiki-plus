@@ -58,6 +58,7 @@ inline const Node kPlayerTree[] = {
     {2, "Video", nullptr, nullptr},
     {3, "Video Overlay", "HKeyVideo", "&", "Options"},
     {3, "Full Screen Video", "HKeyVideoFull", "v", "Overlay"},
+    {3, "Video Extra Window", "HKeyVideoExtraWindow", "CTRL+E", "Extra Window"},
     {2, "MilkDrop", nullptr, nullptr},
     {3, "MilkDrop Options", "HKeyVisualsMenu", ":", "Options"},
     {3, "MilkDrop Overlay", "#mdoverlay", "v", "Overlay"},   // (the big video overlay, switched to the MilkDrop visuals: v, then m there)

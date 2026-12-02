@@ -305,7 +305,7 @@ std::vector<std::string> App::build_osci_menu_panel() const {
         return bar + " " + border_bottom + std::string(static_cast<size_t>(left), ' ') + tx + std::string(static_cast<size_t>(std::max(0, inner - left - display_width(tx))), ' ') + "\x1b[0m" + " " + bar;
     };
     auto leg_bot = [&](const std::string& tx) { return centred_bottom(settings_, W, tx, border_bottom); };
-    push_legend_block(lines, W, border_bottom, {"[UP/DOWN] select  [LEFT/RIGHT] change", "[R] reset  [" + hotkey_text("HKeyOscMenu", "O") + " / ESC] close"}, leg_in, leg_bot);
+    push_legend_block(lines, W, border_bottom, {"[↑↓] select  [←→] change", "[R] reset  [" + hotkey_text("HKeyOscMenu", "O") + " / ESC] close"}, leg_in, leg_bot);
     return lines;
 }
 
@@ -413,7 +413,7 @@ std::vector<std::string> App::build_norm_menu_panel() const {
         return bar + " " + border_bottom + std::string(static_cast<size_t>(left), ' ') + tx + std::string(static_cast<size_t>(std::max(0, inner - left - display_width(tx))), ' ') + "\x1b[0m" + " " + bar;
     };
     auto leg_bot = [&](const std::string& tx) { return centred_bottom(settings_, W, tx, border_bottom); };
-    push_legend_block(lines, W, border_bottom, {"[UP/DOWN] select   [LEFT/RIGHT] change", "[SPACE] on/off  [R] reset  [" + hotkey_text("HKeyNormMenu", "V") + " / ESC] close"}, leg_in, leg_bot);
+    push_legend_block(lines, W, border_bottom, {"[↑↓] select   [←→] change", "[SPACE] on/off  [R] reset  [" + hotkey_text("HKeyNormMenu", "V") + " / ESC] close"}, leg_in, leg_bot);
     return lines;
 }
 
@@ -524,7 +524,7 @@ std::vector<std::string> App::build_lyrics_edit_panel() const {
         return bar + " " + border_bottom + std::string(static_cast<size_t>(left), ' ') + tx + std::string(static_cast<size_t>(std::max(0, inner - left - display_width(tx))), ' ') + R + " " + bar;
     };
     auto leg_bot = [&](const std::string& tx) { return centred_bottom(settings_, W, tx, border_bottom); };
-    push_legend_block(out, W, border_bottom, {"[LEFT/RIGHT] -/+ 0.1 s   [DOWN/UP] -/+ 0.5 s", "[SHIFT+LEFT/RIGHT] seek the track -/+ 5 s", "[R] reset  [ENTER] save  [ESC] cancel"}, leg_in, leg_bot);
+    push_legend_block(out, W, border_bottom, {"[←→] -/+ 0.1 s   [↑↓] -/+ 0.5 s", "[SHIFT+←→] seek the track -/+ 5 s", "[R] reset  [ENTER] save  [ESC] cancel"}, leg_in, leg_bot);
     return out;
 }
 
@@ -650,7 +650,7 @@ std::vector<std::string> App::build_sleep_timer_panel() const {
     lines.push_back(row(two(sleep_->menu_row == 7, "Off", (!sleep_->timer_active && !sleep_->stop_after_track) ? "(no timer)" : ""), sleep_->menu_row == 7));
     lines.push_back(row(settings_.sleep_fade ? "Volume glides down over the last 10 % of" : "Playback is paused when the time is up.", false));
     lines.push_back(row(settings_.sleep_fade ? "the time (30 s - 10 min), then it pauses." : "Minute timers pause, they do not stop.", false));
-    lines.push_back(centred_bottom(settings_, W, "[UP/DOWN] [ENTER] set  [ESC] close", border_bottom));
+    lines.push_back(centred_bottom(settings_, W, "[↑↓] [ENTER] set  [ESC] close", border_bottom));
     return lines;
 }
 

@@ -132,7 +132,7 @@ const std::vector<SettingsLine>& rs_layout(int tab) {
         {true, -1, ""},
         {true, -1, "TERMINAL"},
         {false, kRsBlackBg, "Black Background"},
-        {false, kRsUseTermSettings, "Use Terminal Settings"}, {false, kRsTermSize, "Terminal Size"}, {false, kRsFullScreen, "Full Screen"}, {false, kRsReduceMotion, "Reduce Motion When Paused"},
+        {false, kRsProcThreads, "Processing Threads"}, {false, kRsUseTermSettings, "Use Terminal Settings"}, {false, kRsTermSize, "Terminal Size"}, {false, kRsFullScreen, "Full Screen"}, {false, kRsReduceMotion, "Reduce Motion When Paused"},
         {true, -1, ""},
         {true, -1, "CLI / REMOTE / UPDATES"},
         {false, kRsCliScripts, "CLI Scripts"}, {false, kRsRemoteApp, "Remote App"}, {false, kRsMediaKeys, "Media Keys"},
@@ -180,12 +180,15 @@ const std::vector<SettingsLine>& rs_layout(int tab) {
         {true, -1, "WIDE SCREEN OPTIONS"},   // several visuals side by side when the screen is wide enough
         {false, kRsMultiViz, "Multi-Viz"}, {false, kRsMvMain, "Main Viz"}, {false, kRsMvSecond, "2nd Viz"}, {false, kRsMvThird, "3rd Viz"},
         {true, -1, ""},
+        {true, -1, "EXTRA WINDOWS"},   // the oscilloscope, spectrogram, MilkDrop and Chladni windows
+        {false, kRsWindowBar, "Extra Window Bar"},
+        {true, -1, ""},
         {true, -1, "CHLADNI"},   // the Chladni figures: sand on a vibrating plate that the music drives
         {false, kRsChStyle, "Chladni Style"}, {false, kRsChShape, "Chladni Shapes"}, {false, kRsChGrains, "Chladni Grains"}, {false, kRsChVoices, "Chladni Voices"},
         {false, kRsChMorph, "Chladni Morph Speed"}, {false, kRsChAgit, "Chladni Agitation"}, {false, kRsChLineW, "Chladni Line Width"}, {false, kRsChGlow, "Chladni Glow"},
         {false, kRsChPersist, "Chladni Afterglow"}, {false, kRsChMinF, "Chladni Min Frequency"}, {false, kRsChMaxF, "Chladni Max Frequency"}, {false, kRsChComplex, "Chladni Complexity"},
         {false, kRsChLayout, "Chladni Layout"}, {false, kRsChPalette, "Chladni Colors"}, {false, kRsChFps, "Chladni Frame Rate"}, {false, kRsChThresh, "Chladni Dot Threshold"},
-        {false, kRsChUseFx, "Chladni Use Effect"}, {false, kRsChFx, "Chladni Effect"}, {false, kRsChDither, "Chladni Dither Pattern"},
+        {false, kRsChUseFx, "Chladni Use Effect"}, {false, kRsChFx, "Chladni Effect"}, {false, kRsChDither, "Chladni Dither Pattern"}, {false, kRsChWinRes, "Chladni Window Resolution"},
         {true, -1, ""},
         {true, -1, "MILKDROP"},   // the MilkDrop visuals in the scope block (projectM, when installed)
         {false, kRsMdFps, "MilkDrop Frame Rate"}, {false, kRsMdRes, "MilkDrop Resolution"}, {false, kRsMdGpu, "MilkDrop GPU"},
@@ -357,6 +360,8 @@ std::string rs_row_value(const RadioSettings& s, int tab, int row) {
         case kRsBehavior: return bars_preset_name(bars_preset_of(s.bar_fluidity(), s.bar_degradation(), s.bar_viscosity()));
         case kRsPaneStyle: { static const char* n[] = {"one box", "three panes I", "three panes II", "three panes III", "two panes", "gap", "three panes T"}; return n[std::clamp(s.top_pane_style, 0, 6)]; }
         case kRsThickBorders: return s.thick_borders > 0 ? "thick" : "off";
+        case kRsWindowBar: return s.window_bar == 1 ? "auto" : s.window_bar == 2 ? "never" : "always";
+        case kRsProcThreads: return s.proc_threads <= 0 ? "auto" : std::to_string(s.proc_threads);
         case kRsTermSize: return std::to_string(s.term_cols) + " x " + std::to_string(s.term_rows);   // (two typed fields: the settings screen draws and edits them)
         case kRsLatinHanzi: return s.latin_hanzi == 1 ? "Chin." : s.latin_hanzi == 2 ? "Jap." : "Leave";
         case kRsBarStyle: return s.bars_style == 1 ? "hi-fi" : "classic";
@@ -377,7 +382,7 @@ std::string rs_row_value(const RadioSettings& s, int tab, int row) {
         case kRsMvThird: return radio_mv_name(s.mv_3, false);
         case kRsOrder1: case kRsOrder2: case kRsOrder3: case kRsOrder4: case kRsOrder5: { static const char* n[5] = {"osci", "sphere", "spectro", "milkdrop", "chladni"}; return n[std::clamp(s.viz_order[id - kRsOrder1], 0, 4)]; }
         case kRsChStyle: case kRsChShape: case kRsChGrains: case kRsChVoices: case kRsChMorph: case kRsChAgit: case kRsChLineW: case kRsChGlow: case kRsChPersist: case kRsChMinF: case kRsChMaxF:
-        case kRsChComplex: case kRsChLayout: case kRsChPalette: case kRsChFps: case kRsChThresh: case kRsChUseFx: case kRsChFx: case kRsChDither:
+        case kRsChComplex: case kRsChLayout: case kRsChPalette: case kRsChFps: case kRsChThresh: case kRsChUseFx: case kRsChFx: case kRsChDither: case kRsChWinRes:
             return chladni_row_value(s.chladni, kChStyle + (id - kRsChStyle));
         case kRsOsciStyle: return s.osci_style == 1 ? "image" : "braille";
         case kRsMdPreset: return (s.md_default_preset.empty() ? std::string("none (one from the list)") : truncate_str(muisc::path_utf8(muisc::path_from_utf8(s.md_default_preset).stem()), 40)) + "  [ENTER] choose, [d] clear";
@@ -462,6 +467,14 @@ void rs_row_change(RadioSettings& s, int tab, int row, int dir) {
         case kRsPaneStyle: step(s.top_pane_style, 7); break;
         case kRsThickBorders: step(s.thick_borders, 2); break;
         case kRsLatinHanzi: step(s.latin_hanzi, 3); break;
+        case kRsWindowBar: step(s.window_bar, 3); break;
+        case kRsProcThreads: {   // auto, 1, 2, 3, 4, 6, 8, 12, 16
+            static const int kT[] = {0, 1, 2, 3, 4, 6, 8, 12, 16};
+            int i = 0;
+            for (int k = 0; k < 9; ++k) if (kT[k] <= s.proc_threads) i = k;
+            s.proc_threads = kT[dir == 0 ? (i + 1) % 9 : (i + (dir > 0 ? 1 : 8)) % 9];
+            break;
+        }
         case kRsBarStyle: step(s.bars_style, 2); g_rs_hifi = s.bars_style == 1; break;
         case kRsHifiRes: step(s.hifi_resolution, 2); break;
         case kRsHifiChan: step(s.hifi_channels, 2); break;
@@ -485,7 +498,7 @@ void rs_row_change(RadioSettings& s, int tab, int row, int dir) {
         case kRsChUseFx: s.chladni.fx_on = dir == 0 ? !s.chladni.fx_on : dir > 0; break;
         case kRsChFx: s.chladni.fx = video_fx_step(s.chladni.fx, dir == 0 ? 1 : dir); break;
         case kRsChStyle: case kRsChShape: case kRsChGrains: case kRsChVoices: case kRsChMorph: case kRsChAgit: case kRsChLineW: case kRsChGlow: case kRsChPersist: case kRsChMinF: case kRsChMaxF:
-        case kRsChComplex: case kRsChLayout: case kRsChPalette: case kRsChFps: case kRsChThresh: case kRsChDither:
+        case kRsChComplex: case kRsChLayout: case kRsChPalette: case kRsChFps: case kRsChThresh: case kRsChDither: case kRsChWinRes:
             chladni_adjust(s.chladni, kChStyle + (id - kRsChStyle), dir == 0 ? 1 : dir); break;
         case kRsScope: step(s.scope_mode, 6); break;   // osci, sphere, off, spectro, milkdrop, chladni (an unusable MilkDrop shows the oscilloscope: radio_milkdrop.cpp)
         case kRsOsciStyle: step(s.osci_style, 2); break;
@@ -839,6 +852,8 @@ void load_player_mode_settings(RadioSettings& s) {
         s.use_terminal_settings = flag("useterminalsettings", false); s.full_screen = flag("fullscreen", false);
         s.reduce_motion = flag("reducemotionwhenpaused", true); s.update_check = flag("updatecheck", true);
         auto num = [](const char* key, int def) { try { return std::stoi(player_config_value(key)); } catch (...) { return def; } };
+        s.proc_threads = std::clamp(num("processingthreads", 0), 0, 16);
+        { const std::string wb = ascii_lower_str(player_config_value("extrawindowbar")); s.window_bar = wb == "auto" ? 1 : wb == "never" ? 2 : 0; }
         s.term_cols = std::clamp(num("terminalcols", 120), 0, 2000); s.term_rows = std::clamp(num("terminalrows", 32), 0, 2000);
         s.latin_macrons = flag("latinmacrons", false); s.latin_wo = flag("latinwo", false);
         const std::string hz = ascii_lower_str(player_config_value("latinhanzidefault"));
@@ -877,6 +892,9 @@ void save_player_mode_settings(const RadioSettings& s) {
         put("ReduceMotionWhenPaused", "reducemotionwhenpaused", s.reduce_motion, true); put("UpdateCheck", "updatecheck", s.update_check, true);
         put("LatinMacrons", "latinmacrons", s.latin_macrons, false); put("LatinWo", "latinwo", s.latin_wo, false);
         { auto num = [](const char* key, int def) { try { return std::stoi(player_config_value(key)); } catch (...) { return def; } };
+          { const std::string wb = ascii_lower_str(player_config_value("extrawindowbar")); const int was_wb = wb == "auto" ? 1 : wb == "never" ? 2 : 0;
+            if (s.window_bar != was_wb) set_player_config_value("ExtraWindowBar", s.window_bar == 1 ? "auto" : s.window_bar == 2 ? "never" : "always"); }
+          if (s.proc_threads != num("processingthreads", 0)) set_player_config_value("ProcessingThreads", std::to_string(s.proc_threads));
           if (s.term_cols != num("terminalcols", 120)) set_player_config_value("TerminalCols", std::to_string(s.term_cols));
           if (s.term_rows != num("terminalrows", 32)) set_player_config_value("TerminalRows", std::to_string(s.term_rows)); }
         const std::string hz = ascii_lower_str(player_config_value("latinhanzidefault"));

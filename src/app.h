@@ -115,7 +115,8 @@ struct LyricsFileHit;      // (readlyrics_state.h)
 struct ReadLyricsState;    // the READ LYRICS reader
 struct PlaylistState;
 struct MetaState;
-struct ChladniWinWorker;   // the thread that draws the Chladni window's pictures (app_video.cpp)
+struct ChladniWinWorker;
+struct VideoWinWorker;   // the thread that puts the video's look over the pictures of the video window (app_video.cpp)   // the thread that draws the Chladni window's pictures (app_video.cpp)
 struct BookState;
 struct CreatorState;
 struct CoverFetchState;
@@ -2154,6 +2155,11 @@ private:
     void handle_chladni_menu_key(int key);
     bool chladni_full_key(int key);   // keys of the full screen; true = used
     void chladni_window_toggle();
+    void video_window_toggle();                       // HKeyVideoExtraWindow: the video of the playing track in its own window
+    void video_window_sync(bool check_alive = true);  // every frame while it is open: the title, the newest picture to the window
+    mutable bool video_win_on_ = false;               // the video is in its own window (the screen shows a note)
+    mutable std::shared_ptr<VideoWinWorker> video_wk_;
+    mutable std::string video_win_title_;
     void chladni_window_sync(bool check_alive = true);
     size_t frame_main_len_ = std::string::npos;   // render_frame(): end of the main screen's lines (the overlays follow)
     void scope_window_toggle();

@@ -885,6 +885,7 @@ std::string App::settings_get_value(int row, int col) const {
             case kSidVideoBuffer: return std::to_string(settings_.video_buffer) + " MB";
             case kSidVideoFps: return settings_.video_fps >= 60 ? "60" : "25";
             case kSidVideoHw: return settings_.video_hw ? "true" : "false";
+            case kSidWindowBar: return settings_.window_bar;
             case kSidProcThreads: return settings_.proc_threads <= 0 ? "auto" : std::to_string(settings_.proc_threads);
             case kSidGapless: return settings_.gapless == 2 ? "full" : settings_.gapless == 1 ? "album" : "off";
             case kSidVideoMp3: return settings_.video_mp3 ? "true" : "false";
@@ -1112,6 +1113,7 @@ std::vector<std::string> App::settings_options_for(int tab, int row) const {
             case kSidVideoMp3: return {"false", "true"};
             case kSidVideoFps: return {"25", "60"};
             case kSidVideoHw: return {"false", "true"};
+            case kSidWindowBar: return {"always", "auto", "never"};
             case kSidProcThreads: { std::vector<std::string> o = {"auto"}; for (int i = 1; i <= 16; ++i) o.push_back(std::to_string(i)); return o; }
             case kSidGapless: return {"off", "album", "full"};
             case kSidFadeLen: { std::vector<std::string> o; for (int ms : kFadeLenChoices) o.push_back(fade_len_label(ms)); return o; }
@@ -1315,6 +1317,7 @@ void App::settings_commit_edit_impl() {
         if (id == kSidVideoMp3) { settings_.video_mp3 = v == "true"; return; }
         if (id == kSidVideoFps) { settings_.video_fps = v == "60" ? 60 : 25; return; }
         if (id == kSidVideoHw) { settings_.video_hw = v == "true"; return; }
+        if (id == kSidWindowBar) { settings_.window_bar = (v == "auto" || v == "never") ? v : "always"; return; }
         if (id == kSidProcThreads) { settings_.proc_threads = v == "auto" ? 0 : std::clamp(std::atoi(v.c_str()), 1, 16); return; }
         if (id == kSidFadeLen) { settings_.fade_len_ms = std::clamp(static_cast<int>(std::lround(std::atof(v.c_str()) * 1000.0)), 500, 20000); apply_fade_options(); return; }
         if (id == kSidInfoLegend) { settings_.info_legend = v == "on (perm.)" ? 2 : v == "off" ? 0 : 1; return; }
@@ -1838,6 +1841,7 @@ void App::settings_cycle(int dir) {
     if (id == kSidCoverChroma) status_line_ = std::string("cover chromatic aberration: ") + chroma_name(settings_.cover_chroma) + " -- for a cover that shows its own colours (Just Cover, Cover Colors above 0, the ASCII looks)" + note;
     if (id == kSidVideoRes) status_line_ = std::string("video resolution: ") + video_res_label(settings_.video_res, gfxs_.proto == GfxProto::Sixel) + (settings_.video_res == 0 ? " -- the soft look, light on the terminal" : gfxs_.proto == GfxProto::Kitty ? " -- a sharper picture in true colour; needs more of the terminal and the processor" : " -- a wider picture (Sixel has at most 256 colours)") + note;
     if (id == kSidVideoHw) status_line_ = settings_.video_hw ? "video hardware decoding: true -- the graphics card decodes the video where it can (the next video or seek; if a picture shows garbage, set it to false)" : "video hardware decoding: false -- the processor decodes the video";
+    if (id == kSidWindowBar) status_line_ = settings_.window_bar == "auto" ? "extra window bar: auto -- no title bar; it comes when the mouse touches the top edge of a window (the next window you open)" : settings_.window_bar == "never" ? "extra window bar: never -- no title bar (drag the picture to move the window, ESC or Q close it)" : "extra window bar: always -- the system's title bar";
     if (id == kSidProcThreads) status_line_ = settings_.proc_threads <= 0 ? "processing threads: auto -- half of the cores, at most 4, share the work on the video" : "processing threads: " + std::to_string(settings_.proc_threads) + " share the work on the video (the looks, the Sixel encoding, the decoder)";
     if (id == kSidVideoBuffer) status_line_ = "video buffer: " + std::to_string(settings_.video_buffer) + " MB of decoded frames kept ahead (about " + std::to_string(video_buffer_seconds(settings_.video_buffer, settings_.video_res, gfxs_.proto == GfxProto::Sixel, settings_.video_fps)) + " s of a 16:9 picture at this resolution and frame rate)" + note;
     if (id == kSidVideoFps) status_line_ = settings_.video_fps >= 60 ? "video frame rate: 60 -- the video's own rate, up to 60 pictures a second: smoother motion; up to 2.4 times the decoding, effect and terminal work" + note

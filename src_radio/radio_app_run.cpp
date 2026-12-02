@@ -2,6 +2,8 @@
 #include "milkdrop.h"
 #include "app_dirs.h"
 #include "radio_app.h"
+#include "terminal_gfx.h"
+#include "video_player.h"
 #include "console_log.h"
 #include "string_util.h"
 #if defined(_WIN32)
@@ -455,6 +457,8 @@ void RadioApp::frame_tick() {
         }
         milkdrop_win_was = running_md;
     }
+    muisc::VideoPlayer::set_fx_threads(cfg.proc_threads);   // Processing Threads (Settings): the pictures of the figures and the Sixel encoding
+    muisc::gfx_set_threads(cfg.proc_threads);
     {   // the Chladni window: its title, one picture a frame, and a window closed from its own side
         const bool running_ch = chladni_window_running();
         if (running_ch) {

@@ -199,6 +199,7 @@ struct Settings : VizPrefs {
     int video_res = 0;                // Video Resolution (VideoResolution=): 0 standard, 1 high, 2 full (see video_fx.h)
     int video_buffer = 32;            // Video Buffer (VideoBuffer=): MB of decoded frames the decoder keeps ahead of the picture
     bool video_hw = false;            // Video Hardware Decoding (VideoHardwareDecoding=): ffmpeg decodes with the graphics card where it can (-hwaccel auto)
+    std::string window_bar = "always"; // Extra Window Bar (ExtraWindowBar=): always (the system's title bar), auto (hidden, comes when the mouse touches the top edge), never
     int proc_threads = 0;             // Processing Threads (ProcessingThreads=): 0 = automatic (half of the cores, at most 4), 1 .. 16 = this many for the video looks, the Sixel encoder and the decoder
     int video_fps = 25;               // Video Frame Rate (VideoFrameRate=): 25 (every video decoded at 25 pictures a second, as it always was) | 60 (the video's own rate, up to 60)
     // The layout of the full screen video (SHIFT+UP / SHIFT+DOWN there): 0 video, 1 video + oscilloscope, 2 video + oscilloscope + spectrogram

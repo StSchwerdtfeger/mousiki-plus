@@ -103,7 +103,7 @@ void App::milkdrop_apply_settings() const {
     o.hard_cut_secs = std::clamp(settings_.milkdrop_hcd, 3, 120);
     o.aspect = settings_.milkdrop_aspect;
     { static const int mw[] = {16, 32, 64, 96}, mh[] = {12, 24, 48, 72}; const int mi = std::clamp(settings_.milkdrop_mesh, 0, 3); o.mesh_w = mw[mi]; o.mesh_h = mh[mi]; }
-    o.variance = static_cast<float>(std::clamp(settings_.milkdrop_var, 0, 30));
+    o.variance = std::clamp(settings_.milkdrop_var, 0, 30);
     o.clean_start = settings_.milkdrop_clean;
     o.favourites_only = e.favs;
     if (o.favourites_only) o.favourites = md_shuffle_paths();
@@ -589,8 +589,8 @@ std::vector<std::string> App::build_milkdrop_menu_panel(bool fill) const {
     const std::string close_keys = (hotkey_text("HKeyVisualsMenu", ":") == "-" ? std::string() : hotkey_text("HKeyVisualsMenu", ":") + " / ") + "ESC";
     std::vector<std::string> leg;
     if (ind_confirm_.active) push_legend_block(leg, W, border_bottom, {"Keep changes?", "[Y] keep   [N / ESC] undo"}, leg_in, leg_bot);
-    else if (ts) push_legend_block(leg, W, border_bottom, {"[UP/DOWN] select   [LEFT/RIGHT] change   [ENTER] pin / change", "[d] as in Settings   [N] / [B] next / previous   [" + close_keys + "] back"}, leg_in, leg_bot);
-    else push_legend_block(leg, W, border_bottom, {"[UP/DOWN] select   [LEFT/RIGHT] change   [ENTER] random / run", act ? "[N] / [B] preset   [L] lock   [d] as in Settings   [" + close_keys + "] close" : "[N] / [B] next / previous   [L] lock   [" + close_keys + "] close"}, leg_in, leg_bot);
+    else if (ts) push_legend_block(leg, W, border_bottom, {"[↑↓] select   [←→] change   [ENTER] pin / change", "[d] as in Settings   [N] / [B] next / previous   [" + close_keys + "] back"}, leg_in, leg_bot);
+    else push_legend_block(leg, W, border_bottom, {"[↑↓] select   [←→] change   [ENTER] random / run", act ? "[N] / [B] preset   [L] lock   [d] as in Settings   [" + close_keys + "] close" : "[N] / [B] next / previous   [L] lock   [" + close_keys + "] close"}, leg_in, leg_bot);
     // the rows scroll with the cursor when the window is not tall enough (the headings and rows are about 35 lines)
     const int avail = std::max(6, term_rows_ - 1 - static_cast<int>(lines.size()) - static_cast<int>(leg.size()));
     if (fill) while (static_cast<int>(body.size()) < avail) body.push_back(row("", false));   // (the full screen version: the commands sit at the bottom of the screen)

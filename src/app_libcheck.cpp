@@ -577,7 +577,7 @@ std::vector<std::string> App::build_libcheck_panel(int W) const {
             const bool head = !b.empty() && b[0] != ' ' && b.find("Files looked") != 0 && b.find("Note:") != 0 && b.find("Looking") != 0 && b.find("Comparing") != 0 && b.find("A duplicate") != 0 && b.find("One name") != 0;
             lines.push_back(row(b, head ? BD : std::string()));
         }
-        lines.push_back(row(L.note.empty() ? (static_cast<int>(body.size()) > vis ? "[UP/DOWN] scrolls" : "") : L.note, YE));
+        lines.push_back(row(L.note.empty() ? (static_cast<int>(body.size()) > vis ? "[↑↓] scrolls" : "") : L.note, YE));
         lines.push_back(centred_bottom(settings_, Wp, "[d] clean up duplicates  [w] write all to a .txt file  [c] check again  [u] put the last batch back  [ESC] back", border_bottom));
         return lines;
     }
@@ -680,7 +680,7 @@ std::vector<std::string> App::build_libcheck_panel(int W) const {
         lines.push_back(row(plain, style));
     }
     for (const auto& fl : foot_lines) lines.push_back(row(fl.first, fl.second));
-    lines.push_back(centred_bottom(settings_, Wp, "[UP/DOWN] [SPACE] mark  [m] set aside  [r] let it rest  [ESC] back", border_bottom));
+    lines.push_back(centred_bottom(settings_, Wp, "[↑↓] [SPACE] mark  [m] set aside  [r] let it rest  [ESC] back", border_bottom));
     return lines;
 }
 

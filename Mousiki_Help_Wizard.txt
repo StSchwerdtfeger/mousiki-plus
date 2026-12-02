@@ -2386,9 +2386,16 @@ Latin letters are switched with ["] (SHIFT+' on a US keyboard, SHIFT+2 on a Germ
 [Video Resolution][[Legend]]                                  standard / high / full: how sharp the picture is.
 [Video Frame Rate][[Legend]]                                  25 / 60: 60 = the video's own rate, up to 60 pictures a
                                                   second.
+[Video Window][[Legend]]                                       [CTRL+e] (HKeyVideoExtraWindow): the video in its own
+                                                  window at the monitor's refresh rate, with its look;
+                                                  F fullscreen, T on top, ESC / Q close (needs SDL2).
 [Video Hardware Decoding][[Legend]]                            true / false: the graphics card decodes the video where
                                                   it can (next video or seek); false if a picture is
-                                                  garbled.
+                                                  garbled. The log (t) says what decoded it.
+[Extra Window Bar][[Legend]] always / auto / never: the title bar of the extra windows.
+                                                  auto: no bar; it comes when the mouse touches the top
+                                                  edge and goes when it leaves. A click on the picture
+                                                  and a drag moves the window (next window you open).
 [Processing Threads][[Legend]]                                 auto / 1 - 16: threads for the video's looks, Sixel
                                                   encoding and decoder (auto = half the cores, at most 4).
 [Video Buffer][[Legend]]                                      MB of decoded frames kept ahead of the picture.
@@ -3495,6 +3502,8 @@ seeks in beta. mousiki --query help gives the list of commands as its answer.
  filter use <name> / off show it in the library pane / end it  filter jazz: 12 titles
  filter remove <name>    delete a filter                       removed filter jazz
  rescan                  read the music folders again          scanning the music folders
+ window <which> [on|off]  extra windows: scope spectro milkdrop  window all
+                         chladni video, or all at once          scope opened, chladni opened ...
  library-check           open the Messy Library? report        checking the library (Messy Library?)
  update / update yt-dlp  compare / update yt-dlp (scripts:     comparing yt-dlp ... (the answer
                          force update yt-dlp; the radio: typed) follows in the status line, the log)
@@ -3590,6 +3599,7 @@ The radio understands chains, wait, in, if, run, scripts and timers like the pla
  status                  station, song, volume, behind live    playing: Jazz FM "Artist - Song" ..
  get <what>              volume state station title artist     get station -> Jazz FM
                          muted behind
+ window <which> [on|off] scope spectro milkdrop chladni, or all   window all -> scope opened, ...
 Example:  mousiki --cli "tune jazz; volume 40; in 30m stop"
 Scripts in the same cli folder are shared; use commands both modes know in them (or -command).
 WHERE TO TYPE IT: [[Header]]
@@ -3770,6 +3780,7 @@ VideoResolution                    standard
 VideoFrameRate                     25
 VideoHardwareDecoding              false
 ProcessingThreads                  auto
+ExtraWindowBar                     always
 VideoBuffer                        32
 VideoMp3                           true
 VideoLayout                        0
@@ -4094,6 +4105,7 @@ SpectroFull                        U
 ChladniMenu                        >
 ChladniFull                        CTRL+G
 ChladniWindow                      CTRL+W
+VideoExtraWindow                   CTRL+E
 NormMenu                           V
 VisualsMenu                        :
 VideoFx                            g

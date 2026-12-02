@@ -2406,12 +2406,19 @@ R"WIZ(                                                  background; their NAME (
 [Video Resolution][[Legend]]                                  standard / high / full: how sharp the picture is.
 [Video Frame Rate][[Legend]]                                  25 / 60: 60 = the video's own rate, up to 60 pictures a
                                                   second.
-[Video Hardware Decoding][[Legend]]                            true / false: the graphics card decodes the video where
-                                                  it can (next video or seek); false if a picture is
-                                                  garbled.
-[Processing Threads][[Legend]]                                 auto / 1 - 16: threads for the video's looks, Sixel
+[Video Window][[Legend]]                                       [CTRL+e] (HKeyVideoExtraWindow): the video in its own
+                                                  window at the monitor's refresh rate, with its look;
+                                                  F fullscreen, T on top, ESC / Q close (needs SDL2).
 )WIZ",
-R"WIZ(                                                  encoding and decoder (auto = half the cores, at most 4).
+R"WIZ([Video Hardware Decoding][[Legend]]                            true / false: the graphics card decodes the video where
+                                                  it can (next video or seek); false if a picture is
+                                                  garbled. The log (t) says what decoded it.
+[Extra Window Bar][[Legend]] always / auto / never: the title bar of the extra windows.
+                                                  auto: no bar; it comes when the mouse touches the top
+                                                  edge and goes when it leaves. A click on the picture
+                                                  and a drag moves the window (next window you open).
+[Processing Threads][[Legend]]                                 auto / 1 - 16: threads for the video's looks, Sixel
+                                                  encoding and decoder (auto = half the cores, at most 4).
 [Video Buffer][[Legend]]                                      MB of decoded frames kept ahead of the picture.
 [Show Clap Loading][[Legend]]                                  text note / clap (a small clapperboard in the border
                                                    colours) / none: what shows while a video loads.
@@ -2490,7 +2497,8 @@ R"WIZ(                                                  encoding and decoder (au
                                                   fades to grey in the middle; this brings the colour
                                                   back (0% = the plain blend, 100% = as saturated as a
                                                   straight line between the two colours). Only the colour
-                                                  of the dots changes, the picture stays as it is. Also in
+)WIZ",
+R"WIZ(                                                  of the dots changes, the picture stays as it is. Also in
                                                   the VIDEO SETTINGS overlay and, for one track, in the
                                                   Cover style overlay.
 [Cover Gradient Vividness:][[Legend]] as disk (default) or 0% .. 150% in steps of 5%. Fuller, brighter
@@ -2498,8 +2506,7 @@ R"WIZ(                                                  encoding and decoder (au
                                                   (not the cover's own colours). Also per track.
 [Disk Gradient Vividness:][[Legend]] The same for the plain disk (no cover), 0 .. 150%; the idle
                                                   cassette follows it too (default 0%).
-)WIZ",
-R"WIZ([Osci/Spectro. Gradient Vivid., Bars, Vol. Bar:][[Legend]]
+[Osci/Spectro. Gradient Vivid., Bars, Vol. Bar:][[Legend]]
                                                   as disk (default) or 0 .. 150%: the same for the braille
                                                   scope and spectrogram, the bars and the volume bar. The
                                                   radio has its own values for the ON / OFF AIR sign (Sign
@@ -2582,7 +2589,8 @@ R"WIZ([Osci/Spectro. Gradient Vivid., Bars, Vol. Bar:][[Legend]]
 [Frame Rate / Dot Threshold:][[Legend]]                       30 fps, 28 % (ChladniFrameRate,
                                                   ChladniDotThreshold).
 [Use Effect / Effect / Dither Pattern:][[Legend]]             on, off, auto: the video effect over the figures
-                                                  (ChladniEffectOn, ChladniEffect, ChladniDither).
+)WIZ",
+R"WIZ(                                                  (ChladniEffectOn, ChladniEffect, ChladniDither).
 [Window Resolution:][[Legend]]                                 800 x 600 (480 - 1280 pixels across): the size of the
                                                   pictures of the Chladni window; less is lighter
                                                   (ChladniWindowResolution).
@@ -2590,8 +2598,7 @@ R"WIZ([Osci/Spectro. Gradient Vivid., Bars, Vol. Bar:][[Legend]]
                                                   Width, Glow, Afterglow, Colors, Frame Rate, Dot
                                                   Threshold, Effect and Dither: the rows show the style
                                                   that is set; the Braille keys of config.txt
-)WIZ",
-R"WIZ(                                                  (ChladniBrailleGrains,
+                                                  (ChladniBrailleGrains,
                                                   ChladniBrailleLineWidth, ChladniBrailleGlow,
                                                   ChladniBrailleAfterglow, ChladniBrailleColors,
                                                   ChladniBrailleFrameRate, ChladniBrailleDotThreshold,
@@ -2674,7 +2681,8 @@ R"WIZ(                                                  (ChladniBrailleGrains,
                                                   select,
                                                   [LEFT/RIGHT] change, [r] defaults, [SHIFT+b] / [ESC]
                                                   close. In the audio book mode [SHIFT+b] sets a bookmark:
-                                                  the overlay opens and closes with [SHIFT+y] there.
+)WIZ",
+R"WIZ(                                                  the overlay opens and closes with [SHIFT+y] there.
 
 [PROGRESS WAVEFORM:][[Header]]
 [On/Off:][[Legend]]                                           shows or hides the braille waveform inside the progress
@@ -2686,8 +2694,7 @@ R"WIZ(                                                  (ChladniBrailleGrains,
 [OSCI/SPECTRO SETTINGS:][[Header]]
 [Modes Share Settings:][[Legend]]                             on = the music, radio and audio book player use the
                                                   same settings for the oscilloscope/spectrogram settings;
-)WIZ",
-R"WIZ(                                                  each modes own values are kept and come back when turned
+                                                  each modes own values are kept and come back when turned
                                                   off again.
 [Keep Spectrogram History:][[Legend]]                         on (default) = the spectrogram keeps analysing the
                                                   sound while a track plays, shown or not, so its picture
@@ -2807,7 +2814,8 @@ The radio player is the second of the three modes of Mousiki Plus. [SHIFT and +]
 previous one (order and used modes: Settings -> GENERAL -> MODES).
 
 PLAYER -> RADIO:[[Header]] the player is paused and kept in memory (queue, position and screen).
-RADIO -> OTHER MODE:[[Header]] the radio is closed completely, so it only uses resources while you 
+)WIZ",
+R"WIZ(RADIO -> OTHER MODE:[[Header]] the radio is closed completely, so it only uses resources while you 
 are in it. Files added to your music folders meanwhile are found after [SHIFT+r] in the player.
 [q] (or [CTRL+c]) in the radio quits the program, both modes end.
 
@@ -2816,8 +2824,7 @@ Equalizer [SHIFT+e], oscilloscope [SHIFT+o] / [SHIFT+0], spectrogram [SHIFT+i] /
 [SHIFT+b], scope and spectrogram windows [)] / [(], loudness normalization [SHIFT+v] (radio: also [v]),
 sleep timer [SHIFT+z], text fields, the cheat sheet [?] and this wizard [SHIFT+w] work with the same keys
 and overlays as described in chapters 2.5 to 2.8. Differences: the radio keeps its own equalizer curve,
-)WIZ",
-R"WIZ(oscilloscope values and settings in radio_config.txt; the sleep timer stops the stream (no "Stop after
+oscilloscope values and settings in radio_config.txt; the sleep timer stops the stream (no "Stop after
 current song"); the visualization field is the scope block right of the station info and [,/.] cycles
 oscilloscope, sphere, spectrogram and MilkDrop (there are no lyrics). The spectrogram has its waterfall
 view here too ([SHIFT+i], View). [:] opens the MilkDrop visuals overlay with the player's rows and its
@@ -2964,7 +2971,8 @@ Type [p:] in the search box on the main screen. [n], [b] and [#] then surf only 
 3.3.1 TIMESHIFT [[Header]]
 
 From the moment you tune a station the radio keeps the last minutes of it in a rolling buffer on
-disk, so live radio can be treated like a recording.
+)WIZ",
+R"WIZ(disk, so live radio can be treated like a recording.
 
 KEYS: [[Header]]
 [SPACE]   pause. The station keeps arriving in the buffer; [SPACE] again resumes where you stopped
@@ -2974,8 +2982,7 @@ the curly bracket keys (left / right)    back 5 minutes / back to live
                                          (German keyboard: [ALT GR+7] / [ALT GR+0])
 Every jump is shown for 4 seconds under the scope block, e.g. -0:30 | 2:30 behind live.
 You can never go back before the moment you tuned in: internet radio only delivers from "now".
-)WIZ",
-R"WIZ(Catching up with the forward key hands back to the live stream without a gap. Tuning another
+Catching up with the forward key hands back to the live stream without a gap. Tuning another
 station, [x] or quitting clears the buffer.
 
 THE BUFFER: [[Header]]
@@ -3105,15 +3112,15 @@ radio_config.txt   settings, colors, equalizer, oscilloscope (keys as HKey<Actio
                    MultiViz, MultiVizMain, MultiViz2, MultiViz3 (Multi-Viz: the scope block in panes),
                    GradientWaveSpeed, PulseWaveSpeed, SignBorder, SignVividness, BarsVividness,
                    ScopeVividness, SpectrogramVividness, SpectroHistory,
-                   TimeshiftMinutes, StationListsPath, PresetsPath, HistoryPath, DownloadPath,
+)WIZ",
+R"WIZ(                   TimeshiftMinutes, StationListsPath, PresetsPath, HistoryPath, DownloadPath,
                    DownloadSameAsMusicPlayer, ListSeparator, the frame characters (BoxUpperLeft,
                    BoxUpperRight, BoxLowerLeft, BoxLowerRight, BoxVertical, BoxHorizontal), the
                    spectrogram values of its own (SpectroProfile1*, SpectroLastStyle*) and the keys
                    HKeyMute, HKeyReconnect, HKeyVolumeUp, HKeyVolumeDown, HKeySort, HKeyOsciMenu,
                    HKeyEqMenu, HKeyScopeToggle, HKeyScopeToggleBack, HKeyBack30, HKeyFwd30, HKeyBack5m
                    and HKeyGoLive. The example radio_config.txt lists all of them.
-)WIZ",
-R"WIZ(stations.txt       your station list                    presets.txt       the presets and the active one
+stations.txt       your station list                    presets.txt       the presets and the active one
 stationlists.txt   the saved station lists preset_names.txt the short names of the PRESETS pane
 radio_history/     history_radio.txt and archive_radio.txt
 All of them live in the config folder: ~/.config/mousiki/ (Windows: %USERPROFILE%\.config\mousiki\).
@@ -3225,7 +3232,8 @@ Publisher and year are one row: "Penguin, 2019" (a last part with four digits is
 is stored as composer and narrator tag, the book title as album, the author as artist. Narrator, publisher
 and year are also written to the book's .cue file (REM NARRATOR / PUBLISHER / DATE) and read from it
 first, so a WAV file keeps them too.
-
+)WIZ",
+R"WIZ(
 [[New Page]]
 4.1.3 BOOKMARKS AND NOTES [[Header]]
 
@@ -3238,8 +3246,7 @@ NOTE       a bookmark with a text (SHIFT+n, below); without a title it is number
 
 The chapter with the newest bookmark is lit in the header colour with a diamond.
 [d] in the chapter pane deletes the bookmark of the chosen chapter (a small question first).
-)WIZ",
-R"WIZ(Before the chapter changes ([n], [b], [ENTER] on another one), the mode switches or Mousiki quits, a
+Before the chapter changes ([n], [b], [ENTER] on another one), the mode switches or Mousiki quits, a
 question asks "Set a bookmark here?" with the exact time: [y]/[ENTER] yes, [n] no, [ESC] stay.
 The audio is paused while the question is open. Settings -> GENERAL -> BOOKMARKS -> Ask for Bookmark 
 turns it off, since it can become annoying and auto-mark is always on anyways.
@@ -3359,7 +3366,8 @@ of the new chapter).
 A running player or radio can be controlled with the same program:
   mousiki --cmd next | prev | play-pause | pause | stop | shuffle | mute | live  
                      | playback-mode | wizard | switch-mode | quit
-  mousiki --cmd volume 60    mousiki --cmd volume-up    mousiki --cmd seek -30
+)WIZ",
+R"WIZ(  mousiki --cmd volume 60    mousiki --cmd volume-up    mousiki --cmd seek -30
 
   mousiki --status           Shows what is playing right now...
   mousiki --cmd --help       Shows every command...
@@ -3375,8 +3383,7 @@ macOS:     Shortcuts app (Run Shell Script) or skhd
 
 [[New Page]]
 5.1.2 THE REMOTE APP (PHONE) [[Header]]
-)WIZ",
-R"WIZ(
+
 Settings -> GENERAL -> CLI / REMOTE / UPDATES -> Remote App -> [ENTER] opens the REMOTE APP overlay
 (player or radio): switch it ON, see the address and a QR code (scan it with the phone camera: the remote
 opens, logged in), change the PORT or the PIN ([n] a new one). [ESC] back, [s] saves the settings. Works
@@ -3482,7 +3489,8 @@ the folder of the title (the artist folder).
  next / prev             next / previous title (queue first)   next: Cupid de Locke ... (was: ...)
  shuffle                 a random title                        shuffled to: ...  (queue 3)
  seek <s>                jump: seek 30, seek -30               seek +30 s -> <title> 01:53/04:14
- volume <n>              volume 60, volume +10, volume -5      volume 60% -> 70%
+)WIZ",
+R"WIZ( volume <n>              volume 60, volume +10, volume -5      volume 60% -> 70%
  volume-up / -down [n]   louder / quieter (default 5)          volume 60% -> 65%
  mute / unmute / toggle-mute                                   muted  volume 60%
  playback-mode           next mode: list, loop, shuffle,       playback mode: list -> loop
@@ -3491,8 +3499,7 @@ the folder of the title (the artist folder).
                                                                error, "the list has 3")
  book-open <n>           audio books: open / play row n        playing: <chapter> ...
  status  (now)           what plays, mode, queue               playing: Tonight, Tonight - The
-)WIZ",
-R"WIZ(                                                               Smashing Pumpkins 01:23/04:14 ...
+                                                               Smashing Pumpkins 01:23/04:14 ...
  get <what>              one value: volume state title         get title  ->  Tonight, Tonight
                          artist album position duration
                          queue mode muted
@@ -3525,6 +3532,8 @@ seeks in beta. mousiki --query help gives the list of commands as its answer.
  filter use <name> / off show it in the library pane / end it  filter jazz: 12 titles
  filter remove <name>    delete a filter                       removed filter jazz
  rescan                  read the music folders again          scanning the music folders
+ window <which> [on|off]  extra windows: scope spectro milkdrop  window all
+                         chladni video, or all at once          scope opened, chladni opened ...
  library-check           open the Messy Library? report        checking the library (Messy Library?)
  update / update yt-dlp  compare / update yt-dlp (scripts:     comparing yt-dlp ... (the answer
                          force update yt-dlp; the radio: typed) follows in the status line, the log)
@@ -3603,7 +3612,8 @@ hooks.cli (edit hooks) runs commands when something happens, one line each:
  * Errors of scripts, timers and hooks go to the console log (CLI error: ...) with the line.
 
 [[New Page]]
-5.1.8 CLI IN THE RADIO [[Header]]
+)WIZ",
+R"WIZ(5.1.8 CLI IN THE RADIO [[Header]]
 
 The radio understands chains, wait, in, if, run, scripts and timers like the player, plus:
  Command                 What it does                          Answer, for example
@@ -3615,12 +3625,12 @@ The radio understands chains, wait, in, if, run, scripts and timers like the pla
  pause / play / stop     pause the live stream (it keeps       paused: Jazz FM (the stream keeps
                          buffering) / resume / stop            buffering; `play` continues here)
  live                    back to the live edge                 back at the live edge: Jazz FM
-)WIZ",
-R"WIZ( seek <s>                inside the buffered stream            seek -30 s in the buffer of Jazz FM
+ seek <s>                inside the buffered stream            seek -30 s in the buffer of Jazz FM
  volume, mute ...        like in the player                    volume 70% -> 75%
  status                  station, song, volume, behind live    playing: Jazz FM "Artist - Song" ..
  get <what>              volume state station title artist     get station -> Jazz FM
                          muted behind
+ window <which> [on|off] scope spectro milkdrop chladni, or all   window all -> scope opened, ...
 Example:  mousiki --cli "tune jazz; volume 40; in 30m stop"
 Scripts in the same cli folder are shared; use commands both modes know in them (or -command).
 WHERE TO TYPE IT: [[Header]]
@@ -3755,7 +3765,8 @@ CoverMode                          disk
 CoverContrast                      0
 CoverBrightness                    50
 CoverColors                        0
-CoverGradientSaturation            30
+)WIZ",
+R"WIZ(CoverGradientSaturation            30
 DiskVividness                      0
 WaveformVividness                  0
 ScopeVividness                     as disk
@@ -3781,8 +3792,7 @@ VizDefault                         osci
 VideoLyrics                        lyrics
 VideoAuto                          true
 BigVideoMilkdropNoVideo            false
-)WIZ",
-R"WIZ(VideoCover                         cover
+VideoCover                         cover
 VideoSize                          full
 VideoFx                            off
 VideoEffectOn                      true
@@ -3802,6 +3812,7 @@ VideoResolution                    standard
 VideoFrameRate                     25
 VideoHardwareDecoding              false
 ProcessingThreads                  auto
+ExtraWindowBar                     always
 VideoBuffer                        32
 VideoMp3                           true
 VideoLayout                        0
@@ -3955,7 +3966,8 @@ SpectroWindowSize                  2048
 SpectroZeroPadding                 2
 SpectroColors                      roseus
 SpectroChannels                    both
-SpectroTimeSpan                    30
+)WIZ",
+R"WIZ(SpectroTimeSpan                    30
 SpectroLabels                      true
 SpectroView                        spectrogram
 SpectroWaterfallGraphs             40
@@ -3983,8 +3995,7 @@ ModeOrder                          player,radio,audiobook
 BlackBackground                    true
 RemoteApp                          false
 RemoteAppPort                      4747
-)WIZ",
-R"WIZ(RemoteAppPin                       (empty)
+RemoteAppPin                       (empty)
 ShareProfiles                      false
 SpectroHistory                     true
 BookmarkAsk                        true
@@ -4127,6 +4138,7 @@ SpectroFull                        U
 ChladniMenu                        >
 ChladniFull                        CTRL+G
 ChladniWindow                      CTRL+W
+VideoExtraWindow                   CTRL+E
 NormMenu                           V
 VisualsMenu                        :
 VideoFx                            g

@@ -196,6 +196,8 @@ VideoFrameRate=25
 ## pictures a second the video is decoded at: 25 (every video at 25, as it always was: light on the processor and the terminal; a 30 fps video loses every sixth picture) | 60 (the video's own rate, up to 60: smoother motion for 30, 50 and 60 fps videos, up to 2.4 times the decoding, effect and terminal work; the buffer holds fewer seconds)
 VideoHardwareDecoding=false
 ## true | false (default false) -- the video is decoded by the graphics card where the system and the video allow it (ffmpeg -hwaccel auto; the processor does the rest as before). Takes effect with the next video or seek. Helps most with large H.264 / HEVC videos; if a video shows garbage or green pictures, set it to false
+ExtraWindowBar=always
+## always (default: the system's title bar and border on the extra windows: oscilloscope, spectrogram, MilkDrop, Chladni, video) | auto (no bar; it comes when the mouse touches the top edge of a window and goes when the mouse leaves) | never (no bar at all: ESC or Q close, F is the full screen). Without a bar a click on the picture and a drag moves the window. Takes effect with the next window you open.
 ProcessingThreads=auto
 ## auto (default: half of the processor's cores, at most 4) | 1 .. 16 -- how many threads share the work on the video (the picture's looks and effects, the Sixel encoding, the ffmpeg decoder). More cores smooth a video on a busy machine; the sound is never held back by it. (MOUSIKI_FX_THREADS= in the environment overrides it)
 VideoBuffer=32
@@ -923,6 +925,7 @@ HKeySpectroFull="U"
 HKeyChladniMenu=">"
 HKeyChladniFull="CTRL+G"
 HKeyChladniWindow="CTRL+W"
+HKeyVideoExtraWindow="CTRL+E"
 HKeyScopeBig="="
 HKeyScopeWindow=")"
 HKeySpectroWindow="("

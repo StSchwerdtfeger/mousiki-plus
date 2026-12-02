@@ -344,7 +344,7 @@ std::vector<std::string> App::build_eq_panel() const {
     if (eq_->naming) {
         push_legend_block(lines, W, border_bottom, {"Type a name (max " + std::to_string(kEqNameMaxBytes) + " characters)", "An existing custom name is replaced", "[ENTER] save  [ESC] cancel"}, legend_row, legend_bottom);
     } else {
-        push_legend_block(lines, W, border_bottom, {"[</>] band  [UP/DOWN] gain  [,/.] preset  [0] zero", "[S] save preset  [DEL/X] delete preset", "[SPACE] on/off  [R] flat  [" + hotkey_text("HKeyEqualizer", "E") + " / ESC] close"}, legend_row, legend_bottom);
+        push_legend_block(lines, W, border_bottom, {"[</>] band  [↑↓] gain  [,/.] preset  [0] zero", "[S] save preset  [DEL/X] delete preset", "[SPACE] on/off  [R] flat  [" + hotkey_text("HKeyEqualizer", "E") + " / ESC] close"}, legend_row, legend_bottom);
     }
     return lines;
 }

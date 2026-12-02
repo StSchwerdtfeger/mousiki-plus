@@ -88,6 +88,10 @@ void spectro_gradient(const Style& s) {
 // The short texts of the DESCRIPTION box: what an option does, in a few plain lines. "" = nothing to say (the row has a preview or none).
 std::string desc_of(int id) {
     switch (id) {
+        case kRsWindowBar:
+            return "The title bar of the extra windows.\nalways: the system's bar.\nauto: no bar; it comes when the mouse touches the top edge of the window and goes when it leaves.\nnever: no bar at all.\nWithout a bar a click on the picture and a drag moves the window. One value for all modes; the next window you open.";
+        case kRsProcThreads:
+            return "auto: half of the cores, at most 4, share the work on the pictures (the figures and their effects, the Sixel encoding).\n1 to 16: that many threads. More threads help a busy picture on a many-core processor.\nOne value for all modes.";
         case kRsTermSize:
             return "The terminal's size at the start (columns x rows); 0 leaves the terminal as it is.\n[ Back to default ] puts it back to 120 x 32.";
         case kRsPauseFade:
@@ -225,7 +229,7 @@ PvKind kind_of(int id, const RadioSettings& c) {
         case kRsPlayback: return kPvPlay;
         case kRsMdUseFx: case kRsMdFx: case kRsMdColors: case kRsMdShowName: case kRsMdBright: case kRsMdSat: case kRsMdContrast: case kRsMdDither: return kPvMilk;
         case kRsUseChladni: case kRsChStyle: case kRsChShape: case kRsChGrains: case kRsChVoices: case kRsChMorph: case kRsChAgit: case kRsChLineW: case kRsChGlow: case kRsChPersist:
-        case kRsChMinF: case kRsChMaxF: case kRsChComplex: case kRsChLayout: case kRsChPalette: case kRsChFps: case kRsChThresh: case kRsChUseFx: case kRsChFx: case kRsChDither:
+        case kRsChMinF: case kRsChMaxF: case kRsChComplex: case kRsChLayout: case kRsChPalette: case kRsChFps: case kRsChThresh: case kRsChUseFx: case kRsChFx: case kRsChDither: case kRsChWinRes:
             return kPvChladni;   // (the live figure; Use Chladni shows it as well)
         case kRsMdPreset: return c.md_default_preset.empty() ? kPvDesc : kPvMilk;   // (its own preset live once one is chosen; before, the description)
         default: return desc_of(id).empty() ? kPvNone : kPvDesc;

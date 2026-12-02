@@ -131,7 +131,7 @@ std::vector<std::string> App::build_audio_device_panel() const {
     for (const std::string& l : wrap_lines("The choice is the same for the music player, the radio and the audio books. A playing track moves to the new device at once.", inner, 3))
         lines.push_back(row(l, false));
     lines.push_back(row("", false));
-    lines.push_back(centred_bottom(settings_, W, "[UP/DOWN] [ENTER] use  [r] look again  [ESC] close", border_bottom));
+    lines.push_back(centred_bottom(settings_, W, "[↑↓] [ENTER] use  [r] look again  [ESC] close", border_bottom));
     return lines;
 }
 

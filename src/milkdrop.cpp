@@ -4,6 +4,7 @@
 #include "console_log.h"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -995,6 +996,12 @@ void Milkdrop::run() {
         const unsigned char* r = glGetString ? glGetString(kGL_RENDERER) : nullptr;
         std::lock_guard<std::mutex> lk(mu_);
         renderer_ = r ? reinterpret_cast<const char*>(r) : "?";
+        std::string low = renderer_;
+        for (char& c : low) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        const bool soft = low.find("llvmpipe") != std::string::npos || low.find("softpipe") != std::string::npos || low.find("swrast") != std::string::npos ||
+                          low.find("software") != std::string::npos || low.find("gdi generic") != std::string::npos || low.find("basic render") != std::string::npos;
+        ConsoleLog::instance().log_basic("milkdrop: rendering on " + renderer_ + (soft ? " (the PROCESSOR draws it -- no graphics card in use; slow)" : " (graphics card)") +
+                                         (o_gpu.empty() || o_gpu == "auto" ? std::string() : ", GPU choice: " + o_gpu));
     }
     // --- projectM and its preset list
     pm_handle pm = g_pm.create_with_opengl_load_proc(gl_proc, nullptr);

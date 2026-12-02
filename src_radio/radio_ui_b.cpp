@@ -1401,7 +1401,7 @@ std::vector<std::string> build_adev_overlay(const RadioSettings& c, const Settin
     for (const std::string& l : wrap_lines("The choice is the same for the music player, the radio and the audio books. The stream moves to the new device at once.", inner, 3))
         lines.push_back(row(l, false));
     lines.push_back(row("", false));
-    lines.push_back(bottom("[UP/DOWN] [ENTER] use  [r] look again  [ESC] close"));
+    lines.push_back(bottom("[↑↓] [ENTER] use  [r] look again  [ESC] close"));
     return lines;
 }
 std::vector<std::string> build_bars_overlay(const RadioSettings& c, const UiModel& m) {
@@ -1431,7 +1431,7 @@ std::vector<std::string> build_bars_overlay(const RadioSettings& c, const UiMode
         lines.push_back(frame(ri == at ? "\x1b[7m" + padded + kReset : padded, thumb ? border + "\xe2\x94\x83" + kReset : bar));
     }
     lines.push_back(frame(spaces(inner), bar));
-    const std::string hint = truncate_str("[UP/DOWN] row  [LEFT/RIGHT] change  [r] reset", inner);
+    const std::string hint = truncate_str("[↑↓] row  [←→] change  [r] reset", inner);
     lines.push_back(frame(hint + spaces(std::max(0, inner - display_width(hint))), bar));
     const std::string b = " [B / ESC] close ";
     const int dashes = std::max(0, W - 2 - display_width(b));

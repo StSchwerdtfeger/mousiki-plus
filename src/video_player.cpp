@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <sstream>
+#include <thread>
 
 namespace muisc {
 namespace {
@@ -1219,6 +1220,49 @@ bool VideoPlayer::next_pts(double& pts) {
     return true;
 }
 
+
+// Says in the console log how the video is decoded: asks ffmpeg once more for one picture, verbosely, and reads what it reports (the real decoder
+// is only known to ffmpeg: "-hwaccel auto" silently falls back to the processor when no graphics device can be opened). Runs in its own short-lived thread.
+static void log_decode_path(std::string path, double from, bool hw, int threads) {
+    std::vector<std::string> a = {"ffmpeg", "-v", "verbose", "-nostdin"};
+    if (hw) { a.push_back("-hwaccel"); a.push_back("auto"); }
+    if (threads > 0) { a.push_back("-threads"); a.push_back(std::to_string(threads)); }
+    a.push_back("-ss"); a.push_back(fmt_seconds(from));
+    a.push_back("-i"); a.push_back(path);
+    for (const char* t : {"-an", "-frames:v", "1", "-f", "null", "-"}) a.push_back(t);
+    std::string out;   // (read here, not with run_capture(): that would put ffmpeg's whole verbose text into the console log)
+    if (std::unique_ptr<ChildProcess> child = spawn_capture(a, true)) {
+        char b[4096];
+        std::ptrdiff_t n;
+        while ((n = child->read(b, sizeof b)) > 0 && out.size() < (1u << 20)) out.append(b, static_cast<size_t>(n));
+    }
+    std::string codec, used, why;
+    std::istringstream in(out);
+    for (std::string line; std::getline(in, line);) {
+        if (codec.empty()) {
+            const size_t v = line.find("Video: ");
+            if (v != std::string::npos && line.find("Stream #") != std::string::npos) {
+                const size_t e = line.find_first_of(" ,(", v + 7);
+                codec = line.substr(v + 7, e == std::string::npos ? std::string::npos : e - v - 7);
+            }
+        }
+        if (line.find("Using auto hwaccel type") != std::string::npos || line.find("Using hwaccel") != std::string::npos) used = line;
+        else if (line.find("Auto hwaccel disabled") != std::string::npos) why = line;
+    }
+    std::string how;
+    if (!hw) how = "the processor (software); Video Hardware Decoding is off";
+    else if (!used.empty()) {
+        const size_t p = used.find("type ");
+        how = "the graphics card (" + (p == std::string::npos ? used : used.substr(p + 5, used.find(' ', p + 5) - (p + 5))) + ")";
+    } else how = "the processor (software); hardware decoding was asked for but ffmpeg found no usable graphics device" + (why.empty() ? std::string() : " (" + why + ")");
+    const unsigned hc = std::max(1u, std::thread::hardware_concurrency());
+    const int fx = g_fx_threads.load(std::memory_order_relaxed);
+    ConsoleLog::instance().log_basic("video: decoded by " + how + "; codec " + (codec.empty() ? std::string("?") : codec) +
+                                     "; decoder threads " + (threads > 0 ? std::to_string(threads) : std::string("auto (ffmpeg's choice)")) +
+                                     "; looks/screen threads " + (fx > 0 ? std::to_string(fx) : std::to_string(std::clamp(static_cast<int>(hc) / 2, 1, 4)) + " (auto)") +
+                                     "; " + std::to_string(hc) + " cores");
+}
+
 void VideoPlayer::run(uint64_t gen, double from, int w, int h) {
     const bool sharp = run_sharp_;
     const int rnum = run_num_, rden = run_den_;
@@ -1267,6 +1311,7 @@ void VideoPlayer::run(uint64_t gen, double from, int w, int h) {
         std::unique_lock<std::mutex> lk(m_);
         cv_.wait(lk, [&] { return gen != gen_ || q_.size() < queue_max(frame_bytes); });
         if (gen != gen_) return;
+        if (n == 1) { const bool hwf = g_hw_decode.load(std::memory_order_relaxed); const int thf = g_decode_threads.load(std::memory_order_relaxed); std::thread(log_decode_path, path_, from, hwf, thf).detach(); }
         if (n == 1) ConsoleLog::instance().log_basic("video: first frame after " + std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started_at_).count()) + " ms (" + std::to_string(w) + "x" + std::to_string(h) + ")");
         q_.push_back(std::move(f));
     }

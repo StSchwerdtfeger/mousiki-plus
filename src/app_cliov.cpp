@@ -469,9 +469,9 @@ void App::build_cliov_screen(std::ostringstream& frame, int W, int target_height
             R.push_back(box_line(i >= 0 && i < n ? truncate_str(o.out[static_cast<size_t>(i)], rw - 4) : std::string(), rw, border));
         }
     }
-    std::vector<std::string> items = {"[CTRL+S] save", "[CTRL+R] run", "[SHIFT+UP/DOWN] mark lines", "[TAB] library", "[ESC] close"};
+    std::vector<std::string> items = {"[CTRL+S] save", "[CTRL+R] run", "[SHIFT+↑↓] mark lines", "[TAB] library", "[ESC] close"};
     if (o.focus == 1 && o.mark >= 0) items = {"[CTRL+C] copy", "[CTRL+X] cut", "[DEL] delete", "[CTRL+V] replace", "[ESC] unmark"};
-    if (o.help_open) items = {"[UP/DOWN] scroll", "[PgUp/PgDn] page", "[HOME/END]", "[ESC] back"};
+    if (o.help_open) items = {"[↑↓] scroll", "[PgUp/PgDn] page", "[HOME/END]", "[ESC] back"};
     const std::string leg = legend_text(items, " | ", rw - 4);
     R.push_back(box_bottom(rw, o.focus == 1 && o.mark < 0 && !o.note.empty() && o.prompt == 0 ? truncate_str(o.note, rw - 6) : leg, border));
 

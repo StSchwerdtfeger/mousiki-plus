@@ -90,7 +90,7 @@ std::string App::build_chladni_full(int W, const char* clear_prefix) const {
         const int rows_all = std::max(2, term_rows_ - (gfxs_.proto == GfxProto::Sixel ? 1 : 0));
         std::vector<std::string> pic;
         bool image1 = false;
-        if (chladni_win_on_ || (settings_.chladni.style == 1 && gfxs_.proto != GfxProto::None)) {
+        if (settings_.chladni.style == 1 && (chladni_win_on_ || gfxs_.proto != GfxProto::None)) {
             image1 = chladni_draw(pic, W, rows_all, 0, 0, false, 3, false, false);
             if (!image1) pic.clear();
         }
@@ -113,7 +113,7 @@ std::string App::build_chladni_full(int W, const char* clear_prefix) const {
     const ChladniSettings& cs = settings_.chladni;
     std::vector<std::string> body;
     bool image = false;
-    if (chladni_win_on_ || (cs.style == 1 && gfxs_.proto != GfxProto::None)) {
+    if (cs.style == 1 && (chladni_win_on_ || gfxs_.proto != GfxProto::None)) {
         image = chladni_draw(body, cols, rows, 1, 1, false, 2, false, false);
         if (!image) body.clear();
     }
@@ -130,7 +130,7 @@ std::string App::build_chladni_full(int W, const char* clear_prefix) const {
         f << bar << "\n";
     }
     const std::string keys = "[" + hotkey_text("HKeyChladniMenu", ">") + "] Options  [f] Picture only  [" + hotkey_text("HKeyChladniWindow", "CTRL+W") + "] Window  [" + hotkey_text("HKeyChladniFull", "CTRL+G") + " / ESC] Close";
-    const std::string foot = scope_pick_head({"[LEFT/RIGHT] Image / Braille  " + keys, keys}, W - 6);
+    const std::string foot = scope_pick_head({"[←→] Image / Braille  " + keys, keys}, W - 6);
     f << centred_bottom(settings_, W, foot, border_bottom) << "\n";
     return clamp_output_rows(f.str(), term_rows_);
 }

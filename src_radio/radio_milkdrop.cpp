@@ -530,7 +530,7 @@ std::vector<std::string> build_md_overlay(const Style& s, const UiModel& m) {
         lines.push_back(row("Not available: " + why, false, true));
         lines.push_back(row("Install projectM 4 and a preset pack (see the manual).", false, true));
     }
-    push_legend_block(s, lines, W, {"[UP/DOWN] select   [LEFT/RIGHT] change   [ENTER] change / open",
+    push_legend_block(s, lines, W, {"[↑↓] select   [←→] change   [ENTER] change / open",
                                     "[N] / [B] next / previous   [L] lock   [P] preset overlay   [" + menus_key_label(c, "VisualsMenu") + " / ESC] close"});
     return lines;
 }
@@ -622,10 +622,10 @@ std::vector<std::string> build_mdb_screen(const Style& s, const UiModel& m, int 
     }
     const int in_w = W - 2;
     std::string leg1, leg2;
-    if (b.typing) { leg1 = "type to search (fuzzy)  [UP/DOWN] select"; leg2 = "[ENTER] to the list  [ESC] clear"; }
-    else if (b.searching) { leg1 = "[UP/DOWN] select  [ENTER] choose  [a] add to favourites  [A] add to a folder"; leg2 = "[F] favourites  [/] search  [ESC / LEFT] clear"; }
-    else if (b.in_favs) { leg1 = "[UP/DOWN] select  [ENTER] choose  [D] remove from favourites  [U] undo remove"; leg2 = "[A] add to a folder  [/] search  [E] effect  [LEFT] back  [ESC] close"; }
-    else if (!b.in_user.empty()) { leg1 = "[UP/DOWN] select  [ENTER] choose  [D] remove from this folder  [U] undo remove"; leg2 = "[F] favourites  [A] add to another folder  [/] search  [E] effect  [LEFT] back  [ESC] close"; }
+    if (b.typing) { leg1 = "type to search (fuzzy)  [↑↓] select"; leg2 = "[ENTER] to the list  [ESC] clear"; }
+    else if (b.searching) { leg1 = "[↑↓] select  [ENTER] choose  [a] add to favourites  [A] add to a folder"; leg2 = "[F] favourites  [/] search  [ESC / LEFT] clear"; }
+    else if (b.in_favs) { leg1 = "[↑↓] select  [ENTER] choose  [D] remove from favourites  [U] undo remove"; leg2 = "[A] add to a folder  [/] search  [E] effect  [LEFT] back  [ESC] close"; }
+    else if (!b.in_user.empty()) { leg1 = "[↑↓] select  [ENTER] choose  [D] remove from this folder  [U] undo remove"; leg2 = "[F] favourites  [A] add to another folder  [/] search  [E] effect  [LEFT] back  [ESC] close"; }
     else { leg1 = "[ENTER] choose / open  [F] favourites  [a] add to favourites  [A] add to a folder  [N] new folder"; leg2 = "[D] delete folder  [U] undo delete  [/] search  [E] effect  [LEFT] up  [ESC] close"; }
     // (SHIFT+a / SHIFT+u are the capitals here) The legend as in the player: line 1 centred on the bottom border, line 2 below the box, both in the border colour.
     out.push_back(box_bottom_centred(s, W, truncate_str(leg1, W - 6), s.border_bottom));

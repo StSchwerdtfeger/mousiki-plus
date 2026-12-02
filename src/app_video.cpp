@@ -704,6 +704,15 @@ private:
 bool App::video_draw(std::vector<std::string>& rows, int W, int H, int abs_col, int abs_row, bool second_slot, double t, int mode,
                      const std::vector<std::string>& ov, int ov_w, bool flush_bottom, bool trim_right, VideoPlayer* vp, const fs::path* look_track) const {
     // vp / look_track: the Style Option preview draws another track's video with its own look (a player of its own); else the playing one
+    if (!vp && video_win_on_) {   // the video is in its own window: nothing is decoded, converted or sent here; a note in the place instead
+        rows.assign(static_cast<size_t>(std::max(0, H)), std::string(static_cast<size_t>(std::max(0, W)), ' '));
+        if (H > 0 && W > 8) {
+            const std::string msg = truncate_str("The video is in its own window (" + hotkey_text("HKeyVideoExtraWindow", "CTRL+E") + " brings it back)", W);
+            const int pad = std::max(0, (W - display_width(msg)) / 2);
+            rows[static_cast<size_t>(H / 2)] = std::string(static_cast<size_t>(pad), ' ') + msg + std::string(static_cast<size_t>(std::max(0, W - pad - display_width(msg))), ' ');
+        }
+        return true;
+    }
     if (!vp) video_ensure_source();
     VideoPlayer& V = vp ? *vp : video_;
     return video_draw_src(V, vp == nullptr, true, video_pic_key_, rows, W, H, abs_col, abs_row, second_slot, t, mode, ov, ov_w, flush_bottom, trim_right, look_track);
@@ -827,6 +836,116 @@ private:
     bool has_ = false, stop_ = false;
     std::thread th_;
 };
+
+// The video window: the picture is decoded at the size the window shows (the video decoder is the one of the screen, which draws a note meanwhile), and
+// the video's look (effect, colours) is put over it on a thread of its own before the picture goes to the window.
+struct VideoWinWorker {
+    VideoWinWorker() { th_ = std::thread([this] { run(); }); }
+    ~VideoWinWorker() {
+        { std::lock_guard<std::mutex> lk(m_); stop_ = true; }
+        cv_.notify_all();
+        if (th_.joinable()) th_.join();
+    }
+    // The newest picture replaces one that the thread has not taken yet.
+    void post(const VideoFrame& f, const VideoLook& look) {
+        { std::lock_guard<std::mutex> lk(m_); frame_ = f; look_ = look; has_ = true; }
+        cv_.notify_all();
+    }
+private:
+    void run() {
+        const auto t0 = std::chrono::steady_clock::now();
+        for (;;) {
+            VideoFrame f;
+            VideoLook look;
+            {
+                std::unique_lock<std::mutex> lk(m_);
+                cv_.wait(lk, [this] { return stop_ || has_; });
+                if (stop_) return;
+                f = std::move(frame_);
+                look = look_;
+                has_ = false;
+            }
+            if (f.w < 2 || f.h < 2 || f.rgb.size() != static_cast<size_t>(f.w) * f.h * 3) continue;
+            if (look.active()) VideoPlayer::apply_look(f, look, std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(), false, nullptr);
+            if (f.rgb.size() == static_cast<size_t>(f.w) * f.h * 3) video_window_push(f.rgb.data(), f.w, f.h);
+        }
+    }
+    std::mutex m_;
+    std::condition_variable cv_;
+    VideoFrame frame_;
+    VideoLook look_;
+    bool has_ = false, stop_ = false;
+    std::thread th_;
+};
+
+void App::video_window_toggle() {
+    if (video_window_running()) {
+        video_window_close();
+        video_win_on_ = false;
+        video_wk_.reset();
+        video_pic_key_.clear();
+        force_redraw_ = true;
+        status_line_ = "Video window closed";
+        return;
+    }
+    std::string err;
+    video_win_title_.clear();
+    video_win_on_ = true;
+    video_window_sync(false);   // the title is there before the first picture
+    if (!video_window_open(&err)) {
+        video_win_on_ = false;
+        status_line_ = err;
+        return;
+    }
+    video_pic_key_.clear();
+    force_redraw_ = true;
+    status_line_ = "Video window opened: F / double-click fullscreen, T always on top, ESC or " + hotkey_text("HKeyVideoExtraWindow", "CTRL+E") + " closes";
+}
+
+// Every frame while the window is open.
+void App::video_window_sync(bool check_alive) {
+    if (!video_win_on_) { video_wk_.reset(); return; }
+    if (check_alive && !video_window_running()) {   // closed from its side (its X, ESC, q) or failed
+        video_win_on_ = false;
+        video_wk_.reset();
+        video_pic_key_.clear();
+        force_redraw_ = true;
+        const std::string e = video_window_take_error();
+        status_line_ = e.empty() ? "Video window closed" : e;
+        return;
+    }
+    std::string title;
+    if (has_track_) { const TrackMetadata dm = display_metadata(); title = dm.artist.empty() ? dm.name : dm.artist + " - " + dm.name; }
+    if (title != video_win_title_ || !check_alive) {
+        video_win_title_ = title;
+        MilkWinConfig c;
+        c.stretch = 0;   // (the picture keeps the video's proportions: bars where the window is another shape)
+        std::snprintf(c.title, sizeof c.title, "%s", title.c_str());
+        video_window_set_config(c);
+    }
+    if (!check_alive || !has_track_) return;
+    video_ensure_source();
+    if (!video_.has_video()) return;
+    if (device_->play_pending_gen.load() != 0) return;   // (the audio of a new track is still being handed over: its clock is not in yet)
+    // The size: the video's own proportions inside a 4:3 box as wide as the Video Resolution says (the window scales it to its own size).
+    const int res = video_res_for();
+    int pw = res > 0 ? video_res_width(res, false) : 960;
+    pw = std::clamp(std::min(pw, std::max(320, video_.source_width())), 320, 3840);
+    int dw = 0, dh = 0;
+    video_.fit(pw, pw * 3 / 4, 1.0, dw, dh);
+    const bool paused = player_.is_paused();
+    double t = std::max(0.0, player_.smooth_elapsed());
+    const double vdur = video_.duration();
+    if (vdur > 1.0 && t >= vdur) t = std::fmod(t, vdur);   // (a video shorter than the track plays again from its start)
+    video_.set_buffer_mb(settings_.video_buffer);
+    video_.set_sharp(res > 0);
+    video_.set_rate_mode(settings_.video_fps);
+    bool fresh = false;
+    const VideoFrame* f = video_.frame_for(t, dw, dh, !paused, &fresh);
+    const bool first = !video_wk_;
+    if (!video_wk_) video_wk_ = std::make_shared<VideoWinWorker>();
+    if (f && f->w >= 2 && (fresh || first)) video_wk_->post(*f, video_look_for(current_.path));
+}
 
 void App::apply_processing_options() const {
     VideoPlayer::set_fx_threads(settings_.proc_threads);
@@ -1755,7 +1874,7 @@ std::string App::build_video_full(int W, const char* clear_prefix) const {
     const std::string fx = std::string("Effect: ") + (VL.source_md ? (milkdrop_eff().fx_on ? video_fx_name(video_fx_canon(std::clamp(md_track_fx_ >= 0 ? md_track_fx_ : settings_.milkdrop_fx, 0, kVideoFxCount - 1))) : "Off")
                                                                     : video_fx_name(video_fx_for(current_.path)));
     const std::string keys = "[" + hotkey_text("HKeyVideoFull", "v") + " / ESC] Close";
-    const std::string lay = std::string("[SHIFT+UP/DOWN] Layout: ") + (VL.source_md ? kMdLayoutName[std::clamp(settings_.milkdrop_layout, 0, 4)] : kLayoutName[VL.video_l]);
+    const std::string lay = std::string("[SHIFT+↑↓] Layout: ") + (VL.source_md ? kMdLayoutName[std::clamp(settings_.milkdrop_layout, 0, 4)] : kLayoutName[VL.video_l]);
     const std::string grid = "[SHIFT+g] Grid/Scale";
     const bool md_here = VL.md_ok;   // (projectM installed: the m key switches)
     const std::string opts = std::string("[" + hotkey_text("HKeyVideo", "&") + "] Options  [f] " + std::string(VL.source_md ? "Viz. only" : "Video only")) + (VL.has_o ? "  [" + hotkey_text("HKeyOscMenu", "O") + "] Osci" : "") +
@@ -1778,7 +1897,7 @@ std::string App::build_video_full(int W, const char* clear_prefix) const {
     };
     // line 1 sits ON the bottom border line: what changes the picture | line 2 below the box, in the otherwise empty last terminal row:
     // the panels and leaving (the same commands at every size; only the wording gets shorter)
-    const std::string l1 = pick({"[UP/DOWN] " + fx + "   " + lay + "   " + tab + "   " + grid,
+    const std::string l1 = pick({"[↑↓] " + fx + "   " + lay + "   " + tab + "   " + grid,
                                  "[↑↓] " + fx + "   [SHIFT+↑↓] Layout   [TAB] Lyrics   " + grid,
                                  "[↑↓] Effect   [SHIFT+↑↓] Layout   [TAB] Lyrics   [SHIFT+g] Grid"}, W - 6);
     const std::string ovl = "[" + hotkey_text("HKeyQueueOverlay", "K") + "] Queue  [" + hotkey_text("HKeyListOverlay", "L") + "] List  [" + hotkey_text("HKeyFolderOverlay", "F") + "] Folders";

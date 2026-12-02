@@ -63,7 +63,7 @@ std::vector<std::string> cli_pane_rows(const Style& s, const UiModel& m, int inn
     const std::vector<OutLine> lines = wrapped_out(m.cli.out, inner);
     if (lines.empty()) {
         v.push_back(seg_line({{s.header, "type a command after c: and press ENTER (help lists them)"}}, inner));
-        v.push_back(seg_line({{s.header, "UP / DOWN recall earlier lines, ESC leaves the command line"}}, inner));
+        v.push_back(seg_line({{s.header, "↑↓ recall earlier lines, ESC leaves the command line"}}, inner));
         while (static_cast<int>(v.size()) < rows) v.push_back(blank());
     } else {
         const int n = static_cast<int>(lines.size());
@@ -106,8 +106,8 @@ std::vector<std::string> build_console(const Style& s, const UiModel& m, int W, 
         }
         out.push_back(box_bottom(s, W, up > 0 ? "scrolled up " + std::to_string(up) + (foot.empty() ? std::string() : " | " + foot) : foot, s.border_bottom));
     };
-    const std::string tab_hint = "[TAB] other box | [UP/DOWN] scroll | [HOME/END] | [v] verbose log | [ESC] close";
-    pane(std::string("CONSOLE / LOGS") + (verbose ? " (verbose)" : ""), ConsoleLog::instance().lines(), log_rows, 0, !two ? "[UP/DOWN] scroll | [v] verbose log | [ESC] close" : std::string());
+    const std::string tab_hint = "[TAB] other box | [↑↓] scroll | [HOME/END] | [v] verbose log | [ESC] close";
+    pane(std::string("CONSOLE / LOGS") + (verbose ? " (verbose)" : ""), ConsoleLog::instance().lines(), log_rows, 0, !two ? "[↑↓] scroll | [v] verbose log | [ESC] close" : std::string());
     if (status_rows >= 2) pane("STATUS MESSAGES", c.status, status_rows, 1, cli_rows == 0 ? tab_hint : std::string());
     if (cli_rows > 0) {
         const bool focus = fpane == 2;
@@ -120,7 +120,7 @@ std::vector<std::string> build_console(const Style& s, const UiModel& m, int W, 
             out.push_back(box_line(s, i >= 0 && i < n ? out_row(s, lines[static_cast<size_t>(i)], inner) : spaces(inner), s.border));
         }
         out.push_back(box_line(s, field_row(s.search_idle, "> ", c.buf, c.edit, focus, inner, c.note, s.legend, false, s.search), s.border));
-        out.push_back(box_bottom(s, W, focus ? "[ENTER] run | [UP/DOWN] history | [CTRL+RIGHT] complete | [TAB] next box | [ESC] clear, then close" : tab_hint, s.border_bottom));
+        out.push_back(box_bottom(s, W, focus ? "[ENTER] run | [↑↓] history | [CTRL+RIGHT] complete | [TAB] next box | [ESC] clear, then close" : tab_hint, s.border_bottom));
     }
     while (static_cast<int>(out.size()) < rows) out.push_back(spaces(W));
     return out;
@@ -234,9 +234,9 @@ std::vector<std::string> build_cliov(const Style& s, const UiModel& m, int W, in
             R.push_back(box_line(s, seg_line({{s.list, pad_right(truncate_str(i >= 0 && i < n ? o.out[static_cast<size_t>(i)] : std::string(), rinner), rinner)}}, rinner), s.border));
         }
     }
-    std::vector<std::string> items = {"[CTRL+S] save", "[CTRL+R] run", "[SHIFT+UP/DOWN] mark lines", "[TAB] library", "[ESC] close"};
+    std::vector<std::string> items = {"[CTRL+S] save", "[CTRL+R] run", "[SHIFT+↑↓] mark lines", "[TAB] library", "[ESC] close"};
     if (o.focus == 1 && o.mark >= 0) items = {"[CTRL+C] copy", "[CTRL+X] cut", "[DEL] delete", "[CTRL+V] replace", "[ESC] unmark"};
-    if (o.help_open) items = {"[UP/DOWN] scroll", "[PgUp/PgDn] page", "[HOME/END]", "[ESC] back"};
+    if (o.help_open) items = {"[↑↓] scroll", "[PgUp/PgDn] page", "[HOME/END]", "[ESC] back"};
     const std::string leg = legend_text(items, " | ", rw - 4);
     R.push_back(box_bottom(s, rw, o.focus == 1 && o.mark < 0 && !o.help_open && !o.note.empty() && o.prompt == 0 ? truncate_str(o.note, rw - 6) : leg, s.border_bottom));
 

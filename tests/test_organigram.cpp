@@ -144,9 +144,10 @@ TEST(organigram_video_sits_under_visualizations) {
     CHECK(vis > 0 && video > 0);
     CHECK_EQ(org::parent_of(t, video), vis);
     const auto kids = org::children_of(t, video);
-    CHECK_EQ(kids.size(), static_cast<size_t>(2));
+    CHECK_EQ(kids.size(), static_cast<size_t>(3));
     CHECK_EQ(std::string(t.n[kids[0]].action), std::string("HKeyVideo"));
     CHECK_EQ(std::string(t.n[kids[1]].action), std::string("HKeyVideoFull"));
+    CHECK_EQ(std::string(t.n[kids[2]].action), std::string("HKeyVideoExtraWindow"));
     for (int i = 0; i < t.count; ++i) CHECK(std::string(t.n[i].title) != "Cover and Video Look" || org::children_of(t, i).size() == 1);   // only the style options stay
 }
 

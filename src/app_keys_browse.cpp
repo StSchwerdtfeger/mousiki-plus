@@ -114,6 +114,8 @@ bool App::browse_open_key(const std::string& action, int key, int lookup_key, si
         if (chladni_full_) { scope_big_ = false; spectro_.full = false; }
         force_redraw_ = true;
         status_line_ = chladni_full_ ? "chladni: full screen (ESC or " + hotkey_text("HKeyChladniFull", "CTRL+G") + " closes, " + hotkey_text("HKeyChladniMenu", ">") + " options)" : "";
+    } else if (action == "HKeyVideoExtraWindow") { // CTRL+E: the video in its own window
+        video_window_toggle();
     } else if (action == "HKeyChladniWindow") { // CTRL+W: the figures in their own window
         chladni_window_toggle();
     } else if (action == "HKeyScopeBig") { // SHIFT+0: the big oscilloscope overlay on / off

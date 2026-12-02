@@ -65,6 +65,7 @@ inline const RefHotkeyRow kRefRows[] = {
     {nullptr, "HKeySpectroWindow", "Spectrogram Window"}, // the spectrogram in its own (graphics card) window
     {nullptr, "HKeyChladniMenu", "Chladni Options"},
     {nullptr, "HKeyChladniFull", "Chladni Full Screen"},
+    {nullptr, "HKeyVideoExtraWindow", "Video Window"},   // the video in its own (graphics card) window
     {nullptr, "HKeyChladniWindow", "Chladni Window"},   // the Chladni figures in their own (graphics card) window
     // --- Search ---
     {"SEARCH", "HKeySearch", "Search Local"},   // the prefixes typed in the box (y: sc: b: p: f: r: a:) are fixed, see the cheat sheet

@@ -9,6 +9,7 @@
 #include "app_dirs.h"
 #include "scope_window.h"
 #include "scope_sdl.h"
+#include "settings.h"
 #include "spectrogram.h"
 #include "string_util.h"
 
@@ -166,6 +167,8 @@ int spectro_window_main() {
     if (!R) { write_error(std::string("spectrogram window: no usable renderer: ") + A.GetError()); A.DestroyWindow(win); A.Quit(); return 5; }
     if (geo.full) A.SetWindowFullscreen(win, sdl::kWinFullscreenDesktop);
     if (geo.top && A.SetWindowAlwaysOnTop) A.SetWindowAlwaysOnTop(win, 1);
+    sdl::Chrome chrome;
+    chrome.init(A, win, muisc::config_value("ExtraWindowBar"));
 
     const char* shot_path = std::getenv("MOUSIKI_SPECTRO_SHOT");   // tests: save frame N as a PPM picture
     const int shot_frame = std::getenv("MOUSIKI_SPECTRO_SHOT_FRAME") ? muisc::atoi_safe(std::getenv("MOUSIKI_SPECTRO_SHOT_FRAME")) : 240;
@@ -220,12 +223,14 @@ int spectro_window_main() {
                     A.SetWindowAlwaysOnTop(win, geo.top ? 1 : 0);
                 }
             } else if (type == sdl::kEvMouseDown) {
+                chrome.mouse_down(A, win, ev);
                 if (ev[18] >= 2) {
                     const bool full = (A.GetWindowFlags(win) & sdl::kWinFullscreenDesktop) == sdl::kWinFullscreenDesktop;
                     A.SetWindowFullscreen(win, full ? 0 : sdl::kWinFullscreenDesktop);
                 }
             } else if (type == sdl::kEvTargetsReset || type == sdl::kEvDeviceReset) { resized = true; tex_key.clear(); }
         }
+        chrome.update(A, win, A.GetPerformanceCounter(), static_cast<double>(A.GetPerformanceFrequency()));
         if (S.eof.load()) quit = true;
         if (quit) break;
         {

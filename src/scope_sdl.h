@@ -4,6 +4,8 @@
 // SDL2's ABI is stable across all 2.x releases, and sdl2-compat (SDL2 on top of SDL3) provides the same.
 #include <cstdint>
 #include <string>
+#include <cctype>
+#include <cstdlib>
 #include <type_traits>
 #include <vector>
 
@@ -23,7 +25,7 @@ struct Version { uint8_t major, minor, patch; };
 
 constexpr uint32_t kInitVideo = 0x20;
 constexpr uint32_t kWinFullscreenDesktop = 0x1001, kWinResizable = 0x20, kWinHighDpi = 0x2000, kWinShown = 0x4;
-constexpr uint32_t kWinMinimized = 0x40, kWinHidden = 0x8;
+constexpr uint32_t kWinMinimized = 0x40, kWinHidden = 0x8, kWinMouseFocus = 0x400;
 constexpr int kPosCentered = 0x2FFF0000;
 constexpr uint32_t kRenAccelerated = 0x2, kRenVsync = 0x4, kRenTarget = 0x8;
 constexpr uint32_t kFmtARGB8888 = 0x16362004;
@@ -81,6 +83,9 @@ struct Api {
     void (*Delay)(uint32_t) = nullptr;
     int (*GetNumVideoDisplays)() = nullptr;
     int (*GetDisplayBounds)(int, Rect*) = nullptr;
+    void (*SetWindowBordered)(Window*, int) = nullptr;               // 2.0.0, optional
+    void (*SetWindowPosition)(Window*, int, int) = nullptr;          // optional
+    uint32_t (*GetGlobalMouseState)(int*, int*) = nullptr;           // 2.0.4, optional
 };
 
 inline void* lib_open() {
@@ -154,6 +159,8 @@ inline bool load(Api& a, std::string* err) {
     get(a.GetPerformanceCounter, "SDL_GetPerformanceCounter", true); get(a.GetPerformanceFrequency, "SDL_GetPerformanceFrequency", true);
     get(a.Delay, "SDL_Delay", true);
     get(a.GetNumVideoDisplays, "SDL_GetNumVideoDisplays", true); get(a.GetDisplayBounds, "SDL_GetDisplayBounds", true);
+    get(a.SetWindowBordered, "SDL_SetWindowBordered", false); get(a.SetWindowPosition, "SDL_SetWindowPosition", false);
+    get(a.GetGlobalMouseState, "SDL_GetGlobalMouseState", false);
     if (!ok) {
         if (err) *err = "SDL2 is too old (" + missing + " is missing); " + missing_hint();
         lib_close(a.lib);
@@ -161,5 +168,59 @@ inline bool load(Api& a, std::string* err) {
     }
     return ok;
 }
+
+// The window bar and the moving of the windows (the same in the four window processes).
+//   ExtraWindowBar= always (the system's title bar and border, as before), auto (no bar; it comes when the mouse touches the top edge of the window and
+//   goes when the mouse leaves it), never (no bar at all). Where there is no bar a click on the picture and a drag moves the window (a double click
+//   is still the full screen). Everything is polled from the global mouse state each frame: no event of the non-client area is needed.
+struct Chrome {
+    int mode = 0;            // 0 always, 1 auto, 2 never
+    bool shown = true;
+    bool drag = false, moved = false;
+    int gx0 = 0, gy0 = 0, wx0 = 0, wy0 = 0;
+    uint64_t away = 0;
+    static int parse(const std::string& v) {
+        std::string l;
+        for (char c : v) l += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        return (l == "auto" || l == "auto-hide" || l == "autohide" || l == "hidden") ? 1 : (l == "never" || l == "off" || l == "none") ? 2 : 0;
+    }
+    void init(Api& A, Window* win, const std::string& value) {
+        mode = parse(value);
+        if (const char* e = std::getenv("MOUSIKI_WINDOW_BAR")) mode = parse(e);
+        if (mode != 0 && A.SetWindowBordered) { A.SetWindowBordered(win, 0); shown = false; }
+        else { mode = 0; shown = true; }
+    }
+    void mouse_down(Api& A, Window* win, const unsigned char* ev) {   // the left button once: a drag may start
+        if (ev[16] != 1 || ev[18] != 1 || !A.GetGlobalMouseState || !A.SetWindowPosition) return;
+        if ((A.GetWindowFlags(win) & kWinFullscreenDesktop) == kWinFullscreenDesktop) return;
+        A.GetGlobalMouseState(&gx0, &gy0);
+        A.GetWindowPosition(win, &wx0, &wy0);
+        drag = true; moved = false;
+    }
+    void update(Api& A, Window* win, uint64_t now, double freq) {
+        if (!A.GetGlobalMouseState) return;
+        const uint32_t fl = A.GetWindowFlags(win);
+        const bool full = (fl & kWinFullscreenDesktop) == kWinFullscreenDesktop;
+        int gx = 0, gy = 0;
+        const uint32_t btn = A.GetGlobalMouseState(&gx, &gy);
+        if (drag) {
+            if (!(btn & 1) || full) drag = false;
+            else if (moved || std::abs(gx - gx0) + std::abs(gy - gy0) >= 4) { moved = true; A.SetWindowPosition(win, wx0 + gx - gx0, wy0 + gy - gy0); }
+        }
+        if (mode != 1 || full || !A.SetWindowBordered) return;
+        int wx = 0, wy = 0, ww = 0, wh = 0;
+        A.GetWindowPosition(win, &wx, &wy);
+        A.GetWindowSize(win, &ww, &wh);
+        const bool in_x = gx >= wx && gx < wx + ww;
+        if (!shown) {
+            if (!drag && (fl & kWinMouseFocus) && in_x && gy >= wy && gy < wy + 6) { A.SetWindowBordered(win, 1); shown = true; away = 0; }
+        } else {
+            const bool close_by = in_x && gy >= wy - 80 && gy < wy + 80;   // (the bar sits above the picture; 80 px covers it and a little of the picture)
+            if (close_by || (btn & 1)) away = 0;
+            else if (!away) away = now;
+            else if (static_cast<double>(now - away) / freq > 0.7) { A.SetWindowBordered(win, 0); shown = false; away = 0; }
+        }
+    }
+};
 
 } // namespace muisc::sdl

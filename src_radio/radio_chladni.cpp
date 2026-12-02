@@ -261,7 +261,7 @@ std::vector<std::string> build_chladni_full(const Style& s, const UiModel& m, co
     for (int r = 0; r < rows; ++r) out.push_back(bar + (r < static_cast<int>(body.size()) ? body[static_cast<size_t>(r)] : spaces(cols)) + bar);
     {
         const std::string keys = "[" + menus_key_label(c, "ChladniMenu") + "] Options  [f] Picture only  [" + menus_key_label(c, "ChladniWindow") + "] Window  [" + menus_key_label(c, "ChladniFull") + " / ESC] Close";
-        const std::string foot = scope_pick_head({"[LEFT/RIGHT] Image / Braille  " + keys, keys}, W - 6);
+        const std::string foot = scope_pick_head({"[←→] Image / Braille  " + keys, keys}, W - 6);
         out.push_back(box_bottom_centred(s, W, foot, s.border_bottom));
     }
     if (m.overlay == 13) {

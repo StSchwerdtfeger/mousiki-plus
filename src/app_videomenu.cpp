@@ -570,7 +570,7 @@ void App::milkdrop_overlay_open() {
     if (!video_full_) video_full_toggle();
     settings_.vfull_milkdrop = true;   // (the MilkDrop visuals, not the toggle: already on stays on)
     set_config_value("VideoFullSource", "milkdrop");
-    status_line_ = "big overlay: the MilkDrop visuals (SHIFT+UP / DOWN: their layouts, " + visuals_key_text() + ": their options)";
+    status_line_ = "big overlay: the MilkDrop visuals (SHIFT+↑↓: their layouts, " + visuals_key_text() + ": their options)";
     video_pic_key_.clear();
     milkdrop_pic_key_.clear();
     force_redraw_ = true;
@@ -590,7 +590,7 @@ void App::video_full_toggle() {
         milkdrop_pic_key_.clear();
     }
     else video_pic_key_.clear();
-    status_line_ = video_full_ ? "full screen video (ESC or " + hotkey_text("HKeyVideoFull", "v") + " closes, UP/DOWN change the effect, TAB the lyrics)" : "";
+    status_line_ = video_full_ ? "full screen video (ESC or " + hotkey_text("HKeyVideoFull", "v") + " closes, ↑↓ change the effect, TAB the lyrics)" : "";
     force_redraw_ = true;
 }
 
@@ -895,7 +895,7 @@ bool App::video_full_key(int key) {
         settings_.vfull_milkdrop = !vfull_wants_md();
         vfull_user_path_ = has_track_ && !current_.path.empty() ? path_utf8(current_.path) : std::string();   // (this track: the choice stays, whatever the rule says)
         set_config_value("VideoFullSource", settings_.vfull_milkdrop ? "milkdrop" : "video");
-        status_line_ = settings_.vfull_milkdrop ? "big overlay: the MilkDrop visuals (SHIFT+UP / DOWN: their layouts, " + visuals_key_text() + ": their options)" : "big overlay: the video";
+        status_line_ = settings_.vfull_milkdrop ? "big overlay: the MilkDrop visuals (SHIFT+↑↓: their layouts, " + visuals_key_text() + ": their options)" : "big overlay: the video";
         video_pic_key_.clear();
         milkdrop_pic_key_.clear();
         force_redraw_ = true;
@@ -1092,8 +1092,8 @@ std::vector<std::string> App::build_video_menu_panel() const {
     else {
         // same wording as the other overlays: [KEY] action; the longest variant that fits the width
         const std::vector<std::string> opts = more
-            ? std::vector<std::string>{"[UP/DOWN] select  [SHIFT+\u2191\u2193] page  [LEFT/RIGHT] change  [ESC] close", "[UP/DOWN] select  [SHIFT+\u2191\u2193] page  [\u2190\u2192] change  [ESC] close", "[\u2191\u2193] select  [SHIFT+\u2191\u2193] page  [\u2190\u2192] change  [ESC] close"}
-            : std::vector<std::string>{"[UP/DOWN] select  [LEFT/RIGHT] change  [ENTER] open  [ESC] close", "[UP/DOWN] select  [\u2190\u2192] change  [ENTER] open  [ESC] close", "[\u2191\u2193] select  [\u2190\u2192] change  [ENTER] open  [ESC] close"};
+            ? std::vector<std::string>{"[↑↓] select  [SHIFT+\u2191\u2193] page  [←→] change  [ESC] close", "[↑↓] select  [SHIFT+\u2191\u2193] page  [\u2190\u2192] change  [ESC] close", "[\u2191\u2193] select  [SHIFT+\u2191\u2193] page  [\u2190\u2192] change  [ESC] close"}
+            : std::vector<std::string>{"[↑↓] select  [←→] change  [ENTER] open  [ESC] close", "[↑↓] select  [\u2190\u2192] change  [ENTER] open  [ESC] close", "[\u2191\u2193] select  [\u2190\u2192] change  [ENTER] open  [ESC] close"};
         vm_legend = opts.back();
         for (const std::string& o : opts) if (display_width(o) <= W - 6) { vm_legend = o; break; }
     }

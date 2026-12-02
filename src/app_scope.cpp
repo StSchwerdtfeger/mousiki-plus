@@ -319,7 +319,7 @@ std::vector<std::string> App::build_spectro_menu_panel() const {
         return bar + " " + border_bottom + std::string(static_cast<size_t>(left), ' ') + tx + std::string(static_cast<size_t>(std::max(0, inner - left - display_width(tx))), ' ') + "\x1b[0m" + " " + bar;
     };
     auto leg_bot = [&](const std::string& tx) { return centred_bottom(settings_, W, tx, border_bottom); };
-    push_legend_block(lines, W, border_bottom, {"[UP/DOWN] select  [LEFT/RIGHT] change", "[R] Audacity defaults  [" + hotkey_text("HKeySpectroFull", "U") + "] full screen", "[" + hotkey_text("HKeySpectroMenu", "I") + " / ESC] close"}, leg_in, leg_bot);
+    push_legend_block(lines, W, border_bottom, {"[↑↓] select  [←→] change", "[R] Audacity defaults  [" + hotkey_text("HKeySpectroFull", "U") + "] full screen", "[" + hotkey_text("HKeySpectroMenu", "I") + " / ESC] close"}, leg_in, leg_bot);
     return lines;
 }
 
@@ -389,7 +389,7 @@ std::string App::build_spectro_full(int W, const char* clear_prefix) const {
     }
     {
         const std::string keys = "[" + hotkey_text("HKeySpectroMenu", "I") + "] Options  [" + hotkey_text("HKeySpectroFull", "U") + " / ESC] Close";
-        const std::string foot = scope_pick_head({"[LEFT/RIGHT] Image / Braille  [UP/DOWN] Spectrogram / Waterfall  " + keys,
+        const std::string foot = scope_pick_head({"[←→] Image / Braille  [↑↓] Spectrogram / Waterfall  " + keys,
                                                   "[\u2190\u2192] Image / Braille  [\u2191\u2193] Spectro / Waterfall  " + keys, keys}, W - 6);
         f << centred_bottom(settings_, W, foot, border_bottom) << "\n";
     }
@@ -547,8 +547,8 @@ std::string App::build_scope_big(int W, const char* clear_prefix) const {
     if (has_track_) { const TrackMetadata dm = display_metadata(); title += " - " + (dm.artist.empty() || dm.artist == "-" ? dm.name : dm.artist + " - " + dm.name); }
     // the key legend: two centred lines -- the keys that change the picture in the last row of the body, the rest in the bottom border
     {
-        const std::string l1 = scope_pick_head({"[LEFT/RIGHT] Image / Braille   [UP/DOWN] Osci music mode on / off   [SHIFT+a] Grid   [SHIFT+v] Values",
-                                                "[LEFT/RIGHT] Image / Braille   [UP/DOWN] Osci music on / off   [SHIFT+a] Grid   [SHIFT+v] Values",
+        const std::string l1 = scope_pick_head({"[←→] Image / Braille   [↑↓] Osci music mode on / off   [SHIFT+a] Grid   [SHIFT+v] Values",
+                                                "[←→] Image / Braille   [↑↓] Osci music on / off   [SHIFT+a] Grid   [SHIFT+v] Values",
                                                 "[\u2190\u2192] Image / Braille  [\u2191\u2193] Osci music  [SHIFT+a/v] Grid / Values"}, inner);
         const int w1 = display_width(l1), left1 = std::max(0, (inner - w1) / 2);
         body.push_back(legend + std::string(static_cast<size_t>(left1), ' ') + l1 + R + std::string(static_cast<size_t>(std::max(0, inner - left1 - w1)), ' '));
@@ -586,7 +586,7 @@ std::vector<std::string> App::build_scope_metrics_panel() const {
         lines.push_back(row(r.first, r.second, head));
     }
     lines.push_back(row("Readouts are averaged and update twice a second.", false, false));
-    lines.push_back(row("[UP/DOWN] select  [LEFT/RIGHT] change", false, false));
+    lines.push_back(row("[↑↓] select  [←→] change", false, false));
     lines.push_back(box_bottom(W, "[R] reset  [SHIFT+p / ESC] close", border_bottom));
     return lines;
 }

@@ -51,7 +51,7 @@ std::vector<std::string> App::build_bars_menu_panel(int main_w) const {
         return bar + " " + border_bottom + std::string(static_cast<size_t>(left), ' ') + tx + std::string(static_cast<size_t>(std::max(0, inner - left - display_width(tx))), ' ') + "\x1b[0m" + " " + bar;
     };
     auto leg_bot = [&](const std::string& tx) { return centred_bottom(settings_, W, tx, border_bottom); };
-    push_legend_block(lines, W, border_bottom, {"[UP/DOWN] select  [LEFT/RIGHT] change", "[R] defaults (not the style)", "[" + hotkey_text("HKeyBarsMenu", "B") + " / ESC] close"}, leg_in, leg_bot);
+    push_legend_block(lines, W, border_bottom, {"[↑↓] select  [←→] change", "[R] defaults (not the style)", "[" + hotkey_text("HKeyBarsMenu", "B") + " / ESC] close"}, leg_in, leg_bot);
     return lines;
 }
 

@@ -328,7 +328,7 @@ std::vector<std::string> App::build_creator_panel() const {
             else lines.push_back(row(n == 0 && i == 0 ? "  (nothing created yet)" : "", false));
         }
         lines.push_back(row(n ? "Newest first. ENTER plays the file and opens its preview." : "Create something first.", false));
-        lines.push_back(box_bottom(W, "[UP/DOWN] [ENTER] preview  [ESC] back", border_bottom));
+        lines.push_back(box_bottom(W, "[↑↓] [ENTER] preview  [ESC] back", border_bottom));
         return lines;
     }
     const std::vector<int> ids = creator_rows();
@@ -408,7 +408,7 @@ std::vector<std::string> App::build_creator_panel() const {
         lines.push_back(row(l1, false));
         lines.push_back(row(l2, false));
     }
-    lines.push_back(box_bottom(W, "[UP/DOWN] [LEFT/RIGHT] change  [ENTER] go  [ESC] close", border_bottom));
+    lines.push_back(box_bottom(W, "[↑↓] [←→] change  [ENTER] go  [ESC] close", border_bottom));
     return lines;
 }
 

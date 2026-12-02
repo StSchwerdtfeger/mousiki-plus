@@ -183,6 +183,8 @@ struct RadioSettings : VizPrefs {
     bool use_sphere = true;                     // "Use Sphere": the same for the sphere (it stays as the last resort when everything is off)
     int viz_order[5] = {0, 1, 2, 3, 4};         // the order of the "." cycle: 0 osci, 1 sphere, 2 spectro, 3 milkdrop, 4 chladni (VizOrder=osci,sphere,spectro,milkdrop,chladni)
     bool use_chladni = true;                    // ANIMA/VIZ "Use Chladni": the Chladni figures (the settings themselves are VizPrefs::chladni)
+    int window_bar = 0;                         // ExtraWindowBar= in the player's config.txt (one value for all modes): 0 always, 1 auto, 2 never
+    int proc_threads = 0;                       // ProcessingThreads= in the player's config.txt (one value for all modes): 0 = auto, else 1..16 threads for the pictures
     bool pause_fade = true;                     // PauseFade= in the player's config.txt (one value for all modes): the pause fades over about 8 ms
     bool auto_play = false;                     // AutoPlay= in the player's config.txt: the radio tunes the station it was left on at the start
     std::string last_station;                   // LastStation=: the name of the station that was tuned last (what Auto-Play tunes)
@@ -301,7 +303,9 @@ enum RsId {
     kRsScopeVivid, kRsSpectroVivid, kRsSpectroHistory,   // OSCI/SPECTRO SETTINGS: gradient vividness of the oscilloscope / spectrogram, Keep Spectrogram History (the player's rows of the same name)
     kRsUseChladni, kRsOrder5,   // Use Chladni; Viz Order 5
     kRsChStyle, kRsChShape, kRsChGrains, kRsChVoices, kRsChMorph, kRsChAgit, kRsChLineW, kRsChGlow, kRsChPersist, kRsChMinF, kRsChMaxF, kRsChComplex,
-    kRsChLayout, kRsChPalette, kRsChFps, kRsChThresh, kRsChUseFx, kRsChFx, kRsChDither,   // the CHLADNI rows: chladni.h ChladniRow = kChStyle + (id - kRsChStyle)
+    kRsChLayout, kRsChPalette, kRsChFps, kRsChThresh, kRsChUseFx, kRsChFx, kRsChDither, kRsChWinRes,   // the CHLADNI rows: chladni.h ChladniRow = kChStyle + (id - kRsChStyle)
+    kRsWindowBar,     // Extra Window Bar (ExtraWindowBar= in the player's config.txt, one value for all modes)
+    kRsProcThreads,   // Processing Threads (ProcessingThreads= in the player's config.txt, one value for all modes)
     kRsTermDefaultFont, // leave the terminal's own font alone (one value for all modes: TerminalDefaultFont= in the player's config.txt)
 };
 int rs_row_id(int tab, int row);   // the id of a row (-1: none); the preview box beside the rows picks its content by it

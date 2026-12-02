@@ -70,6 +70,12 @@ int main(int argc, char** argv) {
         // (_Exit: with its reader thread still inside fread() on stdin, a normal exit() waits for stdin's lock for ever -- the window would be gone but the process not)
         std::_Exit(muisc::milkdrop_window_main());
     }
+    if (argc > 1 && std::string(argv[1]) == "--video-window") {   // the video window (finished pictures from the player)
+#if defined(_WIN32)
+        muisc::win_bootstrap_env();
+#endif
+        std::_Exit(muisc::milkdrop_window_main(2));
+    }
     if (argc > 1 && std::string(argv[1]) == "--chladni-window") {   // the Chladni window (finished pictures from the player)
 #if defined(_WIN32)
         muisc::win_bootstrap_env();

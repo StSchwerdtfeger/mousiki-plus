@@ -879,7 +879,7 @@ def scope_spectro_overlays(binary, root, scripts):
         sess.send("=", 1.5)
         t = sess.text()
         check("OSCILLOSCOPE" in t, "oscilloscope overlay: opens")
-        check("[LEFT/RIGHT]" in t or "Image / Braille" in t, "oscilloscope overlay: the first legend line names the arrow keys")
+        check("[\u2190\u2192]" in t or "Image / Braille" in t, "oscilloscope overlay: the first legend line names the arrow keys")
         check("Grid color" in t or "Color" in t, "oscilloscope overlay: the second legend line is in the bottom border")
         sess.send(b"\x1b[B", 1.0)
         check("oscilloscope music mode: on" in sess.text() or sess.alive(), "oscilloscope overlay: DOWN turns the music mode on")
@@ -3955,7 +3955,7 @@ def video_fullscreen_sizes(binary, root, scripts):
         sess.send(b"\r", 3.0)
         sess.send("v", 2.0)
         t = sess.text()
-        check("[UP/DOWN] Effect: Off" in t and "Lyrics on" in t and "Close" in t, "full screen video: the legend names effect, lyrics and close")
+        check("[\u2191\u2193] Effect: Off" in t and "Lyrics on" in t and "Close" in t, "full screen video: the legend names effect, lyrics and close")
         lines = t.split("\n")
         leg = [i for i, l in enumerate(lines) if "] Options" in l or "[SHIFT+g] Grid/Scale" in l]
         check(len(leg) == 2 and leg[1] == leg[0] + 1 and "Close" in lines[leg[1]] and "Effect" in lines[leg[0]] and not lines[leg[0]].startswith("\u2502") and lines[leg[0]].count("\u2500") > 4 and not lines[leg[1]].lstrip().startswith("\u2502"), "full screen video: commands row 1 on the bottom border line, row 2 right below it")
