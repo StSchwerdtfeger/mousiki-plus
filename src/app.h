@@ -916,6 +916,12 @@ private:
     // local_music_paths[0]/playlists -- this is the folder NEW playlists
     // are written to and deleted from.
     fs::path playlists_dir() const;
+    // Playlists saved in the cache folder while the real playlists folder was not there (see playlists_dir()) are COPIED to it
+    // (only the ones missing there) as soon as it is set or found again (a drive that is plugged in again). Checked every 10 s
+    // and once when the real folder changes; shows a status line when something was copied.
+    void sync_fallback_playlists();
+    std::string playlists_synced_to_;
+    std::chrono::steady_clock::time_point playlists_sync_at_{};
     // Every configured PlaylistsPath (all of them are searched when
     // listing/loading playlists); just {playlists_dir()} when none is set,
     // so every caller has at least one folder to look in.

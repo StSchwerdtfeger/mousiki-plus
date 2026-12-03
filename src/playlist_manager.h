@@ -69,6 +69,11 @@ public:
     // playlists were changed.
     static int rename_paths(const fs::path& dir, const std::vector<std::pair<std::string, std::string>>& renames);
 
+    // Copies the playlists (.txt files, also those in the imported_lists subfolder) of `from` that `to` does not have yet into `to`
+    // (creating it); nothing is overwritten, changed or deleted in either folder. Returns how many were copied (0 when `from` is not a
+    // folder, is `to`, or has nothing missing in `to`).
+    static int copy_missing(const fs::path& from, const fs::path& to);
+
     // Lists saved playlists under `dir` (the playlists folder itself, e.g.
     // from App::playlists_dir() -- NOT its parent), sorted alphabetically,
     // case-insensitively. Empty if the folder doesn't exist yet.

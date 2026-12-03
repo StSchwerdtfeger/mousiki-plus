@@ -893,9 +893,10 @@ std::vector<PlaylistSummary> App::filter_playlists(const std::string& query) con
 // The folder NEW playlists are written to and deleted from: the first
 // configured PlaylistsPath (settings_.playlists_paths[0] -- config.txt's
 // PlaylistsPath= line, editable from the PATHS tab's PLAYLIST PATH
-// list), otherwise settings_.local_music_paths[0]/playlists (~/Music if
-// none configured at all, which by the time this runs may itself have
-// become the cache folder -- see load_library()'s cache-dir injection).
+// list), otherwise settings_.local_music_paths[0]/playlists -- or, when
+// that music folder does not exist (or none is configured), the cache folder's
+// playlists subfolder (the cache folder is also what load_library() injects as
+// the music folder when none is configured).
 // Unrelated to HKeyDownloadStream's folder, which comes from the
 // separate DOWNLOAD PATH setting (cache_.download_dir()) instead.
 // Computed fresh every call, not cached, so it always reflects whatever
@@ -903,18 +904,33 @@ std::vector<PlaylistSummary> App::filter_playlists(const std::string& query) con
 fs::path App::playlists_dir() const {
     if (!settings_.playlists_paths.empty() && !settings_.playlists_paths[0].empty())
         return path_from_utf8(settings_.playlists_paths[0]);
-    const char* home = std::getenv("HOME");
-    const std::string home_music = home ? (std::string(home) + "/Music") : "./Music";
-    std::string base = home_music;
-    if (!settings_.local_music_paths.empty()) {
-        base = settings_.local_music_paths[0];
-        // A music folder that does not exist on this computer (a path copied from another machine, such as a
-        // Termux or Windows path) cannot hold a playlists folder: creating it fails, on macOS with "Read-only
-        // file system". Fall back to ~/Music then, so the default works without a PlaylistsPath= line.
+    // The fallback is the cache folder (~/.config is not touched; the cache folder exists on every system and Windows has no
+    // HOME/Music to rely on). A first music folder that does not exist on this computer (a path copied from another machine,
+    // such as a Termux or Windows path, or a drive that is not plugged in) cannot hold a playlists folder: creating it fails,
+    // on macOS with "Read-only file system". Use the cache folder then, so the default works without a PlaylistsPath= line.
+    std::string base = path_utf8(cache_.cache_dir());
+    if (!settings_.local_music_paths.empty() && !settings_.local_music_paths[0].empty()) {
         std::error_code ec;
-        if (!fs::is_directory(path_from_utf8(base), ec)) base = home_music;
+        if (fs::is_directory(path_from_utf8(settings_.local_music_paths[0]), ec)) base = settings_.local_music_paths[0];
     }
     return path_from_utf8(base) / "playlists";
+}
+
+void App::sync_fallback_playlists() {
+    const auto now = std::chrono::steady_clock::now();
+    if (playlists_sync_at_.time_since_epoch().count() != 0 && now - playlists_sync_at_ < std::chrono::seconds(10)) return;
+    playlists_sync_at_ = now;
+    const fs::path fallback = cache_.cache_dir() / "playlists", dir = playlists_dir();
+    std::error_code ec;
+    if (!fs::is_directory(dir, ec) || fs::equivalent(dir, fallback, ec)) {   // the fallback is in use (or the folder is away): the next time it is back counts
+        playlists_synced_to_.clear();
+        return;
+    }
+    const std::string key = path_utf8(dir);
+    if (key == playlists_synced_to_) return;
+    playlists_synced_to_ = key;
+    const int n = PlaylistManager::copy_missing(fallback, dir);
+    if (n > 0) status_line_ = std::to_string(n) + " playlist" + (n == 1 ? "" : "s") + " copied from the cache folder to " + key;
 }
 
 // Every folder playlists are searched in: all of the configured ones, or

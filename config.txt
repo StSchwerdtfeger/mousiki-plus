@@ -811,8 +811,10 @@ LocalMusicPath=C:\Users\you\Music
  
 # Playlists folder (optional, ONE folder). By default, saved playlists live in
 # <first LocalMusicPath above>\playlists -- and if no LocalMusicPath is
-# set at all, that silently falls back to %USERPROFILE%\.cache\mousiki\
-# playlists. Only one folder is used (further PlaylistsPath lines are ignored);
+# set at all, or the first one does not exist on this computer (a path from
+# another machine, a drive that is not plugged in), that silently falls back
+# to %USERPROFILE%\.cache\mousiki\playlists; the playlists saved there are copied
+# to the real folder when it is back (only the ones missing there). Only one folder is used (further PlaylistsPath lines are ignored);
 # playlists are listed, loaded, saved and deleted there. Editable live in
 # Settings -> PATH ("PLAYLIST PATH").
 #PlaylistsPath=C:\Users\YOUR NAME!!!!!!\Music\playlists

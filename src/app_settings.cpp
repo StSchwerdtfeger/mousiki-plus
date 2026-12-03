@@ -1756,23 +1756,7 @@ void App::settings_commit_edit_impl() {
                 paths[r.path_index] = p;
                 status_line_ = std::string(r.playlist_path ? "playlist path: " : "local path: ") + p;
                 if (!copy_from.empty()) {
-                    const fs::path to = path_from_utf8(p);
-                    std::error_code ec;
-                    int copied = 0;
-                    if (fs::is_directory(copy_from, ec) && copy_from != to) {
-                        fs::create_directories(to, ec);
-                        std::error_code iter_ec;   // (an explicit loop: the range-for's operator++ throws on an I/O error half way)
-                        const fs::directory_iterator iter_end;
-                        for (fs::directory_iterator it(copy_from, iter_ec); !iter_ec && it != iter_end; it.increment(iter_ec)) {
-                            const fs::directory_entry& e = *it;
-                            if (!e.is_regular_file(ec) || ascii_lower_str(path_utf8(e.path().extension())) != ".txt") continue;
-                            const fs::path dst = to / e.path().filename();
-                            if (fs::exists(dst, ec)) continue;
-                            std::error_code cec;
-                            fs::copy_file(e.path(), dst, cec);
-                            if (!cec) ++copied;
-                        }
-                    }
+                    const int copied = PlaylistManager::copy_missing(copy_from, path_from_utf8(p));
                     if (copied > 0) status_line_ += "  (" + std::to_string(copied) + " playlist" + (copied == 1 ? "" : "s") + " copied from the old folder)";
                 }
             }

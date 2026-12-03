@@ -6,6 +6,7 @@
 #include "path_utf8.h"
 #include "settings.h"   // write_text_atomic()
 #include <algorithm>
+#include <array>
 #include <fstream>
 #include <system_error>
 
@@ -153,12 +154,37 @@ std::optional<Playlist> PlaylistManager::load(const fs::path& dir, const std::st
     return pl;
 }
 
+int PlaylistManager::copy_missing(const fs::path& from, const fs::path& to) {
+    std::error_code ec;
+    if (from.empty() || to.empty() || !fs::is_directory(from, ec) || fs::equivalent(from, to, ec)) return 0;
+    int copied = 0;
+    for (const fs::path& sub : std::array<fs::path, 2>{fs::path(), fs::path(kImportedDir)}) {
+        const fs::path src_dir = sub.empty() ? from : from / sub, dst_dir = sub.empty() ? to : to / sub;
+        std::error_code iter_ec;   // (an explicit loop: the range-for's operator++ throws on an I/O error half way)
+        const fs::directory_iterator iter_end;
+        for (fs::directory_iterator it(src_dir, iter_ec); !iter_ec && it != iter_end; it.increment(iter_ec)) {
+            const fs::directory_entry& e = *it;
+            if (!e.is_regular_file(ec)) continue;
+            std::string ext = path_utf8(e.path().extension());
+            for (char& c : ext) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+            if (ext != ".txt") continue;
+            const fs::path dst = dst_dir / e.path().filename();
+            if (fs::exists(dst, ec)) continue;
+            fs::create_directories(dst_dir, ec);
+            std::error_code cec;
+            fs::copy_file(e.path(), dst, cec);
+            if (!cec) ++copied;
+        }
+    }
+    return copied;
+}
+
 bool PlaylistManager::save(const fs::path& dir, const Playlist& pl, std::string* error) {
     std::error_code ec;
     const fs::path folder = pl.imported ? dir / kImportedDir : dir;
     fs::create_directories(folder, ec);
-    if (ec) {   // name the folder: the bare system text ("Read-only file system") does not say which path failed
-        if (error) *error = "cannot create " + path_utf8(folder) + ": " + ec.message();
+    if (ec) {
+        if (error) *error = "cannot create " + path_utf8(folder) + ": " + ec.message();   // name the folder: the bare system text does not say which path failed
         return false;
     }
 

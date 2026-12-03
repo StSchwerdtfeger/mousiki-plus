@@ -1309,6 +1309,7 @@ void App::run_tick() {
     last_frame_time_ = now;
     viz_dt_ = dt;
 
+    sync_fallback_playlists();
     gapless_tick();   // (Gapless Playback: the next track prepared in the last seconds, and the change the player made into it)
     if (has_track_) {
         player_.poll_elapsed();
