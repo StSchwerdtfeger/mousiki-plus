@@ -157,8 +157,8 @@ bool PlaylistManager::save(const fs::path& dir, const Playlist& pl, std::string*
     std::error_code ec;
     const fs::path folder = pl.imported ? dir / kImportedDir : dir;
     fs::create_directories(folder, ec);
-    if (ec) {
-        if (error) *error = ec.message();
+    if (ec) {   // name the folder: the bare system text ("Read-only file system") does not say which path failed
+        if (error) *error = "cannot create " + path_utf8(folder) + ": " + ec.message();
         return false;
     }
 

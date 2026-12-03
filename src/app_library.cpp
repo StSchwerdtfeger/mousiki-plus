@@ -903,12 +903,16 @@ std::vector<PlaylistSummary> App::filter_playlists(const std::string& query) con
 fs::path App::playlists_dir() const {
     if (!settings_.playlists_paths.empty() && !settings_.playlists_paths[0].empty())
         return path_from_utf8(settings_.playlists_paths[0]);
-    std::string base;
+    const char* home = std::getenv("HOME");
+    const std::string home_music = home ? (std::string(home) + "/Music") : "./Music";
+    std::string base = home_music;
     if (!settings_.local_music_paths.empty()) {
         base = settings_.local_music_paths[0];
-    } else {
-        const char* home = std::getenv("HOME");
-        base = home ? (std::string(home) + "/Music") : "./Music";
+        // A music folder that does not exist on this computer (a path copied from another machine, such as a
+        // Termux or Windows path) cannot hold a playlists folder: creating it fails, on macOS with "Read-only
+        // file system". Fall back to ~/Music then, so the default works without a PlaylistsPath= line.
+        std::error_code ec;
+        if (!fs::is_directory(path_from_utf8(base), ec)) base = home_music;
     }
     return path_from_utf8(base) / "playlists";
 }
