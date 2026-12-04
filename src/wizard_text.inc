@@ -1800,6 +1800,10 @@ the measured loudness of the playing track and the gain actually applied, so you
 when Max boost is holding a quiet track back. In the radio a stream has no end, so the loudness is
 measured since you tuned in and the gain glides in over a second.
 
+REPLAYGAIN: [[Header]] an MP3 (ID3), FLAC or Ogg Vorbis file with a ReplayGain track gain tag is not measured:
+its loudness is taken from the tag (-18 LUFS minus the gain), at once and for the whole track. The album
+gain is not used. Without a tag Mousiki measures the track as before.
+
 STEREO OR MONO: [[Header]]
 Settings ->> GENERAL ->> Stereo Sound. Off folds left and right together (and halves the memory a
 loaded track needs). Turning it off is immediate; turning it on applies from the next track.
@@ -1861,13 +1865,13 @@ System Default (name)    the output the system uses now (the default: nothing ch
 the devices              every sound output of this computer (speakers, headphones, HDMI, USB, Bluetooth)
 
 [UP]/[DOWN] pick, [ENTER] switches at once, [r] reads the list again (a headset that was just plugged
-in), [ESC] closes. The device in use is marked "in use".
+)WIZ",
+R"WIZ(in), [ESC] closes. The device in use is marked "in use".
 
 SWITCHING: [[Header]]
 A track that plays goes on at the same place on the new device (a paused one stays paused); the radio
 stream goes on without stopping. A device that is not there (unplugged) plays on the default one until
-)WIZ",
-R"WIZ(it is back, the overlay then lists it as "(not found)".
+it is back, the overlay then lists it as "(not found)".
 
 ONE CHOICE FOR ALL MODES: [[Header]]
 The choice is written to config.txt at once (AudioDevice=, the name as the system gives it; empty
@@ -2010,11 +2014,11 @@ marquee.
 [MAIN UI INFO BAR:][[Header]]
 [Info Row:][[Legend]]                                         shows or hides the last row of the terminal (no pane
                                                   gets smaller for it). Hover over a track: Title,
-                                                  Artist, Year, Genre, Format and time for 2.5 s. When a
+)WIZ",
+R"WIZ(                                                  Artist, Year, Genre, Format and time for 2.5 s. When a
                                                   track starts: Lyrics [+/-], Transl. [+/-] and Plays
                                                   for 5 s. The queue explains locked / unlocked for
-)WIZ",
-R"WIZ(                                                  8 s; the search box shows its prefixes. A text that
+                                                  8 s; the search box shows its prefixes. A text that
                                                   is too wide scrolls (Marquee Scrolling). Colour: INFO
                                                   in the Colors tab. (InfoBar=true / false.)
 
@@ -2111,11 +2115,11 @@ R"WIZ(                                                  8 s; the search box show
                                                   at once.
 
 [Gapless Playback:][[Legend]]                                  off (default) = a short gap between tracks (the sound
-                                                  device is opened anew). album = the next track of the
+)WIZ",
+R"WIZ(                                                  device is opened anew). album = the next track of the
                                                   same album (tags; untagged: the same folder) with the
                                                   same sample rate and channels follows without a gap.
-)WIZ",
-R"WIZ(                                                  full = every automatic change to the next local track,
+                                                  full = every automatic change to the next local track,
                                                   any album (another sample rate is resampled).
 
 [AUDIO FADE OPTIONS:][[Header]]  (music player only)
@@ -2204,11 +2208,11 @@ R"WIZ(                                                  full = every automatic c
 
 [Remote App:][[Legend]]                                       [ENTER] opens the REMOTE APP overlay (on/off, address,
                                                   QR code for the phone, port, and a PIN that can be
-                                                  set/changed). When using a VPN you might need to
+)WIZ",
+R"WIZ(                                                  set/changed). When using a VPN you might need to
                                                   manually allow local network access (NordVPN: turn off
                                                   "Stay invisible on LAN") in order to make the remote
-)WIZ",
-R"WIZ(                                                  function available. When set, the QR opens a smartphone
+                                                  function available. When set, the QR opens a smartphone
                                                   browser version of Mousiki. You can also install the .apk
                                                   for Android that can be found on github, which is
                                                   essentially just a small browser app that can be opened
@@ -2305,12 +2309,12 @@ Latin letters are switched with ["] (SHIFT+' on a US keyboard, SHIFT+2 on a Germ
 [Translit. Kanji:][[Legend]]                                  Leave (default) = characters that could be Japanese or
                                                   Chinese (東京) stay as they are; Chin. = read as Chinese
                                                   (pinyin); Jap. = read as Japanese (kept unless the
-                                                  optional kanji reader knows them). Same as
+)WIZ",
+R"WIZ(                                                  optional kanji reader knows them). Same as
                                                   LatinHanziDefault in the config.txt.
 
 [Latin Name Lookup:][[Legend]]                                off by default. On = artists written in Chinese
-)WIZ",
-R"WIZ(                                                  characters are looked up on MusicBrainz in the
+                                                  characters are looked up on MusicBrainz in the
                                                   background; their NAME (and your IP) is sent to
                                                   musicbrainz.org, nothing else.
 
@@ -2406,11 +2410,11 @@ R"WIZ(                                                  characters are looked up
                                                   (per track in the individual settings).
 [Video Resolution][[Legend]]                                  standard / high / full: how sharp the picture is.
 [Video Frame Rate][[Legend]]                                  25 / 60: 60 = the video's own rate, up to 60 pictures a
-                                                  second.
+)WIZ",
+R"WIZ(                                                  second.
 [Video Window][[Legend]]                                       [CTRL+e] (HKeyVideoExtraWindow): the video in its own
                                                   window at the monitor's refresh rate, with its look;
-)WIZ",
-R"WIZ(                                                  F fullscreen, T on top, ESC / Q close (needs SDL2).
+                                                  F fullscreen, T on top, ESC / Q close (needs SDL2).
 [Video Hardware Decoding][[Legend]]                            true / false: the graphics card decodes the video where
                                                   it can (next video or seek); false if a picture is
                                                   garbled. The log (t) says what decoded it.
@@ -2494,11 +2498,11 @@ R"WIZ(                                                  F fullscreen, T on top, 
                                                   through, 100% = the cover in its own colours.
 [Cover Gradient Saturation:][[Legend]]                        0% .. 100% in steps of 5% (default 30%). Cover looks of
                                                   the music player: how vivid the disk's gradient is
-                                                  between its two colours. A plain blend of two colours
+)WIZ",
+R"WIZ(                                                  between its two colours. A plain blend of two colours
                                                   fades to grey in the middle; this brings the colour
                                                   back (0% = the plain blend, 100% = as saturated as a
-)WIZ",
-R"WIZ(                                                  straight line between the two colours). Only the colour
+                                                  straight line between the two colours). Only the colour
                                                   of the dots changes, the picture stays as it is. Also in
                                                   the VIDEO SETTINGS overlay and, for one track, in the
                                                   Cover style overlay.
@@ -2586,11 +2590,11 @@ R"WIZ(                                                  straight line between th
 [Min / Max Frequency / Complexity:][[Legend]]                 55 Hz, 3520 Hz, 16 (ChladniMinFreq,
                                                   ChladniMaxFreq, ChladniComplexity).
 [Layout / Colors:][[Legend]]                                  one plate, gradient (ChladniLayout,
-                                                  ChladniColors).
+)WIZ",
+R"WIZ(                                                  ChladniColors).
 [Frame Rate / Dot Threshold:][[Legend]]                       30 fps, 28 % (ChladniFrameRate,
                                                   ChladniDotThreshold).
-)WIZ",
-R"WIZ([Use Effect / Effect / Dither Pattern:][[Legend]]             on, off, auto: the video effect over the figures
+[Use Effect / Effect / Dither Pattern:][[Legend]]             on, off, auto: the video effect over the figures
                                                   (ChladniEffectOn, ChladniEffect, ChladniDither).
 [Window Resolution:][[Legend]]                                 800 x 600 (480 - 1280 pixels across): the size of the
                                                   pictures of the Chladni window; less is lighter
@@ -2678,11 +2682,11 @@ R"WIZ([Use Effect / Effect / Dither Pattern:][[Legend]]             on, off, aut
 [SHIFT+b:][[Legend]]                                          the SPECTRUM BARS OVERLAY with all these rows, in the
                                                   music player and in the radio. It sits under the upper
                                                   pane, so the bars stay visible while you change values;
-                                                  on a low terminal it gets a scroll bar. [UP/DOWN]
+)WIZ",
+R"WIZ(                                                  on a low terminal it gets a scroll bar. [UP/DOWN]
                                                   select,
                                                   [LEFT/RIGHT] change, [r] defaults, [SHIFT+b] / [ESC]
-)WIZ",
-R"WIZ(                                                  close. In the audio book mode [SHIFT+b] sets a bookmark:
+                                                  close. In the audio book mode [SHIFT+b] sets a bookmark:
                                                   the overlay opens and closes with [SHIFT+y] there.
 
 [PROGRESS WAVEFORM:][[Header]]
@@ -2805,15 +2809,15 @@ at the newest line follows new lines).
 (nothing is saved; the title then reads CONSOLE / LOGS (verbose)). Verbose adds internal and
 OS-level events (resizes, audio device events ...). The setting ConsoleVerbosity (config.txt) sets
 the level at the start.
-
+)WIZ",
+R"WIZ(
 
 [[New Page]]
 3.0 RADIO PLAYER INTRODUCTION: [[Header]]
 
 The radio player is the second of the three modes of Mousiki Plus. [SHIFT and +] (German keyboard) or
 ['] (English keyboard) go to the next mode, [SHIFT and -] (German) or [;] (English) to the
-)WIZ",
-R"WIZ(previous one (order and used modes: Settings -> GENERAL -> MODES).
+previous one (order and used modes: Settings -> GENERAL -> MODES).
 
 PLAYER -> RADIO:[[Header]] the player is paused and kept in memory (queue, position and screen).
 RADIO -> OTHER MODE:[[Header]] the radio is closed completely, so it only uses resources while you 
@@ -2959,15 +2963,15 @@ KEYS IN THE STATION LISTS MENU: [[Header]]
 [SHIFT+t]       sort STATIONS: list order <-> name A-Z
 [CTRL+s]        save under the typed name and stay in the menu
 [ESC]           leave a text box; again: close (it asks about unsaved changes)
-
+)WIZ",
+R"WIZ(
 A dot behind a station means it is already in the list being built!
 
 SAVED LISTS TAB: [[Header]]
 [ENTER] loads a list back into the first tab, [DEL] deletes it after a Yes/No question.
 
 USE A LIST: [[Header]]
-)WIZ",
-R"WIZ(Type [p:] in the search box on the main screen. [n], [b] and [#] then surf only inside that list.
+Type [p:] in the search box on the main screen. [n], [b] and [#] then surf only inside that list.
 
 [[New Page]]
 3.3.1 TIMESHIFT [[Header]]
@@ -3108,10 +3112,10 @@ e r t d f g) and the vi-style [j] / [k]. The cheat sheet [?] always lists the de
 
 THE FILES OF THE RADIO: [[Header]]
 radio_config.txt   settings, colors, equalizer, oscilloscope (keys as HKey<Action>= lines)
-                   Besides the rows of Settings it holds: ColorOnAir*, ColorVizCenter, ColorOsci*,
-                   ColorFrequency*, ColorVolume*, ColorPreset* (cells of the COLORS tab), OsciSphere,
 )WIZ",
-R"WIZ(                   MultiViz, MultiVizMain, MultiViz2, MultiViz3 (Multi-Viz: the scope block in panes),
+R"WIZ(                   Besides the rows of Settings it holds: ColorOnAir*, ColorVizCenter, ColorOsci*,
+                   ColorFrequency*, ColorVolume*, ColorPreset* (cells of the COLORS tab), OsciSphere,
+                   MultiViz, MultiVizMain, MultiViz2, MultiViz3 (Multi-Viz: the scope block in panes),
                    GradientWaveSpeed, PulseWaveSpeed, SignBorder, SignVividness, BarsVividness,
                    ScopeVividness, SpectrogramVividness, SpectroHistory,
                    TimeshiftMinutes, StationListsPath, PresetsPath, HistoryPath, DownloadPath,
@@ -3228,10 +3232,10 @@ File name, Book title, Author, Narrator, Chapter, Publisher, Year and Genre.
 A number that is there already is not added twice; numbers at the END of every name (Dune 01) are moved 
 to the front of every file - the editor says why and asks [y] / [n] first. [s] puts the number in front 
 of the renamed chapter.Bookmarks, auto-mark, chapter marks and notes follow the new file names. 
-[ESC] leaves; with unsaved changes it asks: [y] save, [n] discard, [ESC] keep editing.
-Publisher and year are one row: "Penguin, 2019" (a last part with four digits is the year). The narrator
 )WIZ",
-R"WIZ(is stored as composer and narrator tag, the book title as album, the author as artist. Narrator, publisher
+R"WIZ([ESC] leaves; with unsaved changes it asks: [y] save, [n] discard, [ESC] keep editing.
+Publisher and year are one row: "Penguin, 2019" (a last part with four digits is the year). The narrator
+is stored as composer and narrator tag, the book title as album, the author as artist. Narrator, publisher
 and year are also written to the book's .cue file (REM NARRATOR / PUBLISHER / DATE) and read from it
 first, so a WAV file keeps them too.
 
@@ -3358,13 +3362,13 @@ stays until you delete it on purpose: [SHIFT+d] in this window shows how much sp
 
 BOOKMARK AND NOTES FOLLOW: [[Header]] 
 The bookmark and every note in the cut file move to the part that holds their place,
-with the time inside that part (a note at 0:25:00, a chapter starting at 0:10:00: 0:15:00 
+)WIZ",
+R"WIZ(with the time inside that part (a note at 0:25:00, a chapter starting at 0:10:00: 0:15:00 
 of the new chapter).
 
 [[New Page]]
 5.1.1 REMOTE CONTROL AND KEY BINDINGS [[Header]]
-)WIZ",
-R"WIZ(
+
 A running player or radio can be controlled with the same program:
   mousiki --cmd next | prev | play-pause | pause | stop | shuffle | mute | live  
                      | playback-mode | wizard | switch-mode | quit
@@ -3481,14 +3485,14 @@ WHAT THE REPLIES LOOK LIKE: [[Header]]
      volume 60% -> 40%
    > next
      next: Cupid de Locke - The Smashing Pumpkins  00:00/04:20  vol 40%  (was: Tonight, Tonight)
-
+)WIZ",
+R"WIZ(
 [[New Page]]
 5.1.4 CLI COMMANDS: PLAYBACK [[Header]]
 
 Examples use the library of a music lover: the playlist Meow-Music with Kaneko Ayano (Sayōnara anata,
 さよーならあなた; Romance sengen) and The Smashing Pumpkins (Tonight, Tonight; Cupid de Locke).
-)WIZ",
-R"WIZ(play sayonara finds Sayōnara anata (accents do not matter). The name before the dash in the answers is
+play sayonara finds Sayōnara anata (accents do not matter). The name before the dash in the answers is
 the folder of the title (the artist folder).
 
  Command                 What it does                          Answer, for example
@@ -3597,15 +3601,15 @@ Two panes. Open it with  edit  or with  /cs:  ([ENTER] on a match).
                      [x] delete (moved to cli/deleted/, nothing is erased)
  Right, the editor   [CTRL+S] saves, [CTRL+R] runs the text in it (the answers appear under OUTPUT)
  Both                [TAB] changes the pane, [ESC] closes
- [/cs:]words searches the scripts by name and text.
+)WIZ",
+R"WIZ( [/cs:]words searches the scripts by name and text.
 
 EVENT HOOKS: [[Header]]
 hooks.cli (edit hooks) runs commands when something happens, one line each:
    on <event> = <commands>
    on track-change = log now: {title} by {artist}
    on pause = in 20m volume 25
-)WIZ",
-R"WIZ(   on queue-empty = playlist 1
+   on queue-empty = playlist 1
  Events        track-change  pause  resume  queue-empty  idle
  Filled in     {title} {artist} {album} {state} {volume} {queue} {position}
                (";" and control characters are taken out of them: a title can never start a second command)
@@ -3737,15 +3741,15 @@ ColorSearchFg                      231
 ColorSearchBg                      199
 ColorSearchInactiveFg              75
 ColorSearchInactiveBg              (empty)
-ColorListInactiveFg                75
+)WIZ",
+R"WIZ(ColorListInactiveFg                75
 ColorListInactiveBg                (empty)
 ColorListPlayingFg                 16
 ColorListPlayingBg                 182
 ColorListCursorFg                  227
 ColorListCursorBg                  238
 ColorQueueInactiveFg               75
-)WIZ",
-R"WIZ(ColorQueueInactiveBg               (empty)
+ColorQueueInactiveBg               (empty)
 ColorQueuePlayingFg                16
 ColorQueuePlayingBg                182
 ColorQueueCursorFg                 75
@@ -3940,15 +3944,15 @@ OsciImageDotThreshold              0.28
 OsciImageTailBrightness            0.45
 OsciImageInterpolation             true
 OsciImageZAxis                     false
-OsciImageZDepth                    0.70
+)WIZ",
+R"WIZ(OsciImageZDepth                    0.70
 OsciImageZSource                   speed
 OsciImageTraceLength               1024
 OsciImageRotate                    false
 OsciImageMonoPhase                 true
 OsciImagePalette                   gradient
 OsciImageGlow                      0.60
-)WIZ",
-R"WIZ(OsciImageFrameRate                 30
+OsciImageFrameRate                 30
 OsciImageMusicMode                 false
 OsciImageCrtBeam                   true
 OsciImageLowRateBlanking           true
@@ -4147,15 +4151,15 @@ Cheatsheet                         ?
 SpectroWindow                      (
 MilkdropWindow                     ;
 QueueAddEnd                        e
-SpectroFull                        U
+)WIZ",
+R"WIZ(SpectroFull                        U
 ChladniMenu                        >
 ChladniFull                        CTRL+G
 ChladniWindow                      CTRL+W
 VideoExtraWindow                   CTRL+E
 NormMenu                           V
 VisualsMenu                        :
-)WIZ",
-R"WIZ(VideoFx                            g
+VideoFx                            g
 AddToPlaylist                      A
 QueueUndoClear                     CTRL+SHIFT+Z
 QueueToPlaylist                    CTRL+SHIFT+U

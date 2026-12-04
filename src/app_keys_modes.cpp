@@ -5,8 +5,8 @@
 #include "cheat_tabs.h"
 #include "ytdlp_update.h"
 #include "app_state_rl.h"
-#include "app_state_sleep.h"
-#include "app_state_eq.h"
+#include "sleep_timer.h"
+#include "eq_editor.h"
 #include "app_state_qtp.h"
 #include "app_state_bulk.h"
 #include "app_state_wizard.h"
@@ -387,7 +387,7 @@ void App::handle_lyrics_edit_key(int key) {
 void App::handle_sleep_timer_key(int key) {
     // Sleep timer. Playback keeps running underneath; only this overlay takes
     // keys. Unknown keys are ignored (the footer lists every key).
-    const int rows = 8; // 15 / 30 / 60 / 90 / 120 min, stop after song, fade out, off
+    const int rows = SleepTimer::kRows; // 15 / 30 / 60 / 90 / 120 min, stop after song, fade out, off
     const bool arrow = last_key_was_arrow();
     if (arrow && key == 'A') { sleep_->menu_row = (sleep_->menu_row + rows - 1) % rows; return; } // up
     if (arrow && key == 'B') { sleep_->menu_row = (sleep_->menu_row + 1) % rows; return; }        // down

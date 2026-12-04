@@ -929,8 +929,13 @@ struct SimpleSetting {
     bool quoted;                // a text written between quotes (the box characters)
     const char* after;          // written after the value: the rest of the line and the comment lines ("" = just the line end)
     const char* legacy2 = nullptr;   // a second key of older versions (also read), or nullptr
+    int words = 0;              // a flag: 0 = true only for yes / true / 1; 1 = true for true / 1 / on / yes (any case, quotes allowed);
+                                // 2 = true for anything but false / 0 / off / no (a flag whose default is true stays true on a typo)
+    bool no_cli = false;        // not offered to the command line's "set" (the flags that were never offered there)
 };
 #define SIMPLE_FLAG(key, legacy, member, after) {key, legacy, [](Settings& s) -> bool& { return s.member; }, nullptr, nullptr, 0, 0, false, 0, false, false, after}
+// a flag read with the words of `words` (see SimpleSetting::words); written as true / false like every flag
+#define SIMPLE_FLAG_WORDS(key, member, words, after) {key, nullptr, [](Settings& s) -> bool& { return s.member; }, nullptr, nullptr, 0, 0, false, 0, false, false, after, nullptr, words, true}
 #define SIMPLE_FLAG2(key, legacy, legacy2, member, after) {key, legacy, [](Settings& s) -> bool& { return s.member; }, nullptr, nullptr, 0, 0, false, 0, false, false, after, legacy2}
 #define SIMPLE_NUM(key, legacy, member, lo, hi, after) {key, legacy, nullptr, [](Settings& s) -> int& { return s.member; }, nullptr, lo, hi, false, 0, false, false, after}
 #define SIMPLE_COLOUR(key, legacy, member) {key, legacy, nullptr, nullptr, [](Settings& s) -> std::string& { return s.member; }, 0, 0, true, 0, false, false, "\n"}
@@ -1102,10 +1107,27 @@ const SimpleSetting kSimpleSettings[] = {
     SIMPLE_FLAG2("ElimentWaveForm", "Eliment_waveform_progress_bar", "Element_waveform", element_waveform, "\n"),
     SIMPLE_FLAG2("ElimentLyrics", "Eliment_lyrics", "Element_lyrics", element_lyrics, "\n"),
     SIMPLE_FLAG2("Visualizer", "Eliment_visualizer", "Element_visualizer", element_visualizer, "\n"),
+    // flags that were read by hand before (their own words; not offered to "set")
+    SIMPLE_FLAG_WORDS("BlackBackground", black_background, 2, "\n## true , false -- the terminal's background is black while Mousiki runs (given back on exit; player and radio)\n"),
+    SIMPLE_FLAG_WORDS("ShareProfiles", share_profiles, 1, "\n## true , false -- the radio uses this file's oscilloscope and spectrogram settings instead of its own (its own come back when this is false; player and radio)\n"),
+    SIMPLE_FLAG_WORDS("SpectroHistory", spectro_history, 2, "\n## true , false (default true) -- true: while a track plays the spectrogram keeps analysing the sound even when none is on screen, so its picture is complete when you open it (about 11 MB of RAM at the 30 s default, more with a longer time span or a hi-res track); false: it analyses only while one is shown and gives the memory back after ten seconds without one (less RAM; a spectrogram opened later starts empty and fills as the music goes on)\n"),   // (true is the default: anything else keeps it)
+    SIMPLE_FLAG_WORDS("BookmarkAsk", book_ask_bookmark, 2, "\n## true , false -- audio book mode: changing the chapter, the mode or quitting asks first whether to set a bookmark at the exact time (the audio is paused meanwhile)\n"),
+    SIMPLE_FLAG_WORDS("BookCoverWave", book_cover_wave, 2, "\n## true , false -- with BookCover on: true = the colour wave runs over the cover (a grey cover), false = the cover is shown in its own colours (the standard picture always has the wave)\n"),
+    SIMPLE_FLAG_WORDS("LeaveOutDeletedFiles", leave_out_deleted, 2, "\n## true , false -- Messy Library?: Mousiki remembers the size and length of files that have data of their own (plays, styles) to find them again after they were renamed or moved; true forgets that memory of a file that has been missing for 60 days (its folder is there, the file is not: deleted, or moved out of the library). A drive or share that is not connected is never counted as deleted. false keeps it for ever\n"),
+    SIMPLE_FLAG_WORDS("ShowModeText", show_mode_text, 2, "\n## true , false -- for 2.5 seconds after the play mode changed (m, or the queue filled / emptied / was locked), the small mode box grows and spells the mode out (\"Shuffle Library List\", \"Queue (locked) List\" ...); false keeps the letter only\n"),
+    SIMPLE_FLAG_WORDS("LatinNameLookup", latin_lookup, 1, "\n## true , false -- the artists whose name is written in Chinese characters are looked up on MusicBrainz in the background to get their Latin name (sends the NAME of the artist, one at a time, to musicbrainz.org; the answers are kept in kanji_readings_learned.txt; needs Python 3)\n"),
+    SIMPLE_FLAG_WORDS("AlbumCover", album_cover, 1, "\n## true , false -- music player: the cover of the playing track takes the disk's place (needs ElimentDisk=true; where a track has no cover the disk is shown)\n"),
+    SIMPLE_FLAG_WORDS("BookCover", book_cover, 1, "\n## true , false -- audio book mode: false = the standard picture (a woman reading), true = the cover image found in the book's folder (cover / folder / front / albumart .jpg .png ..., or the only picture there); the colour wave runs over either one\n"),
+    SIMPLE_FLAG_WORDS("UpdateCheck", update_check, 2, "\n## true , false -- at start-up Mousiki looks (at most once a day, in the background) whether a newer release exists and tells you once per version, and whether the installed yt-dlp is old (a line in the console log; a small window when it is 14 days or more behind); nothing is installed and nothing about you is sent (needs Python 3)\n"),
+    SIMPLE_FLAG_WORDS("ReduceMotionWhenPaused", reduce_motion_paused, 2, "\n## true , false (default true) -- paused (or with nothing playing) and untouched for a few seconds, the screen is redrawn only about 10 times a second (the disk turns slower; a turning sphere keeps the full rate, see PauseSphere; MilkDrop is drawn at 10 pictures a second) -- much less CPU and terminal traffic (a screen that has not changed for 2 seconds is looked at only 4 times a second); any key brings the full frame rate back at once.\n"),
+    SIMPLE_FLAG_WORDS("PauseFade", pause_fade, 2, "\n## true , false (default true) -- pausing and resuming fade the sound over about 8 ms instead of cutting it off at once (no click; music player and audio books)\n"),
+    SIMPLE_FLAG_WORDS("RateCap96", rate_cap_96, 2, "\n## true , false (default true) -- a track above 96 kHz (e.g. 176.4 / 192 kHz) is brought down to 96 kHz; false plays it at its own rate: more RAM (the decoded audio grows with the rate, see TrackBufferMB) and the audio device must accept the rate. The next track that is loaded uses it\n"),
+    SIMPLE_FLAG_WORDS("MediaKeys", media_keys, 2, "\n## true , false -- the system's media controls: Windows shows Mousiki in the media pop-up and its media keys work, Linux shows it in the desktop's media widgets (MPRIS; playerctl works), macOS shows Now Playing and handles the media keys (read at the next start; player and radio)\n"),
     SIMPLE_COLOUR("progress_timestamp_color", nullptr, progress_timestamp_color),   // (read only: never written to the file)
     SIMPLE_COLOUR("button_color", nullptr, button_color),   // (read only: never written to the file)
 };
 #undef SIMPLE_FLAG
+#undef SIMPLE_FLAG_WORDS
 #undef SIMPLE_NUM
 #undef SIMPLE_COLOUR
 #undef SIMPLE_TEXT
@@ -1119,6 +1141,7 @@ const SimpleSetting* find_simple_setting(const std::string& key) {
 
 namespace {
 bool cli_setting_allowed(const SimpleSetting& e) {
+    if (e.no_cli) return false;
     if (!(e.flag || e.num) || e.str || e.colour || e.quoted) return false;
     const std::string k = e.key;
     for (const char* bad : {"Remote", "Pin", "Port", "Password", "Token", "Path", "Folder", "UseMode", "Hotkey", "Key", "Update", "Proxy"})
@@ -1176,7 +1199,11 @@ static bool apply_simple_setting(Settings& s, const std::string& key, const std:
     const SimpleSetting* e = find_simple_setting(key);
     if (!e) for (const SimpleSetting& c : kSimpleSettings) if ((c.legacy && key == c.legacy) || (c.legacy2 && key == c.legacy2)) { e = &c; break; }
     if (!e) return false;
-    if (e->flag) e->flag(s) = parse_bool(value);
+    if (e->flag && e->words != 0) {
+        const std::string v = lower_copy(trim_ws(unquote(value)));
+        e->flag(s) = e->words == 1 ? (v == "true" || v == "1" || v == "on" || v == "yes") : !(v == "false" || v == "0" || v == "off" || v == "no");
+    }
+    else if (e->flag) e->flag(s) = parse_bool(value);
     else if (e->num && e->step) {   // a percent value: rounded to steps of 5
         const std::string v = trim_ws(unquote(value));
         if (!(e->digit_first && (v.empty() || !std::isdigit(static_cast<unsigned char>(v[0]))))) e->num(s) = std::clamp((muisc::atoi_safe(v.c_str()) + e->step / 2) / e->step * e->step, e->lo, e->hi);
@@ -1338,52 +1365,10 @@ static Settings load_from_config(const fs::path& path) {
             continue;
         }
         if (key == "WaveformStyle") { s.waveform_smooth = (value == "smooth"); continue; }
-        if (key == "BlackBackground") {
-            std::string v = trim_ws(unquote(value));
-            for (char& c : v) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-            s.black_background = !(v == "false" || v == "0" || v == "off" || v == "no");
-            continue;
-        }
-        if (key == "ShareProfiles") {
-            std::string v = trim_ws(unquote(value));
-            for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-            s.share_profiles = (v == "true" || v == "1" || v == "on" || v == "yes");
-            continue;
-        }
-        if (key == "SpectroHistory") {
-            std::string v = trim_ws(unquote(value));
-            for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-            s.spectro_history = !(v == "false" || v == "0" || v == "off" || v == "no");   // (true is the default: anything else keeps it)
-            continue;
-        }
-        if (key == "BookmarkAsk") {
-            std::string v = trim_ws(unquote(value));
-            for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-            s.book_ask_bookmark = !(v == "false" || v == "0" || v == "off" || v == "no");
-            continue;
-        }
         if (key == "TerminalFont") { const std::string v = trim_ws(unquote(value)); if (!v.empty()) s.terminal_font = v; continue; }
         if (key == "BookSpeed") {   // 0.5 .. 3.0, rounded to the 0.05 steps of the setting
             if (const auto v = muisc::parse_double(trim_ws(unquote(value))))
                 s.book_speed = std::clamp(std::round(*v / Settings::kBookSpeedStep) * Settings::kBookSpeedStep, 0.5, 3.0);
-            continue;
-        }
-        if (key == "BookCoverWave") {
-            std::string v = trim_ws(unquote(value));
-            for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-            s.book_cover_wave = !(v == "false" || v == "0" || v == "off" || v == "no");
-            continue;
-        }
-        if (key == "LeaveOutDeletedFiles") {
-            std::string v = trim_ws(unquote(value));
-            for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-            s.leave_out_deleted = !(v == "false" || v == "0" || v == "off" || v == "no");
-            continue;
-        }
-        if (key == "ShowModeText") {
-            std::string v = trim_ws(unquote(value));
-            for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-            s.show_mode_text = !(v == "false" || v == "0" || v == "off" || v == "no");
             continue;
         }
         if (key == "LyricsNameVariants") {
@@ -1413,12 +1398,6 @@ static Settings load_from_config(const fs::path& path) {
 #endif
             continue;
         }
-        if (key == "LatinNameLookup") {
-            std::string v = trim_ws(unquote(value));
-            for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-            s.latin_lookup = (v == "true" || v == "1" || v == "on" || v == "yes");
-            continue;
-        }
         if (key == "LatinHanziDefault") {
             std::string v = trim_ws(unquote(value));
             for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
@@ -1431,12 +1410,6 @@ static Settings load_from_config(const fs::path& path) {
             for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
             s.latin_letters = (v == "true" || v == "1" || v == "on" || v == "yes");
             set_translit_enabled(s.latin_letters);
-            continue;
-        }
-        if (key == "AlbumCover") {
-            std::string v = trim_ws(unquote(value));
-            for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-            s.album_cover = (v == "true" || v == "1" || v == "on" || v == "yes");
             continue;
         }
         if (key == "CoverMode") {
@@ -1461,18 +1434,6 @@ static Settings load_from_config(const fs::path& path) {
             else if (v == "file only" || v == "within file only") s.cover_search = 4;
             continue;
         }
-        if (key == "BookCover") {
-            std::string v = trim_ws(unquote(value));
-            for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-            s.book_cover = (v == "true" || v == "1" || v == "on" || v == "yes");
-            continue;
-        }
-        if (key == "UpdateCheck") {
-            std::string v = trim_ws(unquote(value));
-            for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-            s.update_check = !(v == "false" || v == "0" || v == "off" || v == "no");
-            continue;
-        }
         if (key == "TrackBufferMB") {
             if (const auto n_ = muisc::parse_int(trim_ws(unquote(value)))) { s.track_buffer_mb = std::clamp(*n_, Settings::kTrackBufferMinMB, Settings::track_buffer_cap_mb()); }
             continue;
@@ -1487,35 +1448,11 @@ static Settings load_from_config(const fs::path& path) {
             (key == "FullScreen" ? s.full_screen : s.use_terminal_settings) = (v == "true" || v == "1" || v == "on" || v == "yes");
             continue;
         }
-        if (key == "ReduceMotionWhenPaused") {
-            std::string v = trim_ws(unquote(value));
-            for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-            s.reduce_motion_paused = !(v == "false" || v == "0" || v == "off" || v == "no");
-            continue;
-        }
-        if (key == "PauseFade") {
-            std::string v = trim_ws(unquote(value));
-            for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-            s.pause_fade = !(v == "false" || v == "0" || v == "off" || v == "no");
-            continue;
-        }
         if (key == "VideoFullSource") { s.vfull_milkdrop = trim_ws(unquote(value)) == "milkdrop"; continue; }
         if (key == "Gapless") {
             std::string v = trim_ws(unquote(value));
             for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
             s.gapless = (v == "full" || v == "2" || v == "always") ? 2 : (v == "album" || v == "albums" || v == "1" || v == "related") ? 1 : 0;
-            continue;
-        }
-        if (key == "RateCap96") {
-            std::string v = trim_ws(unquote(value));
-            for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-            s.rate_cap_96 = !(v == "false" || v == "0" || v == "off" || v == "no");
-            continue;
-        }
-        if (key == "MediaKeys") {
-            std::string v = trim_ws(unquote(value));
-            for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-            s.media_keys = !(v == "false" || v == "0" || v == "off" || v == "no");
             continue;
         }
         if (key == "RemoteApp") {
@@ -2380,9 +2317,9 @@ static void write_settings_body(std::ostream& out, const Settings& s) {
     out << "LatinMacrons=" << tf(s.latin_macrons) << "\n## true , false -- Latin letters (SHIFT+'): Japanese long vowels with a macron (koohii -> koohii off, kōhī on; ou -> ō); off = spelled out (ou, uu)\n";
     out << "LatinWo=" << tf(s.latin_wo) << "\n## true , false -- Latin letters (SHIFT+'): the particle を as \"wo\" (on) or \"o\" (off)\n";
     out << "LyricsBetterSource=" << tf(s.lyrics_better_source) << "\n## true , false -- lyrics: besides LRCLIB (lrclib.net) the lyrics service lyrics-api.boidu.dev (\"Better Lyrics\", word by word timing) is asked too; every lyrics search sends the TITLE and ARTIST of the track to each service. false = only LRCLIB (line by line timing)\n";
-    out << "LatinNameLookup=" << tf(s.latin_lookup) << "\n## true , false -- the artists whose name is written in Chinese characters are looked up on MusicBrainz in the background to get their Latin name (sends the NAME of the artist, one at a time, to musicbrainz.org; the answers are kept in kanji_readings_learned.txt; needs Python 3)\n";
+    write_simple_setting(out, s, "LatinNameLookup");
     out << "LatinHanziDefault=" << (s.latin_hanzi == 1 ? "chinese" : s.latin_hanzi == 2 ? "japanese" : "leave") << "\n## leave , chinese , japanese -- Latin letters (SHIFT+'): Chinese characters of which nothing says whether the text is Japanese or Chinese (the same in both writings, e.g. 東京): leave them, read them as Chinese (pinyin), or as Japanese (they stay as they are unless the optional kanji reader, see the manual, knows their reading)\n";
-    out << "AlbumCover=" << tf(s.album_cover) << "\n## true , false -- music player: the cover of the playing track takes the disk's place (needs ElimentDisk=true; where a track has no cover the disk is shown)\n";
+    write_simple_setting(out, s, "AlbumCover");
     out << "CoverMode=" << (s.cover_mode == 0 ? "cover" : s.cover_mode == 1 ? "gradient" : s.cover_mode == 3 ? "disk2" : s.cover_mode == 4 ? "full" : s.cover_mode == 5 ? "ascii" : s.cover_mode == 6 ? "ascii2" : "disk") << "\n## cover (just the cover) , gradient (the cover in the disk's gradient colours, as a wave moving diagonally from the upper left to the lower right) , disk (the cover behind the disk: the disk's dots are pinholes that let the full cover shine through; the dots stay on their grid, only the pattern turns) , disk2 (the same, but the dots themselves turn) , full (the disk's full animation, the dots that come and go as it turns) , ascii (the cover as braille dots in its own colours, also where the terminal could show a picture) , ascii2 (the same in the disk's gradient)\n";
     write_simple_setting(out, s, "CoverContrast");
     write_simple_setting(out, s, "CoverBrightness");
@@ -2528,14 +2465,14 @@ write_simple_setting(out, s, "VideoLayout");
     write_simple_setting(out, s, "UseModeAudiobook");
     out << "## false = the mode is left out of the mode switch (one mode always stays on); set in Settings -> GENERAL -> MODES\n";
     out << "ModeOrder=" << mode_order_text(s.mode_order) << "\n## the order SHIFT and + walks through the modes (player, radio, audiobook in any order); SHIFT and - goes back; Settings -> GENERAL -> MODES -> Mode Order 1..3\n";
-    out << "BlackBackground=" << (s.black_background ? "true" : "false") << "\n## true , false -- the terminal's background is black while Mousiki runs (given back on exit; player and radio)\n";
+    write_simple_setting(out, s, "BlackBackground");
     out << "RemoteApp=" << (s.remote_app ? "true" : "false") << "\n## true , false -- the remote app (Android app or phone browser) can control Mousiki over the home network (off by default; player and radio)\n";
     out << "RemoteAppPort=" << s.remote_port << "\n## 1024 - 65535 -- the network port of the remote app (default 4747)\n";
     write_simple_setting(out, s, "RemoteAppPin");
-    out << "ShareProfiles=" << (s.share_profiles ? "true" : "false") << "\n## true , false -- the radio uses this file's oscilloscope and spectrogram settings instead of its own (its own come back when this is false; player and radio)\n";
-    out << "SpectroHistory=" << (s.spectro_history ? "true" : "false") << "\n## true , false (default true) -- true: while a track plays the spectrogram keeps analysing the sound even when none is on screen, so its picture is complete when you open it (about 11 MB of RAM at the 30 s default, more with a longer time span or a hi-res track); false: it analyses only while one is shown and gives the memory back after ten seconds without one (less RAM; a spectrogram opened later starts empty and fills as the music goes on)\n";
-    out << "BookmarkAsk=" << (s.book_ask_bookmark ? "true" : "false") << "\n## true , false -- audio book mode: changing the chapter, the mode or quitting asks first whether to set a bookmark at the exact time (the audio is paused meanwhile)\n";
-    out << "BookCoverWave=" << (s.book_cover_wave ? "true" : "false") << "\n## true , false -- with BookCover on: true = the colour wave runs over the cover (a grey cover), false = the cover is shown in its own colours (the standard picture always has the wave)\n";
+    write_simple_setting(out, s, "ShareProfiles");
+    write_simple_setting(out, s, "SpectroHistory");
+    write_simple_setting(out, s, "BookmarkAsk");
+    write_simple_setting(out, s, "BookCoverWave");
     write_simple_setting(out, s, "TerminalDefaultFont");
     out << "TerminalFont=" << s.terminal_font << "\n## the font of Mousiki's window where the terminal allows it (Windows Terminal: the profile \"Mousiki\"; macOS Terminal.app, iTerm2, the old Windows console): a font installed on the computer; Cascadia Mono is the default\n";
     write_simple_setting(out, s, "AudioDevice");
@@ -2544,28 +2481,28 @@ write_simple_setting(out, s, "VideoLayout");
         std::snprintf(sp, sizeof sp, "%.2f", s.book_speed);
         out << "BookSpeed=" << sp << "\n## 0.50 - 3.00 -- audio book mode: playback speed (steps of 0.05; the pitch stays the same). SHIFT+LEFT / SHIFT+RIGHT change it while you listen\n";
     }
-    out << "BookCover=" << (s.book_cover ? "true" : "false") << "\n## true , false -- audio book mode: false = the standard picture (a woman reading), true = the cover image found in the book's folder (cover / folder / front / albumart .jpg .png ..., or the only picture there); the colour wave runs over either one\n";
-    out << "UpdateCheck=" << (s.update_check ? "true" : "false") << "\n## true , false -- at start-up Mousiki looks (at most once a day, in the background) whether a newer release exists and tells you once per version, and whether the installed yt-dlp is old (a line in the console log; a small window when it is 14 days or more behind); nothing is installed and nothing about you is sent (needs Python 3)\n";
+    write_simple_setting(out, s, "BookCover");
+    write_simple_setting(out, s, "UpdateCheck");
     out << "TrackBufferMB=" << s.track_buffer_mb << "\n## 8 up to a quarter of the RAM, at most 16384 (default 24) -- the audio of a track is decoded into RAM: a track whose decoded audio is smaller than this many MB (about 21 MB per minute of CD-quality stereo, double at 96 kHz; 24 MB = about 70 seconds) is held whole, a longer one in a moving window of that size (at least 20 seconds, at most 2 minutes) that the decoder keeps filled ahead of the playing position (3/4 ahead, 1/4 behind). Seeking inside the window is instant, a jump outside it takes about 10 ms (MP3, FLAC) to 60 ms (other formats): not noticeable. A bigger value = more RAM, a smaller one less (8 = a window of about 24 seconds). A track in a window is read a second time in the background for its waveform and loudness (about 0.1 s of CPU)\n";
     out << "TerminalCols=" << s.terminal_cols << "\nTerminalRows=" << s.terminal_rows << "\n## columns and rows (default 120 x 32; at least 100 x 28, at most what fits on the screen; 0 in either = leave the terminal as it is) -- Mousiki asks the terminal for this size when it starts and when you change it in Settings -> GENERAL -> TERMINAL -> Terminal Size. Terminals decide for themselves: xterm, GNOME Terminal, iTerm2, Terminal.app and recent versions of Windows Terminal usually obey, others (Konsole, kitty, Alacritty, tmux, tiling window managers) ignore it\n";
     out << "UseTerminalSettings=" << (s.use_terminal_settings ? "true" : "false") << "\n## true , false -- true: Mousiki leaves the terminal as it is (its own window size and full screen), whatever TerminalCols / TerminalRows / FullScreen say\n";
     out << "FullScreen=" << (s.full_screen ? "true" : "false") << "\n## true , false -- ask the terminal for full screen when Mousiki starts (overrides TerminalCols / TerminalRows while on)\n";
-    out << "ReduceMotionWhenPaused=" << (s.reduce_motion_paused ? "true" : "false") << "\n## true , false (default true) -- paused (or with nothing playing) and untouched for a few seconds, the screen is redrawn only about 10 times a second (the disk turns slower; a turning sphere keeps the full rate, see PauseSphere; MilkDrop is drawn at 10 pictures a second) -- much less CPU and terminal traffic (a screen that has not changed for 2 seconds is looked at only 4 times a second); any key brings the full frame rate back at once.\n";
+    write_simple_setting(out, s, "ReduceMotionWhenPaused");
     write_simple_setting(out, s, "ReduceMotionUnfocused");
     write_simple_setting(out, s, "ReduceMotionDelay");
     write_simple_setting(out, s, "LowResourceMode");
-    out << "RateCap96=" << (s.rate_cap_96 ? "true" : "false") << "\n## true , false (default true) -- a track above 96 kHz (e.g. 176.4 / 192 kHz) is brought down to 96 kHz; false plays it at its own rate: more RAM (the decoded audio grows with the rate, see TrackBufferMB) and the audio device must accept the rate. The next track that is loaded uses it\n";
-    out << "PauseFade=" << (s.pause_fade ? "true" : "false") << "\n## true , false (default true) -- pausing and resuming fade the sound over about 8 ms instead of cutting it off at once (no click; music player and audio books)\n";
+    write_simple_setting(out, s, "RateCap96");
+    write_simple_setting(out, s, "PauseFade");
     write_simple_setting(out, s, "AutoPlay");
     out << "Gapless=" << (s.gapless == 2 ? "full" : s.gapless == 1 ? "album" : "off") << "\n## off , album , full (default off) -- album: a track goes on into the next one without a gap when the next one (the track that follows in the play order) is of the same album (album tag and the same artist or folder; untagged files: the same folder) and has the same sample rate and channel count; full: every automatic change to the next local track (a different sample rate is resampled to the one that plays); off: the audio device is opened anew for every track (a short gap). Not for online tracks, the radio and audio books\n";
     write_simple_setting(out, s, "PauseSphere");
-    out << "MediaKeys=" << (s.media_keys ? "true" : "false") << "\n## true , false -- the system's media controls: Windows shows Mousiki in the media pop-up and its media keys work, Linux shows it in the desktop's media widgets (MPRIS; playerctl works), macOS shows Now Playing and handles the media keys (read at the next start; player and radio)\n";
+    write_simple_setting(out, s, "MediaKeys");
     out << "RemoteAppCli=" << (s.remote_cli ? "true" : "false") << "\n## true , false (default false) -- the remote app's web server also answers /api/cli: a command line of `mousiki --cli` with its reply (Home Assistant, scripts on other computers; needs the PIN, a restricted set: no quit, set, edit, alias, force, clear-queue)\n";
     out << "RemoteAppHosts=" << s.remote_hosts << "\n## names (comma separated, e.g. mousiki.home,nas) the remote app's web server answers to besides IP addresses and localhost; a request with any other Host is refused (DNS rebinding protection). Empty (default): addresses only\n";
     out << "PlaybackMode=" << play_mode_name(s.play_mode) << "\n## list , loop , shuffle , stop , queue then stop\n"
         << "## with titles in the queue list becomes LQ (the queue in its order; locked: it loops; unlocked: it is played once, then playback stops) and shuffle becomes SQ (a random title of the queue, every title once per round); queue then stop plays it once. n always plays the next title in order, # picks a random one\n";
-    out << "LeaveOutDeletedFiles=" << tf(s.leave_out_deleted) << "\n## true , false -- Messy Library?: Mousiki remembers the size and length of files that have data of their own (plays, styles) to find them again after they were renamed or moved; true forgets that memory of a file that has been missing for 60 days (its folder is there, the file is not: deleted, or moved out of the library). A drive or share that is not connected is never counted as deleted. false keeps it for ever\n";
-    out << "ShowModeText=" << tf(s.show_mode_text) << "\n## true , false -- for 2.5 seconds after the play mode changed (m, or the queue filled / emptied / was locked), the small mode box grows and spells the mode out (\"Shuffle Library List\", \"Queue (locked) List\" ...); false keeps the letter only\n";
+    write_simple_setting(out, s, "LeaveOutDeletedFiles");
+    write_simple_setting(out, s, "ShowModeText");
     write_simple_setting(out, s, "VisualizerDegradationSpeed");
     write_simple_setting(out, s, "VisualizerViscosity");
     out << "VisualizerStyle=" << (s.bars_style == 1 ? "hifi" : "classic") << "\n## classic , hifi -- the spectrum bars under the meta data: classic, or Hi-Fi (a braille column per frequency step, stereo, at the program's frame rate)\n";
@@ -2771,12 +2708,16 @@ write_simple_setting(out, s, "VideoLayout");
         auto it = s.hotkeys.find(name);
         if (it != s.hotkeys.end()) out << name << "=\"" << it->second << "\"\n";
     }
+    // the others in the order of their names (the map has none of its own: the file came out in a different order from save to save)
+    std::vector<std::pair<std::string, std::string>> rest;
     for (const auto& [k, v] : s.hotkeys) {
         if (k == "HKeySetting") continue;
         bool found = false;
         for (const char* name : hkey_order) { if (k == name) { found = true; break; } }
-        if (!found) out << k << "=\"" << v << "\"\n";
+        if (!found) rest.emplace_back(k, v);
     }
+    std::sort(rest.begin(), rest.end());
+    for (const auto& [k, v] : rest) out << k << "=\"" << v << "\"\n";
     out << "\n";
 }
 

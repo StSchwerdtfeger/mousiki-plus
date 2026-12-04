@@ -52,6 +52,13 @@ previous frame and writes only what changed, so the terminal output stays small.
   pending confirmation) take the key first.
 * **Hotkeys** are looked up by action name (`key_is("HKeyWizard", key)`), never by character, so users can rebind every key.
   The defaults are in `settings.cpp`; the cheat sheet reads the same table.
+* **A feature's rules in a class of its own:** the state of an overlay used to be a struct inside `App` (`app_state_*.h`), its
+  rules `App` methods. Where the rules can stand alone they move into a plain class that knows nothing of `App` and gets
+  what it needs as arguments: `SleepTimer` (`sleep_timer.h`: `tick()` is told what the playback does and answers what to do)
+  and `EqEditor` (`eq_editor.h`: works on the `Settings` it is handed); the playlist editor's and the meta editor's rules are methods of
+  their state (`PlaylistState`, `playlist_state.cpp`; `MetaState`, `meta_state.cpp`). `App` keeps the glue (the player, `config.txt`, the
+  drawing, the keys), and the class gets unit tests of its own (`tests/test_sleep_timer.cpp`, `tests/test_eq_editor.cpp`, `tests/test_playlist_state.cpp`, `tests/test_meta_state.cpp`); the STYLE overlay's rules are plain functions (`cover_style_edit.h`, `tests/test_cover_style_edit.cpp`).
+  New features should follow that pattern; the big overlays (the cover list of COVER OPTIONS, video, MilkDrop) are still `App` methods.
 * **Colours and corners** come from the settings (`settings_.border_color`, `header_color` ...); draw with `ansi_for(...)`,
   never with fixed escape codes, so themes work.
 
@@ -81,17 +88,23 @@ This is the most common change, and it touches several places. The tests tell yo
 
 1. **The value:** a field in `struct Settings` (`src/settings.h`) with its default.
 2. **Load and save** (`src/settings.cpp`): one line in the `kSimpleSettings` table (a flag `SIMPLE_FLAG`, a number
-   `SIMPLE_NUM`, a colour, a text ...) **and** a `write_simple_setting(out, s, "Key")` in `write_settings()` (the order there is
+   `SIMPLE_NUM`, a flag with its own words `SIMPLE_FLAG_WORDS`, a colour, a text ...) **and** a `write_simple_setting(out, s, "Key")` in `write_settings()` (the order there is
    the order in `config.txt`). Anything else needs its own `if (key == "...")` in the reader and an `out << ...` in the writer.
    Write the `## ...` comment line: it is shown in `config.txt` (values and the default).
 3. **Part of the look?** (colours, corners, layouts that the audio book mode keeps for itself): add it to `copy_look()` and the
    prefixes of `is_look_key()`.
 4. **The example config:** add the key, with its `##` line, to `config.txt` in the project root (the test fails until you do).
-5. **A row in Settings:** an id in `src/app_settings_tables.h` (`kSid...`), a line in the layout of the tab
-   (`app_settings_tables.cpp`; the music player and the audio book layouts are separate), and in `src/app_settings.cpp` the
+5. **A row in Settings:** an id in `src/app_settings_tables.h` (`kSid...`) and a line in the layout of the tab
+   (`app_settings_tables.cpp`; the music player and the audio book layouts are separate). A **switch, a pick from a list of
+   words or a percentage** then needs only one entry in the table of `src/app_settings_rows.cpp` (`flag_row`, `choice_row`,
+   `percent_row`, `vivid_row`): its `config.txt` key, where the value lives, the words, what a change sets in motion (`after`)
+   and the status line after cycling (`status`). A row with rules of its own goes into `src/app_settings.cpp` instead: the
    value text (`settings_get_value`), the choices (`settings_options_for`), what a change does (`settings_commit_edit` /
    `settings_cycle`) and the status line. Use an `apply_...()` function if the change must reach the player or a worker.
    Add a description or a preview in `src/settings_preview.cpp` (`pv_desc` for a text, or a preview kind).
+   `tests/test_settings_screen.cpp` drives every row (and checks that a table row changes its own `config.txt` line); with
+   `MOUSIKI_SETTINGS_DUMP=<file>` it writes down what every row does, to compare before and after a change of this code
+   (`MOUSIKI_SETTINGS_CONFIG_DUMP=<file>` does the same for reading every `config.txt` key).
 6. **The radio** has its own Settings rows (`src_radio/radio_settings*.cpp`). The Latin / transliteration previews are shared
    (`src/translit_preview.cpp`), so change them once.
 7. **Docs:** a row in the settings tables of the manual, the wizard text (`Mousiki_Help_Wizard.txt`, then

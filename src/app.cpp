@@ -11,9 +11,9 @@
 #include "app_state_vf.h"
 #include "app_state_rl.h"
 #include "app_state_theme.h"
-#include "app_state_sleep.h"
+#include "sleep_timer.h"
 #include "app_state_hist.h"
-#include "app_state_eq.h"
+#include "eq_editor.h"
 #include "app_state_device.h"
 #include "app_state_adev.h"
 #include "app_state_lcheck.h"
@@ -643,9 +643,9 @@ App::App(Settings* shared, bool audiobook) : audiobook_(audiobook), settings_(sh
     vfs_ = std::make_unique<VfState>();
     rl_ = std::make_unique<RlState>();
     theme_ = std::make_unique<ThemeState>();
-    sleep_ = std::make_unique<SleepState>();
+    sleep_ = std::make_unique<SleepTimer>();
     hist_ = std::make_unique<HistState>();
-    eq_ = std::make_unique<EqState>();
+    eq_ = std::make_unique<EqEditor>();
     device_ = std::make_unique<DeviceState>();
     adev_ = std::make_unique<AdevState>();
     lc_ = std::make_unique<LcState>();

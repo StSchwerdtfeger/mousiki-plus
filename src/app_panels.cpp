@@ -5,7 +5,7 @@
 #include "app.h"
 #include "info_row.h"
 #include "vivid.h"
-#include "app_state_sleep.h"
+#include "sleep_timer.h"
 #include "playlist_state.h"
 #include "meta_state.h"
 #include "book_state.h"
@@ -1657,7 +1657,7 @@ std::vector<std::string> App::build_search_bar(int total_width) const {
         }
     }
     {
-        const std::string sl = sleep_->sleep_timer_label();
+        const std::string sl = sleep_->label(std::chrono::steady_clock::now());
         if (!sl.empty()) label += "  [" + sl + "]";
     }
     // The online resolve/download step (YouTube, SoundCloud, Bandcamp) shows its live note here, in the search box's

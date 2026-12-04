@@ -1,10 +1,11 @@
 // app_playback.cpp
 // Part of class App (src/app.h): Loading and playing a track: the load worker, search, play next / previous, the queue and its playlists.
 // Split out of app.cpp; the includes are the same as there.
+#include "native_duration.h"
 #include "app_dirs.h"
 #include "app.h"
 #include "date_util.h"
-#include "app_state_sleep.h"
+#include "sleep_timer.h"
 #include "app_state_device.h"
 #include "app_state_qtp.h"
 #include "playlist_state.h"
@@ -260,6 +261,7 @@ void App::load_job(const LoadJob& j) {
             rate = j.force_rate;
         }
         pl.pcm = std::make_shared<StreamingPcm>();
+        if (is_local) pl.pcm->loudness_tag_lufs.store(replaygain_lufs_native(decode_from), std::memory_order_relaxed);   // ReplayGain tag: the loudness is known at once
         pl.pcm->reserve_for_seconds(duration > 0 ? duration : 300.0, rate, want_stereo ? 2 : 1,
                                     static_cast<double>(std::min(settings_.effective_track_buffer_mb(), Settings::track_buffer_cap_mb())) * 1024.0 * 1024.0, duration <= 0 || j.force_windowed);
         pl.success = true;
@@ -909,8 +911,7 @@ void App::advance_track() {
     // everything else so it beats Repeat and the queue. It is NOT the Stop play
     // mode -- play_mode is left exactly as it was -- it just ends playback the
     // same way Stop mode does and clears itself.
-    if (sleep_->stop_after_track) {
-        sleep_->stop_after_track = false;
+    if (sleep_->consume_stop_after_track()) {
         has_track_ = false;
         history_end_current_play(); // playback really ends here: nothing follows it
         status_line_ = "sleep timer: stopped after the song";

@@ -3,7 +3,7 @@
 // Split out of app.cpp; the includes are the same as there.
 #include "app.h"
 #include "app_state_rl.h"
-#include "app_state_sleep.h"
+#include "sleep_timer.h"
 #include "app_state_cheat.h"
 #include "creator_state.h"
 #include "bars_rows.h"
@@ -154,10 +154,7 @@ bool App::browse_open_key(const std::string& action, int key, int lookup_key, si
         md_menu_row_ = 0;
         mode_ = Mode::MilkdropMenu;
     } else if (action == "HKeySleepTimer") { // SHIFT+z: sleep timer overlay
-        sleep_->menu_row = sleep_->stop_after_track ? 5
-                        : sleep_->timer_active ? (sleep_->timer_minutes == 15 ? 0 : sleep_->timer_minutes == 30 ? 1
-                                               : sleep_->timer_minutes == 60 ? 2 : sleep_->timer_minutes == 90 ? 3 : 4)
-                        : 0;
+        sleep_->menu_row = sleep_->row_for_open();
         mode_ = Mode::SleepTimer;
     } else if (action == "HKeyCreator") { // ^: creator overlay
         creator_->status.clear();

@@ -65,7 +65,6 @@ namespace muisc {
 namespace {
 constexpr int kFadeLenChoices[] = {1000, 2000, 3000, 4000, 5000, 6000, 8000, 10000, 12000, 15000, 20000};
 std::string fade_len_label(int ms) { return std::to_string((ms + 500) / 1000) + " s"; }
-std::string info_legend_name(int m) { return m == 2 ? "on (perm.)" : m == 1 ? "on (temp.)" : "off"; }
 std::string fade_curve_name(int c) { return c == 1 ? "exponential" : c == 2 ? "logarithmic" : c == 3 ? "logistic (S-curve)" : "linear"; }
 }  // namespace
 
@@ -808,7 +807,6 @@ int App::settings_max_row() const {
 // The place (0-based) of the "." cycle a "Viz Order n" row stands for (kSidOrder7 is not next to the others in SetId), -1 for any other row.
 static int viz_order_row(int id) { return id >= kSidOrder1 && id <= kSidOrder6 ? id - kSidOrder1 : id == kSidOrder7 ? 6 : -1; }
 
-static std::string vivid_text(int v) { return v < 0 ? std::string("as disk") : std::to_string(std::clamp(v, 0, 150)) + "%"; }   // (an element's vividness: -1 = as the disk)
 
 std::string App::settings_get_value(int row, int col) const {
     // Matches getVal(k): config value if set, else the hardcoded default
@@ -824,38 +822,17 @@ std::string App::settings_get_value(int row, int col) const {
         bool v = false;
         const int vid = settings_item_id(settings_tab_, row);
         if (vid >= kSidChStyle && vid <= kSidChWinRes) return chladni_row_value(settings_.chladni, kChStyle + vid - kSidChStyle);
+        if (std::string tv; settings_row_value(vid, tv)) return tv;   // the switches, picks and percentages of the table (app_settings_rows.cpp)
         switch (vid) {
             case kSidDisk: return settings_.element_disk ? "Show Disk / Cover" : "Remove Field";
-            case kSidDummy: v = settings_.element_dummy_buttons; break;
-            case kSidDiskBorder: v = settings_.disk_border; break;
-            case kSidSharpCorners: v = settings_.sharp_corners; break;
-            case kSidQueue: v = settings_.element_queue; break;
-            case kSidInfoBar: v = settings_.info_bar; break;
-            case kSidWave: v = settings_.element_waveform; break;
-            case kSidVizField: v = settings_.element_vizfield; break;
-            case kSidLyricsEngine: v = settings_.element_lyrics; break;
             // "Lyrics/Viz Default" isn't a bool: it cycles sphere / osci / spectro / lyrics (see settings_options_for() and settings_commit_edit()).
             case kSidLyricViz: return settings_.viz_default == 4 ? "last used" : settings_.viz_default == 5 ? "video" : settings_.viz_default == 6 ? "milkdrop" : settings_.viz_default == 7 ? "chladni" : viz_row_name(settings_.viz_default);
-            case kSidVisualizer: v = settings_.element_visualizer; break;
             case kSidNoVideoViz: return settings_.novideo_viz == 0 ? "sphere" : settings_.novideo_viz == 1 ? "osci" : settings_.novideo_viz == 2 ? "spectro" : settings_.novideo_viz == 3 ? "none" : settings_.novideo_viz == 5 ? "milkdrop" : settings_.novideo_viz == 6 ? "chladni" : "lyrics";
-            case kSidVideoLyrics: return lyr_mode_name(settings_.video_lyrics);
-            case kSidVideoSize: return settings_.video_size == 1 ? "cropped" : settings_.video_size == 2 ? "full" : settings_.video_size == 3 ? "framed" : "regular";
             case kSidVideoFx: return video_fx_name(settings_.video_fx);
-            case kSidVideoContrast: return std::to_string(std::clamp(settings_.video_contrast, 0, 100)) + "%";
-            case kSidVideoBrightness: return std::to_string(std::clamp(settings_.video_brightness, 0, 100)) + "%";
-            case kSidVideoColors: return std::to_string(std::clamp(settings_.video_colors, 0, 100)) + "%";
             case kSidVideoChroma: return chroma_name(settings_.video_chroma);
             case kSidVideoDither: return dither_name(settings_.video_dither);
             case kSidVideoBase: return base_name(settings_.video_base);
             case kSidVideoFxContrast: return fxc_name(settings_.video_fxc);
-            case kSidVideoGradSat: return std::to_string(std::clamp(settings_.video_grad_sat, 0, 100)) + "%";
-            case kSidVideoGradVivid: return std::to_string(std::clamp(settings_.video_grad_vivid, 0, 100)) + "%";
-            case kSidWaveVivid: return std::to_string(std::clamp(settings_.wave_vivid, 0, 150)) + "%";
-            case kSidDiskVivid: return std::to_string(std::clamp(settings_.disk_vivid, 0, 150)) + "%";
-            case kSidScopeVivid: return vivid_text(settings_.scope_vivid);
-            case kSidSpectroVivid: return vivid_text(settings_.spectro_vivid);
-            case kSidBarsVivid: return vivid_text(settings_.bars_vivid);
-            case kSidVolVivid: return vivid_text(settings_.volume_vivid);
             case kSidVideoRound: return settings_.video_round ? "on" : "off";
             case kSidMdFps: return std::to_string(settings_.milkdrop_fps);
             case kSidMdRes: return std::to_string(settings_.milkdrop_res);
@@ -868,9 +845,6 @@ std::string App::settings_get_value(int row, int col) const {
             case kSidMdHcd: return std::to_string(std::clamp(settings_.milkdrop_hcd, 3, 120)) + " s";
             case kSidMdMesh: return mesh_name(settings_.milkdrop_mesh);
             case kSidMdRatio: return milkdrop_ratio_name(settings_.milkdrop_ratio);
-            case kSidMdBright: return std::to_string(std::clamp(settings_.milkdrop_bright, 0, 100)) + "%";
-            case kSidMdSat: return std::to_string(std::clamp(settings_.milkdrop_sat, 0, 100)) + "%";
-            case kSidMdContrast: return std::to_string(std::clamp(settings_.milkdrop_contrast, 0, 100)) + "%";
             case kSidMdFolder: return md_shuffle_label();
             case kSidMdVar: return settings_.milkdrop_var <= 0 ? std::string("off") : std::to_string(std::clamp(settings_.milkdrop_var, 0, 30)) + " s";
             case kSidMdTransition: return settings_.milkdrop_transition <= 0 ? std::string("cut") : std::to_string(settings_.milkdrop_transition) + " s";
@@ -878,8 +852,6 @@ std::string App::settings_get_value(int row, int col) const {
             case kSidMdDither: return dither_name(settings_.milkdrop_dither);
             case kSidReduceDelay: return std::to_string(settings_.effective_reduce_delay()) + " s";
             case kSidMdColors: return settings_.milkdrop_fixed_colors ? "fixed" : "adaptive";
-            case kSidVideoCover: return settings_.video_cover == 1 ? "thumbnail" : settings_.video_cover == 2 ? "disk" : settings_.video_cover == 3 ? "thumbnail fallback" : "cover";
-            case kSidVideoClap: return settings_.video_clap == 2 ? "none" : settings_.video_clap == 0 ? "text note" : "clap";
             case kSidCoverChroma: return chroma_name(settings_.cover_chroma);
             case kSidVideoRes: return video_res_label(settings_.video_res, gfxs_.proto == GfxProto::Sixel);
             case kSidVideoBuffer: return std::to_string(settings_.video_buffer) + " MB";
@@ -887,88 +859,25 @@ std::string App::settings_get_value(int row, int col) const {
             case kSidVideoHw: return settings_.video_hw ? "true" : "false";
             case kSidWindowBar: return settings_.window_bar;
             case kSidProcThreads: return settings_.proc_threads <= 0 ? "auto" : std::to_string(settings_.proc_threads);
-            case kSidGapless: return settings_.gapless == 2 ? "full" : settings_.gapless == 1 ? "album" : "off";
             case kSidVideoMp3: return settings_.video_mp3 ? "true" : "false";
             case kSidUseVideo: v = settings_.video_mode; break;
             case kSidNoLyricsViz: return settings_.nolyrics_viz == 1 ? "osci" : settings_.nolyrics_viz == 2 ? "spectro" : settings_.nolyrics_viz == 3 ? "none" : settings_.nolyrics_viz == 4 ? "video" : settings_.nolyrics_viz == 5 ? "milkdrop" : settings_.nolyrics_viz == 6 ? "chladni" : "sphere";
-            case kSidStereo: v = settings_.stereo; break;
-            case kSidPauseFade: v = settings_.pause_fade; break;
-            case kSidAutoPlay: v = settings_.auto_play; break;
-            case kSidPauseSphere: v = settings_.pause_sphere; break;
-            case kSidMultiViz: v = settings_.multiviz; break;
-            case kSidWideSpectrum: v = settings_.wide_spectrum; break;
             case kSidMvMain: case kSidMvSecond: case kSidMvThird: return mv_pick_name(vid == kSidMvMain ? settings_.mv_main : vid == kSidMvSecond ? settings_.mv_2 : settings_.mv_3, vid == kSidMvMain);
-            case kSidUseMilkdrop: v = settings_.use_milkdrop; break;
-            case kSidMdShuffle: v = settings_.milkdrop_shuffle; break;
-            case kSidMdFavShuffle: v = settings_.milkdrop_fav_shuffle; break;
-            case kSidMdHardCuts: v = settings_.milkdrop_hard_cuts; break;
-            case kSidMdAspect: v = settings_.milkdrop_aspect; break;
-            case kSidMdLock: v = settings_.milkdrop_lock; break;
-            case kSidMdClean: v = settings_.milkdrop_clean; break;
-            case kSidMdShowName: v = settings_.milkdrop_show_name; break;
-            case kSidMdUseFx: v = settings_.milkdrop_fx_on; break;
-            case kSidVideoFxOn: v = settings_.video_fx_on; break;
             case kSidMdAuto: v = settings_.milkdrop_auto; break;
-            case kSidBlackBg: v = settings_.black_background; break;
-            case kSidShareProfiles: v = settings_.share_profiles; break;
-            case kSidSpectroHistory: v = settings_.spectro_history; break;
-            case kSidBookAsk: v = settings_.book_ask_bookmark; break;
-            case kSidAlbumCover: v = settings_.album_cover; break;
-            case kSidCoverMode: return settings_.cover_mode == 0 ? "Just Cover" : settings_.cover_mode == 1 ? "Cover with Gradient" : settings_.cover_mode == 4 ? "Cover behind Disk (Full Anima)" : settings_.cover_mode == 5 ? "Cover ASCII" : settings_.cover_mode == 6 ? "Cover ASCII with Gradient" : settings_.cover_mode == 3 ? "Cover behind Disk v2" : "Cover behind Disk";
-            case kSidCoverContrast: return std::to_string(std::clamp(settings_.cover_contrast, 0, 200)) + "%";
-            case kSidCoverBrightness: return std::to_string(std::clamp(settings_.cover_brightness, 0, 100)) + "%";
-            case kSidCoverColors: return std::to_string(std::clamp(settings_.cover_colors, 0, 100)) + "%";
-            case kSidCoverGradSat: return std::to_string(std::clamp(settings_.cover_grad_sat, 0, 100)) + "%";
-            case kSidCoverVivid: return vivid_text(settings_.cover_vivid);
-            case kSidCoverSearch: {
-                static const char* names[] = {"Default", "Folder First", "Within File First", "Image in Folder Only", "Within File Only"};
-                return names[std::clamp(settings_.cover_search, 0, 4)];
-            }
-            case kSidBookCover: v = settings_.book_cover; break;
-            case kSidBookCoverWave: v = settings_.book_cover_wave; break;
-            case kSidUpdateCheck: v = settings_.update_check; break;
-            case kSidMediaKeys: v = settings_.media_keys; break;
-            case kSidRateCap: v = settings_.rate_cap_96; break;
             case kSidFullScreen: v = settings_.full_screen; break;
-            case kSidReduceMotion: v = settings_.reduce_motion_paused; break;
-            case kSidReduceUnfocused: v = settings_.reduce_motion_unfocused; break;
-            case kSidLowResource: v = settings_.low_resource; break;
             case kSidUseTermSettings: v = settings_.use_terminal_settings; break;
             case kSidTermSize: return col == 1 ? std::to_string(settings_.terminal_rows) : std::to_string(settings_.terminal_cols);   // "cols x rows": two fields
-            case kSidLatinLookup: v = settings_.latin_lookup; break;
-            case kSidLatinMacrons: v = settings_.latin_macrons; break;
-            case kSidLatinWo: v = settings_.latin_wo; break;
-            case kSidLatinHanzi: return settings_.latin_hanzi == 1 ? "Chin." : settings_.latin_hanzi == 2 ? "Jap." : "Leave";
-            case kSidModeText: v = settings_.show_mode_text; break;
-            case kSidLeaveOut: v = settings_.leave_out_deleted; break;
-            case kSidLyricsVariants: v = settings_.lyrics_name_variants; break;
             case kSidLibReport: case kSidLibDups: return "[ENTER] open";   // the MESSY LIBRARY? overlays
             case kSidCliScripts: return "[ENTER] open";   // the script overlay (the command line's library and editor)
             case kSidRemoteApp: return settings_.remote_app ? "on   [ENTER] settings" : "off  [ENTER] settings";   // opens the REMOTE APP overlay
             case kSidCheckUpdate: return update_check::check_busy() ? std::string("checking ...") : std::string("[ENTER] to check");
             case kSidBookSpeed: return speed_label(settings_.book_speed);
             case kSidAudioDevice: return audio_device_label() + "  [ENTER] choose";
-            case kSidNormalize: v = settings_.normalize; break;
             case kSidVideoAuto: v = settings_.video_auto; break;
-            case kSidBigMdNoVideo: v = settings_.vfull_md_novideo; break;
-            case kSidFadeIn: v = settings_.fade_in; break;
-            case kSidFadeOut: v = settings_.fade_out; break;
-            case kSidFadeCross: v = settings_.fade_cross; break;
-            case kSidFadeTrim: v = settings_.fade_trim; break;
             case kSidFadeLen: return fade_len_label(settings_.fade_len_ms);
             case kSidFadeCurve: return fade_curve_name(settings_.fade_curve);
-            case kSidInfoLegend: return info_legend_name(settings_.info_legend);
             case kSidFadeThr: return std::to_string(settings_.fade_trim_db) + " dB";
-            case kSidMetaOnly: v = settings_.meta_only; break;
-            case kSidEmoji: return settings_.emoji_mode == 1 ? "Safe" : settings_.emoji_mode == 2 ? "All" : "Off";
-            case kSidMarquee: v = settings_.marquee; break;
             case kSidTermDefaultFont: v = settings_.terminal_default_font; break;
-            case kSidUseLyrics: v = settings_.use_lyrics; break;
-            case kSidBookForceNote: v = settings_.book_force_note; break;
-            case kSidUseOsci: v = settings_.use_osci; break;
-            case kSidUseSpectro: v = settings_.use_spectro; break;
-            case kSidUseChladni: v = settings_.use_chladni; break;
-            case kSidUseSphere: v = settings_.use_sphere; break;
             case kSidOrder1: case kSidOrder2: case kSidOrder3: case kSidOrder4: case kSidOrder5: case kSidOrder6: case kSidOrder7:   // which view comes at that place of the "." cycle
                 return viz_row_name(settings_.viz_order[viz_order_slot(settings_.viz_order, viz_order_row(settings_item_id(settings_tab_, row)))]);
             case kSidUseModePlayer: v = settings_.use_mode[0]; break;
@@ -983,30 +892,13 @@ std::string App::settings_get_value(int row, int col) const {
             case kSidVolIndicator: return kVolIndicatorNames[std::clamp(settings_.volume_indicator, 0, kVolStyleCount - 1)];
             case kSidVisFluidity: return std::to_string(settings_.bar_fluidity());
             case kSidBarBehavior: return bars_preset_name(bars_preset_of(settings_.bar_fluidity(), settings_.bar_degradation(), settings_.bar_viscosity()));
-            case kSidBarStyle: return settings_.bars_style == 1 ? "hi-fi" : "classic";
-            case kSidHifiRes: return settings_.hifi_resolution == 1 ? "rough" : "fine";
-            case kSidHifiChan: return settings_.hifi_channels == 1 ? "mono" : "stereo";
-            case kSidHifiColor: return settings_.hifi_color == 1 ? "corresponding" : "gradient";
-            case kSidHifiScale: return settings_.hifi_scale == 0 ? "full" : settings_.hifi_scale == 2 ? "low" : settings_.hifi_scale == 3 ? "very low" : "medium";
-            case kSidHifiAdapt: return settings_.hifi_adapt == 1 ? "on" : "off";
-            case kSidHifiSplit: return settings_.hifi_split == 0 ? "remove" : "add";
-            case kSidHifiFScale: { static const char* n[] = {"linear", "logarithmic", "mel", "bark", "erb"}; return n[std::clamp(settings_.hifi_fscale, 0, 4)]; }
             case kSidHifiGain: return std::to_string(settings_.hifi_gain);
             case kSidHifiRange: return std::to_string(settings_.hifi_range);
             case kSidWaveStyle: return settings_.waveform_smooth ? "smooth" : "raw";
-            case kSidPaneStyle: { static const char* n[] = {"one box", "three panes I", "three panes II", "three panes III", "two panes", "gap", "three panes T"}; return n[std::clamp(settings_.top_pane_style, 0, 6)]; }
-            case kSidTopPaneRatio: { static const char* n[] = {"(Keep top pane row size)", "1:2", "1:1", "3:2", "2:1"}; return n[std::clamp(settings_.top_pane_ratio, 0, 4)]; }
-            case kSidMvRatio: { static const char* n[] = {"off", "1:2", "1:1", "3:2", "2:1"}; return n[std::clamp(settings_.mv_ratio, 0, 4)]; }
-            case kSidThickBorders: return settings_.thick_borders > 0 ? "thick" : "off";
             case kSidDiskSpeed: return std::to_string(settings_.disk_rotation_speed).substr(0, 4);
             case kSidTrackBuffer: return std::to_string(settings_.track_buffer_mb);
             case kSidVisDegr: return std::to_string(settings_.bar_degradation());
             case kSidVisVisc: return std::to_string(settings_.bar_viscosity());
-            case kSidLyrAlign: return settings_.lyrics_alignment == 1 ? "left" : settings_.lyrics_alignment == 2 ? "right" : "center";
-            case kSidLyrAnim: {
-                static const char* names[] = {"full", "word by word", "letter by letter", "active line only", "active word only", "line by line"};
-                return names[std::clamp(settings_.lyrics_animation, 0, 5)];
-            }
             default: return "";
         }
         return v ? "true" : "false";
@@ -1065,6 +957,7 @@ std::vector<std::string> App::settings_options_for(int tab, int row) const {
     if (tab == 1 || tab == 2) {
         // Bool toggles cycle true / false; the pick rows have lists of their own.
         const int oid = settings_item_id(tab, row);
+        if (std::vector<std::string> to; settings_row_options(oid, to)) return to;   // the rows of the table (app_settings_rows.cpp)
         switch (oid) {
             case -1: return {};
             case kSidDisk: return {"Show Disk / Cover", "Remove Field"};   // (true / false)
@@ -1098,27 +991,20 @@ std::vector<std::string> App::settings_options_for(int tab, int row) const {
                 o.push_back("none");
                 return o;
             }
-            case kSidVideoLyrics: return {"none", "lyrics", "lyrics+transl.", "transl."};
-            case kSidVideoSize: return {"regular", "cropped", "full", "framed"};
             case kSidVideoFx: { std::vector<std::string> o; for (int i = 0; i < kVideoFxShown; ++i) o.push_back(video_fx_name(kVideoFxOrder[i])); return o; }
-            case kSidMdBright: case kSidMdSat: case kSidMdContrast: case kSidVideoContrast: case kSidVideoBrightness: case kSidVideoColors: case kSidVideoGradSat: case kSidVideoGradVivid: { std::vector<std::string> o; for (int i = 0; i <= 100; i += 5) o.push_back(std::to_string(i) + "%"); return o; }
             case kSidVideoChroma: case kSidCoverChroma: return {"off", "subtle", "medium", "strong"};
             case kSidVideoDither: { std::vector<std::string> o; for (int i = 0; i < kDitherPatterns; ++i) o.push_back(dither_name(i)); return o; }
             case kSidVideoBase: { std::vector<std::string> o; for (int i = 0; i < kBaseLayers; ++i) o.push_back(base_name(i)); return o; }
             case kSidVideoFxContrast: { std::vector<std::string> o; for (int i = 0; i < kFxContrasts; ++i) o.push_back(fxc_name(i)); return o; }
             case kSidVideoRound: return {"off", "on"};
-            case kSidVideoCover: return {"cover", "thumbnail", "disk", "thumbnail fallback"};
-            case kSidVideoClap: return {"text note", "clap", "none"};
             case kSidVideoRes: return {video_res_label(0, gfxs_.proto == GfxProto::Sixel), video_res_label(1, gfxs_.proto == GfxProto::Sixel), video_res_label(2, gfxs_.proto == GfxProto::Sixel)};
             case kSidVideoMp3: return {"false", "true"};
             case kSidVideoFps: return {"25", "60"};
             case kSidVideoHw: return {"false", "true"};
             case kSidWindowBar: return {"always", "auto", "never"};
             case kSidProcThreads: { std::vector<std::string> o = {"auto"}; for (int i = 1; i <= 16; ++i) o.push_back(std::to_string(i)); return o; }
-            case kSidGapless: return {"off", "album", "full"};
             case kSidFadeLen: { std::vector<std::string> o; for (int ms : kFadeLenChoices) o.push_back(fade_len_label(ms)); return o; }
             case kSidFadeCurve: return {"linear", "exponential", "logarithmic", "logistic (S-curve)"};
-            case kSidInfoLegend: return {"on (temp.)", "on (perm.)", "off"};
             case kSidFadeThr: return {"-40 dB", "-50 dB", "-60 dB", "-70 dB", "-80 dB"};
             case kSidVideoBuffer: { std::vector<std::string> o; for (int c : kVideoBufferChoices) o.push_back(std::to_string(c) + " MB"); return o; }
             case kSidOrder1: case kSidOrder2: case kSidOrder3: case kSidOrder4: case kSidOrder5: case kSidOrder6: case kSidOrder7:
@@ -1152,12 +1038,6 @@ std::vector<std::string> App::settings_options_for(int tab, int row) const {
                 return o;
             }
             case kSidVolIndicator: return {kVolIndicatorNames[0], kVolIndicatorNames[1], kVolIndicatorNames[2], kVolIndicatorNames[3], kVolIndicatorNames[4]};
-            case kSidCoverMode: return {"Just Cover", "Cover with Gradient", "Cover behind Disk", "Cover behind Disk v2", "Cover behind Disk (Full Anima)", "Cover ASCII", "Cover ASCII with Gradient"};
-            case kSidWaveVivid: case kSidDiskVivid: { std::vector<std::string> o; for (int i = 0; i <= 150; i += 5) o.push_back(std::to_string(i) + "%"); return o; }
-            case kSidScopeVivid: case kSidSpectroVivid: case kSidBarsVivid: case kSidVolVivid: case kSidCoverVivid: { std::vector<std::string> o{"as disk"}; for (int i = 0; i <= 150; i += 5) o.push_back(std::to_string(i) + "%"); return o; }
-            case kSidCoverBrightness: case kSidCoverColors: case kSidCoverGradSat: { std::vector<std::string> o; for (int i = 0; i <= 100; i += 5) o.push_back(std::to_string(i) + "%"); return o; }
-            case kSidCoverContrast: { std::vector<std::string> o; for (int i = 0; i <= 200; i += 5) o.push_back(std::to_string(i) + "%"); return o; }
-            case kSidCoverSearch: return {"Default", "Folder First", "Within File First", "Image in Folder Only", "Within File Only"};
             case kSidTrackBuffer: return {};   // a number (ENTER types it) and a "Set back to default" button (RIGHT, then ENTER)
             case kSidLibReport: case kSidLibDups: return {};   // actions: ENTER opens the overlay
             case kSidCliScripts: return {};   // an action: ENTER opens the script overlay
@@ -1171,27 +1051,11 @@ std::vector<std::string> App::settings_options_for(int tab, int row) const {
             }
             case kSidBarBehavior: return {"lively", "default", "smooth", "slow"};
             case kSidVisFluidity: case kSidVisDegr: case kSidVisVisc: return {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10"};
-            case kSidLatinHanzi: return {"Leave", "Chin.", "Jap."};
-            case kSidEmoji: return {"Off", "Safe", "All"};
             case kSidTermSize: return {};   // two typed numbers (ENTER types the one that is lit)
             case kSidWaveStyle: return {"raw", "smooth"};
-            case kSidPaneStyle: return {"one box", "three panes I", "three panes II", "three panes III", "two panes", "gap", "three panes T"};
-            case kSidTopPaneRatio: return {"1:2", "1:1", "3:2", "2:1", "(Keep top pane row size)"};   // (the ratios first; the stored number 0 is the last one)
-            case kSidMvRatio: return {"off", "1:2", "1:1", "3:2", "2:1"};
-            case kSidThickBorders: return {"off", "thick"};
-            case kSidBarStyle: return {"classic", "hi-fi"};
-            case kSidHifiRes: return {"fine", "rough"};
-            case kSidHifiChan: return {"stereo", "mono"};
-            case kSidHifiColor: return {"gradient", "corresponding"};
-            case kSidHifiScale: return {"full", "medium", "low", "very low"};
-            case kSidHifiAdapt: return {"off", "on"};
-            case kSidHifiSplit: return {"add", "remove"};
-            case kSidHifiFScale: return {"linear", "logarithmic", "mel", "bark", "erb"};
             case kSidHifiGain: { std::vector<std::string> g; for (int i = -20; i <= 20; i += 2) g.push_back(std::to_string(i)); return g; }
             case kSidHifiRange: { std::vector<std::string> g; for (int i = 40; i <= 100; i += 4) g.push_back(std::to_string(i)); return g; }
             case kSidDiskSpeed: return {"0.01", "0.05", "0.10", "0.17", "0.25", "0.50", "0.75", "1.00"};
-            case kSidLyrAlign: return {"left", "center", "right"};
-            case kSidLyrAnim: return {"full", "word by word", "line by line", "letter by letter", "active line only", "active word only"};
             default: return {"true", "false"};
         }
     }
@@ -1256,36 +1120,8 @@ void App::settings_commit_edit_impl() {
             chladni_pic_key_.clear();
             return;
         }
-        if (id == kSidVideoLyrics) { settings_.video_lyrics = v == "lyrics" ? 1 : v == "lyrics+transl." ? 2 : v == "transl." ? 3 : 0; video_pic_key_.clear(); return; }
-        if (id == kSidVideoSize) { settings_.video_size = v == "cropped" ? 1 : v == "full" ? 2 : v == "framed" ? 3 : 0; video_pic_key_.clear(); return; }
+        if (settings_row_commit(id, v)) return;   // the switches, picks and percentages of the table (app_settings_rows.cpp)
         if (id == kSidVideoFx) { settings_.video_fx = video_fx_from(v); video_pic_key_.clear(); return; }
-        if (id == kSidMdBright || id == kSidMdSat || id == kSidMdContrast) {
-            std::string d = v;
-            if (!d.empty() && d.back() == '%') d.pop_back();
-            (id == kSidMdBright ? settings_.milkdrop_bright : id == kSidMdSat ? settings_.milkdrop_sat : settings_.milkdrop_contrast) = std::clamp((muisc::atoi_safe(d.c_str()) + 2) / 5 * 5, 0, 100);
-            milkdrop_pic_key_.clear();
-            return;
-        }
-        if (id == kSidScopeVivid || id == kSidSpectroVivid || id == kSidBarsVivid || id == kSidVolVivid || id == kSidCoverVivid) {   // "as disk" (-1) or a percent
-            std::string d = v;
-            if (!d.empty() && d.back() == '%') d.pop_back();
-            const int n = v.rfind("as", 0) == 0 ? -1 : std::clamp((muisc::atoi_safe(d.c_str()) + 2) / 5 * 5, 0, 150);
-            (id == kSidScopeVivid ? settings_.scope_vivid : id == kSidSpectroVivid ? settings_.spectro_vivid : id == kSidBarsVivid ? settings_.bars_vivid : id == kSidCoverVivid ? settings_.cover_vivid : settings_.volume_vivid) = n;
-            return;
-        }
-        if (id == kSidVideoContrast || id == kSidVideoBrightness || id == kSidVideoColors || id == kSidVideoGradSat || id == kSidVideoGradVivid || id == kSidDiskVivid || id == kSidWaveVivid) {
-            std::string d = v;
-            if (!d.empty() && d.back() == '%') d.pop_back();
-            (id == kSidVideoContrast ? settings_.video_contrast : id == kSidVideoBrightness ? settings_.video_brightness : id == kSidVideoGradSat ? settings_.video_grad_sat : id == kSidVideoGradVivid ? settings_.video_grad_vivid : id == kSidDiskVivid ? settings_.disk_vivid : id == kSidWaveVivid ? settings_.wave_vivid : settings_.video_colors) = std::clamp((muisc::atoi_safe(d.c_str()) + 2) / 5 * 5, 0, (id == kSidDiskVivid || id == kSidWaveVivid) ? 150 : 100);
-            video_pic_key_.clear();
-            return;
-        }
-        if (id == kSidVideoCover) {
-            settings_.video_cover = v == "thumbnail" ? 1 : v == "disk" ? 2 : v == "thumbnail fallback" ? 3 : 0;
-            if ((settings_.video_cover == 1 || settings_.video_cover == 3) && !settings_.album_cover) settings_.album_cover = true;   // (the Album Cover look draws the picture)
-            ++video_rev_; snap_track_.clear(); video_pic_key_.clear(); return;
-        }
-        if (id == kSidVideoClap) { settings_.video_clap = v == "none" ? 2 : v == "text note" ? 0 : 1; video_pic_key_.clear(); return; }
         if (id == kSidVideoRound) { settings_.video_round = v == "on"; video_pic_key_.clear(); return; }
         if (id == kSidMdFps) { settings_.milkdrop_fps = std::clamp(muisc::atoi_safe(v.c_str()), 10, 60); return; }
         if (id == kSidMdGpu) {
@@ -1320,10 +1156,8 @@ void App::settings_commit_edit_impl() {
         if (id == kSidWindowBar) { settings_.window_bar = (v == "auto" || v == "never") ? v : "always"; return; }
         if (id == kSidProcThreads) { settings_.proc_threads = v == "auto" ? 0 : std::clamp(std::atoi(v.c_str()), 1, 16); return; }
         if (id == kSidFadeLen) { settings_.fade_len_ms = std::clamp(static_cast<int>(std::lround(std::atof(v.c_str()) * 1000.0)), 500, 20000); apply_fade_options(); return; }
-        if (id == kSidInfoLegend) { settings_.info_legend = v == "on (perm.)" ? 2 : v == "off" ? 0 : 1; return; }
         if (id == kSidFadeCurve) { settings_.fade_curve = v == "exponential" ? 1 : v == "logarithmic" ? 2 : v.rfind("logistic", 0) == 0 ? 3 : 0; apply_fade_options(); return; }
         if (id == kSidFadeThr) { settings_.fade_trim_db = std::clamp(muisc::atoi_safe(v.c_str()), -90, -20); apply_fade_options(); return; }
-        if (id == kSidGapless) { settings_.gapless = v == "full" ? 2 : v == "album" ? 1 : 0; return; }
         if (id == kSidVideoBuffer) { const int mb = muisc::atoi_safe(v.c_str()); int best = kVideoBufferChoices[0]; for (int c : kVideoBufferChoices) if (mb >= c) best = c; settings_.video_buffer = best; return; }
         if (id == kSidMvMain || id == kSidMvSecond || id == kSidMvThird) {
             int pick = 0;
@@ -1410,25 +1244,6 @@ void App::settings_commit_edit_impl() {
                 settings_.play_mode = play_mode_from_name(v);
                 queue_reset_lap();
                 return;
-            case kSidCoverMode:
-                settings_.cover_mode = v == "just cover" ? 0 : v == "cover with gradient" ? 1 : v == "cover behind disk" ? 2 : v == "cover behind disk v2" ? 3 : v == "cover behind disk (full anima)" ? 4 : v == "cover ascii" ? 5 : v == "cover ascii with gradient" ? 6 : settings_.cover_mode;
-                return;
-            case kSidCoverContrast: {
-                std::string d = v;
-                if (!d.empty() && d.back() == '%') d.pop_back();
-                settings_.cover_contrast = std::clamp((muisc::atoi_safe(d.c_str()) + 2) / 5 * 5, 0, 200);
-                return;
-            }
-            case kSidCoverBrightness: case kSidCoverColors: case kSidCoverGradSat: {   // behind the disk: brightness floor / the cover's own colours / the gradient's saturation
-                std::string d = v;
-                if (!d.empty() && d.back() == '%') d.pop_back();
-                (id == kSidCoverBrightness ? settings_.cover_brightness : id == kSidCoverColors ? settings_.cover_colors : settings_.cover_grad_sat) = std::clamp((muisc::atoi_safe(d.c_str()) + 2) / 5 * 5, 0, id == kSidCoverVivid ? 150 : 100);
-                return;
-            }
-            case kSidCoverSearch:
-                settings_.cover_search = v == "default" ? 0 : v == "folder first" ? 1 : v == "within file first" ? 2
-                                       : v == "image in folder only" ? 3 : v == "within file only" ? 4 : settings_.cover_search;
-                return;
             case kSidTermSize: {   // typed "columns" / "rows" (the field that is lit); 0 = leave the terminal as it is
                 const bool is_cols = settings_col_ == 0;
                 const TerminalLimits L = terminal_size_limits();
@@ -1448,16 +1263,6 @@ void App::settings_commit_edit_impl() {
                 } catch (...) { status_line_ = "terminal size: type a number (0 = leave the terminal as it is)"; }
                 return;
             }
-            case kSidEmoji:   // Off / Safe (keep plain emoji, "?" for the risky ones) / All
-                settings_.emoji_mode = v == "safe" ? 1 : v == "all" ? 2 : v == "off" ? 0 : settings_.emoji_mode;
-                set_emoji_mode(settings_.emoji_mode);   // every width calculation follows from the next frame on
-                force_redraw_ = true;
-                break;
-            case kSidLatinHanzi:   // Chinese characters that could be Japanese or Chinese (東京): leave / pinyin / kanji reading
-                settings_.latin_hanzi = v == "chin." ? 1 : v == "jap." ? 2 : v == "leave" ? 0 : settings_.latin_hanzi;
-                translit_set_default_hanzi(settings_.latin_hanzi);
-                force_redraw_ = true;
-                return;
             case kSidStartMode: { const int m = mode_index(v); if (m >= 0 && settings_.use_mode[m]) settings_.start_mode = kModeNames[m]; return; }
             case kSidBookSpeed: {   // "1.25x" or a typed "1.25"
                 std::string d = v;
@@ -1473,18 +1278,6 @@ void App::settings_commit_edit_impl() {
                 settings_.bar_fluidity() = kBarsPresets[i].fluidity; settings_.bar_degradation() = kBarsPresets[i].degradation; settings_.bar_viscosity() = kBarsPresets[i].viscosity; }
                 return;
             case kSidWaveStyle: settings_.waveform_smooth = (v == "smooth"); return;
-            case kSidPaneStyle: { static const char* n[] = {"one box", "three panes I", "three panes II", "three panes III", "two panes", "gap", "three panes T"}; for (int i = 0; i < 7; ++i) if (v == to_lower(n[i])) settings_.top_pane_style = i; return; }   // (v is lower case) }
-            case kSidTopPaneRatio: { static const char* n[] = {"(keep top pane row size)", "1:2", "1:1", "3:2", "2:1"}; for (int i = 0; i < 5; ++i) if (v == n[i]) settings_.top_pane_ratio = i; force_redraw_ = true; return; }   // (v is lower case)
-            case kSidMvRatio: { static const char* n[] = {"off", "1:2", "1:1", "3:2", "2:1"}; for (int i = 0; i < 5; ++i) if (v == n[i]) settings_.mv_ratio = i; force_redraw_ = true; return; }
-            case kSidThickBorders: { if (v == "off") settings_.thick_borders = 0; else if (v == "thick") settings_.thick_borders = 1; force_redraw_ = true; return; }
-            case kSidBarStyle: settings_.bars_style = (v == "hi-fi") ? 1 : 0; g_settings_hifi_rows = settings_.bars_style == 1; return;
-            case kSidHifiRes: settings_.hifi_resolution = (v == "rough") ? 1 : 0; return;
-            case kSidHifiChan: settings_.hifi_channels = (v == "mono") ? 1 : 0; return;
-            case kSidHifiColor: settings_.hifi_color = (v == "corresponding") ? 1 : 0; return;
-            case kSidHifiScale: settings_.hifi_scale = v == "full" ? 0 : v == "low" ? 2 : v == "very low" ? 3 : 1; return;
-            case kSidHifiAdapt: settings_.hifi_adapt = v == "on" ? 1 : 0; return;
-            case kSidHifiSplit: settings_.hifi_split = v == "remove" ? 0 : 1; return;
-            case kSidHifiFScale: settings_.hifi_fscale = v == "linear" ? 0 : v == "logarithmic" ? 1 : v == "bark" ? 3 : v == "erb" ? 4 : 2; return;
             case kSidHifiGain: if (const auto n_ = muisc::parse_int(v)) { settings_.hifi_gain = std::clamp(*n_, -20, 20); } return;
             case kSidHifiRange: if (const auto n_ = muisc::parse_int(v)) { settings_.hifi_range = std::clamp(*n_, 40, 100); } return;
             case kSidDiskSpeed: if (const auto n_ = muisc::parse_double(buf)) { settings_.disk_rotation_speed = *n_; } return;
@@ -1501,75 +1294,18 @@ void App::settings_commit_edit_impl() {
             case kSidVisDegr: if (const auto n_ = muisc::parse_int(buf)) { settings_.bar_degradation() = std::clamp(*n_, 1, 10); } return;
             case kSidVisVisc: if (const auto n_ = muisc::parse_int(buf)) { settings_.bar_viscosity() = std::clamp(*n_, 0, 10); } return;
             case kSidDisk: if (v == "show disk / cover" || v == "true") settings_.element_disk = true; else if (v == "remove field" || v == "false") settings_.element_disk = false; return;
-            case kSidLyrAlign: settings_.lyrics_alignment = (v == "left") ? 1 : (v == "right") ? 2 : 0; return;
-            case kSidLyrAnim:
-                if (v == "word by word") settings_.lyrics_animation = 1;
-                else if (v == "letter by letter") settings_.lyrics_animation = 2;
-                else if (v == "active line only") settings_.lyrics_animation = 3;
-                else if (v == "active word only") settings_.lyrics_animation = 4;
-                else if (v == "line by line") settings_.lyrics_animation = 5;
-                else settings_.lyrics_animation = 0;
-                return;
             default: break;
         }
         bool is_true = (v == "true"), is_false = (v == "false");
         if (!is_true && !is_false) return;
         switch (id) {
             case kSidDisk: settings_.element_disk = is_true; break;
-            case kSidAlbumCover: settings_.album_cover = is_true; break;
-            case kSidDummy: settings_.element_dummy_buttons = is_true; break;
-            case kSidDiskBorder: settings_.disk_border = is_true; break;
-            case kSidSharpCorners: settings_.sharp_corners = is_true; force_redraw_ = true; break;
-            case kSidReduceMotion: settings_.reduce_motion_paused = is_true; break;
-            case kSidReduceUnfocused: settings_.reduce_motion_unfocused = is_true; break;
-            case kSidLowResource: settings_.low_resource = is_true; force_redraw_ = true; break;
-            case kSidAutoPlay: settings_.auto_play = is_true; break;
-            case kSidPauseSphere: settings_.pause_sphere = is_true; break;
-            case kSidMultiViz: settings_.multiviz = is_true; force_redraw_ = true; break;
-            case kSidWideSpectrum: settings_.wide_spectrum = is_true; force_redraw_ = true; break;
-            case kSidUseMilkdrop: settings_.use_milkdrop = is_true; if (!is_true && settings_.milkdrop_view) settings_.milkdrop_view = false; break;
-            case kSidMdShuffle: settings_.milkdrop_shuffle = is_true; break;
-            case kSidMdFavShuffle: settings_.milkdrop_fav_shuffle = is_true; break;
-            case kSidMdHardCuts: settings_.milkdrop_hard_cuts = is_true; break;
-            case kSidMdAspect: settings_.milkdrop_aspect = is_true; break;
-            case kSidMdLock: settings_.milkdrop_lock = is_true; Milkdrop::instance().set_locked(is_true); break;
-            case kSidMdClean: settings_.milkdrop_clean = is_true; break;
-            case kSidMdShowName: settings_.milkdrop_show_name = is_true; break;
-            case kSidMdUseFx: settings_.milkdrop_fx_on = is_true; milkdrop_pic_key_.clear(); break;
-            case kSidVideoFxOn: settings_.video_fx_on = is_true; video_pic_key_.clear(); break;
             case kSidMdAuto: milkdrop_auto_set(is_true); break;
-            case kSidQueue: settings_.element_queue = is_true; break;
-            case kSidInfoBar: settings_.info_bar = is_true; break;
-            case kSidWave: settings_.element_waveform = is_true; break;
-            case kSidVizField: settings_.element_vizfield = is_true; break;
-            case kSidLyricsEngine: settings_.element_lyrics = is_true; break;
-            case kSidVisualizer: settings_.element_visualizer = is_true; break;
             case kSidVideoAuto:
                 settings_.video_auto = is_true;
                 if (is_true && settings_.milkdrop_auto) { settings_.milkdrop_auto = false; settings_.milkdrop_auto_video_was = false; }   // (the two take turns)
                 if (is_true) video_auto_apply();
                 break;
-            case kSidBigMdNoVideo: settings_.vfull_md_novideo = is_true; vfull_user_path_.clear(); video_pic_key_.clear(); milkdrop_pic_key_.clear(); break;
-            case kSidFadeIn: settings_.fade_in = is_true; apply_fade_options(); break;
-            case kSidFadeOut: settings_.fade_out = is_true; apply_fade_options(); break;
-            case kSidFadeCross: settings_.fade_cross = is_true; apply_fade_options(); gap_.last_why.clear(); break;
-            case kSidFadeTrim: settings_.fade_trim = is_true; apply_fade_options(); break;
-            case kSidPauseFade:
-                settings_.pause_fade = is_true;
-                player_.set_pause_fade(is_true);
-                break;
-            case kSidStereo:
-                settings_.stereo = is_true;
-                player_.set_stereo(is_true); // audible immediately for a stereo-decoded track
-                break;
-            case kSidNormalize:
-                settings_.normalize = is_true;
-                player_.set_normalization(settings_.normalize,
-                                          static_cast<float>(settings_.normalize_target_lufs),
-                                          static_cast<float>(settings_.normalize_max_boost_db));
-                break;
-            case kSidMetaOnly: settings_.meta_only = is_true; break;
-            case kSidMarquee: settings_.marquee = is_true; break;
             case kSidTermDefaultFont:   // applied and saved at once (one value for all modes), like the audio device
                 settings_.terminal_default_font = is_true;
                 set_config_value("TerminalDefaultFont", is_true ? "true" : "false");
@@ -1577,15 +1313,6 @@ void App::settings_commit_edit_impl() {
                 settings_snapshot_text_ = settings_to_text(settings_snapshot_);
                 terminal_font::apply(is_true ? std::string(terminal_font::kTerminalDefault) : settings_.terminal_font);
                 break;
-            case kSidBlackBg: settings_.black_background = is_true; break;   // the render loop applies it
-            case kSidShareProfiles: settings_.share_profiles = is_true; break;   // the radio reads it when it starts
-            case kSidSpectroHistory: settings_.spectro_history = is_true; break;   // the main loop acts on it every frame (app.cpp)
-            case kSidBookAsk: settings_.book_ask_bookmark = is_true; break;
-            case kSidBookCover: settings_.book_cover = is_true; break;
-            case kSidBookCoverWave: settings_.book_cover_wave = is_true; break;
-            case kSidUpdateCheck: settings_.update_check = is_true; break;   // read at the next start
-            case kSidRateCap: settings_.rate_cap_96 = is_true; break;        // the next track that is loaded uses it
-            case kSidMediaKeys: settings_.media_keys = is_true; break;       // read at the next start
             case kSidFullScreen: settings_.full_screen = is_true; if (!settings_.use_terminal_settings) terminal_apply_size(settings_.terminal_cols, settings_.terminal_rows, is_true); force_redraw_ = true; break;
             case kSidUseTermSettings:   // true: the terminal is left alone (full screen is given back); false: Terminal Size / Full Screen apply again
                 settings_.use_terminal_settings = is_true;
@@ -1593,24 +1320,12 @@ void App::settings_commit_edit_impl() {
                 else terminal_apply_size(settings_.terminal_cols, settings_.terminal_rows, settings_.full_screen);
                 force_redraw_ = true;
                 break;
-            case kSidLatinLookup: settings_.latin_lookup = is_true; name_lookup_broken_ = false; break;
-            case kSidLatinMacrons: settings_.latin_macrons = is_true; translit_set_style(settings_.latin_macrons, settings_.latin_wo); force_redraw_ = true; break;
-            case kSidModeText: settings_.show_mode_text = is_true; mode_flash_until_ = {}; break;
-            case kSidLeaveOut: settings_.leave_out_deleted = is_true; break;
-            case kSidLyricsVariants: settings_.lyrics_name_variants = is_true; set_lyrics_name_variants(is_true); break;
-            case kSidLatinWo: settings_.latin_wo = is_true; translit_set_style(settings_.latin_macrons, settings_.latin_wo); force_redraw_ = true; break;
             case kSidRemoteApp:
                 settings_.remote_app = is_true;
                 if (is_true && settings_.remote_pin.empty()) settings_.remote_pin = remote::net::make_pin();
                 remote_app_apply();   // starts / stops the web server right away
                 break;
             case kSidUseVideo: if (settings_.video_mode != is_true) video_toggle(); break;   // the same as the hotkey (lists the videos, rescans)
-            case kSidUseLyrics: settings_.use_lyrics = is_true; break;
-            case kSidBookForceNote: settings_.book_force_note = is_true; break;
-            case kSidUseOsci: settings_.use_osci = is_true; break;
-            case kSidUseSpectro: settings_.use_spectro = is_true; break;
-            case kSidUseChladni: settings_.use_chladni = is_true; break;
-            case kSidUseSphere: settings_.use_sphere = is_true; break;
             case kSidUseModePlayer: case kSidUseModeRadio: case kSidUseModeBook: {
                 const int m = id - kSidUseModePlayer;
                 if (!is_true && !settings_.use_mode[(m + 1) % 3] && !settings_.use_mode[(m + 2) % 3]) {   // the last one stays on
@@ -1784,6 +1499,7 @@ void App::settings_cycle(int dir) {
     status_line_ = "TOGGLED -> " + opts[idx];
     if (id == kSidWaveStyle) recompute_waveform_for_current_track();
     const std::string note = settings_note_.empty() ? std::string() : "  (" + settings_note_ + ")";
+    settings_row_status(id, note);   // the rows of the table (app_settings_rows.cpp) say it themselves
     if (id == kSidLyricViz) {
         status_line_ = settings_.viz_default == 4
             ? "starts with: the view it was left on" + note
@@ -1799,29 +1515,11 @@ void App::settings_cycle(int dir) {
         static const char* const names[7] = {"sphere", "oscilloscope", "spectrogram", "nothing", "the video (when the track has one)", "MilkDrop", "Chladni figures"};
         status_line_ = std::string("no lyrics: ") + names[std::clamp(settings_.nolyrics_viz, 0, 6)] + " is shown" + note;
     }
-    if (id == kSidVideoLyrics) status_line_ = std::string("include lyrics: ") + lyr_mode_name(settings_.video_lyrics) + " (under the video picture of the lyrics field; the last row under the picture is used for the translation first)";
-    if (id == kSidVideoSize) status_line_ = std::string("video size: ") + (settings_.video_size == 1 ? "cropped -- two columns are cut off each side of the picture" : settings_.video_size == 2 ? "full -- the picture fills the field, cropped to fit, the lyric line as a small box over it" : settings_.video_size == 3 ? "framed -- like full, one row and two columns smaller on every side" : "regular -- the whole picture") + note;
-    if (id == kSidVideoContrast) status_line_ = "video contrast: " + std::to_string(settings_.video_contrast) + "% -- more contrast for the video's picture (0 = as it is)" + note;
-    if (id == kSidVideoBrightness) status_line_ = "video brightness: " + std::to_string(settings_.video_brightness) + "% -- 50 = as it is, lower = darker, higher = brighter" + note;
-    if (id == kSidVideoColors) status_line_ = "video colors: " + std::to_string(settings_.video_colors) + "% -- 0 = greyscale, 100 = the video's own colours" + note;
-    if (id == kSidVideoCover) status_line_ = settings_.video_cover == 2 ? "disk/cover/thumbnail: the plain disk for a track with a video -- no cover, no thumbnail (a track without a video keeps its cover)" : settings_.video_cover == 1 ? "cover or thumbnail: a frame of the track's video, else its cover (needs the Video mode; turns Album Cover on)" : settings_.video_cover == 3 ? "cover or thumbnail: the track's cover, a frame of its video only when there is no cover (needs the Video mode; turns Album Cover on)" : "cover or thumbnail: the track's cover";
-    if (id == kSidVideoClap) status_line_ = settings_.video_clap == 1 ? "show clap loading: clap -- a small clapperboard shows while a video loads" : settings_.video_clap == 0 ? "show clap loading: text note -- the text \"video: starting ...\" shows while a video loads" : "show clap loading: none -- nothing shows while a video loads";
     if (id == kSidVideoRound) status_line_ = settings_.video_round ? "video rounded corners: on -- the corners of the picture are cut round like the corners of the UI" : "video rounded corners: off";
     if (id == kSidVideoChroma) status_line_ = std::string("video chromatic aberration: ") + chroma_name(settings_.video_chroma) + " -- red and blue are pushed apart, more towards the corners; works with every effect" + note;
-    if (id == kSidVideoGradSat) status_line_ = "video gradient saturation: " + std::to_string(settings_.video_grad_sat) + "% -- how saturated the colours of the gradient looks (Gradient, Dither Gradient, Neon Edge Gradient, Game Boy gradient) are (100 = as they are, 0 = grey)" + note;
     if (id == kSidVideoFxContrast) status_line_ = std::string("video effect contrast: ") + fxc_name(settings_.video_fxc) + " -- how hard the blacks and whites of Scanlines, CRT, VHS, Glitch, Pixel, Gradient, Film, Silent Film, Interlace, Technicolor and LaserDisc are: full (no softening: the deepest blacks), reduced (the default), low (the shadows keep their detail); the palette looks (Game Boy, Dither, CGA ...) are never touched" + note;
     if (id == kSidVideoBase) status_line_ = std::string("video base layer: ") + base_name(settings_.video_base) + " -- the structure under CRT, VHS, Glitch and the Phosphor looks: scanlines, aperture grille, shadow mask, slot mask, or clean (none, the default)" + note;
     if (id == kSidVideoDither) status_line_ = std::string("video dither pattern: ") + dither_name(settings_.video_dither) + " -- the dots of the looks that dither (Game Boy, EGA 16, Dither B/W / Gradient) and of the 256-colour picture (sixel); auto = each look's own" + note;
-    if (id == kSidVideoGradVivid) status_line_ = "video gradient vividness: " + std::to_string(settings_.video_grad_vivid) + "% -- makes the colours of the gradient looks (Gradient, Dither Gradient, Neon Edge Gradient, Game Boy gradient) fuller and brighter (0 = as before)" + note;
-    if (id == kSidScopeVivid || id == kSidSpectroVivid || id == kSidBarsVivid || id == kSidVolVivid) {
-        const int own = id == kSidScopeVivid ? settings_.scope_vivid : id == kSidSpectroVivid ? settings_.spectro_vivid : id == kSidBarsVivid ? settings_.bars_vivid : settings_.volume_vivid;
-        status_line_ = std::string("gradient vividness of the ") + (id == kSidScopeVivid ? "braille oscilloscope" : id == kSidSpectroVivid ? "braille spectrogram" : id == kSidBarsVivid ? "spectrum bars" : "volume bar") + ": "
-                       + (own < 0 ? "as disk (" + std::to_string(settings_.disk_vivid) + "%, Disk Gradient Vividness)" : std::to_string(own) + "%") + " -- fuller and brighter gradient colours (0 = as before)" + note;
-    }
-    if (id == kSidWaveVivid) status_line_ = "progress waveform vividness: " + std::to_string(settings_.wave_vivid) + "% -- fuller, brighter played / remaining colours of the waveform (its own value, separate from the others; 0 = as before)" + note;
-    if (id == kSidDiskVivid) status_line_ = "disk gradient vividness: " + std::to_string(settings_.disk_vivid) + "% -- makes the gradient colours of the plain disk fuller and brighter, like the neon edge looks of the video (0 = as before)" + note;
-    if (id == kSidCoverVivid) status_line_ = "cover gradient vividness: " + (settings_.cover_vivid < 0 ? "as disk (" + std::to_string(settings_.disk_vivid) + "%)" : std::to_string(settings_.cover_vivid) + "%") + " -- lifts the dots of the disk and the cover behind it towards the full colours of the disk gradient and away from grey, like the neon edge looks of the video and MilkDrop (0 = as before); the effect itself is not applied to the cover" + note;
-    if (id == kSidCoverGradSat) status_line_ = "cover gradient saturation: " + std::to_string(settings_.cover_grad_sat) + "% -- how vivid the disk's gradient is between its two colours (0 = the plain blend, which fades to grey in the middle); the picture itself stays as it is" + note;
     if (id == kSidCoverChroma) status_line_ = std::string("cover chromatic aberration: ") + chroma_name(settings_.cover_chroma) + " -- for a cover that shows its own colours (Just Cover, Cover Colors above 0, the ASCII looks)" + note;
     if (id == kSidVideoRes) status_line_ = std::string("video resolution: ") + video_res_label(settings_.video_res, gfxs_.proto == GfxProto::Sixel) + (settings_.video_res == 0 ? " -- the soft look, light on the terminal" : gfxs_.proto == GfxProto::Kitty ? " -- a sharper picture in true colour; needs more of the terminal and the processor" : " -- a wider picture (Sixel has at most 256 colours)") + note;
     if (id == kSidVideoHw) status_line_ = settings_.video_hw ? "video hardware decoding: true -- the graphics card decodes the video where it can (the next video or seek; if a picture shows garbage, set it to false)" : "video hardware decoding: false -- the processor decodes the video";
@@ -1831,9 +1529,7 @@ void App::settings_cycle(int dir) {
     if (id == kSidVideoFps) status_line_ = settings_.video_fps >= 60 ? "video frame rate: 60 -- the video's own rate, up to 60 pictures a second: smoother motion; up to 2.4 times the decoding, effect and terminal work" + note
                                                                  : "video frame rate: 25 -- every video at 25 pictures a second (light on the processor and the terminal)" + note;
     if (id == kSidVideoMp3) status_line_ = settings_.video_mp3 ? "yt-dlp mp3 from mp4: true -- SEARCH YT also saves the sound of a video as an mp3 song when no song is the target (CTRL+o in SEARCH YT changes it for one download)" : "yt-dlp mp3 from mp4: false -- SEARCH YT downloads only the video (CTRL+o in SEARCH YT asks for the mp3 for one download; CTRL+3 in FETCH VIDEOS -> VIDEO FILES makes one from a file)";
-    if (id == kSidUseChladni) status_line_ = settings_.use_chladni ? "chladni: in the \".\" cycle" + note : "chladni: switched off (not in the \".\" cycle; full screen and the window still work)" + note;
     if (id >= kSidChStyle && id <= kSidChWinRes) status_line_ = "chladni " + std::string(chladni_row_label(kChStyle + id - kSidChStyle)) + ": " + chladni_row_value(settings_.chladni, kChStyle + id - kSidChStyle) + note;
-    if (id == kSidVideoFxOn) status_line_ = settings_.video_fx_on ? "video effect toggle: on -- the effect (Video Effect) is on the video" : "video effect toggle: off -- no effect on the video (the choice stays; a track's own effect is not touched)";
     if (id == kSidVideoFx) status_line_ = std::string("video effect: ") + video_fx_name(settings_.video_fx) + note;
     if (id == kSidNoVideoViz) {
         static const char* const names[7] = {"the sphere", "the oscilloscope", "the spectrogram", "nothing", "the lyrics", "MilkDrop", "the Chladni figures"};
@@ -1843,108 +1539,22 @@ void App::settings_cycle(int dir) {
         status_line_ = settings_.video_mode ? "video: on -- video files are listed, the video view is in the \".\" cycle" + note
                                             : "video: off -- no video files in the lists, no video view" + note;
     }
-    if (id == kSidVizField) {
-        status_line_ = settings_.element_vizfield ? "viz/lyrics field: on" + note
-                                                  : "viz/lyrics field: off -- the meta data take its place, no lyrics are fetched for it";
-    }
-    if (id == kSidBookForceNote)
-        status_line_ = settings_.book_force_note ? "force note: on -- a note in the field shows alone, without a picture behind it" + note
-                                                 : "force note: off -- a shown note is not displayed while MilkDrop fills the field" + note;
-    if (id == kSidUseLyrics) {
-        status_line_ = settings_.use_lyrics ? "lyrics engine: on (lyrics are fetched when the field shows them)" + note
-                                            : "lyrics engine: off, no lyrics are fetched" + note;
-    }
-    if (id == kSidStereo) {
-        // A track that was decoded as mono can't become stereo without being
-        // decoded again, so switching stereo ON only applies from the next
-        // track. Switching it OFF is immediate.
-        if (settings_.stereo && has_track_ && current_.pcm && current_.pcm->channels == 1)
-            status_line_ = "stereo: on -- applies from the next track";
-        else
-            status_line_ = settings_.stereo ? "stereo: on" : "stereo: off";
-    }
-    if (id == kSidUseMilkdrop) {
-        std::string why;
-        status_line_ = !settings_.use_milkdrop ? "milkdrop: left out of the \".\" cycle"
-                     : Milkdrop::instance().available(&why) ? "milkdrop: in the \".\" cycle (" + visuals_key_text() + " opens its options)"
-                     : "milkdrop: in the \".\" cycle once it can run here -- " + why;
-    }
-    if (id == kSidGapless) status_line_ = settings_.gapless == 2 ? "gapless: full -- every automatic change to the next local track goes on without a gap (another sample rate is resampled)"
-                                      : settings_.gapless == 1 ? "gapless: album -- the next track of the same album (same sample rate and channels) follows without a gap"
-                                      : "gapless: off -- the audio device is opened anew for every track";
     if (id == kSidVideoAuto) status_line_ = settings_.video_auto ? "auto video: a track with a video shows it by itself, one without it the Lyrics/Viz Default (Auto MilkDrop goes off)" : "auto video: off";
-    if (id == kSidBigMdNoVideo) status_line_ = settings_.vfull_md_novideo ? "big video overlay: a track without a video shows the MilkDrop visuals (a track set to \"never\" keeps the video view)" : "big video overlay: it opens on the video, or on what the field shows";
-    if (id == kSidFadeIn) status_line_ = settings_.fade_in ? "fade in: on -- a track fades in at its start" : "fade in: off";
-    if (id == kSidFadeOut) status_line_ = settings_.fade_out ? "fade out: on -- a track fades out at its end" : "fade out: off";
-    if (id == kSidFadeCross) status_line_ = settings_.fade_cross ? "crossfade: on -- the end of a track and the start of the next one overlap (the next track is loaded early, as for gapless full)" : "crossfade: off";
     if (id == kSidFadeLen) status_line_ = "fade length: " + fade_len_label(settings_.fade_len_ms) + " -- a track that is too short gets a shorter fade";
-    if (id == kSidInfoLegend) status_line_ = "info legend: " + info_legend_name(settings_.info_legend) + (settings_.info_legend == 2 ? " -- the legend of the basic commands shows whenever the info row has nothing else to say" : settings_.info_legend == 1 ? " -- the legend shows for 5 seconds after the other texts" : " -- no legend");
     if (id == kSidFadeCurve) status_line_ = "fade curve: " + fade_curve_name(settings_.fade_curve);
-    if (id == kSidFadeTrim) status_line_ = settings_.fade_trim ? "cut silence: on -- the silence at the start and the end of a track is not played" : "cut silence: off";
     if (id == kSidFadeThr) status_line_ = "silence below " + std::to_string(settings_.fade_trim_db) + " dB counts as silence";
-    if (id == kSidAutoPlay) status_line_ = settings_.auto_play ? "auto-play: on -- the track the music player opens with starts playing at once (next start)" : "auto-play: off -- the track the music player opens with stands paused at its place (the play / pause key (p) starts it; next start)";
-    if (id == kSidMultiViz)
-        status_line_ = settings_.multiviz ? "Multi-Viz: on -- on a wide screen the field shows up to three visuals side by side (about 40 columns each; narrower: only as many as fit)" + note
-                                          : "Multi-Viz: off -- the field shows one view" + note;
     if (id == kSidMvMain || id == kSidMvSecond || id == kSidMvThird) {
         const int pick = id == kSidMvMain ? settings_.mv_main : id == kSidMvSecond ? settings_.mv_2 : settings_.mv_3;
         status_line_ = std::string(id == kSidMvMain ? "main viz: " : id == kSidMvSecond ? "2nd viz: " : "3rd viz: ") + mv_pick_name(pick, id == kSidMvMain) +
                        (pick == 0 ? (id == kSidMvMain ? " -- the first pane shows what the Lyrics/Viz settings say" : " -- no pane") : " -- a visual that another pane shows already is not shown twice") +
                        (settings_.multiviz ? std::string() : "  (Multi-Viz is off)") + note;
     }
-    if (id == kSidTopPaneRatio) {
-        static const char* const n[] = {"keep top pane row size", "1:2", "1:1", "3:2", "2:1"};
-        const int r = std::clamp(settings_.top_pane_ratio, 0, 4);
-        status_line_ = r == 0 ? "top pane ratio: keep the row size -- the top pane is as tall as the disk"
-                              : std::string("top pane ratio: ") + n[r] + " -- the top pane and the list below it share the rows like this (never smaller than the disk)" + note;
-    }
-    if (id == kSidMvRatio) {
-        static const char* const n[] = {"off", "1:2", "1:1", "3:2", "2:1"};
-        const int r = std::clamp(settings_.mv_ratio, 0, 4);
-        status_line_ = r == 0 ? "multi-viz ratio override: off -- Top Pane Ratio is used"
-                              : std::string("multi-viz ratio override: ") + n[r] + " -- used instead of Top Pane Ratio while two or more Multi-Viz panes fit" + (settings_.multiviz ? std::string() : "  (Multi-Viz is off)") + note;
-    }
-    if (id == kSidWideSpectrum) status_line_ = settings_.wide_spectrum ? "wide spectrum bar: on -- meta data and spectrum bar are as wide as the viz field (1:1)" : "wide spectrum bar: off -- the meta data column is at most 42 columns wide";
-    if (id == kSidLowResource) status_line_ = settings_.low_resource
-        ? "low resource mode: on -- Track Buffer at most 8 MB (the next track), no spectrogram history, at most 15 pictures a second, Reduce Motion When Paused on"
-        : "low resource mode: off -- the Track Buffer, Keep Spectrogram History and Reduce Motion When Paused count as they are set";
-    if (id == kSidReduceMotion) status_line_ = settings_.reduce_motion_paused
-        ? "reduce motion when paused: on -- paused (or nothing playing) and untouched for 3 seconds: about 10 pictures a second, 4 when nothing moves"
-        : std::string("reduce motion when paused: off") + (settings_.low_resource ? " (Low Resource Mode keeps it on)" : " -- the screen keeps its full frame rate while paused");
-    if (id == kSidReduceUnfocused) status_line_ = settings_.reduce_motion_unfocused
-        ? "reduce motion when unfocused: on -- another window has the focus and nothing was touched for " + std::to_string(settings_.effective_reduce_delay()) + " s: about 10 pictures a second (a video keeps its rate)"
-        : std::string("reduce motion when unfocused: off") + (settings_.low_resource ? " (Low Resource Mode keeps it on)" : " -- the screen keeps its frame rate while the window is behind another");
     if (id == kSidReduceDelay) status_line_ = "reduce motion delay: " + std::to_string(settings_.effective_reduce_delay()) + " s -- nothing touched for that long, then Reduce Motion When Paused / Unfocused calm the screen";
     if (id == kSidMdDither) status_line_ = std::string("milkdrop dither pattern: ") + dither_name(settings_.milkdrop_dither) + " -- the dots of the effects that dither (Game Boy, EGA 16, Dither B/W / Gradient) and of the 256-colour picture (sixel) of the MilkDrop visuals; auto = each look's own" + note;
-    if (id == kSidPauseSphere) status_line_ = settings_.pause_sphere ? "pause sphere: on -- the sphere stops turning while the track is paused" : "pause sphere: off -- the sphere goes on turning while the track is paused";
-    if (id == kSidPauseFade) status_line_ = settings_.pause_fade ? "pause fade: on -- pause and resume fade over about 8 ms (no click)" : "pause fade: off -- pause cuts the sound at once (a click is possible)";
     if (id == kSidCliScripts) status_line_ = "cli scripts: [ENTER] opens the script overlay (library and editor of the command line's scripts; ESC comes back here)";
-    if (id == kSidNormalize) {
-        status_line_ = settings_.normalize ? "normalize: on" : "normalize: off";
-    }
-    if (id == kSidMetaOnly) {
-        status_line_ = settings_.meta_only ? "lists: metadata only (no filename)"
-                                           : "lists: filename + metadata";
-        resort_local_view_keep_selection();
-    }
     if (id == kSidTermDefaultFont)
         status_line_ = settings_.terminal_default_font ? "terminal default font: on -- Mousiki leaves the terminal's own font alone"
                                                        : "terminal default font: off -- Mousiki's window uses " + settings_.terminal_font + " (Windows Terminal: the profile \"Mousiki\")";
-    if (id == kSidMarquee) {
-        status_line_ = settings_.marquee ? "marquee: long titles scroll" : "marquee: off, long titles are cut with ...";
-    }
-    if (id == kSidEmoji) {
-        status_line_ = settings_.emoji_mode == 2 ? "emoji: all drawn as a single ? (layout stays aligned)"
-                     : settings_.emoji_mode == 1 ? "emoji: plain ones are kept, joined / flag / skin-tone / keycap ones drawn as a single ?"
-                                                 : "emoji: drawn as they are (alignment depends on your terminal)";
-    }
-    if (id >= kSidUseLyrics && id <= kSidUseSphere) {
-        static const char* const names[4] = {"lyrics", "oscilloscope", "spectrogram", "sphere"};
-        const int r = id - kSidUseLyrics;
-        const bool on = id == kSidUseLyrics ? settings_.use_lyrics : id == kSidUseOsci ? settings_.use_osci : id == kSidUseSpectro ? settings_.use_spectro : settings_.use_sphere;
-        status_line_ = std::string(names[r]) + (on ? ": in the \".\" cycle" : ": switched off (not in the \".\" cycle; full screen and the windows " +
-                              hotkey_text("HKeySpectroWindow", "(") + " / " + hotkey_text("HKeyScopeWindow", ")") + " still work)") + note;
-    }
     if (viz_order_row(id) >= 0) {
         std::string o = "\".\" cycle: ";
         bool first = true;
@@ -1968,46 +1578,15 @@ void App::settings_cycle(int dir) {
             "queue then stop (Q): plays the queue once, then stops; it never falls through to the library"};
         status_line_ = std::string("playback: ") + kInfo[std::clamp(settings_.play_mode, 0, 4)];
     }
-    if (id == kSidModeText) status_line_ = settings_.show_mode_text ? "show outwritten mode: on -- for 2.5 s after the play mode changes, the mode box grows and spells it out (\"Shuffle Library List\", \"Queue (locked) List\" ...)"
-                                                                      : "show outwritten mode: off -- the mode box shows only its letter (L, LQ, R, S, SQ, O, Q)";
-    if (id == kSidLeaveOut) status_line_ = settings_.leave_out_deleted ? "leave out deleted files: on -- the memory of size and length (it finds renamed / moved files) forgets a file that has been missing for 60 days; a drive that is not connected never counts"
-                                                                       : "leave out deleted files: off -- the memory of missing files is kept for ever";
-    if (id == kSidBlackBg) status_line_ = settings_.black_background ? "black background: on -- the terminal is black while Mousiki runs (given back on exit)"
-                                                                     : "black background: off -- the terminal keeps its own background";
-    if (id == kSidShareProfiles) status_line_ = settings_.share_profiles ? "modes share settings: on -- the radio uses these oscilloscope / spectrogram settings (its own come back when this is off)"
-                                                                         : "modes share settings: off -- the radio keeps its own oscilloscope / spectrogram settings";
-    if (id == kSidSpectroHistory) status_line_ = settings_.spectro_history ? "keep spectrogram history: on -- the spectrogram analyses the sound while a track plays, shown or not (a complete picture when opened; about 11 MB of RAM)"
-                                                                           : "keep spectrogram history: off -- it analyses only while a spectrogram is shown and gives its memory back after 10 s without one (less RAM; it starts empty when opened)";
-    if (id == kSidBookCover) status_line_ = settings_.book_cover ? "book cover: on"
-                                                                 : "book cover: off -- the standard picture";
-    if (id == kSidBookCoverWave) status_line_ = settings_.book_cover_wave ? "book gradient wave: true -- colour wave over the cover"
-                                                                          : "book gradient wave: false -- the cover in its own colours";
-    if ((id == kSidBookCover || id == kSidBookCoverWave) && settings_.book_cover) status_line_ += " | " + book_cover_report();
-    if (id == kSidBookAsk) status_line_ = settings_.book_ask_bookmark ? "ask for bookmark: on -- leaving a chapter, the mode or the program asks first (the audio pauses meanwhile)"
-                                                                      : "ask for bookmark: off -- only SHIFT+b sets a bookmark";
-    if (id == kSidUpdateCheck) status_line_ = settings_.update_check ? "update notice: on -- at start-up Mousiki looks once a day for a newer release and tells you once (nothing is installed)"
-                                                                     : "update notice: off -- no check for a newer release";
     if (id == kSidLibReport) status_line_ = "library report: [ENTER] checks the library for duplicates (the same bytes, the same download, the same song by artist + title + length) and for per-track data (plays, styles) of files that went missing; it can be written to a .txt file. Nothing is changed";
     if (id == kSidLibDups) status_line_ = "clean up duplicates: [ENTER] lists the duplicates. Nothing is deleted: you mark files, type MOVE, and they are only set aside in a folder (and can be put back); [r] lets a deliberate copy rest";
     if (id == kSidCheckUpdate) status_line_ = "check update: [ENTER] asks GitHub for the newest release now (needs Python 3 and a network connection)";
     if (id == kSidBookSpeed) status_line_ = "playback speed: " + speed_label(settings_.book_speed) + " -- the voice keeps its pitch; SHIFT+LEFT / SHIFT+RIGHT change it while you listen";
     if (id == kSidAudioDevice) status_line_ = "choose audio device: " + audio_device_label() + " -- [ENTER] lists the devices (also % on the main screen)";
-    if (id == kSidLatinLookup) status_line_ = settings_.latin_lookup ? "latin name lookup: on -- artists written in Chinese characters are looked up on MusicBrainz in the background (their name is sent to musicbrainz.org, one at a time)"
-                                                                    : "latin name lookup: off -- nothing is sent anywhere";
-    if (id == kSidLatinMacrons) status_line_ = settings_.latin_macrons ? "latin macrons: on -- Japanese long vowels as macrons (koohii -> kōhī, ou -> ō)" : "latin macrons: off -- Japanese long vowels spelled out (ou, uu, koohii)";
-    if (id == kSidLyricsVariants) status_line_ = settings_.lyrics_name_variants ? "lyrics name variants: on -- a search that finds nothing also tries the Latin spelling, the title / artist without their Latin or Japanese part, and the title alone" : "lyrics name variants: off -- only the title and artist as they are";
-    if (id == kSidLatinHanzi) status_line_ = settings_.latin_hanzi == 1 ? "translit. kanji: Chin. -- Chinese characters that could be Japanese or Chinese (東京) are read as Chinese (pinyin)"
-                                           : settings_.latin_hanzi == 2 ? "translit. kanji: Jap. -- such characters are read as Japanese (they stay as they are unless the optional kanji reader knows their reading)"
-                                           : "translit. kanji: Leave -- such characters are left as they are (Japanese kana and Korean are still converted)";
-    if (id == kSidLatinWo) status_line_ = settings_.latin_wo ? "latin wo: on -- the particle を is written \"wo\"" : "latin wo: off -- the particle を is written \"o\"";
     if (id == kSidUseTermSettings) status_line_ = settings_.use_terminal_settings ? "use terminal settings: true -- Mousiki leaves the terminal as it is; Terminal Size and Full Screen are ignored (they keep their values)"
                                                                                    : "use terminal settings: false -- the terminal gets the Terminal Size / Full Screen below";
     if (id == kSidFullScreen) status_line_ = settings_.full_screen ? "full screen: on -- the terminal is asked for full screen (now and at every start); Terminal Size is ignored meanwhile (the terminal may refuse)"
                                                                  : "full screen: off -- the terminal gets the Terminal Size";
-    if (id == kSidRateCap) status_line_ = settings_.rate_cap_96 ? "rate cap at 96 kHz: on -- a track above 96 kHz is brought down to 96 kHz (the next track that is loaded)"
-                                                                 : "rate cap at 96 kHz: off -- a track plays at its own rate: more RAM, and the audio device has to accept it (the next track that is loaded)";
-    if (id == kSidMediaKeys) status_line_ = settings_.media_keys ? "media keys: on -- Mousiki shows in the system's now-playing and answers its media keys (from the next start)"
-                                                                 : "media keys: off -- Mousiki stays out of the system's media controls (from the next start)";
     if (id == kSidRemoteApp) {
         const std::string err = remote::net::last_error();
         status_line_ = !settings_.remote_app ? "remote app: off"

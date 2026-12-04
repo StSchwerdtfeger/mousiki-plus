@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <algorithm>
 #include <cstring>
 #include <fstream>
 
@@ -68,6 +69,24 @@ std::string text_payload(const std::string& value, int version) {
     return p;
 }
 
+// UTF-8 -> ISO-8859-1 for a field of `width` bytes, padded with NULs (a character outside Latin-1 becomes '?')
+std::string latin1_field(const std::string& s, size_t width) {
+    std::string out;
+    for (size_t i = 0; i < s.size() && out.size() < width;) {
+        const unsigned char c = static_cast<unsigned char>(s[i]);
+        uint32_t cp = 0xFFFD;
+        size_t n = 1;
+        if (c < 0x80) cp = c;
+        else if ((c >> 5) == 0x6 && i + 1 < s.size()) { cp = ((c & 0x1Fu) << 6) | (static_cast<unsigned char>(s[i + 1]) & 0x3Fu); n = 2; }
+        else if ((c >> 4) == 0xE && i + 2 < s.size()) n = 3;
+        else if ((c >> 3) == 0x1E && i + 3 < s.size()) n = 4;
+        i += n;
+        out += (cp < 0x100 && cp != 0) ? static_cast<char>(cp) : '?';
+    }
+    out.resize(width, '\0');
+    return out;
+}
+
 bool read_exact(std::ifstream& in, std::string& dst, size_t n) {
     dst.resize(n);
     if (n == 0) return true;
@@ -76,6 +95,22 @@ bool read_exact(std::ifstream& in, std::string& dst, size_t n) {
 }
 
 } // namespace
+
+std::string id3v1_with_edits(const std::string& tag, const std::vector<std::pair<std::string, std::string>>& edits) {
+    if (tag.size() != 128 || tag.compare(0, 3, "TAG") != 0) return tag;
+    std::string t = tag;
+    for (const auto& [key, value] : edits) {
+        if (key == "TIT2") t.replace(3, 30, latin1_field(value, 30));
+        else if (key == "TPE1") t.replace(33, 30, latin1_field(value, 30));
+        else if (key == "TALB") t.replace(63, 30, latin1_field(value, 30));
+        else if (key == "YEAR") {
+            std::string y;
+            for (char c : value) { if (c < '0' || c > '9') break; if (y.size() < 4) y += c; }   // "2024-05-01" -> "2024"
+            t.replace(93, 4, latin1_field(y.size() == 4 ? y : std::string(), 4));
+        }
+    }
+    return t;
+}
 
 Id3EditResult id3_edit_text_frames(const fs::path& file, const std::vector<std::pair<std::string, std::string>>& edits, std::string* err) {
     auto fail = [&](const std::string& m) { if (err) *err = m; return Id3EditResult::Failed; };
@@ -125,7 +160,17 @@ Id3EditResult id3_edit_text_frames(const fs::path& file, const std::vector<std::
             frames.push_back(std::move(f));
         }
     }
+    // An ID3v1 tag at the very end of the file (128 bytes starting with "TAG") would keep the old title, artist, album and year for every
+    // program that still reads it. If there is one, the same edits go into it (the comment and the genre stay); a file without one gets none.
+    std::string v1;
+    if (file_size >= audio_start + 128) {
+        in.clear();
+        in.seekg(static_cast<std::streamoff>(file_size - 128));
+        std::string last;
+        if (read_exact(in, last, 128) && last.compare(0, 3, "TAG") == 0) v1 = last;
+    }
     in.close();
+    const uint64_t audio_end = v1.empty() ? file_size : file_size - 128;
 
     // the edits
     for (const auto& [key, value] : edits) {
@@ -161,15 +206,19 @@ Id3EditResult id3_edit_text_frames(const fs::path& file, const std::vector<std::
         if (!audio.is_open()) { out.close(); fs::remove(tmp, ec); return fail("cannot read the file"); }
         audio.seekg(static_cast<std::streamoff>(audio_start));
         std::string buf(1 << 20, '\0');
-        while (audio) {
-            audio.read(&buf[0], static_cast<std::streamsize>(buf.size()));
+        uint64_t left = audio_end - audio_start;
+        while (audio && left > 0) {
+            audio.read(&buf[0], static_cast<std::streamsize>(std::min<uint64_t>(buf.size(), left)));
             const std::streamsize got = audio.gcount();
-            if (got > 0) out.write(buf.data(), got);
+            if (got <= 0) break;
+            out.write(buf.data(), got);
+            left -= static_cast<uint64_t>(got);
         }
+        if (!v1.empty()) { const std::string nv1 = id3v1_with_edits(v1, edits); out.write(nv1.data(), static_cast<std::streamsize>(nv1.size())); }
         out.flush();
         if (!out.good()) { out.close(); fs::remove(tmp, ec); return fail("writing failed (disk full?): the file is unchanged"); }
     }
-    const uintmax_t want = head.size() + tag.size() + (file_size - audio_start);
+    const uintmax_t want = head.size() + tag.size() + (file_size - audio_start);   // (an ID3v1 tag keeps its 128 bytes)
     const uintmax_t got = fs::file_size(tmp, ec);
     if (ec || got != want) { fs::remove(tmp, ec); return fail("the new file is not complete: the file is unchanged"); }
 

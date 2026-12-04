@@ -1785,6 +1785,10 @@ the measured loudness of the playing track and the gain actually applied, so you
 when Max boost is holding a quiet track back. In the radio a stream has no end, so the loudness is
 measured since you tuned in and the gain glides in over a second.
 
+REPLAYGAIN: [[Header]] an MP3 (ID3), FLAC or Ogg Vorbis file with a ReplayGain track gain tag is not measured:
+its loudness is taken from the tag (-18 LUFS minus the gain), at once and for the whole track. The album
+gain is not used. Without a tag Mousiki measures the track as before.
+
 STEREO OR MONO: [[Header]]
 Settings ->> GENERAL ->> Stereo Sound. Off folds left and right together (and halves the memory a
 loaded track needs). Turning it off is immediate; turning it on applies from the next track.

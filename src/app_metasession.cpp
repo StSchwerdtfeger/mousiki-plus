@@ -356,27 +356,12 @@ void App::meta_persist() {
     else save_meta_session(meta_->session, meta_->fetch_list, meta_->fetch_opts);
 }
 
-const MetaEditEntry* App::meta_entry(const std::string& path) const {
-    for (const auto& e : meta_->session) if (e.path == path) return &e;
-    return nullptr;
-}
-
-MetaEditEntry& App::meta_touch_entry(const std::string& path) {
-    for (auto& e : meta_->session) if (e.path == path) return e;
-    MetaEditEntry e;
-    e.path = path;
-    meta_->session.push_back(std::move(e));
-    return meta_->session.back();
-}
+const MetaEditEntry* App::meta_entry(const std::string& path) const { return meta_->entry(path); }
+MetaEditEntry& App::meta_touch_entry(const std::string& path) { return meta_->touch_entry(path); }
 
 void App::meta_set_field(const std::string& path, int field, const std::string& value) {
     meta_ensure_session_loaded();
-    MetaEditEntry& e = meta_touch_entry(path);
-    e.edited[field] = true;
-    e.value[field] = value;
-    e.fetched[field] = false;           // typed over: it is the user's own value now, not a fetched suggestion
-    e.choices[field].clear();
-    e.choice_aux[field].clear();
+    meta_->set_field(path, field, value);
     meta_persist(); // autosave the backup after every keystroke -- it's a ~2KB file
 }
 
@@ -430,16 +415,7 @@ void App::meta_play_hovering() {
     meta_->status = "playing: " + t.title;
 }
 
-std::string App::meta_hovering_path() const {
-    if (meta_->tab == 1) { // the fetch list's rows ARE the titles
-        if (meta_->fetch_list.empty()) return {};
-        int i = std::clamp(meta_->fetch_selected, 0, static_cast<int>(meta_->fetch_list.size()) - 1);
-        return meta_->fetch_list[i];
-    }
-    if (meta_->lib_view.empty()) return {};
-    int i = std::clamp(meta_->lib_selected, 0, static_cast<int>(meta_->lib_view.size()) - 1);
-    return path_utf8(meta_->lib_view[i].path);
-}
+std::string App::meta_hovering_path() const { return meta_->hovering_path(); }
 
 // The genre of one file. The lists do not carry it, so it is read here, once per file (in-process for the common formats).
 std::string App::meta_genre_of(const std::string& path) {
@@ -502,60 +478,18 @@ void App::rescan_now() {
 }
 
 // --- the choice overlay -----------------------------------------------------------------------------------------
-void App::meta_choice_open() {
-    const std::string path = meta_hovering_path();
-    const MetaEditEntry* e = meta_entry(path);
-    if (!e || meta_->field < 0 || meta_->field >= kMetaFieldCount || !e->needs_choice(meta_->field)) return;
-    meta_->choice_open = true;
-    meta_->choice_field = meta_->field;
-    meta_->choice_sel = 0;
-    for (size_t k = 0; k < e->choices[meta_->field].size(); ++k) {
-        if (e->choices[meta_->field][k] == e->value[meta_->field]) { meta_->choice_sel = static_cast<int>(k); break; }
-    }
-}
+void App::meta_choice_open() { meta_->open_choice(meta_hovering_path()); }
 
 void App::meta_choice_pick() {
-    const std::string path = meta_hovering_path();
-    const MetaEditEntry* ce = meta_entry(path);
-    const int f = meta_->choice_field;
-    if (!ce || f < 1 || f >= kMetaFieldCount || meta_->choice_sel < 0 ||
-        meta_->choice_sel >= static_cast<int>(ce->choices[f].size())) { meta_->choice_open = false; return; }
-    MetaEditEntry& e = meta_touch_entry(path);
-    const size_t k = static_cast<size_t>(meta_->choice_sel);
-    e.value[f] = e.choices[f][k];
-    e.edited[f] = true;
-    // An album carries its year: while the year is still a fetched suggestion, it follows the album that was picked.
-    const int ya = static_cast<int>(MetaField::Year);
-    if (f == static_cast<int>(MetaField::Album) && k < e.choice_aux[f].size() && !e.choice_aux[f][k].empty() &&
-        e.fetched[ya] && e.edited[ya]) {
-        e.value[ya] = e.choice_aux[f][k];
-        e.choices[ya].clear();
-        e.choice_aux[ya].clear();
-        e.fetched[ya] = false;
-    }
-    e.choices[f].clear();
-    e.choice_aux[f].clear();
-    e.fetched[f] = false;             // decided: from now on it is drawn like any confirmed edit
-    meta_->choice_open = false;
+    if (!meta_->pick_choice(meta_hovering_path())) return;
     meta_persist();
     meta_refresh_lib_view();
-    meta_->status = std::string(meta_field_label(f)) + ": " + e.value[f];
 }
 
 void App::meta_choice_discard() {
-    const std::string path = meta_hovering_path();
-    const int f = meta_->choice_field;
-    meta_->choice_open = false;
-    if (f < 1 || f >= kMetaFieldCount) return;
-    for (size_t i = 0; i < meta_->session.size(); ++i) {
-        if (meta_->session[i].path != path) continue;
-        meta_->session[i].clear_field(f);      // back to what the file has
-        if (!meta_->session[i].any_edited()) meta_->session.erase(meta_->session.begin() + static_cast<long>(i));
-        break;
-    }
+    if (!meta_->discard_choice(meta_hovering_path())) return;
     meta_persist();
     meta_refresh_lib_view();
-    meta_->status = std::string("discarded the fetched ") + meta_field_label(f) + " and its options";
 }
 
 bool App::handle_meta_choice_key(int key) {
@@ -647,37 +581,14 @@ void App::meta_add_hovering_to_fetch() {
     std::string path = meta_hovering_path();
     if (path.empty()) { meta_->status = "no title selected"; return; }
     if (meta_take_linked_tags(path)) { meta_->status = "video: took the tags of the track it is paired with (queue it again to fetch its own)"; return; }
-    for (const auto& p : meta_->fetch_list) {
-        if (p == path) {
-            meta_->status = "already on the fetch list (" + std::to_string(meta_->fetch_list.size()) + " queued)";
-            return;
-        }
-    }
-    meta_->fetch_list.push_back(path);
-    meta_->fetch_selected = static_cast<int>(meta_->fetch_list.size()) - 1;
-    meta_persist();
-    meta_->status = "added to fetch list (" + std::to_string(meta_->fetch_list.size()) + " queued)";
+    if (meta_->queue_for_fetch(path)) meta_persist();
 }
 
 // SHIFT+f in the library pane: puts every title that pane shows right now -- so the search AND the missing-tag filter
 // (x, SHIFT+t/a/l/y) are applied -- on the fetch list. Titles already on it are skipped, the order of the pane is kept.
 void App::meta_add_view_to_fetch() {
     meta_ensure_session_loaded();
-    if (meta_->lib_view.empty()) { meta_->status = "nothing to add -- the library pane is empty"; return; }
-    std::unordered_set<std::string> queued(meta_->fetch_list.begin(), meta_->fetch_list.end());
-    size_t added = 0;
-    for (const auto& t : meta_->lib_view) {
-        std::string path = path_utf8(t.path);
-        if (queued.insert(path).second) { meta_->fetch_list.push_back(std::move(path)); ++added; }
-    }
-    if (added == 0) {
-        meta_->status = "all " + std::to_string(meta_->lib_view.size()) + " titles are on the fetch list already (" + std::to_string(meta_->fetch_list.size()) + " queued)";
-        return;
-    }
-    meta_persist();
-    meta_->status = "added " + std::to_string(added) + (added == 1 ? " title" : " titles") + " to the fetch list"
-                 + (added < meta_->lib_view.size() ? " (" + std::to_string(meta_->lib_view.size() - added) + " already on it)" : std::string())
-                 + " -- " + std::to_string(meta_->fetch_list.size()) + " queued";
+    if (meta_->queue_view_for_fetch()) meta_persist();
 }
 
 // DEL / 'd' -- same "unqueue" gesture as the main list's removal key.
@@ -685,16 +596,9 @@ void App::meta_remove_hovering() {
     meta_ensure_session_loaded();
     std::string path = meta_hovering_path();
     if (path.empty()) return;
-    for (size_t i = 0; i < meta_->fetch_list.size(); ++i) {
-        if (meta_->fetch_list[i] == path) {
-            meta_->fetch_list.erase(meta_->fetch_list.begin() + static_cast<long>(i));
-            meta_refresh_lib_view();
-            meta_persist();
-            meta_->status = "removed from fetch list (" + std::to_string(meta_->fetch_list.size()) + " queued)";
-            return;
-        }
-    }
-    meta_->status = "not on the fetch list";
+    if (!meta_->unqueue(path)) return;
+    meta_refresh_lib_view();
+    meta_persist();
 }
 
 void App::meta_prompt_single_fetch(const std::string& path, bool all) {
@@ -737,13 +641,8 @@ std::array<bool, kMetaFieldCount> App::meta_want_for(const std::string& path, un
 
 // Ticks / unticks FETCH option i (the rules live in meta_fetch_opt_toggle()).
 void App::meta_toggle_fetch_opt(int i) {
-    const unsigned before = meta_->fetch_opts;
-    meta_->fetch_opts = meta_fetch_opt_toggle(meta_->fetch_opts, i);
+    meta_->toggle_fetch_opt(i);
     meta_persist();
-    if (meta_->fetch_opts == before) { meta_->status = "at least one fetch option has to stay ticked"; return; }
-    const bool overwrites = !(meta_->fetch_opts & 1u);
-    meta_->status = "fetches: " + meta_fetch_opt_summary(meta_->fetch_opts)
-                 + (overwrites ? " (existing tags of those kinds are overwritten)" : " (existing tags stay as they are)");
 }
 
 
@@ -850,29 +749,7 @@ void App::poll_pending_meta_fetch() {
     }
 
     if (!incoming.empty()) {
-        int applied = 0;
-        for (const auto& r : incoming) {
-            if (!r.ok) continue;
-            // Only the tags this entry was allowed to fetch are written; the rest of the answer is ignored.
-            std::array<bool, kMetaFieldCount> want{};
-            want.fill(true);
-            auto wit = meta_->fetch_want.find(r.path);
-            if (wit != meta_->fetch_want.end()) want = wit->second;
-            MetaEditEntry& e = meta_touch_entry(r.path);
-            bool any = false;
-            for (int i = 1; i < kMetaFieldCount; ++i) { // 0 = file name: AcoustID never renames anything
-                if (!r.set[i] || !want[i]) continue;
-                e.edited[i] = true;
-                e.fetched[i] = true;                    // a fetched suggestion (several candidates -> shown in the legend colour)
-                e.value[i] = r.value[i];
-                e.choices[i] = r.choices[i];
-                e.choice_aux[i] = r.choice_aux[i];
-                if (!e.choices[i].empty()) e.value[i] = e.choices[i].front();   // the shown value is the first candidate
-                any = true;
-            }
-            if (!r.note.empty() && meta_->fetch_note.empty()) meta_->fetch_note = r.note;
-            if (any) { ++applied; meta_->fetch_ok_paths.push_back(r.path); }
-        }
+        const int applied = meta_->take_fetch_results(incoming);
         if (applied) { meta_persist(); meta_refresh_lib_view(); }
         if (!progress.empty()) {
             (mode_ == Mode::MetaEdit ? meta_->status : status_line_) = "AcoustID: " + progress + " ...";
@@ -883,44 +760,10 @@ void App::poll_pending_meta_fetch() {
     if (meta_->fetch_thread.joinable()) meta_->fetch_thread.join();
     meta_->fetch_running = false;
 
-    // Everything that came back is now in the session, so drop it from the
-    // fetch list -- what remains is exactly what still needs another try.
-    if (!meta_->fetch_ok_paths.empty() && !meta_->fetch_list.empty()) {
-        std::vector<std::string> keep;
-        for (const auto& p : meta_->fetch_list) {
-            if (std::find(meta_->fetch_ok_paths.begin(), meta_->fetch_ok_paths.end(), p) == meta_->fetch_ok_paths.end()) {
-                keep.push_back(p);
-            }
-        }
-        meta_->fetch_list = std::move(keep);
-        meta_refresh_lib_view();
-    }
-    meta_->fetch_ok_paths.clear();
-    int need_choice = 0;
-    for (const auto& en : meta_->session) for (int i = 0; i < kMetaFieldCount; ++i) if (en.needs_choice(i)) ++need_choice;
-
-    std::string msg;
-    if (outcome.cancelled) {
-        msg = "AcoustID: cancelled after " + std::to_string(outcome.ok_count) + " ok";
-        if (outcome.fail_count > 0) msg += ", " + std::to_string(outcome.fail_count) + " failed";
-        msg += " -- the titles not fetched yet stay on the fetch list";
-    } else if (outcome.python_missing || outcome.script_missing) {
-        msg = "AcoustID: " + outcome.error;
-    } else if (outcome.ok_count > 0 || outcome.fail_count > 0) {
-        msg = "AcoustID: " + std::to_string(outcome.ok_count) + " ok";
-        if (outcome.fail_count > 0) {
-            msg += ", " + std::to_string(outcome.fail_count) + " failed";
-            if (!outcome.error.empty()) msg += " (" + outcome.error + ")";
-        }
-    } else {
-        msg = "AcoustID: " + (outcome.error.empty() ? std::string("no result") : outcome.error);
-    }
-    if (meta_->fetch_skipped > 0) msg += ", " + std::to_string(meta_->fetch_skipped) + " skipped (nothing missing)";
-    if (!meta_->fetch_note.empty()) msg += " [" + meta_->fetch_note + "]";
-    if (need_choice > 0) msg += " -- " + std::to_string(need_choice) + " field" + (need_choice == 1 ? " needs" : "s need") + " a choice (ENTER on the tag)";
-    meta_->fetch_skipped = 0;
-    meta_->fetch_note.clear();
-    meta_->fetch_want.clear();
+    // Everything that came back is now in the session, so drop it from the fetch list -- what remains is exactly what still needs
+    // another try.
+    if (meta_->drop_fetched_from_list()) meta_refresh_lib_view();
+    const std::string msg = meta_->fetch_done_message(outcome);
     meta_persist();
     (mode_ == Mode::MetaEdit ? meta_->status : status_line_) = msg;
     log_event(msg);

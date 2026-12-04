@@ -9,6 +9,7 @@
 // Without Kitty / Sixel the same three looks are drawn with braille dots (the cover dithered; behind the disk: the turning disk
 // with every cell lit by the cover under it).
 #include "app.h"
+#include "cover_style_edit.h"
 #include "vivid.h"
 #include "app_state_phone.h"
 #include "meta_state.h"
@@ -119,11 +120,7 @@ int App::eff_cover_contrast() const { if (cover_ovr_.on) return cover_ovr_.contr
 int App::eff_cover_brightness() const { if (cover_ovr_.on) return cover_ovr_.brightness; const int v = track_style().brightness; return v >= 0 ? v : settings_.cover_brightness; }
 int App::eff_cover_chroma() const { if (cover_ovr_.on) return cover_ovr_.chroma; const int v = track_style().chroma; return v >= 0 ? v : settings_.cover_chroma; }
 int App::eff_cover_colors() const { if (cover_ovr_.on) return cover_ovr_.colors; const int v = track_style().colors; return v >= 0 ? v : settings_.cover_colors; }
-bool App::cover_style_differs(const CoverStyle& st) const {
-    return (st.look >= 0 && st.look != settings_.cover_mode) || (st.contrast >= 0 && st.contrast != settings_.cover_contrast) || (st.brightness >= 0 && st.brightness != settings_.cover_brightness) ||
-           (st.colors >= 0 && st.colors != settings_.cover_colors) || (st.chroma >= 0 && st.chroma != settings_.cover_chroma) || (st.gsat >= 0 && st.gsat != settings_.cover_grad_sat) ||
-           (st.vivid >= 0 && st.vivid != settings_.cover_vivid_eff());
-}
+bool App::cover_style_differs(const CoverStyle& st) const { return muisc::cover_style_differs(st, settings_); }
 int App::eff_cover_vivid() const { if (cover_ovr_.on) return cover_ovr_.vivid; const int v = track_style().vivid; return v >= 0 ? v : settings_.cover_vivid_eff(); }
 int App::eff_cover_gsat() const { if (cover_ovr_.on) return cover_ovr_.gsat; const int v = track_style().gsat; return v >= 0 ? v : settings_.cover_grad_sat; }
 bool App::eff_album_cover() const {

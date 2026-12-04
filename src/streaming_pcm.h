@@ -58,6 +58,15 @@ struct StreamingPcm {
     //                          loudness_lufs for a mono buffer.)
     std::atomic<float> loudness_lufs{std::numeric_limits<float>::quiet_NaN()};
     std::atomic<float> loudness_mono_lufs{std::numeric_limits<float>::quiet_NaN()};
+    // The loudness from the file's ReplayGain tag (native_duration.h replaygain_lufs_native), NaN without one. It is there from the first
+    // moment and covers the whole track even when only a window of it is decoded; it counts for the stereo sound (a stereo track folded to
+    // mono keeps the measurement).
+    std::atomic<float> loudness_tag_lufs{std::numeric_limits<float>::quiet_NaN()};
+    float lufs_to_use(bool fold_to_mono) const {
+        const float tag = loudness_tag_lufs.load(std::memory_order_relaxed);
+        if (!std::isnan(tag) && !fold_to_mono) return tag;
+        return (fold_to_mono ? loudness_mono_lufs : loudness_lufs).load(std::memory_order_relaxed);
+    }
     std::atomic<bool> loudness_final{false};   // decode ended -- lufs won't change any more
     static constexpr double kMinAnalysisSeconds = 15.0;
     // Song fades (audio_fade.h): the first frame to play and one past the last one once the silence at the two ends is cut. -1 = not

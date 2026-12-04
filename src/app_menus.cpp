@@ -3,7 +3,7 @@
 // Split out of app.cpp; the includes are the same as there.
 #include "app.h"
 #include "app_state_rl.h"
-#include "app_state_sleep.h"
+#include "sleep_timer.h"
 #include "app_state_device.h"
 #include "app_state_qtp.h"
 #include "readlyrics_state.h"
@@ -531,89 +531,27 @@ std::vector<std::string> App::build_lyrics_edit_panel() const {
 // ---------------------------------------------------------------------
 // Sleep timer (HKeySleepTimer = Shift+Z) -- see app.h for the design.
 // ---------------------------------------------------------------------
-namespace {
-constexpr int kSleepMinutes[5] = {15, 30, 60, 90, 120};
-std::string fmt_countdown(long long secs) {
-    if (secs < 0) secs = 0;
-    char buf[24];
-    if (secs >= 3600) std::snprintf(buf, sizeof buf, "%lld:%02lld:%02lld", secs / 3600, (secs / 60) % 60, secs % 60);
-    else std::snprintf(buf, sizeof buf, "%lld:%02lld", secs / 60, secs % 60);
-    return buf;
-}
-} // namespace
-
 void App::sleep_timer_cancel() {
     player_.set_fade(1.0f);
-    sleep_->timer_active = false;
-    sleep_->timer_minutes = 0;
-    sleep_->stop_after_track = false;
+    sleep_->cancel();
 }
 
 void App::sleep_timer_apply(int row) {
-    // The two kinds of timer are mutually exclusive: whatever was armed is
-    // replaced (picking the running minute entry again simply restarts it).
-    sleep_timer_cancel();
-    if (row >= 0 && row < 5) {
-        sleep_->timer_minutes = kSleepMinutes[row];
-        sleep_->timer_deadline = std::chrono::steady_clock::now() + std::chrono::minutes(sleep_->timer_minutes);
-        sleep_->timer_active = true;
-        status_line_ = "sleep timer: playback pauses in " + std::to_string(sleep_->timer_minutes) + " min";
-    } else if (row == 5) {
-        if (!has_track_) {
-            status_line_ = "sleep timer: nothing is playing, so there is no current song to stop after";
-            return;
-        }
-        sleep_->stop_after_track = true;
-        status_line_ = settings_.play_mode == 3
-            ? "sleep timer: stops after this song (Stop mode is on as well)"
-            : "sleep timer: stops after this song";
-    } else {
-        status_line_ = "sleep timer: off";
-    }
+    player_.set_fade(1.0f);   // (whatever was armed is replaced)
+    status_line_ = sleep_->arm(row, has_track_, settings_.play_mode == 3, std::chrono::steady_clock::now());
 }
-
-// Fade length of a minute timer: 10 % of the time, 30 s .. 10 min (the radio's rule).
-static double sleep_fade_seconds(int minutes) { return std::clamp(minutes * 6.0, 30.0, 600.0); }
 
 void App::sleep_timer_tick() {
-    // A pending "stop after song" with nothing playing (and nothing about to
-    // start) has no song left to wait for -- drop it rather than letting it
-    // hit whatever track is started next.
-    if (sleep_->stop_after_track && !has_track_ && !advancing_ && !load_in_progress_.load())
-        sleep_->stop_after_track = false;
-    if (!sleep_->timer_active) return;
-    if (std::chrono::steady_clock::now() < sleep_->timer_deadline) {
-        const double left = std::chrono::duration<double>(sleep_->timer_deadline - std::chrono::steady_clock::now()).count();
-        const double len = sleep_fade_seconds(sleep_->timer_minutes);
-        if (settings_.sleep_fade && left < len) { const double t = left / len; player_.set_fade(static_cast<float>(t * t)); }
-        else player_.set_fade(1.0f);
-        return;
-    }
-    if (has_track_ && !advancing_ && device_->play_pending_gen.load() == 0) {
-        // Pause, not stop: the position survives and one press of play resumes.
-        if (!player_.is_paused()) player_.pause();
-        player_.set_fade(1.0f);   // the next press of play comes back at the normal volume
-        sleep_->timer_active = false;
-        sleep_->timer_minutes = 0;
-        status_line_ = "sleep timer: playback paused";
-    } else if (!has_track_ && !advancing_ && !load_in_progress_.load()) {
-        // Nothing is playing any more (Stop mode, end of the list, ...).
-        sleep_->timer_active = false;
-        sleep_->timer_minutes = 0;
-        status_line_ = "sleep timer: finished";
-    }
-    // else: a track is loading / being handed over -- try again next frame, so
-    // the pause lands on the new track instead of racing its start.
-}
-
-std::string App::SleepState::sleep_timer_label() const {
-    if (timer_active) {
-        const auto left = std::chrono::duration_cast<std::chrono::seconds>(
-            timer_deadline - std::chrono::steady_clock::now()).count();
-        return "SLEEP " + fmt_countdown(left);
-    }
-    if (stop_after_track) return "SLEEP after song";
-    return "";
+    SleepTimer::Playback p;
+    p.has_track = has_track_;
+    p.busy = advancing_;
+    p.loading = load_in_progress_.load();
+    p.play_pending = device_->play_pending_gen.load() != 0;
+    p.paused = player_.is_paused();
+    const SleepTimer::Action a = sleep_->tick(p, settings_.sleep_fade, std::chrono::steady_clock::now());
+    if (a.pause) player_.pause();
+    if (a.set_fade) player_.set_fade(a.fade);
+    if (!a.status.empty()) status_line_ = a.status;
 }
 
 std::vector<std::string> App::build_sleep_timer_panel() const {
@@ -634,20 +572,18 @@ std::vector<std::string> App::build_sleep_timer_panel() const {
         return l + std::string(static_cast<size_t>(gap), ' ') + right;
     };
 
-    long long left_secs = 0;
-    if (sleep_->timer_active)
-        left_secs = std::chrono::duration_cast<std::chrono::seconds>(sleep_->timer_deadline - std::chrono::steady_clock::now()).count();
+    const long long left_secs = sleep_->seconds_left(std::chrono::steady_clock::now());
 
     std::vector<std::string> lines;
     lines.push_back(box_top("Sleep Timer", W, border));
     for (int i = 0; i < 5; ++i) {
-        const bool running = sleep_->timer_active && sleep_->timer_minutes == kSleepMinutes[i];
-        lines.push_back(row(two(i == sleep_->menu_row, std::to_string(kSleepMinutes[i]) + " minutes",
-                                running ? fmt_countdown(left_secs) + " left" : ""), i == sleep_->menu_row));
+        const bool running = sleep_->active() && sleep_->minutes() == SleepTimer::minutes_of_row(i);
+        lines.push_back(row(two(i == sleep_->menu_row, std::to_string(SleepTimer::minutes_of_row(i)) + " minutes",
+                                running ? SleepTimer::countdown(left_secs) + " left" : ""), i == sleep_->menu_row));
     }
-    lines.push_back(row(two(sleep_->menu_row == 5, "Stop after current song", sleep_->stop_after_track ? "on" : ""), sleep_->menu_row == 5));
+    lines.push_back(row(two(sleep_->menu_row == 5, "Stop after current song", sleep_->stop_after_track() ? "on" : ""), sleep_->menu_row == 5));
     lines.push_back(row(two(sleep_->menu_row == 6, "Fade out", settings_.sleep_fade ? "on" : "off"), sleep_->menu_row == 6));
-    lines.push_back(row(two(sleep_->menu_row == 7, "Off", (!sleep_->timer_active && !sleep_->stop_after_track) ? "(no timer)" : ""), sleep_->menu_row == 7));
+    lines.push_back(row(two(sleep_->menu_row == 7, "Off", (!sleep_->active() && !sleep_->stop_after_track()) ? "(no timer)" : ""), sleep_->menu_row == 7));
     lines.push_back(row(settings_.sleep_fade ? "Volume glides down over the last 10 % of" : "Playback is paused when the time is up.", false));
     lines.push_back(row(settings_.sleep_fade ? "the time (30 s - 10 min), then it pauses." : "Minute timers pause, they do not stop.", false));
     lines.push_back(centred_bottom(settings_, W, "[↑↓] [ENTER] set  [ESC] close", border_bottom));

@@ -32,6 +32,7 @@
 #include "cli_core.h"
 #include "lib_filter.h"
 #include "cover_store.h"
+#include "cover_style_edit.h"   // CoverUndo (a member of App holds a list of them)
 #include "disk_art.h"
 #include "remote_server.h"
 #include "remote_overlay.h"
@@ -66,6 +67,11 @@
 #include "app_types.h"
 
 namespace muisc {
+
+class SleepTimer;   // (sleep_timer.h)
+struct PlaylistLibRow;   // (playlist_state.h)
+struct MetaFolderRow;    // (meta_state.h)
+class EqEditor;     // (eq_editor.h)
 namespace org { struct Theme; }   // (organigram.h)
 
 enum class Mode { Browse, Search, Settings, ColorEdit, Console, Cheatsheet, BulkAdd, RetryLyrics, Playlist, MetaEdit, CoverFetch, History, ClearQueue, OsciMenu, NormMenu, BarsMenu, Equalizer, SleepTimer, LyricsEdit, Karaoke, SpectroMenu, ChladniMenu, Wizard, ReadLyrics, Creator, MenuIndex, UpdateNotice, QueueToPlaylist, BookOverlay, AudioDevice, VideoMenu, VideoLink, VideoSearch, VideoFetch, CliScripts, MilkdropMenu, LibraryCheck };
@@ -142,6 +148,7 @@ public:
     bool is_audiobook() const { return audiobook_; }
 
 private:
+    friend struct SettingsProbe;   // (tests/test_settings_screen.cpp: drives the settings screen row by row)
     const bool audiobook_ = false;
     std::vector<std::string> library_roots() const;   // what the library scan walks (see app.cpp)
     Settings own_settings_;   // used when no shared settings were handed in (declared before settings_, which refers to it)
@@ -1004,7 +1011,7 @@ private:
     void playlist_load_into_editor(const std::string& name);
     void playlist_add_hovering_to_edit();
     // "/f:" in the library search: the hits are shown as folders (header rows, the files indented below an opened one)
-    struct PlLibRow { bool header; int lib; std::string folder, name; int count; bool open; };
+    using PlLibRow = PlaylistLibRow;   // (playlist_state.h)
     static bool is_folder_query(const std::string& raw);
     std::vector<PlLibRow> playlist_lib_rows() const;
     void playlist_lib_move(int delta);
@@ -1119,7 +1126,7 @@ private:
     // Folder view of the FILE LIBRARY ([f]): the files grouped by folder, every folder a header row ("v folder (5)") with its files numbered
     // from 1 below it. The cursor is on a file (meta_->lib_selected) or on a folder header (meta_->folder_hover = the folder); [a] on a header
     // queues the folder's titles, ENTER opens / closes it.
-    struct MetaFolderRow { bool header = false; int lib = 0; std::string folder, name; int num = 0, count = 0; bool closed = false; };
+    using MetaFolderRow = muisc::MetaFolderRow;   // (meta_state.h)
     bool meta_take_linked_tags(const std::string& video);   // a video paired with a track: its pending tags become the track's (false: nothing to take)
     std::vector<MetaFolderRow> meta_folder_rows() const;
     int meta_folder_cursor(const std::vector<MetaFolderRow>& rows) const;
@@ -1167,7 +1174,7 @@ private:
     void meta_open_style_playing();     // HKeyStyleOptions: the Style Option overlay of the playing track
     bool handle_meta_sty_key(int key);
     bool handle_meta_sty_key_inner(int key);
-    struct CoverUndo { std::string track, album, folder; CoverStyle st; int album_look = -1, mode = 0, contrast = 0, brightness = 0, colors = 0, chroma = 0, gsat = 0, vivid = 0; };
+    using CoverUndo = muisc::CoverUndo;   // (cover_style_edit.h)
     CoverUndo cover_snap() const;
     static bool cover_snap_same(const CoverUndo& a, const CoverUndo& b);
     std::vector<CoverUndo> cov_undo_;   // Undo change of the Cover style overlay
@@ -1887,6 +1894,16 @@ private:
     // those are Enter-to-type only.
     void settings_cycle(int dir);
     std::vector<std::string> settings_options_for(int tab, int row) const;
+    // The rows of the GENERAL and ANIMA/VIZ tabs that are described by the table of app_settings_rows.cpp (switches, picks from a
+    // list of words, percentages): one entry there says what the row shows, which values it offers, what a change sets in motion
+    // and what the status line says afterwards. Each function returns false for a row the table does not describe; the code of
+    // app_settings.cpp handles those (rows with rules of their own).
+    struct SettingsRowDef;
+    static const SettingsRowDef* settings_row_def(int id);
+    bool settings_row_value(int id, std::string& out) const;
+    bool settings_row_options(int id, std::vector<std::string>& out) const;
+    bool settings_row_commit(int id, const std::string& lower_value);
+    bool settings_row_status(int id, const std::string& note);
     bool settings_row_is_pick(int tab, int row) const;   // a switch / pick from words: ENTER changes it (no input field)
     int settings_max_row() const; // last valid row index for the current tab
     int settings_tab_first_line(int W, int visible) const;       // first layout line shown on tab 1 / 2 (scrolling)
@@ -2205,8 +2222,7 @@ private:
     std::vector<std::string> build_norm_menu_panel() const;
     void norm_menu_adjust(int dir);
     void norm_apply();                 // pushes settings_ -> player_
-    struct SleepState;   // defined in app_state_sleep.h (only the files that use it include that)
-    std::unique_ptr<SleepState> sleep_;   // allocated in the constructor
+    std::unique_ptr<SleepTimer> sleep_;   // the sleep timer's state and rules (sleep_timer.h) -- allocated in the constructor
     static constexpr int kSleepTimerPanelWidth = 44;
     std::vector<std::string> build_sleep_timer_panel() const;
     void sleep_timer_apply(int row);                    // row of the menu: 0..4 minutes, 5 stop after song, 6 fade out (toggle), 7 off
@@ -2330,8 +2346,7 @@ private:
     void lyrics_edit_open();
     void lyrics_edit_close();                           // back to the main screen
     std::vector<std::string> build_lyrics_edit_panel() const;
-    struct EqState;   // defined in app_state_eq.h (only the files that use it include that)
-    std::unique_ptr<EqState> eq_;   // allocated in the constructor
+    std::unique_ptr<EqEditor> eq_;   // the equaliser overlay's state and preset rules (eq_editor.h) -- allocated in the constructor
     static constexpr int kEqPanelWidth = 58;
     std::vector<std::string> build_eq_panel() const;
     void eq_open();

@@ -1,5 +1,7 @@
-// playlist_state.h -- the playlist editor's state, kept apart from app.h so that a change here only rebuilds the files that include this header
-// and not the whole program. App holds it behind a pointer (App::playlist_).
+// playlist_state.h -- the playlist editor's state and its editing rules (P, Mode::Playlist), kept apart from app.h so that a change here only
+// rebuilds the files that include this header and not the whole program. App holds it behind a pointer (App::playlist_) and keeps the glue:
+// the keys (handle_playlist_key), the drawing, the library search, saving and loading the files. The rules that only touch this state are
+// its own methods (playlist_state.cpp; tests: tests/test_playlist_state.cpp).
 #pragma once
 #include <atomic>
 #include <chrono>
@@ -24,6 +26,16 @@
 namespace muisc {
 
 namespace fs = std::filesystem;
+
+// "/f:" in the library search: the hits are shown as folders -- a header row per folder, its files indented below it while it is open.
+struct PlaylistLibRow {
+    bool header = false;
+    int lib = 0;             // index into edit_lib_view (a header: its first file)
+    std::string folder;      // the folder (UTF-8)
+    std::string name;        // a header: "parent / folder"
+    int count = 0;           // a header: the files of the folder among the hits
+    bool open = false;       // a header: its files are shown
+};
 
 struct PlaylistState {
     std::vector<PlaylistSummary> view;
@@ -67,6 +79,31 @@ struct PlaylistState {
     std::unordered_set<std::string> folder_open;
     int edit_row_sel = 0;   // cursor row in the folder view
     std::vector<std::vector<fs::path>> add_undo;   // one entry per add (a file or a whole folder): SHIFT+u takes the last one back
+
+    // ---- the editing rules (tab 0) ----
+    // P: a fresh, blank playlist on tab 0 (name field focused, the list of saved playlists with the keys on tab 1). An existing playlist
+    // comes back into the editor only explicitly (tab 1, ENTER), so reopening never throws away an unsaved one by accident.
+    void reset_for_new();
+    // The rows of the folder view of the library hits (edit_lib_view grouped by folder, in the order of the hits).
+    std::vector<PlaylistLibRow> lib_rows() const;
+    // Up / Down in the library: by files, or by the rows of the folder view (`folder_view`: the search is a "/f:" one).
+    void lib_move(int delta, bool folder_view);
+    // ENTER on a header row of the folder view opens / closes it; false when the cursor is on no header (then the file is added).
+    bool toggle_folder_at_cursor();
+    // ENTER: the hovered library file joins the playlist (once: a second time it is refused).
+    void add_hovering();
+    // SHIFT+a: every file of the hovered file's folder (from `all`, the whole library) that is not in the playlist yet joins it.
+    void add_folder(const std::vector<LocalTrack>& all);
+    // SHIFT+u: the last add (a file or a folder) is taken out again.
+    void undo_add();
+    // DEL / d: the hovered title of the playlist goes.
+    void remove_hovering();
+    // 4 / 5: the hovered title swaps places with the one above / below (dir -1 / +1).
+    void move_hovering(int dir);
+    // The name to save under: edit_name without spaces at the ends ("" = none given).
+    std::string save_name() const;
+    // A changed name of a loaded playlist renames it (instead of saving a copy).
+    bool save_renames(const std::string& name) const;
 };
 
 } // namespace muisc

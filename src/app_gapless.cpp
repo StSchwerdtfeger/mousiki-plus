@@ -14,7 +14,7 @@
 #include "utf8_util.h"
 #include "app.h"
 #include "string_util.h"
-#include "app_state_sleep.h"
+#include "sleep_timer.h"
 #include "app_state_device.h"
 #include "creator_state.h"
 #include "path_utf8.h"
@@ -88,7 +88,7 @@ std::string App::gapless_album_mismatch(const LoadJob& j, const TrackMetadata& n
 // play_relative(); for shuffle the random pick is made here and kept, and play_relative_random() takes it.
 bool App::gapless_predict(GapTarget& t) {
     t = GapTarget{};
-    if (sleep_->stop_after_track) return false;
+    if (sleep_->stop_after_track()) return false;
     const int pm = settings_.play_mode;
     if (pm == 3) return false;   // Stop
     if (pm == 1) {               // Repeat: the same buffer once more; a windowed one holds only its end now, so the file is loaded again as if it were the next track

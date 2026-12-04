@@ -1,5 +1,8 @@
-// meta_state.h -- the meta data editor's state, kept apart from app.h so that a change here only rebuilds the files that include this header
-// and not the whole program. App holds it behind a pointer (App::meta_).
+// meta_state.h -- the meta data editor's state and the rules that only touch it (M, Mode::MetaEdit), kept apart from app.h so that a change
+// here only rebuilds the files that include this header and not the whole program. App holds it behind a pointer (App::meta_) and keeps the
+// glue: the keys, the drawing, the library, the autosave file (meta_persist()), the fetch thread and writing the files. The pending edits,
+// the fetch list, the choice of a fetched candidate and how a fetch's answers join the session are this state's own methods
+// (meta_state.cpp; tests: tests/test_meta_state.cpp). The file work itself is in meta_editor.h.
 #pragma once
 #include <atomic>
 #include <chrono>
@@ -21,6 +24,7 @@
 #include <array>
 #include "meta_editor.h"
 #include "cover_art.h"
+#include "cover_store.h"   // CoverCandidate
 #include "local_source.h"
 
 namespace muisc {
@@ -40,6 +44,17 @@ struct MetaSaveJob {
     bool cancel = false;
     std::chrono::steady_clock::time_point started;
     std::chrono::steady_clock::time_point last_persist;
+};
+
+// The folder view of the library pane ('f'): per folder (in the order they first appear in the pane) a header, then its files numbered from 1.
+struct MetaFolderRow {
+    bool header = false;
+    int lib = 0;            // index into lib_view (a header: its first file)
+    std::string folder;     // the folder (UTF-8)
+    std::string name;       // a header: the folder's name
+    int num = 0;            // a file: its number in the folder
+    int count = 0;          // a header: its files in the pane
+    bool closed = false;    // a header: its files are hidden
 };
 
 enum class MetaPrompt { None, Save, Discard, Fetch, ClearFetch };   // ClearFetch: SHIFT+d / SHIFT+DEL on the fetch list
@@ -106,6 +121,40 @@ struct MetaState {
     bool hover_resolved = false; // tags for that path are final (vs. not read yet)
     int filter = 0;
     int page_rows = 10;  // rows of a list pane (set while drawing): SHIFT+up / down move this far
+
+    // ---- the pending edits ----
+    const MetaEditEntry* entry(const std::string& path) const;   // nullptr: nothing pending for that file
+    MetaEditEntry& touch_entry(const std::string& path);          // the file's entry, made when there is none
+    // A typed value: the field counts as edited, and it is the user's own value now (no longer a fetched suggestion).
+    void set_field(const std::string& path, int field, const std::string& value);
+    // The file the panels show: the hovered row of the fetch list (tab 1) or of the library pane; "" when there is none.
+    std::string hovering_path() const;
+    std::vector<MetaFolderRow> folder_rows() const;
+    // The row of the cursor: the hovered folder header, else the row of the selected file (a file in a closed folder: its header).
+    int folder_cursor(const std::vector<MetaFolderRow>& rows) const;
+
+    // ---- the choice among fetched candidates (ENTER on a field with several) ----
+    void open_choice(const std::string& path);    // for the hovered field; nothing when it has no choice to make
+    // ENTER: the highlighted candidate becomes the value (an album also sets the year while that is a fetched suggestion). False when
+    // nothing could be picked (the overlay just closes); true: the session changed.
+    bool pick_choice(const std::string& path);
+    // DEL / d: the fetched value and its candidates go (the field shows what the file has). True: the session changed.
+    bool discard_choice(const std::string& path);
+
+    // ---- the fetch list ----   (each sets `status`; true when the list changed)
+    bool queue_for_fetch(const std::string& path);          // a: the hovered title (once)
+    bool queue_view_for_fetch();                            // SHIFT+f: every title the library pane shows, in its order
+    bool queue_folder_for_fetch(const std::string& folder); // a on a folder header
+    bool unqueue(const std::string& path);                  // DEL / d
+    void toggle_fetch_opt(int i);                           // a box of the option line (the rules: meta_fetch_opt_toggle())
+    // The answers of a running fetch join the session: only the tags each file was allowed to fetch (fetch_want), as fetched
+    // suggestions (the first candidate is the value). Returns how many files got something.
+    int take_fetch_results(const std::vector<MetaFetchResult>& results);
+    // The fetch ended: the titles that got an answer leave the fetch list (what remains still needs a try). True: the list changed.
+    bool drop_fetched_from_list();
+    int fields_needing_a_choice() const;
+    // The status line after a fetch; clears the batch's counters (skipped, note, the wanted tags).
+    std::string fetch_done_message(const MetaFetchOutcome& outcome);
 };
 
 } // namespace muisc

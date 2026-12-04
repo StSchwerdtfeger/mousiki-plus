@@ -3,6 +3,7 @@
 #pragma once
 #include <cstdint>
 #include <filesystem>
+#include <limits>
 #include <string>
 
 namespace muisc {
@@ -38,6 +39,7 @@ struct NativeId3Tags {
     std::string album;
     std::string year;    // "YYYY" (or a free-text year), empty if the tag is absent
     std::string genre;   // TCON / GENRE / ©gen as the file spells it ("(17)Rock" and "17" are turned into the name), empty if absent
+    float rg_gain_db = std::numeric_limits<float>::quiet_NaN();   // REPLAYGAIN_TRACK_GAIN in dB (ID3 TXXX, Vorbis comment), NaN if absent
     std::string vid;     // MOUSIKI_ID: the YouTube id Mousiki wrote into a file it downloaded (Vorbis comment / ID3 TXXX), empty otherwise
 };
 
@@ -68,5 +70,9 @@ NativeId3Tags probe_flac_native(const fs::path& path);   // FLAC: Vorbis comment
 NativeId3Tags probe_ogg_native(const fs::path& path);    // Ogg Vorbis or Opus: Vorbis-comment packet
 NativeId3Tags probe_mp4_native(const fs::path& path);    // M4A/MP4/AAC: moov/udta/meta/ilst atoms
 NativeId3Tags probe_wav_native(const fs::path& path);    // WAV: the RIFF chunk list, a LIST/INFO chunk (INAM, IART, IPRD, ICRD); resolved with no fields = a WAV without tags
+
+// The loudness of a track (LUFS) from its ReplayGain 2.0 tag: the tag holds the gain that brings the track to -18 LUFS, so the track is
+// -18 - gain LUFS loud. MP3 (ID3v2 TXXX), FLAC, Ogg Vorbis. NaN when the file has no such tag (or another format): the measurement stays.
+float replaygain_lufs_native(const fs::path& path);
 
 } // namespace muisc

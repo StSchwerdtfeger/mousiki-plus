@@ -134,6 +134,7 @@ std::vector<std::string> chladni_row_options(int row) {
     for (int i = 0; i < 400; ++i) {
         const std::string v = chladni_row_value(t, row);
         if (v == last) break;
+        if (std::find(o.begin(), o.end(), v) != o.end()) break;   // a row that wraps round (palette, dither) is listed once, not 400 times
         o.push_back(v);
         last = v;
         chladni_adjust(t, row, 1);

@@ -2,7 +2,7 @@
 // Member functions of App (declared in app.h); the helpers shared with app.cpp are in app_internal.h.
 #include "app.h"
 #include "app_state_theme.h"
-#include "app_state_eq.h"
+#include "eq_editor.h"
 #include "app_state_wizard.h"
 #include "app_state_cheat.h"
 #include "creator_state.h"

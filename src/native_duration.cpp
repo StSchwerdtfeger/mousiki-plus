@@ -6,6 +6,7 @@
 #include "utf8_util.h"
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstring>
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -403,6 +404,15 @@ std::string decode_id3_text(const uint8_t* payload, size_t len) {
 
 } // namespace
 
+// "-6.54 dB", "+3.2dB", "-6,54" -> dB; NaN if it is not a number in a sane range (a broken tag must not move the volume)
+static float parse_gain_db(std::string v) {
+    for (char& c : v) if (c == ',') c = '.';
+    char* end = nullptr;
+    const double d = std::strtod(v.c_str(), &end);
+    if (end == v.c_str() || !std::isfinite(d) || d < -40.0 || d > 40.0) return std::numeric_limits<float>::quiet_NaN();
+    return static_cast<float>(d);
+}
+
 NativeId3Tags probe_id3v2_native(const fs::path& path) {
     NativeId3Tags result;
     int fd = open_for_probe(path);
@@ -474,17 +484,21 @@ NativeId3Tags probe_id3v2_native(const fs::path& path) {
             if (std::strcmp(frame_id, "TIT2") == 0) result.title = decode_id3_text(payload, payload_len);
             else if (std::strcmp(frame_id, "TPE1") == 0) result.artist = decode_id3_text(payload, payload_len);
             else if (std::strcmp(frame_id, "TALB") == 0) result.album = decode_id3_text(payload, payload_len);
-            else if (std::strcmp(frame_id, "TXXX") == 0 && payload_len > 12 && (payload[0] == 0x00 || payload[0] == 0x03) && result.vid.empty()) {
-                // user text: encoding byte, description, NUL, value (ours: "MOUSIKI_ID" and the id; the one-byte encodings are what ffmpeg writes)
+            else if (std::strcmp(frame_id, "TXXX") == 0 && payload_len > 12 && (payload[0] == 0x00 || payload[0] == 0x03)) {
+                // user text: encoding byte, description, NUL, value (ours: "MOUSIKI_ID" and the id; ReplayGain: "REPLAYGAIN_TRACK_GAIN" and
+                // "-6.54 dB"; the one-byte encodings are what ffmpeg and the ReplayGain scanners write)
                 const char* t = reinterpret_cast<const char*>(payload + 1);
                 const size_t tl = payload_len - 1;
                 const void* z0 = std::memchr(t, 0, tl);
                 const size_t dl = z0 ? static_cast<size_t>(static_cast<const char*>(z0) - t) : tl;
-                if (dl == 10 && std::memcmp(t, "MOUSIKI_ID", 10) == 0 && dl + 1 < tl) {
+                if (dl + 1 < tl) {
                     std::string v(t + dl + 1, tl - dl - 1);
                     const size_t z = v.find('\0');
                     if (z != std::string::npos) v.resize(z);
-                    if (!v.empty() && v.size() <= 40) result.vid = v;
+                    std::string d(t, dl);
+                    for (char& c : d) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+                    if (d == "MOUSIKI_ID" && result.vid.empty() && !v.empty() && v.size() <= 40) result.vid = v;
+                    else if (d == "REPLAYGAIN_TRACK_GAIN" && std::isnan(result.rg_gain_db)) result.rg_gain_db = parse_gain_db(v);
                 }
             }
             else if (std::strcmp(frame_id, "TCON") == 0 && result.genre.empty()) result.genre = genre_from_tag(decode_id3_text(payload, payload_len));
@@ -537,6 +551,7 @@ bool parse_vorbis_comment_list(const uint8_t* data, size_t len, NativeId3Tags& o
             else if (key == "ALBUM" && out.album.empty()) out.album = val;
             else if (key == "GENRE" && out.genre.empty()) out.genre = val;
             else if (key == "MOUSIKI_ID" && out.vid.empty() && val.size() <= 40) out.vid = val;
+            else if (key == "REPLAYGAIN_TRACK_GAIN" && std::isnan(out.rg_gain_db)) out.rg_gain_db = parse_gain_db(val);
             // DATE is the Vorbis/FLAC standard for the year; YEAR is the
             // (common) tagger convention. First-wins, like the others.
             else if ((key == "DATE" || key == "YEAR") && out.year.empty()) out.year = year_from_tag(val);
@@ -898,6 +913,17 @@ NativeId3Tags probe_wav_native(const fs::path& path) {
     result.album = w.album;
     result.year = w.year;
     return result;
+}
+
+float replaygain_lufs_native(const fs::path& path) {
+    std::string ext = path_utf8(path.extension());
+    for (char& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    NativeId3Tags t;
+    if (ext == ".mp3") t = probe_id3v2_native(path);
+    else if (ext == ".flac") t = probe_flac_native(path);
+    else if (ext == ".ogg") t = probe_ogg_native(path);   // (Opus keeps its gain in the stream header, which the decoder applies)
+    else return std::numeric_limits<float>::quiet_NaN();
+    return std::isnan(t.rg_gain_db) ? t.rg_gain_db : -18.0f - t.rg_gain_db;   // ReplayGain 2.0 reference: -18 LUFS
 }
 
 } // namespace muisc

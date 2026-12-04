@@ -64,51 +64,8 @@ int App::meta_nav(int selected, int total, bool up) const {
 }
 
 // The rows of the folder view: per folder (in the order they first appear in the library pane) a header, then its files numbered from 1.
-std::vector<App::MetaFolderRow> App::meta_folder_rows() const {
-    std::vector<std::string> order;
-    std::unordered_map<std::string, std::vector<int>> members;
-    for (size_t i = 0; i < meta_->lib_view.size(); ++i) {
-        const std::string dir = path_utf8(meta_->lib_view[i].path.parent_path());
-        auto it = members.find(dir);
-        if (it == members.end()) { order.push_back(dir); it = members.emplace(dir, std::vector<int>()).first; }
-        it->second.push_back(static_cast<int>(i));
-    }
-    std::vector<MetaFolderRow> rows;
-    for (const std::string& dir : order) {
-        const std::vector<int>& m = members[dir];
-        MetaFolderRow h;
-        h.header = true;
-        h.lib = m.front();
-        h.folder = dir;
-        h.name = path_utf8(path_from_utf8(dir).filename());
-        if (h.name.empty()) h.name = dir;
-        h.count = static_cast<int>(m.size());
-        h.closed = meta_->folder_closed.count(dir) > 0;
-        rows.push_back(h);
-        if (h.closed) continue;
-        int n = 0;
-        for (int li : m) {
-            MetaFolderRow f;
-            f.lib = li;
-            f.folder = dir;
-            f.num = ++n;
-            rows.push_back(f);
-        }
-    }
-    return rows;
-}
-
-// The row of the cursor: the hovered folder header, else the row of the selected file (a file in a closed folder: its header).
-int App::meta_folder_cursor(const std::vector<MetaFolderRow>& rows) const {
-    if (!meta_->folder_hover.empty())
-        for (size_t i = 0; i < rows.size(); ++i) if (rows[i].header && rows[i].folder == meta_->folder_hover) return static_cast<int>(i);
-    for (size_t i = 0; i < rows.size(); ++i) if (!rows[i].header && rows[i].lib == meta_->lib_selected) return static_cast<int>(i);
-    if (meta_->lib_selected >= 0 && meta_->lib_selected < static_cast<int>(meta_->lib_view.size())) {
-        const std::string dir = path_utf8(meta_->lib_view[static_cast<size_t>(meta_->lib_selected)].path.parent_path());
-        for (size_t i = 0; i < rows.size(); ++i) if (rows[i].header && rows[i].folder == dir) return static_cast<int>(i);
-    }
-    return 0;
-}
+std::vector<App::MetaFolderRow> App::meta_folder_rows() const { return meta_->folder_rows(); }
+int App::meta_folder_cursor(const std::vector<MetaFolderRow>& rows) const { return meta_->folder_cursor(rows); }
 
 // Up / Down in the library pane: file to file, or (folder view) row to row, headers included.
 void App::meta_lib_move(bool up) {
@@ -123,19 +80,7 @@ void App::meta_lib_move(bool up) {
 
 void App::meta_add_folder_to_fetch(const std::string& folder) {
     meta_ensure_session_loaded();
-    std::unordered_set<std::string> queued(meta_->fetch_list.begin(), meta_->fetch_list.end());
-    size_t total = 0, added = 0;
-    for (const auto& t : meta_->lib_view) {
-        if (path_utf8(t.path.parent_path()) != folder) continue;
-        ++total;
-        std::string path = path_utf8(t.path);
-        if (queued.insert(path).second) { meta_->fetch_list.push_back(std::move(path)); ++added; }
-    }
-    if (total == 0) { meta_->status = "nothing to add -- no titles in this folder"; return; }
-    if (added == 0) { meta_->status = "all " + std::to_string(total) + " titles of the folder are on the fetch list already (" + std::to_string(meta_->fetch_list.size()) + " queued)"; return; }
-    meta_persist();
-    meta_->status = "added " + std::to_string(added) + (added == 1 ? " title" : " titles") + " of the folder to the fetch list"
-                 + (added < total ? " (" + std::to_string(total - added) + " already on it)" : std::string()) + " -- " + std::to_string(meta_->fetch_list.size()) + " queued";
+    if (meta_->queue_folder_for_fetch(folder)) meta_persist();
 }
 
 void App::handle_meta_key(int key) {

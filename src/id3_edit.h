@@ -21,4 +21,9 @@ enum class Id3EditResult {
 // An empty value removes the frame. A file without an ID3v2 tag gets a new v2.3 tag.
 Id3EditResult id3_edit_text_frames(const std::filesystem::path& file, const std::vector<std::pair<std::string, std::string>>& edits, std::string* err = nullptr);
 
+// The 128 bytes of an ID3v1 tag with the same edits applied (TIT2, TPE1, TALB, YEAR; the other fields stay). Cut to 30 bytes (4 for the year)
+// and written as ISO-8859-1. Not a tag ("TAG" missing, wrong size): returned as it is. id3_edit_text_frames() does this for the tag at the end of
+// the file when there is one.
+std::string id3v1_with_edits(const std::string& tag, const std::vector<std::pair<std::string, std::string>>& edits);
+
 } // namespace muisc

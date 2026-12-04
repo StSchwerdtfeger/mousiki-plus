@@ -201,26 +201,8 @@ void App::playlist_refresh_manage_view() {
 // accident.
 void App::playlist_open_editor() {
     mode_ = Mode::Playlist;
-    playlist_->export_open = false;
     text_disengage();
-    playlist_->tab = 0;
-    playlist_->edit_focus = 0;
-    playlist_->edit_name.clear();
-    playlist_->edit_orig_name.clear();
-    playlist_->edit_imported = false;
-    playlist_->edit_tracks.clear();
-    playlist_->edit_lib_query.clear();
-    playlist_->edit_lib_selected = 0;
-    playlist_->edit_row_sel = 0;
-    playlist_->folder_open.clear();
-    playlist_->add_undo.clear();
-    playlist_->edit_track_selected = 0;
-    playlist_->status.clear();
-    playlist_->edit_dirty = false;
-    playlist_->confirm_exit = false;
-    playlist_->confirm_delete = false;
-    playlist_->manage_query.clear();
-    playlist_->manage_focus = 1; // land in the list: Enter/DEL work immediately; Tab goes to the search box
+    playlist_->reset_for_new();
     playlist_refresh_lib_view();
     playlist_refresh_manage_view();
 }
@@ -798,125 +780,13 @@ std::vector<std::string> App::build_playlist_import_panel(int panel_w) const {
 }
 
 // The rows of the folder view: per folder (in the order of the library list) a header, then -- when opened -- its files.
-std::vector<App::PlLibRow> App::playlist_lib_rows() const {
-    std::vector<std::string> order;
-    std::unordered_map<std::string, std::vector<int>> members;
-    for (size_t i = 0; i < playlist_->edit_lib_view.size(); ++i) {
-        const std::string dir = path_utf8(playlist_->edit_lib_view[i].path.parent_path());
-        auto it = members.find(dir);
-        if (it == members.end()) { order.push_back(dir); it = members.emplace(dir, std::vector<int>()).first; }
-        it->second.push_back(static_cast<int>(i));
-    }
-    std::vector<PlLibRow> rows;
-    for (const std::string& dir : order) {
-        const std::vector<int>& m = members[dir];
-        const fs::path d = path_from_utf8(dir);
-        PlLibRow h;
-        h.header = true; h.lib = m.front(); h.folder = dir;
-        const std::string parent = path_utf8(d.parent_path().filename());
-        h.name = (parent.empty() ? std::string() : parent + " / ") + path_utf8(d.filename());
-        if (h.name.empty()) h.name = dir;
-        h.count = static_cast<int>(m.size());
-        h.open = playlist_->folder_open.count(dir) > 0;
-        rows.push_back(h);
-        if (!h.open) continue;
-        for (int li : m) { PlLibRow f; f.header = false; f.lib = li; f.folder = dir; f.count = 0; f.open = false; rows.push_back(f); }
-    }
-    return rows;
-}
-
-void App::playlist_lib_move(int delta) {
-    if (!is_folder_query(playlist_->edit_lib_query)) {
-        const int total = static_cast<int>(playlist_->edit_lib_view.size());
-        if (total > 0) playlist_->edit_lib_selected = std::clamp(playlist_->edit_lib_selected + delta, 0, total - 1);
-        return;
-    }
-    const auto rows = playlist_lib_rows();
-    if (rows.empty()) return;
-    playlist_->edit_row_sel = std::clamp(playlist_->edit_row_sel + delta, 0, static_cast<int>(rows.size()) - 1);
-    playlist_->edit_lib_selected = rows[static_cast<size_t>(playlist_->edit_row_sel)].lib;
-}
-
-// SHIFT+a: every file of the hovered folder (the folder of the hovered file, in a plain search) joins the playlist.
-void App::playlist_add_folder_to_edit() {
-    if (playlist_->edit_lib_selected < 0 || playlist_->edit_lib_selected >= static_cast<int>(playlist_->edit_lib_view.size())) return;
-    const fs::path dir = playlist_->edit_lib_view[static_cast<size_t>(playlist_->edit_lib_selected)].path.parent_path();
-    std::unordered_set<std::string> have;
-    for (const auto& e : playlist_->edit_tracks) have.insert(path_utf8(e.path));
-    std::vector<fs::path> added;
-    size_t total = 0;
-    for (const auto& t : all_local_tracks_) {
-        if (t.path.parent_path() != dir) continue;
-        ++total;
-        if (!have.insert(path_utf8(t.path)).second) continue;
-        PlaylistTrack pt;
-        pt.title = t.title; pt.artist = t.folder_artist; pt.path = t.path; pt.missing = false;
-        playlist_->edit_tracks.push_back(std::move(pt));
-        added.push_back(t.path);
-    }
-    if (total == 0) { playlist_->status = "nothing to add -- no titles in this folder"; return; }
-    if (added.empty()) { playlist_->status = "all " + std::to_string(total) + " titles of the folder are in the playlist already"; return; }
-    playlist_->add_undo.push_back(added);
-    playlist_->edit_dirty = true;
-    playlist_->status = "added " + std::to_string(added.size()) + " titles of \"" + path_utf8(dir.filename()) + "\" (SHIFT+u takes them back)";
-}
-
-// SHIFT+u: takes the last add (one file or a whole folder) back out of the playlist.
-void App::playlist_undo_add() {
-    if (playlist_->add_undo.empty()) { playlist_->status = "nothing to undo"; return; }
-    const std::vector<fs::path> last = playlist_->add_undo.back();
-    playlist_->add_undo.pop_back();
-    size_t n = 0;
-    for (const auto& p : last) {
-        for (size_t i = 0; i < playlist_->edit_tracks.size(); ++i)
-            if (playlist_->edit_tracks[i].path == p) { playlist_->edit_tracks.erase(playlist_->edit_tracks.begin() + static_cast<long>(i)); ++n; break; }
-    }
-    playlist_->edit_track_selected = std::clamp(playlist_->edit_track_selected, 0, std::max(0, static_cast<int>(playlist_->edit_tracks.size()) - 1));
-    playlist_->edit_dirty = true;
-    playlist_->status = "undone: " + std::to_string(n) + (n == 1 ? " title" : " titles") + " taken out again";
-}
-
-void App::playlist_add_hovering_to_edit() {
-    if (playlist_->edit_lib_selected < 0
-        || playlist_->edit_lib_selected >= static_cast<int>(playlist_->edit_lib_view.size())) return;
-    const auto& t = playlist_->edit_lib_view[playlist_->edit_lib_selected];
-    for (auto& existing : playlist_->edit_tracks) {
-        if (existing.path == t.path) { playlist_->status = "already in the playlist"; return; }
-    }
-    PlaylistTrack pt;
-    pt.title = t.title;
-    pt.artist = t.folder_artist;
-    pt.path = t.path;
-    pt.missing = false;
-    playlist_->edit_tracks.push_back(std::move(pt));
-    playlist_->add_undo.push_back({t.path});
-    playlist_->edit_dirty = true;
-    playlist_->status.clear();
-}
-
-void App::playlist_remove_hovering_track() {
-    if (playlist_->edit_track_selected < 0
-        || playlist_->edit_track_selected >= static_cast<int>(playlist_->edit_tracks.size())) return;
-    const std::string removed_title = playlist_->edit_tracks[playlist_->edit_track_selected].title;
-    playlist_->edit_tracks.erase(playlist_->edit_tracks.begin() + playlist_->edit_track_selected);
-    playlist_->status = "removed \"" + removed_title + "\"";
-    playlist_->edit_track_selected = std::clamp(playlist_->edit_track_selected, 0,
-        std::max(0, static_cast<int>(playlist_->edit_tracks.size()) - 1));
-    playlist_->edit_dirty = true;
-}
-
-// Keys 4/5 in the track list (tab 0, playlist_->edit_focus==2) -- same
-// swap-with-neighbor approach as queue_move_hovering(), just against
-// playlist_->edit_tracks instead of queue_. Reordering counts as a
-// change like add/remove, so it sets the dirty flag too.
-void App::playlist_move_hovering_track(int dir) {
-    if (playlist_->edit_tracks.empty()) return;
-    int target = playlist_->edit_track_selected + dir;
-    if (target < 0 || target >= static_cast<int>(playlist_->edit_tracks.size())) return; // already at an edge
-    std::swap(playlist_->edit_tracks[playlist_->edit_track_selected], playlist_->edit_tracks[target]);
-    playlist_->edit_track_selected = target;
-    playlist_->edit_dirty = true;
-}
+std::vector<App::PlLibRow> App::playlist_lib_rows() const { return playlist_->lib_rows(); }
+void App::playlist_lib_move(int delta) { playlist_->lib_move(delta, is_folder_query(playlist_->edit_lib_query)); }
+void App::playlist_add_folder_to_edit() { playlist_->add_folder(all_local_tracks_); }   // SHIFT+a
+void App::playlist_undo_add() { playlist_->undo_add(); }                                // SHIFT+u
+void App::playlist_add_hovering_to_edit() { playlist_->add_hovering(); }
+void App::playlist_remove_hovering_track() { playlist_->remove_hovering(); }
+void App::playlist_move_hovering_track(int dir) { playlist_->move_hovering(dir); }      // keys 4 / 5
 
 // Tab 1's DEL, fired only after playlist_->confirm_delete has been
 // confirmed with Y -- see handle_playlist_key().
@@ -943,9 +813,7 @@ void App::playlist_delete_selected() {
 // typing an "s" into the name field or the library search saved and kicked
 // you out mid-keystroke); HOME can never appear inside typed text.
 void App::playlist_save_current(bool leave) {
-    std::string name = playlist_->edit_name;
-    while (!name.empty() && name.front() == ' ') name.erase(name.begin());
-    while (!name.empty() && name.back() == ' ') name.pop_back();
+    const std::string name = playlist_->save_name();
     if (name.empty()) {
         playlist_->status = "enter a name first";
         playlist_->edit_focus = 0;
@@ -958,7 +826,7 @@ void App::playlist_save_current(bool leave) {
     std::string error;
     // A playlist that was loaded and got another name is RENAMED: the file of the old name goes away after the save (no copy stays behind).
     // Another existing playlist with the new name is never overwritten by a rename.
-    const bool renamed = !playlist_->edit_orig_name.empty() && PlaylistManager::sanitize_name(playlist_->edit_orig_name) != PlaylistManager::sanitize_name(name);
+    const bool renamed = playlist_->save_renames(name);
     if (!playlist_->edit_imported && playlist_->edit_orig_name.empty()) {   // a new one must not shadow a given list of the same name
         if (auto ex = load_playlist(name); ex && ex->imported) {
             playlist_->status = "an imported playlist named \"" + name + "\" exists: choose another name";
@@ -1191,14 +1059,7 @@ void App::handle_playlist_key(int key) {
         if (arrow && key == 'A') { playlist_lib_move(-nav_jump(10)); return; }
         if (arrow && key == 'B') { playlist_lib_move(nav_jump(10)); return; }
         if (key == '\r' || key == '\n') {
-            if (fm) {   // a folder row opens / closes, a file row is added
-                const auto rows = playlist_lib_rows();
-                if (playlist_->edit_row_sel >= 0 && playlist_->edit_row_sel < static_cast<int>(rows.size()) && rows[static_cast<size_t>(playlist_->edit_row_sel)].header) {
-                    const std::string f = rows[static_cast<size_t>(playlist_->edit_row_sel)].folder;
-                    if (!playlist_->folder_open.erase(f)) playlist_->folder_open.insert(f);
-                    return;
-                }
-            }
+            if (fm && playlist_->toggle_folder_at_cursor()) return;   // a folder row opens / closes, a file row is added
             playlist_add_hovering_to_edit(); return;
         }
         // Shift+T sorts, Shift+R rescans, Shift+A adds the whole folder, Shift+U takes the last add back -- while the box has not

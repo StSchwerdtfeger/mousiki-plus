@@ -6881,6 +6881,266 @@ def radio_ytdlp_update(binary, root, scripts):
         sess.kill()
 
 
+def sleep_timer_overlay(binary, root, scripts):
+    """SHIFT+Z: the sleep timer overlay. 15 minutes arms the timer (status line, [SLEEP mm:ss] at the search box), the overlay opens
+    on the running choice again, Off clears it (src/sleep_timer.h)."""
+    home = os.path.join(root, "slp_home")
+    lib = os.path.join(root, "slp_music")
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    make_wav(os.path.join(lib, "Alpha Song.wav"), 30)
+    with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\n" % lib)
+    sess = Session(binary, home, scripts, {}, quiet_stderr=True)
+    try:
+        for _ in range(30):
+            sess.pump(0.5)
+            if "Alpha Song" in sess.text():
+                break
+        sess.send("Z", 1.0)
+        t = sess.text()
+        check("Sleep Timer" in t and "15 minutes" in t and "Stop after current song" in t and "Fade out" in t, "sleep timer: the overlay lists its choices")
+        sess.send(b"\r", 1.0)
+        t = sess.text()
+        # (the status line itself is not on screen here: tests/test_sleep_timer.cpp checks its texts)
+        check("[SLEEP 14:5" in t or "[SLEEP 15:00" in t, "sleep timer: the running timer shows at the search box")
+        sess.send("Z", 1.0)
+        check("left" in sess.text() and "> 15 minutes" in sess.text(), "sleep timer: the overlay opens on the running choice, with the time left")
+        for _ in range(7):
+            sess.send(b"\x1b[B", 0.2)
+        sess.send(b"\r", 1.0)
+        t = sess.text()
+        check("[SLEEP" not in t, "sleep timer: Off clears it")
+    finally:
+        sess.kill()
+
+
+def equalizer_presets(binary, root, scripts):
+    """SHIFT+E: the equaliser overlay. "." steps to the next preset (and turns the EQ on), S saves the curve under a name, X twice
+    deletes that preset again; ESC closes and writes config.txt (src/eq_editor.h)."""
+    home = os.path.join(root, "eqp_home")
+    lib = os.path.join(root, "eqp_music")
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    make_wav(os.path.join(lib, "Alpha Song.wav"), 30)
+    with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nEqualizerEnabled=false\n" % lib)
+    sess = Session(binary, home, scripts, {}, quiet_stderr=True)
+    try:
+        for _ in range(30):
+            sess.pump(0.5)
+            if "Alpha Song" in sess.text():
+                break
+        sess.send("E", 1.0)
+        t = sess.text()
+        check("Equalizer" in t and "Preset: Flat" in t and "EQ: OFF" in t, "equalizer: opens on Flat, switched off")
+        sess.send(".", 0.8)
+        t = sess.text()
+        check("Preset: Flat" not in t and "EQ: ON" in t, "equalizer: \".\" steps to the next preset and turns it on")
+        sess.send("s", 0.6)
+        sess.send("Mine", 0.6)
+        sess.send(b"\r", 0.8)
+        t = sess.text()
+        check("Preset: Mine" in t and 'Saved "Mine"' in t, "equalizer: S saves the curve as a preset of its own")
+        sess.send("x", 0.6)
+        check('again to delete "Mine"' in sess.text(), "equalizer: X asks first")
+        sess.send("x", 0.8)
+        t = sess.text()
+        check('Deleted "Mine"' in t and "Preset: Mine" not in t, "equalizer: X again deletes it")
+        sess.send(b"\x1b", 1.0)
+        check("Preset:" not in sess.text(), "equalizer: ESC closes")
+    finally:
+        sess.kill()
+    with open(os.path.join(cfgdir, "config.txt"), encoding="utf-8") as f:
+        cfg = f.read()
+    check("EqualizerEnabled=true" in cfg and "Mine" not in cfg, "equalizer: config.txt has the EQ on and no deleted preset")
+
+
+def playlist_editor_flow(binary, root, scripts):
+    """The playlist editor (P) end to end: a name, titles added one by one (twice the same: refused), a whole folder (SHIFT+a) and
+    taken back (SHIFT+u), a title moved (5) and removed (d), CTRL+s saves; loaded again from SAVED PLAYLISTS, renamed (the old file
+    goes), and deleted (DEL, y)."""
+    lib = os.path.join(root, "pe_music")
+    for folder, names in (("Alpha", ["Aone Song", "Atwo Song"]), ("Beta", ["Bone Song", "Btwo Song", "Bthree Song"])):
+        os.makedirs(os.path.join(lib, folder))
+        for n in names:
+            make_wav(os.path.join(lib, folder, n + ".wav"), 5)
+    home = os.path.join(root, "pe_home")
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nAutoPlay=false\nUseLyrics=false\n" % lib)
+    pldir = os.path.join(lib, "playlists")
+    def saved(name):
+        p = os.path.join(pldir, name + ".txt")
+        if not os.path.exists(p):
+            return None
+        with open(p, encoding="utf-8") as f:
+            return [os.path.basename(l.strip()) for l in f if l.strip() and not l.startswith("#")]
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+    try:
+        sess.wait_for(lambda t: "Aone Song" in t, 10)
+        sess.send("P", 1.0)
+        check("LIBRARY" in sess.text(), "playlist editor: opens")
+        sess.send("Road Trip", 0.6)
+        sess.send(b"\r", 0.6)                     # the name is confirmed, the library has the keys
+        sess.send(b"\r", 0.6)                     # the first title
+        sess.send(b"\x1b[B", 0.4)
+        sess.send(b"\r", 0.6)                     # the second
+        sess.send(b"\r", 0.6)                     # the second once more: refused
+        check("already in the playlist" in sess.text(), "playlist editor: a title that is in it already is not added twice")
+        sess.send(b"\x1b[B", 0.4)                 # a title of the second folder
+        sess.send("A", 0.8)
+        t = sess.text()
+        check("titles of" in t and "SHIFT+u" in t, "playlist editor: SHIFT+a adds the hovered title's folder: %r" % [l.strip()[:90] for l in sess.screen.display if "added" in l or "titles" in l][:2])
+        sess.send("U", 0.8)
+        check("undone:" in sess.text(), "playlist editor: SHIFT+u takes the last add back")
+        sess.send(b"\t", 0.5)                     # the track list
+        sess.send(b"\x13", 1.0)                   # CTRL+s
+        check('saved playlist "Road Trip"' in sess.text(), "playlist editor: CTRL+s saves")
+        first = saved("Road Trip")
+        check(first is not None and len(first) == 2, "playlist editor: the file holds the two titles: %r" % first)
+        sess.send("5", 0.5)                        # the first title one place down
+        sess.send(b"\x13", 1.0)
+        moved = saved("Road Trip")
+        check(first is not None and moved == list(reversed(first)), "playlist editor: 5 moved the first title down: %r -> %r" % (first, moved))
+        sess.send("d", 0.6)                        # remove the hovered (moved) title
+        check("removed" in sess.text(), "playlist editor: d removes the hovered title")
+        sess.send(b"\x13", 1.0)
+        after = saved("Road Trip")
+        check(after is not None and len(after) == 1, "playlist editor: saved again with one title: %r" % after)
+        sess.send(b"\x1b", 0.8)                   # leave (nothing unsaved)
+        sess.send("P", 1.0)
+        sess.send(b"\x1b[C", 0.8)                 # SAVED PLAYLISTS
+        check("Road Trip" in sess.text(), "playlist editor: the saved playlist is listed")
+        sess.send(b"\r", 1.0)                     # load it
+        check('editing "Road Trip"' in sess.text(), "playlist editor: ENTER loads it into the editor")
+        sess.send(b"\t", 0.4)
+        sess.send(b"\t", 0.4)                     # the name field
+        sess.send(b"\x1b[F", 0.3)                 # END (the caret behind the name)
+        sess.send(" Two", 0.6)
+        sess.send(b"\x13", 1.0)
+        check(saved("Road Trip Two") is not None and saved("Road Trip") is None, "playlist editor: a new name renames the playlist (the old file goes)")
+        sess.send(b"\x1b", 0.5)                   # leave the name field
+        sess.send(b"\x1b[C", 0.8)                 # SAVED PLAYLISTS
+        sess.send(b"\x1b[3~", 0.6)                # DEL
+        sess.send("y", 1.0)
+        check('deleted "Road Trip Two"' in sess.text() and saved("Road Trip Two") is None, "playlist editor: DEL, y deletes it")
+    finally:
+        sess.kill()
+
+
+def meta_editor_flow(binary, root, scripts):
+    """The meta editor (M): the fetch list (a: one title, again: refused, SHIFT+f: the whole pane, d on the FETCH LIST tab: one out),
+    a tag typed into the field editor (kept in the autosaved session), CTRL+s, y: written to the file (the session goes)."""
+    lib = os.path.join(root, "me_music")
+    os.makedirs(lib, exist_ok=True)
+    make_wav(os.path.join(lib, "Alpha Song.wav"), 6)
+    make_wav(os.path.join(lib, "Beta Song.wav"), 6)
+    home = os.path.join(root, "me_home")
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nAutoPlay=false\nUseLyrics=false\nUpdateCheck=false\n" % lib)
+    def session_files():
+        found = []
+        for dp, _, fns in os.walk(home):
+            found += [os.path.join(dp, n) for n in fns if n == "session.json" and "meta_session" in dp]
+        return found
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+    try:
+        sess.wait_for(lambda t: "Alpha Song" in t and "Beta Song" in t, 10)
+        sess.send("M", 2.0)
+        check("META EDITOR" in sess.text(), "meta editor: opens")
+        sess.send(b"\t", 0.6)                     # the library pane
+        sess.send("a", 0.8)
+        check("added to fetch list (1 queued)" in sess.text(), "meta editor: a queues the hovered title for a fetch")
+        sess.send("a", 0.8)
+        check("already on the fetch list" in sess.text(), "meta editor: a second a is refused")
+        sess.send("F", 0.8)
+        check("2 queued" in sess.text() and "already on it" in sess.text(), "meta editor: SHIFT+f queues the rest of the pane: %r" % [l.strip()[:100] for l in sess.screen.display if "queued" in l][:1])
+        sess.send(b"\x1b[C", 0.8)                 # FETCH LIST
+        t = sess.text()
+        check("Alpha Song" in t and "Beta Song" in t, "meta editor: both titles are on the fetch list")
+        sess.send("d", 0.8)
+        check("removed from fetch list (1 queued)" in sess.text(), "meta editor: d takes the hovered title off the list")
+        sess.send(b"\x1b[D", 0.8)                 # back to EDIT (the search box has the keys)
+        sess.send(b"\t", 0.6)                     # the library
+        sess.send(b"\r", 0.6)                     # the hovered title's fields
+        sess.send(b"\x1b[B", 0.3)
+        sess.send(b"\x1b[B", 0.3)                 # TITLE
+        sess.send(b"\r", 0.5)                     # arm the caret (at the end)
+        sess.send("Remixed", 0.8)
+        sess.send(b"\r", 0.5)
+        check("Remixed" in sess.text(), "meta editor: the typed tag shows in the field")
+        files = session_files()
+        content = open(files[0], encoding="utf-8").read() if files else ""
+        check("Remixed" in content, "meta editor: the edit is kept in the autosaved session (%r)" % files)
+        sess.send(b"\x1b", 0.5)                   # back to the library
+        sess.send(b"\x13", 0.8)                   # CTRL+s
+        sess.send("y", 0.5)
+        sess.wait_for(lambda t: "applied 1 pending edit to disk" in t, 15)
+        check("applied 1 pending edit to disk" in sess.text(), "meta editor: CTRL+s, y writes the edit to the file")
+        files = session_files()
+        left = open(files[0], encoding="utf-8").read() if files else ""
+        check("Remixed" not in left, "meta editor: the written edit is no longer pending")
+        check("Remixed" in sess.text(), "meta editor: the library shows the new tag after the save")
+    finally:
+        sess.kill()
+
+
+def meta_style_overlay(binary, root, scripts):
+    """The meta editor's buttons under the fields: COVER OPTIONS lists Automatic and the disk options; the STYLE overlay changes
+    this track's cover look (saved), takes the change back (Undo), sets all values to 0 % (once: a second time says so), and sets
+    them back to the default (once)."""
+    lib = os.path.join(root, "ms_music")
+    os.makedirs(lib, exist_ok=True)
+    make_wav(os.path.join(lib, "Alpha Song.wav"), 6)
+    home = os.path.join(root, "ms_home")
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nAutoPlay=false\nUseLyrics=false\nUpdateCheck=false\n" % lib)
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+    def msg(t):
+        return [l.strip()[:110] for l in sess.screen.display if t in l][:1]
+    try:
+        sess.wait_for(lambda t: "Alpha Song" in t, 10)
+        sess.send("M", 2.0)
+        sess.send(b"\t", 0.6)                     # the library
+        sess.send(b"\r", 0.6)                     # the fields
+        for _ in range(6):
+            sess.send(b"\x1b[B", 0.25)            # past GENRE: the buttons
+        sess.send(b"\r", 1.0)                     # COVER OPTIONS
+        check("Automatic" in sess.text(), "meta style: COVER OPTIONS lists Automatic: %r" % [l.strip()[:90] for l in sess.screen.display if l.strip()][:6])
+        sess.send(b"\x1b", 0.8)
+        sess.send(b"\x1b[C", 0.4)                 # the next button: STYLE
+        sess.send(b"\r", 1.0)
+        check("Look" in sess.text(), "meta style: the style overlay opens with the Look row")
+        sess.send(b"\x1b[C", 0.8)                 # Look: one step on
+        check("saved" in sess.text(), "meta style: a change is saved at once %r" % msg("saved"))
+        for _ in range(9):
+            sess.send(b"\x1b[B", 0.2)             # Set all values to 0% (row 10)
+        sess.send(b"\r", 0.8)
+        check("all cover values of this track are 0%" in sess.text(), "meta style: all values to 0 %% %r" % msg("0%"))
+        sess.send(b"\r", 0.8)
+        check("are 0% already" in sess.text(), "meta style: a second time says it is done already")
+        sess.send(b"\x1b[B", 0.2)                 # Undo change
+        sess.send(b"\r", 0.8)
+        check("the last change is undone" in sess.text(), "meta style: Undo takes the last change back")
+        sess.send(b"\x1b[A", 0.2)
+        sess.send(b"\x1b[A", 0.2)
+        sess.send(b"\x1b[A", 0.2)                 # Reset (row 8)
+        sess.send(b"\r", 0.8)
+        check("back to default" in sess.text(), "meta style: Reset sets the track back to the default %r" % msg("default"))
+        sess.send(b"\r", 0.8)
+        check("has no individual cover settings" in sess.text(), "meta style: a second Reset says there is nothing to reset")
+        sess.send(b"\x1b", 0.8)
+        check("Look" not in sess.text() or "META EDITOR" in sess.text(), "meta style: ESC closes the overlay")
+    finally:
+        sess.kill()
+
+
 def settings_cli_row(binary, root, scripts):
     """Settings -> GENERAL: the category CLI / REMOTE / UPDATES with the row CLI Scripts (ENTER opens the script overlay, ESC returns) and
     the Pause Fade row in AUDIO."""
@@ -7994,6 +8254,16 @@ def run_scenario(name, binary, root, scripts):
         cli_commands(binary, root, scripts)
     elif name == "settings_cli_row":
         settings_cli_row(binary, root, scripts)
+    elif name == "sleep_timer_overlay":
+        sleep_timer_overlay(binary, root, scripts)
+    elif name == "equalizer_presets":
+        equalizer_presets(binary, root, scripts)
+    elif name == "playlist_editor_flow":
+        playlist_editor_flow(binary, root, scripts)
+    elif name == "meta_editor_flow":
+        meta_editor_flow(binary, root, scripts)
+    elif name == "meta_style_overlay":
+        meta_style_overlay(binary, root, scripts)
     elif name == "ytdlp_update_flow":
         ytdlp_update_flow(binary, root, scripts)
     elif name == "xdg_dirs":
@@ -8118,7 +8388,7 @@ def run_scenario(name, binary, root, scripts):
         globals()[name](binary, root, scripts)
 
 
-SCENARIOS = ["narrow80", "narrow100", "main", "read_lyrics_play", "karaoke_timing", "book_speed_and_devices", "paging_and_translit_row",
+SCENARIOS = ["meta_style_overlay", "meta_editor_flow", "playlist_editor_flow", "sleep_timer_overlay", "equalizer_presets", "narrow80", "narrow100", "main", "read_lyrics_play", "karaoke_timing", "book_speed_and_devices", "paging_and_translit_row",
              "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "queue_search_colors", "queue_marquee", "info_row", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "chladni_views", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "ctrl_up_down_edges", "video_full_lyrics_stops", "index_width_big_library", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch"]
 
 

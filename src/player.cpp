@@ -225,7 +225,7 @@ void Player::render(Player* self, StreamingPcm* pcm_ptr, float* out, ma_uint32 f
     // folded to mono the mono-mix figure is the one that applies, since that
     // is what actually reaches the speakers.
     const bool norm_on = self->norm_enabled_.load();
-    const float lufs = (fold_to_mono ? pcm.loudness_mono_lufs : pcm.loudness_lufs).load(std::memory_order_relaxed);
+    const float lufs = pcm.lufs_to_use(fold_to_mono);
     float norm_target = 1.0f;
     float norm_db = 0.0f;
     if (norm_on && !std::isnan(lufs)) {
@@ -469,7 +469,7 @@ bool Player::play(std::shared_ptr<StreamingPcm> pcm, double start_sec, int volum
     // the main thread's stop() is never held up behind it.
     if (pcm && norm_enabled_.load()) {
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(700);
-        while (std::isnan(pcm->loudness_lufs.load(std::memory_order_relaxed)) &&
+        while (std::isnan(pcm->loudness_lufs.load(std::memory_order_relaxed)) && std::isnan(pcm->loudness_tag_lufs.load(std::memory_order_relaxed)) &&
                !pcm->loudness_final.load(std::memory_order_acquire) &&
                !pcm->decode_failed.load() &&
                std::chrono::steady_clock::now() < deadline) {
@@ -699,7 +699,7 @@ FadeSnap Player::fade_snap(int sr) const {
 
 float Player::norm_target_for(const Player* self, const StreamingPcm& p, bool fold_to_mono) {
     if (!self->norm_enabled_.load()) return 1.0f;
-    const float lufs = (fold_to_mono ? p.loudness_mono_lufs : p.loudness_lufs).load(std::memory_order_relaxed);
+    const float lufs = p.lufs_to_use(fold_to_mono);
     if (std::isnan(lufs)) return 1.0f;
     const float db = std::clamp(self->norm_target_lufs_.load() - lufs, -30.0f, self->norm_max_boost_db_.load());
     return std::pow(10.0f, db / 20.0f);

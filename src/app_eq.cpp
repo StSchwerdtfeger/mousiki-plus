@@ -2,7 +2,7 @@
 // Part of class App (src/app.h): The equalizer overlay.
 // Split out of app.cpp; the includes are the same as there.
 #include "app.h"
-#include "app_state_eq.h"
+#include "eq_editor.h"
 #include "text_edit.h"
 #include "overlay_common.h"
 #include "remote_server.h"
@@ -65,46 +65,13 @@ namespace muisc {
 // Presets are addressed by one "unified" index: 0 .. kEqPresets.size()-1 are
 // the built-in presets, everything after that is settings_.eq_custom_presets
 // in the order saved.
-int App::eq_preset_count() const {
-    return static_cast<int>(kEqPresets.size() + settings_.eq_custom_presets.size());
-}
-
-const EqGains& App::eq_preset_gains(int index) const {
-    const int builtin = static_cast<int>(kEqPresets.size());
-    if (index < builtin) return kEqPresets[std::clamp(index, 0, builtin - 1)].gains;
-    const int c = std::clamp(index - builtin, 0, static_cast<int>(settings_.eq_custom_presets.size()) - 1);
-    return settings_.eq_custom_presets[c].gains;
-}
-
-std::string App::eq_preset_name(int index) const {
-    const int builtin = static_cast<int>(kEqPresets.size());
-    if (index < builtin) return kEqPresets[std::clamp(index, 0, builtin - 1)].name;
-    const int c = index - builtin;
-    if (c < static_cast<int>(settings_.eq_custom_presets.size())) return settings_.eq_custom_presets[c].name;
-    return "Custom";
-}
-
-// The preset the sliders currently equal, or -1. The preset the cycle last
-// stopped on wins a tie, so a custom preset saved with the same curve as a
-// built-in one keeps showing under its own name.
-int App::eq_current_preset() const {
-    const int n = eq_preset_count();
-    const EqGains& g = settings_.eq_gains;
-    if (eq_->last_preset >= 0 && eq_->last_preset < n && eq_gains_equal(eq_preset_gains(eq_->last_preset), g))
-        return eq_->last_preset;
-    for (int i = 0; i < n; ++i) {
-        if (eq_gains_equal(eq_preset_gains(i), g)) return i;
-    }
-    return -1;
-}
+int App::eq_preset_count() const { return EqEditor::preset_count(settings_); }
+const EqGains& App::eq_preset_gains(int index) const { return EqEditor::preset_gains(settings_, index); }
+std::string App::eq_preset_name(int index) const { return EqEditor::preset_name(settings_, index); }
+int App::eq_current_preset() const { return eq_->current_preset(settings_); }
 
 void App::eq_open() {
-    const int m = eq_current_preset();
-    if (m >= 0) eq_->last_preset = m;
-    eq_->naming = false;
-    eq_->name_buf.clear();
-    eq_->status.clear();
-    eq_->delete_armed = false;
+    eq_->open(settings_);
     mode_ = Mode::Equalizer;
 }
 
@@ -112,115 +79,29 @@ void App::eq_apply() {
     player_.set_equalizer(settings_.eq_enabled, settings_.eq_gains);
 }
 
-// Changing a band while the EQ is off switches it on: what you adjust is what
-// you hear. Gains snap to whole dB (the grid the sliders are drawn on).
 void App::eq_set_gain(int band, float db) {
-    band = std::clamp(band, 0, kEqBands - 1);
-    settings_.eq_gains[band] = std::clamp(std::round(db), kEqMinDb, kEqMaxDb);
-    settings_.eq_enabled = true;
+    EqEditor::set_gain(settings_, band, db);
     eq_apply();
 }
 
 void App::eq_select_preset(int dir) {
-    const int n = eq_preset_count();
-    const int cur = eq_current_preset();
-    const int base = cur >= 0 ? cur : std::clamp(eq_->last_preset, 0, n - 1);
-    const int next = ((base + dir) % n + n) % n;
-    settings_.eq_gains = eq_preset_gains(next);
-    settings_.eq_enabled = true;
-    eq_->last_preset = next;
+    eq_->select_preset(settings_, dir);
     eq_apply();
 }
 
-// S: opens the "Save as:" prompt. When the sliders were moved away from a
-// custom preset the prompt starts with that preset's name, so ENTER alone
-// updates it; otherwise it starts empty.
 void App::eq_begin_naming() {
-    eq_->name_buf.clear();
-    const int builtin = static_cast<int>(kEqPresets.size());
-    if (eq_current_preset() < 0 && eq_->last_preset >= builtin && eq_->last_preset < eq_preset_count())
-        eq_->name_buf = eq_preset_name(eq_->last_preset);
-    eq_->naming = true;
+    eq_->begin_naming(settings_);
     edit_owner_ = "eq-name"; // claim the shared caret -- see edit_focus()
     edit_caret_ = edit_anchor_ = eq_->name_buf.size();
 }
 
-// ENTER in the prompt: stores the current curve under the typed name. A name
-// that a custom preset already has (any capitalisation) replaces that preset;
-// built-in names and "Custom" are refused. The list is written to config.txt
-// at once, so a preset survives even if the program is closed abruptly.
+// The list is written to config.txt at once, so a preset survives even if the program is closed abruptly.
 void App::eq_commit_name() {
-    std::string name;
-    for (char c : eq_->name_buf) {
-        const unsigned char u = static_cast<unsigned char>(c);
-        if (u < 32 || u == 127) continue;                   // control characters
-        name.push_back((c == '=' || c == '{' || c == '}') ? '-' : c); // would confuse the config parser
-    }
-    while (!name.empty() && name.front() == ' ') name.erase(name.begin());
-    while (!name.empty() && name.back() == ' ') name.pop_back();
-
-    if (name.empty()) {
-        eq_->status = "Nothing saved: the name is empty";
-        eq_->naming = false;
-        eq_->name_buf.clear();
-        return;
-    }
-    if (eq_name_reserved(name)) {
-        eq_->status = "\"" + name + "\" is a built-in name, pick another";
-        eq_->naming = false;
-        eq_->name_buf.clear();
-        return;
-    }
-
-    const int builtin = static_cast<int>(kEqPresets.size());
-    int existing = -1;
-    for (size_t i = 0; i < settings_.eq_custom_presets.size(); ++i) {
-        if (eq_name_equal(settings_.eq_custom_presets[i].name, name)) { existing = static_cast<int>(i); break; }
-    }
-    if (existing >= 0) {
-        settings_.eq_custom_presets[existing].name = name;
-        settings_.eq_custom_presets[existing].gains = settings_.eq_gains;
-        eq_->last_preset = builtin + existing;
-        eq_->status = "Updated \"" + name + "\"";
-    } else if (settings_.eq_custom_presets.size() >= kEqMaxCustomPresets) {
-        eq_->status = "Limit of " + std::to_string(kEqMaxCustomPresets) + " custom presets reached";
-        eq_->naming = false;
-        eq_->name_buf.clear();
-        return;
-    } else {
-        EqCustomPreset cp;
-        cp.name = name;
-        cp.gains = settings_.eq_gains;
-        settings_.eq_custom_presets.push_back(std::move(cp));
-        eq_->last_preset = builtin + static_cast<int>(settings_.eq_custom_presets.size()) - 1;
-        eq_->status = "Saved \"" + name + "\"";
-    }
-    eq_->naming = false;
-    eq_->name_buf.clear();
-    save_settings(settings_);
+    if (eq_->commit_name(settings_)) save_settings(settings_);
 }
 
-// DEL / X: removes the custom preset the sliders currently equal. Built-in
-// presets cannot be deleted. The first press only asks; the second one, with
-// no other key in between, deletes. The sliders keep their gains (they simply
-// read "Custom" afterwards) and the cycle continues from the neighbour.
 void App::eq_delete_custom(bool confirmed) {
-    const int builtin = static_cast<int>(kEqPresets.size());
-    const int cur = eq_current_preset();
-    if (cur < builtin) {
-        eq_->status = cur < 0 ? "Select a custom preset to delete it" : "Built-in presets cannot be deleted";
-        return;
-    }
-    const std::string name = eq_preset_name(cur);
-    if (!confirmed) {
-        eq_->delete_armed = true;
-        eq_->status = "Press DEL / X again to delete \"" + name + "\"";
-        return;
-    }
-    settings_.eq_custom_presets.erase(settings_.eq_custom_presets.begin() + (cur - builtin));
-    eq_->last_preset = cur - 1;
-    eq_->status = "Deleted \"" + name + "\"";
-    save_settings(settings_);
+    if (eq_->delete_custom(settings_, confirmed)) save_settings(settings_);
 }
 
 std::vector<std::string> App::build_eq_panel() const {

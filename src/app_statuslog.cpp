@@ -1,6 +1,6 @@
 // The status message history (second pane of the console overlay).
 #include "app.h"
-#include "app_state_eq.h"
+#include "eq_editor.h"
 #include "app_state_hist.h"
 #include "playlist_state.h"
 #include "meta_state.h"

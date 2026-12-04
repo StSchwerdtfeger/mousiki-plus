@@ -1,6 +1,7 @@
 // The cover in the meta data editor: the picture under the fields and the "Cover Options" overlay (choose a picture for the track,
 // "no cover", back to automatic, delete a fetched / folder picture, search pictures by file name). Member functions of App.
 #include "app.h"
+#include "cover_style_edit.h"
 #include "milkdrop.h"
 #include "meta_state.h"
 #include "coverfetch_state.h"
@@ -230,16 +231,6 @@ void App::meta_cov_rebuild() {
     meta_->cov_sel = std::clamp(meta_->cov_sel, 0, std::max(0, static_cast<int>(meta_->cov_items.size()) - 1));
 }
 
-namespace {
-// One value of the Style overlay: -1 = as in Settings, else 0..100 (steps of 5) or a look 0..7. dir +1 / -1 steps through the ring
-// "as in Settings, 0, 5, ... 100" (looks: "as in Settings, 0 .. 7").
-int sty_step(int cur, int dir, int max_value, int step) {
-    const int count = max_value / step + 2;   // the values and "as in Settings"
-    int idx = cur < 0 ? 0 : cur / step + 1;
-    idx = ((idx + dir) % count + count) % count;
-    return idx == 0 ? -1 : (idx - 1) * step;
-}
-}  // namespace
 
 void App::meta_sty_open() {
     const std::string path = meta_hovering_path();
@@ -276,16 +267,11 @@ App::CoverUndo App::cover_snap() const {
     u.folder = path_utf8(path_from_utf8(u.track).parent_path());
     u.st = cover_track_style(u.track);
     u.album_look = cover_album_look(u.album, u.folder);
-    u.mode = settings_.cover_mode; u.contrast = settings_.cover_contrast; u.brightness = settings_.cover_brightness; u.colors = settings_.cover_colors;
-    u.chroma = settings_.cover_chroma; u.gsat = settings_.cover_grad_sat; u.vivid = settings_.cover_vivid;
+    cover_undo_take_settings(u, settings_);
     return u;
 }
 
-bool App::cover_snap_same(const CoverUndo& a, const CoverUndo& b) {
-    return a.st.look == b.st.look && a.st.contrast == b.st.contrast && a.st.brightness == b.st.brightness && a.st.colors == b.st.colors && a.st.chroma == b.st.chroma &&
-           a.st.gsat == b.st.gsat && a.st.vivid == b.st.vivid && a.album_look == b.album_look && a.mode == b.mode && a.contrast == b.contrast && a.brightness == b.brightness &&
-           a.colors == b.colors && a.chroma == b.chroma && a.gsat == b.gsat && a.vivid == b.vivid;
-}
+bool App::cover_snap_same(const CoverUndo& a, const CoverUndo& b) { return cover_undo_same(a, b); }
 
 bool App::handle_meta_sty_key(int key) {   // (every change is one step for Undo change)
     if (!meta_->sty_open) return false;
@@ -339,8 +325,7 @@ bool App::handle_meta_sty_key_inner(int key) {
             set_cover_track_style(u.track, u.st);
             set_cover_album_look(u.album, u.folder, u.album_look);
         }
-        settings_.cover_mode = u.mode; settings_.cover_contrast = u.contrast; settings_.cover_brightness = u.brightness; settings_.cover_colors = u.colors;
-        settings_.cover_chroma = u.chroma; settings_.cover_grad_sat = u.gsat; settings_.cover_vivid = u.vivid;
+        cover_undo_restore_settings(u, settings_);
         save_settings(settings_);
         meta_->sty_msg = "the last change is undone";
         return true;
@@ -348,18 +333,12 @@ bool App::handle_meta_sty_key_inner(int key) {
     if (sel == kStResetCover || sel == kStSetCover) {   // the buttons of INDIVIDUAL TRACK SETTINGS MANAGEMENT (ENTER / RIGHT)
         if (dir <= 0) return true;
         if (sel == kStResetCover) {
-            if (st.look < 0 && st.contrast < 0 && st.brightness < 0 && st.colors < 0 && st.chroma < 0 && st.gsat < 0 && st.vivid < 0) { meta_->sty_msg = "this track has no individual cover settings"; return true; }
+            if (!cover_style_any(st)) { meta_->sty_msg = "this track has no individual cover settings"; return true; }
             set_cover_track_style(meta_->sty_track, CoverStyle());
             meta_->sty_msg = "saved: cover settings back to default";
         } else {
             if (!cover_style_differs(st)) { meta_->sty_msg = "no individual cover value differs from the default"; return true; }
-            if (st.look >= 0) settings_.cover_mode = st.look;
-            if (st.contrast >= 0) settings_.cover_contrast = st.contrast;
-            if (st.brightness >= 0) settings_.cover_brightness = st.brightness;
-            if (st.colors >= 0) settings_.cover_colors = st.colors;
-            if (st.chroma >= 0) settings_.cover_chroma = st.chroma;
-            if (st.gsat >= 0) settings_.cover_grad_sat = st.gsat;
-            if (st.vivid >= 0) settings_.cover_vivid = st.vivid;
+            cover_style_make_default(st, settings_);
             save_settings(settings_);
             meta_->sty_msg = "saved: these cover values are now the default";
         }
@@ -367,8 +346,8 @@ bool App::handle_meta_sty_key_inner(int key) {
     }
     if (sel == kStZeroCover) {   // Set all values to 0%: contrast, brightness, colors, chromatic aberration, gradient saturation and vividness of this track (the look stays)
         if (dir <= 0) return true;
-        if (st.contrast == 0 && st.brightness == 0 && st.colors == 0 && st.chroma == 0 && st.gsat == 0 && st.vivid == 0) { meta_->sty_msg = "all cover values of this track are 0% already"; return true; }
-        st.contrast = st.brightness = st.colors = st.chroma = st.gsat = st.vivid = 0;
+        if (cover_style_all_zero(st)) { meta_->sty_msg = "all cover values of this track are 0% already"; return true; }
+        cover_style_zero(st);
         set_cover_track_style(meta_->sty_track, st);
         meta_->sty_msg = "saved: all cover values of this track are 0%";
         return true;
@@ -386,13 +365,9 @@ bool App::handle_meta_sty_key_inner(int key) {
         return true;
     }
     switch (sel) {
-        case kStLook: st.look = reset ? -1 : sty_step(st.look, dir, kCoverLookCount - 1, 1); break;
-        case kStCoverContrast: st.contrast = reset ? -1 : sty_step(st.contrast, dir, 200, 5); break;
-        case kStCoverBrightness: st.brightness = reset ? -1 : sty_step(st.brightness, dir, 100, 5); break;
-        case kStCoverColors: st.colors = reset ? -1 : sty_step(st.colors, dir, 100, 5); break;
-        case kStCoverGradSat: st.gsat = reset ? -1 : sty_step(st.gsat, dir, 100, 5); break;
-        case kStCoverVivid: st.vivid = reset ? -1 : sty_step(st.vivid, dir, 150, 5); break;
-        case kStCoverChroma: st.chroma = reset ? -1 : sty_step(st.chroma, dir, kChromaLevels - 1, 1); break;
+        case kStLook: case kStCoverContrast: case kStCoverBrightness: case kStCoverColors: case kStCoverGradSat: case kStCoverVivid: case kStCoverChroma:
+            cover_style_row_step(st, sel, dir, reset);
+            break;
         case kStCoverOrThumb: {   // the mode of the track (the same one as in COVER OPTIONS)
             int mode = cover_track_video_mode(meta_->sty_track);   // 0 as in the settings, 1 cover, 2 thumbnail, 3 plain disk, 4 thumbnail fallback
             mode = reset ? 0 : (mode + (dir > 0 ? 1 : 4)) % 5;
@@ -406,22 +381,7 @@ bool App::handle_meta_sty_key_inner(int key) {
         case kStVideoOn: case kStVideoLyrics: case kStVideoSize: case kStVideoEffect: case kStVideoContrast: case kStVideoBrightness:
         case kStVideoColors: case kStVideoChroma: case kStVideoDither: case kStVideoBase: case kStVideoFxContrast: case kStVideoGradSat: case kStVideoResolution: case kStVideoRounded: {   // the video of this track (-1 = as in the VIDEO overlay / in Settings)
             VideoTrackOpts o = cover_track_video_opts(meta_->sty_track);
-            switch (sel) {
-                case kStVideoOn: o.on = reset ? -1 : (o.on == 0 ? -1 : 0); break;
-                case kStVideoLyrics: o.lyrics = reset ? -1 : sty_step(o.lyrics, dir, 3, 1); break;   // as in the VIDEO SETTINGS, none, lyrics, lyrics + translation, translation
-                case kStVideoSize: o.size = reset ? -1 : (o.size + 1 + (dir > 0 ? 1 : 4)) % 5 - 1; break;   // -1, 0, 1, 2, 3 round
-                case kStVideoEffect: o.fx = reset ? -1 : video_fx_step(o.fx, dir, true); break;   // "as in the VIDEO SETTINGS", then the effects in the order of the list
-                case kStVideoContrast: o.contrast = reset ? -1 : sty_step(o.contrast, dir, 100, 5); break;
-                case kStVideoBrightness: o.brightness = reset ? -1 : sty_step(o.brightness, dir, 100, 5); break;
-                case kStVideoColors: o.colors = reset ? -1 : sty_step(o.colors, dir, 100, 5); break;
-                case kStVideoChroma: o.chroma = reset ? -1 : sty_step(o.chroma, dir, kChromaLevels - 1, 1); break;
-                case kStVideoBase: o.base = reset ? -1 : sty_step(o.base, dir, kBaseLayers - 1, 1); break;
-                case kStVideoFxContrast: o.fxc = reset ? -1 : sty_step(o.fxc, dir, kFxContrasts - 1, 1); break;
-                case kStVideoDither: o.dither = reset ? -1 : sty_step(o.dither, dir, kDitherPatterns - 1, 1); break;
-                case kStVideoGradSat: o.gsat = reset ? -1 : sty_step(o.gsat, dir, 100, 5); break;
-                case kStVideoResolution: o.res = reset ? -1 : sty_step(o.res, dir, 2, 1); break;
-                default: o.round = reset ? -1 : sty_step(o.round, dir, 1, 1); break;
-            }
+            video_opts_row_step(o, sel, dir, reset);
             set_cover_track_video_opts(meta_->sty_track, o);
             video_pic_key_.clear();
             if (sel == kStVideoOn || sel == kStVideoResolution) { video_for_track_.clear(); ++video_rev_; force_redraw_ = true; }   // (video on / off, resolution: the video is set up again; a look only makes the picture again)
@@ -441,7 +401,7 @@ bool App::handle_meta_sty_key_inner(int key) {
         }
         case kStAlbum: {
             const int now = cover_album_look(album, folder);
-            set_cover_album_look(album, folder, reset ? -1 : sty_step(now, dir, kCoverLookCount - 1, 1));
+            set_cover_album_look(album, folder, reset ? -1 : cover_style_step(now, dir, kCoverLookCount - 1, 1));
             break;
         }
     }
