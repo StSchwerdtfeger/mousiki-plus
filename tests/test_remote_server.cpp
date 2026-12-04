@@ -109,6 +109,22 @@ TEST(remote_server_page_is_open_api_needs_the_pin) {
     CHECK_EQ(code_of(ok), 200);
     CHECK(body_of(ok).find("\"ok\":true") != std::string::npos);
     CHECK_EQ(code_of(req("/nothing")), 404);
+    CHECK(page.find("Content-Security-Policy: default-src 'none'") != std::string::npos);   // the page may talk to its own address only
+    CHECK(page.find("frame-ancestors 'none'") != std::string::npos);
+    CHECK(req("/api/status?pin=246810").find("Content-Security-Policy") == std::string::npos);   // (only the page carries it)
+}
+
+TEST(remote_server_pin_in_the_header_works_like_in_the_address) {
+    use_pin("246811");
+    net::Headers h;
+    h.pin = "246811";
+    CHECK_EQ(code_of(net::handle_request("GET /api/status HTTP/1.1", "127.0.0.1", "127.0.0.1", h)), 200);
+    h.pin = "246812";
+    CHECK_EQ(code_of(net::handle_request("GET /api/status HTTP/1.1", "127.0.0.1", "127.0.0.1", h)), 403);
+    h.pin = "2468111";   // longer than the PIN, same start
+    CHECK_EQ(code_of(net::handle_request("GET /api/status HTTP/1.1", "127.0.0.1", "127.0.0.1", h)), 403);
+    h.pin = "2468";      // shorter, same start
+    CHECK_EQ(code_of(net::handle_request("GET /api/status HTTP/1.1", "127.0.0.1", "127.0.0.1", h)), 403);
 }
 
 TEST(remote_server_locks_after_ten_wrong_pins) {
@@ -126,6 +142,30 @@ TEST(remote_server_lockout_is_per_device) {
     CHECK_EQ(code_of(from("/api/status?pin=135792", "192.168.1.66")), 429);         // that device waits a minute
     CHECK_EQ(code_of(from("/api/status?pin=135792", "192.168.1.20")), 200);         // the phone is not locked out
     use_pin("135793");
+}
+
+TEST(remote_server_global_lockout_doubles) {
+    using std::chrono::minutes;
+    using std::chrono::hours;
+    CHECK(net::global_lockout_for(1) == minutes(10));
+    CHECK(net::global_lockout_for(2) == minutes(20));
+    CHECK(net::global_lockout_for(3) == minutes(40));
+    CHECK(net::global_lockout_for(6) == minutes(320));
+    CHECK(net::global_lockout_for(7) == minutes(640));
+    CHECK(net::global_lockout_for(8) == hours(12));      // 1280 minutes would be more: capped
+    CHECK(net::global_lockout_for(99) == hours(12));
+    // 30 wrong PINs from addresses that never showed the right one shut the door for all such addresses, the phone that did is not affected
+    use_pin("135795");
+    auto from = [](const std::string& target, const std::string& ip) { return net::handle_request("GET " + target + " HTTP/1.1", ip); };
+    CHECK_EQ(code_of(from("/api/status?pin=135795", "192.168.1.20")), 200);   // the phone shows the right PIN
+    for (int ip = 100; ip < 104; ++ip)
+        for (int i = 0; i < 8; ++i) from("/api/status?pin=000000", "192.168.1." + std::to_string(ip));   // 32 guesses from four devices
+    const std::string locked = from("/api/status?pin=135795", "192.168.1.200");
+    CHECK_EQ(code_of(locked), 429);                                           // a new device waits, even with the right PIN
+    CHECK(body_of(locked).find("other devices") != std::string::npos);
+    CHECK_EQ(code_of(from("/api/status?pin=135795", "192.168.1.20")), 200);   // the phone is still served
+    use_pin("135796");                                                        // a new PIN ends it
+    CHECK_EQ(code_of(from("/api/status?pin=135796", "192.168.1.200")), 200);
 }
 
 TEST(remote_server_hello_needs_no_pin_and_is_no_wrong_pin) {

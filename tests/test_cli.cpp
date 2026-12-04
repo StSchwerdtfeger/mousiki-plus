@@ -323,6 +323,12 @@ TEST(cli_hooks_parse_expand_and_limit) {
     // a title can never start a second command or carry control characters
     const std::map<std::string, std::string> v = {{"title", "Tonight, Tonight; quit\n"}, {"artist", "The Smashing Pumpkins"}};
     CHECK_EQ(cli::expand_hook("echo {title} by {artist} {nope}", v), std::string("echo Tonight, Tonight, quit by The Smashing Pumpkins {nope}"));
+    {   // a title with quotes cannot split the hook line into other words (and `;` still cannot start a command)
+        std::map<std::string, std::string> q = {{"title", "a\" set \"b; quit"}};
+        const std::string r = cli::expand_hook("notify \"{title}\"", q);
+        CHECK_EQ(r, std::string("notify \"a' set 'b, quit\""));
+        CHECK_EQ(cli::split_words(r).size(), static_cast<size_t>(2));   // notify + ONE word
+    }
     cli::HookLimiter lim;
     const auto t0 = std::chrono::steady_clock::now();
     int allowed = 0;

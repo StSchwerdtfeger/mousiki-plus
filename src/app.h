@@ -917,9 +917,11 @@ private:
     // are written to and deleted from.
     fs::path playlists_dir() const;
     // Playlists saved in the cache folder while the real playlists folder was not there (see playlists_dir()) are COPIED to it
-    // (only the ones missing there) as soon as it is set or found again (a drive that is plugged in again). Checked every 10 s
+    // (only the ones missing there) as soon as it is set or found again (a drive that is plugged in again). Checked every 10 s on a helper thread
     // and once when the real folder changes; shows a status line when something was copied.
     void sync_fallback_playlists();
+    struct PlaylistSyncResult { std::string key; int copied = 0; };
+    std::shared_future<PlaylistSyncResult> playlist_sync_;   // the check that runs on a helper thread
     std::string playlists_synced_to_;
     std::chrono::steady_clock::time_point playlists_sync_at_{};
     // Every configured PlaylistsPath (all of them are searched when

@@ -154,6 +154,13 @@ std::optional<Playlist> PlaylistManager::load(const fs::path& dir, const std::st
     return pl;
 }
 
+fs::path PlaylistManager::default_dir(const std::string& playlists_path, const std::string& first_music_path, const fs::path& cache_dir) {
+    if (!playlists_path.empty()) return path_from_utf8(playlists_path);
+    std::error_code ec;
+    if (!first_music_path.empty() && fs::is_directory(path_from_utf8(first_music_path), ec)) return path_from_utf8(first_music_path) / "playlists";
+    return cache_dir / "playlists";
+}
+
 int PlaylistManager::copy_missing(const fs::path& from, const fs::path& to) {
     std::error_code ec;
     if (from.empty() || to.empty() || !fs::is_directory(from, ec) || fs::equivalent(from, to, ec)) return 0;

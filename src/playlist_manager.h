@@ -69,6 +69,11 @@ public:
     // playlists were changed.
     static int rename_paths(const fs::path& dir, const std::vector<std::pair<std::string, std::string>>& renames);
 
+    // The folder the playlists of this setup live in: the PLAYLIST PATH when one is set, else <first music folder>/playlists when that folder
+    // exists on this computer, else <cache folder>/playlists (a path copied from another machine, or a drive that is not plugged in).
+    // It looks at the file system (a network share that is away can take seconds): call it off the main loop where that matters.
+    static fs::path default_dir(const std::string& playlists_path, const std::string& first_music_path, const fs::path& cache_dir);
+
     // Copies the playlists (.txt files, also those in the imported_lists subfolder) of `from` that `to` does not have yet into `to`
     // (creating it); nothing is overwritten, changed or deleted in either folder. Returns how many were copied (0 when `from` is not a
     // folder, is `to`, or has nothing missing in `to`).

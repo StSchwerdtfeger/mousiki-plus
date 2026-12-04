@@ -17,46 +17,47 @@ namespace cli = muisc::cli;
 
 namespace {
 
-struct RCmd { const char* name; const char* usage; const char* help; };
+// net: the command may come from the network (the web server /api/cli) -- a new command is CLOSED to it until its row says true.
+struct RCmd { const char* name; const char* usage; const char* help; bool net; };
 const RCmd kRadioCmds[] = {
-    {"help", "[command]", "this list, or one command"},
-    {"update", "[check | yt-dlp]", "compare the installed yt-dlp with the newest release, or update yt-dlp (typed commands only)"},
-    {"status", "", "what plays: station, song, volume, live / paused / behind"},
-    {"play", "[n | words]", "tune the station under the cursor (or station n, or the first one that matches the words), or resume a paused / muted one"},
-    {"pause", "", "pause the live stream (it keeps buffering; play continues where you were)"},
-    {"stop", "", "stop the station"},
-    {"play-pause", "", "pause / resume"},
-    {"next", "", "next station"},
-    {"prev", "", "previous station"},
-    {"shuffle", "", "a random station"},
-    {"tune", "<n | words>", "tune station n of the list, or the first one whose name has all the words"},
-    {"stations", "[words]", "the stations (with their numbers), or those matching the words"},
-    {"live", "", "back to the live edge after a pause or a rewind"},
-    {"seek", "<seconds>", "jump back (-30) or forward in the buffered stream"},
-    {"volume", "[+n | -n | n]", "volume (alone: show it)"},
-    {"volume-up", "[n]", "louder (default 5)"},
-    {"volume-down", "[n]", "quieter (default 5)"},
-    {"mute", "", "mute"},
-    {"unmute", "", "sound on"},
-    {"toggle-mute", "", "mute / unmute"},
-    {"playback-mode", "", "station order of next / prev: list <-> shuffle"},
-    {"get", "<what>", "volume state station title artist muted behind"},
-    {"echo", "<text>", "print text (for scripts)"},
-    {"wait", "<time>", "a script waits: 5, 5s, 2m, 1h30m"},
-    {"in", "<time> <command>", "run a command later: in 30m stop"},
-    {"timers", "", "the commands waiting for their time"},
-    {"cancel", "[n | all]", "cancel a timer (or all)"},
-    {"if", "<condition> <command>", "playing paused stopped muted unmuted volume>50 ... (! negates)"},
-    {"run", "<script>", "run a script from the cli folder"},
-    {"scripts", "", "the scripts in the cli folder"},
-    {"open", "<where>", "open console, scripts, settings, history, cheatsheet"},
-    {"window", "<scope|spectro|milkdrop|chladni|all> [on|off|toggle]", "the extra windows (oscilloscope, spectrogram, MilkDrop, Chladni): open / close / toggle one, or all at once"},
-    {"edit", "[script]", "the script overlay (an editor for the scripts of the cli folder)"},
-    {"alias", "[name = commands]", "your own short name for commands (alias night = volume 25; stop); alone: list them"},
-    {"unalias", "<name>", "remove an alias"},
-    {"hooks", "", "the event hooks of hooks.cli (on station-change = ...)"},
-    {"settings", "[words]", "the settings `set` can change, with their values"},
-    {"set", "<setting> <on|off|toggle>", "change a setting and save it (not over the network)"},
+    {"help", "[command]", "this list, or one command", true},
+    {"update", "[check | yt-dlp]", "compare the installed yt-dlp with the newest release, or update yt-dlp (typed commands only)", false},
+    {"status", "", "what plays: station, song, volume, live / paused / behind", true},
+    {"play", "[n | words]", "tune the station under the cursor (or station n, or the first one that matches the words), or resume a paused / muted one", true},
+    {"pause", "", "pause the live stream (it keeps buffering; play continues where you were)", true},
+    {"stop", "", "stop the station", true},
+    {"play-pause", "", "pause / resume", true},
+    {"next", "", "next station", true},
+    {"prev", "", "previous station", true},
+    {"shuffle", "", "a random station", true},
+    {"tune", "<n | words>", "tune station n of the list, or the first one whose name has all the words", true},
+    {"stations", "[words]", "the stations (with their numbers), or those matching the words", true},
+    {"live", "", "back to the live edge after a pause or a rewind", true},
+    {"seek", "<seconds>", "jump back (-30) or forward in the buffered stream", true},
+    {"volume", "[+n | -n | n]", "volume (alone: show it)", true},
+    {"volume-up", "[n]", "louder (default 5)", true},
+    {"volume-down", "[n]", "quieter (default 5)", true},
+    {"mute", "", "mute", true},
+    {"unmute", "", "sound on", true},
+    {"toggle-mute", "", "mute / unmute", true},
+    {"playback-mode", "", "station order of next / prev: list <-> shuffle", true},
+    {"get", "<what>", "volume state station title artist muted behind", true},
+    {"echo", "<text>", "print text (for scripts)", true},
+    {"wait", "<time>", "a script waits: 5, 5s, 2m, 1h30m", true},
+    {"in", "<time> <command>", "run a command later: in 30m stop", true},
+    {"timers", "", "the commands waiting for their time", true},
+    {"cancel", "[n | all]", "cancel a timer (or all)", true},
+    {"if", "<condition> <command>", "playing paused stopped muted unmuted volume>50 ... (! negates)", true},
+    {"run", "<script>", "run a script from the cli folder", true},
+    {"scripts", "", "the scripts in the cli folder", true},
+    {"open", "<where>", "open console, scripts, settings, history, cheatsheet", false},
+    {"window", "<scope|spectro|milkdrop|chladni|all> [on|off|toggle]", "the extra windows (oscilloscope, spectrogram, MilkDrop, Chladni): open / close / toggle one, or all at once", false},
+    {"edit", "[script]", "the script overlay (an editor for the scripts of the cli folder)", false},
+    {"alias", "[name = commands]", "your own short name for commands (alias night = volume 25; stop); alone: list them", false},
+    {"unalias", "<name>", "remove an alias", false},
+    {"hooks", "", "the event hooks of hooks.cli (on station-change = ...)", true},
+    {"settings", "[words]", "the settings `set` can change, with their values", true},
+    {"set", "<setting> <on|off|toggle>", "change a setting and save it (not over the network)", false},
 };
 
 // The settings `set` / `get` can reach: the on / off rows of the radio (no texts, colours, paths, keys, remote app address / port / PIN).
@@ -282,7 +283,11 @@ std::string RadioApp::cli_exec(const std::string& line_in, cli::Job& job, bool& 
         if (job.origin == cli::Origin::Typed) return fail("quit is not a command of the radio command line: close the radio with [" + window_key_label("Quit") + "] (`mousiki --cmd quit` does it from outside)");
         return fail("quit is not a command of the radio command line: use `mousiki --cmd quit` (there is nothing here to confirm it)");
     }
-    if (net && (name == "set" || name == "alias" || name == "unalias" || name == "edit" || name == "force" || name == "open" || name == "window")) return fail(name + " is not allowed over the network");
+    if (net) {   // (`force` is no command of the radio: never from the network either)
+        const RCmd* nc = nullptr;
+        for (const RCmd& c : kRadioCmds) if (name == c.name) { nc = &c; break; }
+        if (name == "force" || (nc && !nc->net)) return fail(name + " is not allowed over the network");
+    }
     // the aliases of the user (aliases.cli): a name that is none of the commands (a command is never shadowed)
     if (!cli_aliases_loaded) { cli_aliases = cli::load_aliases(); cli_aliases_loaded = true; }
     if (!is_radio_command(name)) {

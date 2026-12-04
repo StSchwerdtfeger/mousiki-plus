@@ -17,6 +17,7 @@
 // nothing for a minute. Only the fixed command names are accepted, exactly like the file-based remote control.
 // The server lives for the whole process (player and radio); both modes only hand it the screen and read its commands.
 #include <algorithm>
+#include <chrono>
 #include <string>
 #include <utility>
 #include <vector>
@@ -91,6 +92,9 @@ std::string handle_request(const std::string& request_line, const std::string& p
 // as the carrier; such a request still carries the page's domain in Host. So Host must be an IP address (the phone, the app, curl on an
 // address), "localhost", or one of the names in `extra` (comma separated, case does not matter, a port is ignored).
 bool host_ok(const std::string& host, const std::string& extra);
+// How long the door stays shut for addresses that never showed the right PIN after the `strikes`-th time 30 wrong PINs came in
+// (10 minutes, doubled each time, at most 12 hours).
+std::chrono::seconds global_lockout_for(int strikes);
 bool pin_ok(const std::string& pin);   // the PIN rule: 4-8 digits
 // True for an address of the home network or this computer (127.x, 10.x, 172.16-31.x, 192.168.x, 169.254.x, 100.64-127.x): the
 // server answers only those; anything else (a public address forwarded in by a router) is closed at once.

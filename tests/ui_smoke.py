@@ -4422,6 +4422,10 @@ def cli_replies_hooks(binary, root, scripts):
         check('"ok":false' in body, "cli http: set is refused over the network")
         code, body = http("queue clear")
         check('"ok":false' in body, "cli http: queue clear is refused over the network")
+        # the table's net flag: everything that is not marked as network-safe stays closed (update, window, mode switch, screens, files)
+        for closed in ("update check", "window all", "switch-mode", "rescan", "wizard", "library-check", "open settings", "edit", "alias x = pause", "unalias x", "yes", "clear-queue"):
+            code, body = http(closed)
+            check('"ok":false' in body and "not allowed over the network" in body, "cli http: %s is closed to the network: %r" % (closed, body[:100]))
         code, body = http("volume 40; get volume")
         check(code == 200 and '"lines":["volume' in body and '"40"]' in body, "cli http: a chain gives one line per command: %r" % body[:160])
         check(sess.alive(), "cli replies: the program is still running")

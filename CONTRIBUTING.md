@@ -67,6 +67,9 @@ long: parameters are `std::atomic`s the UI thread writes. Gapless playback prelo
 
 * `remote_control.*` (`mousiki --cmd ...` through a folder), `remote_server.*` (the phone app), `cli_core.*` (the command line
   language, pure functions so they are unit tested).
+* **A new command line command** is a row in `kCmds` (`src/app_cli.cpp`) and in `kRadioCmds` (`src_radio/radio_cli.cpp`). The last field,
+  `net`, says whether it may come from the network (`/api/cli`, Home Assistant): it is `false` for everything that quits, changes a
+  setting or a file, opens a screen, or empties a list. When in doubt, leave it `false`.
 * `bg_tasks.*` (detached helper threads with a cap), `par_pool.*` (worker threads for the video looks), `tag_cache.*` (tags
   between runs), `console_log.*` (the console and `--perf-log`).
 * `translit*.cpp` (Latin letters for Japanese, Korean and Chinese), `lyrics_*.cpp`, `video_*.cpp`, `milkdrop*.cpp`.

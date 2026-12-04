@@ -315,6 +315,7 @@ std::string hook_safe_value(const std::string& v) {
     std::string r;
     for (unsigned char c : v) {
         if (c < 32 || c == 127 || c == ';') { r += c == ';' ? ',' : ' '; continue; }
+        if (c == '"') { r += '\''; continue; }   // (a double quote would open / close a quoted word of the hook line: the title would change how it splits)
         r += static_cast<char>(c);
         if (r.size() >= 120) break;
     }

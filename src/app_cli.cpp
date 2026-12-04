@@ -43,61 +43,63 @@ bool numeric_arg(const std::string& a) {
 
 // The table of the commands: it is the one place for what exists, the help text, the completion and the safety.
 //   arg: 0 none, 1 an optional number, 2 a number is needed, 3 text (the command parses it itself)
-struct Cmd { const char* name; const char* usage; const char* help; int arg; bool caution; bool remote_cmd; };
+struct Cmd { const char* name; const char* usage; const char* help; int arg; bool caution; bool remote_cmd; bool net; };
+//   net: the command may come from the network (the web server /api/cli: Home Assistant & co) -- the harmless ones only. A new command
+//   is CLOSED to the network until its row says true here (it was a list of the forbidden ones before, which a new command escaped).
 const Cmd kCmds[] = {
-    // name            usage                          help                                                       arg caution remote_cmd(= also a `mousiki --cmd` word)
-    {"play-pause",    "",                            "toggle play / pause",                                     0, false, true},
-    {"pause",         "",                            "pause (stop is the same here)",                           0, false, true},
-    {"stop",          "",                            "pause",                                                   0, false, true},
-    {"next",          "",                            "next title (with a queue: its next one)",                0, false, true},
-    {"prev",          "",                            "previous title",                                          0, false, true},
-    {"shuffle",       "",                            "shuffle next (a random title)",                           0, false, true},
-    {"play",          "[words]",                     "play the first local title that matches; alone: resume",  3, false, true},
-    {"volume",        "<0-100 | +n | -n>",           "set / change the volume",                                 2, false, true},
-    {"volume-up",     "[n]",                         "louder (5)",                                              1, false, true},
-    {"volume-down",   "[n]",                         "quieter (5)",                                             1, false, true},
-    {"mute",          "",                            "mute",                                                    0, false, true},
-    {"unmute",        "",                            "unmute",                                                  0, false, true},
-    {"toggle-mute",   "",                            "mute / unmute",                                           0, false, true},
-    {"seek",          "<seconds>",                   "jump forward / back (seek -30)",                          2, false, true},
-    {"playback-mode", "",                            "next playback mode (list, repeat, shuffle ...)",          0, false, true},
-    {"switch-mode",   "[-1]",                        "next mode: player, radio, audio book",                    1, false, true},
-    {"wizard",        "",                            "open / close the help wizard",                            0, false, true},
-    {"playlist",      "<n>",                         "queue saved playlist n (see playlists)",                  2, false, true},
-    {"playlists",     "",                            "the saved playlists with their numbers",                  0, false, false},
-    {"track",         "<n>",                         "play title n of the list",                                2, false, true},
-    {"book-open",     "<n>",                         "audio book: open / play row n of the library tree",       2, false, true},
-    {"queue",         "[words | next words | remove n | shuffle | clear]", "the queue: show; add the first match to its end / next; remove title n; shuffle; clear", 3, false, false},
-    {"clear-queue",   "",                            "clear the queue",                                         0, true,  true},
-    {"search",        "[words]",                     "filter the local list (alone: clear the filter)",         3, false, false},
-    {"filter",        "[add <name> <query> | save <name> <query> | remove <name> | use <name> | off]", "library filters for SHIFT+t: add = this session only, save = permanent; alone: the list", 3, false, false},
-    {"status",        "",                            "what plays now",                                          0, false, false},
-    {"get",           "<what>",                      "a value: volume state title artist album position duration queue mode muted, or a setting", 3, false, false},
-    {"set",           "<setting> <value>",           "change and save a flag / number setting (settings lists them)", 3, false, false},
-    {"settings",      "[words]",                     "the settings that set can change",                        3, false, false},
-    {"open",          "<where>",                     "open console, settings, cheatsheet, wizard, history, queue, folders, equalizer, playlist", 3, false, false},
-    {"window",        "<scope|spectro|milkdrop|chladni|video|all> [on|off|toggle]", "the extra windows (oscilloscope, spectrogram, MilkDrop, Chladni, video): open / close / toggle one, or all at once", 3, false, true},
-    {"edit",          "[script]",                    "open the script overlay (library and editor), on a script",   3, false, false},
-    {"rescan",        "",                            "scan the music folders again",                            0, false, false},
-    {"library-check", "",                            "open the Messy Library? report (the check runs in the background; status shows library_check)", 0, false, false},
-    {"update",        "[check | yt-dlp]",            "compare yt-dlp with the newest release; update yt-dlp installs it (force in a script)", 3, false, false},
-    {"echo",          "<text>",                      "write text (a script's message)",                         3, false, false},
-    {"log",           "<text>",                      "write text into the log of the console",                  3, false, false},
-    {"wait",          "<time>",                      "a script waits: 5, 5s, 2m, 1h30m",                        3, false, false},
-    {"in",            "<time> <command>",            "run a command later: in 30m pause",                       3, false, false},
-    {"timers",        "",                            "the commands waiting for their time",                     0, false, false},
-    {"hooks",         "",                            "the event hooks of hooks.cli (on track-change = ...)",    0, false, false},
-    {"cancel",        "[n | all]",                   "cancel a timer (or all)",                                 3, false, false},
-    {"if",            "<condition> <command>",       "playing paused stopped muted queue-empty volume>50 (! negates)", 3, false, false},
-    {"run",           "<script>",                    "run a script of the cli folder",                          3, false, false},
-    {"scripts",       "",                            "the scripts",                                             0, false, false},
-    {"alias",         "[name = commands]",           "a short name for commands (alone: the list)",             3, false, false},
-    {"unalias",       "<name>",                      "remove an alias",                                         3, false, false},
-    {"force",         "<command>",                   "run a command that asks for confirmation, without asking", 3, false, false},
-    {"yes",           "",                            "confirm what was asked",                                  0, false, false},
-    {"clear",         "",                            "clear the reply rows",                                    0, false, false},
-    {"quit",          "",                            "quit Mousiki",                                            0, true,  true},
-    {"help",          "[command]",                   "this list; help <command> for one", 3, false, false},
+    // name            usage                          help                                                       arg caution remote_cmd(= also a `mousiki --cmd` word) net(= also from the network)
+    {"play-pause",    "",                            "toggle play / pause",                                     0, false, true, true},
+    {"pause",         "",                            "pause (stop is the same here)",                           0, false, true, true},
+    {"stop",          "",                            "pause",                                                   0, false, true, true},
+    {"next",          "",                            "next title (with a queue: its next one)",                0, false, true, true},
+    {"prev",          "",                            "previous title",                                          0, false, true, true},
+    {"shuffle",       "",                            "shuffle next (a random title)",                           0, false, true, true},
+    {"play",          "[words]",                     "play the first local title that matches; alone: resume",  3, false, true, true},
+    {"volume",        "<0-100 | +n | -n>",           "set / change the volume",                                 2, false, true, true},
+    {"volume-up",     "[n]",                         "louder (5)",                                              1, false, true, true},
+    {"volume-down",   "[n]",                         "quieter (5)",                                             1, false, true, true},
+    {"mute",          "",                            "mute",                                                    0, false, true, true},
+    {"unmute",        "",                            "unmute",                                                  0, false, true, true},
+    {"toggle-mute",   "",                            "mute / unmute",                                           0, false, true, true},
+    {"seek",          "<seconds>",                   "jump forward / back (seek -30)",                          2, false, true, true},
+    {"playback-mode", "",                            "next playback mode (list, repeat, shuffle ...)",          0, false, true, true},
+    {"switch-mode",   "[-1]",                        "next mode: player, radio, audio book",                    1, false, true, false},
+    {"wizard",        "",                            "open / close the help wizard",                            0, false, true, false},
+    {"playlist",      "<n>",                         "queue saved playlist n (see playlists)",                  2, false, true, true},
+    {"playlists",     "",                            "the saved playlists with their numbers",                  0, false, false, true},
+    {"track",         "<n>",                         "play title n of the list",                                2, false, true, true},
+    {"book-open",     "<n>",                         "audio book: open / play row n of the library tree",       2, false, true, true},
+    {"queue",         "[words | next words | remove n | shuffle | clear]", "the queue: show; add the first match to its end / next; remove title n; shuffle; clear", 3, false, false, true},
+    {"clear-queue",   "",                            "clear the queue",                                         0, true,  true, false},
+    {"search",        "[words]",                     "filter the local list (alone: clear the filter)",         3, false, false, true},
+    {"filter",        "[add <name> <query> | save <name> <query> | remove <name> | use <name> | off]", "library filters for SHIFT+t: add = this session only, save = permanent; alone: the list", 3, false, false, true},
+    {"status",        "",                            "what plays now",                                          0, false, false, true},
+    {"get",           "<what>",                      "a value: volume state title artist album position duration queue mode muted, or a setting", 3, false, false, true},
+    {"set",           "<setting> <value>",           "change and save a flag / number setting (settings lists them)", 3, false, false, false},
+    {"settings",      "[words]",                     "the settings that set can change",                        3, false, false, true},
+    {"open",          "<where>",                     "open console, settings, cheatsheet, wizard, history, queue, folders, equalizer, playlist", 3, false, false, false},
+    {"window",        "<scope|spectro|milkdrop|chladni|video|all> [on|off|toggle]", "the extra windows (oscilloscope, spectrogram, MilkDrop, Chladni, video): open / close / toggle one, or all at once", 3, false, true, false},
+    {"edit",          "[script]",                    "open the script overlay (library and editor), on a script",   3, false, false, false},
+    {"rescan",        "",                            "scan the music folders again",                            0, false, false, false},
+    {"library-check", "",                            "open the Messy Library? report (the check runs in the background; status shows library_check)", 0, false, false, false},
+    {"update",        "[check | yt-dlp]",            "compare yt-dlp with the newest release; update yt-dlp installs it (force in a script)", 3, false, false, false},
+    {"echo",          "<text>",                      "write text (a script's message)",                         3, false, false, true},
+    {"log",           "<text>",                      "write text into the log of the console",                  3, false, false, true},
+    {"wait",          "<time>",                      "a script waits: 5, 5s, 2m, 1h30m",                        3, false, false, true},
+    {"in",            "<time> <command>",            "run a command later: in 30m pause",                       3, false, false, true},
+    {"timers",        "",                            "the commands waiting for their time",                     0, false, false, true},
+    {"hooks",         "",                            "the event hooks of hooks.cli (on track-change = ...)",    0, false, false, true},
+    {"cancel",        "[n | all]",                   "cancel a timer (or all)",                                 3, false, false, true},
+    {"if",            "<condition> <command>",       "playing paused stopped muted queue-empty volume>50 (! negates)", 3, false, false, true},
+    {"run",           "<script>",                    "run a script of the cli folder",                          3, false, false, true},
+    {"scripts",       "",                            "the scripts",                                             0, false, false, true},
+    {"alias",         "[name = commands]",           "a short name for commands (alone: the list)",             3, false, false, false},
+    {"unalias",       "<name>",                      "remove an alias",                                         3, false, false, false},
+    {"force",         "<command>",                   "run a command that asks for confirmation, without asking", 3, false, false, false},
+    {"yes",           "",                            "confirm what was asked",                                  0, false, false, false},
+    {"clear",         "",                            "clear the reply rows",                                    0, false, false, true},
+    {"quit",          "",                            "quit Mousiki",                                            0, true,  true, false},
+    {"help",          "[command]",                   "this list; help <command> for one", 3, false, false, true},
 };
 const Cmd* find_cmd(const std::string& n) {
     for (const Cmd& c : kCmds) if (n == c.name) return &c;
@@ -373,9 +375,7 @@ std::string App::cli_exec(const std::string& line_in, cli::Job& job, bool& ok, b
     // from the web server (/api/cli: Home Assistant & co): the harmless set -- nothing that quits, changes settings or scripts, opens
     // screens or empties the queue, and no `force` (so also `run` of a script cannot do more than the endpoint itself)
     if (job.origin == Origin::Network) {
-        static const char* const kDenied[] = {"quit", "force", "yes", "set", "alias", "unalias", "edit", "open", "clear-queue", "rescan", "library-check", "wizard", "switch-mode", "update", "window"};
-        for (const char* d : kDenied)
-            if (name == d) return fail(name + " is not allowed over the network (use it at the keyboard, or `mousiki --cli` on this computer)");
+        if (const Cmd* nc = find_cmd(name); nc && !nc->net) return fail(name + " is not allowed over the network (use it at the keyboard, or `mousiki --cli` on this computer)");
         if (name == "queue" && ascii_lower_str(cli::trim(arg)).compare(0, 5, "clear") == 0) return fail("queue clear is not allowed over the network");
         if (name == "filter") {
             const std::string w = ascii_lower_str(cli::trim(arg));

@@ -47,7 +47,7 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private SharedPreferences prefs;
-    private boolean onRemote = false;      // the page of a Mousiki is shown (not the connect screen)
+    private volatile boolean onRemote = false;      // the page of a Mousiki is shown (not the connect screen)
     private String remoteBase = "";        // "http://192.168.1.20:4747"
 
     @Override
@@ -168,8 +168,12 @@ public class MainActivity extends Activity {
 
     // ---- what the pages may call ---------------------------------------------------------------------------------------
     private class Bridge {
+        // The page of a Mousiki (http, from whatever address was typed in) may only use haptic(), openUrl() and connectScreen(): what is
+        // stored here (host, PIN) and what changes it (connect, setOption, scan) belongs to the connect screen of this app. So a rogue
+        // device that answers like a Mousiki cannot read the stored PIN or rewrite the address.
         @JavascriptInterface
         public String get(String key) {
+            if (onRemote) return "";
             switch (key) {
                 case "host": return prefs.getString("host", "");
                 case "port": return prefs.getString("port", "4747");
@@ -182,6 +186,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void setOption(String key, boolean on) {
+            if (onRemote) return;
             if (!key.equals("keep_on") && !key.equals("auto")) return;
             prefs.edit().putBoolean(key, on).apply();
             if (key.equals("keep_on")) runOnUiThread(() -> applyKeepScreenOn(on));
@@ -189,6 +194,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void connect(String host, String port, String pin) {
+            if (onRemote) return;
             prefs.edit().putString("host", host.trim()).putString("port", port.trim()).putString("pin", pin.trim()).apply();
             runOnUiThread(() -> MainActivity.this.connect(host, port, pin));
         }
@@ -211,6 +217,7 @@ public class MainActivity extends Activity {
         /** Looks for Mousiki in the phone's own network (x.y.z.1 - 254) on `port`; answers window.mousikiFound([...]). */
         @JavascriptInterface
         public void scan(String port) {
+            if (onRemote) return;
             new Thread(() -> {
                 List<String> found = findMousiki(port);
                 StringBuilder js = new StringBuilder("window.mousikiFound && window.mousikiFound([");

@@ -41,3 +41,15 @@ TEST(playlist_copy_missing_copies_only_what_is_not_there) {
     CHECK(PlaylistManager::copy_missing(from, to) == 0);     // a second run has nothing to do
     CHECK(PlaylistManager::copy_missing(home.path() / "nope", to) == 0);
 }
+
+// Which folder holds the playlists: the PLAYLIST PATH, else <first music folder>/playlists when that folder exists here, else the
+// cache folder's playlists (a path from another machine, a drive that is not plugged in).
+TEST(playlist_default_dir_falls_back_to_the_cache_folder) {
+    mt::TempHome home;
+    const fs::path cache = home.path() / "cache", music = home.path() / "music";
+    fs::create_directories(music);
+    CHECK(PlaylistManager::default_dir("/somewhere/else", path_utf8(music), cache) == path_from_utf8("/somewhere/else"));   // set: always that
+    CHECK(PlaylistManager::default_dir("", path_utf8(music), cache) == music / "playlists");
+    CHECK(PlaylistManager::default_dir("", path_utf8(home.path() / "unplugged_drive"), cache) == cache / "playlists");
+    CHECK(PlaylistManager::default_dir("", "", cache) == cache / "playlists");
+}

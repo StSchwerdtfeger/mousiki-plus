@@ -105,17 +105,25 @@ constexpr int kGlobalBad = 30;
 constexpr auto kGlobalWindow = std::chrono::minutes(10);
 int g_global_bad = 0;
 Clock::time_point g_global_since{};
+// Every time the limit is reached the door stays shut twice as long as the time before (10 minutes, 20, 40 ... up to 12 hours), so a
+// short PIN cannot be searched by waiting for the window to pass: the strikes are forgotten after a day without one, when a new device
+// shows the right PIN, or with a new PIN set at the computer.
+int g_global_strikes = 0;
+Clock::time_point g_global_last_strike{}, g_global_locked_until{};
 std::map<std::string, Clock::time_point> g_trusted;   // address -> when it last showed the right PIN
 constexpr size_t kMaxTrusted = 64;
-bool global_locked(Clock::time_point now) {
-    if (g_global_bad > 0 && now - g_global_since > kGlobalWindow) g_global_bad = 0;
-    return g_global_bad >= kGlobalBad;
-}
+bool global_locked(Clock::time_point now) { return now < g_global_locked_until; }
 void global_count_bad(Clock::time_point now) {
     if (g_global_bad == 0 || now - g_global_since > kGlobalWindow) { g_global_bad = 0; g_global_since = now; }
-    ++g_global_bad;
+    if (++g_global_bad < kGlobalBad) return;
+    if (g_global_strikes > 0 && now - g_global_last_strike > std::chrono::hours(24)) g_global_strikes = 0;
+    ++g_global_strikes;
+    g_global_last_strike = now;
+    g_global_bad = 0;
+    g_global_locked_until = now + global_lockout_for(g_global_strikes);
 }
 void trust(const std::string& peer, Clock::time_point now) {
+    if (g_trusted.find(peer) == g_trusted.end()) g_global_strikes = 0;   // a new device showed the right PIN: it was no guesser
     if (g_trusted.find(peer) == g_trusted.end() && g_trusted.size() >= kMaxTrusted) {
         auto oldest = g_trusted.begin();
         for (auto i = g_trusted.begin(); i != g_trusted.end(); ++i) if (i->second < oldest->second) oldest = i;
@@ -154,7 +162,7 @@ std::string get(const std::vector<std::pair<std::string, std::string>>& q, const
     return std::string();
 }
 
-std::string reply(int code, const char* type, const std::string& body) {
+std::string reply(int code, const char* type, const std::string& body, const char* extra_headers = "") {
     const char* text = code == 200 ? "OK" : code == 400 ? "Bad Request" : code == 403 ? "Forbidden" : code == 404 ? "Not Found"
                      : code == 429 ? "Too Many Requests" : code == 503 ? "Service Unavailable" : "Error";
     std::string r = "HTTP/1.1 " + std::to_string(code) + " " + text + "\r\n";
@@ -162,9 +170,23 @@ std::string reply(int code, const char* type, const std::string& body) {
     r += "Content-Length: " + std::to_string(body.size()) + "\r\n";
     r += "Cache-Control: no-store\r\n";
     r += "X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\n";   // (no other page may frame the remote or guess its types)
+    r += extra_headers;
     // (no Access-Control-Allow-Origin: the page and the API come from the same address, and no other web page may read the answers)
     r += "Connection: close\r\n\r\n";
     return r + body;
+}
+
+// The page may talk to its own address only (fetch / pictures), load nothing from elsewhere, and cannot be framed, given a <base> or send
+// a form away. (Its own script and style are inline, so those two keep 'unsafe-inline'; blob: is the cover, fetched with the PIN header.)
+const char* const kPageCsp = "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+                             "img-src 'self' blob: data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\n";
+
+// Compares two PINs without stopping at the first different character (a timing side channel, however small on a LAN).
+bool pin_equal(const std::string& a, const std::string& b) {
+    unsigned diff = static_cast<unsigned>(a.size() ^ b.size());
+    const size_t n = std::max(a.size(), b.size());
+    for (size_t i = 0; i < n; ++i) diff |= static_cast<unsigned char>(i < a.size() ? a[i] : 0) ^ static_cast<unsigned char>(i < b.size() ? b[i] : 0);
+    return diff == 0;
 }
 
 std::string json_reply(int code, const std::string& body) { return reply(code, "application/json; charset=utf-8", body); }
@@ -305,6 +327,14 @@ void stop_locked() {
 
 // ---------------------------------------------------------------------------------------------------------------------------
 
+std::chrono::seconds global_lockout_for(int strikes) {
+    using namespace std::chrono;
+    if (strikes < 1) strikes = 1;
+    seconds t = duration_cast<seconds>(minutes(10));
+    for (int i = 1; i < strikes && t < hours(12); ++i) t *= 2;
+    return t > hours(12) ? duration_cast<seconds>(hours(12)) : t;
+}
+
 bool pin_ok(const std::string& pin) {
     if (pin.size() < 4 || pin.size() > 8) return false;
     return std::all_of(pin.begin(), pin.end(), [](char c) { return c >= '0' && c <= '9'; });
@@ -400,7 +430,7 @@ std::string handle_request(const std::string& request_line, const std::string& p
         while (!h.empty() && (h.back() == ' ' || h.back() == '\t' || h.back() == '\r')) h.pop_back();
         if (hdr.origin != "http://" + h) return json_reply(403, "{\"error\":\"not from another web page\"}");
     }
-    if (path == "/" || path == "/index.html") return reply(200, "text/html; charset=utf-8", page());
+    if (path == "/" || path == "/index.html") return reply(200, "text/html; charset=utf-8", page(), kPageCsp);
     if (path == "/favicon.ico") return reply(404, "text/plain", "");
     if (path.compare(0, 5, "/api/") != 0) return json_reply(404, "{\"error\":\"not found\"}");
 
@@ -415,9 +445,9 @@ std::string handle_request(const std::string& request_line, const std::string& p
     PinGuard& guard = guard_for(peer, now);
     if (now < guard.locked_until) return json_reply(429, "{\"error\":\"too many wrong PINs, wait a minute\"}");
     const bool known = g_trusted.count(peer) > 0;
-    if (!known && global_locked(now)) return json_reply(429, "{\"error\":\"too many wrong PINs from other devices, wait a few minutes\"}");
+    if (!known && global_locked(now)) return json_reply(429, "{\"error\":\"too many wrong PINs from other devices: wait (a new PIN set at the computer ends it)\"}");
     const std::string given = !hdr.pin.empty() ? hdr.pin : get(q, "pin");   // the header (X-Mousiki-Pin) keeps the PIN out of logs and history
-    if (given != g_cfg.pin || g_cfg.pin.empty()) {
+    if (g_cfg.pin.empty() || !pin_equal(given, g_cfg.pin)) {
         if (++guard.bad >= 10) { guard.bad = 0; guard.locked_until = now + std::chrono::seconds(60); }
         if (!known) global_count_bad(now);
         return json_reply(403, "{\"error\":\"wrong PIN\"}");
@@ -508,7 +538,7 @@ void deliver_reply(const std::string& id, bool ok, const std::string& text) {
 
 void configure(const Config& c) {
     std::lock_guard<std::mutex> lk(g_mu);
-    if (c.pin != g_cfg.pin) { g_guards.clear(); g_trusted.clear(); g_global_bad = 0; }   // a new PIN (set at the computer) ends every lock-out
+    if (c.pin != g_cfg.pin) { g_guards.clear(); g_trusted.clear(); g_global_bad = 0; g_global_strikes = 0; g_global_locked_until = {}; }   // a new PIN (set at the computer) ends every lock-out
     const bool same = c.enabled == g_cfg.enabled && c.port == g_cfg.port && c.pin == g_cfg.pin && c.cli == g_cfg.cli && c.hosts == g_cfg.hosts;
     if (same && (g_running.load() || !c.enabled || !g_error.empty())) return;
     // the PIN can change while it runs; a new port or on/off needs a new listener

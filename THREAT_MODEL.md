@@ -40,12 +40,17 @@ Off by default. When switched on it is a small web server for a phone app:
 
 - Answers only peers on a **local network** address (loopback, 10/8, 172.16/12, 192.168/16, link-local, 100.64/10); the
   **Host** header must match (DNS-rebinding), GET/HEAD only, requests capped at 8 KB and 3 s, no CORS.
-- A **PIN** is needed for everything except a minimal "this is Mousiki" answer; 10 wrong PINs lock that device for 60 s.
+- A **PIN** is needed for everything except a minimal "this is Mousiki" answer; 10 wrong PINs lock that device for 60 s; 30 wrong PINs from devices that never showed the right one shut the door to new devices for 10 minutes, doubling each time (up to 12 hours; a new PIN ends it). The overlay warns about PINs under 6 digits.
   Only a fixed list of player commands exists: no files, no shell, no settings, no paths.
-- **Limits you should know:** the connection is plain HTTP and the PIN is part of the URL, so anyone who can *read the traffic
+- **Limits you should know:** the connection is plain HTTP and the PIN travels with every request (the page sends it in the header `X-Mousiki-Pin`; a script may still put it into the URL, where logs and histories keep it), so anyone who can *read the traffic
   of your network* (an open Wi-Fi, a hostile device on it) can read the PIN and then control playback (play, pause, skip,
   volume, queue). Use it only on a network you trust, and switch it off when you do not need it. It is not meant to be
   exposed to the internet (port forwarding, a public IP): do not.
+- The page is served with a **Content-Security-Policy** (its own address only, no framing, no forms, no base tag); the PIN is compared
+  without stopping at the first wrong digit. Commands from the network (`/api/cli`) come from an **allow-list**: every row of the
+  command tables has a `net` flag that is false until someone opens that command (player and radio alike).
+- The 100.64/10 range counts as local because of Tailscale and phone hotspots; on a few providers it is shared carrier-grade NAT,
+  so a computer that sits directly in such a network should keep the Remote app off.
 - The PIN is random, kept in `config.txt` (readable by your user account), and can be renewed in Settings.
 
 ## Out of scope

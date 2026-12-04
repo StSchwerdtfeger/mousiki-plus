@@ -416,7 +416,7 @@ async function poll() {
   if (!pin) { if (!overlay) showPin(""); timer = setTimeout(poll, 500); return; }
   busy = true;
   try {
-    const r = await fetch("/api/screen?pin=" + encodeURIComponent(pin) + "&cols=" + cols + "&rows=" + rows, { cache: "no-store" });
+    const r = await fetch("/api/screen?cols=" + cols + "&rows=" + rows, { cache: "no-store", headers: { "X-Mousiki-Pin": pin } });
     if (r.status === 403) { pin = ""; store.set("pin", ""); showPin("wrong PIN"); }
     else if (r.status === 429) { showLost("too many wrong PINs: wait a minute"); }
     else if (r.ok) {
@@ -431,11 +431,16 @@ async function poll() {
         grid = s.lines.map(parseLine);
         if (s.image) {   // fetched once per picture
           if (!picture || picture.key !== s.image.key) {
-            const p = { key: s.image.key, img: new Image(), ready: false };
-            p.img.onload = () => { p.ready = true; if (picture === p) shown = p; draw(); };
-            p.img.onerror = () => { if (picture === p) picture = null; };   // (asked again with the next screen)
-            p.img.src = "/api/image?pin=" + encodeURIComponent(pin) + "&key=" + encodeURIComponent(s.image.key);
+            const p = { key: s.image.key, img: new Image(), ready: false, url: "" };
+            const release = () => { if (p.url) { URL.revokeObjectURL(p.url); p.url = ""; } };
+            p.img.onload = () => { p.ready = true; if (picture === p) shown = p; release(); draw(); };
+            p.img.onerror = () => { release(); if (picture === p) picture = null; };   // (asked again with the next screen)
             picture = p;
+            // (fetched with the PIN in a header, shown from a blob: the PIN stays out of the address, so out of logs and history)
+            fetch("/api/image?key=" + encodeURIComponent(s.image.key), { cache: "no-store", headers: { "X-Mousiki-Pin": pin } })
+              .then(r => r.ok ? r.blob() : Promise.reject(new Error("image")))
+              .then(b => { p.url = URL.createObjectURL(b); p.img.src = p.url; })
+              .catch(() => { if (picture === p) picture = null; });
           }
         } else { picture = null; shown = null; }
         draw();
@@ -450,7 +455,7 @@ async function poll() {
 
 async function send(cmd, arg) {
   try {
-    await fetch("/api/cmd?pin=" + encodeURIComponent(pin) + "&name=" + encodeURIComponent(cmd) + "&arg=" + encodeURIComponent(arg || ""), { cache: "no-store" });
+    await fetch("/api/cmd?name=" + encodeURIComponent(cmd) + "&arg=" + encodeURIComponent(arg || ""), { cache: "no-store", headers: { "X-Mousiki-Pin": pin } });
   } catch (e) {}
   setTimeout(poll, 30);
 }
@@ -487,7 +492,8 @@ function act(cmd, arg) {
 }
 
 // ---- taps --------------------------------------------------------------------------------------------------------------
-function zoneAt(px, py) {
+)WEB",
+R"WEB(function zoneAt(px, py) {
   const c = Math.floor((px * dpr - ox) / cw), r = Math.floor((py * dpr - oy) / ch);
   const list = overlay ? overlay.zones : (screen ? screen.zones : []);
   for (let i = list.length - 1; i >= 0; i--) {
@@ -497,8 +503,7 @@ function zoneAt(px, py) {
   return null;
 }
 cv.addEventListener("pointerup", e => {
-)WEB",
-R"WEB(  const rect = cv.getBoundingClientRect();
+  const rect = cv.getBoundingClientRect();
   const z = zoneAt(e.clientX - rect.left, e.clientY - rect.top);
   if (!z) {
     if (overlay && overlay.menu) { overlay = null; draw(); }

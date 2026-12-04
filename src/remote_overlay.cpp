@@ -70,7 +70,7 @@ std::vector<std::string> build(const State& st, const Values& val, const Style& 
     };
     row(0, "REMOTE APP", val.enabled ? "< ON >" : "< OFF >", val.enabled ? "a phone can control Mousiki" : "off: nothing listens");
     row(1, "PORT", std::to_string(val.port), "1024 - 65535 (default 4747)");
-    row(2, "PIN", val.pin.empty() ? "-" : val.pin, "[n] a new random PIN");
+    row(2, "PIN", val.pin.empty() ? "-" : val.pin, val.pin.size() > 0 && val.pin.size() < 6 ? "short: 6+ digits is safer, [n] makes one" : "[n] a new random PIN");
     line(s.header + pad_right("ADDRESS", 13) + kR + ": " + s.text + address + kR);
     {   // the computer's other addresses (a VPN, a second adapter): the phone may need one of them instead
         std::string others;
@@ -177,7 +177,7 @@ bool key(State& st, Values& val, int k, bool arrow, bool& close) {
             st.editing = false;
             if (st.buffer == val.pin) return false;
             val.pin = st.buffer;
-            st.status = "new PIN set: the phone asks for it again";
+            st.status = st.buffer.size() < 6 ? "new PIN set (6 or more digits is safer): the phone asks again" : "new PIN set: the phone asks for it again";
             return true;
         }
         return false;

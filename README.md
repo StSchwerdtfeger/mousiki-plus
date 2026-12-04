@@ -3,15 +3,6 @@
 # 📻 Mousiki Plus v5.4.0 - Music (-Video), Radio and Audio Book Player 🎵 
 (Windows · Linux · macOS)  
 
-<p align="center">
-  <a href="https://opensource.org/" target="_blank">
-    <img src="https://i0.wp.com/opensource.org/wp-content/uploads/2023/03/cropped-OSI-horizontal-large.png?fit=640%2C229&quality=80&ssl=1" alt="OSI" height="52" /></a>
-&nbsp;
-  <a href="https://www.apache.org/" target="_blank">
-    <img src="https://www.apache.org/images/oakleaf.svg" alt="Apache" height="52" /></a>
-</p>
-
-
 > [!NOTE]
 > **Developer note:** Mousiki is released under the Apache License 2.0.
 > You are free to use, modify, fork, re-distribute, and sell the software,
@@ -334,13 +325,13 @@ The help wizard and the cheat sheet both have a search function, so you don't ha
 
 ## Current Status of the Port and Modification (v5.4.0)
 
-For now the Mousiki port and feature expansion works well and also includes everything I at least wanted and made sense to me for a music player, so there might be no further major releases that add new major features. The project will be continiously maintained though and a lot of automatic workflows have been implemented to track changes in dependencies and more, so bug fixes, polishing, more testing on Linux and macOS and the performance work will continue (feel free to start discussions or report issues!!). Since v2.5.0 my version of Mousiki also builds on macOS/Linux again (`setup.sh`). Linux was tested on WSL and now also in a virtual machine (VMware, Ubuntu 24.04) with **Kitty**, where it works well; macOS builds are less tested than the Windows and Linux one, so reports from users on those platforms would help finalize it more (confirmed to run on iTerm2).
+For now the Mousiki port and feature expansion works well and also includes everything I at least wanted and made sense to me for a music player, so there might be no further major releases that add new major features. The project will be continuously maintained though and a lot of automatic workflows have been implemented to track changes in dependencies and more, so bug fixes, polishing, more testing on Linux and macOS and the performance work will continue (feel free to start discussions or report issues!!). Since v2.5.0 my version of Mousiki also builds on macOS/Linux again (`setup.sh`). Linux was tested on WSL and now also in a virtual machine (VMware, Ubuntu 24.04) with **Kitty**, where it works well; macOS builds are less tested than the Windows and Linux one, so reports from users on those platforms would help finalize it more (confirmed to run on iTerm2).
 
 Again, feel free to give feedback in the discussions, report issues you might experience using this modified port or contributing in any other way...
 
 ## Performance
 
-Mousiki was build to perform well and use as few ressources as possible. Recently adjusted: a smaller track buffer by default, a Low Resource Mode, Reduce Motion when paused or unfocused, a library scan that does not touch every file... The measurements come from two scripts in [`tests/performance_test/`](tests/performance_test) (Windows PowerShell and Linux / macOS via a Python script; both test the same scenarios).
+Mousiki was built to perform well and use as few resources as possible. Recently adjusted: a smaller track buffer by default, a Low Resource Mode, Reduce Motion when paused or unfocused, a library scan that does not touch every file... The measurements come from two scripts in [`tests/performance_test/`](tests/performance_test) (Windows PowerShell and Linux / macOS via a Python script; both test the same scenarios).
 
 | Measured (one run each) | Windows 11, Ryzen 9 7940HS, Windows Terminal | Linux, VM with 2 virtual cores |
 |---|---|---|

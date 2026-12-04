@@ -3421,16 +3421,18 @@ the phone fails: the phone is in another network (guest Wi-Fi, mobile data), has
 DNS, or the router keeps devices apart (client / AP isolation).
 SAFE: [[Header]] off by default, home network only (other addresses are turned away), PIN for every
 command, 10 wrong PINs lock that one device out for a minute (not your phone), and 30 wrong PINs from
-devices that never showed the right one close the door to such new devices for 10 minutes. A web page
-in your browser cannot use the remote. Plain HTTP: use it on a network you trust. Windows asks once whether
+devices that never showed the right one close the door to such new devices for 10 minutes, twice as long
+each time again (a new PIN ends it). A web page in your browser cannot use the remote. Plain HTTP: use it
+on a network you trust. Windows asks once whether
 Mousiki may accept connections: allow private networks.
 
 ABOUT THE PIN: [[Header]] it keeps others on your Wi-Fi from using the remote, it is not a strong lock: 4 to 8
 digits, and the connection is plain HTTP, so the PIN travels unencrypted (anyone who can read your
-network traffic sees it) and sits in the address (?pin=...), so it can land in a browser history or
-in the logs of a router, a proxy or Home Assistant (scripts can send it in the header X-Mousiki-Pin
-instead). The lock-out counts per device, and 30 wrong guesses in 10 minutes shut the door for devices
-that have not shown the right PIN yet. Use 6 to 8
+network traffic sees it). The phone page and the Android app send it in the header X-Mousiki-Pin, so it
+stays out of the address; a script or Home Assistant that writes ?pin=... into the address can leave it in
+a log or history (use the header there too). The lock-out counts per device, and 30 wrong guesses in 10
+minutes shut the door for devices that have not shown the right PIN yet, for twice as long each time again.
+Use 6 to 8
 digits ([n] makes a random one), only a network you trust, NEVER forward the port to the internet
 (use a VPN into your home network instead), and press [n] for a new PIN if you think it got out.
 
@@ -3485,9 +3487,9 @@ WHAT THE REPLIES LOOK LIKE: [[Header]]
 
 Examples use the library of a music lover: the playlist Meow-Music with Kaneko Ayano (Sayōnara anata,
 さよーならあなた; Romance sengen) and The Smashing Pumpkins (Tonight, Tonight; Cupid de Locke).
-play sayonara finds Sayōnara anata (accents do not matter). The name before the dash in the answers is
 )WIZ",
-R"WIZ(the folder of the title (the artist folder).
+R"WIZ(play sayonara finds Sayōnara anata (accents do not matter). The name before the dash in the answers is
+the folder of the title (the artist folder).
 
  Command                 What it does                          Answer, for example
  ----------------------  ------------------------------------  ----------------------------------
@@ -3602,10 +3604,10 @@ hooks.cli (edit hooks) runs commands when something happens, one line each:
    on <event> = <commands>
    on track-change = log now: {title} by {artist}
    on pause = in 20m volume 25
-   on queue-empty = playlist 1
- Events        track-change  pause  resume  queue-empty  idle
 )WIZ",
-R"WIZ( Filled in     {title} {artist} {album} {state} {volume} {queue} {position}
+R"WIZ(   on queue-empty = playlist 1
+ Events        track-change  pause  resume  queue-empty  idle
+ Filled in     {title} {artist} {album} {state} {volume} {queue} {position}
                (";" and control characters are taken out of them: a title can never start a second command)
  Loops         a hook that causes its own event (on pause = play) is stopped: at most 8 runs in 10 seconds
 
@@ -3742,10 +3744,10 @@ ColorListPlayingBg                 182
 ColorListCursorFg                  227
 ColorListCursorBg                  238
 ColorQueueInactiveFg               75
-ColorQueueInactiveBg               (empty)
-ColorQueuePlayingFg                16
 )WIZ",
-R"WIZ(ColorQueuePlayingBg                182
+R"WIZ(ColorQueueInactiveBg               (empty)
+ColorQueuePlayingFg                16
+ColorQueuePlayingBg                182
 ColorQueueCursorFg                 75
 ColorQueueCursorBg                 240
 ColorLyricsInactiveFg              75
@@ -3945,10 +3947,10 @@ OsciImageRotate                    false
 OsciImageMonoPhase                 true
 OsciImagePalette                   gradient
 OsciImageGlow                      0.60
-OsciImageFrameRate                 30
-OsciImageMusicMode                 false
 )WIZ",
-R"WIZ(OsciImageCrtBeam                   true
+R"WIZ(OsciImageFrameRate                 30
+OsciImageMusicMode                 false
+OsciImageCrtBeam                   true
 OsciImageLowRateBlanking           true
 OsciImageDwellBrightness           true
 OsciImageRoughMode                 false
@@ -4152,10 +4154,10 @@ ChladniWindow                      CTRL+W
 VideoExtraWindow                   CTRL+E
 NormMenu                           V
 VisualsMenu                        :
-VideoFx                            g
-AddToPlaylist                      A
 )WIZ",
-R"WIZ(QueueUndoClear                     CTRL+SHIFT+Z
+R"WIZ(VideoFx                            g
+AddToPlaylist                      A
+QueueUndoClear                     CTRL+SHIFT+Z
 QueueToPlaylist                    CTRL+SHIFT+U
 VideoFxBack                        h
 BulkAdd                            G

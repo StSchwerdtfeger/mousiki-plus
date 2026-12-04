@@ -4,6 +4,7 @@
 #include <numeric>
 #include "mem_trim.h"
 #include "app.h"
+#include "bg_tasks.h"
 #include "playlist_state.h"
 #include "video_links.h"
 #include "file_prints.h"
@@ -902,35 +903,39 @@ std::vector<PlaylistSummary> App::filter_playlists(const std::string& query) con
 // Computed fresh every call, not cached, so it always reflects whatever
 // the user currently has set in Settings.
 fs::path App::playlists_dir() const {
-    if (!settings_.playlists_paths.empty() && !settings_.playlists_paths[0].empty())
-        return path_from_utf8(settings_.playlists_paths[0]);
-    // The fallback is the cache folder (~/.config is not touched; the cache folder exists on every system and Windows has no
-    // HOME/Music to rely on). A first music folder that does not exist on this computer (a path copied from another machine,
-    // such as a Termux or Windows path, or a drive that is not plugged in) cannot hold a playlists folder: creating it fails,
-    // on macOS with "Read-only file system". Use the cache folder then, so the default works without a PlaylistsPath= line.
-    std::string base = path_utf8(cache_.cache_dir());
-    if (!settings_.local_music_paths.empty() && !settings_.local_music_paths[0].empty()) {
-        std::error_code ec;
-        if (fs::is_directory(path_from_utf8(settings_.local_music_paths[0]), ec)) base = settings_.local_music_paths[0];
-    }
-    return path_from_utf8(base) / "playlists";
+    return PlaylistManager::default_dir(settings_.playlists_paths.empty() ? std::string() : settings_.playlists_paths[0],
+                                        settings_.local_music_paths.empty() ? std::string() : settings_.local_music_paths[0], cache_.cache_dir());
+    // (the fallback is the cache folder: it exists on every system, and Windows has no HOME/Music to rely on)
 }
 
 void App::sync_fallback_playlists() {
+    // The answer of the last check (it ran on a helper thread: a music folder on a network share that is away can make the file system
+    // calls wait for seconds, and the screen must not wait with them).
+    if (playlist_sync_.valid()) {
+        if (playlist_sync_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+        const PlaylistSyncResult r = playlist_sync_.get();
+        playlist_sync_ = {};
+        playlists_synced_to_ = r.key;
+        if (r.copied > 0) status_line_ = std::to_string(r.copied) + " playlist" + (r.copied == 1 ? "" : "s") + " copied from the cache folder to " + r.key;
+    }
     const auto now = std::chrono::steady_clock::now();
     if (playlists_sync_at_.time_since_epoch().count() != 0 && now - playlists_sync_at_ < std::chrono::seconds(10)) return;
     playlists_sync_at_ = now;
-    const fs::path fallback = cache_.cache_dir() / "playlists", dir = playlists_dir();
-    std::error_code ec;
-    if (!fs::is_directory(dir, ec) || fs::equivalent(dir, fallback, ec)) {   // the fallback is in use (or the folder is away): the next time it is back counts
-        playlists_synced_to_.clear();
-        return;
-    }
-    const std::string key = path_utf8(dir);
-    if (key == playlists_synced_to_) return;
-    playlists_synced_to_ = key;
-    const int n = PlaylistManager::copy_missing(fallback, dir);
-    if (n > 0) status_line_ = std::to_string(n) + " playlist" + (n == 1 ? "" : "s") + " copied from the cache folder to " + key;
+    const std::string pl = settings_.playlists_paths.empty() ? std::string() : settings_.playlists_paths[0];
+    const std::string music = settings_.local_music_paths.empty() ? std::string() : settings_.local_music_paths[0];
+    const fs::path cache = cache_.cache_dir();
+    const std::string synced = playlists_synced_to_;
+    playlist_sync_ = bg_async([pl, music, cache, synced]() {
+        PlaylistSyncResult r;   // key empty: the real folder is away (or the fallback is in use): the next time it is back counts
+        const fs::path fallback = cache / "playlists", dir = PlaylistManager::default_dir(pl, music, cache);
+        std::error_code ec;
+        // present: the folder is there, or at least the one it lies in (<music folder>/playlists does not exist before the first playlist is saved)
+        const bool present = fs::is_directory(dir, ec) || (dir.has_parent_path() && fs::is_directory(dir.parent_path(), ec));
+        if (!present || fs::equivalent(dir, fallback, ec)) return r;
+        r.key = path_utf8(dir);
+        if (r.key != synced) r.copied = PlaylistManager::copy_missing(fallback, dir);
+        return r;
+    });
 }
 
 // Every folder playlists are searched in: all of the configured ones, or

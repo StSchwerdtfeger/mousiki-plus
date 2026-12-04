@@ -280,6 +280,16 @@ $ccacheFlag = if ($NoCcache) { '-DMOUSIKI_USE_CCACHE=OFF' } else { '-DMOUSIKI_US
 cmake -S $root -B $build -DCMAKE_BUILD_TYPE=$BuildType $ccacheFlag
 if ($LASTEXITCODE -ne 0) { throw "cmake configure failed" }
 
+# The linker cannot overwrite a program that is still running (LNK1104): look for Mousiki from this build folder first.
+$running = @(Get-Process -Name mousiki, mousiki_radio -ErrorAction SilentlyContinue | Where-Object {
+    try { $_.Path -and $_.Path.StartsWith($build, [System.StringComparison]::OrdinalIgnoreCase) } catch { $false } })
+if ($running.Count -gt 0) {
+    Write-Warning ("Mousiki is still running from the build folder (" + (($running | ForEach-Object { "$($_.ProcessName) #$($_.Id)" }) -join ', ') + "); the build cannot replace it.")
+    $answer = Read-Host "Close it now? [y/N]"
+    if ($answer -match '^[yYjJ]') { $running | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 1 }
+    else { throw "Close Mousiki (and Mousiki Radio) and run setup again." }
+}
+
 Write-Step "Building"
 cmake --build $build --config $BuildType --parallel $env:NUMBER_OF_PROCESSORS
 if ($LASTEXITCODE -ne 0) { throw "cmake build failed" }
