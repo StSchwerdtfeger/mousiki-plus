@@ -21,6 +21,15 @@ switch between the music player, the radio and the audio book player (its LISTS 
 Long-press anywhere (or tap the title) for the remote's own settings: the 16 base colours (Windows Terminal, xterm,
 GNOME -- match your terminal's scheme), the size of the braille dots, the PIN, the manual.
 
+## Cannot connect?
+
+Open `http://127.0.0.1:4747` in the computer's browser, then the address the REMOTE APP overlay shows (e.g.
+`http://192.168.0.71:4747`). If the first loads and the second does not, something on the computer blocks the home
+network before Mousiki sees the connection -- usually a **VPN**: in NordVPN turn **off** *Stay invisible on LAN* (and check
+Kill Switch / Threat Protection; its local-network block stays on even while disconnected), in other VPN apps allow
+*local network / LAN access*. Also check that the phone is in the same Wi-Fi (no guest network, no VPN on the phone) and
+that the router does not isolate clients. More in the user manual, chapter 13 ("No connection?" and the FAQ).
+
 ## Getting the APK
 
 * **Download apk.zip from above** Download mousiki-remote-1.0.0-apk.zip from above and install - might take a while to install (specially when scanned first by Google protect protocols). For me it worked after the second attempt...

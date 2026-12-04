@@ -4,8 +4,8 @@ R"WIZ(
 [[New Page]]
 WELCOME TO THE MOUSIKI PLUS HELP WIZARD !!! [[Header]]
 
-Mousiki Plus is a terminal UI music (-video), radio and audio book player built
-for lovers of the terminal. <3
+Mousiki Plus is a terminal UI music (-video), radio and audio book
+player built for lovers of the terminal. <3
 
 OPEN/CLOSE HELP WIZARD: [[Header]]
 To open/close use [SHIFT+w] and [ESC] for just closing it.
@@ -47,8 +47,8 @@ Version 1.0 — Apache 2.0 license
 [[New Page]]
 WELCOME TO THE MOUSIKI PLUS HELP WIZARD !!! [[Header]]
 
-Mousiki Plus is a terminal UI music (-video), radio and audio book player built
-for lovers of the terminal. <3
+Mousiki Plus is a terminal UI music (-video), radio and audio book
+player built for lovers of the terminal. <3
 
 OPEN/CLOSE HELP WIZARD: [[Header]]
 To open/close use [SHIFT+w] and [ESC] for just closing it.
@@ -2205,13 +2205,14 @@ R"WIZ(                                                  full = every automatic c
 [Remote App:][[Legend]]                                       [ENTER] opens the REMOTE APP overlay (on/off, address,
                                                   QR code for the phone, port, and a PIN that can be
                                                   set/changed). When using a VPN you might need to
-                                                  manually allow local network access in order to make the
-                                                  remote function available. When set, the QR opens a
+                                                  manually allow local network access (NordVPN: turn off
+                                                  "Stay invisible on LAN") in order to make the remote
 )WIZ",
-R"WIZ(                                                  smartphone browser version of Mousiki. You can also
-                                                  install the .apk for Android that can be found on
-                                                  github, which is essentially just a small browser app
-                                                  that can be opened via an icon.
+R"WIZ(                                                  function available. When set, the QR opens a smartphone
+                                                  browser version of Mousiki. You can also install the .apk
+                                                  for Android that can be found on github, which is
+                                                  essentially just a small browser app that can be opened
+                                                  via an icon.
 
 [Update Notice:][[Legend]]                                    a quiet once-a-day look for a newer release; a small
                                                   window, once per version ([ESC] close, [o] open the
@@ -2308,9 +2309,9 @@ Latin letters are switched with ["] (SHIFT+' on a US keyboard, SHIFT+2 on a Germ
                                                   LatinHanziDefault in the config.txt.
 
 [Latin Name Lookup:][[Legend]]                                off by default. On = artists written in Chinese
-                                                  characters are looked up on MusicBrainz in the
 )WIZ",
-R"WIZ(                                                  background; their NAME (and your IP) is sent to
+R"WIZ(                                                  characters are looked up on MusicBrainz in the
+                                                  background; their NAME (and your IP) is sent to
                                                   musicbrainz.org, nothing else.
 
 [Lyrics Name Variants:][[Legend]]                             on by default and adjusts the lyrics fetching function
@@ -2408,9 +2409,9 @@ R"WIZ(                                                  background; their NAME (
                                                   second.
 [Video Window][[Legend]]                                       [CTRL+e] (HKeyVideoExtraWindow): the video in its own
                                                   window at the monitor's refresh rate, with its look;
-                                                  F fullscreen, T on top, ESC / Q close (needs SDL2).
 )WIZ",
-R"WIZ([Video Hardware Decoding][[Legend]]                            true / false: the graphics card decodes the video where
+R"WIZ(                                                  F fullscreen, T on top, ESC / Q close (needs SDL2).
+[Video Hardware Decoding][[Legend]]                            true / false: the graphics card decodes the video where
                                                   it can (next video or seek); false if a picture is
                                                   garbled. The log (t) says what decoded it.
 [Extra Window Bar][[Legend]] always / auto / never: the title bar of the extra windows.
@@ -2496,9 +2497,9 @@ R"WIZ([Video Hardware Decoding][[Legend]]                            true / fals
                                                   between its two colours. A plain blend of two colours
                                                   fades to grey in the middle; this brings the colour
                                                   back (0% = the plain blend, 100% = as saturated as a
-                                                  straight line between the two colours). Only the colour
 )WIZ",
-R"WIZ(                                                  of the dots changes, the picture stays as it is. Also in
+R"WIZ(                                                  straight line between the two colours). Only the colour
+                                                  of the dots changes, the picture stays as it is. Also in
                                                   the VIDEO SETTINGS overlay and, for one track, in the
                                                   Cover style overlay.
 [Cover Gradient Vividness:][[Legend]] as disk (default) or 0% .. 150% in steps of 5%. Fuller, brighter
@@ -2588,9 +2589,9 @@ R"WIZ(                                                  of the dots changes, the
                                                   ChladniColors).
 [Frame Rate / Dot Threshold:][[Legend]]                       30 fps, 28 % (ChladniFrameRate,
                                                   ChladniDotThreshold).
-[Use Effect / Effect / Dither Pattern:][[Legend]]             on, off, auto: the video effect over the figures
 )WIZ",
-R"WIZ(                                                  (ChladniEffectOn, ChladniEffect, ChladniDither).
+R"WIZ([Use Effect / Effect / Dither Pattern:][[Legend]]             on, off, auto: the video effect over the figures
+                                                  (ChladniEffectOn, ChladniEffect, ChladniDither).
 [Window Resolution:][[Legend]]                                 800 x 600 (480 - 1280 pixels across): the size of the
                                                   pictures of the Chladni window; less is lighter
                                                   (ChladniWindowResolution).
@@ -2680,9 +2681,9 @@ R"WIZ(                                                  (ChladniEffectOn, Chladn
                                                   on a low terminal it gets a scroll bar. [UP/DOWN]
                                                   select,
                                                   [LEFT/RIGHT] change, [r] defaults, [SHIFT+b] / [ESC]
-                                                  close. In the audio book mode [SHIFT+b] sets a bookmark:
 )WIZ",
-R"WIZ(                                                  the overlay opens and closes with [SHIFT+y] there.
+R"WIZ(                                                  close. In the audio book mode [SHIFT+b] sets a bookmark:
+                                                  the overlay opens and closes with [SHIFT+y] there.
 
 [PROGRESS WAVEFORM:][[Header]]
 [On/Off:][[Legend]]                                           shows or hides the braille waveform inside the progress
@@ -2811,11 +2812,11 @@ the level at the start.
 
 The radio player is the second of the three modes of Mousiki Plus. [SHIFT and +] (German keyboard) or
 ['] (English keyboard) go to the next mode, [SHIFT and -] (German) or [;] (English) to the
-previous one (order and used modes: Settings -> GENERAL -> MODES).
+)WIZ",
+R"WIZ(previous one (order and used modes: Settings -> GENERAL -> MODES).
 
 PLAYER -> RADIO:[[Header]] the player is paused and kept in memory (queue, position and screen).
-)WIZ",
-R"WIZ(RADIO -> OTHER MODE:[[Header]] the radio is closed completely, so it only uses resources while you 
+RADIO -> OTHER MODE:[[Header]] the radio is closed completely, so it only uses resources while you 
 are in it. Files added to your music folders meanwhile are found after [SHIFT+r] in the player.
 [q] (or [CTRL+c]) in the radio quits the program, both modes end.
 
@@ -2965,14 +2966,14 @@ SAVED LISTS TAB: [[Header]]
 [ENTER] loads a list back into the first tab, [DEL] deletes it after a Yes/No question.
 
 USE A LIST: [[Header]]
-Type [p:] in the search box on the main screen. [n], [b] and [#] then surf only inside that list.
+)WIZ",
+R"WIZ(Type [p:] in the search box on the main screen. [n], [b] and [#] then surf only inside that list.
 
 [[New Page]]
 3.3.1 TIMESHIFT [[Header]]
 
 From the moment you tune a station the radio keeps the last minutes of it in a rolling buffer on
-)WIZ",
-R"WIZ(disk, so live radio can be treated like a recording.
+disk, so live radio can be treated like a recording.
 
 KEYS: [[Header]]
 [SPACE]   pause. The station keeps arriving in the buffer; [SPACE] again resumes where you stopped
@@ -3109,11 +3110,11 @@ THE FILES OF THE RADIO: [[Header]]
 radio_config.txt   settings, colors, equalizer, oscilloscope (keys as HKey<Action>= lines)
                    Besides the rows of Settings it holds: ColorOnAir*, ColorVizCenter, ColorOsci*,
                    ColorFrequency*, ColorVolume*, ColorPreset* (cells of the COLORS tab), OsciSphere,
-                   MultiViz, MultiVizMain, MultiViz2, MultiViz3 (Multi-Viz: the scope block in panes),
+)WIZ",
+R"WIZ(                   MultiViz, MultiVizMain, MultiViz2, MultiViz3 (Multi-Viz: the scope block in panes),
                    GradientWaveSpeed, PulseWaveSpeed, SignBorder, SignVividness, BarsVividness,
                    ScopeVividness, SpectrogramVividness, SpectroHistory,
-)WIZ",
-R"WIZ(                   TimeshiftMinutes, StationListsPath, PresetsPath, HistoryPath, DownloadPath,
+                   TimeshiftMinutes, StationListsPath, PresetsPath, HistoryPath, DownloadPath,
                    DownloadSameAsMusicPlayer, ListSeparator, the frame characters (BoxUpperLeft,
                    BoxUpperRight, BoxLowerLeft, BoxLowerRight, BoxVertical, BoxHorizontal), the
                    spectrogram values of its own (SpectroProfile1*, SpectroLastStyle*) and the keys
@@ -3229,11 +3230,11 @@ to the front of every file - the editor says why and asks [y] / [n] first. [s] p
 of the renamed chapter.Bookmarks, auto-mark, chapter marks and notes follow the new file names. 
 [ESC] leaves; with unsaved changes it asks: [y] save, [n] discard, [ESC] keep editing.
 Publisher and year are one row: "Penguin, 2019" (a last part with four digits is the year). The narrator
-is stored as composer and narrator tag, the book title as album, the author as artist. Narrator, publisher
+)WIZ",
+R"WIZ(is stored as composer and narrator tag, the book title as album, the author as artist. Narrator, publisher
 and year are also written to the book's .cue file (REM NARRATOR / PUBLISHER / DATE) and read from it
 first, so a WAV file keeps them too.
-)WIZ",
-R"WIZ(
+
 [[New Page]]
 4.1.3 BOOKMARKS AND NOTES [[Header]]
 
@@ -3362,12 +3363,12 @@ of the new chapter).
 
 [[New Page]]
 5.1.1 REMOTE CONTROL AND KEY BINDINGS [[Header]]
-
+)WIZ",
+R"WIZ(
 A running player or radio can be controlled with the same program:
   mousiki --cmd next | prev | play-pause | pause | stop | shuffle | mute | live  
                      | playback-mode | wizard | switch-mode | quit
-)WIZ",
-R"WIZ(  mousiki --cmd volume 60    mousiki --cmd volume-up    mousiki --cmd seek -30
+  mousiki --cmd volume 60    mousiki --cmd volume-up    mousiki --cmd seek -30
 
   mousiki --status           Shows what is playing right now...
   mousiki --cmd --help       Shows every command...
@@ -3408,6 +3409,16 @@ Long press on the phone: its own settings (base colours, size of the braille dot
 
 NO CONNECTION? [[Header]] same Wi-Fi? A VPN blocks the home network unless "local network access" is allowed in it.
 Windows: [f] in the overlay opens the port in the firewall. Test: http://127.0.0.1:4747 on the computer.
+NordVPN: turn OFF "Stay invisible on LAN" (and check Kill Switch / Threat Protection): it blocks the home
+network even while the VPN is disconnected. Other VPNs: "allow local network / LAN access".
+FAQ - IT WORKED BEFORE, NOW NOTHING CONNECTS: [[Header]] on the computer open http://127.0.0.1:4747 and then the
+address the overlay shows (e.g. http://192.168.0.71:4747). First loads, second does not (browser
+"connection failed", curl "Bad access", app "no answer"): something on the computer throws the connection
+away before Mousiki sees it, usually a VPN or security program (NordVPN "Stay invisible on LAN", Kill
+Switch, Threat Protection; an update can switch it on). A Windows firewall rule does not help against it.
+Neither loads: Mousiki is not running, Remote App is off or the port is in use (see the SERVER line). Only
+the phone fails: the phone is in another network (guest Wi-Fi, mobile data), has its own VPN or private
+DNS, or the router keeps devices apart (client / AP isolation).
 SAFE: [[Header]] off by default, home network only (other addresses are turned away), PIN for every
 command, 10 wrong PINs lock that one device out for a minute (not your phone), and 30 wrong PINs from
 devices that never showed the right one close the door to such new devices for 10 minutes. A web page
@@ -3475,7 +3486,8 @@ WHAT THE REPLIES LOOK LIKE: [[Header]]
 Examples use the library of a music lover: the playlist Meow-Music with Kaneko Ayano (Sayōnara anata,
 さよーならあなた; Romance sengen) and The Smashing Pumpkins (Tonight, Tonight; Cupid de Locke).
 play sayonara finds Sayōnara anata (accents do not matter). The name before the dash in the answers is
-the folder of the title (the artist folder).
+)WIZ",
+R"WIZ(the folder of the title (the artist folder).
 
  Command                 What it does                          Answer, for example
  ----------------------  ------------------------------------  ----------------------------------
@@ -3489,8 +3501,7 @@ the folder of the title (the artist folder).
  next / prev             next / previous title (queue first)   next: Cupid de Locke ... (was: ...)
  shuffle                 a random title                        shuffled to: ...  (queue 3)
  seek <s>                jump: seek 30, seek -30               seek +30 s -> <title> 01:53/04:14
-)WIZ",
-R"WIZ( volume <n>              volume 60, volume +10, volume -5      volume 60% -> 70%
+ volume <n>              volume 60, volume +10, volume -5      volume 60% -> 70%
  volume-up / -down [n]   louder / quieter (default 5)          volume 60% -> 65%
  mute / unmute / toggle-mute                                   muted  volume 60%
  playback-mode           next mode: list, loop, shuffle,       playback mode: list -> loop
@@ -3593,7 +3604,8 @@ hooks.cli (edit hooks) runs commands when something happens, one line each:
    on pause = in 20m volume 25
    on queue-empty = playlist 1
  Events        track-change  pause  resume  queue-empty  idle
- Filled in     {title} {artist} {album} {state} {volume} {queue} {position}
+)WIZ",
+R"WIZ( Filled in     {title} {artist} {album} {state} {volume} {queue} {position}
                (";" and control characters are taken out of them: a title can never start a second command)
  Loops         a hook that causes its own event (on pause = play) is stopped: at most 8 runs in 10 seconds
 
@@ -3612,8 +3624,7 @@ hooks.cli (edit hooks) runs commands when something happens, one line each:
  * Errors of scripts, timers and hooks go to the console log (CLI error: ...) with the line.
 
 [[New Page]]
-)WIZ",
-R"WIZ(5.1.8 CLI IN THE RADIO [[Header]]
+5.1.8 CLI IN THE RADIO [[Header]]
 
 The radio understands chains, wait, in, if, run, scripts and timers like the player, plus:
  Command                 What it does                          Answer, for example
@@ -3733,7 +3744,8 @@ ColorListCursorBg                  238
 ColorQueueInactiveFg               75
 ColorQueueInactiveBg               (empty)
 ColorQueuePlayingFg                16
-ColorQueuePlayingBg                182
+)WIZ",
+R"WIZ(ColorQueuePlayingBg                182
 ColorQueueCursorFg                 75
 ColorQueueCursorBg                 240
 ColorLyricsInactiveFg              75
@@ -3765,8 +3777,7 @@ CoverMode                          disk
 CoverContrast                      0
 CoverBrightness                    50
 CoverColors                        0
-)WIZ",
-R"WIZ(CoverGradientSaturation            30
+CoverGradientSaturation            30
 DiskVividness                      0
 WaveformVividness                  0
 ScopeVividness                     as disk
@@ -3936,7 +3947,8 @@ OsciImagePalette                   gradient
 OsciImageGlow                      0.60
 OsciImageFrameRate                 30
 OsciImageMusicMode                 false
-OsciImageCrtBeam                   true
+)WIZ",
+R"WIZ(OsciImageCrtBeam                   true
 OsciImageLowRateBlanking           true
 OsciImageDwellBrightness           true
 OsciImageRoughMode                 false
@@ -3966,8 +3978,7 @@ SpectroWindowSize                  2048
 SpectroZeroPadding                 2
 SpectroColors                      roseus
 SpectroChannels                    both
-)WIZ",
-R"WIZ(SpectroTimeSpan                    30
+SpectroTimeSpan                    30
 SpectroLabels                      true
 SpectroView                        spectrogram
 SpectroWaterfallGraphs             40
@@ -4143,7 +4154,8 @@ NormMenu                           V
 VisualsMenu                        :
 VideoFx                            g
 AddToPlaylist                      A
-QueueUndoClear                     CTRL+SHIFT+Z
+)WIZ",
+R"WIZ(QueueUndoClear                     CTRL+SHIFT+Z
 QueueToPlaylist                    CTRL+SHIFT+U
 VideoFxBack                        h
 BulkAdd                            G

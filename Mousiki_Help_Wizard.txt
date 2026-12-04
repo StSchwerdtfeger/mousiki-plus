@@ -2,8 +2,8 @@
 [[New Page]]
 WELCOME TO THE MOUSIKI PLUS HELP WIZARD !!! [[Header]]
 
-Mousiki Plus is a terminal UI music (-video), radio and audio book player built
-for lovers of the terminal. <3
+Mousiki Plus is a terminal UI music (-video), radio and audio book
+player built for lovers of the terminal. <3
 
 OPEN/CLOSE HELP WIZARD: [[Header]]
 To open/close use [SHIFT+w] and [ESC] for just closing it.
@@ -45,8 +45,8 @@ Version 1.0 — Apache 2.0 license
 [[New Page]]
 WELCOME TO THE MOUSIKI PLUS HELP WIZARD !!! [[Header]]
 
-Mousiki Plus is a terminal UI music (-video), radio and audio book player built
-for lovers of the terminal. <3
+Mousiki Plus is a terminal UI music (-video), radio and audio book
+player built for lovers of the terminal. <3
 
 OPEN/CLOSE HELP WIZARD: [[Header]]
 To open/close use [SHIFT+w] and [ESC] for just closing it.
@@ -2187,12 +2187,13 @@ marquee.
 [Remote App:][[Legend]]                                       [ENTER] opens the REMOTE APP overlay (on/off, address,
                                                   QR code for the phone, port, and a PIN that can be
                                                   set/changed). When using a VPN you might need to
-                                                  manually allow local network access in order to make the
-                                                  remote function available. When set, the QR opens a
-                                                  smartphone browser version of Mousiki. You can also
-                                                  install the .apk for Android that can be found on
-                                                  github, which is essentially just a small browser app
-                                                  that can be opened via an icon.
+                                                  manually allow local network access (NordVPN: turn off
+                                                  "Stay invisible on LAN") in order to make the remote
+                                                  function available. When set, the QR opens a smartphone
+                                                  browser version of Mousiki. You can also install the .apk
+                                                  for Android that can be found on github, which is
+                                                  essentially just a small browser app that can be opened
+                                                  via an icon.
 
 [Update Notice:][[Legend]]                                    a quiet once-a-day look for a newer release; a small
                                                   window, once per version ([ESC] close, [o] open the
@@ -3379,6 +3380,16 @@ Long press on the phone: its own settings (base colours, size of the braille dot
 
 NO CONNECTION? [[Header]] same Wi-Fi? A VPN blocks the home network unless "local network access" is allowed in it.
 Windows: [f] in the overlay opens the port in the firewall. Test: http://127.0.0.1:4747 on the computer.
+NordVPN: turn OFF "Stay invisible on LAN" (and check Kill Switch / Threat Protection): it blocks the home
+network even while the VPN is disconnected. Other VPNs: "allow local network / LAN access".
+FAQ - IT WORKED BEFORE, NOW NOTHING CONNECTS: [[Header]] on the computer open http://127.0.0.1:4747 and then the
+address the overlay shows (e.g. http://192.168.0.71:4747). First loads, second does not (browser
+"connection failed", curl "Bad access", app "no answer"): something on the computer throws the connection
+away before Mousiki sees it, usually a VPN or security program (NordVPN "Stay invisible on LAN", Kill
+Switch, Threat Protection; an update can switch it on). A Windows firewall rule does not help against it.
+Neither loads: Mousiki is not running, Remote App is off or the port is in use (see the SERVER line). Only
+the phone fails: the phone is in another network (guest Wi-Fi, mobile data), has its own VPN or private
+DNS, or the router keeps devices apart (client / AP isolation).
 SAFE: [[Header]] off by default, home network only (other addresses are turned away), PIN for every
 command, 10 wrong PINs lock that one device out for a minute (not your phone), and 30 wrong PINs from
 devices that never showed the right one close the door to such new devices for 10 minutes. A web page

@@ -107,8 +107,10 @@ std::vector<std::string> build(const State& st, const Values& val, const Style& 
         s.legend + "(port above) of this computer." + kR,
 #endif
         vpn ? "\x1b[38;5;203m" + std::string("A VPN is on: allow \"local network") + kR : s.legend + "s in the settings keeps it all." + kR,
-        vpn ? "\x1b[38;5;203m" + std::string("access\" in the VPN app, or switch") + kR : std::string(),
-        vpn ? "\x1b[38;5;203m" + std::string("it off; s saves the settings.") + kR : std::string(),
+        vpn ? "\x1b[38;5;203m" + std::string("access\" in the VPN app (NordVPN:") + kR : std::string(),
+        vpn ? "\x1b[38;5;203m" + std::string("turn off \"Stay invisible on LAN\"),") + kR : std::string(),
+        vpn ? "\x1b[38;5;203m" + std::string("or switch the VPN off; s saves the") + kR : std::string(),
+        vpn ? "\x1b[38;5;203m" + std::string("settings.") + kR : std::string(),
     };
     if (!qr.empty()) {
         const size_t n = std::max(qr.size(), help.size());
