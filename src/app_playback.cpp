@@ -384,11 +384,6 @@ void App::reload_current_audio(bool windowed) {
 }
 
 void App::poll_pending_load() {
-    if (!sty_video_src_.empty() && std::chrono::steady_clock::now() - sty_video_seen_ > std::chrono::milliseconds(800)) {   // the Style Option preview of another track is not shown any more
-        sty_video_.set_source("");
-        sty_video_.stop();
-        sty_video_src_.clear();
-    }
     if (!fxpick_video_src_.empty() && std::chrono::steady_clock::now() - fxpick_video_seen_ > std::chrono::milliseconds(800)) {   // the effect list's preview is not drawn any more
         fxpick_video_.set_source("");
         fxpick_video_.stop();

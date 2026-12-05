@@ -49,8 +49,9 @@ enum VMenuRow : int {
 // VIDEO OPTIONS (the Video key in the big video) lists the rows of VIDEO SETTINGS (except Full Screen Video) by the same ids; this one is only there:
 inline constexpr int kVmMp4AudioRow = kVmRowCount;   // Use mp4 audio for this song (a song paired with a video; listed after "Use individual settings for this track")
 
-// The COVER STYLE OVERLAY (meta editor / SHIFT+s of the main screen). Which rows are listed depends on the Video mode and on the track
-// (style_rows() below); the selection is an index into that list, never a bare number.
+// The COVER STYLE OVERLAY (meta editor / SHIFT+s of the main screen): the cover look of one track (style_rows() below); the selection is an
+// index into that list, never a bare number. (The video settings of a track are in VIDEO SETTINGS / VIDEO OPTIONS, its MilkDrop settings in
+// the visuals menu [:].)
 enum StyleRow : int {
     kStLook,            // Look of this track
     kStCoverContrast,
@@ -59,40 +60,15 @@ enum StyleRow : int {
     kStCoverGradSat,    // Cover Gradient Saturation
     kStCoverVivid,      // Cover Gradient Vividness
     kStCoverChroma,
-    kStCoverOrThumb,    // Use Disk/Cover/Thumbnail                (Video mode)
-    kStVideoOn,         // Video of this track                    (Video mode)
-    kStVideoLyrics,     // Use Lyrics on Video
-    kStVideoSize,
-    kStVideoEffect,
-    kStVideoBase,
-    kStVideoFxContrast,
-    kStVideoContrast,
-    kStVideoBrightness,
-    kStVideoColors,
-    kStVideoChroma,
-    kStVideoDither,
-    kStVideoGradSat,
-    kStVideoResolution,
-    kStVideoRounded,
-    kStMp4Audio,        // Use mp4 audio for this song            (a song paired with a video)
     kStResetCover,      // Reset cover to default settings: the track's own cover style is removed (a button)
     kStSetCover,        // Set individual cover settings as default settings: the general cover values become the track's own (a button)
     kStZeroCover,       // Set all values to 0%: every value of the track's cover style (not the look) becomes 0 (a button)
     kStCoverUndo,       // Undo change: the last cover change (a value, a button, the album look) is taken back (a button)
-    kStMilkdropGo,      // Go to MilkDrop settings: the MilkDrop settings of this track (projectM installed)
     kStAlbum            // Look of the whole album (always the last row)
 };
-inline bool style_row_is_video(StyleRow r) { return r >= kStVideoOn && r <= kStMp4Audio; }   // the rows of the "Video" block
-inline std::vector<StyleRow> style_rows(bool video_mode, bool paired, bool milkdrop = false) {
-    std::vector<StyleRow> v = {kStLook, kStCoverContrast, kStCoverBrightness, kStCoverColors, kStCoverGradSat, kStCoverVivid, kStCoverChroma};
-    (void)video_mode; (void)paired;   // (the overlay is only about the cover now: the video settings of a track are in VIDEO SETTINGS / VIDEO OPTIONS)
-    v.push_back(kStResetCover);
-    v.push_back(kStSetCover);
-    v.push_back(kStZeroCover);
-    v.push_back(kStCoverUndo);
-    (void)milkdrop;   // (no MilkDrop row: the MilkDrop settings of a track are in the visuals menu [:] of the big video overlay)
-    v.push_back(kStAlbum);
-    return v;
+inline std::vector<StyleRow> style_rows() {
+    return {kStLook, kStCoverContrast, kStCoverBrightness, kStCoverColors, kStCoverGradSat, kStCoverVivid, kStCoverChroma,
+            kStResetCover, kStSetCover, kStZeroCover, kStCoverUndo, kStAlbum};
 }
 
 }  // namespace muisc

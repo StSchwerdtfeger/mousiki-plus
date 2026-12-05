@@ -1,13 +1,11 @@
 // app_fxpick.cpp
 // Part of class App (src/app.h): the VIDEO EFFECT picker. ENTER on the Video Effect row of any menu (Settings, the VIDEO overlay, the VIDEO
-// OPTIONS panel of the big video, the Style Option overlay) opens one panel in the middle of the window (the menu it came from is not drawn
-// meanwhile) with every effect in two columns and a large preview: the video (a test picture when none plays) with the highlighted effect on it.
-// The arrow keys go through the list, ENTER takes the effect, ESC leaves it as it was. In the two per-track menus the first entry is "as in
-// Settings" (-1), as it is the first stop of the left / right keys there.
+// OPTIONS panel of the big video) opens one panel in the middle of the window (the menu it came from is not drawn meanwhile) with every
+// effect in two columns and a large preview: the video (a test picture when none plays) with the highlighted effect on it. The arrow keys go
+// through the list, ENTER takes the effect, ESC leaves it as it was.
 #include "app.h"
 #include "app_internal.h"
 #include "cover_store.h"
-#include "meta_state.h"
 #include "overlay_rows.h"
 #include "path_utf8.h"
 #include "terminal_gfx.h"
@@ -27,10 +25,9 @@ namespace {
 constexpr int kFxPickCols = 2;
 }
 
-// the entries: (with `with_default`) -1 = as in Settings, then the effects in the order of the menus
+// the entries: the effects in the order of the menus
 std::vector<int> App::fxpick_entries() const {
     std::vector<int> e;
-    if (fxpick_.with_default) e.push_back(-1);
     for (int i = 0; i < kVideoFxShown; ++i) e.push_back(kVideoFxOrder[i]);
     return e;
 }
@@ -38,10 +35,8 @@ std::vector<int> App::fxpick_entries() const {
 void App::fxpick_open(int target) {
     fxpick_ = FxPick{};
     fxpick_.target = target;
-    fxpick_.with_default = target == 3;
     int cur = settings_.video_fx;
     if (target == 2 && video_ind_active()) { const int own = video_own(path_utf8(current_.path)).fx; if (own >= 0) cur = own; }   // (the same list as VIDEO SETTINGS: the look in force)
-    else if (target == 3 && meta_) cur = cover_track_video_opts(meta_->sty_track).fx;
     fxpick_.current = cur < 0 ? -1 : video_fx_canon(cur);
     const std::vector<int> e = fxpick_entries();
     fxpick_.cursor = 0;
@@ -63,9 +58,8 @@ VideoLook App::fxpick_bg_look(const fs::path& track, const VideoLook& own) const
     if (e.empty()) return own;
     const int cur = e[static_cast<size_t>(std::clamp(fxpick_.cursor, 0, static_cast<int>(e.size()) - 1))];
     const std::string tp = path_utf8(track);
-    // the highlighted effect is shown behind the list where choosing it would change this picture: the track's own effect (VIDEO OPTIONS, Style Option of
-    // this track), or the effect of Settings / the VIDEO overlay for a track that has no effect of its own
-    const bool applies = (fxpick_.target == 2 && tp == path_utf8(current_.path)) || (fxpick_.target == 3 && meta_ && meta_->sty_track == tp) ||
+    // the highlighted effect is shown behind the list where choosing it would change this picture: the track's own effect (VIDEO OPTIONS), or the effect of Settings / the VIDEO overlay for a track that has no effect of its own
+    const bool applies = (fxpick_.target == 2 && tp == path_utf8(current_.path)) ||
                          ((fxpick_.target == 0 || fxpick_.target == 1) && video_own(tp).fx < 0);
     if (!applies) return own;
     VideoLook l = own;
@@ -81,7 +75,7 @@ VideoLook App::fxpick_bg_look(const fs::path& track, const VideoLook& own) const
 
 const VideoFrame* App::fxpick_source(int w, int h, double& t, double* aspect) const {
     const auto now = std::chrono::steady_clock::now();
-    const fs::path trk = fxpick_.target == 3 && meta_ ? path_from_utf8(meta_->sty_track) : current_.path;
+    const fs::path trk = current_.path;
     const bool playing_trk = has_track_ && !trk.empty() && path_utf8(trk) == path_utf8(current_.path);
     const std::string own = trk.empty() ? std::string() : video_shown_for(trk);
     fxpick_src_main_ = false;
@@ -127,12 +121,6 @@ void App::fxpick_apply(int fx) {
         status_line_ = std::string("video effect: ") + video_fx_name(settings_.video_fx);
     } else if (target == 1 || target == 2) {   // the effect row of VIDEO SETTINGS / VIDEO OPTIONS: the temporary layer with individual settings, else the general effect
         video_menu_fx(fx);
-    } else if (target == 3 && meta_) {
-        VideoTrackOpts o = cover_track_video_opts(meta_->sty_track);
-        o.fx = fx;
-        set_cover_track_video_opts(meta_->sty_track, o);
-        video_pic_key_.clear();
-        meta_->sty_msg = "saved";
     }
     force_redraw_ = true;
 }
@@ -177,7 +165,6 @@ bool App::fxpick_key(int key, bool arrow) {
 VideoLook App::fxpick_look(int fx) const {
     fs::path track;
     if (fxpick_.target == 2) track = current_.path;
-    else if (fxpick_.target == 3 && meta_) track = path_from_utf8(meta_->sty_track);
     VideoLook l = video_look_for(track);
     l.fx = video_fx_canon(std::clamp(fx < 0 ? settings_.video_fx : fx, 0, kVideoFxCount - 1));
     if (video_fx_uses_gradient(l.fx)) {
@@ -240,15 +227,14 @@ constexpr int kFxMargin = 1;                              // columns / rows of t
 }
 
 // A real picture for the preview needs a picture terminal and a menu that has a picture behind it, or room for one: the VIDEO OPTIONS panel of the big
-// video (the video is the first picture, the preview takes the second slot), the VIDEO SETTINGS overlay and the Style Option overlay over the main screen
-// (the screen's picture, if it has one, keeps the first slot). When the screen behind has two pictures (an album cover and the video next to it, the
+// video (the video is the first picture, the preview takes the second slot), and the VIDEO SETTINGS overlay over the main screen (the
+// screen's picture, if it has one, keeps the first slot). When the screen behind has two pictures (an album cover and the video next to it, the
 // video with the oscilloscope beside it) the preview takes a third one of its own (gfx3_): it used to fall back to half blocks of text then -- the
-// coarse preview of VIDEO SETTINGS and Style Option. Settings has no picture behind it and shows the preview as text.
+// coarse preview of VIDEO SETTINGS. Settings has no picture behind it and shows the preview as text.
 bool App::fxpick_picture_possible() const {
     if (!fxpick_.open || gfxs_.proto == GfxProto::None) return false;
     if (fxpick_.target == 1) return mode_ == Mode::VideoMenu;
     if (fxpick_.target == 2) return video_opts_open_ && gfx_.active;
-    if (fxpick_.target == 3) return meta_ && meta_->sty_from_main && mode_ == Mode::MetaEdit;
     return mode_ == Mode::Settings || mode_ == Mode::ColorEdit;   // Settings: nothing behind the list takes a picture slot
 }
 
@@ -265,7 +251,7 @@ bool App::fxpick_picture(int fx, int cols, int rows, int abs_col, int abs_row, s
     // The video: decoded for this preview by a decoder of its own (fxpick_video_), at the resolution the video has everywhere else (Settings -> Video
     // Resolution, or the track's own: 640 / 1280 / 1920 pixels across on Kitty, 480 / 720 / 960 on Sixel) and the size the preview is shown in. (It
     // used the frame of the video behind the list, which is decoded for another size -- the small field of the main screen -- and was then cut to 480
-    // pixels: a blurred picture.) The playing track's video runs with the sound; another track's (Style Option) from the moment the list opened.
+    // pixels: a blurred picture.) The playing track's video runs with the sound.
     double t = 0.0, asp = 0.0;
     fxpick_source(0, 0, t, &asp);   // (which video, its time and its shape; the frame is asked for below, at the size it is shown in)
     const long tick = static_cast<long>(std::max(0.0, t) * 25.0);

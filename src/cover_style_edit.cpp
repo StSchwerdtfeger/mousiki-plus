@@ -26,25 +26,6 @@ void cover_style_row_step(CoverStyle& st, StyleRow row, int dir, bool reset) {
     }
 }
 
-void video_opts_row_step(VideoTrackOpts& o, StyleRow row, int dir, bool reset) {
-    switch (row) {
-        case kStVideoOn: o.on = reset ? -1 : (o.on == 0 ? -1 : 0); break;
-        case kStVideoLyrics: o.lyrics = reset ? -1 : cover_style_step(o.lyrics, dir, 3, 1); break;   // as in the VIDEO SETTINGS, none, lyrics, lyrics + translation, translation
-        case kStVideoSize: o.size = reset ? -1 : (o.size + 1 + (dir > 0 ? 1 : 4)) % 5 - 1; break;   // -1, 0, 1, 2, 3 round
-        case kStVideoEffect: o.fx = reset ? -1 : video_fx_step(o.fx, dir, true); break;   // "as in the VIDEO SETTINGS", then the effects in the order of the list
-        case kStVideoContrast: o.contrast = reset ? -1 : cover_style_step(o.contrast, dir, 100, 5); break;
-        case kStVideoBrightness: o.brightness = reset ? -1 : cover_style_step(o.brightness, dir, 100, 5); break;
-        case kStVideoColors: o.colors = reset ? -1 : cover_style_step(o.colors, dir, 100, 5); break;
-        case kStVideoChroma: o.chroma = reset ? -1 : cover_style_step(o.chroma, dir, kChromaLevels - 1, 1); break;
-        case kStVideoBase: o.base = reset ? -1 : cover_style_step(o.base, dir, kBaseLayers - 1, 1); break;
-        case kStVideoFxContrast: o.fxc = reset ? -1 : cover_style_step(o.fxc, dir, kFxContrasts - 1, 1); break;
-        case kStVideoDither: o.dither = reset ? -1 : cover_style_step(o.dither, dir, kDitherPatterns - 1, 1); break;
-        case kStVideoGradSat: o.gsat = reset ? -1 : cover_style_step(o.gsat, dir, 100, 5); break;
-        case kStVideoResolution: o.res = reset ? -1 : cover_style_step(o.res, dir, 2, 1); break;
-        default: o.round = reset ? -1 : cover_style_step(o.round, dir, 1, 1); break;
-    }
-}
-
 bool cover_style_any(const CoverStyle& st) {
     return !(st.look < 0 && st.contrast < 0 && st.brightness < 0 && st.colors < 0 && st.chroma < 0 && st.gsat < 0 && st.vivid < 0);
 }

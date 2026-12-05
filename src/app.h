@@ -34,6 +34,7 @@
 #include "cover_store.h"
 #include "cover_style_edit.h"   // CoverUndo (a member of App holds a list of them)
 #include "video_menu_rules.h"   // VmSnap (likewise)
+#include "video_track_rules.h"  // VideoFullLayout (likewise)
 #include "milkdrop_menu_rules.h"   // MdSnap, MdEff (likewise)
 #include "disk_art.h"
 #include "remote_server.h"
@@ -370,7 +371,8 @@ private:
     struct IndConfirm { bool active = false, md = false; int kind = 0; std::string track; MilkdropTrackOpts omd; VideoTrackOpts ovo; MdSnap tsnap; VideoTrackOpts tvo; bool tvo_on = false; };
     IndConfirm ind_confirm_;
     bool ind_confirm_key(int key);
-    VideoTrackOpts video_own(const std::string& track) const;   // the track's own video options (none while Override Individual Settings is on)
+    VideoTrackOpts video_own(const std::string& track) const;
+    VideoTrackOpts video_own_for(const fs::path& track) const;   // the same for a path ("" = none of its own)   // the track's own video options (none while Override Individual Settings is on)
     VideoLook video_look_for(const fs::path& track) const;   // the effect, contrast, colours and chromatic aberration of the track's video (its own choices, else Settings)
     int video_pic_width() const;
     int sixel_auto_pct_ = 100;   // Sixel only: the share of the picture width in use (100, 75, 56, 42), lowered while the terminal cannot take the pictures in time (see app.cpp)
@@ -550,15 +552,11 @@ private:
     bool mdb_before_favs_ = false;
     void mdb_search_run();
     void mdb_search_clear();
-    // The Style Option preview of a track that is not the playing one: a decoder of its own (stopped when the overlay is closed)
-    mutable VideoPlayer sty_video_;
     // The effect list's picture preview decodes the video itself, at the size and resolution the preview is shown in (the video behind it is decoded for
     // another size -- or, under the frozen Style Option overlay, not at all). It runs while the list is open (stopped 0.8 s after it was last drawn).
     mutable VideoPlayer fxpick_video_;
     mutable std::string fxpick_video_src_;
     mutable std::chrono::steady_clock::time_point fxpick_video_t0_{}, fxpick_video_seen_{};
-    mutable std::string sty_video_src_;
-    mutable std::chrono::steady_clock::time_point sty_video_t0_{}, sty_video_seen_{};
     std::string build_video_full(int W, const char* clear_prefix) const;
     std::string build_video_opts_screen(int W, const char* clear_prefix) const;   // VIDEO OPTIONS over the whole screen with the video beside it ("" = too narrow)
     std::vector<std::string> video_opts_rows(int inner) const;
@@ -575,12 +573,12 @@ private:
     bool video_layout_menu() const { return video_full_ && settings_.video_layout > 0; }
     // The big video overlay's layout as it is drawn (app_video.cpp): with the video or the MilkDrop visuals as its source (VideoFullSource=),
     // kind 0 = the main picture with a column on the right (oscilloscope and / or spectrogram), 1 = the quartet, 2 = video | MilkDrop.
-    struct VFullLayout { int kind = 0; bool main_md = false, source_md = false, has_o = false, has_s = false, md_ok = false; int video_l = 0; };
+    using VFullLayout = VideoFullLayout;   // (video_track_rules.h)
     VFullLayout vfull_layout() const;
     bool vfull_wants_md() const;   // the big overlay shows MilkDrop: the m choice / what it opened with, or "Milkdrop When No Video" for this track
     std::string vfull_user_path_;  // the track the m key chose the overlay's source for (the rule above leaves that track alone)
-    static bool vl_has_osci(int layout) { return layout == 1 || layout == 3; }
-    static bool vl_has_spectro(int layout) { return layout == 2 || layout == 3; }
+    static bool vl_has_osci(int layout) { return video_layout_has_osci(layout); }
+    static bool vl_has_spectro(int layout) { return video_layout_has_spectro(layout); }
     VizPrefs layout_osci_view() const;
     SpectroSettings layout_spectro_view() const;
     std::vector<int> osci_menu_rows() const;
@@ -590,7 +588,7 @@ private:
     // choices (and storage) as the video rows of the Style Option overlay.
     bool video_opts_open_ = false;
     // The VIDEO EFFECT picker (app_fxpick.cpp): ENTER on a Video Effect row opens it as one centred panel over the menu (2 columns + a large preview, arrow keys, ENTER, ESC).
-    struct FxPick { bool open = false; int target = 0; int cursor = 0; int current = 0; bool with_default = false; };   // target: 0 Settings, 1 VIDEO overlay, 2 VIDEO OPTIONS panel, 3 Style Option
+    struct FxPick { bool open = false; int target = 0; int cursor = 0; int current = 0; };   // target: 0 Settings, 1 VIDEO overlay, 2 VIDEO OPTIONS panel
     FxPick fxpick_;
     std::vector<int> fxpick_entries() const;
     void fxpick_open(int target);

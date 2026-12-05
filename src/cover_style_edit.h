@@ -16,8 +16,6 @@ struct Settings;
 int cover_style_step(int cur, int dir, int max_value, int step);
 // RIGHT / LEFT (dir +1 / -1) or reset (DEL / d / r: back to "as in Settings") on one of the cover rows kStLook .. kStCoverChroma.
 void cover_style_row_step(CoverStyle& st, StyleRow row, int dir, bool reset);
-// The same for the rows of a track's video (kStVideoOn .. kStVideoRounded).
-void video_opts_row_step(VideoTrackOpts& o, StyleRow row, int dir, bool reset);
 bool cover_style_any(const CoverStyle& st);        // the track has a value of its own
 // A value of its own that is not what Settings say (the Cover Vividness of Settings as it counts: cover_vivid_eff()).
 bool cover_style_differs(const CoverStyle& st, const Settings& s);

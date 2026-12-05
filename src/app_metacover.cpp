@@ -1,6 +1,8 @@
 // The cover in the meta data editor: the picture under the fields and the "Cover Options" overlay (choose a picture for the track,
 // "no cover", back to automatic, delete a fetched / folder picture, search pictures by file name). Member functions of App.
 #include "app.h"
+#include "cover_look_rules.h"
+#include "cover_options_list.h"
 #include "cover_style_edit.h"
 #include "milkdrop.h"
 #include "meta_state.h"
@@ -20,18 +22,6 @@
 
 namespace muisc {
 
-namespace {
-
-
-bool is_picture_name(const fs::path& p) {
-    const std::string e = ascii_lower_str(path_utf8(p.extension()));
-    for (const char* x : kCoverPictureExtensions) if (e == x) return true;
-    return false;
-}
-
-std::string choice_of(const CoverCandidate& c) { return c.kind == CoverCandidate::Embedded ? std::string(kCoverEmbedded) : path_utf8(c.file); }
-
-}  // namespace
 
 // The cover the track has now, as braille text (the same cover the player would show, choices included).
 std::vector<std::string> App::meta_cover_pane(int inner, int rows) const {
@@ -122,112 +112,13 @@ void App::meta_cov_open() {
     meta_->cov_sel = 0;
     text_disengage();
     meta_cov_rebuild();
-    // start on the picture the track uses now
-    const std::string cur = cover_track_choice(path);
-    for (size_t i = 0; i < meta_->cov_items.size(); ++i) {
-        const auto& it = meta_->cov_items[i];
-        if ((cur.empty() && it.special == 1) || (cur == kCoverNone && it.special == 2) || (it.special == 0 && choice_of(it.c) == cur)) { meta_->cov_sel = static_cast<int>(i); break; }
-    }
+    meta_->cov_sel = cover_options_open_row(meta_->cov_items, cover_track_choice(path));   // start on the picture the track uses now
 }
 
 void App::meta_cov_rebuild() {
-    const fs::path track = path_from_utf8(meta_->cov_track);
-    const std::string q = ascii_lower_str(meta_->cov_query);
-    meta_->cov_items.clear();
-    if (q.empty()) {
-        for (int m = 10; m <= 14; ++m) meta_->cov_items.push_back({m, {}});   // what the disk shows of a track with a video (a mode of its own)
-        meta_->cov_items.push_back({1, {}});
-    }
-    std::vector<fs::path> seen;
-    auto add = [&](const CoverCandidate& c) {
-        if (!q.empty() && ascii_lower_str(c.label).find(q) == std::string::npos) return;
-        for (const auto& s : seen) if (s == c.file) return;
-        seen.push_back(c.file);
-        meta_->cov_items.push_back({0, c});
-    };
-    for (const auto& c : cover_candidates(track, false)) add(c);
-    const std::string pair_song = paired_song_for_video(meta_->cov_track);   // a video: the pictures around its song and the song's fetched covers too
-    if (!pair_song.empty()) for (const auto& c : cover_candidates(path_from_utf8(pair_song), false)) add(c);
-    if (q.empty() ? has_embedded_picture(track) : (std::string("inside the file").find(q) != std::string::npos && has_embedded_picture(track))) {
-        CoverCandidate e;
-        e.kind = CoverCandidate::Embedded;
-        e.file = track;
-        e.label = "inside the file";
-        meta_->cov_items.insert(meta_->cov_items.begin() + (q.empty() ? 5 : 0), MetaCovItem{0, e});
-    }
-    // the covers of the track's album (its fetched covers in other folders, the pictures chosen for it)
-    const std::string album = meta_->hover_values[static_cast<size_t>(MetaField::Album)];
-    if (!album.empty()) {
-        const AlbumCovers ac = album_covers(track.parent_path(), album, track, false, false);
-        for (const auto& f : ac.files) {
-            CoverCandidate c;
-            c.file = f;
-            c.kind = path_utf8(f.parent_path().filename()) == kFetchedCoversDir ? CoverCandidate::Fetched : CoverCandidate::Folder;
-            c.label = path_utf8(f.parent_path().filename()) + "/" + path_utf8(f.filename());
-            add(c);
-        }
-    }
-    // the full path of a picture file typed (or pasted) into the search: that file is a candidate, wherever it lives
-    if (!q.empty()) {
-        std::string typed = meta_->cov_query;
-        while (!typed.empty() && (typed.back() == ' ' || typed.back() == '"')) typed.pop_back();
-        while (!typed.empty() && (typed.front() == ' ' || typed.front() == '"')) typed.erase(typed.begin());
-        const fs::path tp = path_from_utf8(typed);
-        std::error_code ec;
-        if (!typed.empty() && tp.is_absolute() && is_picture_name(tp) && fs::is_regular_file(tp, ec)) {
-            bool dup = false;
-            for (const auto& s : seen) if (s == tp) { dup = true; break; }
-            if (!dup) {
-                seen.push_back(tp);
-                CoverCandidate c;
-                c.file = tp;
-                c.kind = CoverCandidate::Folder;
-                c.label = path_utf8(tp.parent_path().filename()) + "/" + path_utf8(tp.filename());
-                meta_->cov_items.push_back({0, c});
-            }
-        }
-    }
-    // a search by file name also looks into the folders around the track (the folder above it, two levels down)
-    if (!q.empty()) {
-        std::error_code ec;
-        const fs::path root = track.parent_path().has_parent_path() ? track.parent_path().parent_path() : track.parent_path();
-        int count = 0;
-        fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end;
-        for (; !ec && it != end && count < 300; it.increment(ec)) {
-            if (it.depth() > 2) { it.disable_recursion_pending(); continue; }
-            std::error_code e2;
-            if (!it->is_regular_file(e2) || !is_picture_name(it->path())) continue;
-            const std::string name = path_utf8(it->path().filename());
-            if (ascii_lower_str(name).find(q) == std::string::npos) continue;
-            CoverCandidate c;
-            c.file = it->path();
-            c.kind = path_utf8(it->path().parent_path().filename()) == kFetchedCoversDir ? CoverCandidate::Fetched : CoverCandidate::Folder;
-            c.label = path_utf8(it->path().parent_path().filename()) + "/" + name;
-            bool dup = false;
-            for (const auto& s : seen) if (s == c.file) { dup = true; break; }
-            if (dup) continue;
-            seen.push_back(c.file);
-            meta_->cov_items.push_back({0, c});
-            ++count;
-        }
-    }
-    const bool shows_none = q.empty() && cover_track_choice(meta_->cov_track) == kCoverNone;
-    if (shows_none) meta_->cov_items.insert(meta_->cov_items.begin() + 5, MetaCovItem{2, {}});   // (listed only while it is the choice: [DEL] on Automatic sets it)
-    {   // the picture in use goes to the top of the pictures (right under "Automatic"): the way to the options above it is short
-        const std::string use = cover_track_choice(meta_->cov_track);
-        const size_t top = q.empty() ? (shows_none ? 6 : 5) : 0;
-        if (!use.empty()) {
-            for (size_t i = top + 1; i < meta_->cov_items.size(); ++i) {
-                const MetaCovItem& it = meta_->cov_items[i];
-                if (it.special == 0 && choice_of(it.c) == use) { std::rotate(meta_->cov_items.begin() + static_cast<long>(top), meta_->cov_items.begin() + static_cast<long>(i), meta_->cov_items.begin() + static_cast<long>(i) + 1); break; }
-            }
-        }
-    }
-    if (q.empty()) {   // nothing to pick from: say how to get a picture in
-        bool any = false;
-        for (const MetaCovItem& it : meta_->cov_items) if (it.special == 0) { any = true; break; }
-        if (!any) meta_->cov_msg = "no picture found near this track: [/] and type the full path of a picture file (it is listed, ENTER picks it)";
-    }
+    const CoverListFound found = cover_options_gather(path_from_utf8(meta_->cov_track), paired_song_for_video(meta_->cov_track),
+                                                      meta_->hover_values[static_cast<size_t>(MetaField::Album)], meta_->cov_query);
+    meta_->cov_items = cover_options_items(meta_->cov_query, cover_track_choice(meta_->cov_track), found, &meta_->cov_msg);
     meta_->cov_sel = std::clamp(meta_->cov_sel, 0, std::max(0, static_cast<int>(meta_->cov_items.size()) - 1));
 }
 
@@ -239,7 +130,6 @@ void App::meta_sty_open() {
     meta_->sty_open = true;
     cov_undo_.clear();
     meta_->sty_sel = 0;
-    meta_->sty_pair = song_paired_with_video(path_from_utf8(path));
     meta_->sty_msg.clear();
     text_disengage();
 }
@@ -296,7 +186,7 @@ bool App::handle_meta_sty_key_inner(int key) {
         meta_->field = 0;
         return true;
     }
-    if (arrow && (key == 'A' || key == 'B')) { const int n = static_cast<int>(style_rows(settings_.video_mode, meta_->sty_pair, milkdrop_usable()).size()); meta_->sty_sel = (meta_->sty_sel + (key == 'A' ? n - 1 : 1)) % n; return true; }
+    if (arrow && (key == 'A' || key == 'B')) { const int n = static_cast<int>(style_rows().size()); meta_->sty_sel = (meta_->sty_sel + (key == 'A' ? n - 1 : 1)) % n; return true; }
     const std::string album = meta_->hover_values[static_cast<size_t>(MetaField::Album)];
     const std::string folder = path_utf8(path_from_utf8(meta_->sty_track).parent_path());
     CoverStyle st = cover_track_style(meta_->sty_track);
@@ -312,9 +202,8 @@ bool App::handle_meta_sty_key_inner(int key) {
     else if (!arrow && (key == kKeyDelete || key == 127 || key == 'd' || key == 'r')) reset = true;
     else if (key == '\r' || key == '\n' || key == ' ') dir = 1;
     if (!dir && !reset) return true;
-    const std::vector<StyleRow> list = style_rows(settings_.video_mode, meta_->sty_pair, milkdrop_usable());
+    const std::vector<StyleRow> list = style_rows();
     const StyleRow sel = list[static_cast<size_t>(std::clamp(meta_->sty_sel, 0, static_cast<int>(list.size()) - 1))];
-    if (!arrow && (key == '\r' || key == '\n') && sel == kStVideoEffect) { fxpick_open(3); return true; }   // ENTER on Video Effect: the list of all effects
     if (sel == kStCoverUndo) {
         if (dir <= 0) return true;
         if (cov_undo_.empty()) { meta_->sty_msg = "nothing to undo"; return true; }
@@ -352,53 +241,11 @@ bool App::handle_meta_sty_key_inner(int key) {
         meta_->sty_msg = "saved: all cover values of this track are 0%";
         return true;
     }
-    if (sel == kStMilkdropGo) {   // the MilkDrop settings of this track (ENTER / RIGHT)
-        if (dir <= 0) return true;
-        const std::string title = meta_->hover_values[static_cast<size_t>(MetaField::Title)];
-        if (meta_->sty_from_main && has_track_ && !audiobook_ && path_utf8(current_.path) == meta_->sty_track) {   // the playing track: the big video overlay on the MilkDrop visuals, with its settings open
-            meta_->sty_open = false;
-            meta_->sty_from_main = false;
-            mode_ = Mode::Browse;
-            milkdrop_overlay_open();
-            if (video_full_) milkdrop_menu_open(std::string(), title, Mode::Browse);   // (the same menu as in the main screen: it shows the playing track's individual settings)
-        } else milkdrop_menu_open(meta_->sty_track, title, Mode::MetaEdit);   // (another track, or the meta editor: its settings over this overlay; ESC comes back here)
-        return true;
-    }
     switch (sel) {
         case kStLook: case kStCoverContrast: case kStCoverBrightness: case kStCoverColors: case kStCoverGradSat: case kStCoverVivid: case kStCoverChroma:
             cover_style_row_step(st, sel, dir, reset);
             break;
-        case kStCoverOrThumb: {   // the mode of the track (the same one as in COVER OPTIONS)
-            int mode = cover_track_video_mode(meta_->sty_track);   // 0 as in the settings, 1 cover, 2 thumbnail, 3 plain disk, 4 thumbnail fallback
-            mode = reset ? 0 : (mode + (dir > 0 ? 1 : 4)) % 5;
-            set_cover_track_video_mode(meta_->sty_track, mode);
-            ++video_rev_;
-            snap_track_.clear();
-            static const char* const names[5] = {"as in the settings", "the cover", "the video thumbnail", "the plain disk", "the cover, else the video thumbnail"};
-            meta_->sty_msg = std::string("saved: ") + names[mode];
-            return true;
-        }
-        case kStVideoOn: case kStVideoLyrics: case kStVideoSize: case kStVideoEffect: case kStVideoContrast: case kStVideoBrightness:
-        case kStVideoColors: case kStVideoChroma: case kStVideoDither: case kStVideoBase: case kStVideoFxContrast: case kStVideoGradSat: case kStVideoResolution: case kStVideoRounded: {   // the video of this track (-1 = as in the VIDEO overlay / in Settings)
-            VideoTrackOpts o = cover_track_video_opts(meta_->sty_track);
-            video_opts_row_step(o, sel, dir, reset);
-            set_cover_track_video_opts(meta_->sty_track, o);
-            video_pic_key_.clear();
-            if (sel == kStVideoOn || sel == kStVideoResolution) { video_for_track_.clear(); ++video_rev_; force_redraw_ = true; }   // (video on / off, resolution: the video is set up again; a look only makes the picture again)
-            else if (sel == kStVideoSize) force_redraw_ = true;   // (the size changes the layout)
-            meta_->sty_msg = "saved";
-            return true;
-        }
-        case kStMilkdropGo: case kStResetCover: case kStSetCover: case kStZeroCover: case kStCoverUndo: break;   // (handled above)
-        case kStMp4Audio: {   // true / false (false = the song's own audio, as before)
-            VideoTrackOpts o = cover_track_video_opts(meta_->sty_track);
-            const int before = o.mp4audio;
-            o.mp4audio = reset ? -1 : (o.mp4audio == 1 ? -1 : 1);
-            set_cover_track_video_opts(meta_->sty_track, o);
-            if (o.mp4audio != before && has_track_ && meta_->sty_track == path_utf8(current_.path)) { reload_current_audio(); meta_->sty_msg = "saved: the audio is loaded again, at the same time"; }
-            else meta_->sty_msg = "saved: applies when the song starts the next time";
-            return true;
-        }
+        case kStResetCover: case kStSetCover: case kStZeroCover: case kStCoverUndo: break;   // (handled above)
         case kStAlbum: {
             const int now = cover_album_look(album, folder);
             set_cover_album_look(album, folder, reset ? -1 : cover_style_step(now, dir, kCoverLookCount - 1, 1));
@@ -467,7 +314,7 @@ bool App::meta_sty_gfx(const CoverImage& cover, int mode, int contrast, int brig
 std::vector<std::string> App::meta_sty_preview(int prev_w, int rows, const CoverStyle& st, int album_look, int screen_w) const {
     std::vector<std::string> out;
     if (fxpick_.open) return std::vector<std::string>(static_cast<size_t>(rows), std::string(static_cast<size_t>(prev_w), ' '));   // (the effect picker has a preview of its own, over this column: no picture is made for it)
-    const int look = st.look >= 0 ? st.look : album_look >= 0 ? album_look : (settings_.album_cover ? 1 + std::clamp(settings_.cover_mode, 0, 6) : 0);
+    const int look = st.look >= 0 ? st.look : album_look >= 0 ? album_look : cover_look_of(settings_);
     const int contrast = st.contrast >= 0 ? st.contrast : settings_.cover_contrast;
     const int brightness = st.brightness >= 0 ? st.brightness : settings_.cover_brightness;
     const int colors = st.colors >= 0 ? st.colors : settings_.cover_colors;
@@ -485,48 +332,7 @@ std::vector<std::string> App::meta_sty_preview(int prev_w, int rows, const Cover
             disk[i] = disk_gradient_ansi(settings_.disk_color, settings_.disk_color_end, t, settings_.disk_vivid) + disk[i] + "\x1b[0m";
         }
     };
-    // On a row of the video block the preview shows the video of the track instead: the same drawing as the video field (video_draw()), so the
-    // track's effect, contrast, brightness, colours, chromatic aberration and rounded corners apply, and it plays. The playing track uses the
-    // player of the field (in step with the audio; the field is not drawn while this overlay is open); another track uses a decoder of its
-    // own that runs while the preview is shown. A track without a video, or with its video off: the disk.
-    const std::vector<StyleRow> srows = style_rows(settings_.video_mode, meta_->sty_pair, milkdrop_usable());
-    const bool video_rows = settings_.video_mode && style_row_is_video(srows[static_cast<size_t>(std::clamp(meta_->sty_sel, 0, static_cast<int>(srows.size()) - 1))]);
-    const fs::path trk = path_from_utf8(meta_->sty_track);
-    const std::string vshown = video_rows ? video_shown_for(trk) : std::string();
-    bool vdone = false;
-    if (!vshown.empty()) {
-        const bool is_playing = has_track_ && path_utf8(current_.path) == meta_->sty_track;
-        const auto now = std::chrono::steady_clock::now();
-        VideoPlayer* vp = nullptr;
-        double vt = 0.0;
-        if (is_playing) vt = player_.poll_elapsed();
-        else {
-            if (sty_video_src_ != vshown) { sty_video_.set_source(vshown); sty_video_src_ = vshown; sty_video_t0_ = now; video_pic_key_.clear(); }
-            vp = &sty_video_;
-            vt = std::chrono::duration<double>(now - sty_video_t0_).count();
-        }
-        sty_video_seen_ = now;
-        // the video takes the whole preview column (less a column on each side) and all its rows but the note -- not just the disk's place
-        const int vw = std::max(dw, prev_w - 2), vh = std::max(dh, rows - 1);
-        const int lpad0 = std::max(0, (prev_w - vw) / 2);
-        const int W = meta_sty_panel_width(screen_w), panel_h = rows + 2;
-        const int start_col = 1 + std::max(0, (screen_w - W) / 2);
-        const int start_row = meta_sty_start_row(panel_h);
-        const int top0 = std::max(0, (rows - 1 - vh) / 2);
-        const bool second = meta_->sty_from_main && mode_ == Mode::MetaEdit && gfx_.active;   // (like the cover preview: the main screen's own picture stays in the first slot)
-        std::vector<std::string> vr;
-        if (video_draw(vr, vw, vh, (start_col - 1) + 1 + (kMetaStyPanelWidth - 2) + 1 + lpad0, start_row + top0, second, vt, 0, std::vector<std::string>(), 0, false, false, vp, &trk) &&
-            static_cast<int>(vr.size()) == vh) {
-            disk = std::move(vr);
-            dw = vw; dh = vh;
-            note = "the video of this track";
-            if (gfxs_.proto != GfxProto::None && (second ? gfx2_ : gfx_).active) { meta_->sty_pic = second ? 2 : 1; note += "  (image)"; }
-            vdone = true;
-        }
-    }
-    if (vdone) {
-        // (the rows are built below like those of the disk)
-    } else if (look > 0) {
+    if (look > 0) {
         CoverRequest rq;
         rq.path = meta_->sty_track;
         rq.title = meta_->hover_values[static_cast<size_t>(MetaField::Title)];   // (like the disk: the tag title, else the file name)
@@ -607,9 +413,7 @@ std::vector<std::string> App::build_meta_sty_panel(int screen_w) const {
     };
     auto look_text = [&](int own) { return own >= 0 ? std::string(cover_look_name(own)) : std::string("(default)"); };
     struct Row { const char* label; std::string value; };
-    const std::vector<StyleRow> list = style_rows(settings_.video_mode, meta_->sty_pair, milkdrop_usable());
-    const VideoTrackOpts vo = settings_.video_mode ? cover_track_video_opts(meta_->sty_track) : VideoTrackOpts();
-    static const char* const size_names[4] = {"regular", "cropped", "full", "framed"};
+    const std::vector<StyleRow> list = style_rows();
     auto row_of = [&](StyleRow id) -> Row {
         switch (id) {
             case kStLook: return {"Look of this track", look_text(st.look)};
@@ -619,32 +423,10 @@ std::vector<std::string> App::build_meta_sty_panel(int screen_w) const {
             case kStCoverGradSat: return {"Cover Gradient Saturation", pct(st.gsat, settings_.cover_grad_sat)};
             case kStCoverVivid: return {"Cover Gradient Vividness", pct(st.vivid, settings_.cover_vivid_eff())};
             case kStCoverChroma: return {"Cover Chromatic Aberration", named(st.chroma, settings_.cover_chroma, [](int v) { return std::string(chroma_name(v)); })};
-            case kStCoverOrThumb: {   // the same choice as COVER OPTIONS (this track) and the VIDEO overlay (the default of all tracks)
-                const int own = cover_track_video_mode(meta_->sty_track);
-                static const char* const dflt[4] = {"the cover", "the video thumbnail", "the plain disk", "the cover, else the thumbnail"};
-                static const char* const names[5] = {"", "the cover", "the video thumbnail", "the plain disk", "the cover, else the thumbnail"};
-                return {"Use Disk/Cover/Thumbnail", std::string(own == 0 ? dflt[std::clamp(settings_.video_cover, 0, 3)] : names[own]) + (own == 0 || own - 1 == std::clamp(settings_.video_cover, 0, 3) ? kDef : "")};
-            }
-            case kStVideoOn: return {"Video of this track", vo.on == 0 ? std::string("off") : std::string("on")};
-            case kStVideoLyrics: return {"Use Lyrics on Video", named(vo.lyrics, settings_.video_lyrics, [](int v) { return std::string(lyr_mode_name(v)); })};
-            case kStVideoSize: return {"Video Size", named(vo.size, settings_.video_size, [](int v) { return std::string(size_names[std::clamp(v, 0, 3)]); })};
-            case kStVideoEffect: return {"Video Effect", named(vo.fx, settings_.video_fx, [](int v) { return std::string(video_fx_name(v)); })};
-            case kStVideoBase: return {"Video Base Layer", named(vo.base, settings_.video_base, [](int v) { return std::string(base_name(v)); })};
-            case kStVideoFxContrast: return {"Video Effect Contrast", named(vo.fxc, settings_.video_fxc, [](int v) { return std::string(fxc_name(v)); })};
-            case kStVideoContrast: return {"Video Contrast", pct(vo.contrast, settings_.video_contrast)};
-            case kStVideoBrightness: return {"Video Brightness", pct(vo.brightness, settings_.video_brightness)};
-            case kStVideoColors: return {"Video Colors", pct(vo.colors, settings_.video_colors)};
-            case kStVideoChroma: return {"Video Chromatic Aberration", named(vo.chroma, settings_.video_chroma, [](int v) { return std::string(chroma_name(v)); })};
-            case kStVideoDither: return {"Video Dither Pattern", named(vo.dither, settings_.video_dither, [](int v) { return std::string(dither_name(v)); })};
-            case kStVideoGradSat: return {"Video Gradient Saturation", pct(vo.gsat, settings_.video_grad_sat)};
-            case kStVideoResolution: return {"Video Resolution", named(vo.res, settings_.video_res, [](int v) { return std::string(video_res_name(v)); })};
-            case kStVideoRounded: return {"Video Rounded Corners", named(vo.round, settings_.video_round ? 1 : 0, [](int v) { return std::string(v ? "on" : "off"); })};
-            case kStMp4Audio: return {"Use mp4 audio for this track", vo.mp4audio == 1 ? std::string("true") : std::string("false")};
             case kStResetCover: return {"Reset cover to default settings", "[ENTER]"};
             case kStSetCover: return {"Set individual cover settings as default settings", "[ENTER]"};
             case kStZeroCover: return {"Set all values to 0%", "[ENTER]"};
             case kStCoverUndo: return {"Undo change", "[ENTER]"};
-            case kStMilkdropGo: return {"Go to MilkDrop settings", "[ENTER]"};
             case kStAlbum: break;
         }
         return {"Look of the whole album", look_text(album_look)};
@@ -668,10 +450,8 @@ std::vector<std::string> App::build_meta_sty_panel(int screen_w) const {
         if (i == 0) head("Look");
         else if (id == kStCoverContrast) head("Cover Behind Disk Settings");   // (contrast, brightness, colors, gradient and chromatic aberration only work on the cover behind the disk)
         else if (id == kStResetCover) head("INDIVIDUAL TRACK SETTINGS MANAGEMENT");
-        else if (id == kStMilkdropGo) head("MilkDrop");
         else if (id == kStAlbum) head("Album");
         std::string t = " " + pad_right(rows[static_cast<size_t>(i)].label, 27) + " \u25c0 " + rows[static_cast<size_t>(i)].value + " \u25b6";
-        if (id == kStMilkdropGo) t = std::string(" ") + rows[static_cast<size_t>(i)].label + "  " + rows[static_cast<size_t>(i)].value;   // (a long label: no arrows, no cut)
         if (id == kStResetCover || id == kStSetCover || id == kStZeroCover || id == kStCoverUndo) {   // a button: [ENTER] on the right, in the legend colours while there is nothing to do
             const bool on = id == kStCoverUndo ? !cov_undo_.empty() : id == kStZeroCover ? !(st.contrast == 0 && st.brightness == 0 && st.colors == 0 && st.chroma == 0 && st.gsat == 0 && st.vivid == 0) : id == kStSetCover ? cover_style_differs(st) : st.look >= 0 || st.contrast >= 0 || st.brightness >= 0 || st.colors >= 0 || st.chroma >= 0 || st.gsat >= 0 || st.vivid >= 0;
             const std::string lab = pad_right(truncate_str(std::string(" ") + rows[static_cast<size_t>(i)].label, left_w - 10), left_w - 10);
@@ -737,16 +517,10 @@ bool App::handle_meta_cov_key(int key) {
         return true;
     }
     if (key == 9) {   // TAB: the disk options -> the pictures -> the search field -> ...
-        const bool has_modes = n > 0 && meta_->cov_items[0].special >= 10;
-        const bool in_modes = !meta_->cov_search && n > 0 && meta_->cov_items[static_cast<size_t>(std::clamp(meta_->cov_sel, 0, n - 1))].special >= 10;
+        const bool has_modes = cover_options_has_modes(meta_->cov_items);
+        const bool in_modes = !meta_->cov_search && n > 0 && meta_->cov_items[static_cast<size_t>(std::clamp(meta_->cov_sel, 0, n - 1))].special >= kCoverModeFirst;
         auto select_picture = [&]() {   // the picture in use (else Automatic, else the first)
-            const std::string use = cover_track_choice(meta_->cov_track);
-            int at = -1;
-            for (int i = 0; i < n && at < 0; ++i) {
-                const MetaCovItem& it = meta_->cov_items[static_cast<size_t>(i)];
-                if ((it.special == 1 && use.empty()) || (it.special == 0 && !use.empty() && choice_of(it.c) == use)) at = i;
-            }
-            if (at < 0) for (int i = 0; i < n && at < 0; ++i) if (meta_->cov_items[static_cast<size_t>(i)].special < 10) at = i;
+            const int at = cover_options_picture_row(meta_->cov_items, cover_track_choice(meta_->cov_track));
             if (at >= 0) meta_->cov_sel = at;
         };
         if (meta_->cov_search) {   // the search field -> the disk options (when listed), else the pictures
@@ -775,21 +549,18 @@ bool App::handle_meta_cov_key(int key) {
     if (key == 't' && !arrow) { meta_toggle_cover_res(); meta_->cov_msg = meta_->status; return true; }   // the same switch as in the meta editor
     if ((key == '\r' || key == '\n') && n > 0) {
         const MetaCovItem& it = meta_->cov_items[static_cast<size_t>(meta_->cov_sel)];
-        std::string choice;
-        std::string what;
-        if (it.special == 1) { choice = ""; what = "automatic: Settings -> Cover Search decides again"; }
-        else if (it.special == 2) { choice = kCoverNone; what = "no cover (the disk is shown)"; }
-        else { choice = choice_of(it.c); what = apply_font_map(it.c.label, settings_.font_map); }
-        if (it.special >= 10) {   // Cover, Disk or Thumbnail of this track: a mode of its own, the picture choice stays as it is
-            const int mode = it.special - 10;   // 0 as in the settings, 1 cover, 2 thumbnail, 3 plain disk, 4 thumbnail fallback
+        if (it.special >= kCoverModeFirst) {   // Cover, Disk or Thumbnail of this track: a mode of its own, the picture choice stays as it is
+            const int mode = it.special - kCoverModeFirst;   // 0 as in the settings, 1 cover, 2 thumbnail, 3 plain disk, 4 thumbnail fallback
             set_cover_track_video_mode(meta_->cov_track, mode);
             ++video_rev_;
             snap_track_.clear();
             meta_->cov_open = false;
-            static const char* const names[5] = {"as in the VIDEO SETTINGS", "the cover", "a frame of its video, else the cover", "the plain disk", "the cover, a frame of its video when it has no cover"};
-            meta_->status = std::string("this track shows: ") + names[mode] + ((mode == 2 || mode == 4) && video_source_for(path_from_utf8(meta_->cov_track)).empty() ? " (no video yet: the cover is used)" : "");
+            meta_->status = std::string("this track shows: ") + cover_mode_status(mode) + ((mode == 2 || mode == 4) && video_source_for(path_from_utf8(meta_->cov_track)).empty() ? " (no video yet: the cover is used)" : "");
             return true;
         }
+        const std::string choice = cover_options_choice(it);
+        const std::string what = it.special == 1 ? std::string("automatic: Settings -> Cover Search decides again")
+                               : it.special == 2 ? std::string("no cover (the disk is shown)") : apply_font_map(it.c.label, settings_.font_map);
         set_cover_track_choice(meta_->cov_track, choice);
         // the picture chosen for this track weighs most: the track now shows the cover (no thumbnail over it, whatever the settings say); Automatic gives the decision back to the settings
         set_cover_track_video_mode(meta_->cov_track, choice.empty() ? 0 : 1);
@@ -801,7 +572,8 @@ bool App::handle_meta_cov_key(int key) {
     }
     if ((key == kKeyDelete || key == 127 || key == 'd') && n > 0) {
         const MetaCovItem& it = meta_->cov_items[static_cast<size_t>(meta_->cov_sel)];
-        if (it.special == 1 || (it.special == 0 && it.c.kind == CoverCandidate::Embedded)) {   // no picture to take away: this track gets no cover at all
+        const CoverDelete what = cover_options_delete(it);
+        if (what == CoverDelete::NoCover) {   // no picture to take away: this track gets no cover at all
             set_cover_track_choice(meta_->cov_track, kCoverNone);
             set_cover_track_video_mode(meta_->cov_track, 1);
             ++video_rev_;
@@ -811,8 +583,9 @@ bool App::handle_meta_cov_key(int key) {
             for (size_t i = 0; i < meta_->cov_items.size(); ++i) if (meta_->cov_items[i].special == 2) { meta_->cov_sel = static_cast<int>(i); break; }
             return true;
         }
-        if (it.special != 0) { meta_->cov_msg = it.special == 2 ? "this track has no cover already" : "nothing to delete here"; return true; }
-        if (!cover_deletable(it.c)) { meta_->cov_msg = "this picture cannot be deleted"; return true; }
+        if (what == CoverDelete::AlreadyNone) { meta_->cov_msg = "this track has no cover already"; return true; }
+        if (what == CoverDelete::Nothing) { meta_->cov_msg = "nothing to delete here"; return true; }
+        if (what == CoverDelete::NotDeletable) { meta_->cov_msg = "this picture cannot be deleted"; return true; }
         meta_->cov_ask_delete = true;
         return true;
     }
@@ -905,16 +678,15 @@ std::vector<std::string> App::build_meta_cov_panel(int screen_w) const {
     std::vector<Row> top, pics;
     for (int k = 0; k < n; ++k) {
         const MetaCovItem& it = meta_->cov_items[static_cast<size_t>(k)];
-        if (it.special >= 10) {
+        if (it.special >= kCoverModeFirst) {
             if (top.empty()) top.push_back(heading("The disk shows"));
-            static const char* const labels[5] = {"As in the settings (default)", "The cover", "The video thumbnail, else the cover", "The plain disk", "The cover, else the video thumbnail"};
-            top.push_back({k, std::string(it.special - 10 == vmode_now ? "(o) " : "( ) ") + labels[it.special - 10]});
+            top.push_back({k, std::string(it.special - kCoverModeFirst == vmode_now ? "(o) " : "( ) ") + cover_mode_label(it.special - kCoverModeFirst)});
         } else if (it.special == 1) {
             pics.push_back({k, std::string(cur.empty() ? "(o) " : "( ) ") + "Automatic (as in Settings)"});
         } else if (it.special == 2) {
             pics.push_back({k, "(o) No cover: the disk is shown"});
         } else {
-            pics.push_back({k, std::string(choice_of(it.c) == cur ? "[x] " : "[ ] ") + apply_font_map(it.c.label, settings_.font_map)});
+            pics.push_back({k, std::string(cover_choice_of(it.c) == cur ? "[x] " : "[ ] ") + apply_font_map(it.c.label, settings_.font_map)});
         }
     }
     const Row pics_head = heading(meta_->cov_query.empty() ? "Picture of this track" : "Pictures matching");

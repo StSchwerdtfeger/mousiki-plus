@@ -9,6 +9,7 @@
 // Without Kitty / Sixel the same three looks are drawn with braille dots (the cover dithered; behind the disk: the turning disk
 // with every cell lit by the cover under it).
 #include "app.h"
+#include "cover_look_rules.h"
 #include "cover_style_edit.h"
 #include "vivid.h"
 #include "app_state_phone.h"
@@ -86,10 +87,7 @@ double wave_phase_now() {
 } // namespace
 
 // The look of the cover mode: the ASCII modes (5 Cover ASCII, 6 Cover ASCII with Gradient) look like Just Cover (0) / Cover with Gradient (1), in braille dots.
-int App::cover_mode_look() const {
-    const int m = std::clamp(eff_cover_mode(), 0, 6);
-    return m >= 5 ? m - 5 : m;
-}
+int App::cover_mode_look() const { return muisc::cover_mode_look(eff_cover_mode()); }
 
 const char* cover_look_name(int look) {
     static const char* const kLooks[] = {"Disk (no cover)", "Just Cover", "Cover with Gradient", "Cover behind Disk", "Cover behind Disk v2",
@@ -116,21 +114,16 @@ int App::album_look_override() const {
     if (st.look >= 0) return st.look;
     return look_cache_val_;
 }
-int App::eff_cover_contrast() const { if (cover_ovr_.on) return cover_ovr_.contrast; const int v = track_style().contrast; return v >= 0 ? v : settings_.cover_contrast; }
-int App::eff_cover_brightness() const { if (cover_ovr_.on) return cover_ovr_.brightness; const int v = track_style().brightness; return v >= 0 ? v : settings_.cover_brightness; }
-int App::eff_cover_chroma() const { if (cover_ovr_.on) return cover_ovr_.chroma; const int v = track_style().chroma; return v >= 0 ? v : settings_.cover_chroma; }
-int App::eff_cover_colors() const { if (cover_ovr_.on) return cover_ovr_.colors; const int v = track_style().colors; return v >= 0 ? v : settings_.cover_colors; }
+// (the STYLE overlay's preview draws with its own values: cover_ovr_)
+int App::eff_cover_contrast() const { return cover_ovr_.on ? cover_ovr_.contrast : cover_values(track_style(), settings_).contrast; }
+int App::eff_cover_brightness() const { return cover_ovr_.on ? cover_ovr_.brightness : cover_values(track_style(), settings_).brightness; }
+int App::eff_cover_chroma() const { return cover_ovr_.on ? cover_ovr_.chroma : cover_values(track_style(), settings_).chroma; }
+int App::eff_cover_colors() const { return cover_ovr_.on ? cover_ovr_.colors : cover_values(track_style(), settings_).colors; }
 bool App::cover_style_differs(const CoverStyle& st) const { return muisc::cover_style_differs(st, settings_); }
-int App::eff_cover_vivid() const { if (cover_ovr_.on) return cover_ovr_.vivid; const int v = track_style().vivid; return v >= 0 ? v : settings_.cover_vivid_eff(); }
-int App::eff_cover_gsat() const { if (cover_ovr_.on) return cover_ovr_.gsat; const int v = track_style().gsat; return v >= 0 ? v : settings_.cover_grad_sat; }
-bool App::eff_album_cover() const {
-    const int o = album_look_override();
-    return o < 0 ? settings_.album_cover : o > 0;
-}
-int App::eff_cover_mode() const {
-    const int o = album_look_override();
-    return o > 0 ? o - 1 : settings_.cover_mode;
-}
+int App::eff_cover_vivid() const { return cover_ovr_.on ? cover_ovr_.vivid : cover_values(track_style(), settings_).vivid; }
+int App::eff_cover_gsat() const { return cover_ovr_.on ? cover_ovr_.gsat : cover_values(track_style(), settings_).gsat; }
+bool App::eff_album_cover() const { return cover_look_shows_cover(album_look_override(), settings_); }
+int App::eff_cover_mode() const { return cover_look_mode(album_look_override(), settings_); }
 
 // CTRL+t / CTRL+z (HKeyCoverPrev / HKeyCoverNext): the look of the disk one step back / forward, only while Eliment Disk / Cover is
 // on. Music player: the plain disk, then the seven Cover Modes (Album Cover on). Audio books: the default picture, the cover with
@@ -138,20 +131,17 @@ int App::eff_cover_mode() const {
 void App::cycle_cover_look(int dir) {
     if (!settings_.element_disk) { status_line_ = "cover look: Eliment Disk / Cover is off (Settings -> ANIMA/VIZ -> DISK)"; return; }
     if (audiobook_) {
-        static const char* const kBook[] = {"Default Picture", "Book Cover with Gradient Wave", "Book Cover"};
-        int cur = !settings_.book_cover ? 0 : settings_.book_cover_wave ? 1 : 2;
-        cur = (cur + dir + 3) % 3;
-        settings_.book_cover = cur != 0;
-        if (cur != 0) settings_.book_cover_wave = cur == 1;
+        const int cur = (book_look_of(settings_) + dir + kBookLookCount) % kBookLookCount;
+        book_look_set(settings_, cur);
         save_settings(settings_);
-        status_line_ = std::string("cover look: ") + kBook[cur];
+        status_line_ = std::string("cover look: ") + book_look_name(cur);
         force_redraw_ = true;
         return;
     }
     // a track with its own look (Style Option), or an album with one: that one changes, Settings stay as they are
     const int own = album_look_override();
     if (own >= 0) {
-        const int next = (own + dir + kCoverLookCount) % kCoverLookCount;
+        const int next = cover_look_step(own, dir);
         const bool of_track = track_style().look >= 0;
         if (of_track) { CoverStyle st = track_style(); st.look = next; set_cover_track_style(path_utf8(current_.path), st); }
         else set_cover_album_look(display_metadata().album, path_utf8(current_.path.parent_path()), next);
@@ -159,10 +149,8 @@ void App::cycle_cover_look(int dir) {
         force_redraw_ = true;
         return;
     }
-    int cur = settings_.album_cover ? 1 + std::clamp(settings_.cover_mode, 0, 6) : 0;
-    cur = (cur + dir + kCoverLookCount) % kCoverLookCount;
-    settings_.album_cover = cur != 0;
-    if (cur != 0) settings_.cover_mode = cur - 1;
+    const int cur = cover_look_step(cover_look_of(settings_), dir);
+    cover_look_set(settings_, cur);
     save_settings(settings_);
     status_line_ = std::string("cover look: ") + cover_look_name(cur) + (cur != 0 && !player_cover() ? "  (this track has no cover: the disk is shown)" : "");
     force_redraw_ = true;

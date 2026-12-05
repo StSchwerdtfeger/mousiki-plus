@@ -24,6 +24,7 @@
 #include <array>
 #include "meta_editor.h"
 #include "cover_art.h"
+#include "cover_options_list.h"
 #include "cover_store.h"   // CoverCandidate
 #include "local_source.h"
 
@@ -31,7 +32,6 @@ namespace muisc {
 
 namespace fs = std::filesystem;
 
-struct MetaCovItem { int special = 0; CoverCandidate c; };   // special: 0 a picture, 1 "automatic" (the search decides), 2 "no cover", 3 "video thumbnail, else cover"
 
 struct MetaSaveJob {
     bool active = false;
@@ -92,7 +92,6 @@ struct MetaState {
     int pane_col = 0;     // screen column of the FIELDS panel (where a full-resolution cover picture starts)
     bool sty_open = false;
     int sty_sel = 0;
-    bool sty_pair = false;   // the track is a song paired with a video: the row "Use mp4 audio for this song" is listed (worked out when the overlay opens)
     std::string sty_track;
     std::string sty_msg;
     int sty_pic = 0;

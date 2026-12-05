@@ -3,6 +3,7 @@
 // The sound is the player's as always; the picture only follows its clock (video_player.h).
 #include <cstdio>
 #include "app.h"
+#include "video_track_rules.h"
 #include "scope_window.h"
 #include "milkdrop.h"
 #include "chladni.h"
@@ -307,75 +308,28 @@ std::string App::video_shown_for(const fs::path& track) const {
     return video_source_for(track);
 }
 
-int App::video_size_for(const fs::path& track) const {
-    const int own = track.empty() ? -1 : video_own(path_utf8(track)).size;
-    return std::clamp(own >= 0 ? own : settings_.video_size, 0, 3);
-}
-
-bool App::video_lyrics_for(const fs::path& track) const {
-    const int own = track.empty() ? -1 : video_own(path_utf8(track)).lyrics;
-    return own >= 0 ? own != 0 : settings_.video_lyrics;
-}
-
-bool App::video_round_for(const fs::path& track) const {
-    const int own = track.empty() ? -1 : video_own(path_utf8(track)).round;
-    return own >= 0 ? own != 0 : settings_.video_round;
-}
-
-int App::video_res_for() const {
-    const int own = has_track_ && !current_.path.empty() ? video_own(path_utf8(current_.path)).res : -1;
-    return std::clamp(own >= 0 ? own : settings_.video_res, 0, 2);
-}
+// (the rules: video_track_rules.cpp; a track without a path has no options of its own)
+VideoTrackOpts App::video_own_for(const fs::path& track) const { return track.empty() ? VideoTrackOpts() : video_own(path_utf8(track)); }
+int App::video_size_for(const fs::path& track) const { return video_size_of(video_own_for(track), settings_); }
+bool App::video_lyrics_for(const fs::path& track) const { return video_lyrics_of(video_own_for(track), settings_); }
+bool App::video_round_for(const fs::path& track) const { return video_round_of(video_own_for(track), settings_); }
+int App::video_res_for() const { return video_res_of(has_track_ ? video_own_for(current_.path) : VideoTrackOpts(), settings_); }
 
 int App::video_pic_width() const {
-    const int res = video_res_for();
-    int w = video_res_width(res, gfxs_.proto == GfxProto::Sixel);
-    if (res > 0 && video_.has_video()) w = std::min(w, std::max(640, video_.source_width()));   // (no point in decoding wider than the video itself)
-    if (gfxs_.proto == GfxProto::Sixel && sixel_auto_pct_ < 100) w = std::max(320, (w * sixel_auto_pct_ / 100) & ~7);   // (the terminal is too slow for this width: see app.cpp)
-    return w;
+    // (sixel_auto_pct_: the terminal is too slow for the full width, see app.cpp)
+    return video_pic_width_of(video_res_for(), gfxs_.proto == GfxProto::Sixel, video_.has_video() ? video_.source_width() : -1, sixel_auto_pct_);
 }
 
-VideoLook App::video_look_for(const fs::path& track) const {
-    const VideoTrackOpts o = track.empty() ? VideoTrackOpts() : video_own(path_utf8(track));
-    VideoLook l;
-    l.fx = o.fx < 0 && !settings_.video_fx_on ? 0 : video_fx_canon(std::clamp(o.fx >= 0 ? o.fx : settings_.video_fx, 0, kVideoFxCount - 1));
-    l.contrast = o.contrast >= 0 ? o.contrast : settings_.video_contrast;
-    l.brightness = o.brightness >= 0 ? o.brightness : settings_.video_brightness;
-    l.colors = o.colors >= 0 ? o.colors : settings_.video_colors;
-    l.chroma = o.chroma >= 0 ? o.chroma : settings_.video_chroma;
-    l.dither = o.dither >= 0 ? o.dither : settings_.video_dither;
-    l.base = o.base >= 0 ? o.base : settings_.video_base;
-    l.fxc = o.fxc >= 0 ? o.fxc : settings_.video_fxc;
-    if (video_fx_uses_gradient(l.fx)) { l.grad = video_fx_gradient(settings_); if (o.gsat >= 0) l.grad.sat = o.gsat; if (o.gvivid >= 0) l.grad.vivid = o.gvivid; }
-    return l;
-}
+VideoLook App::video_look_for(const fs::path& track) const { return video_look_of(video_own_for(track), settings_); }
 
 // The look of the MilkDrop pictures: their own effect (MilkDropEffect=) and dither pattern (MilkDropDither=) with the video's base layer, effect contrast and
 // gradient; and the grade of the visuals overlay (Brightness, Saturation, Contrast: milkdrop_bright / _sat / _contrast); no chromatic aberration.
 VideoLook App::milkdrop_look() const {
-    VideoLook l;
-    l.fx = !milkdrop_eff().fx_on ? 0 : video_fx_canon(std::clamp(md_track_fx_ >= 0 && mode_ != Mode::Settings ? md_track_fx_ : settings_.milkdrop_fx, 0, kVideoFxCount - 1));   // (the track's own first; Settings shows its own value; Use Effect off: none)
-    l.dither = settings_.milkdrop_dither;   // (its own: MilkDropDither=; before, the video's)
-    l.base = settings_.video_base;
-    l.fxc = settings_.video_fxc;
-    l.brightness = std::clamp(settings_.milkdrop_bright, 0, 100);   // the grade: MilkDrop's own Brightness / Saturation / Contrast
-    l.colors = std::clamp(settings_.milkdrop_sat, 0, 100);
-    l.contrast = std::clamp(settings_.milkdrop_contrast, 0, 100);
-    l.black = 14;   // MilkDrop's dark parts are never quite black (about 5-12 of 255), and an effect's glow lifts them more: a black point makes them black
-    if (video_fx_uses_gradient(l.fx)) l.grad = video_fx_gradient(settings_);
-    return l;
+    // (the track's own effect first; Settings shows its own value; Use Effect off: none)
+    return milkdrop_look_of(settings_, milkdrop_eff().fx_on, mode_ != Mode::Settings ? md_track_fx_ : -1);
 }
 
-VideoLook App::chladni_look() const {
-    VideoLook l;
-    l.fx = !settings_.chladni.fx_on ? 0 : video_fx_canon(std::clamp(settings_.chladni.fx, 0, kVideoFxCount - 1));
-    l.dither = settings_.chladni.dither;
-    l.base = settings_.video_base;
-    l.fxc = settings_.video_fxc;
-    l.black = 0;
-    if (video_fx_uses_gradient(l.fx)) l.grad = video_fx_gradient(settings_);
-    return l;
-}
+VideoLook App::chladni_look() const { return chladni_look_of(settings_); }
 
 void App::chladni_colour(int hue, int& r, int& g, int& b) const {
     osci_palette_rgb(settings_, settings_.chladni.palette, static_cast<float>(hue) / 255.0f, r, g, b);
@@ -392,11 +346,7 @@ double App::chladni_feed() const {
     return dt;
 }
 
-int App::video_fx_for(const fs::path& track) const {
-    const int own = track.empty() ? -1 : video_own(path_utf8(track)).fx;
-    if (own < 0 && !settings_.video_fx_on) return 0;   // (Effect Toggle off: none; a track's own effect is always in force)
-    return video_fx_canon(std::clamp(own >= 0 ? own : settings_.video_fx, 0, kVideoFxCount - 1));
-}
+int App::video_fx_for(const fs::path& track) const { return video_fx_of(video_own_for(track), settings_); }
 
 void App::video_ensure_source() const {
     const std::string cur = path_utf8(current_.path);
@@ -1535,26 +1485,8 @@ bool App::vfull_wants_md() const {
 }
 
 App::VFullLayout App::vfull_layout() const {
-    VFullLayout l;
-    l.md_ok = milkdrop_usable();
-    int L = std::clamp(settings_.video_layout, 0, 4);
-    if (L == 4 && !l.md_ok) L = 3;   // (the quartet needs MilkDrop: without it the video + both)
-    l.video_l = L;
-    if (vfull_wants_md() && l.md_ok) {
-        l.source_md = true;
-        switch (std::clamp(settings_.milkdrop_layout, 0, 4)) {
-            case 0: l.main_md = true; break;
-            case 1: l.main_md = true; l.has_o = true; break;
-            case 2: l.main_md = true; l.has_o = l.has_s = true; break;
-            case 3: l.kind = 1; l.has_o = l.has_s = true; break;
-            default: l.kind = 2; break;
-        }
-    } else if (L == 4) {
-        l.kind = 1; l.has_o = l.has_s = true;
-    } else {
-        l.has_o = vl_has_osci(L); l.has_s = vl_has_spectro(L);
-    }
-    return l;
+    const bool md_ok = milkdrop_usable();
+    return video_full_layout(settings_.video_layout, settings_.milkdrop_layout, md_ok, md_ok && vfull_wants_md());
 }
 
 std::string App::build_video_full(int W, const char* clear_prefix) const {

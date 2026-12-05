@@ -61,19 +61,3 @@ TEST(cover_undo_restores_the_settings_part) {
     CHECK_EQ(s.cover_contrast, 55);
     CHECK_EQ(s.cover_vivid, 20);
 }
-
-TEST(video_opts_rows_step) {
-    VideoTrackOpts o;
-    video_opts_row_step(o, kStVideoOn, +1, false);
-    CHECK_EQ(o.on, 0);                                 // off for this track
-    video_opts_row_step(o, kStVideoOn, +1, false);
-    CHECK_EQ(o.on, -1);                                // as in the settings again
-    video_opts_row_step(o, kStVideoSize, +1, false);
-    CHECK_EQ(o.size, 0);
-    video_opts_row_step(o, kStVideoSize, -1, false);
-    CHECK_EQ(o.size, -1);
-    video_opts_row_step(o, kStVideoResolution, -1, false);
-    CHECK_EQ(o.res, 2);
-    video_opts_row_step(o, kStVideoResolution, +1, true);
-    CHECK_EQ(o.res, -1);
-}

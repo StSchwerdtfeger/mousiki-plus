@@ -7093,6 +7093,156 @@ def meta_editor_flow(binary, root, scripts):
         sess.kill()
 
 
+def cover_look_keys(binary, root, scripts):
+    """CTRL+z / CTRL+t (Cover Look Forward / Back) on the main screen: the plain disk and the seven cover looks one step on / back, round
+    (saved as AlbumCover= / CoverMode=); a track with a look of its own (the STYLE overlay) changes its own look, Settings stay as they are."""
+    lib = os.path.join(root, "cl_music")
+    make_wav(os.path.join(lib, "Album", "Alpha Song.wav"), 6)
+    make_png(os.path.join(lib, "Album", "cover.png"))
+    home = os.path.join(root, "cl_home")
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    cfg = os.path.join(cfgdir, "config.txt")
+    with open(cfg, "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nAutoPlay=false\nUseLyrics=false\nUpdateCheck=false\nAlbumCover=false\n" % lib)
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+    def look():
+        vals = {}
+        for l in open(cfg, encoding="utf-8").read().splitlines():
+            if l.startswith("AlbumCover=") or l.startswith("CoverMode="):
+                k, v = l.split("=", 1)
+                vals[k] = v
+        return "off" if vals.get("AlbumCover") == "false" else vals.get("CoverMode", "?")
+    def open_style():
+        sess.send("M", 2.0)
+        sess.send(b"\t", 0.6)                     # the library
+        sess.send(b"\r", 0.6)                     # the fields
+        for _ in range(6):
+            sess.send(b"\x1b[B", 0.25)
+        sess.send(b"\x1b[C", 0.4)                 # STYLE
+        sess.send(b"\r", 1.0)
+    def leave_meta():
+        for _ in range(6):
+            if "META EDITOR" not in sess.text():
+                return True
+            sess.send(b"\x1b", 0.8)
+        return "META EDITOR" not in sess.text()
+    try:
+        sess.wait_for(lambda t: "Alpha Song" in t, 10)
+        sess.send(b"\r", 2.0)                     # play it
+        seen = []
+        for _ in range(8):
+            sess.send(b"\x1a", 0.7)               # CTRL+z
+            seen.append(look())
+        check(seen == ["cover", "gradient", "disk", "disk2", "full", "ascii", "ascii2", "off"], "cover look keys: CTRL+z goes through the looks, round: %r" % seen)
+        back = []
+        for _ in range(2):
+            sess.send(b"\x14", 0.7)               # CTRL+t
+            back.append(look())
+        check(back == ["ascii2", "ascii"], "cover look keys: CTRL+t goes back: %r" % back)
+        # a look of the track's own (the STYLE overlay over the main screen: Look, one step on = Disk (no cover)), then CTRL+z changes that one
+        open_style()
+        sess.send(b"\x1b[C", 0.8)                 # Look of this track: Disk (no cover)
+        check("Disk (no cover)" in sess.text(), "cover look keys: the track gets a look of its own")
+        check(leave_meta(), "cover look keys: back on the main screen")
+        before = look()
+        sess.send(b"\x1a", 0.8)
+        check(look() == before, "cover look keys: with a look of the track's own, Settings stay (%s, %s)" % (before, look()))
+        open_style()
+        line = [l.strip()[:90] for l in sess.screen.display if "Look of this track" in l][:1]
+        check(bool(line) and "Just Cover" in line[0], "cover look keys: CTRL+z changed the track's own look: %r" % line)
+    finally:
+        sess.kill()
+
+
+def cover_options_flow(binary, root, scripts):
+    """COVER OPTIONS (the meta editor's first button): the disk modes and the pictures near the track are listed; a search by file name
+    finds a picture in a folder next to the track's; ENTER on a picture makes it the track's cover (marked [x] when the list opens again);
+    TAB goes on to the search field and on to the disk modes, ENTER on one sets what the disk shows; d on a picture asks first and deletes it
+    from the disk on y; d on Automatic gives the track no cover at all (the "No cover" row is listed then)."""
+    lib = os.path.join(root, "co_music")
+    make_wav(os.path.join(lib, "Album", "Alpha Song.wav"), 6)
+    make_png(os.path.join(lib, "Album", "cover.png"))
+    make_png(os.path.join(lib, "Album", "back.png"))
+    os.makedirs(os.path.join(lib, "Other"), exist_ok=True)
+    make_png(os.path.join(lib, "Other", "zeta_pic.png"))
+    home = os.path.join(root, "co_home")
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nAutoPlay=false\nUseLyrics=false\nUpdateCheck=false\n" % lib)
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+    def line(t):
+        for l in sess.screen.display:
+            if t in l:
+                return l.strip()[:120]
+        return ""
+    def idx(t):
+        for i, l in enumerate(sess.screen.display):
+            if t in l:
+                return i
+        return -1
+    def open_cover_options():
+        sess.send(b"\r", 0.6)                     # the fields
+        for _ in range(6):
+            sess.send(b"\x1b[B", 0.25)            # past GENRE: the buttons (the first one: COVER OPTIONS)
+        sess.send(b"\r", 1.2)
+    def reopen():
+        sess.send(b"\r", 1.2)                     # (the list closes back onto its button)
+    def search(text):
+        sess.send("/", 0.4)
+        sess.send(text, 0.8)
+        sess.send(b"\r", 0.6)                     # (the field lets go of the keys; the first hit is highlighted)
+    try:
+        sess.wait_for(lambda t: "Alpha Song" in t, 10)
+        sess.send("M", 2.0)
+        sess.send(b"\t", 0.6)                     # the library
+        open_cover_options()
+        t = sess.text()
+        check("COVER OPTIONS" in t and "The disk shows" in t, "cover options: opens with the disk modes")
+        check("(o) Automatic (as in Settings)" in t, "cover options: Automatic is the choice of a track without one: %r" % line("Automatic"))
+        check("[ ] " in line("back.png") and "[ ] " in line("cover.png"), "cover options: both pictures of the folder are listed: %r %r" % (line("back.png"), line("cover.png")))
+        check("No cover" not in t, "cover options: No cover is listed only while it is the choice")
+        search("back")
+        check("Pictures matching" in sess.text() and "back.png" in sess.text() and "cover.png" not in sess.text(), "cover options: the search lists only the matching pictures")
+        sess.send(b"\r", 1.0)
+        check("cover of this track:" in sess.text() and "back.png" in line("cover of this track"), "cover options: ENTER makes the picture the track's cover: %r" % line("cover of this track"))
+        check("COVER OPTIONS" not in sess.text(), "cover options: ENTER closes the list")
+        reopen()
+        check("[x] " in line("back.png") and "[ ] " in line("cover.png"), "cover options: the picture in use is marked: %r" % line("back.png"))
+        check("( ) Automatic" in sess.text(), "cover options: Automatic is no longer the choice")
+        check(0 <= idx("back.png") < idx("cover.png"), "cover options: the picture in use goes to the top of the pictures (%d, %d)" % (idx("back.png"), idx("cover.png")))
+        search("zeta")
+        check("zeta_pic.png" in sess.text(), "cover options: a search looks into the folders next to the track's: %r" % line("zeta"))
+        sess.send("d", 0.6)
+        check("Delete this picture from the disk?" in sess.text(), "cover options: d asks before a picture is deleted")
+        sess.send("n", 0.6)
+        check(os.path.exists(os.path.join(lib, "Other", "zeta_pic.png")) and "Delete this picture" not in sess.text(), "cover options: n keeps the picture")
+        sess.send("d", 0.6)
+        sess.send("y", 1.0)
+        check(not os.path.exists(os.path.join(lib, "Other", "zeta_pic.png")) and "picture deleted" in sess.text(), "cover options: d, y deletes the picture from the disk: %r" % line("deleted"))
+        sess.send(b"\x1b", 0.6)                   # the search is cleared (the list stays open)
+        check("COVER OPTIONS" in sess.text() and "cover.png" in sess.text() and "zeta" not in sess.text(), "cover options: ESC clears the search first")
+        sess.send(b"\x1b", 0.6)                   # ... and closes the list then
+        check("COVER OPTIONS" not in sess.text(), "cover options: a second ESC closes the list")
+        reopen()                                  # (on the picture in use)
+        sess.send(b"\t", 0.5)                     # the pictures -> the search field
+        sess.send(b"\t", 0.5)                     # the search field -> the disk modes (on the mode in use: The cover)
+        sess.send(b"\x1b[B", 0.3)
+        sess.send(b"\x1b[B", 0.3)                 # The plain disk
+        sess.send(b"\r", 1.0)
+        check("this track shows: the plain disk" in sess.text(), "cover options: ENTER on a disk mode sets what the disk shows: %r" % line("this track shows"))
+        reopen()
+        check("(o) The plain disk" in sess.text() and "[x] " in line("back.png"), "cover options: the mode in use is marked, the picture stays: %r" % line("plain disk"))
+        sess.send(b"\x1b[B", 0.4)                 # (the list opens on the picture in use) Automatic, under it
+        sess.send("d", 1.0)
+        check("no cover for this track now" in sess.text(), "cover options: d on Automatic: no cover for this track: %r" % line("no cover"))
+        check("(o) No cover: the disk is shown" in sess.text() and "[ ] " in line("back.png") and "( ) Automatic" in sess.text(), "cover options: the No cover row is listed and chosen: %r" % line("No cover"))
+        sess.send(b"\x1b", 0.8)
+    finally:
+        sess.kill()
+
+
 def meta_style_overlay(binary, root, scripts):
     """The meta editor's buttons under the fields: COVER OPTIONS lists Automatic and the disk options; the STYLE overlay changes
     this track's cover look (saved), takes the change back (Undo), sets all values to 0 % (once: a second time says so), and sets
@@ -8405,6 +8555,10 @@ def run_scenario(name, binary, root, scripts):
         playlist_editor_flow(binary, root, scripts)
     elif name == "meta_editor_flow":
         meta_editor_flow(binary, root, scripts)
+    elif name == "cover_look_keys":
+        cover_look_keys(binary, root, scripts)
+    elif name == "cover_options_flow":
+        cover_options_flow(binary, root, scripts)
     elif name == "meta_style_overlay":
         meta_style_overlay(binary, root, scripts)
     elif name == "video_settings_menu":
@@ -8535,7 +8689,7 @@ def run_scenario(name, binary, root, scripts):
         globals()[name](binary, root, scripts)
 
 
-SCENARIOS = ["milkdrop_menu_flow", "video_settings_menu", "meta_style_overlay", "meta_editor_flow", "playlist_editor_flow", "sleep_timer_overlay", "equalizer_presets", "narrow80", "narrow100", "main", "read_lyrics_play", "karaoke_timing", "book_speed_and_devices", "paging_and_translit_row",
+SCENARIOS = ["cover_look_keys", "cover_options_flow", "milkdrop_menu_flow", "video_settings_menu", "meta_style_overlay", "meta_editor_flow", "playlist_editor_flow", "sleep_timer_overlay", "equalizer_presets", "narrow80", "narrow100", "main", "read_lyrics_play", "karaoke_timing", "book_speed_and_devices", "paging_and_translit_row",
              "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "queue_search_colors", "queue_marquee", "info_row", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "chladni_views", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "ctrl_up_down_edges", "video_full_lyrics_stops", "index_width_big_library", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch"]
 
 

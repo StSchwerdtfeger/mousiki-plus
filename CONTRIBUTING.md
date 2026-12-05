@@ -57,9 +57,25 @@ previous frame and writes only what changed, so the terminal output stays small.
   what it needs as arguments: `SleepTimer` (`sleep_timer.h`: `tick()` is told what the playback does and answers what to do)
   and `EqEditor` (`eq_editor.h`: works on the `Settings` it is handed); the playlist editor's and the meta editor's rules are methods of
   their state (`PlaylistState`, `playlist_state.cpp`; `MetaState`, `meta_state.cpp`). `App` keeps the glue (the player, `config.txt`, the
-  drawing, the keys), and the class gets unit tests of its own (`tests/test_sleep_timer.cpp`, `tests/test_eq_editor.cpp`, `tests/test_playlist_state.cpp`, `tests/test_meta_state.cpp`); the STYLE overlay's, VIDEO SETTINGS' and the visuals overlay's rules are plain functions (`cover_style_edit.h`,
-  `video_menu_rules.h`, `milkdrop_menu_rules.h`, each with a test file of the same name).
+  drawing, the keys), and the class gets unit tests of its own (`tests/test_sleep_timer.cpp`, `tests/test_eq_editor.cpp`, `tests/test_playlist_state.cpp`, `tests/test_meta_state.cpp`); other rules are plain functions (see the map below), each with a test file of the same name.
   New features should follow that pattern; what stays in `App` is glue: keys, drawing, files, the player, the video decoding and the MilkDrop pictures.
+* **Where the rules live** (each `src/<name>.h` has `tests/test_<name>.cpp`; start there when you change a behaviour):
+
+  | Feature | Rules | Glue in `App` |
+  |---|---|---|
+  | Settings rows (GENERAL, ANIMA/VIZ) | `app_settings_rows.cpp`, one table entry per row (tests: `test_settings_screen.cpp`) | `app_settings*.cpp` |
+  | Sleep timer, equaliser presets | `sleep_timer.h`, `eq_editor.h` | `app_menus.cpp`, `app_eq.cpp` |
+  | Playlist editor | `playlist_state.h` | `app_playlist.cpp` |
+  | Meta editor (edits, fetch list, choices) | `meta_state.h` | `app_meta*.cpp` |
+  | COVER OPTIONS list | `cover_options_list.h` | `app_metacover.cpp` |
+  | STYLE overlay (a track's cover look) | `cover_style_edit.h` | `app_metacover.cpp` |
+  | Cover look and values, CTRL+t / CTRL+z | `cover_look_rules.h` | `app_cover.cpp` |
+  | VIDEO SETTINGS / VIDEO OPTIONS | `video_menu_rules.h` | `app_videomenu.cpp` |
+  | How a video is shown (size, look, width, big overlay layout) | `video_track_rules.h` | `app_video.cpp` |
+  | Visuals menu (:) of MilkDrop | `milkdrop_menu_rules.h` | `app_milkdrop.cpp` |
+
+  A UI test in `tests/ui_smoke.py` drives each of these screens with real keys (`--only <scenario>` runs one); for a refactor, write
+  it first and let it pass on the code before the change.
 * **Colours and corners** come from the settings (`settings_.border_color`, `header_color` ...); draw with `ansi_for(...)`,
   never with fixed escape codes, so themes work.
 
