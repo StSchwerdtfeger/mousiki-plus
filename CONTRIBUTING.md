@@ -57,8 +57,9 @@ previous frame and writes only what changed, so the terminal output stays small.
   what it needs as arguments: `SleepTimer` (`sleep_timer.h`: `tick()` is told what the playback does and answers what to do)
   and `EqEditor` (`eq_editor.h`: works on the `Settings` it is handed); the playlist editor's and the meta editor's rules are methods of
   their state (`PlaylistState`, `playlist_state.cpp`; `MetaState`, `meta_state.cpp`). `App` keeps the glue (the player, `config.txt`, the
-  drawing, the keys), and the class gets unit tests of its own (`tests/test_sleep_timer.cpp`, `tests/test_eq_editor.cpp`, `tests/test_playlist_state.cpp`, `tests/test_meta_state.cpp`); the STYLE overlay's rules are plain functions (`cover_style_edit.h`, `tests/test_cover_style_edit.cpp`).
-  New features should follow that pattern; the big overlays (the cover list of COVER OPTIONS, video, MilkDrop) are still `App` methods.
+  drawing, the keys), and the class gets unit tests of its own (`tests/test_sleep_timer.cpp`, `tests/test_eq_editor.cpp`, `tests/test_playlist_state.cpp`, `tests/test_meta_state.cpp`); the STYLE overlay's, VIDEO SETTINGS' and the visuals overlay's rules are plain functions (`cover_style_edit.h`,
+  `video_menu_rules.h`, `milkdrop_menu_rules.h`, each with a test file of the same name).
+  New features should follow that pattern; what stays in `App` is glue: keys, drawing, files, the player, the video decoding and the MilkDrop pictures.
 * **Colours and corners** come from the settings (`settings_.border_color`, `header_color` ...); draw with `ansi_for(...)`,
   never with fixed escape codes, so themes work.
 

@@ -33,6 +33,8 @@
 #include "lib_filter.h"
 #include "cover_store.h"
 #include "cover_style_edit.h"   // CoverUndo (a member of App holds a list of them)
+#include "video_menu_rules.h"   // VmSnap (likewise)
+#include "milkdrop_menu_rules.h"   // MdSnap, MdEff (likewise)
 #include "disk_art.h"
 #include "remote_server.h"
 #include "remote_overlay.h"
@@ -347,7 +349,7 @@ private:
     mutable bool vtmp_on_ = false;
     mutable std::string vtmp_track_;
     mutable VideoTrackOpts vtmp_, vtmp_base_;   // (vtmp_base_: the stored record the layer was copied from; when that changes, the layer is dropped)
-    struct VmSnap { VideoTrackOpts tmp, base; bool tmp_on = false; int lyrics = 0, size = 0, fx = 0, base_l = 0, fxc = 0, contrast = 0, brightness = 0, colors = 0, chroma = 0, dither = 0, gsat = 0, gvivid = 0, res = 0, fps = 0, buffer = 0, clap = 0, cover_sat = 0; bool round = false; };
+    using VmSnap = muisc::VmSnap;   // (video_menu_rules.h)
     std::vector<VmSnap> vm_undo_;
     VmSnap vm_snap() const;
     void vm_restore(const VmSnap& s);
@@ -362,12 +364,7 @@ private:
     void video_menu_step(int vm_row, int dir, bool reset);   // a row changed by either menu: the temporary layer or the general settings; with Undo change
     std::string video_vm_text(int vm_row) const;             // the value of a row (the effective one) with "(this track)" when the track's individual value is in force
     // Reset Individual Settings (MilkDrop and video): done at once (the picture shows it), then "Keep changes?": Y keeps, N / ESC gives the old values back.
-    struct MdSnap {   // everything a change in the visuals menu can touch (for Undo change)
-        MilkdropTrackOpts trk; bool preset_changed = false; std::string preset; bool locked = false;
-        int secs = 0, cut_sens = 0, trans = 0, fps = 0, res = 0, bright = 0, sat = 0, contrast = 0, dither = 0, hcd = 0, var = 0, mesh = 0, ratio = 0, fx = 0;
-        bool shuffle = false, fav = false, cuts = false, aspect = false, clean = false, fx_on = false, fixed = false, name = false, autom = false, lock_setting = false;
-        std::string folder, gpu, defpreset;
-    };
+    using MdSnap = muisc::MdSnap;   // (milkdrop_menu_rules.h: everything a change in the visuals menu can touch, for Undo change)
     static bool md_snap_same(const MdSnap& a, const MdSnap& b);
     // (kind 0: the stored record was changed -- omd / ovo come back; 1: only the temporary layer was reset -- tsnap (MilkDrop) / tvo (video) come back)
     struct IndConfirm { bool active = false, md = false; int kind = 0; std::string track; MilkdropTrackOpts omd; VideoTrackOpts ovo; MdSnap tsnap; VideoTrackOpts tvo; bool tvo_on = false; };
@@ -425,7 +422,7 @@ private:
     MilkdropTrackOpts md_trk_;      // everything the track that plays has of its own (More Options): the values laid over Settings, -1 = as in Settings
     // The values in force: Settings, with the playing track's own over them (the visuals overlay of the big video, and Style Option ->
     // More Options, change the track's; Settings and the visuals overlay of the main screen change Settings).
-    struct MdEff { int dur; bool shuffle, favs, cuts, fx_on, name; int cut_sens, trans; };
+    using MdEff = muisc::MdEff;   // (milkdrop_menu_rules.h)
     MdEff milkdrop_eff(const MilkdropTrackOpts& t) const;
     MdEff milkdrop_eff() const { return milkdrop_eff(mode_ == Mode::Settings ? MilkdropTrackOpts{} : md_trk_); }   // (Settings shows its own values: the playing track's overrides do not hide a change there)
     std::string milkdrop_row_value(int row, const MilkdropTrackOpts* rec) const;   // the visuals overlay's value text (rec: of that track, else Settings')

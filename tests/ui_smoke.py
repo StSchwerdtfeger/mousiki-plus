@@ -7076,6 +7076,10 @@ def meta_editor_flow(binary, root, scripts):
         files = session_files()
         content = open(files[0], encoding="utf-8").read() if files else ""
         check("Remixed" in content, "meta editor: the edit is kept in the autosaved session (%r)" % files)
+        if shutil.which("ffmpeg") is None:
+            # the tags of a WAV file are written by ffmpeg: without it the save fails (a CI runner)
+            print("  skipped: meta editor, writing the edit to the file (ffmpeg is not installed on this machine)")
+            return
         sess.send(b"\x1b", 0.5)                   # back to the library
         sess.send(b"\x13", 0.8)                   # CTRL+s
         sess.send("y", 0.5)
@@ -7137,6 +7141,145 @@ def meta_style_overlay(binary, root, scripts):
         check("has no individual cover settings" in sess.text(), "meta style: a second Reset says there is nothing to reset")
         sess.send(b"\x1b", 0.8)
         check("Look" not in sess.text() or "META EDITOR" in sess.text(), "meta style: ESC closes the overlay")
+    finally:
+        sess.kill()
+
+
+def video_settings_menu(binary, root, scripts):
+    """VIDEO SETTINGS (the Video key): a general row changes (and config.txt with it), Undo change takes it back; "Use individual settings
+    for this track" gives the loaded track a copy of the defaults ("(default)" marks them), a change there is only for this track until
+    "Set current values as individual settings" keeps it; "Reset individual values" asks Y / N."""
+    lib = os.path.join(root, "vs_music")
+    os.makedirs(lib, exist_ok=True)
+    make_wav(os.path.join(lib, "Alpha Song.wav"), 20)
+    home = os.path.join(root, "vs_home")
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    cfg = os.path.join(cfgdir, "config.txt")
+    with open(cfg, "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nAutoPlay=false\nUseLyrics=false\nUpdateCheck=false\nVideoMode=false\nHKeyVideo=\"Y\"\n" % lib)
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+    def row(label):   # the overlay's row of `label` (the whole label): (the cursor is on it, its value)
+        pat = re.compile(r"(> |  )(?:\[ )?" + re.escape(label) + r"(?: \])?( +.*?)?\s*\u2502")
+        for l in sess.screen.display:
+            m = pat.search(l)
+            if m:
+                return m.group(1) == "> ", (m.group(2) or "").strip()
+        return False, None
+    def line(label):
+        return row(label)[1] or ""
+    def go(label, limit=45):
+        for _ in range(limit):
+            if row(label)[0]:
+                return True
+            sess.send(b"\x1b[B", 0.15)
+        return False
+    def conf(key):
+        with open(cfg, encoding="utf-8") as f:
+            for l in f:
+                if l.startswith(key + "="):
+                    return l.strip().split("=", 1)[1]
+        return None
+    try:
+        sess.wait_for(lambda t: "Alpha Song" in t, 10)
+        sess.pump(1.5)
+        sess.send("Y", 1.2)
+        check("VIDEO SETTINGS" in sess.text(), "video settings: the overlay opens")
+        check(go("Include Lyrics"), "video settings: the Include Lyrics row")
+        before = line("Include Lyrics")
+        sess.send(b"\x1b[C", 0.8)
+        after = line("Include Lyrics")
+        check(after != before and conf("VideoLyrics") not in (None, "none"), "video settings: RIGHT changes the row and config.txt (%r -> %r, %r)" % (before.strip()[:60], after.strip()[:60], conf("VideoLyrics")))
+        check(go("Undo change"), "video settings: the Undo change row")
+        sess.send(b"\r", 0.8)
+        check(line("Include Lyrics") == before, "video settings: Undo change takes it back: %r" % line("Include Lyrics").strip()[:60])
+        check(go("Use individual settings for this track"), "video settings: the Use individual settings row %r" % [l.strip()[-80:] for l in sess.screen.display if "ndividual" in l or "Undo" in l])
+        sess.send(b"\r", 0.8)
+        check("(default)" in line("Contrast"), "video settings: the track has individual settings now, its values are the defaults: %r" % line("Contrast").strip()[:70])
+        for _ in range(40):
+            if row("Contrast")[0]:
+                break
+            sess.send(b"\x1b[A", 0.15)
+        sess.send(b"\x1b[C", 0.8)
+        check("(default)" not in line("Contrast"), "video settings: a change makes the track's value its own: %r" % line("Contrast").strip()[:70])
+        general = conf("VideoContrast")
+        check(go("Set current values as individual settings"), "video settings: the Set current values row")
+        sess.send(b"\r", 0.8)
+        check(conf("VideoContrast") == general, "video settings: the general contrast stays as it was (%r)" % general)
+        check(go("Reset individual values to default settings"), "video settings: the Reset individual values row")
+        sess.send(b"\r", 0.8)
+        sess.send("y", 0.8)
+        check("(default)" not in line("Contrast"), "video settings: after the reset the general settings are in force: %r" % line("Contrast").strip()[:70])
+        sess.send(b"\x1b", 0.8)
+        check("VIDEO SETTINGS" not in sess.text(), "video settings: ESC closes")
+    finally:
+        sess.kill()
+
+
+def milkdrop_menu_flow(binary, root, scripts):
+    """The visuals overlay (:): a general row changes (and config.txt), Undo change takes it back; "Use individual settings for this
+    track" gives the loaded track a copy of the defaults, a change is only for this track until "Set current values as individual
+    settings" keeps it; "Reset individual values" asks Y / N and the track has none afterwards. (projectM need not be installed.)"""
+    lib = os.path.join(root, "md_music")
+    os.makedirs(lib, exist_ok=True)
+    make_wav(os.path.join(lib, "Alpha Song.wav"), 20)
+    home = os.path.join(root, "md_home")
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    cfg = os.path.join(cfgdir, "config.txt")
+    with open(cfg, "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nAutoPlay=false\nUseLyrics=false\nUpdateCheck=false\n" % lib)
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+    def row(label):
+        pat = re.compile(r"(> |  )" + re.escape(label) + r"( +.*?)?\s*\u2502")
+        for l in sess.screen.display:
+            m = pat.search(l)
+            if m:
+                return m.group(1) == "> ", (m.group(2) or "").strip()
+        return False, None
+    def val(label):
+        return row(label)[1] or ""
+    def go(label, limit=45):
+        for _ in range(limit):
+            if row(label)[0]:
+                return True
+            sess.send(b"\x1b[B", 0.15)
+        return False
+    def conf(key):
+        with open(cfg, encoding="utf-8") as f:
+            for l in f:
+                if l.startswith(key + "="):
+                    return l.strip().split("=", 1)[1]
+        return None
+    try:
+        sess.wait_for(lambda t: "Alpha Song" in t, 10)
+        sess.pump(1.5)
+        sess.send(":", 1.2)
+        check("Visuals: MilkDrop" in sess.text(), "milkdrop menu: opens")
+        check(go("Brightness"), "milkdrop menu: the Brightness row")
+        before = val("Brightness")
+        sess.send(b"\x1b[C", 0.8)
+        check(val("Brightness") != before and conf("MilkDropBrightness") not in (None, before.rstrip("%")), "milkdrop menu: RIGHT changes Brightness and config.txt (%r -> %r, %r)" % (before, val("Brightness"), conf("MilkDropBrightness")))
+        check(go("Undo change"), "milkdrop menu: the Undo change row")
+        sess.send(b"\r", 0.8)
+        check(val("Brightness") == before, "milkdrop menu: Undo change takes it back (%r)" % val("Brightness"))
+        check(go("Use individual settings for this track"), "milkdrop menu: the Use individual settings row")
+        sess.send(b"\r", 0.8)
+        check(val("Use individual settings for this track") == "on", "milkdrop menu: the track has individual settings now (%r)" % val("Use individual settings for this track"))
+        check(go("Preset Duration"), "milkdrop menu: the Preset Duration row")
+        check("(default)" in val("Preset Duration"), "milkdrop menu: its value is the default (%r)" % val("Preset Duration"))
+        general = conf("MilkDropPresetDuration")
+        sess.send(b"\x1b[C", 0.8)
+        check("(default)" not in val("Preset Duration"), "milkdrop menu: a change makes it the track's own (%r)" % val("Preset Duration"))
+        check(go("Set current values as individual settings"), "milkdrop menu: the Set current values row")
+        sess.send(b"\r", 0.8)
+        check(conf("MilkDropPresetDuration") == general, "milkdrop menu: the general Preset Duration stays (%r)" % general)
+        check(go("Reset individual values to default settings"), "milkdrop menu: the Reset individual values row")
+        sess.send(b"\r", 0.8)
+        sess.send("y", 0.8)
+        check(val("Use individual settings for this track").startswith("off"), "milkdrop menu: after the reset the track has none (%r)" % val("Use individual settings for this track"))
+        sess.send(b"\x1b", 0.8)
+        check("Visuals: MilkDrop" not in sess.text(), "milkdrop menu: ESC closes")
     finally:
         sess.kill()
 
@@ -8264,6 +8407,10 @@ def run_scenario(name, binary, root, scripts):
         meta_editor_flow(binary, root, scripts)
     elif name == "meta_style_overlay":
         meta_style_overlay(binary, root, scripts)
+    elif name == "video_settings_menu":
+        video_settings_menu(binary, root, scripts)
+    elif name == "milkdrop_menu_flow":
+        milkdrop_menu_flow(binary, root, scripts)
     elif name == "ytdlp_update_flow":
         ytdlp_update_flow(binary, root, scripts)
     elif name == "xdg_dirs":
@@ -8388,7 +8535,7 @@ def run_scenario(name, binary, root, scripts):
         globals()[name](binary, root, scripts)
 
 
-SCENARIOS = ["meta_style_overlay", "meta_editor_flow", "playlist_editor_flow", "sleep_timer_overlay", "equalizer_presets", "narrow80", "narrow100", "main", "read_lyrics_play", "karaoke_timing", "book_speed_and_devices", "paging_and_translit_row",
+SCENARIOS = ["milkdrop_menu_flow", "video_settings_menu", "meta_style_overlay", "meta_editor_flow", "playlist_editor_flow", "sleep_timer_overlay", "equalizer_presets", "narrow80", "narrow100", "main", "read_lyrics_play", "karaoke_timing", "book_speed_and_devices", "paging_and_translit_row",
              "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "queue_search_colors", "queue_marquee", "info_row", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "chladni_views", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "ctrl_up_down_edges", "video_full_lyrics_stops", "index_width_big_library", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch"]
 
 

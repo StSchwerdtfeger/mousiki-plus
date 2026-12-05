@@ -7,6 +7,7 @@
 // VIDEO OPTION (Mode::VideoLink): two searchable lists (tracks / video files of the library), the track is locked in with ENTER, the video
 // with ENTER; the pair is stored in video_links.txt (video_links.h) and follows the files when they are renamed or moved.
 #include "app.h"
+#include "video_menu_rules.h"
 #include <functional>
 #include "milkdrop.h"
 #include "app_state_vf.h"
@@ -53,7 +54,6 @@ static void window_lines(std::vector<std::string>& v, int avail, int keep_top, i
     v.swap(o);
 }
 
-static int video_row_step(const std::vector<int>& rows, int sel, int by, bool wrap);
 
 void App::video_menu_open() {
     if (audiobook_) { status_line_ = "video: not available in the audio book player"; return; }
@@ -76,7 +76,7 @@ void App::video_menu_change(int row, int dir) {
             video_toggle();
             break;
         case kVmLyrics:
-            settings_.video_lyrics = (std::clamp(settings_.video_lyrics, 0, 3) + (dir < 0 ? 3 : 1)) % 4;
+            settings_.video_lyrics = choice_ring(settings_.video_lyrics, 4, dir);
             set_config_value("VideoLyrics", settings_.video_lyrics == 1 ? "lyrics" : settings_.video_lyrics == 2 ? "both" : settings_.video_lyrics == 3 ? "translation" : "none");
             video_pic_key_.clear();
             status_line_ = settings_.video_lyrics == 0 ? "video: no lyric line, the picture gets the whole field"
@@ -118,7 +118,7 @@ void App::video_menu_change(int row, int dir) {
             break;
         }
         case kVmCoverSat: {   // 0 .. 100 % in steps of 5, round and round: how vivid the disk's gradient is on the cover looks
-            settings_.cover_grad_sat = (((std::clamp(settings_.cover_grad_sat, 0, 100) / 5) + (dir < 0 ? 20 : 1)) % 21) * 5;
+            settings_.cover_grad_sat = percent_ring(settings_.cover_grad_sat, dir);
             set_config_value("CoverGradientSaturation", std::to_string(settings_.cover_grad_sat));
             status_line_ = "cover gradient saturation: " + std::to_string(settings_.cover_grad_sat) + " % (0 = the plain blend of the two disk colours)";
             force_redraw_ = true;
@@ -135,50 +135,50 @@ void App::video_menu_change(int row, int dir) {
         case kVmEffToggle: video_effect_toggle_general(); break;
         case kVmContrast: case kVmBrightness: case kVmColors: {   // 0 .. 100 % in steps of 5, round and round
             int& v = row == kVmContrast ? settings_.video_contrast : row == kVmBrightness ? settings_.video_brightness : settings_.video_colors;
-            v = (((std::clamp(v, 0, 100) / 5) + (dir < 0 ? 20 : 1)) % 21) * 5;
+            v = percent_ring(v, dir);
             set_config_value(row == kVmContrast ? "VideoContrast" : row == kVmBrightness ? "VideoBrightness" : "VideoColors", std::to_string(v));
             status_line_ = std::string(row == kVmContrast ? "video contrast: " : row == kVmBrightness ? "video brightness: " : "video colors: ") + std::to_string(v) + " %" + (row == kVmBrightness ? " (50 = as it is)" : "");
             video_pic_key_.clear();
             break;
         }
         case kVmChroma:
-            settings_.video_chroma = (std::clamp(settings_.video_chroma, 0, kChromaLevels - 1) + (dir < 0 ? kChromaLevels - 1 : 1)) % kChromaLevels;
+            settings_.video_chroma = choice_ring(settings_.video_chroma, kChromaLevels, dir);
             set_config_value("VideoChroma", chroma_name(settings_.video_chroma));
             status_line_ = std::string("video chromatic aberration: ") + chroma_name(settings_.video_chroma);
             video_pic_key_.clear();
             break;
         case kVmDither:
-            settings_.video_dither = (std::clamp(settings_.video_dither, 0, kDitherPatterns - 1) + (dir < 0 ? kDitherPatterns - 1 : 1)) % kDitherPatterns;
+            settings_.video_dither = choice_ring(settings_.video_dither, kDitherPatterns, dir);
             set_config_value("VideoDither", dither_name(settings_.video_dither));
             status_line_ = std::string("video dither pattern: ") + dither_name(settings_.video_dither) + " (the dots of the looks that dither and of the 256-colour picture; auto = each look's own)";
             video_pic_key_.clear();
             break;
         case kVmBase:
-            settings_.video_base = (std::clamp(settings_.video_base, 0, kBaseLayers - 1) + (dir < 0 ? kBaseLayers - 1 : 1)) % kBaseLayers;
+            settings_.video_base = choice_ring(settings_.video_base, kBaseLayers, dir);
             set_config_value("VideoBase", base_name(settings_.video_base));
             status_line_ = std::string("video base layer: ") + base_name(settings_.video_base) + " (the structure under CRT, VHS, Glitch and the Phosphor looks)";
             video_pic_key_.clear();
             break;
         case kVmFxContrast:
-            settings_.video_fxc = (std::clamp(settings_.video_fxc, 0, kFxContrasts - 1) + (dir < 0 ? kFxContrasts - 1 : 1)) % kFxContrasts;
+            settings_.video_fxc = choice_ring(settings_.video_fxc, kFxContrasts, dir);
             set_config_value("VideoEffectContrast", fxc_name(settings_.video_fxc));
             status_line_ = std::string("video effect contrast: ") + fxc_name(settings_.video_fxc) + " (how hard the blacks of Glitch, Gradient, the tube and the film looks are; the palette looks are never touched)";
             video_pic_key_.clear();
             break;
         case kVmGradSat:   // 0 .. 100 % in steps of 5, round and round
-            settings_.video_grad_sat = (((std::clamp(settings_.video_grad_sat, 0, 100) / 5) + (dir < 0 ? 20 : 1)) % 21) * 5;
+            settings_.video_grad_sat = percent_ring(settings_.video_grad_sat, dir);
             set_config_value("VideoGradientSaturation", std::to_string(settings_.video_grad_sat));
             status_line_ = "video gradient saturation: " + std::to_string(settings_.video_grad_sat) + " % (the gradient looks' colours: 100 = as they are, 0 = grey)";
             video_pic_key_.clear();
             break;
         case kVmGradVivid:   // 0 .. 100 % in steps of 5, round and round
-            settings_.video_grad_vivid = (((std::clamp(settings_.video_grad_vivid, 0, 100) / 5) + (dir < 0 ? 20 : 1)) % 21) * 5;
+            settings_.video_grad_vivid = percent_ring(settings_.video_grad_vivid, dir);
             set_config_value("VideoGradientVividness", std::to_string(settings_.video_grad_vivid));
             status_line_ = "video gradient vividness: " + std::to_string(settings_.video_grad_vivid) + " % (the gradient looks' colours fuller and brighter; 0 = as before)";
             video_pic_key_.clear();
             break;
         case kVmResolution:
-            settings_.video_res = (std::clamp(settings_.video_res, 0, 2) + (dir < 0 ? 2 : 1)) % 3;
+            settings_.video_res = choice_ring(settings_.video_res, 3, dir);
             set_config_value("VideoResolution", video_res_name(settings_.video_res));
             status_line_ = "video resolution: " + video_res_label(settings_.video_res, gfxs_.proto == GfxProto::Sixel);
             video_pic_key_.clear();
@@ -202,7 +202,7 @@ void App::video_menu_change(int row, int dir) {
             break;
         }
         case kVmClap:   // text note / clap / none
-            settings_.video_clap = (std::clamp(settings_.video_clap, 0, 2) + (dir < 0 ? 2 : 1)) % 3;
+            settings_.video_clap = choice_ring(settings_.video_clap, 3, dir);
             set_config_value("VideoClap", settings_.video_clap == 2 ? "none" : settings_.video_clap == 0 ? "text note" : "clap");
             status_line_ = settings_.video_clap == 1 ? "show clap loading: clap -- a small clapperboard shows while a video loads" : settings_.video_clap == 0 ? "show clap loading: text note -- the text \"video: starting ...\" shows while a video loads" : "show clap loading: none -- nothing shows while a video loads";
             video_pic_key_.clear();
@@ -258,11 +258,6 @@ bool App::video_individual_off() const {
     return cover_track_video_opts(path_utf8(current_.path)).ioff == 1;
 }
 
-static bool video_track_any(const VideoTrackOpts& o) {   // the track has a look of its own (the audio choice and the switch itself do not count)
-    return o.on >= 0 || o.size >= 0 || o.fx >= 0 || o.contrast >= 0 || o.colors >= 0 || o.chroma >= 0 || o.res >= 0 || o.round >= 0 || o.lyrics >= 0 ||
-           o.brightness >= 0 || o.dither >= 0 || o.gsat >= 0 || o.gvivid >= 0 || o.base >= 0 || o.fxc >= 0;
-}
-
 bool App::video_ind_active() const {
     if (audiobook_ || !has_track_ || !current_.is_local || current_.path.empty()) return false;
     const VideoTrackOpts o = cover_track_video_opts(path_utf8(current_.path));
@@ -287,24 +282,14 @@ void App::video_temp_begin() const {   // the temporary layer starts as the trac
 App::VmSnap App::vm_snap() const {
     VmSnap s;
     s.tmp = vtmp_; s.base = vtmp_base_; s.tmp_on = vtmp_on_ && vtmp_track_ == path_utf8(current_.path);
-    s.lyrics = settings_.video_lyrics; s.size = settings_.video_size; s.round = settings_.video_round; s.fx = settings_.video_fx; s.base_l = settings_.video_base;
-    s.fxc = settings_.video_fxc; s.contrast = settings_.video_contrast; s.brightness = settings_.video_brightness; s.colors = settings_.video_colors;
-    s.chroma = settings_.video_chroma; s.dither = settings_.video_dither; s.gsat = settings_.video_grad_sat; s.gvivid = settings_.video_grad_vivid; s.res = settings_.video_res; s.fps = settings_.video_fps;
-    s.buffer = settings_.video_buffer; s.clap = settings_.video_clap; s.cover_sat = settings_.cover_grad_sat;
+    vm_take_settings(s, settings_);
     return s;
 }
 
-bool App::vm_snap_same(const VmSnap& a, const VmSnap& b) {
-    return a.tmp == b.tmp && a.base == b.base && a.tmp_on == b.tmp_on && a.lyrics == b.lyrics && a.size == b.size && a.round == b.round && a.fx == b.fx && a.base_l == b.base_l &&
-           a.fxc == b.fxc && a.contrast == b.contrast && a.brightness == b.brightness && a.colors == b.colors && a.chroma == b.chroma && a.dither == b.dither && a.gsat == b.gsat && a.gvivid == b.gvivid &&
-           a.res == b.res && a.fps == b.fps && a.buffer == b.buffer && a.clap == b.clap && a.cover_sat == b.cover_sat;
-}
+bool App::vm_snap_same(const VmSnap& a, const VmSnap& b) { return vm_same(a, b); }
 
 void App::vm_restore(const VmSnap& s) {
-    settings_.video_lyrics = s.lyrics; settings_.video_size = s.size; settings_.video_round = s.round; settings_.video_fx = s.fx; settings_.video_base = s.base_l;
-    settings_.video_fxc = s.fxc; settings_.video_contrast = s.contrast; settings_.video_brightness = s.brightness; settings_.video_colors = s.colors;
-    settings_.video_chroma = s.chroma; settings_.video_dither = s.dither; settings_.video_grad_sat = s.gsat; settings_.video_grad_vivid = s.gvivid; settings_.video_res = s.res; settings_.video_fps = s.fps;
-    settings_.video_buffer = s.buffer; settings_.video_clap = s.clap; settings_.cover_grad_sat = s.cover_sat;
+    vm_restore_settings(s, settings_);
     vtmp_ = s.tmp; vtmp_base_ = s.base; vtmp_on_ = s.tmp_on; vtmp_track_ = path_utf8(current_.path);
     save_settings(settings_);
     video_for_track_.clear(); ++video_rev_;
@@ -315,31 +300,7 @@ void App::vm_restore(const VmSnap& s) {
 // A row of the VIDEO SETTINGS overlay changed in the temporary layer of the playing track (its individual settings stay as they are, stored).
 void App::video_menu_temp(int row, int dir, bool reset) {
     video_temp_begin();
-    VideoTrackOpts& o = vtmp_;
-    auto pct = [&](int cur, int gen) { return (((std::clamp(cur >= 0 ? cur : gen, 0, 100) / 5) + (dir < 0 ? 20 : 1)) % 21) * 5; };
-    auto cyc = [&](int cur, int gen, int n) { return (std::clamp(cur >= 0 ? cur : gen, 0, n - 1) + (dir < 0 ? n - 1 : 1)) % n; };
-    switch (row) {
-        case kVmLyrics: o.lyrics = reset ? -1 : cyc(o.lyrics, settings_.video_lyrics, 4); break;
-        case kVmSize: o.size = reset ? -1 : cyc(o.size, settings_.video_size, 4); break;
-        case kVmRounded: o.round = reset ? -1 : ((o.round >= 0 ? o.round == 1 : settings_.video_round) ? 0 : 1); break;
-        case kVmEffect: o.fx = reset ? -1 : video_fx_canon(video_fx_step(o.fx >= 0 ? o.fx : settings_.video_fx, dir)); break;
-        case kVmEffToggle: {   // (the track's own effect: none <-> the general one, or the first effect when that is none)
-            const int cur = o.fx >= 0 ? o.fx : (settings_.video_fx_on ? settings_.video_fx : 0);
-            o.fx = reset ? -1 : cur != 0 ? 0 : (settings_.video_fx != 0 ? video_fx_canon(settings_.video_fx) : video_fx_canon(video_fx_step(0, 1)));
-            break;
-        }
-        case kVmBase: o.base = reset ? -1 : cyc(o.base, settings_.video_base, kBaseLayers); break;
-        case kVmFxContrast: o.fxc = reset ? -1 : cyc(o.fxc, settings_.video_fxc, kFxContrasts); break;
-        case kVmContrast: o.contrast = reset ? -1 : pct(o.contrast, settings_.video_contrast); break;
-        case kVmBrightness: o.brightness = reset ? -1 : pct(o.brightness, settings_.video_brightness); break;
-        case kVmColors: o.colors = reset ? -1 : pct(o.colors, settings_.video_colors); break;
-        case kVmChroma: o.chroma = reset ? -1 : cyc(o.chroma, settings_.video_chroma, kChromaLevels); break;
-        case kVmDither: o.dither = reset ? -1 : cyc(o.dither, settings_.video_dither, kDitherPatterns); break;
-        case kVmGradSat: o.gsat = reset ? -1 : pct(o.gsat, settings_.video_grad_sat); break;
-        case kVmGradVivid: o.gvivid = reset ? -1 : pct(o.gvivid, settings_.video_grad_vivid); break;
-        case kVmResolution: o.res = reset ? -1 : cyc(o.res, settings_.video_res, 3); break;
-        default: return;
-    }
+    if (!video_temp_row_step(vtmp_, row, dir, reset, settings_)) return;
     video_pic_key_.clear();
     if (row == kVmResolution || row == kVmSize) { video_for_track_.clear(); ++video_rev_; }   // (the video is read again at the new resolution)
     force_redraw_ = true;
@@ -351,8 +312,7 @@ void App::video_menu_temp(int row, int dir, bool reset) {
 // A row changed from either menu (VIDEO SETTINGS, or VIDEO OPTIONS in the big video): the temporary layer while the track has individual settings,
 // else the general setting; one step for Undo change.
 void App::video_menu_step(int row, int dir, bool reset) {
-    const bool per_track = row == kVmLyrics || row == kVmSize || row == kVmRounded || row == kVmEffect || row == kVmEffToggle || row == kVmBase || row == kVmFxContrast || row == kVmContrast ||
-                           row == kVmBrightness || row == kVmColors || row == kVmChroma || row == kVmDither || row == kVmGradSat || row == kVmGradVivid || row == kVmResolution;
+    const bool per_track = video_row_per_track(row);
     const VmSnap before = vm_snap();
     if (per_track && video_ind_active()) video_menu_temp(row, dir, reset);
     else if (reset) { status_line_ = "video: this row has no individual value (the general setting is shown)"; return; }
@@ -376,47 +336,12 @@ void App::video_menu_fx(int fx) {   // an effect chosen in the effect list (VIDE
 std::string App::video_vm_text(int row) const {
     const bool act = video_ind_active();
     const VideoTrackOpts L = act ? video_own(path_utf8(current_.path)) : VideoTrackOpts();
-    auto pick = [&](int own, int gen) { return own >= 0 ? own : gen; };
-    auto tag = [&](int own, int gen) { return act && (own < 0 || own == gen) ? std::string("  (default)") : std::string(); };
-    auto pct = [&](int own, int gen) { return std::to_string(std::clamp(pick(own, gen), 0, 100)) + " %" + tag(own, gen); };
-    switch (row) {
-        case kVmLyrics: return std::string(lyr_mode_name(std::clamp(pick(L.lyrics, settings_.video_lyrics), 0, 3))) + tag(L.lyrics, settings_.video_lyrics);
-        case kVmSize: { const int v = pick(L.size, settings_.video_size); return std::string(v == 1 ? "cropped" : v == 2 ? "full" : v == 3 ? "framed" : "regular") + tag(L.size, settings_.video_size); }
-        case kVmRounded: return std::string((L.round >= 0 ? L.round == 1 : settings_.video_round) ? "on" : "off") + tag(L.round, settings_.video_round ? 1 : 0);
-        case kVmEffect: return std::string(video_fx_name(video_fx_canon(pick(L.fx, settings_.video_fx)))) + tag(L.fx >= 0 ? video_fx_canon(L.fx) : -1, video_fx_canon(settings_.video_fx));
-        case kVmEffToggle: {
-            const int fx = L.fx >= 0 ? video_fx_canon(L.fx) : (settings_.video_fx_on ? video_fx_canon(settings_.video_fx) : 0);
-            return std::string(fx != 0 ? "on" : "off") + tag(L.fx >= 0 ? (fx != 0 ? 1 : 0) : -1, 1);
-        }
-        case kVmBase: return std::string(base_name(std::clamp(pick(L.base, settings_.video_base), 0, kBaseLayers - 1))) + tag(L.base, settings_.video_base);
-        case kVmFxContrast: return std::string(fxc_name(std::clamp(pick(L.fxc, settings_.video_fxc), 0, kFxContrasts - 1))) + tag(L.fxc, settings_.video_fxc);
-        case kVmContrast: return pct(L.contrast, settings_.video_contrast);
-        case kVmBrightness: return pct(L.brightness, settings_.video_brightness);
-        case kVmColors: return pct(L.colors, settings_.video_colors);
-        case kVmChroma: return std::string(chroma_name(std::clamp(pick(L.chroma, settings_.video_chroma), 0, kChromaLevels - 1))) + tag(L.chroma, settings_.video_chroma);
-        case kVmDither: return std::string(dither_name(std::clamp(pick(L.dither, settings_.video_dither), 0, kDitherPatterns - 1))) + tag(L.dither, settings_.video_dither);
-        case kVmGradSat: return pct(L.gsat, settings_.video_grad_sat);
-        case kVmGradVivid: return pct(L.gvivid, settings_.video_grad_vivid);
-        case kVmResolution: return video_res_label(std::clamp(pick(L.res, settings_.video_res), 0, 2), gfxs_.proto == GfxProto::Sixel) + tag(L.res, settings_.video_res);
-        case kVmVideoMode: return settings_.video_mode ? "true" : "false";
-        case kVmAutoVideo: return settings_.video_auto ? "true" : "false";
-        case kVmCover: return settings_.video_cover == 1 ? "thumbnail" : settings_.video_cover == 2 ? "disk" : settings_.video_cover == 3 ? "thumbnail fallback" : "cover";
-        case kVmCoverSat: return std::to_string(std::clamp(settings_.cover_grad_sat, 0, 100)) + " %";
-        case kVmFrameRate: return settings_.video_fps >= 60 ? "60" : "25";
-        case kVmBuffer: return std::to_string(settings_.video_buffer) + " MB";
-        case kVmClap: return settings_.video_clap == 2 ? "none" : settings_.video_clap == 0 ? "text note" : "clap";
-        default: return std::string();
-    }
+    return video_row_text(row, L, act, settings_, gfxs_.proto == GfxProto::Sixel);
 }
 
 bool App::video_values_default() const {   // every value of the playing track is the default one (as in Settings): the individual settings change nothing
     if (audiobook_ || !has_track_ || !current_.is_local || current_.path.empty()) return true;
-    const VideoTrackOpts L = video_own(path_utf8(current_.path));
-    auto d = [](int own, int gen) { return own < 0 || own == gen; };
-    return d(L.lyrics, settings_.video_lyrics) && d(L.size, settings_.video_size) && d(L.round, settings_.video_round ? 1 : 0) &&
-           (L.fx < 0 || video_fx_canon(L.fx) == video_fx_canon(settings_.video_fx)) && d(L.base, settings_.video_base) && d(L.fxc, settings_.video_fxc) &&
-           d(L.contrast, settings_.video_contrast) && d(L.brightness, settings_.video_brightness) && d(L.colors, settings_.video_colors) &&
-           d(L.chroma, settings_.video_chroma) && d(L.dither, settings_.video_dither) && d(L.gsat, settings_.video_grad_sat) && d(L.gvivid, settings_.video_grad_vivid) && d(L.res, settings_.video_res);
+    return muisc::video_values_default(video_own(path_utf8(current_.path)), settings_);
 }
 
 bool App::video_button_on(int what) const {
@@ -441,10 +366,7 @@ void App::video_ind_action(int what) {
             o.ioff = o.ioff == 1 ? -1 : none ? -1 : 1;
             vtmp_on_ = false;
             if (o.ioff == -1 && !video_track_any(o)) {   // (a track without individual settings gets them: a copy of the default values, to change from there)
-                o.fx = video_fx_canon(settings_.video_fx); o.base = settings_.video_base; o.fxc = settings_.video_fxc;
-                o.contrast = settings_.video_contrast; o.brightness = settings_.video_brightness; o.colors = settings_.video_colors;
-                o.chroma = settings_.video_chroma; o.dither = settings_.video_dither; o.gsat = settings_.video_grad_sat; o.gvivid = settings_.video_grad_vivid;
-                o.res = settings_.video_res; o.round = settings_.video_round ? 1 : 0; o.size = settings_.video_size; o.lyrics = settings_.video_lyrics;
+                video_copy_defaults(o, settings_);
                 vm_undo_.clear();
                 status_line_ = "video: this track has individual settings now (a copy of the default values: change them from here)";
             } else status_line_ = o.ioff == 1 ? "video: the individual settings of this track are off (kept; the default settings apply)" : "video: the individual settings of this track are on again";
@@ -454,20 +376,7 @@ void App::video_ind_action(int what) {
             VideoTrackOpts L = o.ioff == 1 ? o : video_own(trk);
             if (!video_track_any(L) || video_values_default()) { status_line_ = "video: this track has no individual values that differ from the default settings"; return; }
             const VmSnap before = vm_snap();
-            if (L.fx >= 0) settings_.video_fx = video_fx_canon(L.fx);
-            if (L.base >= 0) settings_.video_base = L.base;
-            if (L.fxc >= 0) settings_.video_fxc = L.fxc;
-            if (L.contrast >= 0) settings_.video_contrast = L.contrast;
-            if (L.brightness >= 0) settings_.video_brightness = L.brightness;
-            if (L.colors >= 0) settings_.video_colors = L.colors;
-            if (L.chroma >= 0) settings_.video_chroma = L.chroma;
-            if (L.dither >= 0) settings_.video_dither = L.dither;
-            if (L.gsat >= 0) settings_.video_grad_sat = L.gsat;
-            if (L.gvivid >= 0) settings_.video_grad_vivid = L.gvivid;
-            if (L.res >= 0) settings_.video_res = L.res;
-            if (L.round >= 0) settings_.video_round = L.round == 1;
-            if (L.size >= 0) settings_.video_size = L.size;
-            if (L.lyrics >= 0) settings_.video_lyrics = L.lyrics;
+            video_make_default(L, settings_);
             vm_undo_.push_back(before); if (vm_undo_.size() > 60) vm_undo_.erase(vm_undo_.begin());
             save_settings(settings_);
             status_line_ = "video: the individual values of this track are now the default settings (Undo change takes them back)";
@@ -606,73 +515,12 @@ bool App::video_menu_restricted() const {   // the Video mode is on and the play
 }
 
 bool App::video_row_visible(int id, bool big) const {
-    const bool has = video_menu_has_video();
-    switch (id) {
-        case kVmCouple: case kVmQuickSearch: case kVmFetchMenu: return true;   // (Videos for songs: always -- with a video only the other groups are there too)
-        case kVmDeleteVideo: case kVmRefetchVideo: return has;                  // (This track's video)
-        case kVmFullScreen: return !big && !video_menu_restricted();
-        case kVmMp4AudioRow: return has && video_opts_pair_;   // (VIDEO SETTINGS and VIDEO OPTIONS: a song paired with a video)
-        default: return !video_menu_restricted();
-    }
+    const std::vector<int> rows = video_menu_rows(big);
+    return std::find(rows.begin(), rows.end(), id) != rows.end();
 }
 
 std::vector<int> App::video_menu_rows(bool big) const {   // the ids of the rows on screen, in order
-    std::vector<int> v;
-    for (int id = 0; id < kVmRowCount; ++id) {
-        if (video_row_visible(id, big)) v.push_back(id);
-        if (id == kVmIndOn && video_row_visible(kVmMp4AudioRow, big)) v.push_back(kVmMp4AudioRow);
-    }
-    return v;
-}
-
-static int video_row_step(const std::vector<int>& rows, int sel, int by, bool wrap) {   // the row `by` places on from `sel` (a row not listed counts as the first)
-    if (rows.empty()) return sel;
-    const int n = static_cast<int>(rows.size());
-    int i = static_cast<int>(std::find(rows.begin(), rows.end(), sel) - rows.begin());
-    if (i >= n) return rows[static_cast<size_t>(by < 0 ? n - 1 : 0)];
-    i = wrap ? ((i + by) % n + n) % n : std::clamp(i + by, 0, n - 1);
-    return rows[static_cast<size_t>(i)];
-}
-
-static const char* video_row_label(int id) {
-    switch (id) {
-        case kVmVideoMode: return "Use Video in Lyrics Field";
-        case kVmLyrics: return "Include Lyrics";
-        case kVmAutoVideo: return "Auto Video";
-        case kVmCover: return "Disk/Cover/Thumbnail";
-        case kVmCoverSat: return "Cover Gradient Saturation";
-        case kVmSize: return "Video Size";
-        case kVmRounded: return "Rounded Corners";
-        case kVmEffect: return "Effect";
-        case kVmEffToggle: return "Effect Toggle";
-        case kVmBase: return "Base Layer";
-        case kVmFxContrast: return "Effect Contrast";
-        case kVmContrast: return "Contrast";
-        case kVmBrightness: return "Brightness";
-        case kVmColors: return "Colors";
-        case kVmChroma: return "Chromatic Aberration";
-        case kVmDither: return "Dither Pattern";
-        case kVmGradSat: return "Gradient Saturation";
-        case kVmGradVivid: return "Gradient Vividness";
-        case kVmResolution: return "Resolution";
-        case kVmFrameRate: return "Frame Rate";
-        case kVmBuffer: return "Buffer";
-        case kVmClap: return "Show Clap Loading";
-        case kVmIndSet: return "Set current values as individual settings";
-        case kVmIndRevert: return "Reset to last track settings";
-        case kVmIndReset: return "Reset individual values to default settings";
-        case kVmIndCopy: return "Set individual settings as default settings";
-        case kVmUndo: return "Undo change";
-        case kVmIndOn: return "Use individual settings for this track";
-        case kVmMp4AudioRow: return "Use mp4 audio for this track";
-        case kVmFullScreen: return "Full Screen Video";
-        case kVmCouple: return "Manually Couple Local Files";
-        case kVmQuickSearch: return "Quick Search/Down. YT";
-        case kVmFetchMenu: return "General Fetch Videos Menu";
-        case kVmDeleteVideo: return "Delete Current Video";
-        case kVmRefetchVideo: return "Refetch this Video";
-        default: return "";
-    }
+    return video_rows(video_menu_has_video(), video_menu_restricted(), big, video_opts_pair_);
 }
 
 void App::video_delete_ask(bool refetch) {   // Delete Current Video / Refetch this Video: a question first

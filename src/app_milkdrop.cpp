@@ -3,6 +3,7 @@
 // HKeyVisualsMenu): the preset (previous / next / random / lock) and the MilkDrop options, which are the same values as Settings ->
 // ANIMA/VIZ -> MILKDROP.
 #include "app.h"
+#include "milkdrop_menu_rules.h"
 #include "app_internal.h"
 #include "cover_store.h"
 #include "meta_state.h"
@@ -25,64 +26,9 @@
 
 namespace muisc {
 
-namespace {
-const int kMdFpsSteps[] = {15, 20, 25, 30, 45, 60};
-const int kMdResSteps[] = {320, 480, 640, 960, 1280};
-const int kMdHcdSteps[] = {3, 5, 10, 15, 20, 30, 45, 60, 90, 120};
-const int kMdVarSteps[] = {0, 2, 5, 10, 15, 20, 30};
-const int kMdDurSteps[] = {0, 10, 15, 20, 25, 30, 45, 60, 90, 120, 180, 300};
-template <size_t N> int md_step(const int (&a)[N], int cur, int dir) {
-    // the nearest step, then one on (a value from config.txt between two steps snaps onto them)
-    size_t k = 0;
-    for (size_t i = 0; i < N; ++i) if (std::abs(a[i] - cur) < std::abs(a[k] - cur)) k = i;
-    const long n = std::clamp<long>(static_cast<long>(k) + dir, 0, static_cast<long>(N) - 1);
-    return a[static_cast<size_t>(n)];
-}
-// (in the order of the overlay: general / shuffle and transition / graphics and performance)
-enum MdRow { kMdPreset, kMdBrowse, kMdRandom, kMdLock, kMdName, kMdUseFx, kMdFx, kMdView, kMdIndSet, kMdIndRevert, kMdIndReset, kMdIndCopy, kMdUndo, kMdIndOn,
-             kMdBright, kMdSat, kMdContrast, kMdDither,
-             kMdDuration, kMdShuffle, kMdFolder, kMdFavShuffle, kMdHardCuts, kMdCutSens, kMdTransition, kMdHcd, kMdVar,
-             kMdFps, kMdRes, kMdGpu, kMdColors, kMdMesh, kMdAspect, kMdRatio, kMdClean, kMdRows };
-const char* md_label(int row, bool ts) {
-    switch (row) {
-        case kMdPreset: return "Preset"; case kMdBrowse: return "Preset Overlay"; case kMdRandom: return "Random Preset"; case kMdLock: return "Lock Preset";
-        case kMdName: return "Show Preset Name"; case kMdUseFx: return "Use Effect"; case kMdFx: return "Effect";
-        case kMdView: return ts ? "MilkDrop (this track)" : "Auto MilkDrop";
-        case kMdIndSet: return "Set current values as individual settings"; case kMdIndRevert: return "Reset to last track settings";
-        case kMdIndReset: return "Reset individual values to default settings"; case kMdIndCopy: return "Set individual settings as default settings";
-        case kMdUndo: return "Undo change"; case kMdIndOn: return "Use individual settings for this track";
-        case kMdBright: return "Brightness"; case kMdSat: return "Saturation"; case kMdContrast: return "Contrast"; case kMdDither: return "Dither Pattern";
-        case kMdDuration: return "Preset Duration"; case kMdShuffle: return "Shuffle All Presets"; case kMdFolder: return "Shuffle Folder"; case kMdFavShuffle: return "Shuffle Favourites";
-        case kMdHardCuts: return "Hard Cuts"; case kMdCutSens: return "Hard Cut Sensitivity"; case kMdTransition: return "Preset Transition";
-        case kMdHcd: return "Hard Cut Interval"; case kMdVar: return "Duration Variance";
-        case kMdFps: return "Frame Rate"; case kMdRes: return "Resolution"; case kMdGpu: return "GPU"; case kMdColors: return "Sixel Colours";
-        case kMdMesh: return "Mesh Detail"; case kMdAspect: return "Aspect Correction"; case kMdRatio: return "Aspect Ratio"; case kMdClean: return "Clean Start";
-        default: return "";
-    }
-}
-const char* md_category(int row) {   // the heading of the group this row belongs to
-    return row < kMdIndSet ? "GENERAL" : row < kMdBright ? "INDIVIDUAL TRACK SETTINGS MANAGEMENT" : row < kMdDuration ? "PICTURE" : row < kMdFps ? "SHUFFLE / TRANSITION" : "GRAPHICS / PERFORMANCE";
-}
-bool md_action_row(int row) { return row >= kMdIndSet && row <= kMdUndo; }   // (a row that does something: ENTER runs it)
-bool md_rec_row(int row) {   // a row a track can have its own value for (the others are the same for every track)
-    return row == kMdPreset || row == kMdLock || row == kMdName || row == kMdUseFx || row == kMdFx || row == kMdDuration || row == kMdShuffle || row == kMdFavShuffle ||
-           row == kMdHardCuts || row == kMdCutSens || row == kMdTransition;
-}
-const int kMdCutSensSteps[] = {5, 10, 15, 20, 25, 30, 40, 50, 60};
-} // namespace
+using namespace mdmenu;   // (the overlay's rows and steps: milkdrop_menu_rules.h)
 
-App::MdEff App::milkdrop_eff(const MilkdropTrackOpts& t) const {
-    MdEff e;
-    e.dur = t.dur >= 0 ? t.dur : std::max(0, settings_.milkdrop_preset_secs);
-    e.shuffle = t.shuf >= 0 ? t.shuf == 1 : settings_.milkdrop_shuffle;
-    e.favs = t.favs >= 0 ? t.favs == 1 : settings_.milkdrop_fav_shuffle;
-    e.cuts = t.cuts >= 0 ? t.cuts == 1 : settings_.milkdrop_hard_cuts;
-    e.fx_on = t.fxon >= 0 ? t.fxon == 1 : settings_.milkdrop_fx_on;
-    e.name = t.name >= 0 ? t.name == 1 : settings_.milkdrop_show_name;
-    e.cut_sens = std::clamp(t.hcs >= 0 ? t.hcs : settings_.milkdrop_cut_sens, 5, 60);
-    e.trans = std::clamp(t.trans >= 0 ? t.trans : settings_.milkdrop_transition, 0, 10);
-    return e;
-}
+App::MdEff App::milkdrop_eff(const MilkdropTrackOpts& t) const { return md_eff(t, settings_); }
 
 void App::milkdrop_apply_settings() const {
     static bool lock_given = false;   // (the saved lock is put on once, when the visuals are first configured)
@@ -139,11 +85,6 @@ bool App::milkdrop_field_rows(std::vector<std::string>& rows, int W, int H, int 
     const std::vector<std::string> box = milkdrop_name_box(W - 2);
     // the whole field, like the full-field video; the preset's name in a small box over its bottom
     return milkdrop_draw(rows, W, H, area_col, 1, second_slot, 2, box, box.empty() ? 0 : W, false, trim_right);
-}
-
-namespace {
-// The track's preset stays while it plays: when it has one (unless it says no), or when it says yes.
-bool md_track_wants_lock(const MilkdropTrackOpts& mo) { return (!mo.preset.empty() && mo.keep != 0) || mo.keep == 1; }
 }
 
 void App::milkdrop_track_live(const MilkdropTrackOpts& mo_in) {
@@ -314,21 +255,6 @@ bool App::md_individual_off() const {
     return cover_track_milkdrop(path_utf8(current_.path)).ioff == 1;
 }
 
-static bool md_track_has(int i, const MilkdropTrackOpts& t) {   // the playing track has a value of its own for this row
-    return (i == kMdDuration && t.dur >= 0) || (i == kMdShuffle && t.shuf >= 0) || (i == kMdFavShuffle && t.favs >= 0) || (i == kMdCutSens && t.hcs >= 0) ||
-           (i == kMdHardCuts && t.cuts >= 0) || (i == kMdTransition && t.trans >= 0) || (i == kMdUseFx && t.fxon >= 0) || (i == kMdFx && t.fx >= 0) ||
-           (i == kMdName && t.name >= 0) || (i == kMdPreset && !t.preset.empty()) || (i == kMdLock && t.keep >= 0);
-}
-
-static bool md_track_any(const MilkdropTrackOpts& t) {   // the track has individual settings of any kind
-    for (int i = 0; i < kMdRows; ++i) if (md_track_has(i, t)) return true;
-    return t.on >= 0;
-}
-
-static bool md_global_row(int row) {   // (how the pictures are drawn: not a matter of one track)
-    return row == kMdFolder || row == kMdBright || row == kMdSat || row == kMdContrast || row == kMdDither || row == kMdFps || row == kMdRes || row == kMdGpu || row == kMdColors || row == kMdHcd || row == kMdVar || row == kMdMesh || row == kMdAspect || row == kMdRatio || row == kMdClean;
-}
-
 // The playing track has individual MilkDrop settings in force: the visuals menu then shows them (and "(this track)") and what is changed there only
 // changes a temporary layer (md_trk_), which is read from the track's record again when the track is loaded.
 bool App::md_ind_active() const {
@@ -342,40 +268,20 @@ bool App::md_changed() const {   // the temporary layer differs from what the tr
     return md_trk_ != cover_track_milkdrop(path_utf8(current_.path)) || md_preset_changed_;
 }
 
-bool App::md_values_default(const MilkdropTrackOpts& r) const {
-    const MdEff e = milkdrop_eff(r), g = milkdrop_eff(MilkdropTrackOpts{});
-    return e.dur == g.dur && e.shuffle == g.shuffle && e.favs == g.favs && e.cuts == g.cuts && e.fx_on == g.fx_on && e.name == g.name && e.cut_sens == g.cut_sens &&
-           e.trans == g.trans && (r.fx < 0 || video_fx_canon(r.fx) == video_fx_canon(settings_.milkdrop_fx)) && (r.keep < 0 || (r.keep == 1) == settings_.milkdrop_lock) && r.preset.empty();
-}
+bool App::md_values_default(const MilkdropTrackOpts& r) const { return muisc::md_values_default(r, settings_); }
 
 App::MdSnap App::md_snap() const {
     MdSnap s;
     s.trk = md_trk_; s.preset_changed = md_preset_changed_;
     s.preset = Milkdrop::instance().preset_path(); s.locked = Milkdrop::instance().locked();
-    s.secs = settings_.milkdrop_preset_secs; s.cut_sens = settings_.milkdrop_cut_sens; s.trans = settings_.milkdrop_transition; s.fps = settings_.milkdrop_fps;
-    s.res = settings_.milkdrop_res; s.bright = settings_.milkdrop_bright; s.sat = settings_.milkdrop_sat; s.contrast = settings_.milkdrop_contrast; s.dither = settings_.milkdrop_dither;
-    s.hcd = settings_.milkdrop_hcd; s.var = settings_.milkdrop_var; s.mesh = settings_.milkdrop_mesh; s.ratio = settings_.milkdrop_ratio; s.fx = settings_.milkdrop_fx;
-    s.shuffle = settings_.milkdrop_shuffle; s.fav = settings_.milkdrop_fav_shuffle; s.cuts = settings_.milkdrop_hard_cuts; s.aspect = settings_.milkdrop_aspect;
-    s.clean = settings_.milkdrop_clean; s.fx_on = settings_.milkdrop_fx_on; s.fixed = settings_.milkdrop_fixed_colors; s.name = settings_.milkdrop_show_name;
-    s.autom = settings_.milkdrop_auto; s.lock_setting = settings_.milkdrop_lock;
-    s.folder = settings_.milkdrop_shuffle_folder; s.gpu = settings_.milkdrop_gpu; s.defpreset = settings_.milkdrop_default_preset;
+    md_take_settings(s, settings_);
     return s;
 }
 
-bool App::md_snap_same(const MdSnap& a, const MdSnap& b) {
-    return a.trk == b.trk && a.preset_changed == b.preset_changed && a.preset == b.preset && a.locked == b.locked && a.secs == b.secs && a.cut_sens == b.cut_sens &&
-           a.trans == b.trans && a.fps == b.fps && a.res == b.res && a.bright == b.bright && a.sat == b.sat && a.contrast == b.contrast && a.dither == b.dither && a.hcd == b.hcd && a.var == b.var &&
-           a.mesh == b.mesh && a.ratio == b.ratio && a.fx == b.fx && a.shuffle == b.shuffle && a.fav == b.fav && a.cuts == b.cuts && a.aspect == b.aspect && a.clean == b.clean &&
-           a.fx_on == b.fx_on && a.fixed == b.fixed && a.name == b.name && a.autom == b.autom && a.lock_setting == b.lock_setting && a.folder == b.folder && a.gpu == b.gpu && a.defpreset == b.defpreset;
-}
+bool App::md_snap_same(const MdSnap& a, const MdSnap& b) { return md_same(a, b); }
 
 void App::md_restore(const MdSnap& s) {
-    settings_.milkdrop_preset_secs = s.secs; settings_.milkdrop_cut_sens = s.cut_sens; settings_.milkdrop_transition = s.trans; settings_.milkdrop_fps = s.fps;
-    settings_.milkdrop_res = s.res; settings_.milkdrop_bright = s.bright; settings_.milkdrop_sat = s.sat; settings_.milkdrop_contrast = s.contrast; settings_.milkdrop_dither = s.dither;
-    settings_.milkdrop_hcd = s.hcd; settings_.milkdrop_var = s.var; settings_.milkdrop_mesh = s.mesh; settings_.milkdrop_ratio = s.ratio; settings_.milkdrop_fx = s.fx;
-    settings_.milkdrop_shuffle = s.shuffle; settings_.milkdrop_fav_shuffle = s.fav; settings_.milkdrop_hard_cuts = s.cuts; settings_.milkdrop_aspect = s.aspect;
-    settings_.milkdrop_clean = s.clean; settings_.milkdrop_fx_on = s.fx_on; settings_.milkdrop_fixed_colors = s.fixed; settings_.milkdrop_show_name = s.name;
-    settings_.milkdrop_lock = s.lock_setting; settings_.milkdrop_shuffle_folder = s.folder; settings_.milkdrop_gpu = s.gpu; settings_.milkdrop_default_preset = s.defpreset;
+    md_restore_settings(s, settings_);
     if (settings_.milkdrop_auto != s.autom) milkdrop_auto_set(s.autom);
     Milkdrop& m = Milkdrop::instance();
     if (m.locked() != s.locked) m.set_locked(s.locked);
@@ -394,26 +300,8 @@ void App::md_undo_push() {   // before a change in the visuals menu (Undo change
 }
 
 // One row of a track's record (the stored one, or the temporary layer): the value steps, [d] puts it back to "as in Settings". false = not a row of the record.
-bool App::md_edit_rec(MilkdropTrackOpts& mo, int row, int dir, bool reset) {
-    const MdEff e = milkdrop_eff(mo);
-    auto flag = [&](int& f, bool eff_now) { f = reset ? -1 : eff_now ? 0 : 1; };
-    switch (row) {
-        case kMdLock: mo.keep = reset ? -1 : md_track_wants_lock(mo) ? 0 : 1; return true;
-        case kMdDuration: mo.dur = reset ? -1 : md_step(kMdDurSteps, e.dur, dir); return true;
-        case kMdShuffle: flag(mo.shuf, e.shuffle); return true;
-        case kMdFavShuffle: flag(mo.favs, e.favs); return true;
-        case kMdCutSens: mo.hcs = reset ? -1 : md_step(kMdCutSensSteps, e.cut_sens, dir); return true;
-        case kMdHardCuts: flag(mo.cuts, e.cuts); return true;
-        case kMdTransition: mo.trans = reset ? -1 : std::clamp(e.trans + dir, 0, 10); return true;
-        case kMdUseFx: flag(mo.fxon, e.fx_on); return true;
-        case kMdFx:
-            if (reset) mo.fx = -1;
-            else mo.fx = video_fx_step(mo.fx >= 0 ? mo.fx : video_fx_canon(settings_.milkdrop_fx), dir);
-            return true;
-        case kMdName: flag(mo.name, e.name); return true;
-        default: return false;
-    }
-}
+// One row of a track's record (the stored one, or the temporary layer): the value steps, [d] puts it back to "as in Settings". false = not a row of the record.
+bool App::md_edit_rec(MilkdropTrackOpts& mo, int row, int dir, bool reset) { return md_edit_record(mo, row, dir, reset, settings_); }
 
 std::string App::milkdrop_row_value(int row, const MilkdropTrackOpts* rec) const {
     Milkdrop& m = Milkdrop::instance();
@@ -733,9 +621,7 @@ void App::milkdrop_ind_action(int row) {
             const bool none = mo.ioff != 1 && !md_track_any(mo);
             mo.ioff = mo.ioff == 1 ? -1 : none ? -1 : 1;
             if (mo.ioff == -1 && !md_track_any(mo)) {   // (a track without individual settings gets them: a copy of the default values, to change from there)
-                const MdEff e = milkdrop_eff(MilkdropTrackOpts{});
-                mo.dur = e.dur; mo.shuf = e.shuffle ? 1 : 0; mo.favs = e.favs ? 1 : 0; mo.cuts = e.cuts ? 1 : 0; mo.hcs = e.cut_sens; mo.trans = e.trans;
-                mo.fxon = e.fx_on ? 1 : 0; mo.name = e.name ? 1 : 0; mo.fx = video_fx_canon(settings_.milkdrop_fx);
+                md_copy_defaults(mo, settings_);
                 md_undo_.clear();
                 status_line_ = "milkdrop: this track has individual settings now (a copy of the default values: change them from here)";
             } else status_line_ = mo.ioff == 1 ? "milkdrop: the individual settings of this track are off (kept; the default settings apply)"
@@ -756,16 +642,7 @@ void App::milkdrop_ind_action(int row) {
             const MilkdropTrackOpts src = live ? md_trk_ : mo;
             if (md_values_default(src) && !(live && md_preset_changed_)) { status_line_ = "milkdrop: this track has no individual values that differ from the default settings"; return; }
             md_undo_push();
-            if (src.dur >= 0) settings_.milkdrop_preset_secs = src.dur;
-            if (src.shuf >= 0) settings_.milkdrop_shuffle = src.shuf == 1;
-            if (src.favs >= 0) settings_.milkdrop_fav_shuffle = src.favs == 1;
-            if (src.cuts >= 0) settings_.milkdrop_hard_cuts = src.cuts == 1;
-            if (src.hcs >= 0) settings_.milkdrop_cut_sens = src.hcs;
-            if (src.trans >= 0) settings_.milkdrop_transition = src.trans;
-            if (src.fxon >= 0) settings_.milkdrop_fx_on = src.fxon == 1;
-            if (src.name >= 0) settings_.milkdrop_show_name = src.name == 1;
-            if (src.fx >= 0) settings_.milkdrop_fx = video_fx_canon(src.fx);
-            if (src.keep >= 0) settings_.milkdrop_lock = src.keep == 1;
+            md_make_default(src, settings_);
             if (live && md_preset_changed_ && !m.preset_path().empty()) settings_.milkdrop_default_preset = m.preset_path();
             else if (!src.preset.empty()) settings_.milkdrop_default_preset = src.preset;
             save_settings(settings_);
