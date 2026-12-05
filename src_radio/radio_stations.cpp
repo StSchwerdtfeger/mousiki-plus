@@ -1,6 +1,7 @@
 // Radio stations: the station list file, the built-in default stations, and the URL handling for
 // station streams.
 #include "app_dirs.h"
+#include "durable_file.h"
 #include "radio_stations.h"
 #include "string_util.h"
 #include "path_utf8.h"
@@ -285,7 +286,7 @@ bool save_all_stations(const std::vector<Station>& all, std::string* where, std:
         for (const auto& st : all) out << station_line(st) << "\n";
         if (!out) { if (err) *err = "cannot write " + muisc::path_utf8(target); return false; }
     }
-    fs::rename(tmp, target, ec);
+    durable_rename(tmp, target, ec);
     if (ec) { fs::remove(tmp, ec); if (err) *err = "cannot write " + muisc::path_utf8(target); return false; }
     if (where) *where = muisc::path_utf8(target);
     return true;

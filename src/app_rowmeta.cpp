@@ -228,7 +228,7 @@ void App::resolve_playlist_tracks_async() {
     if (paths->empty()) return;
     spawn_bg("playlist metadata", [this, paths]() {
         for (const fs::path& p : *paths) {
-            if (bg_->quit.load()) return;   // quitting
+            if (bg_.stop_requested()) return;   // quitting
             std::string key = path_utf8(p);
             RowMeta rm = try_native_row_meta(p);
             if (!rm.tags_resolved) {
@@ -276,7 +276,7 @@ void App::launch_row_meta_resolver() {
         {
             const TagCacheMap cached = tag_cache_load(tag_cache_path(books));
             size_t hits = 0;
-            for (size_t i = 0; i < paths->size() && !bg_->quit.load(); ++i) {
+            for (size_t i = 0; i < paths->size() && !bg_.stop_requested(); ++i) {
                 (*stamps)[i] = tag_stamp(path_from_utf8((*paths)[i]));
                 if (cached.empty() || !(*stamps)[i].ok()) continue;
                 const std::string& key = (*paths)[i];
@@ -298,7 +298,7 @@ void App::launch_row_meta_resolver() {
         for (int worker = 0; worker < kResolverWorkers; ++worker) {
             spawn_bg("library metadata sweep", [this, paths, stamps, next_index, finished, books]() {
                 for (;;) {
-                    if (bg_->quit.load()) break;   // quitting: stop here (what was read is written below)
+                    if (bg_.stop_requested()) break;   // quitting: stop here (what was read is written below)
                     size_t i = next_index->fetch_add(1, std::memory_order_relaxed);
                     if (i >= paths->size()) break;
                     const std::string& key = (*paths)[i];

@@ -1,6 +1,7 @@
 // Fetched album covers: saves covers downloaded for an album in a folder next to the music and finds
 // them again by the album name.
 #include "app_dirs.h"
+#include "task_owner.h"
 #include "cover_store.h"
 #include "moved_files.h"
 #include "string_util.h"
@@ -140,7 +141,7 @@ fs::path fetched_cover_in_library(const std::string& album, bool wait) {
             const std::vector<fs::path> roots = l.roots;
             auto prom = std::make_shared<std::promise<std::map<std::string, fs::path>>>();
             l.fut = prom->get_future().share();
-            std::thread([roots, prom]() {   // (a detached thread, not std::async: its future would wait for the walk when the program ends)
+            background_tasks().spawn("the index of fetched covers", [roots, prom]() {   // (a task of the process, not std::async: its future would wait for the walk when the program ends)
               std::map<std::string, fs::path> idx;
               try {
                 const auto t_start = std::chrono::steady_clock::now();
@@ -162,7 +163,7 @@ fs::path fetched_cover_in_library(const std::string& album, bool wait) {
               } catch (...) { idx.clear(); }   // (an exception out of this thread would end the program: no index then, the covers are looked for the old way)
                 prom->set_value(std::move(idx));
                 cover_store_touch();   // (the covers that were looked for before it was ready are asked for again)
-            }).detach();
+            });
         }
         fut = l.fut;
     }

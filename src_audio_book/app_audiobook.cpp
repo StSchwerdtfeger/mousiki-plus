@@ -2,6 +2,7 @@
 // lists the books (folders), the right pane lists the chapters of the open book instead of the queue; next / previous and
 // the end of a chapter walk the chapters. Split out of app.cpp; the shared helpers are in app_internal.h.
 #include "app.h"
+#include "durable_file.h"
 #include "book_state.h"
 #include "string_util.h"
 #include "text_edit.h"
@@ -1670,7 +1671,7 @@ void App::book_poll() {
         fs::remove(tmp, ec);
         if (job.error.empty()) job.error = "ffmpeg could not write " + path_utf8(file.filename());
     } else {
-        fs::rename(tmp, file, ec);
+        durable_rename(tmp, file, ec);
         if (ec) {
             fs::remove(tmp, ec);
             if (job.error.empty()) job.error = "could not replace " + path_utf8(file.filename()) + " (is it playing?)";

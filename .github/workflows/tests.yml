@@ -23,9 +23,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Linux,   os: ubuntu-24.04, werror: "-DMOUSIKI_WERROR=ON" }   # warnings in Mousiki's own sources fail the Linux build (GCC); the other legs only warn
-          - { name: macOS,   os: macos-latest }
-          - { name: Windows, os: windows-latest }
+          # warnings in Mousiki's own sources fail the build on all three (GCC -Werror, Apple Clang -Werror, MSVC /WX)
+          - { name: Linux,   os: ubuntu-24.04, werror: "-DMOUSIKI_WERROR=ON" }
+          - { name: macOS,   os: macos-latest, werror: "-DMOUSIKI_WERROR=ON" }
+          - { name: Windows, os: windows-latest, werror: "-DMOUSIKI_WERROR=ON" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
 

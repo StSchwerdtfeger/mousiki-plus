@@ -357,7 +357,7 @@ void RadioApp::frame_tick() {
     cli_tick();   // timers and waiting scripts of the command line
     capture_status();   // a new status line is one more message in the console
     // the remote app's web server follows the Remote App switch (cheap when nothing changed)
-    muisc::remote::net::configure({cfg.remote_app, cfg.remote_port, cfg.remote_pin, cfg.remote_hosts, cfg.remote_cli});
+    muisc::remote::net::configure({cfg.remote_app, cfg.remote_port, cfg.remote_pin, cfg.remote_hosts, cfg.remote_cli, cfg.remote_shared});
     {   // ... and its phone screen, when a phone asks for it (at most ~14 a second)
         static std::chrono::steady_clock::time_point phone_built{};
         int pc = 0, pr = 0;
@@ -702,5 +702,5 @@ int RadioApp::interactive() {
     if (spectro_gfx.shown()) write_frame(spectro_gfx.clear(gfx == GfxProto::Kitty ? 1 : 2));   // nothing of it may outlive the radio
     if (pv_spectro_gfx.shown()) write_frame(pv_spectro_gfx.clear(gfx == GfxProto::Kitty ? 1 : 2));
     if (switch_mode) terminal_hold_alt_screen();   // the player takes the screen over: no flash of the shell in between
-    return switch_mode ? kExitSwitchMode : 0;
+    return switch_mode ? mode_switch_exit(switch_dir) : 0;
 }

@@ -1,6 +1,10 @@
-# cppcheck and clang-tidy over the project's own code (src/, src_radio/, src_audio_book/, tools/; not third_party/). NON-BLOCKING: the jobs
-# never turn the run red because of findings; read the reports (run summary, and the artifact "static-analysis"), fix what
-# matters. They find what the sanitizers cannot: problems in code paths the tests never run.
+# cppcheck and clang-tidy over the project's own code (src/, src_radio/, src_audio_book/; not third_party/).
+#
+# Pull requests: BLOCKING for new findings. The same tools run on the pull request and on its base commit (same runner, same tool
+# versions), and tools/static_findings.py fails the job when the change adds a finding (matched by file, checker and message, so
+# moved lines do not count). Old findings never block. A false positive: mark it in the code (// cppcheck-suppress <id>,
+# // NOLINT(<check>)). clang-tidy looks at the .cpp files the change touches (and the .cpp file of a changed header).
+# Weekly / by hand: a report of everything (run summary, artifact "static-analysis"), never red.
 name: static-analysis
 
 on:
@@ -12,6 +16,7 @@ on:
       - "src/**"
       - "src_radio/**"
       - "src_audio_book/**"
+      - "tools/static_findings.py"
       - ".github/workflows/static-analysis.yml"
 
 concurrency:
@@ -21,56 +26,79 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  TIDY_CHECKS: "-*,bugprone-*,-bugprone-easily-swappable-parameters,-bugprone-narrowing-conversions,performance-*,clang-analyzer-*,-clang-analyzer-optin.performance.Padding,-performance-enum-size,-bugprone-empty-catch,-bugprone-switch-missing-default-case"
+  TIDY_HEADERS: "^.*/(src|src_radio|src_audio_book)/[A-Za-z0-9_]+\\.h$"
+
 jobs:
   analyse:
     runs-on: ubuntu-24.04
-    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          fetch-depth: 0   # (the base commit of a pull request)
       - name: Install the tools
         run: |
           sudo apt-get update
           sudo apt-get install -y cppcheck clang-tidy cmake
-      - name: Configure (compile_commands.json for clang-tidy)
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-      - name: cppcheck
-        continue-on-error: true
+      - name: Which files
+        id: files
         run: |
-          cppcheck --std=c++17 --enable=warning,performance,portability --inline-suppr --quiet \
-            --suppress=missingIncludeSystem --suppress=unusedFunction \
-            -i third_party --suppress='*:*third_party*' -I src -I src_radio -I src_audio_book \
-            --template='{file}:{line}: [{severity}] {id}: {message}' \
-            src src_radio src_audio_book 2> cppcheck.txt || true
-          echo "cppcheck findings: $(grep -c '^src' cppcheck.txt || true)"
-      - name: clang-tidy
-        continue-on-error: true
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE="${{ github.event.pull_request.base.sha }}"
+            git worktree add "$RUNNER_TEMP/base" "$BASE"
+            # the .cpp files the change touches, and the .cpp file next to a changed header
+            CHANGED=$(git diff --name-only "$BASE" HEAD -- 'src/*' 'src_radio/*' 'src_audio_book/*' | grep -E '\.(cpp|h)$' || true)
+            TIDY=""
+            for f in $CHANGED; do
+              case "$f" in *.h) c="${f%.h}.cpp";; *) c="$f";; esac
+              [ -f "$c" ] && case "$c" in *miniaudio_impl*) ;; *) TIDY="$TIDY $c";; esac
+            done
+            echo "tidy=$(echo $TIDY | tr ' ' '\n' | sort -u | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+            echo "gate=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "tidy=$(ls src/*.cpp src_radio/*.cpp src_audio_book/*.cpp | grep -v miniaudio_impl | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+            echo "gate=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Analyse (this commit)
         run: |
-          # bugprone/performance/clang-analyzer checks only: a short list of real problems instead of style noise
-          FILES=$(ls src/*.cpp src_radio/*.cpp src_audio_book/*.cpp | grep -v -e 'miniaudio_impl' )
-          clang-tidy -p build --quiet \
-            --checks='-*,bugprone-*,-bugprone-easily-swappable-parameters,-bugprone-narrowing-conversions,performance-*,clang-analyzer-*,-clang-analyzer-optin.performance.Padding,-performance-enum-size,-bugprone-empty-catch,-bugprone-switch-missing-default-case' \
-            --header-filter='^.*/(src|src_radio|src_audio_book)/[A-Za-z0-9_]+\.h$' $FILES > clang-tidy.txt 2>&1 || true
-          echo "clang-tidy warnings: $(grep -c 'warning:' clang-tidy.txt || true)"
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON > /dev/null
+          tools/static_run.sh . build "${{ steps.files.outputs.tidy }}" head
+          echo "cppcheck findings: $(grep -c ': \[' head_cppcheck.txt || true), clang-tidy warnings: $(grep -c 'warning:' head_tidy.txt || true)"
+      - name: Analyse (the base commit)
+        if: steps.files.outputs.gate == 'true'
+        run: |
+          cmake -S "$RUNNER_TEMP/base" -B "$RUNNER_TEMP/base/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON > /dev/null
+          # (a file the change adds has no base version: the script skips what does not exist)
+          ( cd "$RUNNER_TEMP/base" && "$GITHUB_WORKSPACE/tools/static_run.sh" . build "${{ steps.files.outputs.tidy }}" base )
+          mv "$RUNNER_TEMP/base/base_cppcheck.txt" "$RUNNER_TEMP/base/base_tidy.txt" .
       - name: Summary
+        if: always()
         run: |
           {
-            echo "## Static analysis (non-blocking)"
-            echo "- cppcheck: $(grep -c '^src' cppcheck.txt || true) findings"
-            echo "- clang-tidy: $(grep -c 'warning:' clang-tidy.txt || true) warnings"
+            echo "## Static analysis"
+            echo "- cppcheck: $(grep -c ': \[' head_cppcheck.txt || true) findings"
+            echo "- clang-tidy: $(grep -c 'warning:' head_tidy.txt || true) warnings (files: ${{ github.event_name == 'pull_request' && 'the changed ones' || 'all' }})"
             echo
             echo "### cppcheck (first 40)"
             echo '```'
-            head -n 40 cppcheck.txt
+            head -n 40 head_cppcheck.txt || true
             echo '```'
             echo "### clang-tidy (first 40 warnings)"
             echo '```'
-            grep 'warning:' clang-tidy.txt | head -n 40 || true
+            grep 'warning:' head_tidy.txt | head -n 40 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
+        if: always()
         with:
           name: static-analysis
           path: |
-            cppcheck.txt
-            clang-tidy.txt
+            head_cppcheck.txt
+            head_tidy.txt
+            base_cppcheck.txt
+            base_tidy.txt
           if-no-files-found: ignore
+      - name: New findings (blocking)
+        if: steps.files.outputs.gate == 'true'
+        run: python3 tools/static_findings.py --base base_cppcheck.txt base_tidy.txt --head head_cppcheck.txt head_tidy.txt --github

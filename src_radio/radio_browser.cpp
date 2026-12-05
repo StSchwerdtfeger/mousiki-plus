@@ -1,6 +1,7 @@
 // Radio Browser client: searches the public station directory on the Radio Browser servers, with a
 // small JSON parser for the replies.
 #include "radio_browser.h"
+#include "task_owner.h"
 #include "utf8_util.h"
 #include "string_util.h"
 #include "version.h"
@@ -374,7 +375,7 @@ void RadioBrowser::search(const BrowseQuery& q) {
         good = sh->good_server;
         ++sh->running;
     }
-    std::thread([sh, args, gen, good]() {
+    background_tasks().spawn("a station search", [sh, args, gen, good]() {
         std::string last_error = "no server answered";
         bool done = false;
         try {   // (an exception out of this thread would end the program)
@@ -408,7 +409,7 @@ void RadioBrowser::search(const BrowseQuery& q) {
             sh->results.reset();
         }
         --sh->running;
-    }).detach();
+    });
 }
 
 void RadioBrowser::count_click(const std::string& uuid) {
@@ -416,7 +417,7 @@ void RadioBrowser::count_click(const std::string& uuid) {
     auto sh = sh_;
     std::string good;
     { std::lock_guard<std::mutex> lk(sh->m); good = sh->good_server; }
-    std::thread([uuid, good]() {
+    background_tasks().spawn("a click count of a station", [uuid, good]() {
         try {   // (an exception out of this thread would end the program)
             for (const auto& [label, base] : server_bases(good)) {
                 std::string body;
@@ -424,7 +425,7 @@ void RadioBrowser::count_click(const std::string& uuid) {
                 (void)label;
             }
         } catch (...) {}
-    }).detach();
+    });
 }
 
 BrowseSnapshot RadioBrowser::snapshot() const {

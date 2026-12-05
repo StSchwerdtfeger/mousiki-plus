@@ -1,0 +1,5 @@
+GET /api/cli?pin=123456&line=force%20quit HTTP/1.1
+host: 10.0.0.2
+Origin: http://evil.example
+Sec-Fetch-Site: cross-site
+

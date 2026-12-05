@@ -1,6 +1,7 @@
 // The remote app's web server: a small HTTP server on the local network that serves the phone page,
 // takes PIN-protected commands and returns the current screen as text.
 #include "remote_server.h"
+#include "task_owner.h"
 #include "tiny_json.h"
 
 #include <algorithm>
@@ -58,6 +59,7 @@ using Clock = std::chrono::steady_clock;
 
 std::mutex g_mu;
 Config g_cfg;                       // what is running
+std::atomic<bool> g_shared_range{false};   // g_cfg.shared_range, for the accept loop (it does not take g_mu)
 std::string g_error;
 std::thread g_thread;
 std::atomic<bool> g_stop{false};
@@ -195,7 +197,34 @@ std::atomic<int> g_active{0};   // connections being answered right now
 
 } // namespace
 
-bool lan_peer(const std::string& ip) {
+ParsedRequest parse_request(const std::string& req) {
+    ParsedRequest r;
+    const size_t eol = req.find_first_of("\r\n");
+    r.line = eol == std::string::npos ? req : req.substr(0, eol);
+    auto trim = [](std::string v) {
+        while (!v.empty() && (v.front() == ' ' || v.front() == '\t')) v.erase(v.begin());
+        while (!v.empty() && (v.back() == ' ' || v.back() == '\t' || v.back() == '\r')) v.pop_back();
+        return v;
+    };
+    for (size_t p = eol == std::string::npos ? std::string::npos : req.find('\n', eol); p != std::string::npos && p + 1 < req.size();) {
+        const size_t e = req.find('\n', p + 1);
+        const std::string ln = req.substr(p + 1, e == std::string::npos ? std::string::npos : e - p - 1);
+        const size_t colon = ln.find(':');
+        if (colon != std::string::npos) {
+            std::string name = ln.substr(0, colon);
+            for (char& ch : name) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+            const std::string value = trim(ln.substr(colon + 1));
+            if (name == "host") r.host = ln.substr(colon + 1);
+            else if (name == "sec-fetch-site") r.hdr.sec_fetch_site = value;
+            else if (name == "origin") r.hdr.origin = value;
+            else if (name == "x-mousiki-pin") r.hdr.pin = value;
+        }
+        p = e;
+    }
+    return r;
+}
+
+bool lan_peer(const std::string& ip, bool shared_range) {
     unsigned a = 0, b = 0, c = 0, d = 0;
     if (std::sscanf(ip.c_str(), "%u.%u.%u.%u", &a, &b, &c, &d) != 4 || a > 255 || b > 255) return false;
     if (a == 127) return true;                              // this computer
@@ -203,8 +232,18 @@ bool lan_peer(const std::string& ip) {
     if (a == 172 && b >= 16 && b <= 31) return true;
     if (a == 192 && b == 168) return true;
     if (a == 169 && b == 254) return true;                  // link-local (a direct cable, no router)
-    if (a == 100 && b >= 64 && b <= 127) return true;       // shared address space: phone hotspots, Tailscale
+    if (a == 100 && b >= 64 && b <= 127) return shared_range;   // shared address space: Tailscale, phone hotspots -- and carrier-grade NAT
     return false;
+}
+
+namespace {
+std::mutex g_refused_mu;
+std::string g_refused_shared;
+}  // namespace
+
+std::string refused_shared_peer() {
+    std::lock_guard<std::mutex> lk(g_refused_mu);
+    return g_refused_shared;
 }
 
 namespace {
@@ -236,31 +275,9 @@ void serve_one(sock_t c, std::string ip) {
         req.append(buf, static_cast<size_t>(got));
     }
     if (!req.empty()) {
-        const size_t eol = req.find_first_of("\r\n");
         std::string out;
-        std::string host;
-        Headers hdr;
-        auto trim = [](std::string v) {
-            while (!v.empty() && (v.front() == ' ' || v.front() == '\t')) v.erase(v.begin());
-            while (!v.empty() && (v.back() == ' ' || v.back() == '\t' || v.back() == '\r')) v.pop_back();
-            return v;
-        };
-        for (size_t p = eol == std::string::npos ? std::string::npos : req.find('\n', eol); p != std::string::npos && p + 1 < req.size();) {
-            const size_t e = req.find('\n', p + 1);
-            const std::string ln = req.substr(p + 1, e == std::string::npos ? std::string::npos : e - p - 1);
-            const size_t colon = ln.find(':');
-            if (colon != std::string::npos) {
-                std::string name = ln.substr(0, colon);
-                for (char& ch : name) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-                const std::string value = trim(ln.substr(colon + 1));
-                if (name == "host") host = ln.substr(colon + 1);
-                else if (name == "sec-fetch-site") hdr.sec_fetch_site = value;
-                else if (name == "origin") hdr.origin = value;
-                else if (name == "x-mousiki-pin") hdr.pin = value;
-            }
-            p = e;
-        }
-        try { out = handle_request(eol == std::string::npos ? req : req.substr(0, eol), ip, host, hdr); }
+        const ParsedRequest pr = parse_request(req);
+        try { out = handle_request(pr.line, ip, pr.host, pr.hdr); }
         catch (...) { out = reply(500, "text/plain; charset=utf-8", "internal error"); }   // (an exception out of this thread would end the player)
         if (req.compare(0, 5, "HEAD ") == 0) { const size_t hend = out.find("\r\n\r\n"); if (hend != std::string::npos) out.resize(hend + 4); }   // HEAD: the head of the answer, no body
         size_t sent = 0;
@@ -277,6 +294,13 @@ void serve_one(sock_t c, std::string ip) {
     }
     mousiki_close_sock(c);
     --g_active;
+}
+
+// The threads that answer one connection each (at most 24 at a time, each done within its 3 s): owned, so the end of the program
+// joins them (shutdown()).
+TaskOwner& connections() {
+    static TaskOwner* owner = new TaskOwner();   // (never destroyed: a connection may still be answered while the program ends)
+    return *owner;
 }
 
 void serve_loop(sock_t listener) {
@@ -301,10 +325,16 @@ void serve_loop(sock_t listener) {
         if (g_active.load() >= 24) { mousiki_close_sock(c); continue; }   // a flood: drop it
         char ip[64] = "?";
         inet_ntop(AF_INET, &peer.sin_addr, ip, sizeof ip);
-        if (!lan_peer(ip)) { mousiki_close_sock(c); continue; }   // only the home network (and this computer) may talk to it
+        if (!lan_peer(ip, g_shared_range.load())) {   // only the home network (and this computer) may talk to it
+            if (lan_peer(ip, true)) { std::lock_guard<std::mutex> lk(g_refused_mu); g_refused_shared = ip; }   // (100.64.0.0/10: the overlay says how to let it in)
+            mousiki_close_sock(c);
+            continue;
+        }
         ++g_active;
-        try { std::thread(serve_one, c, std::string(ip)).detach(); }
-        catch (...) { --g_active; mousiki_close_sock(c); }
+        bool started = false;
+        try { started = connections().spawn("a remote app connection", [c, peer = std::string(ip)]() { serve_one(c, peer); }); }
+        catch (...) {}
+        if (!started) { --g_active; mousiki_close_sock(c); }
     }
     mousiki_close_sock(listener);
     // the answers still on their way (each ends within its 2 s timeouts)
@@ -539,7 +569,9 @@ void deliver_reply(const std::string& id, bool ok, const std::string& text) {
 void configure(const Config& c) {
     std::lock_guard<std::mutex> lk(g_mu);
     if (c.pin != g_cfg.pin) { g_guards.clear(); g_trusted.clear(); g_global_bad = 0; g_global_strikes = 0; g_global_locked_until = {}; }   // a new PIN (set at the computer) ends every lock-out
-    const bool same = c.enabled == g_cfg.enabled && c.port == g_cfg.port && c.pin == g_cfg.pin && c.cli == g_cfg.cli && c.hosts == g_cfg.hosts;
+    g_shared_range = c.shared_range;
+    const bool same = c.enabled == g_cfg.enabled && c.port == g_cfg.port && c.pin == g_cfg.pin && c.cli == g_cfg.cli && c.hosts == g_cfg.hosts &&
+                      c.shared_range == g_cfg.shared_range;
     if (same && (g_running.load() || !c.enabled || !g_error.empty())) return;
     // the PIN can change while it runs; a new port or on/off needs a new listener
     if (c.enabled && g_running.load() && c.port == g_cfg.port) { g_cfg = c; return; }
@@ -577,9 +609,12 @@ void configure(const Config& c) {
 }
 
 void shutdown() {
-    std::lock_guard<std::mutex> lk(g_mu);
-    stop_locked();
-    g_cfg.enabled = false;
+    {
+        std::lock_guard<std::mutex> lk(g_mu);
+        stop_locked();
+        g_cfg.enabled = false;
+    }
+    (void)connections().join_for(1500);   // the answers still on their way (outside g_mu: an answer may need it); a stuck one ends with the process
 }
 
 bool running() { return g_running.load(); }

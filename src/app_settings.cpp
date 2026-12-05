@@ -181,7 +181,7 @@ std::vector<App::PathRow> App::build_path_rows() const {
     }
 
     // (the audio book mode has no playlists: its PATHS tab leaves the three playlist folders out)
-    if (!g_settings_book_layout) {
+    if (!settings_view_.book) {
       // PLAYLIST PATH: ONE folder (stored as playlists_paths[0]), like the download folder: no list, no "+ new path".
       {
           PathRow p;
@@ -771,9 +771,9 @@ void App::handle_theme_key(int key) {
 // Tabs 1 and 2 are a list of category headers and rows that can be longer than the panel: the first line shown is
 // chosen so that the selected row is in the middle (and its category header stays visible when it is right below it).
 int App::settings_tab_first_line(int /*W*/, int visible) const {
-    const auto& lay = settings_layout(settings_tab_);
+    const auto& lay = settings_layout(settings_view_, settings_tab_);
     const int total = static_cast<int>(lay.size());
-    const int cur = settings_item_line(settings_tab_, settings_row_);
+    const int cur = settings_item_line(settings_view_, settings_tab_, settings_row_);
     int first = std::clamp(cur - visible / 2, 0, std::max(0, total - visible));
     const int need = (cur > 0 && lay[static_cast<size_t>(cur - 1)].header) ? cur - 1 : cur;
     if (first > need) first = need;
@@ -787,7 +787,7 @@ int App::settings_max_row() const {
     // track the actual font_map/about_app_text() content).
     switch (settings_tab_) {
         case 0: return 23; // THEME row + 22 colour rows + the SMOOTHNESS row (the extras are SEARCH, SEARCH INACTIVE, HEADER, LEGEND, TAB NAMES, CHANGE, FOCUS and INFO)
-        case 1: case 2: return settings_item_count(settings_tab_) - 1; // GENERAL / ANIMA/VIZ: the rows of the layout
+        case 1: case 2: return settings_item_count(settings_view_, settings_tab_) - 1; // GENERAL / ANIMA/VIZ: the rows of the layout
         case 3: return path_row_count() - 1; // PATHS: every selectable path/"+ new path" row
         case 4: {
             int letters = 0;
@@ -820,13 +820,13 @@ std::string App::settings_get_value(int row, int col) const {
     if (settings_tab_ == 1 || settings_tab_ == 2) {
         // The toggle rows read straight off their bool; the pick rows return the name of their choice.
         bool v = false;
-        const int vid = settings_item_id(settings_tab_, row);
+        const int vid = settings_item_id(settings_view_, settings_tab_, row);
         if (vid >= kSidChStyle && vid <= kSidChWinRes) return chladni_row_value(settings_.chladni, kChStyle + vid - kSidChStyle);
         if (std::string tv; settings_row_value(vid, tv)) return tv;   // the switches, picks and percentages of the table (app_settings_rows.cpp)
         switch (vid) {
             case kSidDisk: return settings_.element_disk ? "Show Disk / Cover" : "Remove Field";
             // "Lyrics/Viz Default" isn't a bool: it cycles sphere / osci / spectro / lyrics (see settings_options_for() and settings_commit_edit()).
-            case kSidLyricViz: return settings_.viz_default == 4 ? "last used" : settings_.viz_default == 5 ? "video" : settings_.viz_default == 6 ? "milkdrop" : settings_.viz_default == 7 ? "chladni" : viz_row_name(settings_.viz_default);
+            case kSidLyricViz: return settings_.viz_default == 4 ? "last used" : settings_.viz_default == 5 ? "video" : settings_.viz_default == 6 ? "milkdrop" : settings_.viz_default == 7 ? "chladni" : viz_row_name(settings_view_, settings_.viz_default);
             case kSidNoVideoViz: return settings_.novideo_viz == 0 ? "sphere" : settings_.novideo_viz == 1 ? "osci" : settings_.novideo_viz == 2 ? "spectro" : settings_.novideo_viz == 3 ? "none" : settings_.novideo_viz == 5 ? "milkdrop" : settings_.novideo_viz == 6 ? "chladni" : "lyrics";
             case kSidVideoFx: return video_fx_name(settings_.video_fx);
             case kSidVideoChroma: return chroma_name(settings_.video_chroma);
@@ -879,12 +879,12 @@ std::string App::settings_get_value(int row, int col) const {
             case kSidFadeThr: return std::to_string(settings_.fade_trim_db) + " dB";
             case kSidTermDefaultFont: v = settings_.terminal_default_font; break;
             case kSidOrder1: case kSidOrder2: case kSidOrder3: case kSidOrder4: case kSidOrder5: case kSidOrder6: case kSidOrder7:   // which view comes at that place of the "." cycle
-                return viz_row_name(settings_.viz_order[viz_order_slot(settings_.viz_order, viz_order_row(settings_item_id(settings_tab_, row)))]);
+                return viz_row_name(settings_view_, settings_.viz_order[viz_order_slot(settings_view_, settings_.viz_order, viz_order_row(settings_item_id(settings_view_, settings_tab_, row)))]);
             case kSidUseModePlayer: v = settings_.use_mode[0]; break;
             case kSidUseModeRadio: v = settings_.use_mode[1]; break;
             case kSidUseModeBook: v = settings_.use_mode[2]; break;
             case kSidModeOrder1: case kSidModeOrder2: case kSidModeOrder3:   // which mode comes at that place of the SHIFT and + cycle
-                return mode_row_name(settings_.mode_order[settings_item_id(settings_tab_, row) - kSidModeOrder1]);
+                return mode_row_name(settings_.mode_order[settings_item_id(settings_view_, settings_tab_, row) - kSidModeOrder1]);
             case kSidPlayback: {
                 return play_mode_name(settings_.play_mode);
             }
@@ -956,14 +956,14 @@ std::string App::settings_get_value(int row, int col) const {
 std::vector<std::string> App::settings_options_for(int tab, int row) const {
     if (tab == 1 || tab == 2) {
         // Bool toggles cycle true / false; the pick rows have lists of their own.
-        const int oid = settings_item_id(tab, row);
+        const int oid = settings_item_id(settings_view_, tab, row);
         if (std::vector<std::string> to; settings_row_options(oid, to)) return to;   // the rows of the table (app_settings_rows.cpp)
         switch (oid) {
             case -1: return {};
             case kSidDisk: return {"Show Disk / Cover", "Remove Field"};   // (true / false)
             // (video and milkdrop are offered while the Video mode / MilkDrop are on; a pick that is set stays in the list)
             case kSidLyricViz: {   // the view the field starts with, not a bool
-                std::vector<std::string> o = {"sphere", "osci", "spectro", viz_row_name(3)};
+                std::vector<std::string> o = {"sphere", "osci", "spectro", viz_row_name(settings_view_, 3)};
                 if (settings_.video_mode || settings_.viz_default == 5) o.push_back("video");
                 if (settings_.use_milkdrop || settings_.viz_default == 6) o.push_back("milkdrop");
                 if (settings_.use_chladni || settings_.viz_default == 7) o.push_back("chladni");
@@ -1008,8 +1008,8 @@ std::vector<std::string> App::settings_options_for(int tab, int row) const {
             case kSidFadeThr: return {"-40 dB", "-50 dB", "-60 dB", "-70 dB", "-80 dB"};
             case kSidVideoBuffer: { std::vector<std::string> o; for (int c : kVideoBufferChoices) o.push_back(std::to_string(c) + " MB"); return o; }
             case kSidOrder1: case kSidOrder2: case kSidOrder3: case kSidOrder4: case kSidOrder5: case kSidOrder6: case kSidOrder7:
-                if (g_settings_book_layout) return {"sphere", "osci", "spectro", viz_row_name(3), "milkdrop", "chladni"};   // (no video view in the audio book)
-                return {"sphere", "osci", "spectro", viz_row_name(3), "video", "milkdrop", "chladni"};
+                if (settings_view_.book) return {"sphere", "osci", "spectro", viz_row_name(settings_view_, 3), "milkdrop", "chladni"};   // (no video view in the audio book)
+                return {"sphere", "osci", "spectro", viz_row_name(settings_view_, 3), "video", "milkdrop", "chladni"};
             case kSidChFx: { std::vector<std::string> o; for (int i = 0; i < kVideoFxShown; ++i) o.push_back(video_fx_name(kVideoFxOrder[i])); return o; }
             case kSidChStyle: case kSidChShape: case kSidChGrains: case kSidChVoices: case kSidChMorph: case kSidChAgit: case kSidChLineW: case kSidChGlow: case kSidChPersist: case kSidChMinF: case kSidChMaxF:
             case kSidChComplex: case kSidChLayout: case kSidChPalette: case kSidChFps: case kSidChThresh: case kSidChUseFx: case kSidChDither: case kSidChWinRes:
@@ -1085,7 +1085,7 @@ bool App::settings_row_is_pick(int tab, int row) const {
 // each other are brought in line (enforce_visual_switches()), and the lyrics are fetched when they have just come back.
 void App::settings_commit_edit() {
     const bool rows_tab = settings_tab_ == 1 || settings_tab_ == 2;
-    const int id = rows_tab ? settings_item_id(settings_tab_, settings_row_) : -1;
+    const int id = rows_tab ? settings_item_id(settings_view_, settings_tab_, settings_row_) : -1;
     const bool lyrics_before = settings_.lyrics_on();
     settings_commit_edit_impl();
     if (!rows_tab) return;
@@ -1108,7 +1108,7 @@ void App::settings_commit_edit_impl() {
         std::string* p = color_field_ptr(settings_row_, settings_col_);
         if (p) *p = buf;
     } else if (settings_tab_ == 1 || settings_tab_ == 2) {
-        const int id = settings_item_id(settings_tab_, settings_row_);
+        const int id = settings_item_id(settings_view_, settings_tab_, settings_row_);
         std::string v = to_lower(buf);
         // "Lyrics/Viz Default" and "When No Lyrics Show" are picks among views (sphere / osci / spectro, plus lyrics or none), not
         // bools: they have to be handled BEFORE the true/false gate below, or their values would bounce off it and the row
@@ -1219,8 +1219,8 @@ void App::settings_commit_edit_impl() {
             if (v == "notes") want = 3;
             if (v == "oscilloscope") want = 1;
             if (v == "spectrogram") want = 2;
-            if (want < 0 || (want == 4 && g_settings_book_layout)) return;
-            const int place = viz_order_slot(settings_.viz_order, viz_order_row(id));
+            if (want < 0 || (want == 4 && settings_view_.book)) return;
+            const int place = viz_order_slot(settings_view_, settings_.viz_order, viz_order_row(id));
             order_swap_from_ = -1;
             for (int i = 0; i < 7; ++i)
                 if (settings_.viz_order[i] == want) {
@@ -1488,7 +1488,7 @@ void App::settings_commit_edit_impl() {
 void App::settings_cycle(int dir) {
     auto opts = settings_options_for(settings_tab_, settings_row_);
     if (opts.empty()) return;
-    const int id = (settings_tab_ == 1 || settings_tab_ == 2) ? settings_item_id(settings_tab_, settings_row_) : -1;   // the row, as its SetId
+    const int id = (settings_tab_ == 1 || settings_tab_ == 2) ? settings_item_id(settings_view_, settings_tab_, settings_row_) : -1;   // the row, as its SetId
     std::string cur = settings_get_value(settings_row_, 0);
     int idx = -1;
     for (size_t i = 0; i < opts.size(); ++i) if (opts[i] == cur) { idx = static_cast<int>(i); break; }
@@ -1559,14 +1559,14 @@ void App::settings_cycle(int dir) {
         std::string o = "\".\" cycle: ";
         bool first = true;
         for (int i = 0; i < 7; ++i) {
-            if (g_settings_book_layout && settings_.viz_order[i] == 4) continue;   // (the audio book has no video view)
-            o += std::string(first ? "" : " > ") + viz_row_name(settings_.viz_order[i]);
+            if (settings_view_.book && settings_.viz_order[i] == 4) continue;   // (the audio book has no video view)
+            o += std::string(first ? "" : " > ") + viz_row_name(settings_view_, settings_.viz_order[i]);
             first = false;
         }
         // every view is in the cycle once: the one that held the place now holds the place the chosen view left
         int swap_row = order_swap_from_;   // (the audio book's rows skip the video's place)
-        if (g_settings_book_layout && swap_row >= 0) { int n = 0; for (int i = 0; i < order_swap_from_; ++i) if (settings_.viz_order[i] != 4) ++n; swap_row = n; }
-        if (order_swap_from_ >= 0) o += "   (Viz Order " + std::to_string(swap_row + 1) + " took " + viz_row_name(settings_.viz_order[order_swap_from_]) + " in return)";
+        if (settings_view_.book && swap_row >= 0) { int n = 0; for (int i = 0; i < order_swap_from_; ++i) if (settings_.viz_order[i] != 4) ++n; swap_row = n; }
+        if (order_swap_from_ >= 0) o += "   (Viz Order " + std::to_string(swap_row + 1) + " took " + viz_row_name(settings_view_, settings_.viz_order[order_swap_from_]) + " in return)";
         status_line_ = o;
     }
     if (id == kSidPlayback) {
@@ -1655,11 +1655,11 @@ void App::ref_undo_pop() {
 }
 
 void App::handle_settings_key(int key) {
-    g_settings_hifi_rows = settings_.bars_style == 1;   // (the Hi-Fi rows of SPECTRUM BARS are listed only with that style)
+    settings_view_.hifi = settings_.bars_style == 1;   // (the Hi-Fi rows of SPECTRUM BARS are listed only with that style)
     if (ssearch_.active && mode_ == Mode::Settings) { settings_search_key(key); return; }   // the search field has the keyboard (app_settings_search.cpp)
     if (mdb_open_ && mode_ == Mode::Settings) { handle_mdb_key(key); return; }   // (the preset overlay of Default Preset / Preset Overlay)
     if (mode_ == Mode::Settings && settings_tab_ == 2 && leave_prompt_ == 0) {
-        const int sid = settings_item_id(2, settings_row_);
+        const int sid = settings_item_id(settings_view_, 2, settings_row_);
         if ((sid == kSidMdPreset || sid == kSidMdBrowse) && (key == '\r' || key == '\n' || (last_key_was_arrow() && (key == 'C' || key == 'D') && sid == kSidMdPreset))) {
             mdb_open_default();
             if (!mdb_open_) force_redraw_ = true;
@@ -1707,30 +1707,30 @@ void App::handle_settings_key(int key) {
         force_redraw_ = true;
         return;
     }
-    if (mode_ == Mode::Settings && settings_tab_ == 1 && settings_item_id(1, settings_row_) == kSidAudioDevice &&
+    if (mode_ == Mode::Settings && settings_tab_ == 1 && settings_item_id(settings_view_, 1, settings_row_) == kSidAudioDevice &&
         (key == '\r' || key == '\n')) {
         audio_device_open(true);   // drawn over this screen; ESC comes back here
         return;
     }
-    if (mode_ == Mode::Settings && settings_tab_ == 1 && (settings_item_id(1, settings_row_) == kSidLibReport || settings_item_id(1, settings_row_) == kSidLibDups) &&
+    if (mode_ == Mode::Settings && settings_tab_ == 1 && (settings_item_id(settings_view_, 1, settings_row_) == kSidLibReport || settings_item_id(settings_view_, 1, settings_row_) == kSidLibDups) &&
         (key == '\r' || key == '\n')) {
-        libcheck_open(settings_item_id(1, settings_row_) == kSidLibDups ? 1 : 0);   // drawn over this screen; ESC comes back here
+        libcheck_open(settings_item_id(settings_view_, 1, settings_row_) == kSidLibDups ? 1 : 0);   // drawn over this screen; ESC comes back here
         return;
     }
-    if (mode_ == Mode::Settings && settings_tab_ == 1 && settings_item_id(1, settings_row_) == kSidCliScripts &&
+    if (mode_ == Mode::Settings && settings_tab_ == 1 && settings_item_id(settings_view_, 1, settings_row_) == kSidCliScripts &&
         (key == '\r' || key == '\n')) {
         cliov_->from_settings = true;   // ESC in the overlay comes back to the settings
         cliov_open("", "");
         return;
     }
-    if (mode_ == Mode::Settings && settings_tab_ == 1 && settings_item_id(1, settings_row_) == kSidCheckUpdate &&
+    if (mode_ == Mode::Settings && settings_tab_ == 1 && settings_item_id(settings_view_, 1, settings_row_) == kSidCheckUpdate &&
         (key == '\r' || key == '\n')) {
         status_line_ = update_check::check_now(locate_script("check_update.py")) ? "checking for a newer release ..."
                                                                                   : "a check is already running";
         force_redraw_ = true;
         return;
     }
-    if (mode_ == Mode::Settings && settings_tab_ == 1 && settings_item_id(1, settings_row_) == kSidRemoteApp &&
+    if (mode_ == Mode::Settings && settings_tab_ == 1 && settings_item_id(settings_view_, 1, settings_row_) == kSidRemoteApp &&
         (key == '\r' || key == '\n' || ((key == 'C' || key == 'D') && last_key_was_arrow()))) {
         remote_ov_ = remote_ui::State{};
         remote_ov_.open = true;
@@ -1794,7 +1794,7 @@ void App::handle_settings_key(int key) {
             // the library was rescanned) -- don't bury it under the generic
             // "UPDATED".
             bool wrote_own_status = (settings_tab_ == 3 && path_row_is_text(settings_row_)) ||
-                                    (settings_tab_ == 1 && (settings_item_id(1, settings_row_) == kSidTermSize || settings_item_id(1, settings_row_) == kSidTrackBuffer));   // (the track buffer names its range)
+                                    (settings_tab_ == 1 && (settings_item_id(settings_view_, 1, settings_row_) == kSidTermSize || settings_item_id(settings_view_, 1, settings_row_) == kSidTrackBuffer));   // (the track buffer names its range)
             if (!key_name.empty()) ref_undo_push(settings_row_);
             const auto hk_before = settings_.hotkeys;
             settings_commit_edit();
@@ -1843,7 +1843,7 @@ void App::handle_settings_key(int key) {
             const int limit = ((theme_->ui == 2 && theme_->row < 0) || (theme_->ui == 4 && theme_->io_row == 0)) ? themes::kMaxNameLen
                               : (theme_->ui == 4 || theme_->ui == 5) ? 240
                               : (settings_tab_ == 3 && path_row_is_text(settings_row_)) ? 240
-                              : (settings_tab_ == 1 && settings_item_id(1, settings_row_) == kSidTrackBuffer) ? 5 : 18;
+                              : (settings_tab_ == 1 && settings_item_id(settings_view_, 1, settings_row_) == kSidTrackBuffer) ? 5 : 18;
             le_paste(color_edit_buffer_, edit_caret_, edit_anchor_, clipboard_get(), static_cast<size_t>(limit));
             status_line_ = "PASTED";
             return;
@@ -1868,7 +1868,7 @@ void App::handle_settings_key(int key) {
         const int edit_limit = ((theme_->ui == 2 && theme_->row < 0) || (theme_->ui == 4 && theme_->io_row == 0)) ? themes::kMaxNameLen
                              : (theme_->ui == 4 || theme_->ui == 5) ? 240
                              : (settings_tab_ == 3 && path_row_is_text(settings_row_)) ? 240
-                             : (settings_tab_ == 1 && settings_item_id(1, settings_row_) == kSidTrackBuffer) ? 5 : 18;   // Track Buffer (MB): 5 digits at most (16384)
+                             : (settings_tab_ == 1 && settings_item_id(settings_view_, 1, settings_row_) == kSidTrackBuffer) ? 5 : 18;   // Track Buffer (MB): 5 digits at most (16384)
         if (is_text_key(key)) {
             le_insert(color_edit_buffer_, edit_caret_, edit_anchor_, static_cast<char>(key),
                       static_cast<size_t>(edit_limit));
@@ -1961,7 +1961,7 @@ void App::handle_settings_key(int key) {
                 return;
             }
         }
-        if (settings_tab_ == 1 && settings_item_id(1, settings_row_) == kSidTermSize && settings_col_ == 2) {   // "Set back to default"
+        if (settings_tab_ == 1 && settings_item_id(settings_view_, 1, settings_row_) == kSidTermSize && settings_col_ == 2) {   // "Set back to default"
             settings_.terminal_cols = Settings::kTermColsDefault;
             settings_.terminal_rows = Settings::kTermRowsDefault;
             settings_col_ = 0;
@@ -1972,13 +1972,13 @@ void App::handle_settings_key(int key) {
             }
             return;
         }
-        if (settings_tab_ == 1 && settings_item_id(1, settings_row_) == kSidTrackBuffer && settings_col_ == 1) {   // "Set back to default"
+        if (settings_tab_ == 1 && settings_item_id(settings_view_, 1, settings_row_) == kSidTrackBuffer && settings_col_ == 1) {   // "Set back to default"
             settings_.track_buffer_mb = Settings::kTrackBufferDefaultMB;
             settings_col_ = 0;
             status_line_ = "track buffer: back to the default, " + std::to_string(Settings::kTrackBufferDefaultMB) + " MB -- applies to the next track that is loaded";
             return;
         }
-        if ((settings_tab_ == 1 || settings_tab_ == 2) && settings_item_id(settings_tab_, settings_row_) == kSidVolIndicator) {   // ENTER changes the value that is lit
+        if ((settings_tab_ == 1 || settings_tab_ == 2) && settings_item_id(settings_view_, settings_tab_, settings_row_) == kSidVolIndicator) {   // ENTER changes the value that is lit
             if (settings_col_ == 1) {
                 settings_.volume_gradient = !settings_.volume_gradient;
                 status_line_ = settings_.volume_gradient ? "volume bar: gradient (the VIZ colours from left to right)" : "volume bar: no gradient (one colour)";
@@ -1992,7 +1992,7 @@ void App::handle_settings_key(int key) {
             if (settings_col_ == 0) theme_open_picker(); else theme_open_creator();
             return;
         }
-        if ((settings_tab_ == 1 || settings_tab_ == 2) && settings_item_id(settings_tab_, settings_row_) == kSidVideoFx) { fxpick_open(0); return; }   // the list of all effects (two columns and a preview)
+        if ((settings_tab_ == 1 || settings_tab_ == 2) && settings_item_id(settings_view_, settings_tab_, settings_row_) == kSidVideoFx) { fxpick_open(0); return; }   // the list of all effects (two columns and a preview)
         // A switch or a pick from a list (true / false, a look, a mode ...): ENTER changes it, as RIGHT does -- typing "true" into a field
         // helps nobody. Rows that take a number (percentages, seconds, sizes, ...) and the text rows keep the input field.
         if ((settings_tab_ == 1 || settings_tab_ == 2) && settings_row_is_pick(settings_tab_, settings_row_)) { settings_cycle(1); return; }
@@ -2004,17 +2004,17 @@ void App::handle_settings_key(int key) {
     }
     if (key == 'A') { if (settings_row_ > 0) --settings_row_; if (settings_tab_ != 0) settings_col_ = 0; return; }
     if (key == 'B') { if (settings_row_ < settings_max_row()) ++settings_row_; if (settings_tab_ != 0) settings_col_ = 0; return; }
-    if ((settings_tab_ == 1 || settings_tab_ == 2) && settings_item_id(settings_tab_, settings_row_) == kSidVolIndicator && (key == 'C' || key == 'D')) {
+    if ((settings_tab_ == 1 || settings_tab_ == 2) && settings_item_id(settings_view_, settings_tab_, settings_row_) == kSidVolIndicator && (key == 'C' || key == 'D')) {
         settings_col_ = key == 'C' ? 1 : 0;   // the look | gradient / no gradient
         status_line_ = "[ENTER] changes the value that is lit; [<-] [->] switch between the look and the gradient";
         return;
     }
-    if (settings_tab_ == 1 && settings_item_id(1, settings_row_) == kSidTermSize && (key == 'C' || key == 'D')) {
+    if (settings_tab_ == 1 && settings_item_id(settings_view_, 1, settings_row_) == kSidTermSize && (key == 'C' || key == 'D')) {
         settings_col_ = std::clamp(settings_col_ + (key == 'C' ? 1 : -1), 0, 2);   // the columns | the rows | the "Set back to default" button
         status_line_ = "[ENTER] types the number that is lit (or sets the size back to the default); [<-] [->] switch between columns, rows and the button; 0 = leave the terminal as it is";
         return;
     }
-    if (settings_tab_ == 1 && settings_item_id(1, settings_row_) == kSidTrackBuffer && (key == 'C' || key == 'D')) {
+    if (settings_tab_ == 1 && settings_item_id(settings_view_, 1, settings_row_) == kSidTrackBuffer && (key == 'C' || key == 'D')) {
         settings_col_ = key == 'C' ? 1 : 0;   // the number | the "Set back to default" button
         return;
     }

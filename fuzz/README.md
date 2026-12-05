@@ -1,24 +1,25 @@
 # Fuzzing
 
 The parsers that read input from outside -- lyrics (`.lrc` and plain text), JSON from the web services, playlists (the program's own and
-imported M3U / M3U8), the `.cue` file of an audio book and the requests to the remote app's web server -- are fuzzed with
+imported M3U / M3U8), the `.cue` file of an audio book, the requests to the remote app's web server and the ID3 writer -- are fuzzed with
 [libFuzzer](https://llvm.org/docs/LibFuzzer.html) under AddressSanitizer and UndefinedBehaviorSanitizer.
 
 | Target | Entry point (see `fuzz_cases.h`) |
 |:---|:---|
 | `mousiki_fuzz_lyrics` | `lyrics_read_lines`, `lyrics_plain_lines` |
 | `mousiki_fuzz_json` | `tinyjson::parse`, `tinyjson::parse_answer` |
-| `mousiki_fuzz_remote` | request line + `Host` header: `parse_request_line`, `host_ok`, `lan_peer`, `pin_ok`, `handle_request` |
+| `mousiki_fuzz_remote` | a whole request head as it comes in (request line and headers, read by `parse_request` as the server does), answered by `handle_request` twice: with `/api/cli` off, and on -- a line with the right PIN (`123456`) then goes through the server's queue to a stand-in of the player (`network_line_answer`: the network allow-list and argument checks of `cli_commands.h`) and back as JSON; the peer's address comes from the last byte |
 | `mousiki_fuzz_playlist` | `PlaylistManager::load`, `import_parse_m3u` |
 | `mousiki_fuzz_tags` | the tag and length readers of the audio files: `probe_duration_native`, `probe_id3v2_native`, `probe_flac_native`, `probe_ogg_native`, `probe_mp4_native`, `probe_wav_native`, `read_sid_header` (first byte of the input = kind of file) |
 | `mousiki_fuzz_decoder` | miniaudio's own MP3 / FLAC / WAV decoders (`ma_decoder_init_memory`, read, seek), as `waveform.cpp` uses them (first byte = where the seeks go) |
 | `mousiki_fuzz_cue` | `BookCue::load` / `get` / `set` / `save`, `parse_bookmark` |
+| `mousiki_fuzz_id3` | the ID3 writer on an MP3 (any bytes): `id3_edit_text_frames` (the frame walk of the tag that is there, a new tag, the ID3v1 tag at the end), `id3v1_with_edits`; the edits follow the first byte |
 
 ## Run it (Clang needed)
 
 ```sh
 cmake -S . -B build-fuzz -DCMAKE_BUILD_TYPE=Debug -DMOUSIKI_FUZZ=ON -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
-cmake --build build-fuzz --target mousiki_fuzz_lyrics mousiki_fuzz_json mousiki_fuzz_remote mousiki_fuzz_playlist mousiki_fuzz_cue mousiki_fuzz_tags mousiki_fuzz_decoder
+cmake --build build-fuzz --target mousiki_fuzz_lyrics mousiki_fuzz_json mousiki_fuzz_remote mousiki_fuzz_playlist mousiki_fuzz_cue mousiki_fuzz_tags mousiki_fuzz_decoder mousiki_fuzz_id3
 mkdir -p work/lyrics
 build-fuzz/mousiki_fuzz_lyrics -max_total_time=300 work/lyrics fuzz/corpus/lyrics
 ```

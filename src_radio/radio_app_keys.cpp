@@ -655,14 +655,15 @@ bool RadioApp::key_main(KeyCtx& kc) {
         return true;
     }
 
-    if ((g_mode_key_next != 0 && k == g_mode_key_next) || (g_mode_key_prev != 0 && k == g_mode_key_prev)) {   // SHIFT and the + key ('*' on a German keyboard): the next mode; SHIFT and - ('_'): the previous one (keys: the player's REFERENCE tab)
-        const int dir = (g_mode_key_next != 0 && k == g_mode_key_next) ? 1 : -1;
+    const ModeKeys& mk = ui.model.settings.mode_keys;
+    if ((mk.next != 0 && k == mk.next) || (mk.prev != 0 && k == mk.prev)) {   // SHIFT and the + key ('*' on a German keyboard): the next mode; SHIFT and - ('_'): the previous one (keys: the player's REFERENCE tab)
+        const int dir = (mk.next != 0 && k == mk.next) ? 1 : -1;
         if (muisc::next_mode_in(muisc::read_mode_config(), 1, dir) == 1) {
             ui.model.scope_notice = "the radio is the only mode switched on (Settings -> GENERAL -> MODES)";
             ui.model.scope_notice_until = ui.model.t_sec + 4;
             return true;
         }
-        g_mode_switch_dir = dir;
+        switch_dir = dir;
         switch_mode = true; running = false; return true;
     }
 

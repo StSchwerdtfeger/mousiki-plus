@@ -3665,7 +3665,9 @@ HTTP FOR HOME ASSISTANT AND SCRIPTS ON OTHER COMPUTERS: [[Header]]
 LIMITS: [[Header]]
  A name (not an IP address)   needs RemoteAppHosts=name1,name2 in config.txt (DNS rebinding protection: any
                               other Host is refused)
- Who may connect              only the home network; the PIN is needed for every call
+ Who may connect              only the home network; the PIN is needed for every call. Tailscale and some
+                              phone hotspots use 100.64-127.x: let in only with RemoteAppSharedRange=true
+                              in config.txt (internet providers give that range to other customers too)
  Which commands               the restricted set of 5.1.7
 
 HOME ASSISTANT (configuration.yaml): [[Header]]
@@ -4007,6 +4009,7 @@ PauseSphere                        false
 MediaKeys                          true
 RemoteAppCli                       false
 RemoteAppHosts                     (empty)
+RemoteAppSharedRange               false
 PlaybackMode                       list
 ShowModeText                       true
 LeaveOutDeletedFiles               true

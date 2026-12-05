@@ -5,7 +5,7 @@
 
 namespace muisc {
 
-const std::vector<SetLine>& settings_layout(int tab) {
+const std::vector<SetLine>& settings_layout(const SettingsView& v, int tab) {
     static const std::vector<SetLine> on_off = {
         {true, -1, "MAIN UI INFO BAR"},
         {false, kSidInfoBar, "Info Row"}, {false, kSidInfoLegend, "Info Legend"},
@@ -217,8 +217,8 @@ const std::vector<SetLine>& settings_layout(int tab) {
         {true, -1, "MILKDROP: GRAPHICS / PERFORMANCE"},
         {false, kSidMdFps, "MilkDrop Frame Rate"}, {false, kSidMdRes, "MilkDrop Resolution"}, {false, kSidMdGpu, "MilkDrop GPU"}, {false, kSidMdColors, "Sixel Colours"}, {false, kSidMdMesh, "Mesh Detail"}, {false, kSidMdAspect, "Aspect Correction"}, {false, kSidMdRatio, "Aspect Ratio"}, {false, kSidMdClean, "Clean Start"},
     };
-    const std::vector<SetLine>& base = g_settings_book_layout ? (tab == 1 ? book_on_off : book_anima) : (tab == 1 ? on_off : anima);
-    if (g_settings_hifi_rows) return base;
+    const std::vector<SetLine>& base = v.book ? (tab == 1 ? book_on_off : book_anima) : (tab == 1 ? on_off : anima);
+    if (v.hifi) return base;
     // without Hi-Fi the three Hi-Fi rows are left out (one filtered copy per layout, kept)
     static std::vector<std::pair<const std::vector<SetLine>*, std::vector<SetLine>>> cache;
     for (const auto& c : cache) if (c.first == &base) return c.second;

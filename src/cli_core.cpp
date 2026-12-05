@@ -1,4 +1,5 @@
 #include "cli_core.h"
+#include "durable_file.h"
 #include "settings.h"
 #include "path_utf8.h"
 #include <algorithm>
@@ -143,7 +144,7 @@ bool write_script(const std::string& name, const std::vector<std::string>& lines
         for (const std::string& l : lines) f << l << "\n";
         if (!f) { error = "cannot write " + path_utf8(p); return false; }
     }
-    fs::rename(tmp, p, ec);
+    durable_rename(tmp, p, ec);
     if (ec) { fs::remove(tmp, ec); error = "cannot write " + path_utf8(p); return false; }
     return true;
 }
@@ -224,7 +225,7 @@ bool save_aliases(const std::map<std::string, std::string>& a) {
         for (const auto& [k, v] : a) f << k << " = " << v << "\n";
         if (!f) return false;
     }
-    fs::rename(tmp, p, ec);
+    durable_rename(tmp, p, ec);
     if (ec) { fs::remove(tmp, ec); return false; }
     return true;
 }

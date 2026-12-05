@@ -277,7 +277,7 @@ void RadioApp::settings_search_open() {
     sm.search = SettingsSearch{};
     sm.search.active = true;
     sm.search.orig_tab = sm.tab; sm.search.orig_row = sm.row; sm.search.orig_col = sm.col;
-    sm.search.index = muisc::radio::detail::settings_search_index(cfg);
+    sm.search.index = muisc::radio::detail::settings_search_index(cfg, sm.mode_keys);
     sm.status.clear();
     set_text_entry(true);
 }
@@ -347,7 +347,7 @@ bool RadioApp::key_settings(KeyCtx& kc) {
             bool close = false;
             if (muisc::remote_ui::key(sm.remote_ov, v, k, arrow, close)) {
                 cfg.remote_app = v.enabled; cfg.remote_port = v.port; cfg.remote_pin = v.pin;
-                muisc::remote::net::configure({cfg.remote_app, cfg.remote_port, cfg.remote_pin, cfg.remote_hosts, cfg.remote_cli});
+                muisc::remote::net::configure({cfg.remote_app, cfg.remote_port, cfg.remote_pin, cfg.remote_hosts, cfg.remote_cli, cfg.remote_shared});
                 sm.dirty = true;
             }
             if (close) { sm.remote_ov = muisc::remote_ui::State{}; sm.status = cfg.remote_app ? "remote app on (s saves)" : "remote app off (s saves)"; }

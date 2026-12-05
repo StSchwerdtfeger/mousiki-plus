@@ -69,6 +69,19 @@ TEST(settings_config_example_reads_back_to_itself) {
     }
 }
 
+// Every key of the reader's tables is written exactly once, and what is written reads back to the same text.
+TEST(settings_table_keys_are_written_once) {
+    mt::TempHome home;
+    const std::string text = settings_to_text(Settings{});
+    for (const std::string& k : config_table_keys()) {
+        int n = 0;
+        std::istringstream in(text);
+        for (std::string l; std::getline(in, l);) if (l.rfind(k + "=", 0) == 0) ++n;
+        if (n != 1) mt::fail(__FILE__, __LINE__, k + " is written " + std::to_string(n) + " times");
+    }
+    CHECK(config_table_keys().size() > 200);
+}
+
 TEST(settings_config_record_when_asked) {
     const char* out = std::getenv("MOUSIKI_SETTINGS_CONFIG_DUMP");
     if (!out || !*out) return;   // (only when a record is wanted)
@@ -94,7 +107,21 @@ TEST(settings_config_record_when_asked) {
     f << "######## base\n";
     for (const auto& l : base) f << l << "\n";
     f << "######## example config.txt\n" << diff(read_with(slurp_text(fs::path(MOUSIKI_SOURCE_DIR) / "config.txt")));
-    for (const std::string& key : known_keys()) {
+    // the whole written text, comment lines too (the order and the words of the file)
+    f << "######## full text of the defaults\n" << read_with("");
+    f << "######## full text of the example config.txt\n" << read_with(slurp_text(fs::path(MOUSIKI_SOURCE_DIR) / "config.txt"));
+    // The keys: MOUSIKI_SETTINGS_KEYS=<file> reads them from that file when it exists, else writes the ones found in the sources there --
+    // so a record made after the reader changed shape covers exactly the keys of the one before.
+    std::set<std::string> keys;
+    const char* keys_file = std::getenv("MOUSIKI_SETTINGS_KEYS");
+    if (keys_file && *keys_file && fs::exists(keys_file)) {
+        std::ifstream kf(keys_file);
+        for (std::string k; std::getline(kf, k);) if (!k.empty()) keys.insert(k);
+    } else {
+        keys = known_keys();
+        if (keys_file && *keys_file) { std::ofstream kf(keys_file); for (const auto& k : keys) kf << k << "\n"; }
+    }
+    for (const std::string& key : keys) {
         for (const char* v : kValues) {
             f << "== " << key << "=" << v << "\n" << diff(read_with(key + "=" + v + "\n"));
         }

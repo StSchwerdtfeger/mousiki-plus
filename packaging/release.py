@@ -254,6 +254,9 @@ def verify_pinned_sha256(dest, want):
 
 # ---- pinned downloads ---------------------------------------------------------
 # pins.json (next to this script) fixes every bundled tool to ONE exact file: {name: {"url": <versioned url>, "sha256": ...}}.
+# A pin may name "mirrors": more addresses of the SAME file, tried in turn when the first one fails or serves another file. The
+# FFmpeg sites keep their newest build under a moving "release" name and move it to a versioned name (old-releases/...) only when
+# the next one comes out: such a pin names both, so it keeps working after that move instead of breaking by design.
 # The checksum a publisher posts next to a download lives on the same server, so it only catches a damaged download, not
 # a replaced one. A pin made once (and reviewed by you) catches both. Create / update it with:  release.py pin
 # Tools without a pin are still downloaded the old way (latest + the publisher's checksum) with a warning.
@@ -278,9 +281,24 @@ def fetch_pinned(name, dest, a):
     if dest.exists() and not a.refresh_tools and sha256_of(dest) == pin["sha256"].lower():
         log("SHA-256 verified (pinned, cached): " + dest.name)
         return dest
-    got = fetch(pin["url"], dest, True)
-    verify_pinned_sha256(got, pin["sha256"])
-    return got
+    urls = [pin["url"]] + [u for u in pin.get("mirrors", []) if u and u != pin["url"]]
+    for i, url in enumerate(urls):
+        last = i == len(urls) - 1
+        if last:   # (the last address: a failed download or a wrong file stops the build, as always)
+            got = fetch(url, dest, True)
+            verify_pinned_sha256(got, pin["sha256"])
+            return got
+        try:
+            got = fetch(url, dest, True)
+        except SystemExit:
+            warn("%s: %s did not answer - trying the next address of the pinned file" % (name, url))
+            continue
+        if sha256_of(got) == pin["sha256"].lower():
+            log("SHA-256 verified (pinned): " + Path(got).name)
+            return got
+        Path(got).unlink()
+        warn("%s: %s serves another file now (a newer release) - trying the next address of the pinned file" % (name, url))
+    return None
 
 
 def make_zip(src_dir, dest_zip, root_name):
@@ -1731,8 +1749,11 @@ def cmd_cloud(a):
         if t not in ("windows", "linux", "macos"):
             die("unknown target '%s'" % t)
     sign = bool(a.sign_windows) and "windows" in targets
-    # Signed builds must come from the repository itself: SignPath verifies the origin (repo + workflow + commit).
-    from_repo = sign or a.from_repo
+    # The packages are built from the pushed repository by default: the build attestation then names the commit they came from.
+    # A zip named with --zip (or --from-zip: the newest zip in the input folder) is uploaded and built instead -- `all --zip` builds
+    # Windows and Linux here from that zip, so the cloud part must use the same one. Its SHA-256 is recorded in SOURCE.txt of the
+    # release artifact. Signed builds always come from the repository: SignPath verifies the origin (repo + workflow + commit).
+    from_repo = sign or a.from_repo or not (a.from_zip or getattr(a, "zip", None))
     dist = Path(a.dist).expanduser().resolve()
     dist.mkdir(parents=True, exist_ok=True)
     work = Path(a.work).expanduser().resolve()
@@ -1915,9 +1936,11 @@ def cmd_pin(a):
     old = load_pins()
     files = {}
 
-    def put(name, url, path, version=None):
+    def put(name, url, path, version=None, mirrors=None):
         h = sha256_of(path)
         files[name] = {"url": url, "sha256": h}
+        if mirrors:   # (more addresses of the same file: see fetch_pinned())
+            files[name]["mirrors"] = mirrors
         if version:   # (the SBOM shows it; a pin whose address does not carry the version -- the "release" files of the FFmpeg sites -- needs it)
             files[name]["version"] = version
         log("pinned %-40s %s" % (name, h[:16] + "..."))
@@ -1965,13 +1988,17 @@ def cmd_pin(a):
             with tarfile.open(str(f), "r:xz") as tf:
                 root = tf.getnames()[0].split("/")[0]
             url = "https://johnvansickle.com/ffmpeg/old-releases/%s.tar.xz" % root
+            mirrors = None
             try:
                 f2 = get(url, work / ("ffmpeg-linux-%s-versioned.tar.xz" % arch))
             except SystemExit:
-                warn("johnvansickle.com: %s is not available - pinning the current 'release' file" % url)
+                # the newest build is not under its versioned name yet: it moves there when the next one comes out. The pin names
+                # both addresses, so the same file is found after that move too (fetch_pinned() tries them in turn).
+                log("johnvansickle.com: %s comes when the next release is out - the pin names it as the second address" % url)
+                mirrors = [url]
                 url = "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-%s-static.tar.xz" % arch
                 f2 = f
-            put("ffmpeg-linux-%s-static.tar.xz" % arch, url, f2, version_of(root))
+            put("ffmpeg-linux-%s-static.tar.xz" % arch, url, f2, version_of(root), mirrors)
         except SystemExit:
             warn("static FFmpeg (%s): download failed - keeping the old pin" % arch)
     # BtbN FFmpeg-Builds (the fallback when johnvansickle.com does not answer): a dated release, never the moving "latest"
@@ -2108,7 +2135,8 @@ def main():
     common.add_argument("--distro", help="WSL distribution name (default: your default distro)")
     common.add_argument("--repo", help="GitHub repo (owner/name) used for cloud builds")
     common.add_argument("--ref", help="branch/tag the cloud workflow runs on (default: the repo's default branch)")
-    common.add_argument("--from-repo", action="store_true", help="cloud builds use the pushed repo content, not an uploaded zip")
+    common.add_argument("--from-repo", action="store_true", help="cloud builds use the pushed repo content (the default unless --zip is given)")
+    common.add_argument("--from-zip", action="store_true", help="cloud builds upload and use the newest source zip in ./input instead of the pushed repo content (not tied to a commit)")
     common.add_argument("--sign-windows", action="store_true",
                         help="build + sign the Windows installer on GitHub Actions via SignPath (implies --from-repo)")
     common.add_argument("--update-repo", action="store_true", help="'all': first copy the zip into the git repo and push it")

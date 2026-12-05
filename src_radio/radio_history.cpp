@@ -1,6 +1,7 @@
 // The radio's listening history: records the lines and songs heard on the radio and aggregates them
 // into the same kind of statistics as the music player.
 #include "radio_history.h"
+#include "durable_file.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -146,7 +147,7 @@ void RadioHistory::rewrite_files() const {
         for (const auto& e : closed_)
             out << e.at << '\t' << static_cast<long long>(e.listened + 0.5) << '\t' << clean(e.channel) << '\t' << clean(e.artist) << '\t' << clean(e.title) << '\n';
         out.close();
-        fs::rename(tmp, dir_ / "history_radio.txt", ec);
+        durable_rename(tmp, dir_ / "history_radio.txt", ec);
     }
     {
         const fs::path tmp = dir_ / "archive_radio.txt.tmp";
@@ -159,7 +160,7 @@ void RadioHistory::rewrite_files() const {
         out << "S\t" << archive_.sessions_closed << '\t' << archive_.session_sum_sec << '\t' << (archive_.session_open ? 1 : 0)
             << '\t' << archive_.sess_start << '\t' << archive_.sess_end << '\n';
         out.close();
-        fs::rename(tmp, dir_ / "archive_radio.txt", ec);
+        durable_rename(tmp, dir_ / "archive_radio.txt", ec);
     }
 }
 

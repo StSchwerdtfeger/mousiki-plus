@@ -1,4 +1,5 @@
 #include "id3_edit.h"
+#include "durable_file.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -224,7 +225,7 @@ Id3EditResult id3_edit_text_frames(const fs::path& file, const std::vector<std::
 
     const fs::file_status orig = fs::status(file, ec);
     if (!ec) fs::permissions(tmp, orig.permissions(), ec);                                     // (the mode of the original stays)
-    fs::rename(tmp, file, ec);
+    durable_rename(tmp, file, ec);
     if (ec) { std::error_code ig; fs::remove(tmp, ig); return fail("could not replace the file: " + ec.message() + " (is it playing right now?)"); }
     return Id3EditResult::Done;
 }

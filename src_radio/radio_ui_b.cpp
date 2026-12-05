@@ -197,9 +197,9 @@ std::vector<std::string> build_browse(const Style& s, const UiModel& m, const Ra
 // ===========================================================================================
 // How a key is shown in the cheat sheet and on the REFERENCE tab: a capital letter is a Shift press, so "T" reads
 // "SHIFT+t" (the binding itself stays "T"); labels such as "SHIFT+t" / "CTRL+SHIFT+u" get the lower-case letter too.
-std::string pretty_key(const std::string& k) {
-    if (k == "@SWITCHKEY") return muisc::mode_key_label(g_mode_key_next);   // the key set in the player's REFERENCE tab, named for this keyboard
-    if (k == "@SWITCHBACK") return muisc::mode_key_label(g_mode_key_prev);
+std::string pretty_key(const std::string& k, const ModeKeys& mk) {
+    if (k == "@SWITCHKEY") return muisc::mode_key_label(mk.next);   // the key set in the player's REFERENCE tab, named for this keyboard
+    if (k == "@SWITCHBACK") return muisc::mode_key_label(mk.prev);
     if (k == "(" || k == ")") return muisc::symbol_key_label(k);   // SHIFT+8 / SHIFT+9 on a German keyboard
     if (k.size() == 1 && k[0] >= 'A' && k[0] <= 'Z') return std::string("SHIFT+") + static_cast<char>(k[0] + 32);
     std::string o = k;
@@ -358,7 +358,7 @@ std::vector<std::string> build_cheatsheet(const Style& s, const UiModel& m, int 
     // Every entry becomes display lines first (a category: blank spacer + title; a long description wraps), so the scroll
     // range counts what is really drawn. The description column starts after the widest key + 2 spaces.
     int key_w = 0;
-    for (const auto& r : tab_rows) key_w = std::max(key_w, display_width(muisc::cheat_tabs::arrows(pretty_key(r.key))));
+    for (const auto& r : tab_rows) key_w = std::max(key_w, display_width(muisc::cheat_tabs::arrows(pretty_key(r.key, m.settings.mode_keys))));
     key_w = std::min(key_w, std::max(10, inner / 2));
     const int desc_col = key_w + 2;
     const int desc_w = std::max(10, text_w - desc_col);
@@ -373,7 +373,7 @@ std::vector<std::string> build_cheatsheet(const Style& s, const UiModel& m, int 
         if (r.header) category = r.header;
         row_category.push_back(category);
         if (r.header) { dl.push_back({"", ""}); dl.push_back({r.header, header_bold}); }
-        const std::string key = muisc::cheat_tabs::arrows(pretty_key(r.key));
+        const std::string key = muisc::cheat_tabs::arrows(pretty_key(r.key, m.settings.mode_keys));
         const auto parts = wrap_words(muisc::cheat_tabs::arrows(r.desc), desc_w);
         for (size_t i = 0; i < parts.size(); ++i)
             dl.push_back({(i == 0 ? pad_right(truncate_str(key, key_w), desc_col) : spaces(desc_col)) + parts[i], ""});
@@ -395,7 +395,7 @@ std::vector<std::string> build_cheatsheet(const Style& s, const UiModel& m, int 
             size_t i = 0;
             for (const auto& r : tab_rows) {
                 // the key is padded to the table's key column, so the descriptions line up as in the table
-                std::string doc = pad_right(truncate_str(muisc::cheat_tabs::arrows(pretty_key(r.key)), key_w), desc_col) + muisc::cheat_tabs::arrows(r.desc) + "  [" + row_category[i] + "]";
+                std::string doc = pad_right(truncate_str(muisc::cheat_tabs::arrows(pretty_key(r.key, m.settings.mode_keys)), key_w), desc_col) + muisc::cheat_tabs::arrows(r.desc) + "  [" + row_category[i] + "]";
                 muisc::helpsearch::Hit h = muisc::helpsearch::match(words, doc);
                 if (muisc::helpsearch::worth_showing(h)) res.push_back({static_cast<int>(i), std::move(h), std::move(doc)});
                 ++i;
@@ -1164,7 +1164,7 @@ std::vector<std::string> build_settings_impl(const RadioSettings& c, const Setti
                 const EditPaint p = paint_edit_field(sm.buffer, sm.edit, 19, "\x1b[41;37m", true);
                 segs.push_back({"\x1b[41;37m", p.s + spaces(std::max(0, 20 - p.cols))});
             } else {
-                segs.push_back({sel ? "\x1b[7m" : "", pad_right(pretty_key(key_binding(c, i)), 20)});
+                segs.push_back({sel ? "\x1b[7m" : "", pad_right(pretty_key(key_binding(c, i), sm.mode_keys), 20)});
             }
             dl.push_back({segs, i + 1});
         }

@@ -226,7 +226,7 @@ int scope_window_main() {
 #endif
     // On the heap and never freed: the reader thread may still sit in fread() while the window shuts down.
     Shared& S = *new Shared;
-    std::thread(reader_main, &S).detach();   // blocked in fread until the input ends; the process exit ends it
+    std::thread(reader_main, &S).detach();   // detached on purpose (task_owner.h): blocked in fread until the input ends; the process exit ends it
 
     sdl::Api A;
     std::string err;

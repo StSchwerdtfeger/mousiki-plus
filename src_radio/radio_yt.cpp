@@ -1,6 +1,7 @@
 // Radio YouTube search: finds the helper script (through MOUSIKI_SCRIPTS_DIR when it is set) and runs
 // the search for the radio's online station lookup.
 #include "radio_yt.h"
+#include "task_owner.h"
 #include "online_source.h"
 #include "youtube_source.h"
 #include "path_utf8.h"
@@ -107,7 +108,7 @@ void RadioYt::search(const std::string& query) {
         ++st_->jobs;
     }
     auto st = st_;
-    std::thread([st, gen, query, script] {
+    background_tasks().spawn("a YouTube search of the radio", [st, gen, query, script] {
         OnlineSource src;
         std::vector<OnlineResult> res;
         try { res = src.search(query, 8, path_utf8(script)); } catch (...) {}   // (an exception out of this thread would end the program: "nothing found")
@@ -124,7 +125,7 @@ void RadioYt::search(const std::string& query) {
         }
         --st->jobs;
         st->cv.notify_all();
-    }).detach();
+    });
 }
 
 void RadioYt::download(size_t index) {
@@ -144,7 +145,7 @@ void RadioYt::download(size_t index) {
         ++st_->jobs;
     }
     auto st = st_;
-    std::thread([st, gen, index, item, dir] {
+    background_tasks().spawn("a YouTube download of the radio", [st, gen, index, item, dir] {
         std::string err;
         std::string file;
         bool ok = false;
@@ -166,7 +167,7 @@ void RadioYt::download(size_t index) {
         }
         --st->jobs;
         st->cv.notify_all();
-    }).detach();
+    });
 }
 
 } // namespace muisc::radio

@@ -1154,7 +1154,7 @@ RadioSettings load_radio_settings(std::string* source_out) {
         s.black_background = player_black_background();
         if (player_share_profiles()) radio_share_profiles(s, true);
         const RemoteAppConfig rc = read_remote_app();
-        s.remote_app = rc.enabled; s.remote_port = rc.port; s.remote_pin = rc.pin; s.remote_cli = rc.cli; s.remote_hosts = rc.hosts;
+        s.remote_app = rc.enabled; s.remote_port = rc.port; s.remote_pin = rc.pin; s.remote_cli = rc.cli; s.remote_hosts = rc.hosts; s.remote_shared = rc.shared;
         return s;
     }
     if (source_out) *source_out = muisc::path_utf8(p);
@@ -1376,7 +1376,7 @@ RadioSettings load_radio_settings(std::string* source_out) {
     if (player_share_profiles()) radio_share_profiles(s, true);
     {   // Remote App: the player's config.txt holds it
         const RemoteAppConfig rc = read_remote_app();
-        s.remote_app = rc.enabled; s.remote_port = rc.port; s.remote_pin = rc.pin; s.remote_cli = rc.cli; s.remote_hosts = rc.hosts;
+        s.remote_app = rc.enabled; s.remote_port = rc.port; s.remote_pin = rc.pin; s.remote_cli = rc.cli; s.remote_hosts = rc.hosts; s.remote_shared = rc.shared;
     }
     // A radio_config.txt from before "ColorCodes=palette": 30-37 / 90-97 (text) and 40-47 / 100-107 (background) were plain 16-colour
     // codes. They become the palette numbers that look the same; the file is written once so that it carries the marker from now on.
@@ -1667,7 +1667,7 @@ bool save_radio_settings(const RadioSettings& s, std::string* err) {
     {
         const RemoteAppConfig now = read_remote_app();
         if (now.enabled != s.remote_app || now.port != s.remote_port || now.pin != s.remote_pin) {
-            RemoteAppConfig rc{s.remote_app, s.remote_port, s.remote_pin, s.remote_cli, s.remote_hosts};
+            RemoteAppConfig rc{s.remote_app, s.remote_port, s.remote_pin, s.remote_cli, s.remote_hosts, s.remote_shared};
             write_remote_app(rc);
         }
     }

@@ -28,7 +28,7 @@ std::string bg_label(const std::string& first, const std::string& second) {
 }
 }  // namespace
 
-std::vector<SetHit> settings_search_index(const RadioSettings& c) {
+std::vector<SetHit> settings_search_index(const RadioSettings& c, const ModeKeys& mk) {
     std::vector<SetHit> out;
     auto add = [&](int tab, int row, int col, const std::string& label, const std::string& value, const std::string& category, const std::string& desc) {
         SetHit h;
@@ -81,7 +81,7 @@ std::vector<SetHit> settings_search_index(const RadioSettings& c) {
         std::string cat;
         for (int i = 0; i < kKeyActionCount; ++i) {
             if (kKeyActions[i].header) cat = kKeyActions[i].header;
-            add(4, i + 1, 0, kKeyActions[i].label, pretty_key(key_binding(c, i)), cat, std::string("Key of the command ") + kKeyActions[i].id);
+            add(4, i + 1, 0, kKeyActions[i].label, pretty_key(key_binding(c, i), mk), cat, std::string("Key of the command ") + kKeyActions[i].id);
         }
     }
     return out;

@@ -163,14 +163,14 @@ void App::libcheck_start() {
     lc_->job = job;
     lc_->adopted = false;
     lc_->last_progress = -1;
-    std::shared_ptr<BgTasks> bg = bg_;
-    spawn_bg("library check", [job, bg]() {
+    const StopToken stop = bg_.token();
+    spawn_bg("library check", [job, stop]() {
         const auto t_start = std::chrono::steady_clock::now();
         job->progress.stage.store(1);
         job->progress.total.store(static_cast<int>(job->input.size()));
         job->progress.done.store(0);
         for (LcFile& f : job->input) {   // sizes (the lengths the tags did not give: from the file's own header)
-            if (job->progress.cancel.load() || bg->quit.load()) return;
+            if (job->progress.cancel.load() || stop.stop_requested()) return;
             std::error_code ec;
             const auto sz = fs::file_size(path_from_utf8(f.path), ec);
             f.size = ec ? -1 : static_cast<long long>(sz);

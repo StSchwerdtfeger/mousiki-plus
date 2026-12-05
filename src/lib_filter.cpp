@@ -1,4 +1,5 @@
 #include "lib_filter.h"
+#include "durable_file.h"
 #include "cli_core.h"
 #include "path_utf8.h"
 #include "text_edit.h"
@@ -172,7 +173,7 @@ bool save_lib_filters(const std::vector<LibFilterDef>& defs) {
         for (const auto& d : defs) f << d.name << " = " << d.query << "\n";
         if (!f) return false;
     }
-    std::filesystem::rename(tmp, p, ec);
+    durable_rename(tmp, p, ec);
     if (ec) { std::filesystem::remove(tmp, ec); return false; }
     return true;
 }

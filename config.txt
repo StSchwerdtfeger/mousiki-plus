@@ -615,6 +615,8 @@ RemoteAppPin=
 ## 4 - 8 digits -- the PIN the app needs; made when the remote app is switched on (mousiki --remote-info shows it)
 RemoteAppCli=false
 ## true , false (default false) -- the remote app's web server also answers /api/cli: a command line of `mousiki --cli` with its reply (Home Assistant, scripts on other computers; needs the PIN, a restricted set: no quit, set, edit, alias, force, clear-queue)
+RemoteAppSharedRange=false
+## true , false (default false) -- the remote app's web server also answers addresses of 100.64.0.0/10: Tailscale and some phone hotspots use them, but so does carrier-grade NAT, where other customers of the same internet provider share that range. Turn it on for Tailscale; read at the start
 RemoteAppHosts=
 ## names (comma separated, e.g. mousiki.home,nas) the remote app's web server answers to besides IP addresses and localhost; a request with any other Host is refused (DNS rebinding protection). Empty (default): addresses only
 ShareProfiles=false

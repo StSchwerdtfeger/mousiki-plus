@@ -3,13 +3,16 @@
 #include <chrono>
 #include <condition_variable>
 #include <mutex>
+#include <string>
+#include <vector>
+
+#include "console_log.h"
 
 namespace muisc {
 namespace {
 struct BgState {
     std::mutex mu;
     std::condition_variable cv;
-    int running = 0;   // tasks started with bg_async() and not finished
     int slots = 0;     // heavy runs holding a place
     std::atomic<bool> stopping{false};
 };
@@ -22,34 +25,23 @@ constexpr int kMaxHeavy = 3;
 
 std::atomic<bool>& bg_stopping() { return st().stopping; }
 
-void bg_task_started() {
-    BgState& s = st();
-    std::lock_guard<std::mutex> lk(s.mu);
-    ++s.running;
-}
-
-void bg_task_finished() {
+bool bg_wait_all(int ms) {
     BgState& s = st();
     {
         std::lock_guard<std::mutex> lk(s.mu);
-        --s.running;
+        s.stopping.store(true);
     }
-    s.cv.notify_all();
+    s.cv.notify_all();   // (a task waiting for a heavy slot gives up)
+    const std::vector<std::string> left = background_tasks().stop_and_join(ms);
+    if (!left.empty()) {
+        std::string names;
+        for (const std::string& n : left) names += (names.empty() ? "" : ", ") + n;
+        ConsoleLog::instance().log_basic("quit: background task(s) still busy -- left to end with the process: " + names);
+    }
+    return left.empty();
 }
 
-bool bg_wait_all(int ms) {
-    BgState& s = st();
-    s.stopping.store(true);
-    s.cv.notify_all();
-    std::unique_lock<std::mutex> lk(s.mu);
-    return s.cv.wait_for(lk, std::chrono::milliseconds(ms), [&] { return s.running == 0; });
-}
-
-bool bg_idle_wait(int ms) {
-    BgState& s = st();
-    std::unique_lock<std::mutex> lk(s.mu);
-    return s.cv.wait_for(lk, std::chrono::milliseconds(ms), [&] { return s.running == 0; });
-}
+bool bg_idle_wait(int ms) { return background_tasks().join_for(ms).empty(); }
 
 BgSlot::BgSlot() {
     BgState& s = st();

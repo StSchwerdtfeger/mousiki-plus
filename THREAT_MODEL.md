@@ -38,7 +38,7 @@ measures below are what is done, not a guarantee.
 
 Off by default. When switched on it is a small web server for a phone app:
 
-- Answers only peers on a **local network** address (loopback, 10/8, 172.16/12, 192.168/16, link-local, 100.64/10); the
+- Answers only peers on a **local network** address (loopback, 10/8, 172.16/12, 192.168/16, link-local; 100.64/10 only on request, see below); the
   **Host** header must match (DNS-rebinding), GET/HEAD only, requests capped at 8 KB and 3 s, no CORS.
 - A **PIN** is needed for everything except a minimal "this is Mousiki" answer; 10 wrong PINs lock that device for 60 s; 30 wrong PINs from devices that never showed the right one shut the door to new devices for 10 minutes, doubling each time (up to 12 hours; a new PIN ends it). The overlay warns about PINs under 6 digits.
   Only a fixed list of player commands exists: no files, no shell, no settings, no paths.
@@ -49,8 +49,10 @@ Off by default. When switched on it is a small web server for a phone app:
 - The page is served with a **Content-Security-Policy** (its own address only, no framing, no forms, no base tag); the PIN is compared
   without stopping at the first wrong digit. Commands from the network (`/api/cli`) come from an **allow-list**: every row of the
   command tables has a `net` flag that is false until someone opens that command (player and radio alike).
-- The 100.64/10 range counts as local because of Tailscale and phone hotspots; on a few providers it is shared carrier-grade NAT,
-  so a computer that sits directly in such a network should keep the Remote app off.
+- The 100.64/10 range (the *shared address space*) is used by Tailscale and some phone hotspots, but also by carrier-grade NAT,
+  where other customers of the same provider share it. It is turned away unless `RemoteAppSharedRange=true` is set in
+  `config.txt`; the REMOTE APP overlay names the setting when it turned a device of that range away. Set it for Tailscale, not
+  on a computer that sits directly in a provider's network (a USB / mobile modem with a 100.64.x address).
 - The PIN is random, kept in `config.txt` (readable by your user account), and can be renewed in Settings.
 
 ## Out of scope

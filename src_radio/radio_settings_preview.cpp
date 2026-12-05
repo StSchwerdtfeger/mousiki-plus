@@ -32,7 +32,6 @@ namespace {
 enum PvKind { kPvNone, kPvVolume, kPvDummy, kPvBars, kPvScope, kPvSpectro, kPvSphere, kPvMilk, kPvChladni, kPvTranslit, kPvMarquee, kPvPane, kPvPlay, kPvDesc };
 
 constexpr int kPreviewX = 73;     // the column of the box's left border (the longest row text ends before it)
-constexpr double kTwoPi = 6.28318530717958647692;
 const char* const R = "\x1b[0m";
 
 struct PvState {

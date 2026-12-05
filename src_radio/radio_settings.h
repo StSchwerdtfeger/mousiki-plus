@@ -37,7 +37,7 @@ bool write_player_viz(const VizPrefs& v);
 // (settings.cpp) the Remote App lines of config.txt, and the upgrade backup of the config files
 #ifndef MOUSIKI_REMOTE_APP_CONFIG
 #define MOUSIKI_REMOTE_APP_CONFIG
-struct RemoteAppConfig { bool enabled = false; int port = 4747; std::string pin; bool cli = false; std::string hosts; };
+struct RemoteAppConfig { bool enabled = false; int port = 4747; std::string pin; bool cli = false; std::string hosts; bool shared = false; };
 #endif
 RemoteAppConfig read_remote_app();
 bool write_remote_app(RemoteAppConfig& rc);
@@ -178,6 +178,7 @@ struct RadioSettings : VizPrefs {
     std::string remote_pin;
     std::string remote_hosts;      // config.txt RemoteAppHosts=
     bool remote_cli = false;      // config.txt RemoteAppCli=true: /api/cli
+    bool remote_shared = false;   // config.txt RemoteAppSharedRange=true: 100.64.0.0/10 counts as the home network
     bool use_osci = true;                       // GENERAL "Use oscilloscope": false = never in the scope block / "." cycle
     bool use_spectro = true;                    // GENERAL "Use spectrogram": the same for the spectrogram
     bool use_sphere = true;                     // "Use Sphere": the same for the sphere (it stays as the last resort when everything is off)

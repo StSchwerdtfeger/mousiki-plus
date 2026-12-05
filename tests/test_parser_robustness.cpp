@@ -85,7 +85,11 @@ TEST(robust_remote_requests) {
             "GET /api/cmd?pin=000000&c=next&arg=%2B10 HTTP/1.1\nHost: localhost\n",
             "GET /%2e%2e/%2e%2e/etc/passwd HTTP/1.1\nHost: evil.example\n",
             "GET /api/image?key=%00%ff HTTP/1.1\nHost: [::1]:80\n",
-            "POST / HTTP/1.1\nHost: x\n"},
+            "POST / HTTP/1.1\nHost: x\n",
+            // /api/cli with the right PIN: through the queue to the stand-in of the player (network_line_answer) and back
+            "GET /api/cli?line=volume%2050%3B%20status HTTP/1.1\r\nHost: 192.168.1.20:4747\r\nX-Mousiki-Pin: 123456\r\n\r\n",
+            "GET /api/cli?pin=123456&line=queue%20clear%3B%20-bogus%3B%20pause&wait=1 HTTP/1.1\nHost: localhost\n\n",
+            "GET /api/cli?pin=123456&line=force%20quit HTTP/1.1\r\nhost: 10.0.0.2\r\nOrigin: http://evil.example\r\nSec-Fetch-Site: cross-site\r\n\r\n"},
            kIterations, 13);
     remote::net::configure({false, 4747, "", "", false});
 }
@@ -120,6 +124,31 @@ TEST(robust_audio_tag_readers) {
     }
     if (seeds.empty()) return;
     hammer(fuzz::tags_case, seeds, 1200, 16);
+}
+
+// The ID3 writer (src/id3_edit.cpp) on damaged MP3s: the frame walk of the tag that is there, the new tag, the ID3v1 tag at the end.
+TEST(robust_id3_writer) {
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::path(__FILE__).parent_path().parent_path() / "fuzz" / "corpus" / "id3";
+    std::vector<std::string> seeds;
+    std::error_code ec;
+    for (const auto& e : fs::directory_iterator(dir, ec)) {
+        std::ifstream in(e.path(), std::ios::binary);
+        seeds.emplace_back(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    if (seeds.empty()) return;
+    hammer(fuzz::id3_case, seeds, 600, 17);
+}
+
+// What a network command line becomes before the player runs it (the stand-in the fuzzer uses for the player).
+TEST(network_line_answers_follow_the_allow_list) {
+    bool ok = true;
+    CHECK_EQ(fuzz::network_line_answer("volume 50; status", ok), std::string("ok: volume 50\nok: status"));
+    CHECK(ok);
+    CHECK_EQ(fuzz::network_line_answer("-bogus; pause", ok), std::string("error: unknown command \"bogus\"\nok: pause"));
+    CHECK(ok);
+    CHECK_EQ(fuzz::network_line_answer("quit; pause", ok), std::string("error: quit is not allowed over the network (use it at the keyboard, or `mousiki --cli` on this computer)"));
+    CHECK(!ok);
 }
 
 TEST(m3u_file_urls_with_drive_letters_and_localhost) {

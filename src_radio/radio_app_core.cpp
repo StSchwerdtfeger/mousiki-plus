@@ -165,7 +165,7 @@ void RadioApp::remote_apply(const muisc::remote::Command& c) {
     else if (n == "playback-mode") { ui.model.shuffle = !ui.model.shuffle; cfg.playback_shuffle = ui.model.shuffle; ui.model.settings.dirty = true; }
     else if (n == "switch-mode") {
         const int dir = muisc::remote::number(c.arg, 1) < 0 ? -1 : 1;   // (-1: the previous mode)
-        if (muisc::next_mode_in(muisc::read_mode_config(), 1, dir) != 1) { g_mode_switch_dir = dir; switch_mode = true; running = false; }
+        if (muisc::next_mode_in(muisc::read_mode_config(), 1, dir) != 1) { switch_dir = dir; switch_mode = true; running = false; }
     }
     else if (n == "quit") running = false;
     // the phone's STATIONS list: open / close it, page through it, tune the tapped station

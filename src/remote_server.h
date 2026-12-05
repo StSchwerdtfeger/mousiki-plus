@@ -32,6 +32,7 @@ struct Config {
     std::string pin;       // 4-8 digits
     std::string hosts;     // extra names the server answers to (config.txt RemoteAppHosts=a,b): see host_ok()
     bool cli = false;      // GET /api/cli?line= (a command line with a reply): off by default, config.txt RemoteAppCli=true
+    bool shared_range = false;   // 100.64.0.0/10 counts as the home network (Tailscale, some phone hotspots): config.txt RemoteAppSharedRange=true
 };
 
 void configure(const Config& c);      // starts / stops / restarts the server to match (cheap when nothing changed)
@@ -87,6 +88,10 @@ struct Headers {
     std::string origin;           // Origin: set by browsers for requests made by a web page
     std::string pin;              // X-Mousiki-Pin: the PIN in a header instead of ?pin= (scripts, Home Assistant): it stays out of logs and history
 };
+// What the server reads of a request as it came in (up to the empty line, at most 8 KB): the request line, the Host header as sent
+// (host_ok() trims it), and the headers of `Headers` (trimmed); a header name in any case; other headers are left out.
+struct ParsedRequest { std::string line, host; Headers hdr; };
+ParsedRequest parse_request(const std::string& raw);
 std::string handle_request(const std::string& request_line, const std::string& peer, const std::string& host = std::string(), const Headers& hdr = Headers());
 // DNS rebinding: a web page can make its own domain name point at this computer and then send requests to the server with the browser
 // as the carrier; such a request still carries the page's domain in Host. So Host must be an IP address (the phone, the app, curl on an
@@ -98,6 +103,12 @@ std::chrono::seconds global_lockout_for(int strikes);
 bool pin_ok(const std::string& pin);   // the PIN rule: 4-8 digits
 // True for an address of the home network or this computer (127.x, 10.x, 172.16-31.x, 192.168.x, 169.254.x, 100.64-127.x): the
 // server answers only those; anything else (a public address forwarded in by a router) is closed at once.
-bool lan_peer(const std::string& ip);
+// The address may talk to the server: this computer, the private ranges (RFC 1918), link-local; the shared address space
+// 100.64.0.0/10 only with `shared_range` (Tailscale and some phone hotspots use it, but so does carrier-grade NAT, where other
+// customers of the same provider share it).
+bool lan_peer(const std::string& ip, bool shared_range = false);
+// The last address of 100.64.0.0/10 that was turned away because RemoteAppSharedRange is off ("" = none): the REMOTE APP overlay
+// says how to let it in.
+std::string refused_shared_peer();
 
 } // namespace muisc::remote::net

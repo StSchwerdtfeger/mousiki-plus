@@ -47,7 +47,7 @@ jobs:
           -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DMOUSIKI_USE_CCACHE=OFF -DMOUSIKI_PCH=OFF
 
       - name: Build the fuzz targets
-        run: cmake --build build --parallel 4 --target mousiki_fuzz_lyrics mousiki_fuzz_json mousiki_fuzz_remote mousiki_fuzz_playlist mousiki_fuzz_cue mousiki_fuzz_tags mousiki_fuzz_decoder
+        run: cmake --build build --parallel 4 --target mousiki_fuzz_lyrics mousiki_fuzz_json mousiki_fuzz_remote mousiki_fuzz_playlist mousiki_fuzz_cue mousiki_fuzz_tags mousiki_fuzz_decoder mousiki_fuzz_id3
 
       - name: Fuzz every target
         env:
@@ -55,7 +55,7 @@ jobs:
           ASAN_OPTIONS: detect_leaks=0:abort_on_error=0
         run: |
           status=0
-          for t in lyrics json remote playlist cue tags decoder; do
+          for t in lyrics json remote playlist cue tags decoder id3; do
             mkdir -p "fuzz-corpus/$t" "crashes/$t"
             echo "::group::$t"
             build/mousiki_fuzz_$t -max_total_time="$SECONDS_EACH" -timeout=20 -max_len=8192 -rss_limit_mb=2048 \
@@ -72,7 +72,7 @@ jobs:
           ASAN_OPTIONS: detect_leaks=0:abort_on_error=0
         run: |
           status=0
-          for t in lyrics json playlist cue tags decoder; do
+          for t in lyrics json playlist cue tags decoder id3; do
             mkdir -p "fuzz-corpus-large/$t" "crashes/large-$t"
             echo "::group::$t (large)"
             build/mousiki_fuzz_$t -max_total_time="$((SECONDS_EACH / 3))" -timeout=30 -max_len=1048576 -rss_limit_mb=3072 \

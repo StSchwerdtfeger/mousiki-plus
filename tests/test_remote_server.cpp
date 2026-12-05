@@ -196,13 +196,32 @@ TEST(remote_server_hello_with_a_wrong_pin_is_counted_like_any_other) {
     CHECK_EQ(code_of(req("/api/hello?pin=135796")), 200);
 }
 
+TEST(remote_server_reads_the_request_head) {
+    using namespace muisc::remote;
+    net::ParsedRequest r = net::parse_request("GET /api/status?pin=1 HTTP/1.1\r\nHOST: 192.168.1.2:4747\r\nx-mousiki-PIN:  123456 \r\n"
+                                               "Origin: http://a.example\r\nSec-Fetch-Site:\tsame-origin\r\nCookie: a=b\r\n\r\nbody: not a header?");
+    CHECK_EQ(r.line, std::string("GET /api/status?pin=1 HTTP/1.1"));
+    CHECK_EQ(r.host, std::string(" 192.168.1.2:4747\r"));   // (as sent: host_ok() trims it)
+    CHECK_EQ(r.hdr.pin, std::string("123456"));
+    CHECK_EQ(r.hdr.origin, std::string("http://a.example"));
+    CHECK_EQ(r.hdr.sec_fetch_site, std::string("same-origin"));
+    r = net::parse_request("GET / HTTP/1.0");   // no headers at all
+    CHECK_EQ(r.line, std::string("GET / HTTP/1.0"));
+    CHECK(r.host.empty() && r.hdr.pin.empty());
+    r = net::parse_request("GET /\nHost: x\nHost: y\n");   // bare newlines; the last Host counts
+    CHECK_EQ(r.host, std::string(" y"));
+    CHECK(net::parse_request("").line.empty());
+}
+
 TEST(remote_server_answers_only_the_home_network) {
     CHECK(net::lan_peer("127.0.0.1"));
     CHECK(net::lan_peer("192.168.178.20"));
     CHECK(net::lan_peer("10.0.0.5"));
     CHECK(net::lan_peer("172.20.1.1"));
     CHECK(net::lan_peer("169.254.3.4"));
-    CHECK(net::lan_peer("100.101.102.103"));
+    CHECK(!net::lan_peer("100.101.102.103"));         // the shared address space (carrier-grade NAT, Tailscale): only when allowed
+    CHECK(net::lan_peer("100.101.102.103", true));
+    CHECK(net::lan_peer("100.64.0.1", true));
     CHECK(!net::lan_peer("8.8.8.8"));
     CHECK(!net::lan_peer("172.32.0.1"));
     CHECK(!net::lan_peer("100.128.0.1"));

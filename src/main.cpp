@@ -173,12 +173,13 @@ int main(int argc, char** argv) {
                 // the radio writes its choices into config.txt; the sound output is one of them (CHOOSE AUDIO DEVICE)
                 shared_settings.audio_device = book_settings.audio_device = muisc::config_value("AudioDevice");
             }
-            if (rc != kExitSwitchMode) break;
-            mode = muisc::next_mode_in(muisc::read_mode_config(), mode, g_mode_switch_dir);   // (the settings screens save before they switch)
+            if (!is_mode_switch(rc)) break;
+            mode = muisc::next_mode_in(muisc::read_mode_config(), mode, mode_switch_dir(rc));   // (the settings screens save before they switch)
             rc = 0;
         }
         // The program is on its way out and everything that matters is saved by now. Whatever may still block on the way (a helper program
-        // of the system, a network call of a detached thread, a destructor) must not keep the process alive: a watchdog ends it for good.
+        // of the system, a network call of a task that missed its deadline, a destructor) must not keep the process alive: a watchdog ends
+        // it for good. (Detached on purpose, task_owner.h: it is the last resort of the end itself.)
         std::thread([rc_now = rc] {
             std::this_thread::sleep_for(std::chrono::seconds(15));
             std::cout.flush();

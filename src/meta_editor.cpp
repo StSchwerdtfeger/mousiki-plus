@@ -1,6 +1,7 @@
 // The meta data editor: the field names and labels, the edit state per file, and the options of the
 // online meta fetch (which fields to fill in).
 #include "app_dirs.h"
+#include "durable_file.h"
 #include "meta_editor.h"
 #include "chip_meta.h"
 #include "id3_edit.h"
@@ -247,7 +248,7 @@ void save_meta_session(const std::vector<MetaEditEntry>& entries,
     if (!out.is_open()) return;
     out << write(root);
     out.close();
-    fs::rename(tmp, p, ec);
+    durable_rename(tmp, p, ec);
     if (ec) {
         std::ofstream direct(p, std::ios::trunc | std::ios::binary);
         if (direct.is_open()) direct << write(root);
@@ -400,7 +401,7 @@ bool apply_meta_entry(const MetaEditEntry& e, std::string* err, std::string* new
                 return fail("the rewritten file is not as long as the original (" + std::to_string(after) + " s, was " + std::to_string(before) + " s): nothing was changed");
             }
         }
-        fs::rename(tmp, old_path, ec);
+        durable_rename(tmp, old_path, ec);
         if (ec) {
             std::error_code ignore;
             fs::remove(tmp, ignore);

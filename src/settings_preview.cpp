@@ -332,7 +332,7 @@ std::string settings_row_description(int id, const Settings& s) { return pv_desc
 void App::settings_preview_draw(std::ostringstream& frame, int W, int MAX_Y, int tab,
                                 const std::function<std::string(int)>& B) const {
     if (W < kPreviewMinW) return;
-    const int id = settings_item_id(tab, settings_row_);
+    const int id = settings_item_id(settings_view_, tab, settings_row_);
     const PvKind kind = kind_of(id, settings_);
     if (!pv_) pv_ = std::make_shared<SettingsPreviewState>();
     SettingsPreviewState& P = *pv_;
@@ -948,7 +948,7 @@ void App::settings_preview_draw(std::ostringstream& frame, int W, int MAX_Y, int
     std::string label = "Preview";
     {
         std::string head;
-        for (const SetLine& L : settings_layout(tab)) {
+        for (const SetLine& L : settings_layout(settings_view_, tab)) {
             if (L.header) { if (*L.text) head = L.text; continue; }
             if (L.id != id) continue;
             label = std::string("Preview: ") + (std::string(L.text) == "On/Off" ? head : std::string(L.text));

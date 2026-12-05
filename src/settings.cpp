@@ -1,6 +1,7 @@
 // Settings: reads and writes config.txt, converts colour names to terminal codes, and holds the
 // defaults and the key bindings of the program.
 #include "app_dirs.h"
+#include "durable_file.h"
 #include "milkdrop.h"
 #include "settings.h"
 #include <cstdlib>
@@ -140,7 +141,7 @@ bool write_text_atomic(const fs::path& p, const std::string& text, bool binary) 
         out.flush();
         if (!out.good()) { out.close(); fs::remove(tmp, ec); return false; }
     }
-    fs::rename(tmp, p, ec);
+    durable_rename(tmp, p, ec);
     if (!ec) return true;
     fs::remove(tmp, ec);
     std::ofstream direct(p, mode);
@@ -1231,6 +1232,1169 @@ static void write_simple_setting(std::ostream& out, const Settings& cs, const ch
     out << e->after;
 }
 
+// ---- the keys with a reader of their own ---------------------------------------------------------------------------------------
+// A key of config.txt that the simple kinds of kSimpleSettings do not describe (a choice of words, a list, a value with side effects ...)
+// is one entry here: the key it is found by, the key as written, its reader and its writer. load_from_config() finds the entry by the
+// key (after the old names were mapped, see kKeyAliases); write_settings_body() decides where in the file its line goes
+// (write_custom_setting()); a key whose writer is nullptr is only read (a retired key, or one written with others). One entry per key
+// keeps its reading and its writing side by side. (tests: tests/test_settings_config_record.cpp, the settings round-trip tests)
+namespace {
+struct ConfigRead {
+    Settings& s;
+    const std::string& key;
+    const std::string& value;
+    bool& have_viz_default;   // a VizDefault= line was there
+    bool& focus_color_set;    // a ColorFocus= line was there
+};
+const char* tf(bool v) { return v ? "true" : "false"; }
+
+void read_ColorCodes(ConfigRead& r) { // the marker: colour numbers are palette numbers
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    s.colors_palette = trim_ws(unquote(value)) == "palette";
+    return;
+}
+
+void read_VideoBaseDefault(ConfigRead& r) { // the marker: this file knows that clean is the default Base Layer
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    s.base_default_clean = ascii_lower_str(trim_ws(unquote(value))) == "clean";
+    return;
+}
+
+void read_VolumeIndicator(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+// "#", "⠶", "⣿" or "⡾⣽"; anything else keeps the default
+    const int st = volume_style_from_name(trim_ws(unquote(value)));
+    if (st >= 0) s.volume_indicator = st;
+    return;
+}
+
+void read_WaveformStyle(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    s.waveform_smooth = (value == "smooth");
+    return;
+}
+
+void read_TerminalFont(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    const std::string v = trim_ws(unquote(value)); if (!v.empty()) s.terminal_font = v;
+    return;
+}
+
+void read_BookSpeed(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+// 0.5 .. 3.0, rounded to the 0.05 steps of the setting
+    if (const auto v = muisc::parse_double(trim_ws(unquote(value))))
+        s.book_speed = std::clamp(std::round(*v / Settings::kBookSpeedStep) * Settings::kBookSpeedStep, 0.5, 3.0);
+    return;
+}
+
+void read_LyricsNameVariants(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string v = trim_ws(unquote(value));
+    for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    s.lyrics_name_variants = !(v == "false" || v == "0" || v == "off" || v == "no");
+    set_lyrics_name_variants(s.lyrics_name_variants);
+    return;
+}
+
+void read_LatinMacrons(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& key = r.key;
+    const std::string& value = r.value;
+    std::string v = trim_ws(unquote(value));
+    for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    const bool on = (v == "true" || v == "1" || v == "on" || v == "yes");
+    (key == "LatinMacrons" ? s.latin_macrons : s.latin_wo) = on;
+    translit_set_style(s.latin_macrons, s.latin_wo);
+    return;
+}
+
+void read_LyricsBetterSource(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string v = trim_ws(unquote(value));
+    for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    s.lyrics_better_source = !(v == "false" || v == "0" || v == "off" || v == "no");
+    // the lyrics helper script (and every other program started from here) reads it from the environment
+#if defined(_WIN32)
+    _putenv_s("MOUSIKI_LYRICS_BETTER", s.lyrics_better_source ? "1" : "0");
+#else
+    setenv("MOUSIKI_LYRICS_BETTER", s.lyrics_better_source ? "1" : "0", 1);
+#endif
+    return;
+}
+
+void read_LatinHanziDefault(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string v = trim_ws(unquote(value));
+    for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    s.latin_hanzi = (v == "chinese" || v == "pinyin") ? 1 : (v == "japanese" || v == "kanji") ? 2 : 0;
+    translit_set_default_hanzi(s.latin_hanzi);
+    return;
+}
+
+void read_LatinLetters(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string v = trim_ws(unquote(value));
+    for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    s.latin_letters = (v == "true" || v == "1" || v == "on" || v == "yes");
+    set_translit_enabled(s.latin_letters);
+    return;
+}
+
+void read_CoverMode(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string v = trim_ws(unquote(value));
+    for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    if (v == "1" || v == "cover" || v == "just cover") s.cover_mode = 0;
+    else if (v == "2" || v == "gradient" || v == "cover with gradient") s.cover_mode = 1;
+    else if (v == "3" || v == "disk" || v == "behind" || v == "cover behind disk") s.cover_mode = 2;
+    else if (v == "4" || v == "disk2" || v == "v2" || v == "cover behind disk v2") s.cover_mode = 3;
+    else if (v == "6" || v == "ascii" || v == "cover ascii") s.cover_mode = 5;
+    else if (v == "7" || v == "ascii gradient" || v == "ascii2" || v == "cover ascii with gradient") s.cover_mode = 6;
+    else if (v == "5" || v == "full" || v == "full anima" || v == "cover behind disk (full anima)") s.cover_mode = 4;
+    return;
+}
+
+void read_CoverSearch(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string v = trim_ws(unquote(value));
+    for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    if (v == "default") s.cover_search = 0;
+    else if (v == "folder first") s.cover_search = 1;
+    else if (v == "file first" || v == "within file first") s.cover_search = 2;
+    else if (v == "folder only" || v == "image in folder only") s.cover_search = 3;
+    else if (v == "file only" || v == "within file only") s.cover_search = 4;
+    return;
+}
+
+void read_TrackBufferMB(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    if (const auto n_ = muisc::parse_int(trim_ws(unquote(value)))) { s.track_buffer_mb = std::clamp(*n_, Settings::kTrackBufferMinMB, Settings::track_buffer_cap_mb()); }
+    return;
+}
+
+void read_TerminalCols(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& key = r.key;
+    const std::string& value = r.value;
+    if (const auto n_ = muisc::parse_int(trim_ws(unquote(value)))) { (key == "TerminalCols" ? s.terminal_cols : s.terminal_rows) = std::max(0, std::min(2000, *n_)); }
+    return;
+}
+
+void read_FullScreen(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& key = r.key;
+    const std::string& value = r.value;
+    std::string v = trim_ws(unquote(value));
+    for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    (key == "FullScreen" ? s.full_screen : s.use_terminal_settings) = (v == "true" || v == "1" || v == "on" || v == "yes");
+    return;
+}
+
+void read_VideoFullSource(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    s.vfull_milkdrop = trim_ws(unquote(value)) == "milkdrop";
+    return;
+}
+
+void read_Gapless(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string v = trim_ws(unquote(value));
+    for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    s.gapless = (v == "full" || v == "2" || v == "always") ? 2 : (v == "album" || v == "albums" || v == "1" || v == "related") ? 1 : 0;
+    return;
+}
+
+void read_RemoteApp(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string v = trim_ws(unquote(value));
+    for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    s.remote_app = (v == "true" || v == "1" || v == "on" || v == "yes");
+    return;
+}
+
+void read_RemoteAppHosts(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    s.remote_hosts = trim_ws(unquote(value));
+    return;
+}
+
+void read_RemoteAppCli(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string v = trim_ws(unquote(value));
+    for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    s.remote_cli = (v == "true" || v == "1" || v == "on" || v == "yes");
+    return;
+}
+
+void read_RemoteAppSharedRange(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string v = trim_ws(unquote(value));
+    for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    s.remote_shared = (v == "true" || v == "1" || v == "on" || v == "yes");
+    return;
+}
+
+void read_RemoteAppPort(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    const int pt = muisc::atoi_safe(trim_ws(unquote(value)).c_str()); if (pt >= 1024 && pt <= 65535) s.remote_port = pt;
+    return;
+}
+
+void read_StartMode(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string v = trim_ws(unquote(value));
+    for (char& c : v) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    s.start_mode = (v == "radio") ? "radio" : (v == "audiobook") ? "audiobook" : "player";
+    return;
+}
+
+void read_BookAnimation(ConfigRead& /*r*/) {
+
+    return;   // an older file: the animations are braille only now
+}
+
+void read_ModeOrder(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    parse_mode_order(value, s.mode_order);
+    return;
+}
+
+void read_AudioBookPath(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string path = trim_ws(unquote(value));
+    if (!path.empty() && path[0] == '~') {
+        const char* home = std::getenv("HOME");
+        if (home) path = std::string(home) + path.substr(1);
+    }
+    s.audiobook_path = path;
+    return;
+}
+
+void read_PlaybackMode(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string v = value;
+    for (char& c : v) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    s.play_mode = play_mode_from_name(v);
+    return;
+}
+
+void read_video_lyrics(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    s.video_lyrics = lyr_mode_parse(trim_ws(unquote(value)));
+    return;
+}
+
+void read_video_cover(ConfigRead& r) { // ("disk" of an older version: the cover)
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string v = ascii_lower_str(trim_ws(unquote(value))); s.video_cover = (v == "snapshot" || v == "thumbnail" || v == "1" || v == "true") ? 1 : (v == "disk" || v == "2") ? 2 : (v == "fallback" || v == "thumbnail fallback" || v == "3") ? 3 : 0;
+    return;
+}
+
+void read_video_size(ConfigRead& r) { // (a value that makes no sense leaves the default)
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string v = ascii_lower_str(trim_ws(unquote(value))); if (v == "regular" || v == "0") s.video_size = 0; else if (v == "cropped" || v == "crop" || v == "1") s.video_size = 1; else if (v == "full" || v == "2") s.video_size = 2; else if (v == "framed" || v == "3") s.video_size = 3;
+    return;
+}
+
+void read_video_hardware_decoding(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    s.video_hw = parse_bool(value) || ascii_lower_str(trim_ws(unquote(value))) == "on";
+    return;
+}
+
+void read_extra_window_bar(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    const std::string v = ascii_lower_str(trim_ws(unquote(value))); s.window_bar = (v == "auto" || v == "never") ? v : "always";
+    return;
+}
+
+void read_processing_threads(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    const std::string v = ascii_lower_str(trim_ws(unquote(value))); s.proc_threads = v == "auto" ? 0 : std::clamp(muisc::atoi_safe(v.c_str()), 0, 16);
+    return;
+}
+
+void read_video_mp3(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    s.video_mp3 = parse_bool(value) || ascii_lower_str(trim_ws(unquote(value))) == "on";
+    return;
+}
+
+void read_video_clap(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+// text | clap | none (true / false of the first version: clap / text)
+    const std::string v = ascii_lower_str(trim_ws(unquote(value)));
+    if (v == "none" || v == "off" || v == "nothing") s.video_clap = 2;
+    else if (v == "text" || v == "text note" || v == "false") s.video_clap = 0;
+    else if (v == "clap" || v == "true" || v == "on" || v == "1") s.video_clap = 1;   // (anything else leaves the default)
+    return;
+}
+
+void read_video_round(ConfigRead& r) { // (anything else leaves the default)
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    const std::string v = ascii_lower_str(trim_ws(unquote(value))); if (v == "true" || v == "yes" || v == "1" || v == "on") s.video_round = true; else if (v == "false" || v == "no" || v == "0" || v == "off") s.video_round = false;
+    return;
+}
+
+void read_video_base(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    s.video_base = base_from(ascii_lower_str(trim_ws(unquote(value))));
+    return;
+}
+
+void read_video_fxc(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    s.video_fxc = fxc_from(ascii_lower_str(trim_ws(unquote(value))));
+    return;
+}
+
+void read_video_dither(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    s.video_dither = dither_from(ascii_lower_str(trim_ws(unquote(value))));
+    return;
+}
+
+void read_video_chroma(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    s.video_chroma = chroma_from(ascii_lower_str(trim_ws(unquote(value))));
+    return;
+}
+
+void read_cover_chroma(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    s.cover_chroma = chroma_from(ascii_lower_str(trim_ws(unquote(value))));
+    return;
+}
+
+void read_video_resolution(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    s.video_res = video_res_from(ascii_lower_str(trim_ws(unquote(value))));
+    return;
+}
+
+void read_video_frame_rate(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    s.video_fps = muisc::atoi_safe(trim_ws(unquote(value)).c_str()) >= 60 ? 60 : 25;
+    return;
+}
+
+void read_video_buffer(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    int mb = muisc::atoi_safe(trim_ws(unquote(value)).c_str()); int best = 32; for (int c : kVideoBufferChoices) if (mb >= c) best = c; if (mb < kVideoBufferChoices[0]) best = kVideoBufferChoices[0]; s.video_buffer = best;
+    return;
+}
+
+void read_video_fx(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string v = ascii_lower_str(trim_ws(unquote(value))); s.video_fx = video_fx_from(v);
+    return;
+}
+
+void read_MilkDropDither(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    s.milkdrop_dither = dither_from(ascii_lower_str(trim_ws(unquote(value))));
+    return;
+}
+
+void read_MilkDropEffect(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    s.milkdrop_fx = video_fx_from(ascii_lower_str(trim_ws(unquote(value))));
+    return;
+}
+
+void read_MilkDropAspectRatio(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    s.milkdrop_ratio = milkdrop_ratio_from(ascii_lower_str(trim_ws(unquote(value))));
+    return;
+}
+
+void read_MilkDropSixelColors(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    s.milkdrop_fixed_colors = ascii_lower_str(trim_ws(unquote(value))) == "fixed";
+    return;
+}
+
+void read_video_full_lyrics(ConfigRead& /*r*/) {
+
+    return;   // (older versions: the lyrics of the big video overlay are the track's "Use Lyrics on Video" now)
+}
+
+void read_VideoFullTranslation(ConfigRead& /*r*/) {
+
+    return;   // (older versions: see above)
+}
+
+void read_VideoLayoutOsciStyle(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& key = r.key;
+    const std::string& value = r.value;
+    const std::string v = ascii_lower_str(trim_ws(unquote(value)));
+    const int n = (v == "braille" || v == "xy" || v == "spectrogram" || v == "0") ? 0 : (v == "image" || v == "yt" || v == "waterfall" || v == "1") ? 1 : -1;
+    (key == "VideoLayoutOsciStyle" ? s.vl_osci_style : key == "VideoLayoutSpectroStyle" ? s.vl_spec_style : key == "VideoLayoutOsciMode" ? s.vl_osci_mode : s.vl_spec_view) = n;
+    return;
+}
+
+void read_VizOrder(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    // "sphere,osci,spectro,lyrics" in any order; names that are missing are appended in the default order, so
+    // a short or damaged list never loses a view.
+    std::vector<int> order;
+    std::string item;
+    std::string v = trim_ws(unquote(value)) + ",";
+    for (char ch : v) {
+        if (ch != ',' && ch != ' ' && ch != '>' && ch != ';') { item += static_cast<char>(std::tolower(static_cast<unsigned char>(ch))); continue; }
+        if (item.empty()) continue;
+        int id = (item == "sphere") ? 0 : (item == "osci" || item == "oscilloscope") ? 1
+               : (item == "spectro" || item == "spectrogram") ? 2 : (item == "lyrics") ? 3 : (item == "video") ? 4
+               : (item == "milkdrop") ? 5 : (item == "chladni") ? 6 : -1;
+        if (id >= 0 && std::find(order.begin(), order.end(), id) == order.end()) order.push_back(id);
+        item.clear();
+    }
+    // an older list without "video": the video view comes right after the lyrics, where it always was
+    if (std::find(order.begin(), order.end(), 4) == order.end()) {
+        auto it = std::find(order.begin(), order.end(), 3);
+        order.insert(it == order.end() ? order.end() : it + 1, 4);
+    }
+    for (int id = 0; id < 7; ++id) if (std::find(order.begin(), order.end(), id) == order.end()) order.push_back(id);   // (an older list: MilkDrop, then Chladni last)
+    for (int i = 0; i < 7; ++i) s.viz_order[i] = order[static_cast<size_t>(i)];
+    return;
+}
+
+void read_Eliment_lyrics_placeholder_ball(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    // Legacy "Lyric Ball" on/off switch, now a two-way pick
+    // (LyricViz=sphere|osci) with no "off" state: true keeps the
+    // ball, false -- "not the ball" -- picks the oscilloscope, so
+    // an old config never gets the ball it had turned off.
+    s.lyric_viz = parse_bool(value) ? 0 : 1;
+    return;
+}
+
+void read_lyric_viz(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string v = value;
+    for (char& c : v) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    if (v == "osci" || v == "oscilloscope") s.lyric_viz = 1;
+    else if (v == "sphere") s.lyric_viz = 0;
+    else if (v == "spectro" || v == "spectrogram") s.lyric_viz = 2;
+    else if (v == "chladni") s.lyric_viz = 6;
+    return; // anything unrecognized keeps the current value
+}
+
+void read_viz_default(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    bool& have_viz_default = r.have_viz_default;
+    std::string v = value;
+    for (char& c : v) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    if (v == "sphere") s.viz_default = 0;
+    else if (v == "osci" || v == "oscilloscope") s.viz_default = 1;
+    else if (v == "spectro" || v == "spectrogram") s.viz_default = 2;
+    else if (v == "lyrics") s.viz_default = 3;
+    else if (v == "video") s.viz_default = 5;
+    else if (v == "milkdrop") s.viz_default = 6;
+    else if (v == "chladni") s.viz_default = 7;
+    else if (v == "last" || v == "last used" || v == "last_used" || v == "lastused") s.viz_default = 4;
+    have_viz_default = true;
+    return;
+}
+
+void read_nolyrics_viz(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string v = value;
+    for (char& c : v) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    if (v == "osci" || v == "oscilloscope") s.nolyrics_viz = 1;
+    else if (v == "sphere") s.nolyrics_viz = 0;
+    else if (v == "spectro" || v == "spectrogram") s.nolyrics_viz = 2;
+    else if (v == "none" || v == "off" || v == "nothing") s.nolyrics_viz = 3;
+    else if (v == "video") s.nolyrics_viz = 4;
+    else if (v == "milkdrop") s.nolyrics_viz = 5;
+    else if (v == "chladni") s.nolyrics_viz = 6;
+    return;
+}
+
+void read_novideo_viz(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string v = value;
+    for (char& c : v) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    if (v == "osci" || v == "oscilloscope") s.novideo_viz = 1;
+    else if (v == "sphere") s.novideo_viz = 0;
+    else if (v == "spectro" || v == "spectrogram") s.novideo_viz = 2;
+    else if (v == "none" || v == "off" || v == "nothing") s.novideo_viz = 3;
+    else if (v == "lyrics") s.novideo_viz = 4;
+    else if (v == "milkdrop") s.novideo_viz = 5;
+    else if (v == "chladni") s.novideo_viz = 6;
+    return;
+}
+
+void read_osci_stereo(ConfigRead& /*r*/) {
+
+    return; // retired setting: old configs may still contain it, it is ignored
+}
+
+void read_lyrics_alignment(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string v = value;
+    for (char& c : v) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    if (v == "left") s.lyrics_alignment = 1;
+    else if (v == "right") s.lyrics_alignment = 2;
+    else s.lyrics_alignment = 0; // "center" or anything unrecognized
+    return;
+}
+
+void read_lyrics_animation(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string v = value;
+    for (char& c : v) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    if (v == "word_by_word" || v == "word by word") s.lyrics_animation = 1;
+    else if (v == "letter_by_letter" || v == "letter by letter") s.lyrics_animation = 2;
+    else if (v == "only_active_line" || v == "active line only") s.lyrics_animation = 3;
+    else if (v == "only_active_word" || v == "active word only") s.lyrics_animation = 4;
+    else if (v == "line_by_line" || v == "line by line") s.lyrics_animation = 5;
+    else s.lyrics_animation = 0; // "full" or anything unrecognized
+    return;
+}
+
+void read_seprator(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    s.meta_separator = unquote(value);
+    return;
+}
+
+void read_viz_style(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    if (const auto n_ = muisc::parse_int(value)) { s.viz_style = *n_; }
+    return;
+}
+
+void read_viz_bands(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    if (const auto n_ = muisc::parse_int(value)) { s.viz_bands = std::clamp(*n_, 8, 64); }
+    return;
+}
+
+void read_viz_density(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    if (const auto n_ = muisc::parse_int(value)) { s.viz_density = std::clamp(*n_, 1, 5); }
+    return;
+}
+
+void read_disk_color_gradient(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    s.disk_color_gradient = parse_bool(value);
+    return;
+}
+
+void read_disk_rotation_speed(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    if (const auto n_ = muisc::parse_double(value)) { s.disk_rotation_speed = std::clamp(*n_, 0.01, 1.00); }
+    return;
+}
+
+void read_focus_color(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    bool& focus_color_set = r.focus_color_set;
+    if (!value.empty()) { s.focus_color = normalize_color_value(value); focus_color_set = true; }
+    return;
+}
+
+void read_BorderGradient(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    { std::string v = value; for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch))); s.border_smooth = (v != "rough"); }
+    return;
+}
+
+void read_search_bg_color(ConfigRead& r) { // empty = no colour (a theme may have none)
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    s.search_bg_color = value.empty() ? std::string() : normalize_color_value(value);
+    return;
+}
+
+void read_list_playing_bg_color(ConfigRead& r) { // empty = no colour (a theme may have none)
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    s.list_playing_bg_color = value.empty() ? std::string() : normalize_color_value(value);
+    return;
+}
+
+void read_queue_playing_bg_color(ConfigRead& r) { // empty = no colour (a theme may have none)
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    s.queue_playing_bg_color = value.empty() ? std::string() : normalize_color_value(value);
+    return;
+}
+
+void read_bars_style(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    const std::string v = trim_ws(unquote(value)); s.bars_style = (v == "hifi" || v == "hi-fi" || v == "1") ? 1 : 0;
+    return;
+}
+
+void read_hifi_resolution(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    const std::string v = trim_ws(unquote(value)); s.hifi_resolution = (v == "rough" || v == "1") ? 1 : 0;
+    return;
+}
+
+void read_hifi_channels(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    const std::string v = trim_ws(unquote(value)); s.hifi_channels = (v == "mono" || v == "1") ? 1 : 0;
+    return;
+}
+
+void read_hifi_scale(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    const std::string v = trim_ws(unquote(value)); s.hifi_scale = (v == "full" || v == "0") ? 0 : (v == "low" || v == "2") ? 2 : (v == "very low" || v == "3") ? 3 : 1;
+    return;
+}
+
+void read_hifi_fscale(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    const std::string v = trim_ws(unquote(value)); s.hifi_fscale = v == "linear" ? 0 : (v == "logarithmic" || v == "log") ? 1 : v == "bark" ? 3 : v == "erb" ? 4 : 2;
+    return;
+}
+
+void read_hifi_adapt(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    const std::string v = trim_ws(unquote(value)); s.hifi_adapt = (v == "on" || v == "1") ? 1 : 0;
+    return;
+}
+
+void read_hifi_split(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    const std::string v = trim_ws(unquote(value)); s.hifi_split = (v == "remove" || v == "0") ? 0 : 1;
+    return;
+}
+
+void read_hifi_color(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    const std::string v = trim_ws(unquote(value)); s.hifi_color = (v == "corresponding" || v == "1") ? 1 : 0;
+    return;
+}
+
+void read_theme_name(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    s.theme_name = value;
+    return;
+}
+
+void read_play_mode(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    if (const auto n_ = muisc::parse_int(value)) { s.play_mode = std::clamp(*n_, 0, 5) == 5 ? 2 : std::clamp(*n_, 0, 5); }
+    return;
+}
+
+void read_waveform_smooth(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    s.waveform_smooth = parse_bool(value);
+    return;
+}
+
+void read_ConsoleVerbosity(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string v = unquote(value);
+    for (char& c : v) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    s.console_verbosity = (v == "verbose") ? 1 : 0;
+    return;
+}
+
+void read_ReplaceEmoji(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string lv = value; for (char& ch : lv) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch))); s.emoji_mode = lv == "safe" ? 1 : (parse_bool(value) ? 2 : 0);
+    return;
+}
+
+void read_NormalizeTargetLufs(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    if (const auto n_ = muisc::parse_double(value)) { s.normalize_target_lufs = std::clamp(*n_, -40.0, 0.0); }
+    return;
+}
+
+void read_NormalizeMaxBoostDb(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    if (const auto n_ = muisc::parse_double(value)) { s.normalize_max_boost_db = std::clamp(*n_, 0.0, 24.0); }
+    return;
+}
+
+void read_EqualizerBands(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    // "0,3,-2,..." -- ten comma-separated dB values. Anything short or
+    // malformed is ignored as a whole rather than half-applied.
+    EqGains g{};
+    size_t pos = 0; int n = 0; bool ok = true;
+    while (pos <= value.size() && n < kEqBands) {
+        size_t comma = value.find(',', pos);
+        std::string tok = value.substr(pos, comma == std::string::npos ? std::string::npos : comma - pos);
+        try { g[n++] = std::clamp(std::stof(tok), kEqMinDb, kEqMaxDb); } catch (...) { ok = false; break; }
+        if (comma == std::string::npos) break;
+        pos = comma + 1;
+    }
+    if (ok && n == kEqBands) s.eq_gains = g;
+    return;
+}
+
+void read_EqualizerPreset(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    // "<ten comma-separated gains>|<name>" -- one line per custom
+    // preset. The gains come first so the name may contain any
+    // character (a '|' included). A malformed line, an empty name,
+    // a name that a built-in preset already uses, a repeated name
+    // and anything past the limit are skipped, never half-applied.
+    const size_t bar = value.find('|');
+    if (bar == std::string::npos) return;
+    const std::string gains_part = value.substr(0, bar);
+    std::string name = trim_ws(value.substr(bar + 1));
+    if (name.empty() || eq_name_reserved(name)) return;
+    if (s.eq_custom_presets.size() >= kEqMaxCustomPresets) return;
+    bool dup = false;
+    for (const auto& cp : s.eq_custom_presets) if (eq_name_equal(cp.name, name)) { dup = true; break; }
+    if (dup) return;
+    EqCustomPreset cp;
+    size_t pos = 0; int n = 0; bool ok = true;
+    while (pos <= gains_part.size() && n < kEqBands) {
+        size_t comma = gains_part.find(',', pos);
+        std::string tok = gains_part.substr(pos, comma == std::string::npos ? std::string::npos : comma - pos);
+        try { cp.gains[n++] = std::clamp(std::stof(tok), kEqMinDb, kEqMaxDb); } catch (...) { ok = false; break; }
+        if (comma == std::string::npos) break;
+        pos = comma + 1;
+    }
+    if (ok && n == kEqBands) {
+        cp.name = std::move(name);
+        s.eq_custom_presets.push_back(std::move(cp));
+    }
+    return;
+}
+
+void read_SidPlayLength(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    if (const auto n_ = muisc::parse_int(trim_ws(unquote(value)))) { s.sid_play_length = std::clamp(*n_, 10, 1800); }
+    return;
+}
+
+void read_KaraokeLyricsSize(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    if (const auto n_ = muisc::parse_int(trim_ws(unquote(value)))) { s.karaoke_lyrics_size = std::clamp(*n_, 1, 5); }
+    return;
+}
+
+void read_TranslateService(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string v = trim_ws(unquote(value));
+    for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    if (v == "google" || v == "mymemory") s.translate_service = v;   // (LibreTranslate was dropped: it needs a paid API key)
+    return;
+}
+
+void read_TranslateTo(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& key = r.key;
+    const std::string& value = r.value;
+    std::string v = trim_ws(unquote(value));
+    for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    if (!v.empty() && v.size() <= 8) (key == "TranslateTo" ? s.translate_to : s.translate_from) = v;
+    if (s.translate_to == "auto") s.translate_to = "en";
+    return;
+}
+
+void read_TranslateUrl(ConfigRead& /*r*/) {
+
+    return;   // retired with LibreTranslate: old configs may still hold them
+}
+
+void read_AutoSaveDelayInSec(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    if (const auto n_ = muisc::parse_int(value)) { s.autosave_delay_sec = std::max(1, *n_); }
+    return;
+}
+
+void read_AutoSaveChr(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    // Only one character allowed: keep just the first UTF-8
+    // codepoint of whatever was typed there, not the first byte
+    // (a multi-byte glyph like "•" would otherwise get sliced).
+    std::string v = unquote(value);
+    if (!v.empty()) {
+        unsigned char c0 = static_cast<unsigned char>(v[0]);
+        size_t len = 1;
+        if ((c0 & 0x80) == 0x00) len = 1;
+        else if ((c0 & 0xE0) == 0xC0) len = 2;
+        else if ((c0 & 0xF0) == 0xE0) len = 3;
+        else if ((c0 & 0xF8) == 0xF0) len = 4;
+        s.autosave_chr = v.substr(0, std::min(len, v.size()));
+    }
+    return;
+}
+
+void read_AutoSaveIndicatorType(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string v = unquote(value);
+    for (char& c : v) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    s.autosave_indicator_type = (v == "color") ? 1 : 0; // "blink" or anything unrecognized
+    return;
+}
+
+void read_AutoSaveC1(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    if (!unquote(value).empty()) s.autosave_c1 = normalize_color_value(unquote(value));
+    return;
+}
+
+void read_AutoSaveC2(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    if (!unquote(value).empty()) s.autosave_c2 = normalize_color_value(unquote(value));
+    return;
+}
+
+void read_LocalMusicPath(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string path = trim_ws(unquote(value));
+    if (!path.empty()) {
+        if (path[0] == '~') {
+            const char* home = std::getenv("HOME");
+            if (home) path = std::string(home) + path.substr(1);
+        }
+        s.local_music_paths.push_back(path);
+    }
+    return;
+}
+
+void read_MilkDropExtraPresets(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string path = trim_ws(unquote(value));
+    if (!path.empty()) {
+        if (path[0] == '~') { const char* home = std::getenv("HOME"); if (home) path = std::string(home) + path.substr(1); }
+        s.milkdrop_extra_paths.push_back(path);
+    }
+    return;
+}
+
+void read_PlaylistsPath(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string path = trim_ws(unquote(value));
+    if (!path.empty() && path[0] == '~') {
+        const char* home = std::getenv("HOME");
+        if (home) path = std::string(home) + path.substr(1);
+    }
+    if (!path.empty() && s.playlists_paths.empty()) s.playlists_paths.push_back(path);   // ONE playlist folder: further lines are ignored
+    return;
+}
+
+void read_PlaylistExportPath(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string path = trim_ws(unquote(value));
+    if (!path.empty() && path[0] == '~') {
+        const char* home = std::getenv("HOME");
+        if (home) path = std::string(home) + path.substr(1);
+    }
+    if (!path.empty()) s.playlist_export_path = path;
+    return;
+}
+
+void read_PlaylistImportPath(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string path = trim_ws(unquote(value));
+    if (!path.empty() && path[0] == '~') {
+        const char* home = std::getenv("HOME");
+        if (home) path = std::string(home) + path.substr(1);
+    }
+    if (!path.empty()) s.playlist_import_path = path;
+    return;
+}
+
+void read_ConversionExportPath(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string path = trim_ws(unquote(value));
+    if (!path.empty() && path[0] == '~') {
+        const char* home = std::getenv("HOME");
+        if (home) path = std::string(home) + path.substr(1);
+    }
+    if (!path.empty()) s.conversion_export_path = path;
+    return;
+}
+
+void read_HistoryPath(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string path = trim_ws(unquote(value));
+    if (!path.empty() && path[0] == '~') {
+        const char* home = std::getenv("HOME");
+        if (home) path = std::string(home) + path.substr(1);
+    }
+    if (!path.empty()) s.history_path = path;
+    return;
+}
+
+void read_DownloadFolder(ConfigRead& r) {
+    Settings& s = r.s;
+    const std::string& value = r.value;
+    std::string path = trim_ws(unquote(value));
+    if (!path.empty() && path[0] == '~') {
+        const char* home = std::getenv("HOME");
+        if (home) path = std::string(home) + path.substr(1);
+    }
+    if (!path.empty()) s.download_folder = path;
+    return;
+}
+
+struct CustomSetting {
+    const char* key;       // the key the reader looks for (the internal name of the old CamelCase keys, see kKeyAliases)
+    const char* written;   // the key as written into config.txt (nullptr: only read)
+    void (*read)(ConfigRead&);
+    void (*write)(std::ostream& out, const Settings& s);   // nullptr: only read, or written together with others
+};
+const CustomSetting kCustomSettings[] = {
+    {"ColorCodes", nullptr, read_ColorCodes, nullptr},
+    {"VideoBaseDefault", nullptr, read_VideoBaseDefault, nullptr},
+    {"VolumeIndicator", "VolumeIndicator", read_VolumeIndicator, [](std::ostream& out, const Settings& s) { (void)s; out << "VolumeIndicator=" << kVolIndicatorNames[std::clamp(s.volume_indicator, 0, kVolStyleCount - 1)] << "\n## # , \xE2\xA0\xB6 , \xE2\xA3\xBF , \xE2\xA1\xBE\xE2\xA3\xBD , disk -- what the VOLUME BAR is drawn with (\xE2\xA1\xBE\xE2\xA3\xBD is a fixed row that does not repeat; disk follows the braille effect of the disk)\n"; }},
+    {"WaveformStyle", "WaveformStyle", read_WaveformStyle, [](std::ostream& out, const Settings& s) { (void)s; out << "WaveformStyle=" << (s.waveform_smooth ? "smooth" : "raw") << "\n## raw , smooth\n"; }},
+    {"TerminalFont", "TerminalFont", read_TerminalFont, [](std::ostream& out, const Settings& s) { (void)s; out << "TerminalFont=" << s.terminal_font << "\n## the font of Mousiki's window where the terminal allows it (Windows Terminal: the profile \"Mousiki\"; macOS Terminal.app, iTerm2, the old Windows console): a font installed on the computer; Cascadia Mono is the default\n"; }},
+    {"BookSpeed", nullptr, read_BookSpeed, nullptr},
+    {"LyricsNameVariants", "LyricsNameVariants", read_LyricsNameVariants, [](std::ostream& out, const Settings& s) { (void)s; out << "LyricsNameVariants=" << tf(s.lyrics_name_variants) << "\n## true , false -- a lyrics search (also the refetch) that finds nothing tries other spellings: the Latin-letters spelling, the title / artist without their Latin or without their Japanese part, the title alone\n"; }},
+    {"LatinMacrons", "LatinMacrons", read_LatinMacrons, [](std::ostream& out, const Settings& s) { (void)s; out << "LatinMacrons=" << tf(s.latin_macrons) << "\n## true , false -- Latin letters (SHIFT+'): Japanese long vowels with a macron (koohii -> koohii off, kōhī on; ou -> ō); off = spelled out (ou, uu)\n"; }},
+    {"LatinWo", "LatinWo", read_LatinMacrons, [](std::ostream& out, const Settings& s) { (void)s; out << "LatinWo=" << tf(s.latin_wo) << "\n## true , false -- Latin letters (SHIFT+'): the particle を as \"wo\" (on) or \"o\" (off)\n"; }},
+    {"LyricsBetterSource", "LyricsBetterSource", read_LyricsBetterSource, [](std::ostream& out, const Settings& s) { (void)s; out << "LyricsBetterSource=" << tf(s.lyrics_better_source) << "\n## true , false -- lyrics: besides LRCLIB (lrclib.net) the lyrics service lyrics-api.boidu.dev (\"Better Lyrics\", word by word timing) is asked too; every lyrics search sends the TITLE and ARTIST of the track to each service. false = only LRCLIB (line by line timing)\n"; }},
+    {"LatinHanziDefault", "LatinHanziDefault", read_LatinHanziDefault, [](std::ostream& out, const Settings& s) { (void)s; out << "LatinHanziDefault=" << (s.latin_hanzi == 1 ? "chinese" : s.latin_hanzi == 2 ? "japanese" : "leave") << "\n## leave , chinese , japanese -- Latin letters (SHIFT+'): Chinese characters of which nothing says whether the text is Japanese or Chinese (the same in both writings, e.g. 東京): leave them, read them as Chinese (pinyin), or as Japanese (they stay as they are unless the optional kanji reader, see the manual, knows their reading)\n"; }},
+    {"LatinLetters", "LatinLetters", read_LatinLetters, [](std::ostream& out, const Settings& s) { (void)s; out << "LatinLetters=" << tf(s.latin_letters) << "\n## true , false -- Japanese, Korean and Chinese titles, tags and lyrics are shown in Latin letters (switch with SHIFT+' on a US keyboard, see HKeyTranslit)\n"; }},
+    {"CoverMode", "CoverMode", read_CoverMode, [](std::ostream& out, const Settings& s) { (void)s; out << "CoverMode=" << (s.cover_mode == 0 ? "cover" : s.cover_mode == 1 ? "gradient" : s.cover_mode == 3 ? "disk2" : s.cover_mode == 4 ? "full" : s.cover_mode == 5 ? "ascii" : s.cover_mode == 6 ? "ascii2" : "disk") << "\n## cover (just the cover) , gradient (the cover in the disk's gradient colours, as a wave moving diagonally from the upper left to the lower right) , disk (the cover behind the disk: the disk's dots are pinholes that let the full cover shine through; the dots stay on their grid, only the pattern turns) , disk2 (the same, but the dots themselves turn) , full (the disk's full animation, the dots that come and go as it turns) , ascii (the cover as braille dots in its own colours, also where the terminal could show a picture) , ascii2 (the same in the disk's gradient)\n"; }},
+    {"CoverSearch", "CoverSearch", read_CoverSearch, [](std::ostream& out, const Settings& s) {
+        (void)s;
+        out << "CoverSearch=" << (s.cover_search == 1 ? "folder first" : s.cover_search == 2 ? "file first" : s.cover_search == 3 ? "folder only" : s.cover_search == 4 ? "file only" : "default")
+            << "\n## default (the picture inside the file, else the closest-named picture in the folder) , folder first , file first (inside the file, else only a closely named folder picture) , folder only , file only -- every search except file only ends with any picture of the folder (the first by name) when nothing else gave one\n";
+    }},
+    {"TrackBufferMB", "TrackBufferMB", read_TrackBufferMB, [](std::ostream& out, const Settings& s) { (void)s; out << "TrackBufferMB=" << s.track_buffer_mb << "\n## 8 up to a quarter of the RAM, at most 16384 (default 24) -- the audio of a track is decoded into RAM: a track whose decoded audio is smaller than this many MB (about 21 MB per minute of CD-quality stereo, double at 96 kHz; 24 MB = about 70 seconds) is held whole, a longer one in a moving window of that size (at least 20 seconds, at most 2 minutes) that the decoder keeps filled ahead of the playing position (3/4 ahead, 1/4 behind). Seeking inside the window is instant, a jump outside it takes about 10 ms (MP3, FLAC) to 60 ms (other formats): not noticeable. A bigger value = more RAM, a smaller one less (8 = a window of about 24 seconds). A track in a window is read a second time in the background for its waveform and loudness (about 0.1 s of CPU)\n"; }},
+    {"TerminalCols", nullptr, read_TerminalCols, nullptr},
+    {"TerminalRows", nullptr, read_TerminalCols, nullptr},
+    {"FullScreen", "FullScreen", read_FullScreen, [](std::ostream& out, const Settings& s) { (void)s; out << "FullScreen=" << (s.full_screen ? "true" : "false") << "\n## true , false -- ask the terminal for full screen when Mousiki starts (overrides TerminalCols / TerminalRows while on)\n"; }},
+    {"UseTerminalSettings", "UseTerminalSettings", read_FullScreen, [](std::ostream& out, const Settings& s) { (void)s; out << "UseTerminalSettings=" << (s.use_terminal_settings ? "true" : "false") << "\n## true , false -- true: Mousiki leaves the terminal as it is (its own window size and full screen), whatever TerminalCols / TerminalRows / FullScreen say\n"; }},
+    {"VideoFullSource", "VideoFullSource", read_VideoFullSource, [](std::ostream& out, const Settings& s) { (void)s; out << "VideoFullSource=" << (s.vfull_milkdrop ? "milkdrop" : "video") << "\n## what the big video overlay shows (its m key): video | milkdrop (the MilkDrop visuals, when projectM is installed)\n"; }},
+    {"Gapless", "Gapless", read_Gapless, [](std::ostream& out, const Settings& s) { (void)s; out << "Gapless=" << (s.gapless == 2 ? "full" : s.gapless == 1 ? "album" : "off") << "\n## off , album , full (default off) -- album: a track goes on into the next one without a gap when the next one (the track that follows in the play order) is of the same album (album tag and the same artist or folder; untagged files: the same folder) and has the same sample rate and channel count; full: every automatic change to the next local track (a different sample rate is resampled to the one that plays); off: the audio device is opened anew for every track (a short gap). Not for online tracks, the radio and audio books\n"; }},
+    {"RemoteApp", "RemoteApp", read_RemoteApp, [](std::ostream& out, const Settings& s) { (void)s; out << "RemoteApp=" << (s.remote_app ? "true" : "false") << "\n## true , false -- the remote app (Android app or phone browser) can control Mousiki over the home network (off by default; player and radio)\n"; }},
+    {"RemoteAppHosts", "RemoteAppHosts", read_RemoteAppHosts, [](std::ostream& out, const Settings& s) { (void)s; out << "RemoteAppHosts=" << s.remote_hosts << "\n## names (comma separated, e.g. mousiki.home,nas) the remote app's web server answers to besides IP addresses and localhost; a request with any other Host is refused (DNS rebinding protection). Empty (default): addresses only\n"; }},
+    {"RemoteAppCli", "RemoteAppCli", read_RemoteAppCli, [](std::ostream& out, const Settings& s) { (void)s; out << "RemoteAppCli=" << (s.remote_cli ? "true" : "false") << "\n## true , false (default false) -- the remote app's web server also answers /api/cli: a command line of `mousiki --cli` with its reply (Home Assistant, scripts on other computers; needs the PIN, a restricted set: no quit, set, edit, alias, force, clear-queue)\n"; }},
+    {"RemoteAppSharedRange", "RemoteAppSharedRange", read_RemoteAppSharedRange, [](std::ostream& out, const Settings& s) { (void)s; out << "RemoteAppSharedRange=" << (s.remote_shared ? "true" : "false") << "\n## true , false (default false) -- the remote app's web server also answers addresses of 100.64.0.0/10: Tailscale and some phone hotspots use them, but so does carrier-grade NAT, where other customers of the same internet provider share that range. Turn it on for Tailscale; read at the start\n"; }},
+    {"RemoteAppPort", "RemoteAppPort", read_RemoteAppPort, [](std::ostream& out, const Settings& s) { (void)s; out << "RemoteAppPort=" << s.remote_port << "\n## 1024 - 65535 -- the network port of the remote app (default 4747)\n"; }},
+    {"StartMode", "StartMode", read_StartMode, [](std::ostream& out, const Settings& s) {
+        (void)s;
+        out << "StartMode=" << (s.start_mode == "radio" ? "radio" : s.start_mode == "audiobook" ? "audiobook" : "player")
+            << "\n## player , radio , audiobook -- the mode Mousiki starts in (SHIFT and + / SHIFT and - switch while it runs; set in Settings -> GENERAL -> MODES)\n";
+    }},
+    {"BookAnimation", nullptr, read_BookAnimation, nullptr},
+    {"ModeOrder", "ModeOrder", read_ModeOrder, [](std::ostream& out, const Settings& s) { (void)s; out << "ModeOrder=" << mode_order_text(s.mode_order) << "\n## the order SHIFT and + walks through the modes (player, radio, audiobook in any order); SHIFT and - goes back; Settings -> GENERAL -> MODES -> Mode Order 1..3\n"; }},
+    {"AudioBookPath", nullptr, read_AudioBookPath, nullptr},
+    {"PlaybackMode", "PlaybackMode", read_PlaybackMode, [](std::ostream& out, const Settings& s) {
+        (void)s;
+        out << "PlaybackMode=" << play_mode_name(s.play_mode) << "\n## list , loop , shuffle , stop , queue then stop\n"
+            << "## with titles in the queue list becomes LQ (the queue in its order; locked: it loops; unlocked: it is played once, then playback stops) and shuffle becomes SQ (a random title of the queue, every title once per round); queue then stop plays it once. n always plays the next title in order, # picks a random one\n";
+    }},
+    {"video_lyrics", "VideoLyrics", read_video_lyrics, [](std::ostream& out, const Settings& s) { (void)s; out << "VideoLyrics=" << (s.video_lyrics == 1 ? "lyrics" : s.video_lyrics == 2 ? "both" : s.video_lyrics == 3 ? "translation" : "none") << "\n"; }},
+    {"video_cover", "VideoCover", read_video_cover, [](std::ostream& out, const Settings& s) { (void)s; out << "VideoCover=" << (s.video_cover == 1 ? "thumbnail" : s.video_cover == 2 ? "disk" : s.video_cover == 3 ? "fallback" : "cover") << "\n"; }},
+    {"video_size", "VideoSize", read_video_size, [](std::ostream& out, const Settings& s) { (void)s; out << "VideoSize=" << (s.video_size == 1 ? "cropped" : s.video_size == 2 ? "full" : s.video_size == 3 ? "framed" : "regular") << "\n"; }},
+    {"video_hardware_decoding", "VideoHardwareDecoding", read_video_hardware_decoding, [](std::ostream& out, const Settings& s) { (void)s; out << "VideoHardwareDecoding=" << tf(s.video_hw) << "\n"; }},
+    {"extra_window_bar", "ExtraWindowBar", read_extra_window_bar, [](std::ostream& out, const Settings& s) { (void)s; out << "ExtraWindowBar=" << s.window_bar << "\n"; }},
+    {"processing_threads", "ProcessingThreads", read_processing_threads, [](std::ostream& out, const Settings& s) { (void)s; out << "ProcessingThreads=" << (s.proc_threads <= 0 ? std::string("auto") : std::to_string(s.proc_threads)) << "\n"; }},
+    {"video_mp3", "VideoMp3", read_video_mp3, [](std::ostream& out, const Settings& s) { (void)s; out << "VideoMp3=" << tf(s.video_mp3) << "\n## yt-dlp mp3 from mp4: SEARCH YT also saves the sound of a downloaded video as an mp3 song in the download folder when no song is the target (CTRL+o in SEARCH YT changes it per download): true | false\n"; }},
+    {"video_clap", "VideoClap", read_video_clap, [](std::ostream& out, const Settings& s) { (void)s; out << "VideoClap=" << (s.video_clap == 2 ? "none" : s.video_clap == 0 ? "text note" : "clap") << "\n## Show Clap Loading: what shows while a video loads, in the small field and in the big video overlay: text note (\"video: starting ...\") | clap (a small clapperboard in the border colours) | none\n"; }},
+    {"video_round", "VideoRound", read_video_round, [](std::ostream& out, const Settings& s) { (void)s; out << "VideoRound=" << tf(s.video_round) << "\n## Rounded Corners: the corners of the video's picture are cut round like the corners of the UI (a track can have its own: individual video settings): true | false\n"; }},
+    {"video_base", "VideoBase", read_video_base, [](std::ostream& out, const Settings& s) { (void)s; out << "VideoBase=" << base_name(s.video_base) << "\n## the structure of the screen under the tube looks (CRT, VHS, Glitch, Quiet Glitch, Phosphor Green / Amber / Green Glow): scanlines | aperture grille | shadow mask | slot mask | clean (default) (a track can have its own: individual video settings)\n"; }},
+    {"video_fxc", "VideoEffectContrast", read_video_fxc, [](std::ostream& out, const Settings& s) { (void)s; out << "VideoEffectContrast=" << fxc_name(s.video_fxc) << "\n## how hard the blacks and whites of the photographic video looks are (Scanlines, CRT, VHS, Glitch, Quiet Glitch, Pixel, Gradient, Film, Silent Film, Interlace, Technicolor, LaserDisc): full (no softening: the deepest blacks) | reduced (default: the blacks lifted a little, the whites lowered a little) | low (blacks lifted more, whites lowered more: the shadows keep their detail). The palette and mask looks (Game Boy, Dither, CGA, ASCII, Neon Edge ...) need their hard blacks and are never touched; for Halftone CMYK and its High-Res version it is the strength of the print: full 100 %, reduced 70 %, low 50 % over the picture (a track can have its own: individual video settings)\n"; }},
+    {"video_dither", "VideoDither", read_video_dither, [](std::ostream& out, const Settings& s) { (void)s; out << "VideoDither=" << dither_name(s.video_dither) << "\n## the pattern of the dots where a look dithers (Game Boy, EGA 16, Dither B/W and Gradient) and where the picture is reduced to the 256 colours of a terminal's picture protocol (e.g. sixel): auto (each look's own) | blue noise | bayer 2x2 | bayer 4x4 | bayer 8x8 | interleaved noise (default) | golden ratio (a track can have its own: individual video settings)\n"; }},
+    {"video_chroma", "VideoChroma", read_video_chroma, [](std::ostream& out, const Settings& s) { (void)s; out << "VideoChroma=" << chroma_name(s.video_chroma) << "\n## chromatic aberration of the video's picture (red and blue pushed apart, more towards the corners; works with every effect): off | subtle | medium | strong\n"; }},
+    {"cover_chroma", "CoverChroma", read_cover_chroma, [](std::ostream& out, const Settings& s) { (void)s; out << "CoverChroma=" << chroma_name(s.cover_chroma) << "\n## chromatic aberration of a cover that shows its own colours (Just Cover, Cover Colors above 0, the ASCII looks): off | subtle | medium | strong\n"; }},
+    {"video_resolution", "VideoResolution", read_video_resolution, [](std::ostream& out, const Settings& s) { (void)s; out << "VideoResolution=" << video_res_name(s.video_res) << "\n"; }},
+    {"video_frame_rate", "VideoFrameRate", read_video_frame_rate, [](std::ostream& out, const Settings& s) { (void)s; out << "VideoFrameRate=" << (s.video_fps >= 60 ? 60 : 25) << "\n"; }},
+    {"video_buffer", "VideoBuffer", read_video_buffer, [](std::ostream& out, const Settings& s) { (void)s; out << "VideoBuffer=" << s.video_buffer << "\n"; }},
+    {"video_fx", "VideoFx", read_video_fx, [](std::ostream& out, const Settings& s) { (void)s; out << "VideoFx=" << video_fx_key(s.video_fx) << "\n"; }},
+    {"MilkDropDither", "MilkDropDither", read_MilkDropDither, [](std::ostream& out, const Settings& s) { (void)s; out << "MilkDropDither=" << dither_name(s.milkdrop_dither) << "\n## the pattern of the dots where the MilkDrop effect dithers (Game Boy, EGA 16, Dither B/W and Gradient) and where the picture is reduced to the 256 colours of a terminal's picture protocol (e.g. sixel): auto (default; each look's own) | blue noise | bayer 2x2 | bayer 4x4 | bayer 8x8 | interleaved noise | golden ratio -- its own, the video's pattern (VideoDither) belongs to the video\n"; }},
+    {"MilkDropEffect", "MilkDropEffect", read_MilkDropEffect, [](std::ostream& out, const Settings& s) { (void)s; out << "MilkDropEffect=" << video_fx_key(s.milkdrop_fx) << "\n## off (default) or a video effect name (as VideoFx=) -- an effect over the MilkDrop pictures, their own (the video's effect belongs to the track's video)\n"; }},
+    {"MilkDropAspectRatio", "MilkDropAspectRatio", read_MilkDropAspectRatio, [](std::ostream& out, const Settings& s) { (void)s; out << "MilkDropAspectRatio=" << milkdrop_ratio_name(s.milkdrop_ratio) << "\n## auto (default) , 1:1 , 5:4 , 4:3 , 3:2 , 16:10 , 16:9 , 2:1 , 21:9 -- the shape of the MilkDrop picture (with Aspect Correction on): the whole picture, never cropped, centred in its place with bars where it does not fill it; auto = the place's own shape but no wider than 16:9. Also the shape of the extra MilkDrop window\n"; }},
+    {"MilkDropSixelColors", "MilkDropSixelColors", read_MilkDropSixelColors, [](std::ostream& out, const Settings& s) { (void)s; out << "MilkDropSixelColors=" << (s.milkdrop_fixed_colors ? "fixed" : "adaptive") << "\n## adaptive (default) , fixed -- the colours of the MilkDrop pictures on Sixel (and Kitty at standard resolution): adaptive = up to 240 colours taken from each picture (smooth gradients, a little more CPU), fixed = the fixed 256-colour palette of the videos\n"; }},
+    {"video_full_lyrics", nullptr, read_video_full_lyrics, nullptr},
+    {"VideoFullTranslation", nullptr, read_VideoFullTranslation, nullptr},
+    {"VideoLayoutOsciStyle", "VideoLayoutOsciStyle", read_VideoLayoutOsciStyle, [](std::ostream& out, const Settings& s) { (void)s; out << "VideoLayoutOsciStyle=" << (s.vl_osci_style < 0 ? "default" : s.vl_osci_style == 1 ? "image" : "braille") << "\n"; }},
+    {"VideoLayoutSpectroStyle", "VideoLayoutSpectroStyle", read_VideoLayoutOsciStyle, [](std::ostream& out, const Settings& s) { (void)s; out << "VideoLayoutSpectroStyle=" << (s.vl_spec_style < 0 ? "default" : s.vl_spec_style == 1 ? "image" : "braille") << "\n"; }},
+    {"VideoLayoutOsciMode", "VideoLayoutOsciMode", read_VideoLayoutOsciStyle, [](std::ostream& out, const Settings& s) { (void)s; out << "VideoLayoutOsciMode=" << (s.vl_osci_mode < 0 ? "default" : s.vl_osci_mode == 1 ? "yt" : "xy") << "\n"; }},
+    {"VideoLayoutSpectroView", "VideoLayoutSpectroView", read_VideoLayoutOsciStyle, [](std::ostream& out, const Settings& s) { (void)s; out << "VideoLayoutSpectroView=" << (s.vl_spec_view < 0 ? "default" : s.vl_spec_view == 1 ? "waterfall" : "spectrogram") << "\n"; }},
+    {"VizOrder", nullptr, read_VizOrder, nullptr},
+    {"Eliment_lyrics_placeholder_ball", nullptr, read_Eliment_lyrics_placeholder_ball, nullptr},
+    {"Element_lyrics_placeholder_ball", nullptr, read_Eliment_lyrics_placeholder_ball, nullptr},
+    {"lyric_viz", "LyricViz", read_lyric_viz, [](std::ostream& out, const Settings& s) { (void)s; out << "LyricViz=" << (s.lyric_viz == 1 ? "osci" : s.lyric_viz == 2 ? "spectro" : s.lyric_viz == 6 ? "chladni" : "sphere") << "\n"; }},
+    {"viz_default", "VizDefault", read_viz_default, [](std::ostream& out, const Settings& s) { (void)s; out << "VizDefault=" << viz_default_name(s.viz_default) << "\n"; }},
+    {"nolyrics_viz", "NoLyricsViz", read_nolyrics_viz, [](std::ostream& out, const Settings& s) { (void)s; out << "NoLyricsViz=" << (s.nolyrics_viz == 1 ? "osci" : s.nolyrics_viz == 2 ? "spectro" : s.nolyrics_viz == 3 ? "none" : s.nolyrics_viz == 4 ? "video" : s.nolyrics_viz == 5 ? "milkdrop" : s.nolyrics_viz == 6 ? "chladni" : "sphere") << "\n"; }},
+    {"novideo_viz", "NoVideoViz", read_novideo_viz, [](std::ostream& out, const Settings& s) { (void)s; out << "NoVideoViz=" << (s.novideo_viz == 0 ? "sphere" : s.novideo_viz == 1 ? "osci" : s.novideo_viz == 2 ? "spectro" : s.novideo_viz == 3 ? "none" : s.novideo_viz == 5 ? "milkdrop" : s.novideo_viz == 6 ? "chladni" : "lyrics") << "\n"; }},
+    {"osci_stereo", nullptr, read_osci_stereo, nullptr},
+    {"lyrics_alignment", "LyricsAlignment", read_lyrics_alignment, [](std::ostream& out, const Settings& s) { (void)s; out << "LyricsAlignment=" << (s.lyrics_alignment == 1 ? "left" : s.lyrics_alignment == 2 ? "right" : "center") << "\n## center , left , right\n"; }},
+    {"lyrics_animation", nullptr, read_lyrics_animation, nullptr},
+    {"seprator", nullptr, read_seprator, nullptr},
+    {"separator", nullptr, read_seprator, nullptr},
+    {"viz_style", nullptr, read_viz_style, nullptr},
+    {"viz_bands", nullptr, read_viz_bands, nullptr},
+    {"viz_density", nullptr, read_viz_density, nullptr},
+    {"disk_color_gradient", nullptr, read_disk_color_gradient, nullptr},
+    {"disk_rotation_speed", "DiskRotationSpeed", read_disk_rotation_speed, [](std::ostream& out, const Settings& s) { (void)s; out << "DiskRotationSpeed=" << s.disk_rotation_speed << "\n## 0.01x to 1.00x\n"; }},
+    {"focus_color", "ColorFocus", read_focus_color, [](std::ostream& out, const Settings& s) { (void)s; out << "ColorFocus=" << s.focus_color << "\n"; }},
+    {"BorderGradient", "BorderGradient", read_BorderGradient, [](std::ostream& out, const Settings& s) { (void)s; out << "BorderGradient=" << (s.border_smooth ? "smooth" : "rough") << "\n"; }},
+    {"border_gradient", nullptr, read_BorderGradient, nullptr},
+    {"search_bg_color", "ColorSearchBg", read_search_bg_color, [](std::ostream& out, const Settings& s) { (void)s; out << "ColorSearchBg=" << s.search_bg_color << "\n"; }},
+    {"list_playing_bg_color", "ColorListPlayingBg", read_list_playing_bg_color, [](std::ostream& out, const Settings& s) { (void)s; out << "ColorListPlayingBg=" << s.list_playing_bg_color << "\n"; }},
+    {"queue_playing_bg_color", "ColorQueuePlayingBg", read_queue_playing_bg_color, [](std::ostream& out, const Settings& s) { (void)s; out << "ColorQueuePlayingBg=" << s.queue_playing_bg_color << "\n"; }},
+    {"bars_style", "VisualizerStyle", read_bars_style, [](std::ostream& out, const Settings& s) { (void)s; out << "VisualizerStyle=" << (s.bars_style == 1 ? "hifi" : "classic") << "\n## classic , hifi -- the spectrum bars under the meta data: classic, or Hi-Fi (a braille column per frequency step, stereo, at the program's frame rate)\n"; }},
+    {"hifi_resolution", "HifiResolution", read_hifi_resolution, [](std::ostream& out, const Settings& s) { (void)s; out << "HifiResolution=" << (s.hifi_resolution == 1 ? "rough" : "fine") << "\n## fine , rough -- Hi-Fi: a band per dot column, or per two dot columns\n"; }},
+    {"hifi_channels", "HifiChannels", read_hifi_channels, [](std::ostream& out, const Settings& s) { (void)s; out << "HifiChannels=" << (s.hifi_channels == 1 ? "mono" : "stereo") << "\n## stereo , mono -- Hi-Fi: the left channel on the left and the right one on the right (bass in the middle), or one mix across the width\n"; }},
+    {"hifi_scale", "HifiScale", read_hifi_scale, [](std::ostream& out, const Settings& s) { (void)s; out << "HifiScale=" << (s.hifi_scale == 0 ? "full" : s.hifi_scale == 2 ? "low" : s.hifi_scale == 3 ? "very low" : "medium") << "\n## full , medium , low , very low -- Hi-Fi: the height of the bars (the lower, the lower the middle levels; the peaks stay visible)\n"; }},
+    {"hifi_fscale", "HifiFrequencyScale", read_hifi_fscale, [](std::ostream& out, const Settings& s) { (void)s; out << "HifiFrequencyScale=" << (s.hifi_fscale == 0 ? "linear" : s.hifi_fscale == 1 ? "logarithmic" : s.hifi_fscale == 3 ? "bark" : s.hifi_fscale == 4 ? "erb" : "mel") << "\n## linear , logarithmic , mel , bark , erb -- Hi-Fi: the frequency scale of the bars\n"; }},
+    {"hifi_adapt", "HifiAdapt", read_hifi_adapt, [](std::ostream& out, const Settings& s) { (void)s; out << "HifiAdapt=" << (s.hifi_adapt == 1 ? "on" : "off") << "\n## on , off -- Hi-Fi: adapts the height to the song (dense, compressed music with a full frequency range is lowered more)\n"; }},
+    {"hifi_split", "HifiSplit", read_hifi_split, [](std::ostream& out, const Settings& s) { (void)s; out << "HifiSplit=" << (s.hifi_split == 0 ? "remove" : "add") << "\n## add , remove -- Hi-Fi: an empty dot column between the left and the right channel\n"; }},
+    {"hifi_color", "HifiColor", read_hifi_color, [](std::ostream& out, const Settings& s) { (void)s; out << "HifiColor=" << (s.hifi_color == 1 ? "corresponding" : "gradient") << "\n## gradient , corresponding -- Hi-Fi: the bar colours from left to right, or the colours of the spectrogram by height\n"; }},
+    {"theme_name", nullptr, read_theme_name, nullptr},
+    {"play_mode", nullptr, read_play_mode, nullptr},
+    {"waveform_smooth", nullptr, read_waveform_smooth, nullptr},
+    {"ConsoleVerbosity", "ConsoleVerbosity", read_ConsoleVerbosity, [](std::ostream& out, const Settings& s) { (void)s; out << "ConsoleVerbosity=" << (s.console_verbosity == 1 ? "verbose" : "basic") << "\n## basic , verbose\n"; }},
+    {"ReplaceEmoji", "ReplaceEmoji", read_ReplaceEmoji, [](std::ostream& out, const Settings& s) { (void)s; out << "ReplaceEmoji=" << (s.emoji_mode == 1 ? "safe" : s.emoji_mode == 2 ? "true" : "false") << "\n"; }},
+    {"NormalizeTargetLufs", "NormalizeTargetLufs", read_NormalizeTargetLufs, [](std::ostream& out, const Settings& s) { (void)s; out << "NormalizeTargetLufs=" << s.normalize_target_lufs << "\n"; }},
+    {"NormalizeMaxBoostDb", "NormalizeMaxBoostDb", read_NormalizeMaxBoostDb, [](std::ostream& out, const Settings& s) { (void)s; out << "NormalizeMaxBoostDb=" << s.normalize_max_boost_db << "\n"; }},
+    {"EqualizerBands", nullptr, read_EqualizerBands, nullptr},
+    {"EqualizerPreset", nullptr, read_EqualizerPreset, nullptr},
+    {"SidPlayLength", "SidPlayLength", read_SidPlayLength, [](std::ostream& out, const Settings& s) { (void)s; out << "SidPlayLength=" << s.sid_play_length << "\n## SID tunes (C64) are rendered by sidplayfp for this many seconds (10 .. 1800)\n"; }},
+    {"KaraokeLyricsSize", "KaraokeLyricsSize", read_KaraokeLyricsSize, [](std::ostream& out, const Settings& s) { (void)s; out << "KaraokeLyricsSize=" << s.karaoke_lyrics_size << "\n## karaoke overlay (k): lyrics size 1 (normal text) .. 5, SHIFT and + / SHIFT and - change it there\n"; }},
+    {"TranslateService", "TranslateService", read_TranslateService, [](std::ostream& out, const Settings& s) { (void)s; out << "TranslateService=" << s.translate_service << "\n## READ LYRICS (CTRL+L) translation service, picked with [t] there: google | mymemory\n"; }},
+    {"TranslateTo", "TranslateTo", read_TranslateTo, [](std::ostream& out, const Settings& s) { (void)s; out << "TranslateTo=" << s.translate_to << "\n## language the lyrics are translated INTO (a code such as en, de, fr, es ...), picked with [t] in READ LYRICS\n"; }},
+    {"TranslateFrom", "TranslateFrom", read_TranslateTo, [](std::ostream& out, const Settings& s) { (void)s; out << "TranslateFrom=" << s.translate_from << "\n## language OF the lyrics: auto = the service detects it, or a code such as de, ja ... (picked with [t])\n"; }},
+    {"TranslateUrl", nullptr, read_TranslateUrl, nullptr},
+    {"TranslateKey", nullptr, read_TranslateUrl, nullptr},
+    {"AutoSaveDelayInSec", "AutoSaveDelayInSec", read_AutoSaveDelayInSec, [](std::ostream& out, const Settings& s) { (void)s; out << "AutoSaveDelayInSec=" << s.autosave_delay_sec << "\n"; }},
+    {"AutoSaveChr", "AutoSaveChr", read_AutoSaveChr, [](std::ostream& out, const Settings& s) { (void)s; out << "AutoSaveChr=" << s.autosave_chr << "\n## exactly one character is used, even if you paste more\n"; }},
+    {"AutoSaveIndicatorType", "AutoSaveIndicatorType", read_AutoSaveIndicatorType, [](std::ostream& out, const Settings& s) { (void)s; out << "AutoSaveIndicatorType=" << (s.autosave_indicator_type == 1 ? "color" : "blink") << "\n## blink , color\n"; }},
+    {"AutoSaveC1", "AutoSaveC1", read_AutoSaveC1, [](std::ostream& out, const Settings& s) { (void)s; out << "AutoSaveC1=" << s.autosave_c1 << "\n"; }},
+    {"AutoSaveC2", "AutoSaveC2", read_AutoSaveC2, [](std::ostream& out, const Settings& s) { (void)s; out << "AutoSaveC2=" << s.autosave_c2 << "\n"; }},
+    {"LocalMusicPath", nullptr, read_LocalMusicPath, nullptr},
+    {"local_music_path", nullptr, read_LocalMusicPath, nullptr},
+    {"MilkDropExtraPresets", nullptr, read_MilkDropExtraPresets, nullptr},
+    {"PlaylistsPath", nullptr, read_PlaylistsPath, nullptr},
+    {"playlists_path", nullptr, read_PlaylistsPath, nullptr},
+    {"PlaylistExportPath", nullptr, read_PlaylistExportPath, nullptr},
+    {"playlist_export_path", nullptr, read_PlaylistExportPath, nullptr},
+    {"PlaylistImportPath", nullptr, read_PlaylistImportPath, nullptr},
+    {"playlist_import_path", nullptr, read_PlaylistImportPath, nullptr},
+    {"ConversionExportPath", nullptr, read_ConversionExportPath, nullptr},
+    {"conversion_export_path", nullptr, read_ConversionExportPath, nullptr},
+    {"HistoryPath", nullptr, read_HistoryPath, nullptr},
+    {"history_path", nullptr, read_HistoryPath, nullptr},
+    {"DownloadFolder", nullptr, read_DownloadFolder, nullptr},
+    {"download_folder", nullptr, read_DownloadFolder, nullptr},
+};
+const CustomSetting* find_custom_setting(const std::string& key) {
+    for (const CustomSetting& e : kCustomSettings) if (key == e.key) return &e;
+    return nullptr;
+}
+const CustomSetting* find_custom_written(const std::string& written) {
+    for (const CustomSetting& e : kCustomSettings) if (e.written && written == e.written && e.write) return &e;
+    return nullptr;
+}
+}  // namespace
+
+// Which custom entries write_settings() has written so far (each must be written exactly once: see write_settings()).
+static thread_local std::set<const CustomSetting*>* g_custom_written = nullptr;
+static void write_custom_setting(std::ostream& out, const Settings& s, const char* written) {
+    const CustomSetting* e = find_custom_written(written);
+    if (!e) return;
+    if (g_custom_written) g_custom_written->insert(e);
+    e->write(out, s);
+}
+
 static Settings load_from_config(const fs::path& path) {
     Settings s;
     bool have_viz_default = false;  // no VizDefault= line (a config from before): start with the view it was left on
@@ -1355,288 +2519,18 @@ static Settings load_from_config(const fs::path& path) {
             auto it = kKeyAliases.find(key);
             if (it != kKeyAliases.end()) key = it->second;
         }
-        // These two don't map onto an existing key 1:1 (string enum ->
-        // bool / int), so they're handled directly instead of aliased.
-        if (key == "ColorCodes") { s.colors_palette = trim_ws(unquote(value)) == "palette"; continue; }   // the marker: colour numbers are palette numbers
-        if (key == "VideoBaseDefault") { s.base_default_clean = ascii_lower_str(trim_ws(unquote(value))) == "clean"; continue; }   // the marker: this file knows that clean is the default Base Layer
-        if (key == "VolumeIndicator") {   // "#", "⠶", "⣿" or "⡾⣽"; anything else keeps the default
-            const int st = volume_style_from_name(trim_ws(unquote(value)));
-            if (st >= 0) s.volume_indicator = st;
-            continue;
-        }
-        if (key == "WaveformStyle") { s.waveform_smooth = (value == "smooth"); continue; }
-        if (key == "TerminalFont") { const std::string v = trim_ws(unquote(value)); if (!v.empty()) s.terminal_font = v; continue; }
-        if (key == "BookSpeed") {   // 0.5 .. 3.0, rounded to the 0.05 steps of the setting
-            if (const auto v = muisc::parse_double(trim_ws(unquote(value))))
-                s.book_speed = std::clamp(std::round(*v / Settings::kBookSpeedStep) * Settings::kBookSpeedStep, 0.5, 3.0);
-            continue;
-        }
-        if (key == "LyricsNameVariants") {
-            std::string v = trim_ws(unquote(value));
-            for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-            s.lyrics_name_variants = !(v == "false" || v == "0" || v == "off" || v == "no");
-            set_lyrics_name_variants(s.lyrics_name_variants);
-            continue;
-        }
-        if (key == "LatinMacrons" || key == "LatinWo") {
-            std::string v = trim_ws(unquote(value));
-            for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-            const bool on = (v == "true" || v == "1" || v == "on" || v == "yes");
-            (key == "LatinMacrons" ? s.latin_macrons : s.latin_wo) = on;
-            translit_set_style(s.latin_macrons, s.latin_wo);
-            continue;
-        }
-        if (key == "LyricsBetterSource") {
-            std::string v = trim_ws(unquote(value));
-            for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-            s.lyrics_better_source = !(v == "false" || v == "0" || v == "off" || v == "no");
-            // the lyrics helper script (and every other program started from here) reads it from the environment
-#if defined(_WIN32)
-            _putenv_s("MOUSIKI_LYRICS_BETTER", s.lyrics_better_source ? "1" : "0");
-#else
-            setenv("MOUSIKI_LYRICS_BETTER", s.lyrics_better_source ? "1" : "0", 1);
-#endif
-            continue;
-        }
-        if (key == "LatinHanziDefault") {
-            std::string v = trim_ws(unquote(value));
-            for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-            s.latin_hanzi = (v == "chinese" || v == "pinyin") ? 1 : (v == "japanese" || v == "kanji") ? 2 : 0;
-            translit_set_default_hanzi(s.latin_hanzi);
-            continue;
-        }
-        if (key == "LatinLetters") {
-            std::string v = trim_ws(unquote(value));
-            for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-            s.latin_letters = (v == "true" || v == "1" || v == "on" || v == "yes");
-            set_translit_enabled(s.latin_letters);
-            continue;
-        }
-        if (key == "CoverMode") {
-            std::string v = trim_ws(unquote(value));
-            for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-            if (v == "1" || v == "cover" || v == "just cover") s.cover_mode = 0;
-            else if (v == "2" || v == "gradient" || v == "cover with gradient") s.cover_mode = 1;
-            else if (v == "3" || v == "disk" || v == "behind" || v == "cover behind disk") s.cover_mode = 2;
-            else if (v == "4" || v == "disk2" || v == "v2" || v == "cover behind disk v2") s.cover_mode = 3;
-            else if (v == "6" || v == "ascii" || v == "cover ascii") s.cover_mode = 5;
-            else if (v == "7" || v == "ascii gradient" || v == "ascii2" || v == "cover ascii with gradient") s.cover_mode = 6;
-            else if (v == "5" || v == "full" || v == "full anima" || v == "cover behind disk (full anima)") s.cover_mode = 4;
-            continue;
-        }
-        if (key == "CoverSearch") {
-            std::string v = trim_ws(unquote(value));
-            for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-            if (v == "default") s.cover_search = 0;
-            else if (v == "folder first") s.cover_search = 1;
-            else if (v == "file first" || v == "within file first") s.cover_search = 2;
-            else if (v == "folder only" || v == "image in folder only") s.cover_search = 3;
-            else if (v == "file only" || v == "within file only") s.cover_search = 4;
-            continue;
-        }
-        if (key == "TrackBufferMB") {
-            if (const auto n_ = muisc::parse_int(trim_ws(unquote(value)))) { s.track_buffer_mb = std::clamp(*n_, Settings::kTrackBufferMinMB, Settings::track_buffer_cap_mb()); }
-            continue;
-        }
-        if (key == "TerminalCols" || key == "TerminalRows") {
-            if (const auto n_ = muisc::parse_int(trim_ws(unquote(value)))) { (key == "TerminalCols" ? s.terminal_cols : s.terminal_rows) = std::max(0, std::min(2000, *n_)); }
-            continue;
-        }
-        if (key == "FullScreen" || key == "UseTerminalSettings") {
-            std::string v = trim_ws(unquote(value));
-            for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-            (key == "FullScreen" ? s.full_screen : s.use_terminal_settings) = (v == "true" || v == "1" || v == "on" || v == "yes");
-            continue;
-        }
-        if (key == "VideoFullSource") { s.vfull_milkdrop = trim_ws(unquote(value)) == "milkdrop"; continue; }
-        if (key == "Gapless") {
-            std::string v = trim_ws(unquote(value));
-            for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-            s.gapless = (v == "full" || v == "2" || v == "always") ? 2 : (v == "album" || v == "albums" || v == "1" || v == "related") ? 1 : 0;
-            continue;
-        }
-        if (key == "RemoteApp") {
-            std::string v = trim_ws(unquote(value));
-            for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-            s.remote_app = (v == "true" || v == "1" || v == "on" || v == "yes");
-            continue;
-        }
-        if (key == "RemoteAppHosts") { s.remote_hosts = trim_ws(unquote(value)); continue; }
-        if (key == "RemoteAppCli") {
-            std::string v = trim_ws(unquote(value));
-            for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-            s.remote_cli = (v == "true" || v == "1" || v == "on" || v == "yes");
-            continue;
-        }
-        if (key == "RemoteAppPort") { const int pt = muisc::atoi_safe(trim_ws(unquote(value)).c_str()); if (pt >= 1024 && pt <= 65535) s.remote_port = pt; continue; }
-        if (key == "StartMode") {
-            std::string v = trim_ws(unquote(value));
-            for (char& c : v) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-            s.start_mode = (v == "radio") ? "radio" : (v == "audiobook") ? "audiobook" : "player";
-            continue;
-        }
-        if (key == "BookAnimation") continue;   // an older file: the animations are braille only now
-        if (key == "ModeOrder") { parse_mode_order(value, s.mode_order); continue; }
-        if (key == "AudioBookPath") {
-            std::string path = trim_ws(unquote(value));
-            if (!path.empty() && path[0] == '~') {
-                const char* home = std::getenv("HOME");
-                if (home) path = std::string(home) + path.substr(1);
-            }
-            s.audiobook_path = path;
-            continue;
-        }
-        if (key == "PlaybackMode") {
-            std::string v = value;
-            for (char& c : v) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-            s.play_mode = play_mode_from_name(v);
+        // the keys with a reader of their own (kCustomSettings above)
+        if (const CustomSetting* ce = find_custom_setting(key)) {
+            ConfigRead r{s, key, value, have_viz_default, focus_color_set};
+            ce->read(r);
             continue;
         }
 
         // --- Element toggles ---
-        if (key == "video_lyrics") { s.video_lyrics = lyr_mode_parse(trim_ws(unquote(value))); continue; }
-        if (key == "video_cover") { std::string v = ascii_lower_str(trim_ws(unquote(value))); s.video_cover = (v == "snapshot" || v == "thumbnail" || v == "1" || v == "true") ? 1 : (v == "disk" || v == "2") ? 2 : (v == "fallback" || v == "thumbnail fallback" || v == "3") ? 3 : 0; continue; }   // ("disk" of an older version: the cover)
-        if (key == "video_size") { std::string v = ascii_lower_str(trim_ws(unquote(value))); if (v == "regular" || v == "0") s.video_size = 0; else if (v == "cropped" || v == "crop" || v == "1") s.video_size = 1; else if (v == "full" || v == "2") s.video_size = 2; else if (v == "framed" || v == "3") s.video_size = 3; continue; }   // (a value that makes no sense leaves the default)
-        if (key == "video_hardware_decoding") { s.video_hw = parse_bool(value) || ascii_lower_str(trim_ws(unquote(value))) == "on"; continue; }
-        if (key == "extra_window_bar") { const std::string v = ascii_lower_str(trim_ws(unquote(value))); s.window_bar = (v == "auto" || v == "never") ? v : "always"; continue; }
-        if (key == "processing_threads") { const std::string v = ascii_lower_str(trim_ws(unquote(value))); s.proc_threads = v == "auto" ? 0 : std::clamp(muisc::atoi_safe(v.c_str()), 0, 16); continue; }
-        if (key == "video_mp3") { s.video_mp3 = parse_bool(value) || ascii_lower_str(trim_ws(unquote(value))) == "on"; continue; }
-        if (key == "video_clap") {   // text | clap | none (true / false of the first version: clap / text)
-            const std::string v = ascii_lower_str(trim_ws(unquote(value)));
-            if (v == "none" || v == "off" || v == "nothing") s.video_clap = 2;
-            else if (v == "text" || v == "text note" || v == "false") s.video_clap = 0;
-            else if (v == "clap" || v == "true" || v == "on" || v == "1") s.video_clap = 1;   // (anything else leaves the default)
-            continue;
-        }
-        if (key == "video_round") { const std::string v = ascii_lower_str(trim_ws(unquote(value))); if (v == "true" || v == "yes" || v == "1" || v == "on") s.video_round = true; else if (v == "false" || v == "no" || v == "0" || v == "off") s.video_round = false; continue; }   // (anything else leaves the default)
-        if (key == "video_base") { s.video_base = base_from(ascii_lower_str(trim_ws(unquote(value)))); continue; }
-        if (key == "video_fxc") { s.video_fxc = fxc_from(ascii_lower_str(trim_ws(unquote(value)))); continue; }
-        if (key == "video_dither") { s.video_dither = dither_from(ascii_lower_str(trim_ws(unquote(value)))); continue; }
-        if (key == "video_chroma") { s.video_chroma = chroma_from(ascii_lower_str(trim_ws(unquote(value)))); continue; }
-        if (key == "cover_chroma") { s.cover_chroma = chroma_from(ascii_lower_str(trim_ws(unquote(value)))); continue; }
-        if (key == "video_resolution") { s.video_res = video_res_from(ascii_lower_str(trim_ws(unquote(value)))); continue; }
-        if (key == "video_frame_rate") { s.video_fps = muisc::atoi_safe(trim_ws(unquote(value)).c_str()) >= 60 ? 60 : 25; continue; }
-        if (key == "video_buffer") { int mb = muisc::atoi_safe(trim_ws(unquote(value)).c_str()); int best = 32; for (int c : kVideoBufferChoices) if (mb >= c) best = c; if (mb < kVideoBufferChoices[0]) best = kVideoBufferChoices[0]; s.video_buffer = best; continue; }
-        if (key == "video_fx") { std::string v = ascii_lower_str(trim_ws(unquote(value))); s.video_fx = video_fx_from(v); continue; }
-        if (key == "MilkDropDither") { s.milkdrop_dither = dither_from(ascii_lower_str(trim_ws(unquote(value)))); continue; }
-        if (key == "MilkDropEffect") { s.milkdrop_fx = video_fx_from(ascii_lower_str(trim_ws(unquote(value)))); continue; }
-        if (key == "MilkDropAspectRatio") { s.milkdrop_ratio = milkdrop_ratio_from(ascii_lower_str(trim_ws(unquote(value)))); continue; }
-        if (key == "MilkDropSixelColors") { s.milkdrop_fixed_colors = ascii_lower_str(trim_ws(unquote(value))) == "fixed"; continue; }
-        if (key == "video_full_lyrics") continue;   // (older versions: the lyrics of the big video overlay are the track's "Use Lyrics on Video" now)
-        if (key == "VideoFullTranslation") continue;   // (older versions: see above)
-        if (key == "VideoLayoutOsciStyle" || key == "VideoLayoutSpectroStyle" || key == "VideoLayoutOsciMode" || key == "VideoLayoutSpectroView") {
-            const std::string v = ascii_lower_str(trim_ws(unquote(value)));
-            const int n = (v == "braille" || v == "xy" || v == "spectrogram" || v == "0") ? 0 : (v == "image" || v == "yt" || v == "waterfall" || v == "1") ? 1 : -1;
-            (key == "VideoLayoutOsciStyle" ? s.vl_osci_style : key == "VideoLayoutSpectroStyle" ? s.vl_spec_style : key == "VideoLayoutOsciMode" ? s.vl_osci_mode : s.vl_spec_view) = n;
-            continue;
-        }
-        if (key == "VizOrder") {
-            // "sphere,osci,spectro,lyrics" in any order; names that are missing are appended in the default order, so
-            // a short or damaged list never loses a view.
-            std::vector<int> order;
-            std::string item;
-            std::string v = trim_ws(unquote(value)) + ",";
-            for (char ch : v) {
-                if (ch != ',' && ch != ' ' && ch != '>' && ch != ';') { item += static_cast<char>(std::tolower(static_cast<unsigned char>(ch))); continue; }
-                if (item.empty()) continue;
-                int id = (item == "sphere") ? 0 : (item == "osci" || item == "oscilloscope") ? 1
-                       : (item == "spectro" || item == "spectrogram") ? 2 : (item == "lyrics") ? 3 : (item == "video") ? 4
-                       : (item == "milkdrop") ? 5 : (item == "chladni") ? 6 : -1;
-                if (id >= 0 && std::find(order.begin(), order.end(), id) == order.end()) order.push_back(id);
-                item.clear();
-            }
-            // an older list without "video": the video view comes right after the lyrics, where it always was
-            if (std::find(order.begin(), order.end(), 4) == order.end()) {
-                auto it = std::find(order.begin(), order.end(), 3);
-                order.insert(it == order.end() ? order.end() : it + 1, 4);
-            }
-            for (int id = 0; id < 7; ++id) if (std::find(order.begin(), order.end(), id) == order.end()) order.push_back(id);   // (an older list: MilkDrop, then Chladni last)
-            for (int i = 0; i < 7; ++i) s.viz_order[i] = order[static_cast<size_t>(i)];
-            continue;
-        }
-        if (key == "Eliment_lyrics_placeholder_ball" || key == "Element_lyrics_placeholder_ball") {
-            // Legacy "Lyric Ball" on/off switch, now a two-way pick
-            // (LyricViz=sphere|osci) with no "off" state: true keeps the
-            // ball, false -- "not the ball" -- picks the oscilloscope, so
-            // an old config never gets the ball it had turned off.
-            s.lyric_viz = parse_bool(value) ? 0 : 1;
-            continue;
-        }
-        if (key == "lyric_viz") {
-            std::string v = value;
-            for (char& c : v) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-            if (v == "osci" || v == "oscilloscope") s.lyric_viz = 1;
-            else if (v == "sphere") s.lyric_viz = 0;
-            else if (v == "spectro" || v == "spectrogram") s.lyric_viz = 2;
-            else if (v == "chladni") s.lyric_viz = 6;
-            continue; // anything unrecognized keeps the current value
-        }
-        if (key == "viz_default") {
-            std::string v = value;
-            for (char& c : v) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-            if (v == "sphere") s.viz_default = 0;
-            else if (v == "osci" || v == "oscilloscope") s.viz_default = 1;
-            else if (v == "spectro" || v == "spectrogram") s.viz_default = 2;
-            else if (v == "lyrics") s.viz_default = 3;
-            else if (v == "video") s.viz_default = 5;
-            else if (v == "milkdrop") s.viz_default = 6;
-            else if (v == "chladni") s.viz_default = 7;
-            else if (v == "last" || v == "last used" || v == "last_used" || v == "lastused") s.viz_default = 4;
-            have_viz_default = true;
-            continue;
-        }
-        if (key == "nolyrics_viz") {
-            std::string v = value;
-            for (char& c : v) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-            if (v == "osci" || v == "oscilloscope") s.nolyrics_viz = 1;
-            else if (v == "sphere") s.nolyrics_viz = 0;
-            else if (v == "spectro" || v == "spectrogram") s.nolyrics_viz = 2;
-            else if (v == "none" || v == "off" || v == "nothing") s.nolyrics_viz = 3;
-            else if (v == "video") s.nolyrics_viz = 4;
-            else if (v == "milkdrop") s.nolyrics_viz = 5;
-            else if (v == "chladni") s.nolyrics_viz = 6;
-            continue;
-        }
-        if (key == "novideo_viz") {
-            std::string v = value;
-            for (char& c : v) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-            if (v == "osci" || v == "oscilloscope") s.novideo_viz = 1;
-            else if (v == "sphere") s.novideo_viz = 0;
-            else if (v == "spectro" || v == "spectrogram") s.novideo_viz = 2;
-            else if (v == "none" || v == "off" || v == "nothing") s.novideo_viz = 3;
-            else if (v == "lyrics") s.novideo_viz = 4;
-            else if (v == "milkdrop") s.novideo_viz = 5;
-            else if (v == "chladni") s.novideo_viz = 6;
-            continue;
-        }
-        if (key == "osci_stereo") continue; // retired setting: old configs may still contain it, it is ignored
-        if (key == "lyrics_alignment") {
-            std::string v = value;
-            for (char& c : v) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-            if (v == "left") s.lyrics_alignment = 1;
-            else if (v == "right") s.lyrics_alignment = 2;
-            else s.lyrics_alignment = 0; // "center" or anything unrecognized
-            continue;
-        }
-        if (key == "lyrics_animation") {
-            std::string v = value;
-            for (char& c : v) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-            if (v == "word_by_word" || v == "word by word") s.lyrics_animation = 1;
-            else if (v == "letter_by_letter" || v == "letter by letter") s.lyrics_animation = 2;
-            else if (v == "only_active_line" || v == "active line only") s.lyrics_animation = 3;
-            else if (v == "only_active_word" || v == "active word only") s.lyrics_animation = 4;
-            else if (v == "line_by_line" || v == "line by line") s.lyrics_animation = 5;
-            else s.lyrics_animation = 0; // "full" or anything unrecognized
-            continue;
-        }
 
         // --- Border characters ---
-        if (key == "seprator" || key == "separator") { s.meta_separator = unquote(value); continue; }
 
         // --- Visualizer tuning ---
-        if (key == "viz_style") { if (const auto n_ = muisc::parse_int(value)) { s.viz_style = *n_; } continue; }
-        if (key == "viz_bands") { if (const auto n_ = muisc::parse_int(value)) { s.viz_bands = std::clamp(*n_, 8, 64); } continue; }
-        if (key == "viz_density") { if (const auto n_ = muisc::parse_int(value)) { s.viz_density = std::clamp(*n_, 1, 5); } continue; }
 
         // --- Colors (ANSI 256,brightness format) ---
         auto set_color = [&](const std::string& k, const std::string& v, std::string& field) {
@@ -1663,178 +2557,31 @@ static Settings load_from_config(const fs::path& path) {
         if (set_color("lyr_active_word", value, s.lyr_active_word_color)) continue;
 
         // --- Extended color fields (direct name=value for compatibility) ---
-        if (key == "disk_color_gradient") { s.disk_color_gradient = parse_bool(value); continue; }
-        if (key == "disk_rotation_speed") { if (const auto n_ = muisc::parse_double(value)) { s.disk_rotation_speed = std::clamp(*n_, 0.01, 1.00); } continue; }
-        if (key == "focus_color") { if (!value.empty()) { s.focus_color = normalize_color_value(value); focus_color_set = true; } continue; }
-        if (key == "BorderGradient" || key == "border_gradient") { { std::string v = value; for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch))); s.border_smooth = (v != "rough"); } continue; }
-        if (key == "search_bg_color") { s.search_bg_color = value.empty() ? std::string() : normalize_color_value(value); continue; }   // empty = no colour (a theme may have none)
-        if (key == "list_playing_bg_color") { s.list_playing_bg_color = value.empty() ? std::string() : normalize_color_value(value); continue; }   // empty = no colour (a theme may have none)
-        if (key == "queue_playing_bg_color") { s.queue_playing_bg_color = value.empty() ? std::string() : normalize_color_value(value); continue; }   // empty = no colour (a theme may have none)
-        if (key == "bars_style") { const std::string v = trim_ws(unquote(value)); s.bars_style = (v == "hifi" || v == "hi-fi" || v == "1") ? 1 : 0; continue; }
-        if (key == "hifi_resolution") { const std::string v = trim_ws(unquote(value)); s.hifi_resolution = (v == "rough" || v == "1") ? 1 : 0; continue; }
-        if (key == "hifi_channels") { const std::string v = trim_ws(unquote(value)); s.hifi_channels = (v == "mono" || v == "1") ? 1 : 0; continue; }
-        if (key == "hifi_scale") { const std::string v = trim_ws(unquote(value)); s.hifi_scale = (v == "full" || v == "0") ? 0 : (v == "low" || v == "2") ? 2 : (v == "very low" || v == "3") ? 3 : 1; continue; }
-        if (key == "hifi_fscale") { const std::string v = trim_ws(unquote(value)); s.hifi_fscale = v == "linear" ? 0 : (v == "logarithmic" || v == "log") ? 1 : v == "bark" ? 3 : v == "erb" ? 4 : 2; continue; }
-        if (key == "hifi_adapt") { const std::string v = trim_ws(unquote(value)); s.hifi_adapt = (v == "on" || v == "1") ? 1 : 0; continue; }
-        if (key == "hifi_split") { const std::string v = trim_ws(unquote(value)); s.hifi_split = (v == "remove" || v == "0") ? 0 : 1; continue; }
-        if (key == "hifi_color") { const std::string v = trim_ws(unquote(value)); s.hifi_color = (v == "corresponding" || v == "1") ? 1 : 0; continue; }
-        if (key == "theme_name") { s.theme_name = value; continue; }
-        if (key == "play_mode") { if (const auto n_ = muisc::parse_int(value)) { s.play_mode = std::clamp(*n_, 0, 5) == 5 ? 2 : std::clamp(*n_, 0, 5); } continue; }
-        if (key == "waveform_smooth") { s.waveform_smooth = parse_bool(value); continue; }
 
         // --- Console logging -------------------------------------------
-        if (key == "ConsoleVerbosity") {
-            std::string v = unquote(value);
-            for (char& c : v) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-            s.console_verbosity = (v == "verbose") ? 1 : 0;
-            continue;
-        }
 
         // --- Emoji handling ---------------------------------------------
-        if (key == "ReplaceEmoji") { std::string lv = value; for (char& ch : lv) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch))); s.emoji_mode = lv == "safe" ? 1 : (parse_bool(value) ? 2 : 0); continue; }
 
         // --- Stereo ------------------------------------------------------
 
         // --- Loudness normalisation -------------------------------------
-        if (key == "NormalizeTargetLufs") { if (const auto n_ = muisc::parse_double(value)) { s.normalize_target_lufs = std::clamp(*n_, -40.0, 0.0); } continue; }
-        if (key == "NormalizeMaxBoostDb") { if (const auto n_ = muisc::parse_double(value)) { s.normalize_max_boost_db = std::clamp(*n_, 0.0, 24.0); } continue; }
 
         // --- Equaliser ---------------------------------------------------
-        if (key == "EqualizerBands") {
-            // "0,3,-2,..." -- ten comma-separated dB values. Anything short or
-            // malformed is ignored as a whole rather than half-applied.
-            EqGains g{};
-            size_t pos = 0; int n = 0; bool ok = true;
-            while (pos <= value.size() && n < kEqBands) {
-                size_t comma = value.find(',', pos);
-                std::string tok = value.substr(pos, comma == std::string::npos ? std::string::npos : comma - pos);
-                try { g[n++] = std::clamp(std::stof(tok), kEqMinDb, kEqMaxDb); } catch (...) { ok = false; break; }
-                if (comma == std::string::npos) break;
-                pos = comma + 1;
-            }
-            if (ok && n == kEqBands) s.eq_gains = g;
-            continue;
-        }
-        if (key == "EqualizerPreset") {
-            // "<ten comma-separated gains>|<name>" -- one line per custom
-            // preset. The gains come first so the name may contain any
-            // character (a '|' included). A malformed line, an empty name,
-            // a name that a built-in preset already uses, a repeated name
-            // and anything past the limit are skipped, never half-applied.
-            const size_t bar = value.find('|');
-            if (bar == std::string::npos) continue;
-            const std::string gains_part = value.substr(0, bar);
-            std::string name = trim_ws(value.substr(bar + 1));
-            if (name.empty() || eq_name_reserved(name)) continue;
-            if (s.eq_custom_presets.size() >= kEqMaxCustomPresets) continue;
-            bool dup = false;
-            for (const auto& cp : s.eq_custom_presets) if (eq_name_equal(cp.name, name)) { dup = true; break; }
-            if (dup) continue;
-            EqCustomPreset cp;
-            size_t pos = 0; int n = 0; bool ok = true;
-            while (pos <= gains_part.size() && n < kEqBands) {
-                size_t comma = gains_part.find(',', pos);
-                std::string tok = gains_part.substr(pos, comma == std::string::npos ? std::string::npos : comma - pos);
-                try { cp.gains[n++] = std::clamp(std::stof(tok), kEqMinDb, kEqMaxDb); } catch (...) { ok = false; break; }
-                if (comma == std::string::npos) break;
-                pos = comma + 1;
-            }
-            if (ok && n == kEqBands) {
-                cp.name = std::move(name);
-                s.eq_custom_presets.push_back(std::move(cp));
-            }
-            continue;
-        }
 
         // --- Autosave / session snapshot --------------------------------
-        if (key == "SidPlayLength") {
-            if (const auto n_ = muisc::parse_int(trim_ws(unquote(value)))) { s.sid_play_length = std::clamp(*n_, 10, 1800); }
-            continue;
-        }
-        if (key == "KaraokeLyricsSize") {
-            if (const auto n_ = muisc::parse_int(trim_ws(unquote(value)))) { s.karaoke_lyrics_size = std::clamp(*n_, 1, 5); }
-            continue;
-        }
-        if (key == "TranslateService") {
-            std::string v = trim_ws(unquote(value));
-            for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-            if (v == "google" || v == "mymemory") s.translate_service = v;   // (LibreTranslate was dropped: it needs a paid API key)
-            continue;
-        }
-        if (key == "TranslateTo" || key == "TranslateFrom") {
-            std::string v = trim_ws(unquote(value));
-            for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-            if (!v.empty() && v.size() <= 8) (key == "TranslateTo" ? s.translate_to : s.translate_from) = v;
-            if (s.translate_to == "auto") s.translate_to = "en";
-            continue;
-        }
-        if (key == "TranslateUrl" || key == "TranslateKey") continue;   // retired with LibreTranslate: old configs may still hold them
-        if (key == "AutoSaveDelayInSec") { if (const auto n_ = muisc::parse_int(value)) { s.autosave_delay_sec = std::max(1, *n_); } continue; }
-        if (key == "AutoSaveChr") {
-            // Only one character allowed: keep just the first UTF-8
-            // codepoint of whatever was typed there, not the first byte
-            // (a multi-byte glyph like "•" would otherwise get sliced).
-            std::string v = unquote(value);
-            if (!v.empty()) {
-                unsigned char c0 = static_cast<unsigned char>(v[0]);
-                size_t len = 1;
-                if ((c0 & 0x80) == 0x00) len = 1;
-                else if ((c0 & 0xE0) == 0xC0) len = 2;
-                else if ((c0 & 0xF0) == 0xE0) len = 3;
-                else if ((c0 & 0xF8) == 0xF0) len = 4;
-                s.autosave_chr = v.substr(0, std::min(len, v.size()));
-            }
-            continue;
-        }
-        if (key == "AutoSaveIndicatorType") {
-            std::string v = unquote(value);
-            for (char& c : v) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-            s.autosave_indicator_type = (v == "color") ? 1 : 0; // "blink" or anything unrecognized
-            continue;
-        }
-        if (key == "AutoSaveC1") { if (!unquote(value).empty()) s.autosave_c1 = normalize_color_value(unquote(value)); continue; }
-        if (key == "AutoSaveC2") { if (!unquote(value).empty()) s.autosave_c2 = normalize_color_value(unquote(value)); continue; }
 
         // --- Local music library paths ---
         // Each LocalMusicPath= line appends one directory.
         // A leading ~ is expanded to $HOME so users can write:
         //   LocalMusicPath=~/Music/Rock
-        if (key == "LocalMusicPath" || key == "local_music_path") {
-            std::string path = trim_ws(unquote(value));
-            if (!path.empty()) {
-                if (path[0] == '~') {
-                    const char* home = std::getenv("HOME");
-                    if (home) path = std::string(home) + path.substr(1);
-                }
-                s.local_music_paths.push_back(path);
-            }
-            continue;
-        }
 
         // --- More MilkDrop preset folders (Settings -> PATHS -> MILKDROP PRESET PATH): one folder a line, ~ is expanded ---
-        if (key == "MilkDropExtraPresets") {
-            std::string path = trim_ws(unquote(value));
-            if (!path.empty()) {
-                if (path[0] == '~') { const char* home = std::getenv("HOME"); if (home) path = std::string(home) + path.substr(1); }
-                s.milkdrop_extra_paths.push_back(path);
-            }
-            continue;
-        }
 
         // --- Playlists folder override ---
         // Each PlaylistsPath= line adds one folder, independent of
         // local_music_paths[0] (the first one is where playlists get
         // saved/deleted; all of them are searched when listing/loading).
         // Same ~ expansion as LocalMusicPath, above.
-        if (key == "PlaylistsPath" || key == "playlists_path") {
-            std::string path = trim_ws(unquote(value));
-            if (!path.empty() && path[0] == '~') {
-                const char* home = std::getenv("HOME");
-                if (home) path = std::string(home) + path.substr(1);
-            }
-            if (!path.empty() && s.playlists_paths.empty()) s.playlists_paths.push_back(path);   // ONE playlist folder: further lines are ignored
-            continue;
-        }
 
         // --- Download folder (single) ---
         // Where yt-dlp writes its output: one folder, not a list. Empty
@@ -1843,51 +2590,6 @@ static Settings load_from_config(const fs::path& path) {
         // materialising the default into the file) is what lets a changed
         // default take effect without rewriting anyone's config.txt.
         // Same ~ expansion as LocalMusicPath, above.
-        if (key == "PlaylistExportPath" || key == "playlist_export_path") {
-            std::string path = trim_ws(unquote(value));
-            if (!path.empty() && path[0] == '~') {
-                const char* home = std::getenv("HOME");
-                if (home) path = std::string(home) + path.substr(1);
-            }
-            if (!path.empty()) s.playlist_export_path = path;
-            continue;
-        }
-        if (key == "PlaylistImportPath" || key == "playlist_import_path") {
-            std::string path = trim_ws(unquote(value));
-            if (!path.empty() && path[0] == '~') {
-                const char* home = std::getenv("HOME");
-                if (home) path = std::string(home) + path.substr(1);
-            }
-            if (!path.empty()) s.playlist_import_path = path;
-            continue;
-        }
-        if (key == "ConversionExportPath" || key == "conversion_export_path") {
-            std::string path = trim_ws(unquote(value));
-            if (!path.empty() && path[0] == '~') {
-                const char* home = std::getenv("HOME");
-                if (home) path = std::string(home) + path.substr(1);
-            }
-            if (!path.empty()) s.conversion_export_path = path;
-            continue;
-        }
-        if (key == "HistoryPath" || key == "history_path") {
-            std::string path = trim_ws(unquote(value));
-            if (!path.empty() && path[0] == '~') {
-                const char* home = std::getenv("HOME");
-                if (home) path = std::string(home) + path.substr(1);
-            }
-            if (!path.empty()) s.history_path = path;
-            continue;
-        }
-        if (key == "DownloadFolder" || key == "download_folder") {
-            std::string path = trim_ws(unquote(value));
-            if (!path.empty() && path[0] == '~') {
-                const char* home = std::getenv("HOME");
-                if (home) path = std::string(home) + path.substr(1);
-            }
-            if (!path.empty()) s.download_folder = path;
-            continue;
-        }
 
         // --- Hotkeys ---
         if (key.substr(0, 4) == "HKEY" || key.substr(0, 4) == "KHEY" || key.substr(0, 4) == "HKey") {
@@ -2023,6 +2725,9 @@ RemoteAppConfig read_remote_app() {
         else if (k == "RemoteAppCli") {
             for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
             rc.cli = v == "true" || v == "1" || v == "on" || v == "yes";
+        } else if (k == "RemoteAppSharedRange") {
+            for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+            rc.shared = v == "true" || v == "1" || v == "on" || v == "yes";
         }
     }
     return rc;
@@ -2248,7 +2953,7 @@ static void write_settings_body(std::ostream& out, const Settings& s) {
     write_simple_setting(out, s, "ColorBorderTop");
     write_simple_setting(out, s, "ColorBorderBottom");
     out << "# BorderGradient: smooth = the frame fades line by line from the top to the bottom colour, rough = only the bottom border line has the bottom colour\n";
-    out << "BorderGradient=" << (s.border_smooth ? "smooth" : "rough") << "\n";
+    write_custom_setting(out, s, "BorderGradient");
     write_simple_setting(out, s, "ColorDiskTop");
     write_simple_setting(out, s, "ColorDiskBottom");
     write_simple_setting(out, s, "ColorMetadataKey");
@@ -2274,24 +2979,24 @@ static void write_settings_body(std::ostream& out, const Settings& s) {
     write_simple_setting(out, s, "ColorChangeFg");
     write_simple_setting(out, s, "ColorChangeBg");
     out << "\n# Pane focus indicator (the little triangle after the title of the pane that has the keys) -- 0 = plain bold\n";
-    out << "ColorFocus=" << s.focus_color << "\n";
+    write_custom_setting(out, s, "ColorFocus");
     out << "\n# Search bar: typed query (highlighted behind the query text only) and the idle bar\n# (empty FG = same as List Inactive; empty BG = none)\n";
     write_simple_setting(out, s, "ColorSearchFg");
-    out << "ColorSearchBg=" << s.search_bg_color << "\n";
+    write_custom_setting(out, s, "ColorSearchBg");
     write_simple_setting(out, s, "ColorSearchInactiveFg");
     write_simple_setting(out, s, "ColorSearchInactiveBg");
     out << "\n# List\n";
     write_simple_setting(out, s, "ColorListInactiveFg");
     write_simple_setting(out, s, "ColorListInactiveBg");
     write_simple_setting(out, s, "ColorListPlayingFg");
-    out << "ColorListPlayingBg=" << s.list_playing_bg_color << "\n";
+    write_custom_setting(out, s, "ColorListPlayingBg");
     write_simple_setting(out, s, "ColorListCursorFg");
     write_simple_setting(out, s, "ColorListCursorBg");
     out << "\n# Queue\n";
     write_simple_setting(out, s, "ColorQueueInactiveFg");
     write_simple_setting(out, s, "ColorQueueInactiveBg");
     write_simple_setting(out, s, "ColorQueuePlayingFg");
-    out << "ColorQueuePlayingBg=" << s.queue_playing_bg_color << "\n";
+    write_custom_setting(out, s, "ColorQueuePlayingBg");
     write_simple_setting(out, s, "ColorQueueCursorFg");
     write_simple_setting(out, s, "ColorQueueCursorBg");
     out << "\n# Lyrics\n";
@@ -2306,21 +3011,20 @@ static void write_settings_body(std::ostream& out, const Settings& s) {
     out << "##-------------------------------------------\n";
     out << "##              PANEL 2: GENERAL\n";
     out << "##-------------------------------------------\n\n";
-    auto tf = [](bool v) -> const char* { return v ? "true" : "false"; };
     write_simple_setting(out, s, "ElimentDisk");
     write_simple_setting(out, s, "ElimentDiskBorder");
     write_simple_setting(out, s, "SharpCorners");
     write_simple_setting(out, s, "ThickBorders");
     write_simple_setting(out, s, "TopPaneStyle");
-    out << "LatinLetters=" << tf(s.latin_letters) << "\n## true , false -- Japanese, Korean and Chinese titles, tags and lyrics are shown in Latin letters (switch with SHIFT+' on a US keyboard, see HKeyTranslit)\n";
-    out << "LyricsNameVariants=" << tf(s.lyrics_name_variants) << "\n## true , false -- a lyrics search (also the refetch) that finds nothing tries other spellings: the Latin-letters spelling, the title / artist without their Latin or without their Japanese part, the title alone\n";
-    out << "LatinMacrons=" << tf(s.latin_macrons) << "\n## true , false -- Latin letters (SHIFT+'): Japanese long vowels with a macron (koohii -> koohii off, kōhī on; ou -> ō); off = spelled out (ou, uu)\n";
-    out << "LatinWo=" << tf(s.latin_wo) << "\n## true , false -- Latin letters (SHIFT+'): the particle を as \"wo\" (on) or \"o\" (off)\n";
-    out << "LyricsBetterSource=" << tf(s.lyrics_better_source) << "\n## true , false -- lyrics: besides LRCLIB (lrclib.net) the lyrics service lyrics-api.boidu.dev (\"Better Lyrics\", word by word timing) is asked too; every lyrics search sends the TITLE and ARTIST of the track to each service. false = only LRCLIB (line by line timing)\n";
+    write_custom_setting(out, s, "LatinLetters");
+    write_custom_setting(out, s, "LyricsNameVariants");
+    write_custom_setting(out, s, "LatinMacrons");
+    write_custom_setting(out, s, "LatinWo");
+    write_custom_setting(out, s, "LyricsBetterSource");
     write_simple_setting(out, s, "LatinNameLookup");
-    out << "LatinHanziDefault=" << (s.latin_hanzi == 1 ? "chinese" : s.latin_hanzi == 2 ? "japanese" : "leave") << "\n## leave , chinese , japanese -- Latin letters (SHIFT+'): Chinese characters of which nothing says whether the text is Japanese or Chinese (the same in both writings, e.g. 東京): leave them, read them as Chinese (pinyin), or as Japanese (they stay as they are unless the optional kanji reader, see the manual, knows their reading)\n";
+    write_custom_setting(out, s, "LatinHanziDefault");
     write_simple_setting(out, s, "AlbumCover");
-    out << "CoverMode=" << (s.cover_mode == 0 ? "cover" : s.cover_mode == 1 ? "gradient" : s.cover_mode == 3 ? "disk2" : s.cover_mode == 4 ? "full" : s.cover_mode == 5 ? "ascii" : s.cover_mode == 6 ? "ascii2" : "disk") << "\n## cover (just the cover) , gradient (the cover in the disk's gradient colours, as a wave moving diagonally from the upper left to the lower right) , disk (the cover behind the disk: the disk's dots are pinholes that let the full cover shine through; the dots stay on their grid, only the pattern turns) , disk2 (the same, but the dots themselves turn) , full (the disk's full animation, the dots that come and go as it turns) , ascii (the cover as braille dots in its own colours, also where the terminal could show a picture) , ascii2 (the same in the disk's gradient)\n";
+    write_custom_setting(out, s, "CoverMode");
     write_simple_setting(out, s, "CoverContrast");
     write_simple_setting(out, s, "CoverBrightness");
     write_simple_setting(out, s, "CoverColors");
@@ -2334,34 +3038,33 @@ static void write_settings_body(std::ostream& out, const Settings& s) {
     write_simple_setting(out, s, "CoverVividness");
     write_simple_setting(out, s, "BulkAddSave");
     write_simple_setting(out, s, "BulkAddVideo");
-    out << "CoverChroma=" << chroma_name(s.cover_chroma) << "\n## chromatic aberration of a cover that shows its own colours (Just Cover, Cover Colors above 0, the ASCII looks): off | subtle | medium | strong\n";
-    out << "CoverSearch=" << (s.cover_search == 1 ? "folder first" : s.cover_search == 2 ? "file first" : s.cover_search == 3 ? "folder only" : s.cover_search == 4 ? "file only" : "default")
-        << "\n## default (the picture inside the file, else the closest-named picture in the folder) , folder first , file first (inside the file, else only a closely named folder picture) , folder only , file only -- every search except file only ends with any picture of the folder (the first by name) when nothing else gave one\n";
+    write_custom_setting(out, s, "CoverChroma");
+    write_custom_setting(out, s, "CoverSearch");
     write_simple_setting(out, s, "ElimentDummyButtons");
     write_simple_setting(out, s, "ElimentQueue");
     write_simple_setting(out, s, "ElimentWaveForm");
-    out << "VolumeIndicator=" << kVolIndicatorNames[std::clamp(s.volume_indicator, 0, kVolStyleCount - 1)] << "\n## # , \xE2\xA0\xB6 , \xE2\xA3\xBF , \xE2\xA1\xBE\xE2\xA3\xBD , disk -- what the VOLUME BAR is drawn with (\xE2\xA1\xBE\xE2\xA3\xBD is a fixed row that does not repeat; disk follows the braille effect of the disk)\n";
+    write_custom_setting(out, s, "VolumeIndicator");
     write_simple_setting(out, s, "VolumeGradient");
     write_simple_setting(out, s, "VizLyricsField");
     out << "## false = no Viz/Lyrics field right of the meta data at all (the meta data take its width; no lyrics are fetched for it)\n";
     write_simple_setting(out, s, "ElimentLyrics");
     out << "## true = the field shows the lyrics (needs UseLyrics=true), false = it shows the visual of LyricViz. The \".\" key switches it.\n";
-    out << "LyricViz=" << (s.lyric_viz == 1 ? "osci" : s.lyric_viz == 2 ? "spectro" : s.lyric_viz == 6 ? "chladni" : "sphere") << "\n";
+    write_custom_setting(out, s, "LyricViz");
     out << "## sphere = the audio-reactive ball | osci = the oscilloscope (both drawn in the VIZ colors) | spectro = the spectrogram | chladni = Chladni figures\n";
     out << "## (LyricViz and ElimentLyrics are where the \".\" key left the field; the next start begins with VizDefault, see below; VizDefault=last keeps them.)\n";
-    out << "VizDefault=" << viz_default_name(s.viz_default) << "\n";
+    write_custom_setting(out, s, "VizDefault");
     out << "## The view the field starts with when Mousiki opens: sphere | osci | spectro | lyrics | video | milkdrop | chladni (video and milkdrop when the Video mode / MilkDrop are on) | last (= the view it was left on, \"last used\" in Settings -> ANIMA/VIZ -> Lyrics/Viz Default)\n";
-    out << "VideoLyrics=" << (s.video_lyrics == 1 ? "lyrics" : s.video_lyrics == 2 ? "both" : s.video_lyrics == 3 ? "translation" : "none") << "\n";
+    write_custom_setting(out, s, "VideoLyrics");
     out << "## Include Lyrics (the & overlay): none | lyrics | both (lyrics + translation) | translation = what is shown under the video's picture (true / false of older versions still work)\n";
     out << "## (with a translation shown, the last row under the picture is used first, then the lyric block grows upwards: the picture gets smaller)\n";
     write_simple_setting(out, s, "VideoAuto");
     write_simple_setting(out, s, "BigVideoMilkdropNoVideo");
     out << "## true = a track that has a video switches the field to the video view, a track without one to the Lyrics/Viz Default view\n";
-    out << "VideoCover=" << (s.video_cover == 1 ? "thumbnail" : s.video_cover == 2 ? "disk" : s.video_cover == 3 ? "fallback" : "cover") << "\n";
+    write_custom_setting(out, s, "VideoCover");
     out << "## cover = the disk shows the track's cover; thumbnail = a frame of the track's video (the cover, then the disk, when it has no video); disk = a track with a video shows the plain disk (no cover, no thumbnail)\n";
-    out << "VideoSize=" << (s.video_size == 1 ? "cropped" : s.video_size == 2 ? "full" : s.video_size == 3 ? "framed" : "regular") << "\n";
+    write_custom_setting(out, s, "VideoSize");
     out << "## the video's picture in the small field: regular = the whole picture | cropped = two columns cut off each side | full = fills the field (the oscilloscope's space), cropped to fit, the lyric line as a small black box over it\n";
-    out << "VideoFx=" << video_fx_key(s.video_fx) << "\n";
+    write_custom_setting(out, s, "VideoFx");
     out << "## a retro effect on the video's picture (small field and full screen): off | scanlines | crt | vhs | laserdisc | interlace | glitch | quiet glitch | phosphor green | phosphor green glow | phosphor amber | thermal | vector | neon edge | neon edge gradient | film | silent film | technicolor | risograph | halftone | halftone cmyk | halftone cmyk high-res | dither b/w | dither gradient | pixel | gradient | game boy high-res (+ gradient, b/w) | game boy low-res (+ gradient, b/w) | ega 16 | cga | zx spectrum | amstrad cpc | c64 | amiga ham | teletext | teletext high-res | ascii\n";
     write_simple_setting(out, s, "VideoEffectOn");
     write_simple_setting(out, s, "VideoContrast");
@@ -2369,35 +3072,35 @@ static void write_settings_body(std::ostream& out, const Settings& s) {
     write_simple_setting(out, s, "VideoColors");
     write_simple_setting(out, s, "VideoGradientSaturation");
     write_simple_setting(out, s, "VideoGradientVividness");
-    out << "VideoRound=" << tf(s.video_round) << "\n## Rounded Corners: the corners of the video's picture are cut round like the corners of the UI (a track can have its own: individual video settings): true | false\n";
-    out << "VideoClap=" << (s.video_clap == 2 ? "none" : s.video_clap == 0 ? "text note" : "clap") << "\n## Show Clap Loading: what shows while a video loads, in the small field and in the big video overlay: text note (\"video: starting ...\") | clap (a small clapperboard in the border colours) | none\n";
-    out << "VideoChroma=" << chroma_name(s.video_chroma) << "\n## chromatic aberration of the video's picture (red and blue pushed apart, more towards the corners; works with every effect): off | subtle | medium | strong\n";
-    out << "VideoBase=" << base_name(s.video_base) << "\n## the structure of the screen under the tube looks (CRT, VHS, Glitch, Quiet Glitch, Phosphor Green / Amber / Green Glow): scanlines | aperture grille | shadow mask | slot mask | clean (default) (a track can have its own: individual video settings)\n";
+    write_custom_setting(out, s, "VideoRound");
+    write_custom_setting(out, s, "VideoClap");
+    write_custom_setting(out, s, "VideoChroma");
+    write_custom_setting(out, s, "VideoBase");
     out << "VideoBaseDefault=clean\n## set by Mousiki, leave it as it is: it tells a newer version that this file knows clean as the default Base Layer (a file without this line, from before that, has its VideoBase read as clean once)\n";
-    out << "VideoEffectContrast=" << fxc_name(s.video_fxc) << "\n## how hard the blacks and whites of the photographic video looks are (Scanlines, CRT, VHS, Glitch, Quiet Glitch, Pixel, Gradient, Film, Silent Film, Interlace, Technicolor, LaserDisc): full (no softening: the deepest blacks) | reduced (default: the blacks lifted a little, the whites lowered a little) | low (blacks lifted more, whites lowered more: the shadows keep their detail). The palette and mask looks (Game Boy, Dither, CGA, ASCII, Neon Edge ...) need their hard blacks and are never touched; for Halftone CMYK and its High-Res version it is the strength of the print: full 100 %, reduced 70 %, low 50 % over the picture (a track can have its own: individual video settings)\n";
-    out << "VideoDither=" << dither_name(s.video_dither) << "\n## the pattern of the dots where a look dithers (Game Boy, EGA 16, Dither B/W and Gradient) and where the picture is reduced to the 256 colours of a terminal's picture protocol (e.g. sixel): auto (each look's own) | blue noise | bayer 2x2 | bayer 4x4 | bayer 8x8 | interleaved noise (default) | golden ratio (a track can have its own: individual video settings)\n";
-    out << "VideoResolution=" << video_res_name(s.video_res) << "\n";
+    write_custom_setting(out, s, "VideoEffectContrast");
+    write_custom_setting(out, s, "VideoDither");
+    write_custom_setting(out, s, "VideoResolution");
     out << "## the sharpness of the video's picture: standard (up to 640 px wide, Sixel 480; the soft look) | high (1280 px, Sixel 720; Kitty in true colour) | full (1920 px, Sixel 960; Kitty in true colour). Wider pictures need more of the terminal and the processor\n";
-    out << "VideoFrameRate=" << (s.video_fps >= 60 ? 60 : 25) << "\n";
+    write_custom_setting(out, s, "VideoFrameRate");
     out << "## pictures a second the video is decoded at: 25 (every video at 25, as it always was: light on the processor and the terminal; a 30 fps video loses every sixth picture) | 60 (the video's own rate, up to 60: smoother motion for 30, 50 and 60 fps videos, up to 2.4 times the decoding, effect and terminal work; the buffer holds fewer seconds)\n";
-    out << "VideoHardwareDecoding=" << tf(s.video_hw) << "\n";
+    write_custom_setting(out, s, "VideoHardwareDecoding");
     out << "## true | false (default false) -- the video is decoded by the graphics card where the system and the video allow it (ffmpeg -hwaccel auto; the processor does the rest as before). Takes effect with the next video or seek. Helps most with large H.264 / HEVC videos; if a video shows garbage or green pictures, set it to false\n";
-    out << "ExtraWindowBar=" << s.window_bar << "\n";
+    write_custom_setting(out, s, "ExtraWindowBar");
     out << "## always (default: the system's title bar and border on the extra windows: oscilloscope, spectrogram, MilkDrop, Chladni, video) | auto (no bar; it comes when the mouse touches the top edge of a window and goes when the mouse leaves) | never (no bar at all: ESC or Q close, F is the full screen). Without a bar a click on the picture and a drag moves the window. Takes effect with the next window you open.\n";
-    out << "ProcessingThreads=" << (s.proc_threads <= 0 ? std::string("auto") : std::to_string(s.proc_threads)) << "\n";
+    write_custom_setting(out, s, "ProcessingThreads");
     out << "## auto (default: half of the processor's cores, at most 4) | 1 .. 16 -- how many threads share the work on the video (the picture's looks and effects, the Sixel encoding, the ffmpeg decoder). More cores smooth a video on a busy machine; the sound is never held back by it. (MOUSIKI_FX_THREADS= in the environment overrides it)\n";
-    out << "VideoBuffer=" << s.video_buffer << "\n";
+    write_custom_setting(out, s, "VideoBuffer");
     out << "## megabytes of decoded video frames kept ahead of the picture: 8 | 16 | 32 | 64 | 128 | 256 (a wider picture holds fewer seconds in it)\n";
-    out << "VideoMp3=" << tf(s.video_mp3) << "\n## yt-dlp mp3 from mp4: SEARCH YT also saves the sound of a downloaded video as an mp3 song in the download folder when no song is the target (CTRL+o in SEARCH YT changes it per download): true | false\n";
+    write_custom_setting(out, s, "VideoMp3");
 write_simple_setting(out, s, "VideoLayout");
     out << "## the layout of the full screen video (SHIFT+UP / SHIFT+DOWN there): 0 video | 1 video + oscilloscope | 2 video + spectrogram | 3 video + oscilloscope + spectrogram | 4 quartet (oscilloscope top left, MilkDrop top right, video bottom left, spectrogram bottom right; needs MilkDrop)\n";
-    out << "VideoFullSource=" << (s.vfull_milkdrop ? "milkdrop" : "video") << "\n## what the big video overlay shows (its m key): video | milkdrop (the MilkDrop visuals, when projectM is installed)\n";
+    write_custom_setting(out, s, "VideoFullSource");
     write_simple_setting(out, s, "VideoFullMilkDropLayout");
     out << "## its layout with MilkDrop (SHIFT+UP / SHIFT+DOWN there): 0 MilkDrop | 1 MilkDrop + oscilloscope | 2 MilkDrop + oscilloscope + spectrogram | 3 quartet | 4 video + MilkDrop\n";
-    out << "VideoLayoutOsciStyle=" << (s.vl_osci_style < 0 ? "default" : s.vl_osci_style == 1 ? "image" : "braille") << "\n";
-    out << "VideoLayoutOsciMode=" << (s.vl_osci_mode < 0 ? "default" : s.vl_osci_mode == 1 ? "yt" : "xy") << "\n";
-    out << "VideoLayoutSpectroStyle=" << (s.vl_spec_style < 0 ? "default" : s.vl_spec_style == 1 ? "image" : "braille") << "\n";
-    out << "VideoLayoutSpectroView=" << (s.vl_spec_view < 0 ? "default" : s.vl_spec_view == 1 ? "waterfall" : "spectrogram") << "\n";
+    write_custom_setting(out, s, "VideoLayoutOsciStyle");
+    write_custom_setting(out, s, "VideoLayoutOsciMode");
+    write_custom_setting(out, s, "VideoLayoutSpectroStyle");
+    write_custom_setting(out, s, "VideoLayoutSpectroView");
     out << "## the oscilloscope's and the spectrogram's own picture style (braille | image) and version (XY | YT, spectrogram | waterfall) in those layouts; default = as in their options (SHIFT+o / SHIFT+i)\n";
     write_simple_setting(out, s, "VideoLayoutScales");
     out << "## the grid of the oscilloscope and the scales of the spectrogram in those layouts (SHIFT+g there)\n";
@@ -2407,9 +3110,9 @@ write_simple_setting(out, s, "VideoLayout");
     out << "## true = video files (mp4, mkv, mov, avi, webm ...) are listed too and the \"video\" view joins the \".\" cycle after the lyrics: it plays the picture of the track's video in the field with the current lyric line under it. HKeyVideo (\"&\" = SHIFT+6 on a German keyboard, SHIFT+y elsewhere) switches it.\n";
     write_simple_setting(out, s, "VideoView");
     out << "## true = the field is on the video view right now (VizDefault=last keeps it; VizDefault=video starts with it)\n";
-    out << "NoVideoViz=" << (s.novideo_viz == 0 ? "sphere" : s.novideo_viz == 1 ? "osci" : s.novideo_viz == 2 ? "spectro" : s.novideo_viz == 3 ? "none" : s.novideo_viz == 5 ? "milkdrop" : s.novideo_viz == 6 ? "chladni" : "lyrics") << "\n";
+    write_custom_setting(out, s, "NoVideoViz");
     out << "## what the video view shows while the track has no video: lyrics, sphere, osci, spectro, milkdrop or none\n";
-    out << "NoLyricsViz=" << (s.nolyrics_viz == 1 ? "osci" : s.nolyrics_viz == 2 ? "spectro" : s.nolyrics_viz == 3 ? "none" : s.nolyrics_viz == 4 ? "video" : s.nolyrics_viz == 5 ? "milkdrop" : s.nolyrics_viz == 6 ? "chladni" : "sphere") << "\n";
+    write_custom_setting(out, s, "NoLyricsViz");
     out << "## What the field shows while the lyrics view is on but no lyrics are available (sphere | osci | spectro | none | video | milkdrop).\n";
     out << "## Picking one turns its \"Use ...\" switch below on; switching that off again moves this pick to the next visual that is on.\n";
     write_simple_setting(out, s, "UseLyrics");
@@ -2426,11 +3129,11 @@ write_simple_setting(out, s, "VideoLayout");
                           "MilkDropAuto", "MilkDropAutoVideoWas", "MilkDropShuffle", "MilkDropShuffleFavourites", "MilkDropHardCutSensitivity", "MilkDropHardCuts", "MilkDropHardCutInterval", "MilkDropLockPreset", "MilkDropTransition", "MilkDropShowName",
                           "MilkDropAspectCorrection", "MilkDropMeshDetail", "MilkDropDurationVariance", "MilkDropCleanStart", "MilkDropBrightness", "MilkDropSaturation", "MilkDropContrast", "MilkDropShuffleFolder"})
         write_simple_setting(out, s, k);
-    out << "MilkDropEffect=" << video_fx_key(s.milkdrop_fx) << "\n## off (default) or a video effect name (as VideoFx=) -- an effect over the MilkDrop pictures, their own (the video's effect belongs to the track's video)\n";
+    write_custom_setting(out, s, "MilkDropEffect");
     write_simple_setting(out, s, "MilkDropEffectOn");
-    out << "MilkDropDither=" << dither_name(s.milkdrop_dither) << "\n## the pattern of the dots where the MilkDrop effect dithers (Game Boy, EGA 16, Dither B/W and Gradient) and where the picture is reduced to the 256 colours of a terminal's picture protocol (e.g. sixel): auto (default; each look's own) | blue noise | bayer 2x2 | bayer 4x4 | bayer 8x8 | interleaved noise | golden ratio -- its own, the video's pattern (VideoDither) belongs to the video\n";
-    out << "MilkDropAspectRatio=" << milkdrop_ratio_name(s.milkdrop_ratio) << "\n## auto (default) , 1:1 , 5:4 , 4:3 , 3:2 , 16:10 , 16:9 , 2:1 , 21:9 -- the shape of the MilkDrop picture (with Aspect Correction on): the whole picture, never cropped, centred in its place with bars where it does not fill it; auto = the place's own shape but no wider than 16:9. Also the shape of the extra MilkDrop window\n";
-    out << "MilkDropSixelColors=" << (s.milkdrop_fixed_colors ? "fixed" : "adaptive") << "\n## adaptive (default) , fixed -- the colours of the MilkDrop pictures on Sixel (and Kitty at standard resolution): adaptive = up to 240 colours taken from each picture (smooth gradients, a little more CPU), fixed = the fixed 256-colour palette of the videos\n";
+    write_custom_setting(out, s, "MilkDropDither");
+    write_custom_setting(out, s, "MilkDropAspectRatio");
+    write_custom_setting(out, s, "MilkDropSixelColors");
     out << "## false = left out of the lyrics area: not in the \".\" cycle. The windows\n";
     out << "## (SHIFT+8 spectrogram, SHIFT+9 oscilloscope) and the full screen (SHIFT+u) work either way.\n";
     {
@@ -2456,25 +3159,24 @@ write_simple_setting(out, s, "VideoLayout");
     out << "##             PANEL 3: ANIMA/VIZ\n";
     out << "##-------------------------------------------\n\n";
     write_simple_setting(out, s, "VisualizerFluidity");
-    out << "WaveformStyle=" << (s.waveform_smooth ? "smooth" : "raw") << "\n## raw , smooth\n";
-    out << "DiskRotationSpeed=" << s.disk_rotation_speed << "\n## 0.01x to 1.00x\n";
-    out << "StartMode=" << (s.start_mode == "radio" ? "radio" : s.start_mode == "audiobook" ? "audiobook" : "player")
-        << "\n## player , radio , audiobook -- the mode Mousiki starts in (SHIFT and + / SHIFT and - switch while it runs; set in Settings -> GENERAL -> MODES)\n";
+    write_custom_setting(out, s, "WaveformStyle");
+    write_custom_setting(out, s, "DiskRotationSpeed");
+    write_custom_setting(out, s, "StartMode");
     write_simple_setting(out, s, "UseModePlayer");
     write_simple_setting(out, s, "UseModeRadio");
     write_simple_setting(out, s, "UseModeAudiobook");
     out << "## false = the mode is left out of the mode switch (one mode always stays on); set in Settings -> GENERAL -> MODES\n";
-    out << "ModeOrder=" << mode_order_text(s.mode_order) << "\n## the order SHIFT and + walks through the modes (player, radio, audiobook in any order); SHIFT and - goes back; Settings -> GENERAL -> MODES -> Mode Order 1..3\n";
+    write_custom_setting(out, s, "ModeOrder");
     write_simple_setting(out, s, "BlackBackground");
-    out << "RemoteApp=" << (s.remote_app ? "true" : "false") << "\n## true , false -- the remote app (Android app or phone browser) can control Mousiki over the home network (off by default; player and radio)\n";
-    out << "RemoteAppPort=" << s.remote_port << "\n## 1024 - 65535 -- the network port of the remote app (default 4747)\n";
+    write_custom_setting(out, s, "RemoteApp");
+    write_custom_setting(out, s, "RemoteAppPort");
     write_simple_setting(out, s, "RemoteAppPin");
     write_simple_setting(out, s, "ShareProfiles");
     write_simple_setting(out, s, "SpectroHistory");
     write_simple_setting(out, s, "BookmarkAsk");
     write_simple_setting(out, s, "BookCoverWave");
     write_simple_setting(out, s, "TerminalDefaultFont");
-    out << "TerminalFont=" << s.terminal_font << "\n## the font of Mousiki's window where the terminal allows it (Windows Terminal: the profile \"Mousiki\"; macOS Terminal.app, iTerm2, the old Windows console): a font installed on the computer; Cascadia Mono is the default\n";
+    write_custom_setting(out, s, "TerminalFont");
     write_simple_setting(out, s, "AudioDevice");
     {
         char sp[16];
@@ -2483,10 +3185,10 @@ write_simple_setting(out, s, "VideoLayout");
     }
     write_simple_setting(out, s, "BookCover");
     write_simple_setting(out, s, "UpdateCheck");
-    out << "TrackBufferMB=" << s.track_buffer_mb << "\n## 8 up to a quarter of the RAM, at most 16384 (default 24) -- the audio of a track is decoded into RAM: a track whose decoded audio is smaller than this many MB (about 21 MB per minute of CD-quality stereo, double at 96 kHz; 24 MB = about 70 seconds) is held whole, a longer one in a moving window of that size (at least 20 seconds, at most 2 minutes) that the decoder keeps filled ahead of the playing position (3/4 ahead, 1/4 behind). Seeking inside the window is instant, a jump outside it takes about 10 ms (MP3, FLAC) to 60 ms (other formats): not noticeable. A bigger value = more RAM, a smaller one less (8 = a window of about 24 seconds). A track in a window is read a second time in the background for its waveform and loudness (about 0.1 s of CPU)\n";
+    write_custom_setting(out, s, "TrackBufferMB");
     out << "TerminalCols=" << s.terminal_cols << "\nTerminalRows=" << s.terminal_rows << "\n## columns and rows (default 120 x 32; at least 100 x 28, at most what fits on the screen; 0 in either = leave the terminal as it is) -- Mousiki asks the terminal for this size when it starts and when you change it in Settings -> GENERAL -> TERMINAL -> Terminal Size. Terminals decide for themselves: xterm, GNOME Terminal, iTerm2, Terminal.app and recent versions of Windows Terminal usually obey, others (Konsole, kitty, Alacritty, tmux, tiling window managers) ignore it\n";
-    out << "UseTerminalSettings=" << (s.use_terminal_settings ? "true" : "false") << "\n## true , false -- true: Mousiki leaves the terminal as it is (its own window size and full screen), whatever TerminalCols / TerminalRows / FullScreen say\n";
-    out << "FullScreen=" << (s.full_screen ? "true" : "false") << "\n## true , false -- ask the terminal for full screen when Mousiki starts (overrides TerminalCols / TerminalRows while on)\n";
+    write_custom_setting(out, s, "UseTerminalSettings");
+    write_custom_setting(out, s, "FullScreen");
     write_simple_setting(out, s, "ReduceMotionWhenPaused");
     write_simple_setting(out, s, "ReduceMotionUnfocused");
     write_simple_setting(out, s, "ReduceMotionDelay");
@@ -2494,31 +3196,31 @@ write_simple_setting(out, s, "VideoLayout");
     write_simple_setting(out, s, "RateCap96");
     write_simple_setting(out, s, "PauseFade");
     write_simple_setting(out, s, "AutoPlay");
-    out << "Gapless=" << (s.gapless == 2 ? "full" : s.gapless == 1 ? "album" : "off") << "\n## off , album , full (default off) -- album: a track goes on into the next one without a gap when the next one (the track that follows in the play order) is of the same album (album tag and the same artist or folder; untagged files: the same folder) and has the same sample rate and channel count; full: every automatic change to the next local track (a different sample rate is resampled to the one that plays); off: the audio device is opened anew for every track (a short gap). Not for online tracks, the radio and audio books\n";
+    write_custom_setting(out, s, "Gapless");
     write_simple_setting(out, s, "PauseSphere");
     write_simple_setting(out, s, "MediaKeys");
-    out << "RemoteAppCli=" << (s.remote_cli ? "true" : "false") << "\n## true , false (default false) -- the remote app's web server also answers /api/cli: a command line of `mousiki --cli` with its reply (Home Assistant, scripts on other computers; needs the PIN, a restricted set: no quit, set, edit, alias, force, clear-queue)\n";
-    out << "RemoteAppHosts=" << s.remote_hosts << "\n## names (comma separated, e.g. mousiki.home,nas) the remote app's web server answers to besides IP addresses and localhost; a request with any other Host is refused (DNS rebinding protection). Empty (default): addresses only\n";
-    out << "PlaybackMode=" << play_mode_name(s.play_mode) << "\n## list , loop , shuffle , stop , queue then stop\n"
-        << "## with titles in the queue list becomes LQ (the queue in its order; locked: it loops; unlocked: it is played once, then playback stops) and shuffle becomes SQ (a random title of the queue, every title once per round); queue then stop plays it once. n always plays the next title in order, # picks a random one\n";
+    write_custom_setting(out, s, "RemoteAppCli");
+    write_custom_setting(out, s, "RemoteAppSharedRange");
+    write_custom_setting(out, s, "RemoteAppHosts");
+    write_custom_setting(out, s, "PlaybackMode");
     write_simple_setting(out, s, "LeaveOutDeletedFiles");
     write_simple_setting(out, s, "ShowModeText");
     write_simple_setting(out, s, "VisualizerDegradationSpeed");
     write_simple_setting(out, s, "VisualizerViscosity");
-    out << "VisualizerStyle=" << (s.bars_style == 1 ? "hifi" : "classic") << "\n## classic , hifi -- the spectrum bars under the meta data: classic, or Hi-Fi (a braille column per frequency step, stereo, at the program's frame rate)\n";
-    out << "HifiResolution=" << (s.hifi_resolution == 1 ? "rough" : "fine") << "\n## fine , rough -- Hi-Fi: a band per dot column, or per two dot columns\n";
-    out << "HifiChannels=" << (s.hifi_channels == 1 ? "mono" : "stereo") << "\n## stereo , mono -- Hi-Fi: the left channel on the left and the right one on the right (bass in the middle), or one mix across the width\n";
-    out << "HifiScale=" << (s.hifi_scale == 0 ? "full" : s.hifi_scale == 2 ? "low" : s.hifi_scale == 3 ? "very low" : "medium") << "\n## full , medium , low , very low -- Hi-Fi: the height of the bars (the lower, the lower the middle levels; the peaks stay visible)\n";
-    out << "HifiFrequencyScale=" << (s.hifi_fscale == 0 ? "linear" : s.hifi_fscale == 1 ? "logarithmic" : s.hifi_fscale == 3 ? "bark" : s.hifi_fscale == 4 ? "erb" : "mel") << "\n## linear , logarithmic , mel , bark , erb -- Hi-Fi: the frequency scale of the bars\n";
+    write_custom_setting(out, s, "VisualizerStyle");
+    write_custom_setting(out, s, "HifiResolution");
+    write_custom_setting(out, s, "HifiChannels");
+    write_custom_setting(out, s, "HifiScale");
+    write_custom_setting(out, s, "HifiFrequencyScale");
     write_simple_setting(out, s, "HifiGain");
     write_simple_setting(out, s, "HifiRange");
     write_simple_setting(out, s, "HifiFluidity");
     write_simple_setting(out, s, "HifiDegradationSpeed");
     write_simple_setting(out, s, "HifiViscosity");
-    out << "HifiAdapt=" << (s.hifi_adapt == 1 ? "on" : "off") << "\n## on , off -- Hi-Fi: adapts the height to the song (dense, compressed music with a full frequency range is lowered more)\n";
-    out << "HifiSplit=" << (s.hifi_split == 0 ? "remove" : "add") << "\n## add , remove -- Hi-Fi: an empty dot column between the left and the right channel\n";
-    out << "HifiColor=" << (s.hifi_color == 1 ? "corresponding" : "gradient") << "\n## gradient , corresponding -- Hi-Fi: the bar colours from left to right, or the colours of the spectrogram by height\n";
-    out << "LyricsAlignment=" << (s.lyrics_alignment == 1 ? "left" : s.lyrics_alignment == 2 ? "right" : "center") << "\n## center , left , right\n";
+    write_custom_setting(out, s, "HifiAdapt");
+    write_custom_setting(out, s, "HifiSplit");
+    write_custom_setting(out, s, "HifiColor");
+    write_custom_setting(out, s, "LyricsAlignment");
     {
         const char* anim_name = "full";
         if (s.lyrics_animation == 1) anim_name = "word by word";
@@ -2535,7 +3237,7 @@ write_simple_setting(out, s, "VideoLayout");
     out << "##-------------------------------------------\n";
     out << "##             EMOJI IN TITLES\n";
     out << "##-------------------------------------------\n\n";
-    out << "ReplaceEmoji=" << (s.emoji_mode == 1 ? "safe" : s.emoji_mode == 2 ? "true" : "false") << "\n";
+    write_custom_setting(out, s, "ReplaceEmoji");
     out << "## true  = an emoji in a title is drawn as a single \"?\" so the box borders always stay aligned\n";
     out << "## false = draw the real emoji (alignment then depends on how your terminal measures emoji)\n";
     out << "\n";
@@ -2569,8 +3271,8 @@ write_simple_setting(out, s, "VideoLayout");
     write_simple_setting(out, s, "FadeCurve");
     write_simple_setting(out, s, "TrimSilence");
     write_simple_setting(out, s, "TrimThreshold");
-    out << "NormalizeTargetLufs=" << s.normalize_target_lufs << "\n";
-    out << "NormalizeMaxBoostDb=" << s.normalize_max_boost_db << "\n";
+    write_custom_setting(out, s, "NormalizeTargetLufs");
+    write_custom_setting(out, s, "NormalizeMaxBoostDb");
     out << "## Each track is measured (LUFS) while it decodes and played at NormalizeTargetLufs.\n";
     out << "## Quiet tracks are raised (at most NormalizeMaxBoostDb), loud/compressed ones lowered.\n";
     out << "## -14 matches YouTube/Spotify; -16 leaves more headroom. Lower number = quieter overall.\n";
@@ -2598,7 +3300,7 @@ write_simple_setting(out, s, "VideoLayout");
     out << "##-------------------------------------------\n";
     out << "##             CONSOLE / LOGGING\n";
     out << "##-------------------------------------------\n\n";
-    out << "ConsoleVerbosity=" << (s.console_verbosity == 1 ? "verbose" : "basic") << "\n## basic , verbose\n";
+    write_custom_setting(out, s, "ConsoleVerbosity");
     out << "## basic   = every command mousiki ran (yt-dlp/ffprobe/ffmpeg/lyrics-fetch) + its raw output\n";
     out << "## verbose = basic, plus internal/OS-level events (terminal resize, audio device init, spawn errors, ...)\n";
     out << "## Log file: $HOME/.cache/mousiki/logs/console.log -- wiped fresh at the start of every session.\n";
@@ -2610,18 +3312,18 @@ write_simple_setting(out, s, "VideoLayout");
     write_simple_setting(out, s, "SleepFade");
     write_simple_setting(out, s, "MenuIndexClassic");
     write_simple_setting(out, s, "WizardSeen");
-    out << "SidPlayLength=" << s.sid_play_length << "\n## SID tunes (C64) are rendered by sidplayfp for this many seconds (10 .. 1800)\n";
-    out << "KaraokeLyricsSize=" << s.karaoke_lyrics_size << "\n## karaoke overlay (k): lyrics size 1 (normal text) .. 5, SHIFT and + / SHIFT and - change it there\n";
-    out << "TranslateService=" << s.translate_service << "\n## READ LYRICS (CTRL+L) translation service, picked with [t] there: google | mymemory\n";
-    out << "TranslateTo=" << s.translate_to << "\n## language the lyrics are translated INTO (a code such as en, de, fr, es ...), picked with [t] in READ LYRICS\n";
-    out << "TranslateFrom=" << s.translate_from << "\n## language OF the lyrics: auto = the service detects it, or a code such as de, ja ... (picked with [t])\n";
+    write_custom_setting(out, s, "SidPlayLength");
+    write_custom_setting(out, s, "KaraokeLyricsSize");
+    write_custom_setting(out, s, "TranslateService");
+    write_custom_setting(out, s, "TranslateTo");
+    write_custom_setting(out, s, "TranslateFrom");
     write_simple_setting(out, s, "AutoSave");
     write_simple_setting(out, s, "AutoSaveIndicator");
-    out << "AutoSaveDelayInSec=" << s.autosave_delay_sec << "\n";
-    out << "AutoSaveChr=" << s.autosave_chr << "\n## exactly one character is used, even if you paste more\n";
-    out << "AutoSaveIndicatorType=" << (s.autosave_indicator_type == 1 ? "color" : "blink") << "\n## blink , color\n";
-    out << "AutoSaveC1=" << s.autosave_c1 << "\n";
-    out << "AutoSaveC2=" << s.autosave_c2 << "\n";
+    write_custom_setting(out, s, "AutoSaveDelayInSec");
+    write_custom_setting(out, s, "AutoSaveChr");
+    write_custom_setting(out, s, "AutoSaveIndicatorType");
+    write_custom_setting(out, s, "AutoSaveC1");
+    write_custom_setting(out, s, "AutoSaveC2");
     out << "\n";
 
     out << "##-------------------------------------------\n";
@@ -2726,9 +3428,12 @@ write_simple_setting(out, s, "VideoLayout");
 // the end, so it is never lost on the next save. (The example config.txt test then tells where it should stand.)
 static void write_settings(std::ostream& out, const Settings& s) {
     std::set<const SimpleSetting*> done;
+    std::set<const CustomSetting*> custom_done;
     g_simple_written = &done;
+    g_custom_written = &custom_done;
     write_settings_body(out, s);
     g_simple_written = nullptr;
+    g_custom_written = nullptr;
     bool header = false;
     for (const SimpleSetting& e : kSimpleSettings) {
         if (done.count(&e)) continue;
@@ -2736,7 +3441,22 @@ static void write_settings(std::ostream& out, const Settings& s) {
         if (!header) { out << "# More settings\n"; header = true; }
         write_simple_setting(out, s, e.key);
     }
+    for (const CustomSetting& e : kCustomSettings) {   // (the same for an entry of kCustomSettings that no line of the layout names)
+        if (!e.write || custom_done.count(&e) || find_custom_written(e.written) != &e) continue;
+        if (!header) { out << "# More settings\n"; header = true; }
+        e.write(out, s);
+    }
     if (header) out << "\n";
+}
+
+std::vector<std::string> config_table_keys() {
+    std::vector<std::string> keys;
+    for (const SimpleSetting& e : kSimpleSettings) {
+        if (!std::strcmp(e.key, "progress_timestamp_color") || !std::strcmp(e.key, "button_color")) continue;   // (read only on purpose)
+        keys.push_back(e.key);
+    }
+    for (const CustomSetting& e : kCustomSettings) if (e.write && find_custom_written(e.written) == &e) keys.push_back(e.written);
+    return keys;
 }
 
 std::string settings_to_text(const Settings& s) {

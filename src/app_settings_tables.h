@@ -54,29 +54,30 @@ enum SetId {
     // CHLADNI (ANIMA/VIZ): the rows of the Chladni overlay, in the order of ChladniRow (chladni.h): kSidChStyle + (row - kChStyle)
     kSidChStyle, kSidChShape, kSidChGrains, kSidChVoices, kSidChMorph, kSidChAgit, kSidChLineW, kSidChGlow, kSidChPersist, kSidChMinF, kSidChMaxF, kSidChComplex, kSidChLayout, kSidChPalette, kSidChFps, kSidChThresh, kSidChUseFx, kSidChFx, kSidChDither, kSidChWinRes,
 };
-// True while the audio book player is the mode that runs (set by App::run()): its GENERAL and ANIMA/VIZ tabs leave out what only
-// belongs to the music player and name the lyrics view "notes".
-inline bool g_settings_book_layout = false;
-// True while the bars style is Hi-Fi (set by App): only then the Hi-Fi rows of SPECTRUM BARS are listed.
-inline bool g_settings_hifi_rows = false;
+// Which rows the GENERAL and ANIMA/VIZ tabs list -- part of the App that shows them (App::settings_view_), passed to every function
+// below (it was two global flags, which the music player's and the audio book's App, both alive at once, shared).
+struct SettingsView {
+    bool book = false;   // the audio book player: its tabs leave out what only belongs to the music player and name the lyrics view "notes"
+    bool hifi = false;   // the bars style is Hi-Fi: only then the Hi-Fi rows of SPECTRUM BARS are listed
+};
 struct SetLine { bool header; int id; const char* text; };   // a category header, or a row (id + label)
 // The layout of tab 1 (GENERAL) / 2 (ANIMA/VIZ): categories and rows (defined in app_settings_tables.cpp).
-const std::vector<SetLine>& settings_layout(int tab);
-inline int settings_item_count(int tab) {
+const std::vector<SetLine>& settings_layout(const SettingsView& v, int tab);
+inline int settings_item_count(const SettingsView& v, int tab) {
     int n = 0;
-    for (const auto& l : settings_layout(tab)) if (!l.header) ++n;
+    for (const auto& l : settings_layout(v, tab)) if (!l.header) ++n;
     return n;
 }
 // The id of the row-th selectable row of tab 1 / 2 (-1 when there is none).
-inline int settings_item_id(int tab, int row) {
+inline int settings_item_id(const SettingsView& v, int tab, int row) {
     int n = 0;
-    for (const auto& l : settings_layout(tab)) if (!l.header && n++ == row) return l.id;
+    for (const auto& l : settings_layout(v, tab)) if (!l.header && n++ == row) return l.id;
     return -1;
 }
 // The line (headers counted) the row-th selectable row is drawn on.
-inline int settings_item_line(int tab, int row) {
+inline int settings_item_line(const SettingsView& v, int tab, int row) {
     int n = 0, line = 0;
-    for (const auto& l : settings_layout(tab)) { if (!l.header && n++ == row) return line; ++line; }
+    for (const auto& l : settings_layout(v, tab)) { if (!l.header && n++ == row) return line; ++line; }
     return 0;
 }
 inline const char* const kVizNames[7] = {"sphere", "osci", "spectro", "lyrics", "video", "milkdrop", "chladni"};   // viz_order values, row values
@@ -87,8 +88,8 @@ inline const char* start_mode_row_name(int m) { return m == 1 ? "radio" : m == 2
 // The name of view `i` on a row: the audio book player calls the lyrics view "notes".
 // The place in the six-place order a "Viz Order n" row (0-based) stands for: the audio book has no video view, so its rows skip the place
 // the video holds (Viz Order 1..5 there: sphere, osci, spectro, notes, milkdrop in some order).
-inline int viz_order_slot(const int (&order)[7], int row_idx) {
-    if (!g_settings_book_layout) return row_idx;
+inline int viz_order_slot(const SettingsView& v, const int (&order)[7], int row_idx) {
+    if (!v.book) return row_idx;
     int n = -1;
     for (int i = 0; i < 7; ++i) if (order[i] != 4 && ++n == row_idx) return i;
     return row_idx;
@@ -98,6 +99,6 @@ inline const char* mv_pick_name(int pick, bool main_pane) {
     static const char* const kNames[7] = {"off", "sphere", "osci", "spectro", "video", "milkdrop", "chladni"};
     return pick == 0 && main_pane ? "as field" : kNames[pick < 0 ? 0 : pick > 6 ? 6 : pick];
 }
-inline const char* viz_row_name(int i) { return (g_settings_book_layout && i == 3) ? "notes" : kVizNames[i < 0 ? 0 : i > 6 ? 6 : i]; }
+inline const char* viz_row_name(const SettingsView& v, int i) { return (v.book && i == 3) ? "notes" : kVizNames[i < 0 ? 0 : i > 6 ? 6 : i]; }
 
 } // namespace muisc

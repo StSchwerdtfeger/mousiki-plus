@@ -144,7 +144,7 @@ if(MOUSIKI_TSAN AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 
 # Fuzzing (Clang only): cmake -S . -B build-fuzz -DCMAKE_BUILD_TYPE=Debug -DMOUSIKI_FUZZ=ON -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_COMPILER=clang
-# then build the targets (mousiki_fuzz_lyrics, _json, _remote, _playlist, _cue, _tags, _decoder) and see fuzz/README.md. Everything is built with
+# then build the targets (mousiki_fuzz_lyrics, _json, _remote, _playlist, _cue, _tags, _decoder, _id3) and see fuzz/README.md. Everything is built with
 # AddressSanitizer, UndefinedBehaviorSanitizer and libFuzzer's coverage instrumentation. (Above the first add_library, like the TSan block.)
 option(MOUSIKI_FUZZ "Clang: build the libFuzzer targets of fuzz/ (the parsers of files and requests from outside)" OFF)
 if(MOUSIKI_FUZZ)
@@ -359,16 +359,19 @@ target_include_directories(mousiki_core PUBLIC "${CMAKE_SOURCE_DIR}/src_audio_bo
 # Compiler warnings for GCC / Clang (MinGW included; MSVC has /W3 above): -Wall -Wextra on Mousiki's own sources only,
 # so the vendored libraries (miniaudio, kissfft, miniz, chromaprint) stay quiet. Warnings never stop the build.
 option(MOUSIKI_WARNINGS "GCC/Clang: build Mousiki's own sources with -Wall -Wextra" ON)
+set(MOUSIKI_OWN_SOURCES ${MUISC_SOURCES} ${RADIO_MODE_SOURCES} ${AUDIO_BOOK_SOURCES})
+list(FILTER MOUSIKI_OWN_SOURCES EXCLUDE REGEX "(^|/)src/miniaudio_impl\\.cpp$")
 if(MOUSIKI_WARNINGS AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-  set(MOUSIKI_OWN_SOURCES ${MUISC_SOURCES} ${RADIO_MODE_SOURCES} ${AUDIO_BOOK_SOURCES})
-  list(FILTER MOUSIKI_OWN_SOURCES EXCLUDE REGEX "(^|/)src/miniaudio_impl\\.cpp$")
   set_property(SOURCE ${MOUSIKI_OWN_SOURCES} APPEND PROPERTY COMPILE_OPTIONS -Wall -Wextra)
 endif()
 
-# -Werror on Mousiki's own sources (off by default; for CI and for keeping the code free of warnings): cmake -DMOUSIKI_WERROR=ON ..
-option(MOUSIKI_WERROR "GCC/Clang: treat warnings in Mousiki's own sources as errors" OFF)
+# Warnings as errors on Mousiki's own sources (off by default; CI turns it on for all three systems, to keep the code free of
+# warnings): cmake -DMOUSIKI_WERROR=ON ..   GCC / Clang: -Werror (with the warnings above); MSVC: /WX (with its /W3 below).
+option(MOUSIKI_WERROR "Treat warnings in Mousiki's own sources as errors (GCC/Clang -Werror, MSVC /WX)" OFF)
 if(MOUSIKI_WERROR AND MOUSIKI_WARNINGS AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   set_property(SOURCE ${MOUSIKI_OWN_SOURCES} APPEND PROPERTY COMPILE_OPTIONS -Werror)
+elseif(MOUSIKI_WERROR AND MSVC)
+  set_property(SOURCE ${MOUSIKI_OWN_SOURCES} APPEND PROPERTY COMPILE_OPTIONS /WX)
 endif()
 
 # Optional stand-alone radio executable (development / tests): the radio only, no mode switch.
@@ -376,7 +379,7 @@ option(MOUSIKI_BUILD_RADIO_STANDALONE "Also build the radio as its own executabl
 if(MOUSIKI_BUILD_RADIO_STANDALONE)
   set(RADIO_SOURCES ${RADIO_MODE_SOURCES} src_radio/radio_standalone.cpp
       src/history.cpp src/file_prints.cpp src/cache_manager.cpp src/youtube_source.cpp src/online_source.cpp
-      src/terminal_ui.cpp src/sphere_visualizer.cpp src/indic_handler.cpp src/process_util.cpp src/console_log.cpp
+      src/terminal_ui.cpp src/sphere_visualizer.cpp src/indic_handler.cpp src/process_util.cpp src/console_log.cpp src/task_owner.cpp src/durable_file.cpp
       src/fft_visualizer.cpp src/hifi_bars.cpp src/audio_backend.cpp src/miniaudio_impl.cpp src/keyboard_layout.cpp
       src/spectrogram.cpp src/chladni.cpp src/scope_window.cpp src/themes.cpp src/border_gradient.cpp
       # shared with the player: the oscilloscope and the terminal picture output (Kitty / Sixel)
@@ -427,7 +430,7 @@ endif()
 message(STATUS "mousiki: building for ${CMAKE_SYSTEM_NAME}")
 
 if(MOUSIKI_FUZZ)
-  foreach(t lyrics json remote playlist cue tags decoder)
+  foreach(t lyrics json remote playlist cue tags decoder id3)
     add_executable(mousiki_fuzz_${t} ${CMAKE_SOURCE_DIR}/fuzz/fuzz_${t}.cpp)
     target_link_libraries(mousiki_fuzz_${t} PRIVATE mousiki_core)
     target_include_directories(mousiki_fuzz_${t} PRIVATE ${CMAKE_SOURCE_DIR}/fuzz)

@@ -1,0 +1,3 @@
+GET /api/cli?pin=123456&line=queue%20clear%3B%20-bogus%3B%20pause&wait=2 HTTP/1.1
+Host: localhost
+

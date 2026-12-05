@@ -431,7 +431,7 @@ std::vector<std::string> lists_station_pane(const Style& s, const UiModel& m, co
                                             int& mq_row, double& mq_since, const std::string& empty_msg);
 std::vector<std::string> build_lists_menu(const Style& s, const UiModel& m, const RadioStatus& st, int W, int rows);
 std::vector<std::string> build_browse(const Style& s, const UiModel& m, const RadioStatus& st, int W, int rows);
-std::string pretty_key(const std::string& k);
+std::string pretty_key(const std::string& k, const ModeKeys& mk);   // (mk: the keys of the mode switch, for @SWITCHKEY / @SWITCHBACK)
 std::vector<std::string> wrap_words(const std::string& text, int width);
 std::vector<std::string> build_wizard(const Style& s, const UiModel& m, int W, int rows);
 std::vector<std::string> build_cheatsheet(const Style& s, const UiModel& m, int W, int rows);
@@ -451,7 +451,7 @@ std::vector<std::string> build_adev_overlay(const RadioSettings& c, const Settin
 std::vector<std::string> build_bars_overlay(const RadioSettings& c, const UiModel& m);
 std::vector<std::string> build_settings(const RadioSettings& c, const SettingsModel& sm, int W, int rows);
 std::string settings_row_description(int id);   // the DESCRIPTION text of a GENERAL / ANIMA/VIZ row ("" = none; radio_settings_preview.cpp)
-std::vector<SetHit> settings_search_index(const RadioSettings& c);   // every option of every tab (radio_settings_search.cpp)
+std::vector<SetHit> settings_search_index(const RadioSettings& c, const ModeKeys& mk);   // every option of every tab (radio_settings_search.cpp)
 void settings_search_refilter(SettingsSearch& S);                    // the hits of S.query (all options when the query is empty: none)
 void build_settings_preview(const Style& s, const UiModel& m, const RadioSettings& c, std::vector<std::string>& out);   // the preview box beside the rows of GENERAL / ANIMA/VIZ (radio_settings_preview.cpp)
 void settings_preview_end();   // the settings close: the MilkDrop preset of the preview is put back

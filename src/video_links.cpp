@@ -1,4 +1,5 @@
 #include "video_links.h"
+#include "durable_file.h"
 
 #include <algorithm>
 #include <fstream>
@@ -60,7 +61,7 @@ void VideoLinks::save_locked() const {
         for (const auto& kv : d_->links) out << kv.first << '\t' << kv.second << '\n';
         if (!out.good()) { out.close(); fs::remove(tmp, ec); return; }
     }
-    fs::rename(tmp, f, ec);
+    durable_rename(tmp, f, ec);
     if (ec) fs::remove(tmp, ec);
 }
 

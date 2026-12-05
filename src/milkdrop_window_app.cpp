@@ -137,7 +137,7 @@ int milkdrop_window_main(int kind) {
     _setmode(_fileno(stdin), _O_BINARY);
 #endif
     Shared& S = *new Shared;   // never freed: the reader thread may still sit in fread() while the window shuts down
-    std::thread(reader_main, &S).detach();
+    std::thread(reader_main, &S).detach();   // detached on purpose (task_owner.h): blocked in fread() until the input ends; the window program ends with _Exit
 
     sdl::Api A;
     std::string err;

@@ -488,9 +488,9 @@ void App::settings_tab_general(SettingsPaint& c) const {
     [[maybe_unused]] const std::string& R = c.R; [[maybe_unused]] const std::string& HI = c.HI;
     [[maybe_unused]] auto& B = c.B; [[maybe_unused]] auto& pos = c.pos; [[maybe_unused]] auto& scrollbar = c.scrollbar; [[maybe_unused]] auto& edit_field_width = c.edit_field_width; [[maybe_unused]] auto& edit_paint = c.edit_paint;
     [[maybe_unused]] int& clip_rows = c.clip_rows; [[maybe_unused]] int& clip_top = c.clip_top; [[maybe_unused]] int& y = c.y; [[maybe_unused]] int& colors_visible = c.colors_visible; [[maybe_unused]] int& colors_first = c.colors_first;
-    // GENERAL and ANIMA/VIZ: category headers and their rows (settings_layout()). The list scrolls with the
+    // GENERAL and ANIMA/VIZ: category headers and their rows (settings_layout(settings_view_, )). The list scrolls with the
     // selected row when the terminal is too short for it.
-    const auto& lay = settings_layout(settings_tab_);
+    const auto& lay = settings_layout(settings_view_, settings_tab_);
     const int visible = std::max(1, MAX_Y - 3);
     const int total = static_cast<int>(lay.size());
     const int first = settings_tab_first_line(W, visible);
@@ -506,12 +506,12 @@ void App::settings_tab_general(SettingsPaint& c) const {
             const bool sel = (r == settings_row_ && mode_ != Mode::ColorEdit);
             const bool ed = (r == settings_row_ && mode_ == Mode::ColorEdit);
             pos(y, 6, pad(L.id == kSidMdFavShuffle ? truncate_str("Shuffle " + md_shuffle_label(), 25) : std::string(L.text), 25)); pos(y, 32, ":");
-            const bool buf_row = settings_tab_ == 1 && settings_item_id(1, r) == kSidTrackBuffer;
-            const bool vol_row = (settings_tab_ == 1 || settings_tab_ == 2) && settings_item_id(settings_tab_, r) == kSidVolIndicator;   // two values: the look | gradient or not
-            const bool term_row = settings_tab_ == 1 && settings_item_id(1, r) == kSidTermSize;       // two typed numbers: columns x rows
+            const bool buf_row = settings_tab_ == 1 && settings_item_id(settings_view_, 1, r) == kSidTrackBuffer;
+            const bool vol_row = (settings_tab_ == 1 || settings_tab_ == 2) && settings_item_id(settings_view_, settings_tab_, r) == kSidVolIndicator;   // two values: the look | gradient or not
+            const bool term_row = settings_tab_ == 1 && settings_item_id(settings_view_, 1, r) == kSidTermSize;       // two typed numbers: columns x rows
             std::string shown = settings_get_value(r, 0);
             // the "disk" look of the Volume Indicator is shown as two braille blocks of the animation itself
-            if ((settings_tab_ == 1 || settings_tab_ == 2) && settings_item_id(settings_tab_, r) == kSidVolIndicator && settings_.volume_indicator == kVolStyleDisk)
+            if ((settings_tab_ == 1 || settings_tab_ == 2) && settings_item_id(settings_view_, settings_tab_, r) == kSidVolIndicator && settings_.volume_indicator == kVolStyleDisk)
                 shown = volume_disk_snippet(volume_clock_angle());
             std::string v = ed ? edit_paint(edit_field_width()).s : pad(shown, buf_row ? 5 : 20);
             if (term_row) {   // "[ 120 ] x [ 30 ]": the field that is lit is the one ENTER types into (LEFT / RIGHT switch)
@@ -788,7 +788,7 @@ void App::settings_tab_about(SettingsPaint& c) const {
 }
 
 void App::build_settings_screen(std::ostringstream& frame, int W, int player_h) const {
-    g_settings_hifi_rows = settings_.bars_style == 1;   // (the Hi-Fi rows of SPECTRUM BARS are listed only with that style)
+    settings_view_.hifi = settings_.bars_style == 1;   // (the Hi-Fi rows of SPECTRUM BARS are listed only with that style)
     // Literal port of the reference SettingsEngine::render() -- same
     // columns, same labels, same schema text, same group-blanking, same
     // divider, same tab-wrap algorithm, same gradient border (applied to
@@ -843,8 +843,8 @@ void App::build_settings_screen(std::ostringstream& frame, int W, int player_h) 
             const int want = display_width(color_edit_buffer_) + 1;
             return std::min(edge, std::max(20, want));
         }
-        if (settings_tab_ == 1 && settings_item_id(1, settings_row_) == kSidTrackBuffer) return 5;   // Track Buffer (MB): five digits (at most 16384)
-        if (settings_tab_ == 1 && settings_item_id(1, settings_row_) == kSidTermSize) return 5;   // Terminal Size: two fields of five digits
+        if (settings_tab_ == 1 && settings_item_id(settings_view_, 1, settings_row_) == kSidTrackBuffer) return 5;   // Track Buffer (MB): five digits (at most 16384)
+        if (settings_tab_ == 1 && settings_item_id(settings_view_, 1, settings_row_) == kSidTermSize) return 5;   // Terminal Size: two fields of five digits
         return 20;
     };
     // The painted value itself: selection reversed, window scrolled so the
@@ -986,12 +986,12 @@ void App::build_settings_screen(std::ostringstream& frame, int W, int player_h) 
         } else {
             int cy = 3 + settings_row_;
             int cx = 35 + caret_col;
-            if (settings_tab_ == 1 && settings_item_id(1, settings_row_) == kSidTermSize && settings_col_ == 1) cx = 43 + caret_col;   // the rows field of "[ 120 ] x [ 30 ]"
+            if (settings_tab_ == 1 && settings_item_id(settings_view_, 1, settings_row_) == kSidTermSize && settings_col_ == 1) cx = 43 + caret_col;   // the rows field of "[ 120 ] x [ 30 ]"
             if (settings_tab_ == 3) { const PathRow cr = path_row(settings_row_); (void)cr; }
             if (settings_tab_ == 1 || settings_tab_ == 2) {
                 // GENERAL and ANIMA/VIZ scroll when the terminal is short: recompute the exact scroll the renderer used.
                 const int visible = std::max(1, MAX_Y - 3);
-                cy = 3 + (settings_item_line(settings_tab_, settings_row_) - settings_tab_first_line(W, visible));
+                cy = 3 + (settings_item_line(settings_view_, settings_tab_, settings_row_) - settings_tab_first_line(W, visible));
             } else if (settings_tab_ == 3) {
                 // PATHS tab scrolls once its row list exceeds the visible
                 // window. Recompute the same scroll offset used when

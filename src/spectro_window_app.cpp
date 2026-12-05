@@ -145,7 +145,7 @@ int spectro_window_main() {
     SpectroAnalyzer& an = spectro();
     an.set_visible(true);   // the feed is on from the start
     Shared& S = *new Shared;   // never freed: the reader thread may still sit in fread() while the window shuts down
-    std::thread(reader_main, &S).detach();
+    std::thread(reader_main, &S).detach();   // detached on purpose (task_owner.h): blocked in fread() until the input ends; the window program ends with _Exit
 
     sdl::Api A;
     std::string err;

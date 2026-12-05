@@ -35,6 +35,8 @@
 #include "cover_style_edit.h"   // CoverUndo (a member of App holds a list of them)
 #include "video_menu_rules.h"   // VmSnap (likewise)
 #include "video_track_rules.h"  // VideoFullLayout (likewise)
+#include "task_owner.h"
+#include "app_settings_tables.h"   // SettingsView (a member)
 #include "milkdrop_menu_rules.h"   // MdSnap, MdEff (likewise)
 #include "disk_art.h"
 #include "remote_server.h"
@@ -1454,6 +1456,7 @@ private:
     bool suspended_ = false;     // run() returned kExitSwitchMode: the App is kept alive and run() is called again on return
     void rescan_now();
     bool switch_mode_ = false;   // quit_ was set by the mode switch (SHIFT and +, the '*' key): run() returns kExitSwitchMode
+    int switch_dir_ = 1;         // ... which way (+1 next, -1 previous mode): kExitSwitchMode / kExitSwitchModeBack
     bool force_redraw_ = false;
     int last_render_w_ = -1;
     int last_render_rows_ = -1; // terminal height of the previous frame: a height change needs a full repaint too
@@ -1548,6 +1551,69 @@ private:
     mutable std::chrono::steady_clock::time_point cli_marq_since_{};
     void cli_tick();                               // once per frame: timers, waits, the startup script
     std::string cli_exec(const std::string& line, cli::Job& job, bool& ok, bool forced);   // one command
+    // One command of cli_exec(): its name and argument, the job it runs in, the result (fail() sets it false). Each command has a
+    // handler (cli_handlers(), app_cli.cpp); the player's commands (`mousiki --cmd`) go through cli_player_command() and their answer
+    // handler (cli_answers()), which gets what the playback was before (CliWas) and the track line after.
+    struct CliCall {
+        const std::string& name;
+        const std::string& arg;
+        cli::Job& job;
+        bool& ok;
+        bool forced;
+        std::string fail(const std::string& m) { ok = false; return m; }
+    };
+    struct CliWas { bool had = false, paused = false, muted = false; std::string title; int volume = 0; size_t queue = 0; int mode = 0; };
+    using CliHandler = std::string (App::*)(CliCall&);
+    using CliAnswer = std::string (App::*)(CliCall&, const CliWas&, const std::string&);
+    static const std::vector<std::pair<const char*, CliHandler>>& cli_handlers();
+    static const std::vector<std::pair<const char*, CliAnswer>>& cli_answers();
+    std::string cli_player_command(CliCall& call);
+    std::string cli_track_line() const;
+    std::string cli_state_word() const;
+    bool cli_settle(cli::Job& job, const std::string& cmd, const std::string& text, const std::string& was);
+    std::string cli_cmd_help(CliCall& call);
+    std::string cli_cmd_clear(CliCall& call);
+    std::string cli_cmd_yes(CliCall& call);
+    std::string cli_cmd_force(CliCall& call);
+    std::string cli_cmd_echo(CliCall& call);
+    std::string cli_cmd_log(CliCall& call);
+    std::string cli_cmd_wait(CliCall& call);
+    std::string cli_cmd_in(CliCall& call);
+    std::string cli_cmd_hooks(CliCall& call);
+    std::string cli_cmd_timers(CliCall& call);
+    std::string cli_cmd_cancel(CliCall& call);
+    std::string cli_cmd_if(CliCall& call);
+    std::string cli_cmd_run(CliCall& call);
+    std::string cli_cmd_scripts(CliCall& call);
+    std::string cli_cmd_alias(CliCall& call);
+    std::string cli_cmd_settings(CliCall& call);
+    std::string cli_cmd_get(CliCall& call);
+    std::string cli_cmd_set(CliCall& call);
+    std::string cli_cmd_open(CliCall& call);
+    std::string cli_cmd_window(CliCall& call);
+    std::string cli_cmd_edit(CliCall& call);
+    std::string cli_cmd_rescan(CliCall& call);
+    std::string cli_cmd_library_check(CliCall& call);
+    std::string cli_cmd_update(CliCall& call);
+    std::string cli_cmd_status(CliCall& call);
+    std::string cli_cmd_play(CliCall& call);
+    std::string cli_cmd_queue(CliCall& call);
+    std::string cli_cmd_filter(CliCall& call);
+    std::string cli_cmd_search(CliCall& call);
+    std::string cli_cmd_playlists(CliCall& call);
+    std::string cli_ans_pause(CliCall& call, const CliWas& was, const std::string& track);
+    std::string cli_ans_play_pause(CliCall& call, const CliWas& was, const std::string& track);
+    std::string cli_ans_next(CliCall& call, const CliWas& was, const std::string& track);
+    std::string cli_ans_shuffle(CliCall& call, const CliWas& was, const std::string& track);
+    std::string cli_ans_seek(CliCall& call, const CliWas& was, const std::string& track);
+    std::string cli_ans_volume(CliCall& call, const CliWas& was, const std::string& track);
+    std::string cli_ans_mute(CliCall& call, const CliWas& was, const std::string& track);
+    std::string cli_ans_playback_mode(CliCall& call, const CliWas& was, const std::string& track);
+    std::string cli_ans_clear_queue(CliCall& call, const CliWas& was, const std::string& track);
+    std::string cli_ans_wizard(CliCall& call, const CliWas& was, const std::string& track);
+    std::string cli_ans_switch_mode(CliCall& call, const CliWas& was, const std::string& track);
+    std::string cli_ans_track(CliCall& call, const CliWas& was, const std::string& track);
+    std::string cli_ans_playlist(CliCall& call, const CliWas& was, const std::string& track);
     void cli_step(cli::Job& job);                  // runs the lines of a job until it ends or has to wait
     void cli_finish(cli::Job& job);
     std::string cli_run(const std::string& line, cli::Origin origin = cli::Origin::Typed, const std::string& reply_id = std::string());   // a line (maybe several commands) from outside the typing
@@ -1787,6 +1853,7 @@ private:
     Settings& settings_;
     static constexpr int kSettingsTabCount = 6; // Colors, On/Off, Animation, Paths, Reference, About App
     int settings_tab_ = 0;
+    mutable SettingsView settings_view_;   // (mutable: drawing the screen syncs it with the bars style, as the global did) which rows the GENERAL / ANIMA tabs list in this App (app_settings_tables.h; set in run(), and when the bars style changes)
     int settings_row_ = 0;   // resets to 0 on every tab switch
     int settings_col_ = 0;   // 0 or 1 -- only the Colors tab has 2-cell rows
     // The search of the Settings screen ("/", SHIFT+7 on a German keyboard; app_settings_search.cpp): finds options on every tab by their name,
@@ -2064,12 +2131,11 @@ private:
     std::string update_note_;
     void ytdlp_answer(const std::string& msg);   // a late answer of `update` / the panel: the status line, the log and the command line's list
 
-    // Background tasks that are started and left to run (tags, lyrics, waveforms, translations ...): spawn_bg() counts them in
-    // bg_, long loops stop early once bg_->quit is set, and wait_background() (main.cpp, at exit) waits for them. A task that is
-    // still busy after that wait keeps the App alive until the process ends (main.cpp leaves it), so no task can reach a
-    // destroyed App.
-    struct BgTasks { std::atomic<int> running{0}; std::atomic<bool> quit{false}; };
-    std::shared_ptr<BgTasks> bg_ = std::make_shared<BgTasks>();
+    // Background tasks that are started and left to run (tags, lyrics, waveforms, translations ...): spawn_bg() starts them on
+    // threads bg_ owns (task_owner.h), long loops stop early once bg_.stop_requested(), and wait_background() (main.cpp, at exit)
+    // asks them to stop and joins them. A task that is still busy after that wait keeps the App alive until the process ends
+    // (main.cpp leaves it), so no task can reach a destroyed App.
+    TaskOwner bg_;
     template <class F> void spawn_bg(const char* what, F&& body);   // app_internal.h
 public:
     // Asks the background tasks to stop and waits up to `ms` for them; false when some are still running.
@@ -2578,19 +2644,13 @@ private:
     std::vector<std::string> build_queue_panel(int width, int height, bool wide_artist = false) const;   // wide_artist: the big overlay gives the artist column twice the room
 };
 
-// A background task of the App (see spawn_bg() above): counted in bg_ while it runs; whatever it throws becomes a log line (an
-// exception escaping a std::thread would end the program). The counter is a shared object of its own, so the task can still count
-// itself out when it outlasts the wait at exit.
+// A background task of the App (see spawn_bg() above): a thread of bg_, joined at the end; whatever it throws becomes a log line (an
+// exception escaping a std::thread would end the program). (The body is kept behind a shared_ptr: it may hold things that cannot be
+// copied.)
 template <class F>
 void App::spawn_bg(const char* what, F&& body) {
-    std::shared_ptr<BgTasks> st = bg_;
-    st->running.fetch_add(1);
-    std::thread([st, what, b = std::forward<F>(body)]() mutable {
-        try { b(); }
-        catch (const std::exception& e) { ConsoleLog::instance().log_basic(std::string("internal error in ") + what + ": " + e.what()); }
-        catch (...) { ConsoleLog::instance().log_basic(std::string("internal error in ") + what + " (unknown exception)"); }
-        st->running.fetch_sub(1);
-    }).detach();
+    auto b = std::make_shared<std::decay_t<F>>(std::forward<F>(body));
+    bg_.spawn(what, std::function<void()>([b]() { (*b)(); }));
 }
 
 } // namespace muisc

@@ -73,6 +73,8 @@ previous frame and writes only what changed, so the terminal output stays small.
   | VIDEO SETTINGS / VIDEO OPTIONS | `video_menu_rules.h` | `app_videomenu.cpp` |
   | How a video is shown (size, look, width, big overlay layout) | `video_track_rules.h` | `app_video.cpp` |
   | Visuals menu (:) of MilkDrop | `milkdrop_menu_rules.h` | `app_milkdrop.cpp` |
+  | Command line: table, short forms, checks, network allow-list | `cli_commands.h` | `app_cli.cpp` (one handler per command) |
+  | The radio's command line | `radio_cli_commands.h` | `src_radio/radio_cli.cpp` (one handler per command) |
 
   A UI test in `tests/ui_smoke.py` drives each of these screens with real keys (`--only <scenario>` runs one); for a refactor, write
   it first and let it pass on the code before the change.
@@ -91,10 +93,21 @@ long: parameters are `std::atomic`s the UI thread writes. Gapless playback prelo
 
 * `remote_control.*` (`mousiki --cmd ...` through a folder), `remote_server.*` (the phone app), `cli_core.*` (the command line
   language, pure functions so they are unit tested).
-* **A new command line command** is a row in `kCmds` (`src/app_cli.cpp`) and in `kRadioCmds` (`src_radio/radio_cli.cpp`). The last field,
-  `net`, says whether it may come from the network (`/api/cli`, Home Assistant): it is `false` for everything that quits, changes a
-  setting or a file, opens a screen, or empties a list. When in doubt, leave it `false`.
-* `bg_tasks.*` (detached helper threads with a cap), `par_pool.*` (worker threads for the video looks), `tag_cache.*` (tags
+* **A new command line command** of the player is a row in the table of `src/cli_commands.cpp` (name, usage, help, kind of
+  argument, `caution`, `remote_cmd`, `net`) and a handler `std::string App::cli_cmd_<name>(CliCall& call)` in `src/app_cli.cpp`,
+  listed in `cli_handlers()`; a command the phone also sends (`remote_cmd`) can instead be run by `remote_apply()` and answered by an
+  entry of `cli_answers()`. `cli_every_command_has_its_code` fails when one of the two is missing. The radio's commands are rows of
+  the table in `src_radio/radio_cli_commands.cpp` with a handler `RadioApp::cli_cmd_<name>` (or a playback command,
+  `is_radio_playback_command()`); `radio_cli_every_command_has_its_code` checks it. The `net` field says whether a command may come from the network (`/api/cli`, Home
+  Assistant): it is `false` for everything that quits, changes a setting or a file, opens a screen, or empties a list. When in
+  doubt, leave it `false`.
+* **Background work** runs on a `TaskOwner` (`task_owner.h`): the App's own `spawn_bg()`, `bg_async()` for helpers with a result,
+  `background_tasks().spawn()` for the rest. The threads are joined at the end (within a deadline; a task that loops looks at its
+  `StopToken`). Do not `detach()` a thread: `no_detached_threads_but_the_known_ones` lists the few that live as long as the process.
+* **Saving a file** the user would miss: write a temp file and `durable_rename()` it over the old one (`durable_file.h`), or use
+  `write_text_atomic()` (`settings.h`), which does that. The data is on the disk before the rename, so a power cut leaves the old
+  file or the new one, never an empty one.
+* `bg_tasks.*` (helper tasks with a cap on heavy ones), `par_pool.*` (worker threads for the video looks), `tag_cache.*` (tags
   between runs), `console_log.*` (the console and `--perf-log`).
 * `translit*.cpp` (Latin letters for Japanese, Korean and Chinese), `lyrics_*.cpp`, `video_*.cpp`, `milkdrop*.cpp`.
 
@@ -104,10 +117,15 @@ This is the most common change, and it touches several places. The tests tell yo
 (`example_config_lists_every_setting_the_program_writes`, the settings round-trip tests).
 
 1. **The value:** a field in `struct Settings` (`src/settings.h`) with its default.
-2. **Load and save** (`src/settings.cpp`): one line in the `kSimpleSettings` table (a flag `SIMPLE_FLAG`, a number
-   `SIMPLE_NUM`, a flag with its own words `SIMPLE_FLAG_WORDS`, a colour, a text ...) **and** a `write_simple_setting(out, s, "Key")` in `write_settings()` (the order there is
-   the order in `config.txt`). Anything else needs its own `if (key == "...")` in the reader and an `out << ...` in the writer.
-   Write the `## ...` comment line: it is shown in `config.txt` (values and the default).
+2. **Load and save** (`src/settings.cpp`): one entry per key, in one of two tables. `kSimpleSettings` describes the usual kinds
+   (a flag `SIMPLE_FLAG`, a number `SIMPLE_NUM`, a flag with its own words `SIMPLE_FLAG_WORDS`, a colour, a text ...); a key with
+   rules of its own (a choice of words, a list, a value with a side effect) is an entry of `kCustomSettings` with its own reader
+   (`read_<Key>(ConfigRead&)`) and writer next to each other. The entry carries the `## ...` comment line (values and the
+   default), shown in `config.txt`. Where the line goes in the file is one call in `write_settings_body()`
+   (`write_simple_setting(out, s, "Key")` / `write_custom_setting(out, s, "Key")`; that order is the order of `config.txt`); an
+   entry that no call names is still written, under "More settings", and `settings_table_keys_are_written_once` checks that
+   every key is written exactly once. `MOUSIKI_SETTINGS_CONFIG_DUMP=<file>` writes down how every key reads and writes, to
+   compare before and after a change of this code.
 3. **Part of the look?** (colours, corners, layouts that the audio book mode keeps for itself): add it to `copy_look()` and the
    prefixes of `is_look_key()`.
 4. **The example config:** add the key, with its `##` line, to `config.txt` in the project root (the test fails until you do).
@@ -136,6 +154,11 @@ This is the most common change, and it touches several places. The tests tell yo
   registered in `run_scenario()` and `SCENARIOS`; `check(condition, "what is true")` records a result. Use `sess.send(keys, wait)`,
   `sess.text()`, `sess.screen.display`, `sess.wait_for(lambda t: ...)`. A flaky wait is a bug in the test: wait for the real row.
 * Audio tests record the output (`MOUSIKI_AUDIO_TAP`) and measure it in samples (see `gapless_playback`, `audio_fades`).
+* **CI:** warnings fail the build on Linux (GCC), macOS (Clang) and Windows (MSVC `/WX`); build with `-DMOUSIKI_WERROR=ON` to see
+  them before you push. A pull request also runs cppcheck and clang-tidy on itself and on its base commit: a finding the change
+  adds fails it (`tools/static_findings.py`; a false positive: `// cppcheck-suppress <id>` or `// NOLINT(<check>)` at the line).
+* **Fuzzing:** the parsers of outside input, the remote app's requests (with the network command path) and the ID3 writer have
+  libFuzzer targets (`fuzz/README.md`); the same cases run briefly with the unit tests (`tests/test_parser_robustness.cpp`).
 
 ## Conventions that keep the code readable
 
@@ -144,6 +167,11 @@ This is the most common change, and it touches several places. The tests tell yo
 * **Costs:** nothing that allocates or takes a lock in the audio callback; nothing that scans the library on a key press (use the
   tag cache and the background sweep); large strings built once per frame, not per row.
 * **Untrusted text** (tags, file names, lyrics, network replies) goes through `TextSanitizer` before it is drawn.
+* **No mutable global in a header** (`no_mutable_globals_in_headers`): state that several parts read and write belongs to the object
+  that owns it (the `App`, the `RadioApp`, a model) and is passed on -- the music player's and the audio book's `App` are alive at
+  the same time. Examples: `App::settings_view_` (which rows the Settings tabs list), the mode switch's direction in the exit
+  code (`kExitSwitchMode` / `kExitSwitchModeBack`), its keys in the radio's settings model. A module's own state stays in its `.cpp`
+  file behind functions (the console log, the transliteration style, the key decoder).
 * **No new dependency** without a reason in the pull request; the vendored ones are listed in `THIRD_PARTY_LICENSES.txt` and
   watched by `tools/check_vendored.py`.
 * **Version and docs:** the version number is changed only for a release; user-facing changes get a line in

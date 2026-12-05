@@ -19,6 +19,7 @@
 #include "app.h"
 #include "app_settings_rows.h"
 #include "app_settings_tables.h"
+#include "cli_commands.h"
 #include "lyrics_fetcher.h"
 #include "settings.h"
 #include "terminal_ui.h"
@@ -41,7 +42,7 @@ struct SettingsProbe {
         a.color_edit_buffer_.clear();
         a.order_swap_from_ = -1;
         a.settings_col_ = 0;
-        g_settings_hifi_rows = base.bars_style == 1;
+        a.settings_view_.hifi = base.bars_style == 1;
         set_emoji_mode(base.emoji_mode);
         translit_set_style(base.latin_macrons, base.latin_wo);
         translit_set_default_hanzi(base.latin_hanzi);
@@ -50,6 +51,8 @@ struct SettingsProbe {
         a.player_.set_pause_fade(base.pause_fade);
         a.player_.set_normalization(base.normalize, static_cast<float>(base.normalize_target_lufs), static_cast<float>(base.normalize_max_boost_db));
     }
+    void set_book_layout(bool book) { a.settings_view_.book = book; }
+    const SettingsView& view() const { return a.settings_view_; }
     void select(int tab, int row) { a.settings_tab_ = tab; a.settings_row_ = row; a.settings_col_ = 0; }
     std::string value(int row, int col = 0) const { return a.settings_get_value(row, col); }
     std::vector<std::string> options(int tab, int row) const { return a.settings_options_for(tab, row); }
@@ -58,6 +61,14 @@ struct SettingsProbe {
     void cycle(int dir) { a.settings_cycle(dir); }
     std::string status() const { return a.status_line_; }
     std::string note() const { return a.settings_note_; }
+    static bool cli_has_handler(const std::string& n) {
+        for (const auto& [name, h] : App::cli_handlers()) if (n == name) return true;
+        return false;
+    }
+    static std::vector<std::string> cli_handler_names() { std::vector<std::string> v; for (const auto& e : App::cli_handlers()) v.push_back(e.first); return v; }
+    static std::vector<std::string> cli_answer_names() { std::vector<std::string> v; for (const auto& e : App::cli_answers()) v.push_back(e.first); return v; }
+    // one line of the command line, as typed / from a script / from outside (the screen is set back to the main one first)
+    std::string cli(const std::string& l, cli::Origin o) { a.mode_ = Mode::Browse; a.cli_confirm_.line.clear(); return a.cli_run(l, o); }
     // What changed against `base`: the lines of config.txt that differ, plus what the player was told.
     std::string changes() const {
         const std::string was = settings_to_text(base), now = settings_to_text(a.settings_);
@@ -70,7 +81,7 @@ struct SettingsProbe {
         for (const auto& l : nl) if (!ws.count(l) && l.rfind("##", 0) != 0) out += "  + " + l + "\n";
         for (const auto& l : wl) if (!ns.count(l) && l.rfind("##", 0) != 0) out += "  - " + l + "\n";
         out += "  player: stereo=" + std::to_string(a.player_.stereo_enabled()) + " norm=" + std::to_string(a.player_.normalization_enabled()) + "\n";
-        out += "  hifi_rows=" + std::to_string(g_settings_hifi_rows) + " swap_from=" + std::to_string(a.order_swap_from_) + " redraw=" + std::to_string(a.force_redraw_) + "\n";
+        out += "  hifi_rows=" + std::to_string(a.settings_view_.hifi) + " swap_from=" + std::to_string(a.order_swap_from_) + " redraw=" + std::to_string(a.force_redraw_) + "\n";
         return out;
     }
     std::string screen(int W, int H) const {
@@ -81,6 +92,59 @@ struct SettingsProbe {
     bool& force_redraw() { return a.force_redraw_; }
     static const char* row_key(int id) { const App::SettingsRowDef* d = App::settings_row_def(id); return d ? d->key : nullptr; }
 };
+
+// The command line, line by line: every reply (and whether it failed) of a fixed list of lines, typed, from a script and from the
+// network. Written before and after a change of the command code (MOUSIKI_CLI_DUMP=<file>) and compared, it shows every answer
+// that changed -- the way the dispatch table of cli_exec() was introduced without changing what the commands do.
+TEST(cli_dump_when_asked) {
+    const char* out = std::getenv("MOUSIKI_CLI_DUMP");
+    if (!out || !*out) return;   // (only when a record is wanted)
+    mt::TempHome home;
+    App& app = *new App;   // (never destroyed: ~App() waits for background threads that end only with the program)
+    SettingsProbe p(app);
+    const std::vector<std::string> lines = {
+        "", "bogus", "help", "help volume", "help vol", "help bogus", "?", "clear", "echo hi there", "echo", "log something",
+        "status", "now", "STATUS", "/status", "get", "get volume", "get state", "get title", "get mode", "get muted", "get Stereo", "get bogus",
+        "settings", "settings ster", "settings zzz", "set", "set Stereo", "set Stereo off", "set Stereo on", "set bogus 1", "get Stereo",
+        "timers", "in", "in x", "in 10m", "in 10m pause", "in 2h volume 30", "cancel 99", "cancel all", "timers", "wait", "wait x", "wait 1s",
+        "hooks", "scripts", "run", "run nothing", "alias", "alias zz", "alias zz = echo z", "zz", "zz extra", "alias play = x", "alias",
+        "unalias zz", "unalias zz", "if", "if playing pause", "if !playing echo not playing", "if not playing echo neg", "if bogus x", "if muted",
+        "open", "open bogus", "open console", "open settings", "open cheatsheet", "open history", "open queue", "open folders",
+        "open equalizer", "open playlist", "open scripts", "edit", "edit bad/name", "edit myscript", "library-check", "update foo",
+        "window", "window bogus", "window scope maybe", "search abc", "search", "s abc", "find", "queue", "queue list", "q",
+        "queue next abc", "queue next", "queue remove 5", "queue remove", "queue shuffle", "queue clear", "force queue clear", "queue abc",
+        "filter", "filter bogus", "filter add x y", "filter use x", "filter off", "playlists", "playlist", "playlist 1", "playlist x",
+        "track", "track 1", "track x", "book-open 1", "play", "play abc", "play 5", "pause", "pause extra", "stop", "play-pause", "pp",
+        "toggle", "next", "skip", "prev", "previous", "shuffle", "seek", "seek 10", "seek x", "volume", "volume 50", "volume +5",
+        "volume abc", "vol 30", "volume-up", "volume-down 3", "vol-up", "mute", "unmute", "toggle-mute", "playback-mode", "m", "mode",
+        "clear-queue", "clearqueue", "force clear-queue", "yes", "force", "force echo forced", "wizard", "switch-mode", "switch-mode -1",
+        "remote-view x", "quit", "exit", "yes", "force quit", "sleep 1s", "windows bogus", "echo a; echo b", "echo a; bogus; echo c",
+        "-bogus", "rescan",
+    };
+    std::ostringstream all;
+    const std::pair<cli::Origin, const char*> origins[] = {{cli::Origin::Typed, "typed"}, {cli::Origin::Script, "script"},
+                                                           {cli::Origin::Remote, "remote"}, {cli::Origin::Network, "network"}};
+    for (const auto& [origin, oname] : origins) {
+        for (const std::string& l : lines) {
+            if (origin == cli::Origin::Typed && l.find("update") != std::string::npos && l != "update foo") continue;
+            all << oname << " | " << l << " => " << p.cli(l, origin) << "\n";
+        }
+        all << oname << " | (the extra windows, filters and update are left alone)\n";
+        p.cli("cancel all", cli::Origin::Typed);
+        p.cli("unalias zz", cli::Origin::Typed);
+    }
+    std::ofstream f(out, std::ios::binary);
+    f << all.str();
+}
+
+// Every command of the table has a handler in App, or is a command of the player that remote_apply() runs (`mousiki --cmd`
+// words); every handler belongs to a command. (A new command added to the table without its code fails here.)
+TEST(cli_every_command_has_its_code) {
+    for (const cli::Command& c : cli::commands())
+        if (!SettingsProbe::cli_has_handler(c.name) && !c.remote_cmd) mt::fail(__FILE__, __LINE__, std::string("command without a handler: ") + c.name);
+    for (const std::string& name : SettingsProbe::cli_handler_names()) CHECK(cli::find_command(name) != nullptr);
+    for (const std::string& name : SettingsProbe::cli_answer_names()) CHECK(cli::find_command(name) != nullptr && !SettingsProbe::cli_has_handler(name));
+}
 
 } // namespace muisc
 
@@ -103,15 +167,15 @@ const char* const kTyped[] = {"", "abc", "true", "false", "TRUE", "on", "off", "
 // The record of one tab under the current layout flags. `full`: also every typed value and the drawn screens.
 std::string dump_tab(SettingsProbe& p, int tab, bool full) {
     std::ostringstream o;
-    const int n = settings_item_count(tab);
+    const int n = settings_item_count(p.view(), tab);
     for (int row = 0; row < n; ++row) {
         p.restore();
         p.select(tab, row);
-        const int id = settings_item_id(tab, row);
+        const int id = settings_item_id(p.view(), tab, row);
         std::string label;
         int seen = 0;
-        for (const auto& l : settings_layout(tab)) if (!l.header && seen++ == row) label = l.text;
-        o << "== tab " << tab << " row " << row << " id " << id << " \"" << label << "\" line " << settings_item_line(tab, row) << "\n";
+        for (const auto& l : settings_layout(p.view(), tab)) if (!l.header && seen++ == row) label = l.text;
+        o << "== tab " << tab << " row " << row << " id " << id << " \"" << label << "\" line " << settings_item_line(p.view(), tab, row) << "\n";
         o << "value: [" << p.value(row) << "] [" << p.value(row, 1) << "]\n";
         const std::vector<std::string> opts = p.options(tab, row);
         o << "options:";
@@ -187,12 +251,12 @@ TEST(settings_screen_rows_keep_their_rules) {
     App& app = *new App;   // (never destroyed: ~App() waits for background threads that end only with the program)
     SettingsProbe p(app);
     for (int tab : {1, 2}) {
-        const int n = settings_item_count(tab);
+        const int n = settings_item_count(p.view(), tab);
         CHECK(n > 10);
         for (int row = 0; row < n; ++row) {
             p.restore();
             p.select(tab, row);
-            const int id = settings_item_id(tab, row);
+            const int id = settings_item_id(p.view(), tab, row);
             CHECK(id >= 0);
             const std::vector<std::string> opts = p.options(tab, row);
             if (opts.empty() || commit_is_unsafe(id)) continue;
@@ -219,12 +283,11 @@ TEST(settings_screen_dump_when_asked) {
         for (int book = 0; book < 2; ++book) {
             Settings s = load_settings();
             if (variant == 1) vary(s);
-            g_settings_book_layout = book == 1;
-            g_settings_hifi_rows = s.bars_style == 1;
             {
                 SettingsProbe pre(app);
                 pre.base = s;
                 pre.restore();
+                pre.set_book_layout(book == 1);
             }
             SettingsProbe p(app);
             for (int tab : {1, 2}) {
@@ -233,7 +296,7 @@ TEST(settings_screen_dump_when_asked) {
             }
         }
     }
-    g_settings_book_layout = false;
+    SettingsProbe(app).set_book_layout(false);
     std::ofstream f(out, std::ios::binary);
     f << all.str();
 }
@@ -245,10 +308,10 @@ TEST(settings_table_rows_change_their_own_config_line) {
     SettingsProbe p(app);
     int checked = 0;
     for (int tab : {1, 2}) {
-        for (int row = 0; row < settings_item_count(tab); ++row) {
+        for (int row = 0; row < settings_item_count(p.view(), tab); ++row) {
             p.restore();   // (first: a row before may have changed the layout, e.g. Bars Style hi-fi adds rows)
             p.select(tab, row);
-            const int id = settings_item_id(tab, row);
+            const int id = settings_item_id(p.view(), tab, row);
             const char* key = SettingsProbe::row_key(id);
             if (!key) continue;
             const std::string now = p.value(row);

@@ -1,5 +1,6 @@
 #pragma once
 #include "video_fx.h"
+#include "mode_switch.h"
 #include "organigram_trees.h"
 #include "audio_backend.h"
 // Radio mode -- the 120x30 screen. Pure rendering: takes a model and a status
@@ -185,6 +186,7 @@ struct SettingsSearch {
 };
 
 struct SettingsModel {
+    ModeKeys mode_keys;    // the keys of the mode switch (read from config.txt when the radio starts): the key rows and the cheat sheet name them
     bool open = false;
     int tab = 0;                  // 0 = COLORS, 1 = GENERAL, 2 = ANIMA/VIZ, 3 = PATHS
     int row = 0;                  // COLORS: 0 .. kColorRowCount-1, GENERAL: 0 .. kOnOffRowCount-1

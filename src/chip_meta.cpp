@@ -1,6 +1,7 @@
 // Tags for retro music files (tracker modules, console music, SID): reads and writes their titles,
 // artists and years in a sidecar folder or inside the file, where the format allows it.
 #include "chip_meta.h"
+#include "durable_file.h"
 #include "chiptune.h"
 #include "path_utf8.h"
 #include "tiny_json.h"
@@ -151,7 +152,7 @@ bool write_folder(const fs::path& dir, const Folder& f, std::string& err) {
         out << tinyjson::write(root);
         if (!out) { err = "could not write " + path_utf8(sc); return false; }
     }
-    fs::rename(tmp, sc, ec);
+    durable_rename(tmp, sc, ec);
     if (ec) { err = "could not write " + path_utf8(sc) + ": " + ec.message(); fs::remove(tmp, ec); return false; }
     return true;
 }

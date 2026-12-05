@@ -1,4 +1,5 @@
 #include "video_player.h"
+#include "task_owner.h"
 #include "vivid.h"
 #include "par_pool.h"
 #include "video_timing.h"
@@ -61,7 +62,6 @@ inline void fx_even_wave_lo(float lo, float* c) {
     const float y = fx_wave_y(c);
     if (y > lo && y > 1.0f) { const float k = std::max(lo, 80.0f) / y; if (k < 1.0f) for (int i = 0; i < 3; ++i) c[i] *= k; }
 }
-inline void fx_even_wave(const VideoFxGradient& g, float* c) { fx_even_wave_lo(fx_wave_lo(g), c); }
 // The colour between two stops of the gradient (stop i0 -> i0 + 1, fr 0 .. 1) as 0 .. 255 floats. With a saturation below 100 (Video Gradient Saturation)
 // the blended colour is moved towards the grey of the same brightness (luma) -- 0 = grey, the hue and the brightness of the wave stay -- from a table made
 // once per frame; at 100 it is the plain blend, as it always was.
@@ -1311,7 +1311,7 @@ void VideoPlayer::run(uint64_t gen, double from, int w, int h) {
         std::unique_lock<std::mutex> lk(m_);
         cv_.wait(lk, [&] { return gen != gen_ || q_.size() < queue_max(frame_bytes); });
         if (gen != gen_) return;
-        if (n == 1) { const bool hwf = g_hw_decode.load(std::memory_order_relaxed); const int thf = g_decode_threads.load(std::memory_order_relaxed); std::thread(log_decode_path, path_, from, hwf, thf).detach(); }
+        if (n == 1) { const bool hwf = g_hw_decode.load(std::memory_order_relaxed); const int thf = g_decode_threads.load(std::memory_order_relaxed); background_tasks().spawn("the video decode log", [p = path_, from, hwf, thf] { log_decode_path(p, from, hwf, thf); }); }
         if (n == 1) ConsoleLog::instance().log_basic("video: first frame after " + std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started_at_).count()) + " ms (" + std::to_string(w) + "x" + std::to_string(h) + ")");
         q_.push_back(std::move(f));
         decoded_total_.fetch_add(1, std::memory_order_relaxed);

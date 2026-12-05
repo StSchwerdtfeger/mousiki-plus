@@ -2,6 +2,7 @@
 // input, estimates the output size and runs the conversions in a background thread that can be
 // cancelled.
 #include "converter.h"
+#include "durable_file.h"
 #include "path_utf8.h"
 #include "process_util.h"
 #include "utf8_util.h"
@@ -221,7 +222,7 @@ void Converter::run(std::vector<ConvertItem> items, int preset) {
             ok = rc == 0 && !cancel_.load();
         }
         if (ok) {
-            fs::rename(part, it.dst, ec);
+            durable_rename(part, it.dst, ec);
             if (ec) { ok = false; err = "could not move the result into place: " + ec.message(); }
         }
         if (!ok) fs::remove(part, ec);

@@ -1,6 +1,7 @@
 // Saved playlists: lists, renames and removes the playlist files in the playlist folder and rewrites
 // track paths when files move.
 #include "playlist_manager.h"
+#include "durable_file.h"
 #include "file_name_util.h"
 #include "local_source.h"
 #include "path_utf8.h"
@@ -115,7 +116,7 @@ int PlaylistManager::rename_paths(const fs::path& dir,
             if (!out.is_open()) continue;
             for (const auto& l : lines) out << l << "\n";
         }
-        fs::rename(tmp, p, ec);
+        durable_rename(tmp, p, ec);
         if (ec) { fs::remove(tmp, ec); continue; }
         ++changed;
     }

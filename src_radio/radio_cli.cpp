@@ -5,6 +5,7 @@
 #include "radio_app.h"
 
 #include "cli_core.h"
+#include "radio_cli_commands.h"
 #include "console_log.h"
 
 #include "path_utf8.h"
@@ -17,77 +18,6 @@ namespace cli = muisc::cli;
 
 namespace {
 
-// net: the command may come from the network (the web server /api/cli) -- a new command is CLOSED to it until its row says true.
-struct RCmd { const char* name; const char* usage; const char* help; bool net; };
-const RCmd kRadioCmds[] = {
-    {"help", "[command]", "this list, or one command", true},
-    {"update", "[check | yt-dlp]", "compare the installed yt-dlp with the newest release, or update yt-dlp (typed commands only)", false},
-    {"status", "", "what plays: station, song, volume, live / paused / behind", true},
-    {"play", "[n | words]", "tune the station under the cursor (or station n, or the first one that matches the words), or resume a paused / muted one", true},
-    {"pause", "", "pause the live stream (it keeps buffering; play continues where you were)", true},
-    {"stop", "", "stop the station", true},
-    {"play-pause", "", "pause / resume", true},
-    {"next", "", "next station", true},
-    {"prev", "", "previous station", true},
-    {"shuffle", "", "a random station", true},
-    {"tune", "<n | words>", "tune station n of the list, or the first one whose name has all the words", true},
-    {"stations", "[words]", "the stations (with their numbers), or those matching the words", true},
-    {"live", "", "back to the live edge after a pause or a rewind", true},
-    {"seek", "<seconds>", "jump back (-30) or forward in the buffered stream", true},
-    {"volume", "[+n | -n | n]", "volume (alone: show it)", true},
-    {"volume-up", "[n]", "louder (default 5)", true},
-    {"volume-down", "[n]", "quieter (default 5)", true},
-    {"mute", "", "mute", true},
-    {"unmute", "", "sound on", true},
-    {"toggle-mute", "", "mute / unmute", true},
-    {"playback-mode", "", "station order of next / prev: list <-> shuffle", true},
-    {"get", "<what>", "volume state station title artist muted behind", true},
-    {"echo", "<text>", "print text (for scripts)", true},
-    {"wait", "<time>", "a script waits: 5, 5s, 2m, 1h30m", true},
-    {"in", "<time> <command>", "run a command later: in 30m stop", true},
-    {"timers", "", "the commands waiting for their time", true},
-    {"cancel", "[n | all]", "cancel a timer (or all)", true},
-    {"if", "<condition> <command>", "playing paused stopped muted unmuted volume>50 ... (! negates)", true},
-    {"run", "<script>", "run a script from the cli folder", true},
-    {"scripts", "", "the scripts in the cli folder", true},
-    {"open", "<where>", "open console, scripts, settings, history, cheatsheet", false},
-    {"window", "<scope|spectro|milkdrop|chladni|all> [on|off|toggle]", "the extra windows (oscilloscope, spectrogram, MilkDrop, Chladni): open / close / toggle one, or all at once", false},
-    {"edit", "[script]", "the script overlay (an editor for the scripts of the cli folder)", false},
-    {"alias", "[name = commands]", "your own short name for commands (alias night = volume 25; stop); alone: list them", false},
-    {"unalias", "<name>", "remove an alias", false},
-    {"hooks", "", "the event hooks of hooks.cli (on station-change = ...)", true},
-    {"settings", "[words]", "the settings `set` can change, with their values", true},
-    {"set", "<setting> <on|off|toggle>", "change a setting and save it (not over the network)", false},
-};
-
-// The settings `set` / `get` can reach: the on / off rows of the radio (no texts, colours, paths, keys, remote app address / port / PIN).
-struct RSetting { const char* key; bool RadioSettings::*field; };
-const RSetting kRadioSettings[] = {
-    {"OnAirAscii", &RadioSettings::on_air_ascii}, {"SignBorder", &RadioSettings::sign_border}, {"PulseWave", &RadioSettings::pulse_wave}, {"DummyButtons", &RadioSettings::dummy_buttons},
-    {"Visualizer", &RadioSettings::element_visualizer}, {"StereoSound", &RadioSettings::stereo}, {"NormalizeVolume", &RadioSettings::normalize},
-    {"TuneNoise", &RadioSettings::tune_noise}, {"MarqueeScrolling", &RadioSettings::marquee}, {"UseOscilloscope", &RadioSettings::use_osci},
-    {"UseSpectrogram", &RadioSettings::use_spectro}, {"UseSphere", &RadioSettings::use_sphere},
-};
-const RSetting* find_rsetting(const std::string& key) {
-    std::string k = key;
-    for (char& c : k) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    for (const RSetting& e : kRadioSettings) {
-        std::string n = e.key;
-        for (char& c : n) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-        if (n == k) return &e;
-    }
-    return nullptr;
-}
-bool is_radio_command(const std::string& name) {
-    for (const RCmd& c : kRadioCmds) if (name == c.name) return true;
-    return false;
-}
-
-const std::pair<const char*, const char*> kRadioAlias[] = {
-    {"pp", "play-pause"}, {"toggle", "play-pause"}, {"previous", "prev"}, {"skip", "next"}, {"vol", "volume"}, {"v", "volume"}, {"m", "mute"},
-    {"?", "help"}, {"now", "status"}, {"sleep", "wait"}, {"st", "stations"}, {"t", "tune"}, {"windows", "window"},
-};
-
 std::string lower(std::string s) { for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c))); return s; }
 
 }  // namespace
@@ -96,9 +26,7 @@ std::string lower(std::string s) { for (char& c : s) c = static_cast<char>(std::
 std::filesystem::path (*muisc::radio::radio_script_locator)(const std::string&) = nullptr;
 
 std::vector<std::string> muisc::radio::radio_command_list() {
-    std::vector<std::string> v;
-    for (const RCmd& c : kRadioCmds) v.push_back(std::string(c.name) + (*c.usage ? " " : "") + c.usage + "\t" + c.help);
-    return v;
+    return radio_command_list_lines();
 }
 
 cli::State RadioApp::cli_state() const {
@@ -272,25 +200,19 @@ void RadioApp::cli_tick() {
 std::string RadioApp::cli_exec(const std::string& line_in, cli::Job& job, bool& ok) {
     const std::string line = cli::trim(line_in);
     auto fail = [&](const std::string& m) { ok = false; return m; };
-    std::string name = line, arg;
-    if (const size_t sp = line.find_first_of(" \t"); sp != std::string::npos) { name = line.substr(0, sp); arg = cli::trim(line.substr(sp + 1)); }
-    name = lower(name);
-    if (!name.empty() && name[0] == '/') name.erase(0, 1);
-    for (const auto& a : kRadioAlias) if (name == a.first) { name = a.second; break; }
-    if (name == "play" && !arg.empty()) name = "tune";   // (`play beta` plays the first station that matches, as in the player; it was ignored here)
+    std::string name, arg;
+    radio_split_command(line, name, arg);
     const bool net = job.origin == cli::Origin::Network;
     if (name == "quit" || name == "exit") {
         if (job.origin == cli::Origin::Typed) return fail("quit is not a command of the radio command line: close the radio with [" + window_key_label("Quit") + "] (`mousiki --cmd quit` does it from outside)");
         return fail("quit is not a command of the radio command line: use `mousiki --cmd quit` (there is nothing here to confirm it)");
     }
-    if (net) {   // (`force` is no command of the radio: never from the network either)
-        const RCmd* nc = nullptr;
-        for (const RCmd& c : kRadioCmds) if (name == c.name) { nc = &c; break; }
-        if (name == "force" || (nc && !nc->net)) return fail(name + " is not allowed over the network");
+    if (net) {
+        if (const std::string why = radio_network_refusal(name); !why.empty()) return fail(why);
     }
     // the aliases of the user (aliases.cli): a name that is none of the commands (a command is never shadowed)
     if (!cli_aliases_loaded) { cli_aliases = cli::load_aliases(); cli_aliases_loaded = true; }
-    if (!is_radio_command(name)) {
+    if (!find_radio_command(name)) {
         const auto it = cli_aliases.find(name);
         if (it != cli_aliases.end()) {
             const std::vector<std::string> body = cli::split_chain(it->second);
@@ -299,265 +221,57 @@ std::string RadioApp::cli_exec(const std::string& line_in, cli::Job& job, bool& 
             return "alias " + name;
         }
     }
-    if (name == "alias" || name == "unalias") {
-        cli_aliases = cli::load_aliases();
-        if (name == "unalias") {
-            if (!cli_aliases.erase(arg)) return fail("no alias " + arg);
-            cli::save_aliases(cli_aliases);
-            return "removed alias " + arg;
-        }
-        if (arg.empty()) {
-            if (cli_aliases.empty()) return "no aliases (alias night = volume 25; wait 1s; stop)";
-            std::string r;
-            for (const auto& [k, v] : cli_aliases) r += (r.empty() ? "" : "\n") + k + " = " + v;
-            return r;
-        }
-        const size_t eq = arg.find('=');
-        if (eq == std::string::npos) return fail("alias <name> = <commands>");
-        const std::string k = cli::trim(arg.substr(0, eq)), v = cli::trim(arg.substr(eq + 1));
-        std::string kl = lower(k);
-        bool builtin = is_radio_command(kl);
-        for (const auto& a : kRadioAlias) if (kl == a.first) builtin = true;
-        if (!cli::valid_name(k) || builtin || kl == "quit" || kl == "exit") return fail("\"" + k + "\" is a command or not a name (letters, digits, - _ .)");
-        if (v.empty()) return fail("alias <name> = <commands>");
-        cli_aliases[k] = v;
-        if (!cli::save_aliases(cli_aliases)) return fail("could not save " + path_utf8(cli::dir() / "aliases.cli"));
-        return "alias " + k + " = " + v;
-    }
-    if (name == "hooks") {
-        std::vector<std::string> hl;
-        std::string err, evs;
-        for (const std::string& e : cli::hook_events(true)) evs += (evs.empty() ? "" : " ") + e;
-        if (!cli::read_script("hooks", hl, err)) return "no hooks yet. Write them with `edit hooks`, one per line:  on <event> = <commands>   (events: " + evs + ";  {station} {title} {artist} {state} {volume} are filled in)";
-        const std::vector<cli::Hook> hs = cli::parse_hooks(hl, true);
-        if (hs.empty()) return "hooks.cli has no usable line for the radio. Format:  on <event> = <commands>   (events: " + evs + ")";
-        std::string r = std::to_string(hs.size()) + (hs.size() == 1 ? " hook:" : " hooks:");
-        for (const cli::Hook& h : hs) r += "\n  on " + h.event + " = " + h.chain;
-        return r;
-    }
-    if (name == "settings") {
-        std::string r;
-        int n = 0;
-        const std::string f = lower(arg);
-        for (const RSetting& e : kRadioSettings) {
-            if (!f.empty() && lower(e.key).find(f) == std::string::npos) continue;
-            ++n;
-            r += (r.empty() ? "" : "  ") + std::string(e.key) + "=" + (cfg.*(e.field) ? "true" : "false");
-        }
-        return n ? std::to_string(n) + ": " + r : "no setting contains \"" + arg + "\"";
-    }
-    if (name == "set") {
-        const std::vector<std::string> w = cli::split_words(arg);
-        if (w.size() < 2) return fail("set <setting> <on | off | toggle>  (settings lists them)");
-        const RSetting* e = find_rsetting(w[0]);
-        if (!e) return fail("unknown setting \"" + w[0] + "\" (settings lists the ones that can be set)");
-        const std::string v = lower(w[1]);
-        bool& f = cfg.*(e->field);
-        if (v == "toggle") f = !f;
-        else if (v == "true" || v == "on" || v == "yes" || v == "1") f = true;
-        else if (v == "false" || v == "off" || v == "no" || v == "0") f = false;
-        else return fail(std::string(e->key) + " is on / off (or toggle)");
-        apply_audio();
-        std::string err;
-        if (!save_radio_settings(cfg, &err)) return fail("changed, but not saved: " + err);
-        return std::string(e->key) + "=" + (f ? "true" : "false") + " (saved)";
-    }
+    // the command itself: its handler (the commands with an answer of their own), else a playback command of the radio
+    RadioCliCall call{name, arg, job, ok};
+    for (const auto& [n, h] : cli_handlers()) if (name == n) return (this->*h)(call);
+    return cli_playback_command(call);
+}
 
-    if (name == "help") {
-        if (!arg.empty()) {
-            const std::string a = lower(arg);
-            for (const RCmd& c : kRadioCmds) if (a == c.name) return std::string(c.name) + (*c.usage ? " " : "") + c.usage + "  --  " + c.help;
-            return fail("no command " + arg + " (help lists them)");
-        }
-        std::string r = "radio commands (`;` chains them, `wait 5s` pauses a script, `-cmd` goes on after an error):";
-        for (const RCmd& c : kRadioCmds) r += std::string("\n  ") + c.name + (*c.usage ? " " : "") + c.usage + "  --  " + c.help;
-        return r;
-    }
-    if (name == "window" || name == "windows") {   // the extra visualisation windows (a separate process each; SDL2 is needed)
-        const std::vector<std::string> w = cli::split_words(lower(arg));
-        if (w.empty() || w.size() > 2) return fail("window <scope|spectro|milkdrop|chladni|all> [on|off|toggle]");
-        const std::string how = w.size() > 1 ? w[1] : "toggle";
-        if (how != "on" && how != "off" && how != "toggle" && how != "open" && how != "close") return fail("window " + w[0] + " on | off | toggle");
-        struct W { const char* name; const char* alt; bool (*running)(); void (RadioApp::*toggle)(); };
-        static const W kWins[] = {
-            {"scope", "oscilloscope", &muisc::scope_window_running, &RadioApp::toggle_scope_window},
-            {"spectro", "spectrogram", &muisc::spectro_window_running, &RadioApp::toggle_spectro_window},
-            {"milkdrop", "milk", &muisc::milkdrop_window_running, &RadioApp::toggle_milkdrop_window},
-            {"chladni", "figures", &muisc::chladni_window_running, &RadioApp::toggle_chladni_window},
-        };
-        const bool all = w[0] == "all";
-        const W* one = nullptr;
-        for (const W& x : kWins) if (w[0] == x.name || w[0] == x.alt) one = &x;
-        if (!all && !one) return fail(w[0] == "video" ? "the radio has no video window" : "window: scope | spectro | milkdrop | chladni | all");
-        bool want_on;
-        if (how == "on" || how == "open") want_on = true;
-        else if (how == "off" || how == "close") want_on = false;
-        else if (all) { bool any = false; for (const W& x : kWins) any = any || x.running(); want_on = !any; }
-        else want_on = !one->running();
-        std::string done;
-        for (const W& x : kWins) {
-            if (!all && &x != one) continue;
-            if (x.running() == want_on) continue;
-            (this->*x.toggle)();
-            done += (done.empty() ? "" : ", ") + std::string(x.name) + (x.running() == want_on ? (want_on ? " opened" : " closed") : " (" + ui.model.notice + ")");
-        }
-        return done.empty() ? std::string(all ? "the windows are already " : "that window is already ") + (want_on ? "open" : "closed") : done;
-    }
-    if (name == "open" || name == "edit") {   // the screens of the radio that belong to the command line
-        UiModel& um = ui.model;
-        const bool busy = um.cheat_open || um.wizard_open || um.hmenu.open || um.settings.open || um.menu.open || um.browse.open || um.lmenu.open || um.stov.open ||
-                          um.overlay != 0 || um.scope_big || um.spectro_full || um.chladni_full || um.cliov.open;
-        if (busy) return fail("close the open screen first (ESC)");
-        if (name == "edit") {
-            const std::string n = cli::unquote(arg);
-            if (!n.empty() && !cli::valid_name(n)) return fail("not a script name: " + n);
-            cliov_open(n, "");
-            return n.empty() ? "script overlay" : "editing " + n;
-        }
-        const std::string w = lower(arg);
-        if (w == "console") console_open(0);
-        else if (w == "scripts" || w == "script") cliov_open("", "");
-        else if (w == "settings") settings_open();
-        else if (w == "history") { um.hmenu.open = true; um.hmenu.flash.clear(); um.hmenu.cursor = 0; um.hmenu.top_cursor = 0; um.hmenu.scroll = 0; }
-        else if (w == "cheatsheet" || w == "keys") { um.cheat_open = true; um.cheat_scroll = 0; }
-        else return fail("open console | scripts | settings | history | cheatsheet");
-        return "opened " + w;
-    }
-    if (name == "status") return cli_station_line() + "  mode " + (ui.model.shuffle ? "shuffle" : "list");
-    if (name == "echo") return arg;
-    if (name == "update") {   // the yt-dlp comparison / update (the module answers later: the answer goes to the status line and the command line's list)
-        const std::string a = lower(arg);
-        const bool upd = a == "yt-dlp" || a == "ytdlp" || a == "yt-dlp now";
-        if (upd && job.origin != cli::Origin::Typed) return fail("update yt-dlp changes a program on this computer: type it yourself in the command line (c:)");
-        if (!muisc::radio::radio_script_locator) return fail("update is not available in the standalone radio (it needs the scripts folder of Mousiki)");
-        bool started = false;
-        const std::string answer = muisc::ytdlp_update::run_command(arg, muisc::radio::radio_script_locator("check_update.py"), job.origin == cli::Origin::Typed, started);
-        if (!started) return fail(answer);
-        return answer;
-    }
-    if (name == "wait") {
-        double sec = 0;
-        if (!cli::parse_duration(arg, sec, 3600.0)) return fail("wait <time>: 5, 5s, 2m (at most 1h)");
-        job.waiting = true;
-        job.wait_until = std::chrono::steady_clock::now() + std::chrono::milliseconds(static_cast<long long>(sec * 1000));
-        return "waiting " + cli::duration_text(sec);
-    }
-    if (name == "in") {
-        const size_t sp = arg.find_first_of(" \t");
-        double sec = 0;
-        if (sp == std::string::npos || !cli::parse_duration(arg.substr(0, sp), sec)) return fail("in <time> <command>, e.g. in 30m stop (at most 24h)");
-        const std::string what = cli::trim(arg.substr(sp + 1));
-        if (what.empty()) return fail("in <time> <command>");
-        if (cli_timers.size() >= 50) return fail("50 timers are waiting: cancel some");
-        cli::Timer t;
-        t.at = std::chrono::steady_clock::now() + std::chrono::milliseconds(static_cast<long long>(sec * 1000));
-        t.line = what;
-        t.origin = job.origin;
-        t.id = ++cli_timer_serial;
-        cli_timers.push_back(t);
-        return "timer " + std::to_string(t.id) + ": in " + cli::duration_text(sec) + " -- " + what;
-    }
-    if (name == "timers") {
-        if (cli_timers.empty()) return "no timers";
-        std::string r;
-        const auto now = std::chrono::steady_clock::now();
-        for (const cli::Timer& t : cli_timers) r += (r.empty() ? "" : "\n") + std::string("timer ") + std::to_string(t.id) + ": in " + cli::duration_text(std::max(0.0, std::chrono::duration<double>(t.at - now).count())) + " -- " + t.line;
-        return r;
-    }
-    if (name == "cancel") {
-        if (arg.empty() || lower(arg) == "all") { const size_t n = cli_timers.size(); cli_timers.clear(); return "cancelled " + std::to_string(n) + (n == 1 ? " timer" : " timers"); }
-        const int id = std::atoi(arg.c_str());
-        for (size_t i = 0; i < cli_timers.size(); ++i) if (cli_timers[i].id == id) { cli_timers.erase(cli_timers.begin() + static_cast<long>(i)); return "cancelled timer " + std::to_string(id); }
-        return fail("no timer " + arg);
-    }
-    if (name == "if") {
-        std::vector<std::string> w = cli::split_words(arg);
-        std::string cond;
-        size_t k = 0;
-        for (; k < w.size(); ++k) {
-            const std::string lw = lower(w[k]);
-            const std::string probe = cond.empty() ? w[k] : cond + " " + w[k];
-            bool cok = false;
-            cli::eval_condition(probe, cli_state(), cok);
-            if (cok) { cond = probe; ++k; break; }
-            if (lw == "not" || lw == "!") { cond = cond.empty() ? "!" : cond + " !"; continue; }
-            return fail("if: not a condition: " + probe + " (playing paused stopped muted unmuted volume>50 ...)");
-        }
-        if (k >= w.size()) return fail("if <condition> <command>");
-        bool cok = true;
-        const bool yes = cli::eval_condition(cond, cli_state(), cok);
-        const size_t pos = cli::word_start(arg, k);   // (not arg.find(w[k]): the command word may also be part of the condition)
-        const std::string rest = pos == std::string::npos ? w[k] : arg.substr(pos);
-        if (!yes) return "(not " + cond + ")";
-        job.lines.push_front(rest);
-        return "(" + cond + ")";
-    }
-    if (name == "run") {
-        std::vector<std::string> lines;
-        std::string err;
-        const std::string n = cli::unquote(arg);
-        if (!cli::read_script(n, lines, err)) return fail(err);
-        for (size_t i = lines.size(); i-- > 0;) job.lines.push_front(lines[i]);
-        return "running " + n + " (" + std::to_string(lines.size()) + " lines)";
-    }
-    if (name == "scripts") {
-        const std::vector<std::string> n = cli::script_names();
-        if (n.empty()) return "no scripts (" + path_utf8(cli::dir()) + ")";
-        std::string r;
-        for (const std::string& s : n) r += (r.empty() ? "" : "  ") + s;
-        return r;
-    }
-    if (name == "get") {
-        const std::string k = lower(arg);
-        const RadioStatus rs = engine.status();
-        if (const RSetting* e = find_rsetting(arg)) return cfg.*(e->field) ? "true" : "false";
-        if (k == "volume") return std::to_string(rs.volume);
-        if (k == "state") return rs.state == StreamState::Idle ? "stopped" : rs.state == StreamState::Failed ? "failed" : rs.timeshift_paused ? "paused" : "playing";
-        if (k == "station") return rs.tuned_name.empty() ? rs.info.station : rs.tuned_name;
-        if (k == "title") return rs.info.title;
-        if (k == "artist") return rs.info.artist;
-        if (k == "muted") return rs.muted ? "true" : "false";
-        if (k == "behind") return std::to_string(static_cast<int>(rs.behind_sec));
-        return fail("get volume | state | station | title | artist | muted | behind, or a setting (settings)");
-    }
-    if (name == "stations" || name == "tune") {
-        const std::vector<std::string> words = cli::split_words(lower(arg));
-        auto matches = [&](const Station& s) {
-            const std::string n = lower(s.name + " " + s.genre + " " + s.country);
-            for (const std::string& w : words) if (n.find(w) == std::string::npos) return false;
-            return true;
-        };
-        if (name == "stations") {
-            std::string r;
-            int n = 0;
-            for (size_t i = 0; i < ui.stations.size(); ++i) {
-                if (!matches(ui.stations[i])) continue;
-                if (++n <= 10) r += (r.empty() ? "" : "\n") + std::to_string(i + 1) + ". " + ui.stations[i].name + (ui.stations[i].genre.empty() ? "" : "  (" + ui.stations[i].genre + ")");
-            }
-            if (!n) return words.empty() ? "no stations" : "no station matches \"" + arg + "\"";
-            return std::to_string(n) + (n == 1 ? " station" : " stations") + (n > 10 ? " (first 10)" : "") + ":\n" + r;
-        }
-        if (arg.empty()) return fail("tune <n | words>  (stations lists them)");
-        int idx = -1;
-        const bool num = std::all_of(arg.begin(), arg.end(), [](unsigned char c) { return std::isdigit(c); });
-        if (num) { idx = std::atoi(arg.c_str()) - 1; if (idx < 0 || idx >= static_cast<int>(ui.stations.size())) return fail("no station " + arg + " (1.." + std::to_string(ui.stations.size()) + ")"); }
-        else for (size_t i = 0; i < ui.stations.size(); ++i) if (matches(ui.stations[i])) { idx = static_cast<int>(i); break; }
-        if (idx < 0) return fail("no station matches \"" + arg + "\"");
-        tune_to(idx);
-        const Station& s = ui.stations[static_cast<size_t>(idx)];
-        return "tuning: " + s.name + (s.genre.empty() ? "" : "  (" + s.genre + (s.country.empty() ? "" : ", " + s.country) + ")") + "  [" + std::to_string(idx + 1) + "/" + std::to_string(ui.stations.size()) + "]";
-    }
+// ---- the commands ------------------------------------------------------------------------------------------------------------
+// One handler per command (cli_handlers() finds it by name); the playback commands (`mousiki --cmd`, the phone) are run by
+// remote_apply() in cli_playback_command(), which then says what changed.
 
-    // the commands of `mousiki --cmd`, each with an answer that says what happened
+const std::vector<std::pair<const char*, RadioApp::RadioCliHandler>>& RadioApp::cli_handlers() {
+    static const std::vector<std::pair<const char*, RadioCliHandler>> kHandlers = {
+        {"alias", &RadioApp::cli_cmd_alias},
+        {"unalias", &RadioApp::cli_cmd_alias},
+        {"hooks", &RadioApp::cli_cmd_hooks},
+        {"settings", &RadioApp::cli_cmd_settings},
+        {"set", &RadioApp::cli_cmd_set},
+        {"help", &RadioApp::cli_cmd_help},
+        {"window", &RadioApp::cli_cmd_window},
+        {"windows", &RadioApp::cli_cmd_window},
+        {"open", &RadioApp::cli_cmd_open},
+        {"edit", &RadioApp::cli_cmd_open},
+        {"status", &RadioApp::cli_cmd_status},
+        {"echo", &RadioApp::cli_cmd_echo},
+        {"update", &RadioApp::cli_cmd_update},
+        {"wait", &RadioApp::cli_cmd_wait},
+        {"in", &RadioApp::cli_cmd_in},
+        {"timers", &RadioApp::cli_cmd_timers},
+        {"cancel", &RadioApp::cli_cmd_cancel},
+        {"if", &RadioApp::cli_cmd_if},
+        {"run", &RadioApp::cli_cmd_run},
+        {"scripts", &RadioApp::cli_cmd_scripts},
+        {"get", &RadioApp::cli_cmd_get},
+        {"stations", &RadioApp::cli_cmd_stations},
+        {"tune", &RadioApp::cli_cmd_stations},
+    };
+    return kHandlers;
+}
+
+// The commands of `mousiki --cmd`, each with an answer that says what happened.
+std::string RadioApp::cli_playback_command(RadioCliCall& call) {
+    const std::string& name = call.name;
+    const std::string& arg = call.arg;
+    auto fail = [&call](const std::string& m) { return call.fail(m); };
     const RadioStatus was = engine.status();
     const bool tuned = was.state != StreamState::Idle && was.state != StreamState::Failed;
     if (name == "pause" && !tuned) return "nothing is tuned";
     if ((name == "seek" || name == "live") && !tuned) return fail("nothing is tuned");
     if (name == "seek" && std::fabs(muisc::remote::number(arg, 0.0)) < 0.5) return fail("seek <seconds>, e.g. seek -30");
     if (name == "volume" && arg.empty()) return "volume " + std::to_string(was.volume) + "%" + (was.muted ? " (muted)" : "");
-    const bool known = name == "play" || name == "pause" || name == "stop" || name == "play-pause" || name == "next" || name == "prev" || name == "shuffle" || name == "live" || name == "seek" ||
-                       name == "volume" || name == "volume-up" || name == "volume-down" || name == "mute" || name == "unmute" || name == "toggle-mute" || name == "playback-mode";
-    if (!known) return fail("unknown command \"" + name + "\" (help lists them)");
+    if (!is_radio_playback_command(name)) return fail("unknown command \"" + name + "\" (help lists them)");
     remote_apply({name, arg, "", false});
     const RadioStatus rs = engine.status();
     const std::string where = rs.tuned_name.empty() ? rs.info.station : rs.tuned_name;
@@ -578,6 +292,312 @@ std::string RadioApp::cli_exec(const std::string& line_in, cli::Job& job, bool& 
     return "ok: " + name;
 }
 
+std::string RadioApp::cli_cmd_alias(RadioCliCall& call) {
+    const std::string& name = call.name;
+    const std::string& arg = call.arg;
+    auto fail = [&call](const std::string& m) { return call.fail(m); };
+    cli_aliases = cli::load_aliases();
+    if (name == "unalias") {
+        if (!cli_aliases.erase(arg)) return fail("no alias " + arg);
+        cli::save_aliases(cli_aliases);
+        return "removed alias " + arg;
+    }
+    if (arg.empty()) {
+        if (cli_aliases.empty()) return "no aliases (alias night = volume 25; wait 1s; stop)";
+        std::string r;
+        for (const auto& [k, v] : cli_aliases) r += (r.empty() ? "" : "\n") + k + " = " + v;
+        return r;
+    }
+    const size_t eq = arg.find('=');
+    if (eq == std::string::npos) return fail("alias <name> = <commands>");
+    const std::string k = cli::trim(arg.substr(0, eq)), v = cli::trim(arg.substr(eq + 1));
+    std::string kl = lower(k);
+    const bool builtin = find_radio_command(kl) != nullptr || is_radio_short_form(kl);
+    if (!cli::valid_name(k) || builtin || kl == "quit" || kl == "exit") return fail("\"" + k + "\" is a command or not a name (letters, digits, - _ .)");
+    if (v.empty()) return fail("alias <name> = <commands>");
+    cli_aliases[k] = v;
+    if (!cli::save_aliases(cli_aliases)) return fail("could not save " + path_utf8(cli::dir() / "aliases.cli"));
+    return "alias " + k + " = " + v;
+}
+
+std::string RadioApp::cli_cmd_hooks(RadioCliCall& /*call*/) {
+    std::vector<std::string> hl;
+    std::string err, evs;
+    for (const std::string& e : cli::hook_events(true)) evs += (evs.empty() ? "" : " ") + e;
+    if (!cli::read_script("hooks", hl, err)) return "no hooks yet. Write them with `edit hooks`, one per line:  on <event> = <commands>   (events: " + evs + ";  {station} {title} {artist} {state} {volume} are filled in)";
+    const std::vector<cli::Hook> hs = cli::parse_hooks(hl, true);
+    if (hs.empty()) return "hooks.cli has no usable line for the radio. Format:  on <event> = <commands>   (events: " + evs + ")";
+    std::string r = std::to_string(hs.size()) + (hs.size() == 1 ? " hook:" : " hooks:");
+    for (const cli::Hook& h : hs) r += "\n  on " + h.event + " = " + h.chain;
+    return r;
+}
+
+std::string RadioApp::cli_cmd_settings(RadioCliCall& call) {
+    const std::string& arg = call.arg;
+    std::string r;
+    int n = 0;
+    const std::string f = lower(arg);
+    for (const RadioCliSetting& e : radio_cli_settings()) {
+        if (!f.empty() && lower(e.key).find(f) == std::string::npos) continue;
+        ++n;
+        r += (r.empty() ? "" : "  ") + std::string(e.key) + "=" + (cfg.*(e.field) ? "true" : "false");
+    }
+    return n ? std::to_string(n) + ": " + r : "no setting contains \"" + arg + "\"";
+}
+
+std::string RadioApp::cli_cmd_set(RadioCliCall& call) {
+    const std::string& arg = call.arg;
+    auto fail = [&call](const std::string& m) { return call.fail(m); };
+    const std::vector<std::string> w = cli::split_words(arg);
+    if (w.size() < 2) return fail("set <setting> <on | off | toggle>  (settings lists them)");
+    const RadioCliSetting* e = find_radio_cli_setting(w[0]);
+    if (!e) return fail("unknown setting \"" + w[0] + "\" (settings lists the ones that can be set)");
+    const std::string v = lower(w[1]);
+    bool& f = cfg.*(e->field);
+    if (v == "toggle") f = !f;
+    else if (v == "true" || v == "on" || v == "yes" || v == "1") f = true;
+    else if (v == "false" || v == "off" || v == "no" || v == "0") f = false;
+    else return fail(std::string(e->key) + " is on / off (or toggle)");
+    apply_audio();
+    std::string err;
+    if (!save_radio_settings(cfg, &err)) return fail("changed, but not saved: " + err);
+    return std::string(e->key) + "=" + (f ? "true" : "false") + " (saved)";
+}
+
+std::string RadioApp::cli_cmd_help(RadioCliCall& call) {
+    const std::string& arg = call.arg;
+    auto fail = [&call](const std::string& m) { return call.fail(m); };
+    if (!arg.empty()) {
+        const std::string a = lower(arg);
+        if (const RadioCommand* c = find_radio_command(a)) return radio_help_line(*c);
+        return fail("no command " + arg + " (help lists them)");
+    }
+    return radio_help_text();
+}
+
+std::string RadioApp::cli_cmd_window(RadioCliCall& call) {
+    const std::string& arg = call.arg;
+    auto fail = [&call](const std::string& m) { return call.fail(m); };
+    // the extra visualisation windows (a separate process each; SDL2 is needed)
+    const std::vector<std::string> w = cli::split_words(lower(arg));
+    if (w.empty() || w.size() > 2) return fail("window <scope|spectro|milkdrop|chladni|all> [on|off|toggle]");
+    const std::string how = w.size() > 1 ? w[1] : "toggle";
+    if (how != "on" && how != "off" && how != "toggle" && how != "open" && how != "close") return fail("window " + w[0] + " on | off | toggle");
+    struct W { const char* name; const char* alt; bool (*running)(); void (RadioApp::*toggle)(); };
+    static const W kWins[] = {
+        {"scope", "oscilloscope", &muisc::scope_window_running, &RadioApp::toggle_scope_window},
+        {"spectro", "spectrogram", &muisc::spectro_window_running, &RadioApp::toggle_spectro_window},
+        {"milkdrop", "milk", &muisc::milkdrop_window_running, &RadioApp::toggle_milkdrop_window},
+        {"chladni", "figures", &muisc::chladni_window_running, &RadioApp::toggle_chladni_window},
+    };
+    const bool all = w[0] == "all";
+    const W* one = nullptr;
+    for (const W& x : kWins) if (w[0] == x.name || w[0] == x.alt) one = &x;
+    if (!all && !one) return fail(w[0] == "video" ? "the radio has no video window" : "window: scope | spectro | milkdrop | chladni | all");
+    bool want_on;
+    if (how == "on" || how == "open") want_on = true;
+    else if (how == "off" || how == "close") want_on = false;
+    else if (all) { bool any = false; for (const W& x : kWins) any = any || x.running(); want_on = !any; }
+    else want_on = !one->running();
+    std::string done;
+    for (const W& x : kWins) {
+        if (!all && &x != one) continue;
+        if (x.running() == want_on) continue;
+        (this->*x.toggle)();
+        done += (done.empty() ? "" : ", ") + std::string(x.name) + (x.running() == want_on ? (want_on ? " opened" : " closed") : " (" + ui.model.notice + ")");
+    }
+    return done.empty() ? std::string(all ? "the windows are already " : "that window is already ") + (want_on ? "open" : "closed") : done;
+}
+
+std::string RadioApp::cli_cmd_open(RadioCliCall& call) {
+    const std::string& name = call.name;
+    const std::string& arg = call.arg;
+    auto fail = [&call](const std::string& m) { return call.fail(m); };
+    // the screens of the radio that belong to the command line
+    UiModel& um = ui.model;
+    const bool busy = um.cheat_open || um.wizard_open || um.hmenu.open || um.settings.open || um.menu.open || um.browse.open || um.lmenu.open || um.stov.open ||
+                      um.overlay != 0 || um.scope_big || um.spectro_full || um.chladni_full || um.cliov.open;
+    if (busy) return fail("close the open screen first (ESC)");
+    if (name == "edit") {
+        const std::string n = cli::unquote(arg);
+        if (!n.empty() && !cli::valid_name(n)) return fail("not a script name: " + n);
+        cliov_open(n, "");
+        return n.empty() ? "script overlay" : "editing " + n;
+    }
+    const std::string w = lower(arg);
+    if (w == "console") console_open(0);
+    else if (w == "scripts" || w == "script") cliov_open("", "");
+    else if (w == "settings") settings_open();
+    else if (w == "history") { um.hmenu.open = true; um.hmenu.flash.clear(); um.hmenu.cursor = 0; um.hmenu.top_cursor = 0; um.hmenu.scroll = 0; }
+    else if (w == "cheatsheet" || w == "keys") { um.cheat_open = true; um.cheat_scroll = 0; }
+    else return fail("open console | scripts | settings | history | cheatsheet");
+    return "opened " + w;
+}
+
+std::string RadioApp::cli_cmd_status(RadioCliCall& /*call*/) {
+    return cli_station_line() + "  mode " + (ui.model.shuffle ? "shuffle" : "list");
+}
+
+std::string RadioApp::cli_cmd_echo(RadioCliCall& call) {
+    const std::string& arg = call.arg;
+    return arg;
+}
+
+std::string RadioApp::cli_cmd_update(RadioCliCall& call) {
+    const std::string& arg = call.arg;
+    cli::Job& job = call.job;
+    auto fail = [&call](const std::string& m) { return call.fail(m); };
+    // the yt-dlp comparison / update (the module answers later: the answer goes to the status line and the command line's list)
+    const std::string a = lower(arg);
+    const bool upd = a == "yt-dlp" || a == "ytdlp" || a == "yt-dlp now";
+    if (upd && job.origin != cli::Origin::Typed) return fail("update yt-dlp changes a program on this computer: type it yourself in the command line (c:)");
+    if (!muisc::radio::radio_script_locator) return fail("update is not available in the standalone radio (it needs the scripts folder of Mousiki)");
+    bool started = false;
+    const std::string answer = muisc::ytdlp_update::run_command(arg, muisc::radio::radio_script_locator("check_update.py"), job.origin == cli::Origin::Typed, started);
+    if (!started) return fail(answer);
+    return answer;
+}
+
+std::string RadioApp::cli_cmd_wait(RadioCliCall& call) {
+    const std::string& arg = call.arg;
+    cli::Job& job = call.job;
+    auto fail = [&call](const std::string& m) { return call.fail(m); };
+    double sec = 0;
+    if (!cli::parse_duration(arg, sec, 3600.0)) return fail("wait <time>: 5, 5s, 2m (at most 1h)");
+    job.waiting = true;
+    job.wait_until = std::chrono::steady_clock::now() + std::chrono::milliseconds(static_cast<long long>(sec * 1000));
+    return "waiting " + cli::duration_text(sec);
+}
+
+std::string RadioApp::cli_cmd_in(RadioCliCall& call) {
+    const std::string& arg = call.arg;
+    cli::Job& job = call.job;
+    auto fail = [&call](const std::string& m) { return call.fail(m); };
+    const size_t sp = arg.find_first_of(" \t");
+    double sec = 0;
+    if (sp == std::string::npos || !cli::parse_duration(arg.substr(0, sp), sec)) return fail("in <time> <command>, e.g. in 30m stop (at most 24h)");
+    const std::string what = cli::trim(arg.substr(sp + 1));
+    if (what.empty()) return fail("in <time> <command>");
+    if (cli_timers.size() >= 50) return fail("50 timers are waiting: cancel some");
+    cli::Timer t;
+    t.at = std::chrono::steady_clock::now() + std::chrono::milliseconds(static_cast<long long>(sec * 1000));
+    t.line = what;
+    t.origin = job.origin;
+    t.id = ++cli_timer_serial;
+    cli_timers.push_back(t);
+    return "timer " + std::to_string(t.id) + ": in " + cli::duration_text(sec) + " -- " + what;
+}
+
+std::string RadioApp::cli_cmd_timers(RadioCliCall& /*call*/) {
+    if (cli_timers.empty()) return "no timers";
+    std::string r;
+    const auto now = std::chrono::steady_clock::now();
+    for (const cli::Timer& t : cli_timers) r += (r.empty() ? "" : "\n") + std::string("timer ") + std::to_string(t.id) + ": in " + cli::duration_text(std::max(0.0, std::chrono::duration<double>(t.at - now).count())) + " -- " + t.line;
+    return r;
+}
+
+std::string RadioApp::cli_cmd_cancel(RadioCliCall& call) {
+    const std::string& arg = call.arg;
+    auto fail = [&call](const std::string& m) { return call.fail(m); };
+    if (arg.empty() || lower(arg) == "all") { const size_t n = cli_timers.size(); cli_timers.clear(); return "cancelled " + std::to_string(n) + (n == 1 ? " timer" : " timers"); }
+    const int id = std::atoi(arg.c_str());
+    for (size_t i = 0; i < cli_timers.size(); ++i) if (cli_timers[i].id == id) { cli_timers.erase(cli_timers.begin() + static_cast<long>(i)); return "cancelled timer " + std::to_string(id); }
+    return fail("no timer " + arg);
+}
+
+std::string RadioApp::cli_cmd_if(RadioCliCall& call) {
+    const std::string& arg = call.arg;
+    cli::Job& job = call.job;
+    auto fail = [&call](const std::string& m) { return call.fail(m); };
+    std::vector<std::string> w = cli::split_words(arg);
+    std::string cond;
+    size_t k = 0;
+    for (; k < w.size(); ++k) {
+        const std::string lw = lower(w[k]);
+        const std::string probe = cond.empty() ? w[k] : cond + " " + w[k];
+        bool cok = false;
+        cli::eval_condition(probe, cli_state(), cok);
+        if (cok) { cond = probe; ++k; break; }
+        if (lw == "not" || lw == "!") { cond = cond.empty() ? "!" : cond + " !"; continue; }
+        return fail("if: not a condition: " + probe + " (playing paused stopped muted unmuted volume>50 ...)");
+    }
+    if (k >= w.size()) return fail("if <condition> <command>");
+    bool cok = true;
+    const bool yes = cli::eval_condition(cond, cli_state(), cok);
+    const size_t pos = cli::word_start(arg, k);   // (not arg.find(w[k]): the command word may also be part of the condition)
+    const std::string rest = pos == std::string::npos ? w[k] : arg.substr(pos);
+    if (!yes) return "(not " + cond + ")";
+    job.lines.push_front(rest);
+    return "(" + cond + ")";
+}
+
+std::string RadioApp::cli_cmd_run(RadioCliCall& call) {
+    const std::string& arg = call.arg;
+    cli::Job& job = call.job;
+    auto fail = [&call](const std::string& m) { return call.fail(m); };
+    std::vector<std::string> lines;
+    std::string err;
+    const std::string n = cli::unquote(arg);
+    if (!cli::read_script(n, lines, err)) return fail(err);
+    for (size_t i = lines.size(); i-- > 0;) job.lines.push_front(lines[i]);
+    return "running " + n + " (" + std::to_string(lines.size()) + " lines)";
+}
+
+std::string RadioApp::cli_cmd_scripts(RadioCliCall& /*call*/) {
+    const std::vector<std::string> n = cli::script_names();
+    if (n.empty()) return "no scripts (" + path_utf8(cli::dir()) + ")";
+    std::string r;
+    for (const std::string& s : n) r += (r.empty() ? "" : "  ") + s;
+    return r;
+}
+
+std::string RadioApp::cli_cmd_get(RadioCliCall& call) {
+    const std::string& arg = call.arg;
+    auto fail = [&call](const std::string& m) { return call.fail(m); };
+    const std::string k = lower(arg);
+    const RadioStatus rs = engine.status();
+    if (const RadioCliSetting* e = find_radio_cli_setting(arg)) return cfg.*(e->field) ? "true" : "false";
+    if (k == "volume") return std::to_string(rs.volume);
+    if (k == "state") return rs.state == StreamState::Idle ? "stopped" : rs.state == StreamState::Failed ? "failed" : rs.timeshift_paused ? "paused" : "playing";
+    if (k == "station") return rs.tuned_name.empty() ? rs.info.station : rs.tuned_name;
+    if (k == "title") return rs.info.title;
+    if (k == "artist") return rs.info.artist;
+    if (k == "muted") return rs.muted ? "true" : "false";
+    if (k == "behind") return std::to_string(static_cast<int>(rs.behind_sec));
+    return fail("get volume | state | station | title | artist | muted | behind, or a setting (settings)");
+}
+
+std::string RadioApp::cli_cmd_stations(RadioCliCall& call) {
+    const std::string& name = call.name;
+    const std::string& arg = call.arg;
+    auto fail = [&call](const std::string& m) { return call.fail(m); };
+    const std::vector<std::string> words = cli::split_words(lower(arg));
+    auto matches = [&](const Station& s) {
+        const std::string n = lower(s.name + " " + s.genre + " " + s.country);
+        for (const std::string& w : words) if (n.find(w) == std::string::npos) return false;
+        return true;
+    };
+    if (name == "stations") {
+        std::string r;
+        int n = 0;
+        for (size_t i = 0; i < ui.stations.size(); ++i) {
+            if (!matches(ui.stations[i])) continue;
+            if (++n <= 10) r += (r.empty() ? "" : "\n") + std::to_string(i + 1) + ". " + ui.stations[i].name + (ui.stations[i].genre.empty() ? "" : "  (" + ui.stations[i].genre + ")");
+        }
+        if (!n) return words.empty() ? "no stations" : "no station matches \"" + arg + "\"";
+        return std::to_string(n) + (n == 1 ? " station" : " stations") + (n > 10 ? " (first 10)" : "") + ":\n" + r;
+    }
+    if (arg.empty()) return fail("tune <n | words>  (stations lists them)");
+    int idx = -1;
+    const bool num = std::all_of(arg.begin(), arg.end(), [](unsigned char c) { return std::isdigit(c); });
+    if (num) { idx = std::atoi(arg.c_str()) - 1; if (idx < 0 || idx >= static_cast<int>(ui.stations.size())) return fail("no station " + arg + " (1.." + std::to_string(ui.stations.size()) + ")"); }
+    else for (size_t i = 0; i < ui.stations.size(); ++i) if (matches(ui.stations[i])) { idx = static_cast<int>(i); break; }
+    if (idx < 0) return fail("no station matches \"" + arg + "\"");
+    tune_to(idx);
+    const Station& s = ui.stations[static_cast<size_t>(idx)];
+    return "tuning: " + s.name + (s.genre.empty() ? "" : "  (" + s.genre + (s.country.empty() ? "" : ", " + s.country) + ")") + "  [" + std::to_string(idx + 1) + "/" + std::to_string(ui.stations.size()) + "]";
+}
+
 
 // CTRL+RIGHT in the command line: completes the command word. "" = nothing to add; several candidates are listed in the output.
 std::string RadioApp::cli_complete(const std::string& line) {
@@ -585,8 +605,8 @@ std::string RadioApp::cli_complete(const std::string& line) {
     const std::string word = lower(cli::trim(line));
     if (word.empty()) return std::string();
     std::vector<std::string> hits;
-    for (const RCmd& c : kRadioCmds) if (std::string(c.name).rfind(word, 0) == 0) hits.push_back(c.name);
-    for (const auto& a : kRadioAlias) if (std::string(a.first).rfind(word, 0) == 0 && std::string(a.first).size() > 1) hits.push_back(a.first);
+    for (const RadioCommand& c : radio_commands()) if (std::string(c.name).rfind(word, 0) == 0) hits.push_back(c.name);
+    for (const auto& a : radio_short_forms()) if (std::string(a.first).rfind(word, 0) == 0 && std::string(a.first).size() > 1) hits.push_back(a.first);
     if (!cli_aliases_loaded) { cli_aliases = cli::load_aliases(); cli_aliases_loaded = true; }
     for (const auto& [k, v] : cli_aliases) { (void)v; if (lower(k).rfind(word, 0) == 0) hits.push_back(k); }
     std::sort(hits.begin(), hits.end());

@@ -78,7 +78,7 @@ bool App::request_mode_switch(int dir) {
         status_line_ = "this is the only mode switched on (Settings -> GENERAL -> MODES)";
         return false;
     }
-    g_mode_switch_dir = dir;
+    switch_dir_ = dir;
     if (audiobook_ && book_ask_due()) {   // leaving the audio book: the question about a bookmark first
         book_ask_then(dir > 0 ? "Switching to the next mode" : "Switching to the previous mode", [this]() { switch_mode_ = true; quit_ = true; });
         return true;
@@ -108,10 +108,11 @@ void App::sync_after_radio() {
     settings_.remote_pin = rc.pin;
     settings_.remote_cli = rc.cli;
     settings_.remote_hosts = rc.hosts;
+    settings_.remote_shared = rc.shared;
 }
 
 void App::remote_app_apply() {
-    remote::net::configure({settings_.remote_app, settings_.remote_port, settings_.remote_pin, settings_.remote_hosts, settings_.remote_cli});
+    remote::net::configure({settings_.remote_app, settings_.remote_port, settings_.remote_pin, settings_.remote_hosts, settings_.remote_cli, settings_.remote_shared});
 }
 
 // The REMOTE APP overlay, centred on the Settings screen (absolute positions, like the screen itself).

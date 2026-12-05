@@ -112,6 +112,15 @@ std::vector<std::string> build(const State& st, const Values& val, const Style& 
         vpn ? "\x1b[38;5;203m" + std::string("or switch the VPN off; s saves the") + kR : std::string(),
         vpn ? "\x1b[38;5;203m" + std::string("settings.") + kR : std::string(),
     };
+    {   // a device of 100.64.0.0/10 (Tailscale, a phone hotspot) was turned away: say how to let it in
+        const std::string refused = remote::net::refused_shared_peer();
+        if (!refused.empty()) {
+            help.push_back("\x1b[38;5;203m" + truncate_str("Turned away: " + refused, 34) + kR);
+            help.push_back("\x1b[38;5;203m" + std::string("(Tailscale / hotspot range). Put") + kR);
+            help.push_back("\x1b[38;5;203m" + std::string("RemoteAppSharedRange=true into") + kR);
+            help.push_back("\x1b[38;5;203m" + std::string("config.txt and restart Mousiki.") + kR);
+        }
+    }
     if (!qr.empty()) {
         const size_t n = std::max(qr.size(), help.size());
         for (size_t i = 0; i < n; ++i) {

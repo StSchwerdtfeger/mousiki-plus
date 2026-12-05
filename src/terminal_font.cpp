@@ -1,5 +1,6 @@
 // Mousiki's own terminal font (see terminal_font.h).
 #include "terminal_font.h"
+#include "task_owner.h"
 #include "path_utf8.h"
 #include "process_util.h"
 #include "tiny_json.h"
@@ -459,7 +460,7 @@ static std::string apply_impl(const std::string& font_in, const std::string& lau
 #if defined(__APPLE__)
         const std::string tty = own_tty();
         if (tty.empty()) return "font: Terminal window not found";
-        std::thread([font, none, tty]() {   // in the background: macOS may first ask whether Mousiki may control Terminal
+        background_tasks().spawn("the Terminal font (osascript)", [font, none, tty]() {   // in the background: macOS may first ask whether Mousiki may control Terminal
             if (none) {
                 std::string name, size;
                 {
@@ -481,7 +482,7 @@ static std::string apply_impl(const std::string& font_in, const std::string& lau
                 g_mac_tty = tty;
                 g_mac_changed = true;
             }
-        }).detach();
+        });
         return none ? "font: Terminal's own font again" : "font: " + font + " for this Terminal window (macOS may ask once whether Mousiki may control Terminal)";
 #else
         return "font: not available here";

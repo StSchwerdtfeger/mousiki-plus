@@ -143,7 +143,7 @@ void App::queue_all_tags_resolve() {
     if (paths->empty()) return;
     spawn_bg("queue tags", [this, paths]() {
         for (const fs::path& p : *paths) {
-            if (bg_->quit.load()) return;   // quitting
+            if (bg_.stop_requested()) return;   // quitting
             std::string text = probe_all_tag_text(p);
             {
                 std::lock_guard<std::mutex> lk(row_meta_mutex_);

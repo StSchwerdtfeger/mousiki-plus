@@ -547,6 +547,7 @@ struct Settings : VizPrefs {
     std::string remote_pin;      // made (6 random digits) the first time the remote app is switched on
     std::string remote_hosts;    // RemoteAppHosts=name1,name2: names (besides IP addresses and localhost) the web server answers to (DNS rebinding check)
     bool remote_cli = false;     // RemoteAppCli=true: the web server also answers GET /api/cli (command lines for Home Assistant & co), restricted set
+    bool remote_shared = false;  // RemoteAppSharedRange=true: 100.64.0.0/10 (Tailscale, some phone hotspots) counts as the home network
     int play_mode = 0; // 0=list 1=loop(repeat) 2=shuffle 3=stop 4=queue then stop (play the queue through once, then stop)
 
     // --- console logging (config.txt: ConsoleVerbosity) -----------------
@@ -787,7 +788,7 @@ bool read_media_keys();
 // nothing else in the file changes). write_remote_app makes a PIN when it is switched on without one.
 #ifndef MOUSIKI_REMOTE_APP_CONFIG
 #define MOUSIKI_REMOTE_APP_CONFIG
-struct RemoteAppConfig { bool enabled = false; int port = 4747; std::string pin; bool cli = false; std::string hosts; };
+struct RemoteAppConfig { bool enabled = false; int port = 4747; std::string pin; bool cli = false; std::string hosts; bool shared = false; };
 #endif
 RemoteAppConfig read_remote_app();
 bool write_remote_app(RemoteAppConfig& rc);
@@ -836,6 +837,9 @@ Settings load_book_settings(const Settings& player, bool* wants_default_theme = 
 void apply_book_default_theme(Settings& s);   // app_settings.cpp (the player's program only)
 // The text save_settings() would write (used to tell whether the settings screen changed anything).
 std::string settings_to_text(const Settings& s);
+// Every key the tables of the reader and the writer describe (kSimpleSettings, kCustomSettings in settings.cpp), as written into
+// config.txt: each one is written exactly once (tests/test_settings_config_record.cpp).
+std::vector<std::string> config_table_keys();
 
 // ---- the SHIFT+o overlay: the shared rows are in viz_prefs.h; the player adds the "Display" row (what the lyrics area shows) ----
 std::string osci_row_value(const Settings& s, int row);

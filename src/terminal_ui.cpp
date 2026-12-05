@@ -1100,7 +1100,7 @@ double write_frame_async(std::string frame, int has_picture) {
     const bool pic = has_picture >= 0 ? has_picture != 0 : frame.size() >= 32 * 1024;
     {
         std::unique_lock<std::mutex> lk(w.mu);
-        if (!w.started) { w.started = true; std::thread([&w] { w.loop(); }).detach(); }
+        if (!w.started) { w.started = true; std::thread([&w] { w.loop(); }).detach(); }   // detached on purpose (task_owner.h): the terminal writer lives as long as the process
         // (the frames that wait are text and the odd picture that had to go with them; should a terminal stop reading altogether, the loop waits
         // here rather than heaping up frames without end)
         w.cv.wait(lk, [&] { return w.pending.size() < (8u << 20); });

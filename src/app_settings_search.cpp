@@ -23,7 +23,7 @@ std::string pad_to(const std::string& s, int w) {
 }  // namespace
 
 std::vector<App::SetHit> App::settings_search_build_index() {
-    g_settings_hifi_rows = settings_.bars_style == 1;
+    settings_view_.hifi = settings_.bars_style == 1;
     std::vector<SetHit> out;
     const int keep_tab = settings_tab_;
     auto add = [&](int tab, int row, const std::string& label, const std::string& category, const std::string& desc) {
@@ -34,7 +34,7 @@ std::vector<App::SetHit> App::settings_search_build_index() {
         h.label = label;
         h.category = category;
         h.value = settings_get_value(row, 0);
-        if (h.value == "0" && tab == 1 && settings_item_id(1, row) == kSidTermSize) h.value = "off";
+        if (h.value == "0" && tab == 1 && settings_item_id(settings_view_, 1, row) == kSidTermSize) h.value = "off";
         h.desc = desc;
         // (the columns are 26 and 14 wide: what is wider is cut with "..." there, and the highlighted result scrolls its whole text)
         h.cut = display_width(label) > 25 || display_width(h.value) > 13;
@@ -58,7 +58,7 @@ std::vector<App::SetHit> App::settings_search_build_index() {
     for (int tab = 1; tab <= 2; ++tab) {
         std::string cat;
         int row = 0;
-        for (const SetLine& L : settings_layout(tab)) {
+        for (const SetLine& L : settings_layout(settings_view_, tab)) {
             if (L.header) { cat = L.text; continue; }
             add(tab, row, L.text, cat, settings_row_description(L.id, settings_));
             ++row;

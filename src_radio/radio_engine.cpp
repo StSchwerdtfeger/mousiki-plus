@@ -1,6 +1,7 @@
 // The radio engine: plays the station streams, keeps a 10 second timeshift ring, records to file and
 // switches between stations.
 #include "radio_engine.h"
+#include "task_owner.h"
 #include "path_utf8.h"
 #include "scope_window.h"
 #include "milkdrop.h"
@@ -352,7 +353,7 @@ struct Recorder {
             w = wav; o = mp3; t = title;
         }
         converting.fetch_add(1);
-        std::thread([this, w, o, t, fr]() {
+        background_tasks().spawn("the mp3 conversion of a recording", [this, w, o, t, fr]() {
             std::string result;
             try {
             if (fr < kRate / 2) {   // under half a second: nothing worth keeping
@@ -370,7 +371,7 @@ struct Recorder {
             { std::lock_guard<std::mutex> lk(m); note = result; }
             serial.fetch_add(1);
             converting.fetch_sub(1);
-        }).detach();
+        });
     }
 };
 Recorder g_rec;
@@ -878,11 +879,11 @@ void RadioEngine::tune(const Station& st, int index) {
     d.meter_reset.store(true);
     d.scope.reset();
     d.fft.reset();
-    // Detached on purpose: a worker may sit in a blocking read() on a dead socket for up to the
-    // rw_timeout; tuning must never wait for that. Each holds its own shared_ptr to what it needs.
-    // (an exception that left a detached thread would end the whole program: the worker gives up on the station instead)
-    std::thread([s] { try { worker_main(s); } catch (...) { s->state.store(static_cast<int>(StreamState::Failed)); } }).detach();
-    if (!st.synthetic()) std::thread([s] { try { probe_main(s); } catch (...) {} }).detach();
+    // Never waited for when tuning: a worker may sit in a blocking read() on a dead socket for up to the rw_timeout. They are tasks of
+    // the process (task_owner.h), joined -- within a deadline -- when the program ends. Each holds its own shared_ptr to what it needs.
+    // (an exception would end in the log: the worker gives up on the station instead)
+    background_tasks().spawn("a radio stream", [s] { try { worker_main(s); } catch (...) { s->state.store(static_cast<int>(StreamState::Failed)); } });
+    if (!st.synthetic()) background_tasks().spawn("a radio stream probe", [s] { try { probe_main(s); } catch (...) {} });
 }
 
 void RadioEngine::reconnect() {

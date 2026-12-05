@@ -3696,7 +3696,9 @@ HTTP FOR HOME ASSISTANT AND SCRIPTS ON OTHER COMPUTERS: [[Header]]
 LIMITS: [[Header]]
  A name (not an IP address)   needs RemoteAppHosts=name1,name2 in config.txt (DNS rebinding protection: any
                               other Host is refused)
- Who may connect              only the home network; the PIN is needed for every call
+ Who may connect              only the home network; the PIN is needed for every call. Tailscale and some
+                              phone hotspots use 100.64-127.x: let in only with RemoteAppSharedRange=true
+                              in config.txt (internet providers give that range to other customers too)
  Which commands               the restricted set of 5.1.7
 
 HOME ASSISTANT (configuration.yaml): [[Header]]
@@ -3735,14 +3737,14 @@ ColorTabCurrent                    199
 ColorTabOther                      227
 ColorChangeFg                      231
 ColorChangeBg                      199
-ColorFocus                         183
+)WIZ",
+R"WIZ(ColorFocus                         183
 ColorInfo                          244
 ColorSearchFg                      231
 ColorSearchBg                      199
 ColorSearchInactiveFg              75
 ColorSearchInactiveBg              (empty)
-)WIZ",
-R"WIZ(ColorListInactiveFg                75
+ColorListInactiveFg                75
 ColorListInactiveBg                (empty)
 ColorListPlayingFg                 16
 ColorListPlayingBg                 182
@@ -3938,14 +3940,14 @@ OsciMusicMode                      false
 OsciCrtBeam                        false
 OsciLowRateBlanking                true
 OsciDwellBrightness                true
-OsciRoughMode                      true
+)WIZ",
+R"WIZ(OsciRoughMode                      true
 OsciImageDecay                     0.80
 OsciImageDotThreshold              0.28
 OsciImageTailBrightness            0.45
 OsciImageInterpolation             true
 OsciImageZAxis                     false
-)WIZ",
-R"WIZ(OsciImageZDepth                    0.70
+OsciImageZDepth                    0.70
 OsciImageZSource                   speed
 OsciImageTraceLength               1024
 OsciImageRotate                    false
@@ -4040,6 +4042,7 @@ PauseSphere                        false
 MediaKeys                          true
 RemoteAppCli                       false
 RemoteAppHosts                     (empty)
+RemoteAppSharedRange               false
 PlaybackMode                       list
 ShowModeText                       true
 LeaveOutDeletedFiles               true
@@ -4143,7 +4146,8 @@ KaraokeBigger                      *
 KaraokeSmaller                     _
 QueueMoveTop                       $
 CoverNext                          CTRL+Z
-ToggleLyrics                       .
+)WIZ",
+R"WIZ(ToggleLyrics                       .
 Playlist                           P
 QueueMoveUp                        4
 SleepTimer                         Z
@@ -4151,8 +4155,7 @@ Cheatsheet                         ?
 SpectroWindow                      (
 MilkdropWindow                     ;
 QueueAddEnd                        e
-)WIZ",
-R"WIZ(SpectroFull                        U
+SpectroFull                        U
 ChladniMenu                        >
 ChladniFull                        CTRL+G
 ChladniWindow                      CTRL+W

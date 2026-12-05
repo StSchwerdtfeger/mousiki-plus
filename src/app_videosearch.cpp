@@ -4,6 +4,7 @@
 // one into <download folder>/video_down. The downloaded file is named like the song and connected to it at once (video_links.h).
 // Search and download run in the background (yt-dlp); the overlay can be closed while a download runs.
 #include "app.h"
+#include "durable_file.h"
 #include "app_state_vf.h"
 #include "app_state_vs.h"
 #include "app_state_vm.h"
@@ -162,7 +163,7 @@ std::string video_make_mp3_file(const std::string& video, const fs::path& dir, c
         err = "the mp3 could not be made (is ffmpeg installed?)" + (r.out.empty() ? std::string() : ": " + r.out.substr(0, 120));
         return std::string();
     }
-    fs::rename(tmp, out, ec);
+    durable_rename(tmp, out, ec);
     if (ec) { fs::remove(tmp, ec); err = "the mp3 could not be saved: " + ec.message(); return std::string(); }
     return path_utf8(out);
 }

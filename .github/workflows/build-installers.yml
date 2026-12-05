@@ -31,8 +31,8 @@ on:
         description: "Sign the Windows files with SignPath (needs source=checkout)"
         default: "false"
       source:
-        description: "zip = the uploaded release 'mousiki-source', checkout = this repository's content"
-        default: "zip"
+        description: "checkout = this repository's content at the commit the run starts on (attested); zip = the uploaded release 'mousiki-source' (its SHA-256 is recorded in SOURCE.txt)"
+        default: "checkout"
 
 permissions:
   contents: read
@@ -68,6 +68,7 @@ jobs:
             mkdir -p packaging/input
             gh release download mousiki-source --repo "$GITHUB_REPOSITORY" --pattern mousiki-source.zip --dir packaging/input --clobber
             echo "SRC_ARGS=--zip packaging/input/mousiki-source.zip" >> "$GITHUB_ENV"
+            echo "::warning::built from the uploaded source zip, not from commit $GITHUB_SHA (SHA-256 $(sha256sum packaging/input/mousiki-source.zip | cut -d' ' -f1))"
           fi
 
       # ---- unsigned ----
@@ -88,7 +89,7 @@ jobs:
           path: ${{ runner.temp }}/to-sign/*
       - name: Sign binaries (SignPath)
         if: inputs.sign == 'true'
-        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b   # v3.2
+        uses: signpath/github-action-submit-signing-request@f6d04783b4569d051e0c80105fe66e82819d0092   # v3.0
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
@@ -125,7 +126,7 @@ jobs:
           path: ${{ runner.temp }}/installer-to-sign/*
       - name: Sign installer (SignPath)
         if: inputs.sign == 'true'
-        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b   # v3.2
+        uses: signpath/github-action-submit-signing-request@f6d04783b4569d051e0c80105fe66e82819d0092   # v3.0
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
@@ -183,6 +184,7 @@ jobs:
             mkdir -p packaging/input
             gh release download mousiki-source --repo "$GITHUB_REPOSITORY" --pattern mousiki-source.zip --dir packaging/input --clobber
             echo "SRC_ARGS=--zip packaging/input/mousiki-source.zip" >> "$GITHUB_ENV"
+            echo "::warning::built from the uploaded source zip, not from commit $GITHUB_SHA (SHA-256 $(sha256sum packaging/input/mousiki-source.zip | cut -d' ' -f1))"
           fi
       - name: Build
         run: python3 packaging/release.py build --target linux --install-deps $SRC_ARGS $BUILD_ARGS
@@ -209,6 +211,7 @@ jobs:
             mkdir -p packaging/input
             gh release download mousiki-source --repo "$GITHUB_REPOSITORY" --pattern mousiki-source.zip --dir packaging/input --clobber
             echo "SRC_ARGS=--zip packaging/input/mousiki-source.zip" >> "$GITHUB_ENV"
+            echo "::warning::built from the uploaded source zip, not from commit $GITHUB_SHA (SHA-256 $(sha256sum packaging/input/mousiki-source.zip | cut -d' ' -f1))"
           fi
       - name: Build
         run: python3 packaging/release.py build --target macos --install-deps $SRC_ARGS $BUILD_ARGS
@@ -245,6 +248,28 @@ jobs:
           mkdir -p packaging/dist
           cp collected/* packaging/dist/
           ls -l packaging/dist
+      # What the packages were built from, attested and summed with them: with source=checkout the commit is the whole answer; an
+      # uploaded zip is not part of git history, so its SHA-256 is recorded next to the commit the run started on.
+      - name: Source record
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Mousiki packages built by GitHub Actions run $GITHUB_RUN_ID ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+            echo "repository: $GITHUB_REPOSITORY"
+            echo "ref:        $GITHUB_REF"
+            echo "commit:     $GITHUB_SHA"
+            if [ "${{ inputs.source }}" = "checkout" ]; then
+              echo "source:     checkout (the files of the commit above)"
+            else
+              mkdir -p packaging/input
+              gh release download mousiki-source --repo "$GITHUB_REPOSITORY" --pattern mousiki-source.zip --dir packaging/input --clobber
+              echo "source:     zip (release 'mousiki-source', NOT the commit above; the Windows build used the commit when signed)"
+              echo "zip sha256: $(sha256sum packaging/input/mousiki-source.zip | cut -d' ' -f1)"
+            fi
+          } > packaging/dist/SOURCE.txt
+          cat packaging/dist/SOURCE.txt
+          cat packaging/dist/SOURCE.txt >> "$GITHUB_STEP_SUMMARY"
       - name: SBOM (software bill of materials)
         run: |
           VER=$(grep -oP 'project\(mousiki VERSION \K[0-9.]+' CMakeLists.txt)
@@ -278,6 +303,7 @@ jobs:
             packaging/dist/*.deb
             packaging/dist/*.dmg
             packaging/dist/*.cdx.json
+            packaging/dist/SOURCE.txt
       - name: Keep the attestation bundle
         if: ${{ steps.attest.outputs.bundle-path != '' }}
         run: cp "${{ steps.attest.outputs.bundle-path }}" packaging/dist/mousiki-release.intoto.jsonl

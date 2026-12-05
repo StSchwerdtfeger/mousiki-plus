@@ -24,10 +24,10 @@
 #endif
 
 int radio_main(int argc, char** argv) {
-    {   const muisc::ModeConfig mk = muisc::read_mode_config(); g_mode_key_next = mk.key_next; g_mode_key_prev = mk.key_prev; }
     // (Windows console set-up and the locale are done once by main() / radio_standalone.cpp.)
     const std::string mode = argc > 1 ? argv[1] : "";
     RadioApp app;
+    {   const muisc::ModeConfig mk = muisc::read_mode_config(); app.ui.model.settings.mode_keys = {mk.key_next, mk.key_prev}; }   // (the keys of the player's REFERENCE tab)
     const int rc = app.headless(argc, argv, mode);
     if (rc >= 0) return rc;
     return app.interactive();

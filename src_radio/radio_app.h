@@ -106,6 +106,7 @@ struct RadioApp {
     unsigned long gfx_tick = 0;
     bool running = true;
     bool switch_mode = false;
+    int switch_dir = 1;   // which way the mode switch goes (+1 next, -1 previous): the exit code says it (mode_switch.h)
     bool last_too_small = false;
     int last_rows = 0, last_cols = 0;
     Clock::time_point t0{};
@@ -193,6 +194,37 @@ struct RadioApp {
     void cli_step(muisc::cli::Job& job);
     void cli_finish(muisc::cli::Job& job);
     std::string cli_exec(const std::string& line, muisc::cli::Job& job, bool& ok);
+    // One command of cli_exec(): its name and argument, the job it runs in, the result (fail() sets it false). Each command has a
+    // handler (cli_handlers(), radio_cli.cpp); the playback commands go through cli_playback_command().
+    struct RadioCliCall {
+        const std::string& name;
+        const std::string& arg;
+        muisc::cli::Job& job;
+        bool& ok;
+        std::string fail(const std::string& m) { ok = false; return m; }
+    };
+    using RadioCliHandler = std::string (RadioApp::*)(RadioCliCall&);
+    static const std::vector<std::pair<const char*, RadioCliHandler>>& cli_handlers();
+    std::string cli_playback_command(RadioCliCall& call);
+    std::string cli_cmd_alias(RadioCliCall& call);
+    std::string cli_cmd_hooks(RadioCliCall& call);
+    std::string cli_cmd_settings(RadioCliCall& call);
+    std::string cli_cmd_set(RadioCliCall& call);
+    std::string cli_cmd_help(RadioCliCall& call);
+    std::string cli_cmd_window(RadioCliCall& call);
+    std::string cli_cmd_open(RadioCliCall& call);
+    std::string cli_cmd_status(RadioCliCall& call);
+    std::string cli_cmd_echo(RadioCliCall& call);
+    std::string cli_cmd_update(RadioCliCall& call);
+    std::string cli_cmd_wait(RadioCliCall& call);
+    std::string cli_cmd_in(RadioCliCall& call);
+    std::string cli_cmd_timers(RadioCliCall& call);
+    std::string cli_cmd_cancel(RadioCliCall& call);
+    std::string cli_cmd_if(RadioCliCall& call);
+    std::string cli_cmd_run(RadioCliCall& call);
+    std::string cli_cmd_scripts(RadioCliCall& call);
+    std::string cli_cmd_get(RadioCliCall& call);
+    std::string cli_cmd_stations(RadioCliCall& call);
     void cli_tick();
     // the typed command line (radio_app_cli.cpp): "c:" in the SEARCH box, the console (SHIFT+c), the script overlay ("cs:", Settings)
     std::string cli_complete(const std::string& line);   // CTRL+RIGHT: the command word completed ("" = nothing to add; candidates go to the output)

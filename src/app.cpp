@@ -1364,8 +1364,8 @@ int App::run() {
     // Coming back from the radio the App is still alive (it was only suspended): nothing is initialised or restored again.
     const bool resuming = suspended_;
     suspended_ = false;
-    g_settings_hifi_rows = settings_.bars_style == 1;
-    g_settings_book_layout = audiobook_;   // (the settings screen shows this mode's rows)
+    settings_view_.hifi = settings_.bars_style == 1;
+    settings_view_.book = audiobook_;   // (the settings screen shows this mode's rows)
     remote::start("player");
     if (!resuming) spawn_bg("tool diagnostics", []() { log_tool_diagnostics(); });   // (which ffmpeg / ffprobe / yt-dlp / python3 will be started, and their versions: in the console log)
     if (resuming) sync_after_radio();
@@ -1881,7 +1881,7 @@ int App::run() {
         chladni_pic_key_.clear();
         video_pic_key_.clear();
         remote::stop();
-        return kExitSwitchMode;
+        return mode_switch_exit(switch_dir_);
     }
     remote::stop();
     term.restore();
@@ -1904,21 +1904,25 @@ int App::run() {
 // Everything that has to happen when the player really ends (quit, or quit from the radio while the player was
 // suspended): close the play in the history, stop the audio, save, join the threads.
 bool App::wait_background(int ms) {
-    bg_->quit.store(true);                                  // the long loops stop at their next file
+    bg_.request_stop();                                     // the long loops stop at their next file
     if (current_.pcm) current_.pcm->cancelled.store(true);  // a decode that still runs lets go of its file
     const auto start = std::chrono::steady_clock::now();
     const auto until = start + std::chrono::milliseconds(ms);
     const auto kill_at = start + std::chrono::milliseconds(ms / 3);
     bool killed = false;
-    while (bg_->running.load() > 0 && std::chrono::steady_clock::now() < until) {
+    while (bg_.running() > 0 && std::chrono::steady_clock::now() < until) {
         // a task still waits after the first third of the time: most likely for a program it started (yt-dlp, the lyrics or translation
         // helper, ffprobe on a slow drive): that is ended, the task returns and the App can be closed in the proper way
         if (!killed && std::chrono::steady_clock::now() >= kill_at) { kill_all_children(); killed = true; }
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
-    const int left = bg_->running.load();
-    if (left > 0) ConsoleLog::instance().log_basic("quit: " + std::to_string(left) + " background task(s) still busy -- left to end with the program");
-    return left == 0;
+    const std::vector<std::string> left = bg_.join_for(0);   // (joins every task that has finished)
+    if (!left.empty()) {
+        std::string names;
+        for (const std::string& n : left) names += (names.empty() ? "" : ", ") + n;
+        ConsoleLog::instance().log_basic("quit: " + std::to_string(left.size()) + " background task(s) still busy -- left to end with the program: " + names);
+    }
+    return left.empty();
 }
 
 void App::shutdown() {

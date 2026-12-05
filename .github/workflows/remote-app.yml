@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880   # v6.3.0
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78   # v6.2.0
         with:
           distribution: temurin
           java-version: '17'
@@ -25,6 +25,12 @@ jobs:
       # Accept the licences so Gradle may fetch the platform it needs.
       - name: Accept the Android SDK licences
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      # The committed gradle-wrapper.jar runs before anything else is checked: it has to be Gradle's own (the checksum Gradle publishes
+      # for the 8.14 wrapper, https://gradle.org/release-checksums/). The distribution it downloads is checked by distributionSha256Sum
+      # in gradle-wrapper.properties. A new Gradle version: update both from that page.
+      - name: Check the Gradle wrapper
+        working-directory: remote_app/android
+        run: echo "7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172  gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
       - name: Build the APK
         working-directory: remote_app/android
         run: |

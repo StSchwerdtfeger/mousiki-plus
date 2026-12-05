@@ -27,5 +27,5 @@ int main(int argc, char** argv) {
 #if defined(_WIN32)
     muisc::win_console_restore();
 #endif
-    return rc == kExitSwitchMode ? 0 : rc;
+    return is_mode_switch(rc) ? 0 : rc;
 }

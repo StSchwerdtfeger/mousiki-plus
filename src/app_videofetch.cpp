@@ -5,6 +5,7 @@
 // choose one (ENTER); a single hit is the choice already. Only songs with an active choice are downloaded (into <download folder>/video_down)
 // and paired with their song.
 #include "app.h"
+#include "durable_file.h"
 #include "app_state_vf.h"
 #include "app_state_vm.h"
 #include "app_internal.h"
@@ -233,7 +234,7 @@ void App::VfState::video_fetch_save_state() {
         if (!out.is_open()) return;
         out << tinyjson::write(root);
     }
-    fs::rename(tmp, p, ec);
+    durable_rename(tmp, p, ec);
 }
 
 void App::video_fetch_refilter_keep() {
