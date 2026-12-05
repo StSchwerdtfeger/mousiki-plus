@@ -205,6 +205,11 @@ namespace {
 // Writes all of `data` to `fd` (the stdin pipe of a child) and closes it. A child that has gone already: EPIPE, and the SIGPIPE that
 // raised (blocked in this thread for the write) is taken off the pending set, so it cannot end the program.
 void feed_and_close(int fd, const std::string& data) {
+#if defined(F_SETNOSIGPIPE)
+    // macOS: no SIGPIPE at all for this pipe (write() returns EPIPE). The thread's signal mask alone was not enough there: the
+    // signal of a write to a pipe whose reader is gone ended the test program (mousiki_tests "SIGPIPE" on the macOS runner).
+    (void)fcntl(fd, F_SETNOSIGPIPE, 1);
+#endif
     sigset_t block, old;
     sigemptyset(&block);
     sigaddset(&block, SIGPIPE);

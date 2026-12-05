@@ -8626,11 +8626,16 @@ def scrobbling_overlay(binary, root, scripts):
         check(json.load(open(path, encoding="utf-8")).get("lastfm", {}).get("api_key") == key, "scrobbling: n keeps the key")
         sess.send(b"\x1b[3~", 0.6)
         sess.send("y", 1.0)
+        sess.wait_for(lambda t: "your own" not in t, 10)
         data = json.load(open(path, encoding="utf-8"))
         check(not data.get("lastfm", {}).get("api_key") and not data.get("lastfm", {}).get("api_secret"), "scrobbling: y deletes the key from the file")
         sess.send(b"\x1b", 0.8)
-        check("SCROBBLING" not in sess.text().split("Preview:")[0] or "LISTENBRAINZ" not in sess.text(), "scrobbling: ESC closes the overlay")
-        check("saved at once" in sess.text(), "scrobbling: the status line says the changes are saved at once")
+        closed = sess.wait_for(lambda t: "LISTENBRAINZ" not in t, 10)   # (a busy machine draws a moment after the key)
+        check(closed, "scrobbling: ESC closes the overlay")
+        said = sess.wait_for(lambda t: "saved at once" in t, 10)
+        if not said:
+            sess.dump("scrobbling: no 'saved at once' after ESC")
+        check(said, "scrobbling: the status line says the changes are saved at once")
         sess.send(b"\x1b", 1.0)
         check(sess.alive(), "scrobbling: the player is alive")
     finally:
