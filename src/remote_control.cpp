@@ -155,7 +155,11 @@ bool id_ok(const std::string& id) {
 
 void reply(const std::string& id, bool ok, const std::string& text) {
     if (id.compare(0, 4, "net-") == 0) {
-        net::deliver_reply(id, ok, text);
+        const char* home = std::getenv("HOME");   // (Windows too: win_bootstrap_env() sets it, UTF-8)
+#if defined(_WIN32)
+        if (!home || !*home) home = std::getenv("USERPROFILE");
+#endif
+        net::deliver_reply(id, ok, cli::hide_home_path(text, home ? home : ""));   // (no folder path naming the user goes out)
         return;
     }   // an HTTP request waits for it
     if (!g_started || !id_ok(id)) return;

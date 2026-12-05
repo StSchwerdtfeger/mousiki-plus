@@ -194,13 +194,25 @@ void queue_done(std::vector<Pending>& q, int which, size_t n) {
     drop_empty(q);
 }
 
-std::vector<Track> queue_batch(const std::vector<Pending>& q, int which) {
+std::vector<Track> queue_batch(const std::vector<Pending>& q, int which, size_t max) {
     std::vector<Track> out;
+    const size_t limit = std::max<size_t>(1, std::min(max, kBatch));
     for (const Pending& p : q) {
-        if (out.size() >= kBatch) break;
+        if (out.size() >= limit) break;
         if (waits_for(p, which)) out.push_back(p.track);
     }
     return out;
+}
+
+size_t queue_drop_old_for_lastfm(std::vector<Pending>& q, long long now) {
+    size_t n = 0;
+    for (Pending& p : q)
+        if (p.lastfm && now - p.track.started_at > kLastfmMaxAgeSec) {
+            p.lastfm = false;
+            ++n;
+        }
+    if (n) drop_empty(q);
+    return n;
 }
 
 size_t queue_count(const std::vector<Pending>& q, int which) {
@@ -372,8 +384,13 @@ Reply lastfm_reply(int http, const std::string& body) {
                 r.outcome = Outcome::Retry;
                 break;
             case 9: r.outcome = Outcome::AuthLost; break;    // invalid session key: the access was revoked
+            case 10:   // invalid API key
+            case 13:   // invalid method signature (a wrong shared secret)
+            case 26:   // API key suspended
+                r.outcome = Outcome::KeyRefused;
+                break;
             case 14: r.outcome = Outcome::NotYet; break;     // unauthorized token: not allowed in the browser (yet)
-            default: r.outcome = Outcome::Rejected; break;   // 4, 6, 10, 13, 15, 26, ...: the request is wrong; sending it again does not help
+            default: r.outcome = Outcome::Rejected; break;   // 4, 6, 15, ...: the request is wrong; sending it again does not help
         }
         return r;
     }

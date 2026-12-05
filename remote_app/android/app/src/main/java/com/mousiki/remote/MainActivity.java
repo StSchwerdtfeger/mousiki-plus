@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.net.Uri;
@@ -50,7 +51,10 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private SharedPreferences prefs;
-    private volatile boolean onRemote = false;      // the page of a Mousiki is shown (not the connect screen)
+    // The page of a Mousiki is shown (not the connect screen). Set from onPageStarted() by the address that is actually loading, never
+    // ahead of it: a page that asks for the connect screen keeps running until the connect screen replaces it, and must not find the
+    // bridge open meanwhile (get("pin"), connect(...)).
+    private volatile boolean onRemote = false;
     private String remoteBase = "";        // "http://192.168.1.20:4747"
 
     @Override
@@ -99,6 +103,11 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                onRemote = !isConnectPage(url);
+            }
+
+            @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (Build.VERSION.SDK_INT >= 23 && request.isForMainFrame() && onRemote)
                     showConnect("No answer from " + remoteBase.replace("http://", "")
@@ -141,8 +150,12 @@ public class MainActivity extends Activity {
         }
     }
 
+    private static boolean isConnectPage(String url) {
+        return url != null && (url.equals(CONNECT_PAGE) || url.startsWith(CONNECT_PAGE + "#"));
+    }
+
+    // (onRemote stays as it is until the connect screen has really started loading: see onPageStarted())
     private void showConnect(String message) {
-        onRemote = false;
         web.loadUrl(CONNECT_PAGE + (message == null || message.isEmpty() ? "" : "#" + Uri.encode(message)));
     }
 

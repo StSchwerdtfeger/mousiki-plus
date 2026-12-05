@@ -50,6 +50,7 @@ std::string row_value(const scrobble::View& v, int which) {
     if (which == 0) {
         if (v.lf_stage == 1) return "connecting ...  [ENTER] settings";
         if (v.lf_stage == 2) return "waiting for the approval in the browser  [ENTER]";
+        if (v.lf_connected && v.lf_key_refused) return "API key refused  [ENTER] settings";
         if (v.lf_connected)
             return std::string(v.lf_enabled ? "on" : "off") + " (" + (v.lf_user.empty() ? std::string("connected") : v.lf_user) + ")  [ENTER] settings";
         if (v.lf_lost) return "access revoked: connect again  [ENTER]";
@@ -115,6 +116,9 @@ std::vector<std::string> build(const State& st, const scrobble::View& v, const r
         else if (v.lf_stage == 2) {
             val = "waiting for your approval";
             tail = "[ENTER] opens the page again  [DEL] cancel";
+        } else if (v.lf_connected && v.lf_key_refused) {
+            val = "the API key was refused";
+            tail = "change LAST.FM API KEY; [DEL] disconnect";
         } else if (v.lf_connected) {
             val = "connected" + (v.lf_user.empty() ? std::string() : " as " + v.lf_user);
             tail = "[DEL] disconnect";

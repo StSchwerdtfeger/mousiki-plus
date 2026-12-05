@@ -42,7 +42,11 @@ completely on every switch; the player is only *suspended* so coming back is ins
 
 `class App` (`src/app.h`) is the whole player UI and is split by feature into `app_*.cpp`
 (`app_playback`, `app_playlist`, `app_video`, `app_milkdrop`, `app_settings*`, `app_meta*` ...). `App::run()` loops:
-read keys, `run_tick()` (poll background jobs: searches, loads, waveform, gapless), build one frame, write it.
+read keys, `run_tick()` (poll background jobs: searches, loads, waveform, gapless), build one frame, write it. Each step of that loop is
+a function of its own in `app.cpp` (`run_start`, `run_poll_terminal`, `run_frame_text`, `run_frame_pictures`, `run_write_frame`,
+`run_wait_next_frame`, `run_finish`; what they share between frames is `RunLoop`). How long to wait for the next frame is decided by a
+pure function, `frame_pace()` in `frame_pacer.h` (the frame rate per view, the calm and resting rates, the battery saver; tested
+in `tests/test_frame_pacer.cpp`).
 The screen is one big string per frame (`app_render.cpp`, `build_*_panel()` functions); `terminal_ui.cpp` diffs it against the
 previous frame and writes only what changed, so the terminal output stays small. Pictures (Kitty / Sixel) are drawn on top
 (`terminal_gfx.cpp`).
@@ -64,6 +68,7 @@ previous frame and writes only what changed, so the terminal output stays small.
   | Feature | Rules | Glue in `App` |
   |---|---|---|
   | Settings rows (GENERAL, ANIMA/VIZ) | `app_settings_rows.cpp`, one table entry per row (tests: `test_settings_screen.cpp`) | `app_settings*.cpp` |
+  | Settings screen: tab, row, field, pages, search place, unsaved flag, key undo | `settings_screen.h` (`SettingsScreen`, `App::sscreen_`; tests: `test_settings_screen_rules.cpp`) | `app_settings*.cpp` |
   | Sleep timer, equaliser presets | `sleep_timer.h`, `eq_editor.h` | `app_menus.cpp`, `app_eq.cpp` |
   | Playlist editor | `playlist_state.h` | `app_playlist.cpp` |
   | Meta editor (edits, fetch list, choices) | `meta_state.h` | `app_meta*.cpp` |
@@ -141,9 +146,14 @@ This is the most common change, and it touches several places. The tests tell yo
    words or a percentage** then needs only one entry in the table of `src/app_settings_rows.cpp` (`flag_row`, `choice_row`,
    `percent_row`, `vivid_row`): its `config.txt` key, where the value lives, the words, what a change sets in motion (`after`)
    and the status line after cycling (`status`). A row with rules of its own goes into `src/app_settings.cpp` instead: the
-   value text (`settings_get_value`), the choices (`settings_options_for`), what a change does (`settings_commit_edit` /
-   `settings_cycle`) and the status line. Use an `apply_...()` function if the change must reach the player or a worker.
-   Add a description or a preview in `src/settings_preview.cpp` (`pv_desc` for a text, or a preview kind).
+   value text (`settings_get_value`; the views', video and MilkDrop rows in `settings_value_<area>`), the choices
+   (`settings_options_for` / `settings_options_<area>`), what a change does (`settings_commit_edit` / `settings_cycle`) and the
+   status line after a step (`settings_cycle_status_<area>`). Use an `apply_...()` function if the change must reach the player or a worker.
+   Add a description or a preview in `src/settings_preview.cpp` (`pv_desc` for a text, or a preview kind: `kind_of()` picks it,
+   one `pv_draw_<kind>()` function draws it into the box). The settings screen's keys and commits are split the same way: a
+   key goes through `handle_settings_key()` (the overlays first: theme, scrobbling, remote app) to `settings_key_screen()` (search,
+   tabs, save, leave) or `settings_key_move()` and from there to `settings_key_<part>()`; a typed field has `settings_key_edit_*()`; an edited value through `settings_commit_edit()` to
+   `settings_commit_<group>()` (`typed`, `visual_words`, `video_words`, `views`, `words`, `switch`, `path`).
    `tests/test_settings_screen.cpp` drives every row (and checks that a table row changes its own `config.txt` line); with
    `MOUSIKI_SETTINGS_DUMP=<file>` it writes down what every row does, to compare before and after a change of this code
    (`MOUSIKI_SETTINGS_CONFIG_DUMP=<file>` does the same for reading every `config.txt` key).
@@ -164,12 +174,16 @@ This is the most common change, and it touches several places. The tests tell yo
 * **CI:** warnings fail the build on Linux (GCC), macOS (Clang) and Windows (MSVC `/WX`); build with `-DMOUSIKI_WERROR=ON` to see
   them before you push. A pull request also runs cppcheck and clang-tidy on itself and on its base commit: a finding the change
   adds fails it (`tools/static_findings.py`; a false positive: `// cppcheck-suppress <id>` or `// NOLINT(<check>)` at the line).
+* **Coverage:** the workflow *Coverage* (weekly, or by hand) builds with `--coverage`, runs the unit tests and the UI smoke test and
+  reports which lines they reach (a report only, nothing fails on a number): the run summary lists the files with the most lines
+  not reached, the artifact holds the HTML report. Locally: configure with `-DCMAKE_CXX_FLAGS="--coverage -O0"`, run the tests
+  (`MOUSIKI_SMOKE_SOFT_KILL=1` makes the smoke test end the player with SIGTERM, so it writes its coverage files), then `gcovr`.
 * **Fuzzing:** the parsers of outside input, the remote app's requests (with the network command path), the ID3 writer and the answers and files of scrobbling have
   libFuzzer targets (`fuzz/README.md`); the same cases run briefly with the unit tests (`tests/test_parser_robustness.cpp`).
 
 ## Conventions that keep the code readable
 
-* **Format with clang-format** (the `.clang-format` at the top; clang-format 14 or newer): `clang-format -i src/the_file.cpp` before a
+* **Format with clang-format 18** (the `.clang-format` at the top; CI uses version 18, and other versions lay some lines out differently): `clang-format -i src/the_file.cpp` before a
   pull request, only on the files you changed. It keeps comments and the order of `#include`s as they are; a table written in
   columns goes between `// clang-format off` and `// clang-format on`. Objective-C++ (`media_session_mac.mm`) has its own block in the same file.
 * **Names:** the namespace is `mousiki` (the radio's files too), macros and environment variables start with `MOUSIKI_`.

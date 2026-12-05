@@ -236,7 +236,7 @@ void App::build_theme_screen(std::ostringstream& frame, int W, int player_h) con
             }
         }
         bottom_border(MAX_Y);
-        if (leave_prompt_ == 4 && theme_->sel >= 0 && theme_->sel < n)
+        if (sscreen_.leave_prompt == 4 && theme_->sel >= 0 && theme_->sel < n)
             pos(MAX_Y + 1, 1,
                 "\x1b[1;7m" +
                     pad(" Do you want to delete theme \"" + truncate_str(theme_->list[static_cast<size_t>(theme_->sel)].name, themes::kMaxNameLen) +
@@ -383,14 +383,14 @@ void App::build_theme_screen(std::ostringstream& frame, int W, int player_h) con
         ++y;
     }
     bottom_border(MAX_Y);
-    if (leave_prompt_ == 3)
+    if (sscreen_.leave_prompt == 3)
         pos(MAX_Y + 1, 1,
             "\x1b[1;7m" +
                 pad(" Do you want to overwrite theme \"" + truncate_str(themes::sanitize_name(theme_->name), themes::kMaxNameLen) +
                         "\"? [y] Yes, overwrite  [n / ESC] No, keep editing",
                     W - 1) +
                 R);
-    else if (leave_prompt_ == 2) pos(MAX_Y + 1, 1, "\x1b[1;7m" + pad(" Unsaved theme! [s] Save it  [d] Discard it  [ESC] Keep editing", W - 1) + R);
+    else if (sscreen_.leave_prompt == 2) pos(MAX_Y + 1, 1, "\x1b[1;7m" + pad(" Unsaved theme! [s] Save it  [d] Discard it  [ESC] Keep editing", W - 1) + R);
     else
         pos(MAX_Y + 1, 1,
             legend_colored(settings_,
@@ -453,7 +453,7 @@ void App::settings_tab_colors(SettingsPaint& c) const {
     [[maybe_unused]] int& colors_first = c.colors_first;
     clip_rows = MAX_Y;
     colors_visible = std::max(1, MAX_Y - 3);
-    colors_first = colors_first_line(settings_row_, colors_visible);
+    colors_first = colors_first_line(sscreen_.row, colors_visible);
     y = 3 - colors_first;
     clip_top = 3;
     static const char* grp[22] = {"BORDER_COLOR", "DISK", "METADATA", "VIZ",    "PROGRESS_BAR", "SEARCH",    "",       "LIST",  "",    "", "QUEUE", "", "",
@@ -473,8 +473,8 @@ void App::settings_tab_colors(SettingsPaint& c) const {
         pos(y, 18, ":");
         const int ci = theme_current_index();
         const std::string tn = ci >= 0 ? theme_->list[static_cast<size_t>(ci)].name : std::string("(custom)");
-        const bool sel0 = (settings_row_ == 0 && settings_col_ == 0);
-        const bool sel1 = (settings_row_ == 0 && settings_col_ == 1);
+        const bool sel0 = (sscreen_.row == 0 && sscreen_.col == 0);
+        const bool sel1 = (sscreen_.row == 0 && sscreen_.col == 1);
         pos(y, 20, (sel0 ? HI : "") + pad(truncate_str(tn, themes::kMaxNameLen), themes::kMaxNameLen + 1) + R);
         pos(y, 50, (sel1 ? HI : "") + " CREATE THEME " + R);
         y++;
@@ -489,7 +489,7 @@ void App::settings_tab_colors(SettingsPaint& c) const {
             pos(y, 18, ":");
             pos(y, 20, pad("SMOOTHNESS", 14, false));
             pos(y, 35, ":");
-            const bool sel = (settings_row_ == 2);
+            const bool sel = (sscreen_.row == 2);
             pos(y, 38, (sel ? HI : "") + pad(settings_get_value(2, 0), 7) + R);
             if (sel) pos(y, 46, ansi_for(settings_.tab_current_color, false) + "< \u2194 >" + R);
             pos(y, 72, legend_sgr(settings_) + (settings_.border_smooth ? "frame fades from TOP to BOTTOM" : "only the bottom border line = BOTTOM") + R);
@@ -508,8 +508,8 @@ void App::settings_tab_colors(SettingsPaint& c) const {
         pos(y, 20, pad(l1n[i], 14, false));
         pos(y, 35, ":");
         {
-            bool sel = (tab_row_of_color(i) == settings_row_ && settings_col_ == 0 && mode_ != Mode::ColorEdit);
-            bool ed = (tab_row_of_color(i) == settings_row_ && settings_col_ == 0 && mode_ == Mode::ColorEdit);
+            bool sel = (tab_row_of_color(i) == sscreen_.row && sscreen_.col == 0 && mode_ != Mode::ColorEdit);
+            bool ed = (tab_row_of_color(i) == sscreen_.row && sscreen_.col == 0 && mode_ == Mode::ColorEdit);
             std::string v = ed ? edit_paint(edit_field_width()).s : pad(settings_get_value(tab_row_of_color(i), 0), 7);
             pos(y, 38, (sel ? HI : "") + (ed ? change_sgr(settings_) : "") + v + R);
         }
@@ -524,8 +524,8 @@ void App::settings_tab_colors(SettingsPaint& c) const {
         if (l2n[i][0]) {
             pos(y, 50, pad(l2n[i], 7, false));
             pos(y, 58, ":");
-            bool sel = (tab_row_of_color(i) == settings_row_ && settings_col_ == 1 && mode_ != Mode::ColorEdit);
-            bool ed = (tab_row_of_color(i) == settings_row_ && settings_col_ == 1 && mode_ == Mode::ColorEdit);
+            bool sel = (tab_row_of_color(i) == sscreen_.row && sscreen_.col == 1 && mode_ != Mode::ColorEdit);
+            bool ed = (tab_row_of_color(i) == sscreen_.row && sscreen_.col == 1 && mode_ == Mode::ColorEdit);
             std::string v = ed ? edit_paint(edit_field_width()).s : pad(settings_get_value(tab_row_of_color(i), 1), 7);
             pos(y, 61, (sel ? HI : "") + (ed ? change_sgr(settings_) : "") + v + R);
             const bool is_bg = std::string(l2n[i]) == "BG";
@@ -601,9 +601,9 @@ void App::settings_tab_general(SettingsPaint& c) const {
     [[maybe_unused]] int& y = c.y;
     [[maybe_unused]] int& colors_visible = c.colors_visible;
     [[maybe_unused]] int& colors_first = c.colors_first;
-    // GENERAL and ANIMA/VIZ: category headers and their rows (settings_layout(settings_view_, )). The list scrolls with the
+    // GENERAL and ANIMA/VIZ: category headers and their rows (settings_layout(sscreen_.view, )). The list scrolls with the
     // selected row when the terminal is too short for it.
-    const auto& lay = settings_layout(settings_view_, settings_tab_);
+    const auto& lay = settings_layout(sscreen_.view, sscreen_.tab);
     const int visible = std::max(1, MAX_Y - 3);
     const int total = static_cast<int>(lay.size());
     const int first = settings_tab_first_line(W, visible);
@@ -618,49 +618,49 @@ void App::settings_tab_general(SettingsPaint& c) const {
             pos(y, 4, header_sgr(settings_) + L.text + R);
         } else {
             const int r = row_of_line++;
-            const bool sel = (r == settings_row_ && mode_ != Mode::ColorEdit);
-            const bool ed = (r == settings_row_ && mode_ == Mode::ColorEdit);
+            const bool sel = (r == sscreen_.row && mode_ != Mode::ColorEdit);
+            const bool ed = (r == sscreen_.row && mode_ == Mode::ColorEdit);
             pos(y, 6, pad(L.id == kSidMdFavShuffle ? truncate_str("Shuffle " + md_shuffle_label(), 25) : std::string(L.text), 25));
             pos(y, 32, ":");
-            const bool buf_row = settings_tab_ == 1 && settings_item_id(settings_view_, 1, r) == kSidTrackBuffer;
-            const bool vol_row = (settings_tab_ == 1 || settings_tab_ == 2) &&
-                settings_item_id(settings_view_, settings_tab_, r) == kSidVolIndicator; // two values: the look | gradient or not
-            const bool term_row = settings_tab_ == 1 && settings_item_id(settings_view_, 1, r) == kSidTermSize; // two typed numbers: columns x rows
+            const bool buf_row = sscreen_.tab == 1 && settings_item_id(sscreen_.view, 1, r) == kSidTrackBuffer;
+            const bool vol_row = (sscreen_.tab == 1 || sscreen_.tab == 2) &&
+                settings_item_id(sscreen_.view, sscreen_.tab, r) == kSidVolIndicator; // two values: the look | gradient or not
+            const bool term_row = sscreen_.tab == 1 && settings_item_id(sscreen_.view, 1, r) == kSidTermSize; // two typed numbers: columns x rows
             std::string shown = settings_get_value(r, 0);
             // the "disk" look of the Volume Indicator is shown as two braille blocks of the animation itself
-            if ((settings_tab_ == 1 || settings_tab_ == 2) && settings_item_id(settings_view_, settings_tab_, r) == kSidVolIndicator &&
+            if ((sscreen_.tab == 1 || sscreen_.tab == 2) && settings_item_id(sscreen_.view, sscreen_.tab, r) == kSidVolIndicator &&
                 settings_.volume_indicator == kVolStyleDisk)
                 shown = volume_disk_snippet(volume_clock_angle());
             std::string v = ed ? edit_paint(edit_field_width()).s : pad(shown, buf_row ? 5 : 20);
             if (term_row) { // "[ 120 ] x [ 30 ]": the field that is lit is the one ENTER types into (LEFT / RIGHT switch)
                 const std::string c0 = settings_get_value(r, 0), c1 = settings_get_value(r, 1);
                 auto field = [&](int which, const std::string& val) {
-                    const bool mine = r == settings_row_ && settings_col_ == which;
+                    const bool mine = r == sscreen_.row && sscreen_.col == which;
                     if (ed && mine) return change_sgr(settings_) + edit_paint(5).s + R;
                     return std::string(mine && sel ? HI : "") + pad(val == "0" ? "off" : val, 5) + R;
                 };
                 pos(y, 35, field(0, c0));
                 pos(y, 41, "x");
                 pos(y, 43, field(1, c1));
-                pos(y, 49, ((sel && settings_col_ == 2) ? HI : legend_sgr(settings_)) + "[ Back to default ]" + R); // (right of the two numbers)
+                pos(y, 49, ((sel && sscreen_.col == 2) ? HI : legend_sgr(settings_)) + "[ Back to default ]" + R); // (right of the two numbers)
             } else
                 pos(y, 35,
-                    ((sel && !(buf_row && settings_col_ == 1) && !(vol_row && settings_col_ == 1)) ? HI : "") + (ed ? change_sgr(settings_) : "") +
+                    ((sel && !(buf_row && sscreen_.col == 1) && !(vol_row && sscreen_.col == 1)) ? HI : "") + (ed ? change_sgr(settings_) : "") +
                         (vol_row ? pad(shown, 9) : v) + R);
             if (vol_row) { // right of the look: "gradient" / "no gradient" (LEFT / RIGHT switch between the two, ENTER changes the one that is lit)
-                pos(y, 45, ((sel && settings_col_ == 1) ? HI : "") + (settings_.volume_gradient ? "gradient   " : "no gradient") + R);
+                pos(y, 45, ((sel && sscreen_.col == 1) ? HI : "") + (settings_.volume_gradient ? "gradient   " : "no gradient") + R);
                 if (sel) pos(y, 56, ansi_for(settings_.tab_current_color, false) + "[ENTER] change\x1b[0m");
             } else if (buf_row) { // the button to the right of the number
                 pos(y, 49,
-                    ((sel && settings_col_ == 1) ? HI : legend_sgr(settings_)) + "[ Back to default ]" + R); // (the same column as the Terminal Size one)
-            } else if (sel && !settings_options_for(settings_tab_, r).empty())
+                    ((sel && sscreen_.col == 1) ? HI : legend_sgr(settings_)) + "[ Back to default ]" + R); // (the same column as the Terminal Size one)
+            } else if (sel && !settings_options_for(sscreen_.tab, r).empty())
                 // Right behind the value, so long values such as "Cover behind Disk (Full Anima)" do not run into a fixed column.
                 pos(y, std::max(57, 35 + static_cast<int>(display_width(shown)) + 2), ansi_for(settings_.tab_current_color, false) + "< \u2194 >\x1b[0m");
         }
         y++;
     }
     scrollbar(first, visible, total); // there is more above / below
-    settings_preview_draw(frame, W, MAX_Y, settings_tab_, B); // the highlighted option, shown live on the right (wide terminals only)
+    settings_preview_draw(frame, W, MAX_Y, sscreen_.tab, B); // the highlighted option, shown live on the right (wide terminals only)
 }
 
 void App::settings_tab_paths(SettingsPaint& c) const {
@@ -683,13 +683,13 @@ void App::settings_tab_paths(SettingsPaint& c) const {
     // PATHS tab: the LOCAL PATH / DOWNLOAD PATH / PLAYLIST PATH
     // sections (build_path_rows()) -- editable path rows, each list
     // ending in a "+ new path" row except the single download folder.
-    // Scrolls as one list (viewport follows settings_row_, centered)
+    // Scrolls as one list (viewport follows sscreen_.row, centered)
     // so a long list never grows the panel past player_h; see
     // path_display_row() for how a selectable row maps to the line it
     // is drawn on.
     int display_count = path_display_total();
     int visible = std::max(1, MAX_Y - 3);
-    int cur_display = path_display_row(settings_row_);
+    int cur_display = path_display_row(sscreen_.row);
     int scroll = std::clamp(cur_display - visible / 2, 0, std::max(0, display_count - visible));
 
     int disp = 0;
@@ -726,8 +726,8 @@ void App::settings_tab_paths(SettingsPaint& c) const {
         if (in_view()) {
             pos(y, 1, B(y) + "\u2502" + R);
             pos(y, W, B(y) + "\u2502" + R);
-            const bool sel = (r.sel == settings_row_ && mode_ != Mode::ColorEdit);
-            const bool ed = (r.sel == settings_row_ && mode_ == Mode::ColorEdit);
+            const bool sel = (r.sel == sscreen_.row && mode_ != Mode::ColorEdit);
+            const bool ed = (r.sel == sscreen_.row && mode_ == Mode::ColorEdit);
             if (r.kind == PathRow::Kind::Path) {
                 // DOWNLOAD / PLAYLIST / HISTORY PATH are single paths: the section header says what they are, so the value
                 // sits right under it (no second "Download Path :" label). Local paths are numbered.
@@ -814,7 +814,7 @@ void App::settings_tab_reference(SettingsPaint& c) const {
     // category headers (kRefRows), then a read-only display of the font-mapping table (section 4 of the config, "A={A,a}" style)
     // loaded from config.txt -- as "A = A, a" rows. Combined they're
     // usually taller than the player view, so this scrolls as one list
-    // (viewport follows settings_row_, centered) rather than ever
+    // (viewport follows sscreen_.row, centered) rather than ever
     // growing the panel past player_h. See ref_display_row() for how a
     // selectable row maps to the row it's drawn on.
     std::vector<char> letters;
@@ -823,7 +823,7 @@ void App::settings_tab_reference(SettingsPaint& c) const {
     int total_selectable = kRefEnd + static_cast<int>(letters.size());
     int display_count = ref_display_row(total_selectable - 1) + 1;
     int visible = std::max(1, MAX_Y - 3);
-    int cur_display = ref_display_row(settings_row_);
+    int cur_display = ref_display_row(sscreen_.row);
     int scroll = std::clamp(cur_display - visible / 2, 0, std::max(0, display_count - visible));
 
     // Walk every display line (headers + rows) in order, only
@@ -858,8 +858,8 @@ void App::settings_tab_reference(SettingsPaint& c) const {
             pos(y, W, B(y) + "\u2502" + R);
             pos(y, 6, pad(row.label, 25));
             pos(y, 32, ":");
-            bool sel = (selectable_row == settings_row_ && mode_ != Mode::ColorEdit);
-            bool ed = (selectable_row == settings_row_ && mode_ == Mode::ColorEdit);
+            bool sel = (selectable_row == sscreen_.row && mode_ != Mode::ColorEdit);
+            bool ed = (selectable_row == sscreen_.row && mode_ == Mode::ColorEdit);
             std::string v = ed ? edit_paint(edit_field_width()).s : pad(pretty_key(settings_get_value(selectable_row, 0)), 20);
             pos(y, 35, (sel ? HI : "") + (ed ? change_sgr(settings_) : "") + v + R);
             y++;
@@ -890,7 +890,7 @@ void App::settings_tab_reference(SettingsPaint& c) const {
             pos(y, W, B(y) + "\u2502" + R);
             pos(y, 6, pad("Reset All Keys To Default", 25));
             pos(y, 32, ":");
-            const bool sel = settings_row_ == 0 && mode_ != Mode::ColorEdit;
+            const bool sel = sscreen_.row == 0 && mode_ != Mode::ColorEdit;
             pos(y, 35, (sel ? HI : "") + pad("[ENTER] reset", 20) + R);
             y++;
         }
@@ -901,7 +901,7 @@ void App::settings_tab_reference(SettingsPaint& c) const {
             pos(y, 1, B(y) + "\u2502" + R);
             pos(y, W, B(y) + "\u2502" + R);
             const auto& pair = settings_.font_map.at(c);
-            bool sel = (selectable_row == settings_row_);
+            bool sel = (selectable_row == sscreen_.row);
             std::string line = std::string(1, c) + " = " + pair.first + ", " + pair.second;
             pos(y, 6, (sel ? HI : "") + line + R);
             y++;
@@ -941,7 +941,7 @@ void App::settings_tab_about(SettingsPaint& c) const {
     // scrolled so it never exceeds player_h.
     int visible = std::max(1, MAX_Y - 3);
     int total = static_cast<int>(about_app_text().size());
-    int scroll = std::clamp(settings_row_, 0, std::max(0, total - visible));
+    int scroll = std::clamp(sscreen_.row, 0, std::max(0, total - visible));
     // the text is centred: each line in the middle of the box (by the longest line) and the block sits vertically in the
     // middle of the rows, moved two rows up; a longer text scrolls as before (then it starts at the top)
     int bw = 0;
@@ -959,7 +959,7 @@ void App::settings_tab_about(SettingsPaint& c) const {
 }
 
 void App::build_settings_screen(std::ostringstream& frame, int W, int player_h) const {
-    settings_view_.hifi = settings_.bars_style == 1; // (the Hi-Fi rows of SPECTRUM BARS are listed only with that style)
+    sscreen_.view.hifi = settings_.bars_style == 1; // (the Hi-Fi rows of SPECTRUM BARS are listed only with that style)
     // Literal port of the reference SettingsEngine::render() -- same
     // columns, same labels, same schema text, same group-blanking, same
     // divider, same tab-wrap algorithm, same gradient border (applied to
@@ -1014,15 +1014,15 @@ void App::build_settings_screen(std::ostringstream& frame, int W, int player_h) 
     // past the panel's right edge. It is not drawn at full width when still empty, because that would show
     // a red bar to the far right.
     auto edit_field_width = [&]() -> int {
-        if (settings_tab_ == 0) return 7;
-        if (settings_tab_ == 3 && path_row_is_text(settings_row_)) {
+        if (sscreen_.tab == 0) return 7;
+        if (sscreen_.tab == 3 && path_row_is_text(sscreen_.row)) {
             const int edge = std::max(10, W - 36);
             const int want = display_width(color_edit_buffer_) + 1;
             return std::min(edge, std::max(20, want));
         }
-        if (settings_tab_ == 1 && settings_item_id(settings_view_, 1, settings_row_) == kSidTrackBuffer)
+        if (sscreen_.tab == 1 && settings_item_id(sscreen_.view, 1, sscreen_.row) == kSidTrackBuffer)
             return 5; // Track Buffer (MB): five digits (at most 16384)
-        if (settings_tab_ == 1 && settings_item_id(settings_view_, 1, settings_row_) == kSidTermSize) return 5; // Terminal Size: two fields of five digits
+        if (sscreen_.tab == 1 && settings_item_id(sscreen_.view, 1, sscreen_.row) == kSidTermSize) return 5; // Terminal Size: two fields of five digits
         return 20;
     };
     // The painted value itself: selection reversed, window scrolled so the
@@ -1054,7 +1054,7 @@ void App::build_settings_screen(std::ostringstream& frame, int W, int player_h) 
     int w_track = 22; // columns used so far, every tab counted with its 3-col separator
     bool top_full = false;
     for (int i = 0; i < kSettingsTabCount; ++i) {
-        const int lab_cols = static_cast<int>(std::string(kTabNames[i]).size()) + (i == settings_tab_ ? 2 : 0);
+        const int lab_cols = static_cast<int>(std::string(kTabNames[i]).size()) + (i == sscreen_.tab ? 2 : 0);
         const int tab_cols = 5 + lab_cols;
         // Assume this tab is the last on the line (trailing "─" = 1 column).
         if (!top_full && w_track + tab_cols + 1 <= W - 1) {
@@ -1075,10 +1075,10 @@ void App::build_settings_screen(std::ostringstream& frame, int W, int player_h) 
     add("\u250c\u2500 SETTINGS \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510", "\u2502                    \u2514", 22);
     for (size_t idx = 0; idx < top_tabs.size(); ++idx) {
         int i = top_tabs[idx];
-        std::string lab = (i == settings_tab_) ? ("[" + std::string(kTabNames[i]) + "]") : kTabNames[i];
+        std::string lab = (i == sscreen_.tab) ? ("[" + std::string(kTabNames[i]) + "]") : kTabNames[i];
         int lab_len = static_cast<int>(lab.size());
         bool is_last = (idx == top_tabs.size() - 1);
-        add("  " + R + ansi_for(i == settings_tab_ ? settings_.tab_current_color : settings_.tab_other_color, false) + lab + R + B(1) + "  \u250c",
+        add("  " + R + ansi_for(i == sscreen_.tab ? settings_.tab_current_color : settings_.tab_other_color, false) + lab + R + B(1) + "  \u250c",
             repeat("\u2500", 4 + lab_len) + "\u2518", 5 + lab_len);
         if (is_last) add("\u2500", " ", 1);
         else add("\u2500\u2500\u2510", "  \u2514", 3);
@@ -1092,16 +1092,16 @@ void App::build_settings_screen(std::ostringstream& frame, int W, int player_h) 
     int y = 3;
     int colors_visible = 0, colors_first = 0;
     SettingsPaint c{frame, W, player_h, MAX_Y, R, HI, B, pos, scrollbar, edit_field_width, edit_paint, clip_rows, clip_top, y, colors_visible, colors_first};
-    if (ssearch_.active) {
+    if (sscreen_.search.active) {
         settings_search_paint(frame, W, MAX_Y, B);
         y = MAX_Y;
     } // (app_settings_search.cpp: the results replace the tab; the tab bar follows the highlighted result)
-    else if (settings_tab_ == 0)
+    else if (sscreen_.tab == 0)
         settings_tab_colors(c);
-    else if (settings_tab_ == 1 || settings_tab_ == 2) settings_tab_general(c);
-    else if (settings_tab_ == 3) settings_tab_paths(c);
-    else if (settings_tab_ == 4) settings_tab_reference(c);
-    else if (settings_tab_ == 5) settings_tab_about(c);
+    else if (sscreen_.tab == 1 || sscreen_.tab == 2) settings_tab_general(c);
+    else if (sscreen_.tab == 3) settings_tab_paths(c);
+    else if (sscreen_.tab == 4) settings_tab_reference(c);
+    else if (sscreen_.tab == 5) settings_tab_about(c);
 
     while (y < MAX_Y) {
         pos(y, 1, B(y) + "\u2502" + R);
@@ -1124,7 +1124,7 @@ void App::build_settings_screen(std::ostringstream& frame, int W, int player_h) 
         for (int i : bot_tabs) {
             const int seg_cols = static_cast<int>(std::string(kTabNames[i]).size()) + 5;
             if (bot_cols + seg_cols > W - 1) break;
-            bot += (i == settings_tab_ ? " [" + std::string(kTabNames[i]) + "] \u2500" : "  " + std::string(kTabNames[i]) + "  \u2500");
+            bot += (i == sscreen_.tab ? " [" + std::string(kTabNames[i]) + "] \u2500" : "  " + std::string(kTabNames[i]) + "  \u2500");
             bot_cols += seg_cols;
         }
         const int rem_bot = std::max(0, W - 1 - bot_cols); // columns of "\u2500" before the corner
@@ -1134,8 +1134,9 @@ void App::build_settings_screen(std::ostringstream& frame, int W, int player_h) 
 
     // While a field is being edited (ENTER), TAB and the arrows stay in it:
     // LEFT/RIGHT move the caret, and only ENTER (apply) or ESC (cancel) leave.
-    if (leave_prompt_ == 1) pos(y, 1, "\x1b[1;7m" + pad(" Unsaved changes! [s] Save and leave  [d] Discard and leave  [ESC] Keep editing", W - 1) + "\x1b[0m");
-    else if (ssearch_.active)
+    if (sscreen_.leave_prompt == 1)
+        pos(y, 1, "\x1b[1;7m" + pad(" Unsaved changes! [s] Save and leave  [d] Discard and leave  [ESC] Keep editing", W - 1) + "\x1b[0m");
+    else if (sscreen_.search.active)
         pos(y, 1,
             legend_colored(settings_,
                            truncate_str("[ESC] Clear / back  [ENTER] Go to the option  [\u2191\u2193] Choose  [SHIFT+\u2191\u2193] Jump 5  (type to search)",
@@ -1148,12 +1149,12 @@ void App::build_settings_screen(std::ostringstream& frame, int W, int player_h) 
                 truncate_str(
                     mode_ == Mode::ColorEdit
                         ? "[ENTER] Apply  [ESC] Cancel  [\u2190\u2192] Cursor  [SHIFT+\u2190\u2192] Mark  [HOME/END] Jump  [Ctrl+C/X/V] Copy/Cut/Paste"
-                        : settings_tab_ == 4 ? "[SHIFT+\u2190\u2192/TAB] Switch tab  [" + hotkey_text("HKeySearch", "/") +
+                        : sscreen_.tab == 4 ? "[SHIFT+\u2190\u2192/TAB] Switch tab  [" + hotkey_text("HKeySearch", "/") +
                             "] Search  [ENTER] Change  [DEL] Default  [Ctrl+Shift+U] Undo  [s] Save settings  [SHIFT+\u2191\u2193] Page  [ESC/q] Discard"
-                        : settings_tab_ == 0 ? "[SHIFT+\u2190\u2192/TAB] Switch tab  [" + hotkey_text("HKeySearch", "/") +
+                        : sscreen_.tab == 0 ? "[SHIFT+\u2190\u2192/TAB] Switch tab  [" + hotkey_text("HKeySearch", "/") +
                             "] Search  [ENTER] Edit  [e] Edit/Save current state  [SHIFT+e/i] Ex-/Import theme  [s] Save settings  [SHIFT+\u2191\u2193] Page  "
                             "[ESC/q] Discard"
-                                             : "[SHIFT+\u2190\u2192/TAB] Switch tab  [" + hotkey_text("HKeySearch", "/") +
+                                            : "[SHIFT+\u2190\u2192/TAB] Switch tab  [" + hotkey_text("HKeySearch", "/") +
                             "] Search  [ENTER] Edit  [s] Save settings  [SHIFT+\u2191\u2193] Page  [ESC/q] Discard",
                     std::max(1, W - 1))) +
                 "\x1b[0m");
@@ -1167,8 +1168,8 @@ void App::build_settings_screen(std::ostringstream& frame, int W, int player_h) 
     // path or error message just ends early instead of wrapping.
     // (the message of the last change is shown even when there are unsaved changes, so a change that made
     // the settings differ from the saved ones still shows its message)
-    if (settings_dirty_ && status_line_.empty()) pos(y, 1, "\x1b[38;5;246mUnsaved changes! Save with `s` or discard with `ESC`.\x1b[0m");
-    else if (settings_dirty_) pos(y, 1, "\x1b[38;5;246m" + truncate_str(status_line_, std::max(1, W - 2 - 11)) + "\x1b[0m\x1b[33m (unsaved)\x1b[0m");
+    if (sscreen_.dirty && status_line_.empty()) pos(y, 1, "\x1b[38;5;246mUnsaved changes! Save with `s` or discard with `ESC`.\x1b[0m");
+    else if (sscreen_.dirty) pos(y, 1, "\x1b[38;5;246m" + truncate_str(status_line_, std::max(1, W - 2 - 11)) + "\x1b[0m\x1b[33m (unsaved)\x1b[0m");
     else if (!status_line_.empty()) pos(y, 1, "\x1b[38;5;246m" + truncate_str(status_line_, W - 2) + "\x1b[0m");
 
     // 4. In-place text editing cursor placement.
@@ -1181,48 +1182,48 @@ void App::build_settings_screen(std::ostringstream& frame, int W, int player_h) 
         const size_t ec = std::min(edit_caret_, color_edit_buffer_.size());
         const size_t ea = std::min(edit_anchor_, color_edit_buffer_.size());
         const int caret_col = paint_edit_field(color_edit_buffer_, ec, ea, edit_field_width(), "", false).caret;
-        if (settings_tab_ == 0) {
-            const int cc = std::max(0, color_row_of_tab(settings_row_));
-            int cy = 3 + colors_line_of(cc) - colors_first_line(settings_row_, std::max(1, MAX_Y - 3));
-            int cx = ((settings_col_ == 0) ? 38 : 61) + caret_col;
+        if (sscreen_.tab == 0) {
+            const int cc = std::max(0, color_row_of_tab(sscreen_.row));
+            int cy = 3 + colors_line_of(cc) - colors_first_line(sscreen_.row, std::max(1, MAX_Y - 3));
+            int cx = ((sscreen_.col == 0) ? 38 : 61) + caret_col;
             frame << "\x1b[" << cy << ";" << cx << "H\x1b[?25h";
         } else {
-            int cy = 3 + settings_row_;
+            int cy = 3 + sscreen_.row;
             int cx = 35 + caret_col;
-            if (settings_tab_ == 1 && settings_item_id(settings_view_, 1, settings_row_) == kSidTermSize && settings_col_ == 1)
+            if (sscreen_.tab == 1 && settings_item_id(sscreen_.view, 1, sscreen_.row) == kSidTermSize && sscreen_.col == 1)
                 cx = 43 + caret_col; // the rows field of "[ 120 ] x [ 30 ]"
-            if (settings_tab_ == 3) {
-                const PathRow cr = path_row(settings_row_);
+            if (sscreen_.tab == 3) {
+                const PathRow cr = path_row(sscreen_.row);
                 (void)cr;
             }
-            if (settings_tab_ == 1 || settings_tab_ == 2) {
+            if (sscreen_.tab == 1 || sscreen_.tab == 2) {
                 // GENERAL and ANIMA/VIZ scroll when the terminal is short: recompute the exact scroll the renderer used.
                 const int visible = std::max(1, MAX_Y - 3);
-                cy = 3 + (settings_item_line(settings_view_, settings_tab_, settings_row_) - settings_tab_first_line(W, visible));
-            } else if (settings_tab_ == 3) {
+                cy = 3 + (settings_item_line(sscreen_.view, sscreen_.tab, sscreen_.row) - settings_tab_first_line(W, visible));
+            } else if (sscreen_.tab == 3) {
                 // PATHS tab scrolls once its row list exceeds the visible
                 // window. Recompute the same scroll offset used when
-                // rendering (see the settings_tab_==3 branch above, and
+                // rendering (see the sscreen_.tab==3 branch above, and
                 // path_display_row()) so the text cursor lands on the row
                 // actually drawn there. Reached only for path rows -- an
                 // AddPath row opens a new empty path row before editing.
                 int visible = std::max(1, MAX_Y - 3);
-                int cur_display = path_display_row(settings_row_);
+                int cur_display = path_display_row(sscreen_.row);
                 int display_count = path_display_total();
                 int scroll = std::clamp(cur_display - visible / 2, 0, std::max(0, display_count - visible));
                 cy = 3 + (cur_display - scroll);
-            } else if (settings_tab_ == 4) {
+            } else if (sscreen_.tab == 4) {
                 // Reference tab scrolls once its row list exceeds the
                 // visible window -- the common case, since it holds every
                 // rebindable hotkey plus any font-map rows. Recompute the
                 // same scroll offset used when rendering (see the
-                // settings_tab_==4 branch above, and ref_display_row()) so
+                // sscreen_.tab==4 branch above, and ref_display_row()) so
                 // the text cursor lands on the row actually drawn there
                 // instead of one that's already scrolled off-screen. Reached
                 // only for the rebindable hotkeys -- the Enter handler
                 // blocks ColorEdit for the read-only font-map rows.
                 int visible = std::max(1, MAX_Y - 3);
-                int cur_display = ref_display_row(settings_row_);
+                int cur_display = ref_display_row(sscreen_.row);
                 std::vector<char> letters;
                 for (char c = 'A'; c <= 'Z'; ++c)
                     if (settings_.font_map.count(c)) letters.push_back(c);

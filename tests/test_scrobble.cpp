@@ -1,5 +1,6 @@
 // Scrobbling (scrobble.h, scrobble_service.h, scrobble_overlay.h, md5.h): the rules, the texts that go to Last.fm / ListenBrainz and
 // to curl, the answers, the files, and the whole worker against a fake network -- no request ever leaves the test.
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -220,7 +221,9 @@ TEST(scrobble_lastfm_answers) {
     CHECK(lastfm_reply(200, R"({"error":16})").outcome == Outcome::Retry);
     CHECK(lastfm_reply(429, R"({"error":29})").outcome == Outcome::Retry);
     CHECK(lastfm_reply(400, R"({"error":6,"message":"Invalid parameters"})").outcome == Outcome::Rejected);
-    CHECK(lastfm_reply(200, R"({"error":13})").outcome == Outcome::Rejected);
+    CHECK(lastfm_reply(200, R"({"error":13})").outcome == Outcome::KeyRefused);   // a wrong shared secret: the key, not the scrobbles
+    CHECK(lastfm_reply(403, R"({"error":10,"message":"Invalid API key"})").outcome == Outcome::KeyRefused);
+    CHECK(lastfm_reply(403, R"({"error":26,"message":"Suspended API key"})").outcome == Outcome::KeyRefused);
     CHECK(lastfm_reply(0, "").outcome == Outcome::Retry);
     CHECK(lastfm_reply(502, "<html>bad gateway</html>").outcome == Outcome::Retry);
     CHECK(lastfm_reply(404, "<html>").outcome == Outcome::Rejected);
@@ -696,6 +699,124 @@ TEST(scrobble_worker_thread_sends_and_stops) {
     CHECK(owner.stop_and_join(3000).empty());   // the worker ends when asked (it looks at the stop twice a second)
     CHECK(s.queue().empty());
     CHECK(fs::exists(td.dir / "scrobble_queue.json") && queue_from_json(slurp(td.dir / "scrobble_queue.json")).empty());
+}
+
+namespace {
+int listens_in(const std::string& body) {
+    int n = 0;
+    for (size_t at = body.find("\"listened_at\""); at != std::string::npos; at = body.find("\"listened_at\"", at + 1)) ++n;
+    return n;
+}
+}  // namespace
+
+TEST(scrobble_a_refused_batch_loses_only_the_bad_scrobble) {
+    TempDir td;
+    {
+        Accounts a;
+        a.listenbrainz.token = "0123abcd-ef01-2345-6789-abcdef012345";
+        a.now_playing = false;
+        std::ofstream(td.dir / "scrobble.json") << accounts_to_json(a);
+    }
+    // the service refuses every request that holds A5 (a listen it does not take); the others it takes
+    std::vector<int> sizes;
+    std::vector<std::string> accepted;
+    Scrobbler s(td.dir, [&](const HttpRequest& r) {
+        sizes.push_back(listens_in(r.body));
+        if (r.body.find("\"A5\"") != std::string::npos) return answer(400, R"({"code":400,"error":"bad listen"})");
+        for (int i = 0; i < 8; ++i)
+            if (r.body.find("\"A" + std::to_string(i) + "\"") != std::string::npos) accepted.push_back("A" + std::to_string(i));
+        return answer(200, R"({"status":"ok"})");
+    });
+    const long long t0 = 1700000000;
+    for (int i = 0; i < 8; ++i) {
+        s.play_begin(song("A" + std::to_string(i), "T", 200, t0 + i * 600));
+        s.play_heard(150);
+        s.play_end();
+    }
+    long long now = t0 + 10000;
+    for (int round = 0; round < 40 && !s.queue().empty(); ++round) {
+        s.step(now);
+        now += 2;
+    }
+    CHECK(s.queue().empty());   // all sent but the bad one, which is left out
+    CHECK_EQ(accepted.size(), size_t(7));
+    CHECK(std::find(accepted.begin(), accepted.end(), "A5") == accepted.end());
+    CHECK(!sizes.empty() && sizes.front() == 8);   // first try: everything at once
+    CHECK(sizes.size() <= 8);                      // halving: a few requests, not one per scrobble
+    CHECK(s.view().lb_note.find("sent") != std::string::npos || s.view().lb_note.find("left out") != std::string::npos);
+}
+
+TEST(scrobble_a_service_that_refuses_everything_does_not_drain_the_queue) {
+    TempDir td;
+    {
+        Accounts a;
+        a.listenbrainz.token = "0123abcd-ef01-2345-6789-abcdef012345";
+        a.now_playing = false;
+        std::ofstream(td.dir / "scrobble.json") << accounts_to_json(a);
+    }
+    int requests = 0;
+    Scrobbler s(td.dir, [&](const HttpRequest&) {
+        ++requests;
+        return answer(400, R"({"code":400,"error":"refused"})");
+    });
+    const long long t0 = 1700000000;
+    for (int i = 0; i < 10; ++i) {
+        s.play_begin(song("A" + std::to_string(i), "T", 200, t0 + i * 600));
+        s.play_heard(150);
+        s.play_end();
+    }
+    long long now = t0 + 10000;
+    for (int round = 0; round < 30; ++round) {
+        s.step(now);
+        now += 2;
+    }
+    // split down to one, two single ones left out, the third refusal in a row keeps the rest and waits
+    CHECK(s.queue().size() >= 7);
+    CHECK(s.view().lb_note.find("kept") != std::string::npos);
+}
+
+TEST(scrobble_last_fm_old_scrobbles_and_a_refused_key) {
+    TempDir td;
+    {
+        Accounts a;
+        a.lastfm.session_key = "d580d57f32848f5dcf574d1ce18d78b2";
+        a.lastfm.api_key = "0123456789abcdef0123456789abcdef";
+        a.lastfm.api_secret = "fedcba9876543210fedcba9876543210";
+        a.listenbrainz.token = "0123abcd-ef01-2345-6789-abcdef012345";
+        a.now_playing = false;
+        std::ofstream(td.dir / "scrobble.json") << accounts_to_json(a);
+    }
+    FakeNet net;
+    Scrobbler s(td.dir, [&](const HttpRequest& r) { return net.next(r); });
+    const long long now = 1700000000;
+    s.play_begin(song("Old", "T", 200, now - 15 * 24 * 3600));   // 15 days ago (played while offline)
+    s.play_heard(150);
+    s.play_begin(song("New", "T", 200, now - 3600));
+    s.play_heard(150);
+    s.play_end();
+    CHECK_EQ(queue_count(s.queue(), 0), size_t(2));
+    // Last.fm: the old one is left out (said in the overlay), the new one is sent; ListenBrainz gets both
+    net.answers.push_back(answer(200, R"({"scrobbles":{"@attr":{"accepted":1,"ignored":0}}})"));
+    CHECK(s.step(now));
+    CHECK_EQ(field(net.seen.back().body, "artist[0]"), std::string("New"));
+    CHECK_EQ(field(net.seen.back().body, "artist[1]"), std::string("<missing>"));
+    CHECK(s.view().lf_note.find("older than 14 days") != std::string::npos || s.view().lf_note.find("sent") != std::string::npos);
+    CHECK_EQ(queue_count(s.queue(), 1), size_t(2));
+    // a refused API key: nothing more goes to Last.fm, the scrobbles wait, ListenBrainz goes on
+    s.play_begin(song("Third", "T", 200, now));
+    s.play_heard(150);
+    s.play_end();
+    net.answers.clear();
+    net.answers.push_back(answer(403, R"({"error":26,"message":"Suspended API key"})"));
+    CHECK(s.step(now + 2));
+    CHECK(s.view().lf_key_refused);
+    CHECK_EQ(queue_count(s.queue(), 0), size_t(1));   // kept
+    net.answers.push_back(answer(200, R"({"status":"ok"})"));
+    CHECK(s.step(now + 4));
+    CHECK(net.seen.back().url == std::string(kListenBrainzSubmit));   // (not Last.fm again)
+    // a new key: tried again
+    CHECK(s.set_own_key("00112233445566778899aabbccddeeff", "ffeeddccbbaa99887766554433221100"));
+    CHECK(!s.view().lf_key_refused);
 }
 
 // ---- the overlay -------------------------------------------------------------------------------------------------------------------------

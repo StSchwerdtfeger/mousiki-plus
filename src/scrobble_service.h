@@ -46,6 +46,7 @@ struct View {
     std::string lf_auth_url;   // stage 2: the page to approve on
     std::string lf_note;       // the last thing that happened (an error, "connected", ...)
     bool lf_has_key = false;   // an API key is there (built in or one's own)
+    bool lf_key_refused = false;   // Last.fm refused that key (invalid, suspended, wrong secret)
     bool lf_own_key = false;
     std::string lf_key_masked;
     size_t lf_pending = 0;
@@ -121,6 +122,7 @@ private:
     std::string open_url_, note_;
     std::string lf_note_, lb_note_;
     bool lf_lost_ = false, lb_lost_ = false;
+    bool lf_key_refused_ = false;   // Last.fm refused the API key itself: nothing goes to Last.fm until the key changes
     // ListenBrainz connecting
     std::string lb_candidate_;
     // now playing (sent once, never again)
@@ -130,6 +132,12 @@ private:
     long long next_request_ = 0;
     long long lf_retry_at_ = 0, lb_retry_at_ = 0;
     int lf_failures_ = 0, lb_failures_ = 0;
+    // A refused batch is not dropped: the next batches are half as big, down to one scrobble, so only the one the service does not
+    // take is dropped and the others go through (a request that goes through doubles the size again). batch_limit_ is the size of the
+    // next batch; refused_singles_ counts single scrobbles refused in a row: at most two are dropped, from the third on the refusal is
+    // taken to be about the service, not the scrobble -- kept and tried again later, until a request goes through.
+    size_t batch_limit_[2] = {kBatch, kBatch};
+    int refused_singles_[2] = {0, 0};
     bool queue_dirty_ = false;
     bool curl_missing_ = false;
 };

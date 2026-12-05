@@ -8,3 +8,9 @@ packaging/aur/out/
 remote_app/android/.gradle/
 remote_app/android/build/
 build/
+
+# coverage runs (gcov / gcovr)
+*.gcov
+*.gcda
+*.gcno
+coverage/

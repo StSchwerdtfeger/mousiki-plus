@@ -23,18 +23,18 @@ std::string pad_to(const std::string& s, int w) {
 }  // namespace
 
 std::vector<App::SetHit> App::settings_search_build_index() {
-    settings_view_.hifi = settings_.bars_style == 1;
+    sscreen_.view.hifi = settings_.bars_style == 1;
     std::vector<SetHit> out;
-    const int keep_tab = settings_tab_;
+    const int keep_tab = sscreen_.tab;
     auto add = [&](int tab, int row, const std::string& label, const std::string& category, const std::string& desc) {
-        settings_tab_ = tab;   // (settings_get_value() reads the tab it is on)
+        sscreen_.tab = tab;   // (settings_get_value() reads the tab it is on)
         SetHit h;
         h.tab = tab;
         h.row = row;
         h.label = label;
         h.category = category;
         h.value = settings_get_value(row, 0);
-        if (h.value == "0" && tab == 1 && settings_item_id(settings_view_, 1, row) == kSidTermSize) h.value = "off";
+        if (h.value == "0" && tab == 1 && settings_item_id(sscreen_.view, 1, row) == kSidTermSize) h.value = "off";
         h.desc = desc;
         // (the columns are 26 and 14 wide: what is wider is cut with "..." there, and the highlighted result scrolls its whole text)
         h.cut = display_width(label) > 25 || display_width(h.value) > 13;
@@ -61,7 +61,7 @@ std::vector<App::SetHit> App::settings_search_build_index() {
     for (int tab = 1; tab <= 2; ++tab) {
         std::string cat;
         int row = 0;
-        for (const SetLine& L : settings_layout(settings_view_, tab)) {
+        for (const SetLine& L : settings_layout(sscreen_.view, tab)) {
             if (L.header) {
                 cat = L.text;
                 continue;
@@ -72,7 +72,7 @@ std::vector<App::SetHit> App::settings_search_build_index() {
     }
     // PATHS: one entry per kind of folder
     {
-        settings_tab_ = 3;
+        sscreen_.tab = 3;
         std::string head;
         std::string last;
         for (const PathRow& r : build_path_rows()) {
@@ -95,32 +95,19 @@ std::vector<App::SetHit> App::settings_search_build_index() {
             add(4, kRefStart + i, kRefRows[i].label, "REFERENCE / " + cat, std::string("Key of the command ") + kRefRows[i].action);
         }
     }
-    settings_tab_ = keep_tab;
+    sscreen_.tab = keep_tab;
     return out;
 }
 
 void App::settings_search_open() {
-    ssearch_ = SettingsSearch{};
-    ssearch_.active = true;
-    ssearch_.orig_tab = settings_tab_;
-    ssearch_.orig_row = settings_row_;
-    ssearch_.orig_col = settings_col_;
-    ssearch_.index = settings_search_build_index();
+    sscreen_.search_open();
+    sscreen_.search.index = settings_search_build_index();
     edit_owner_.clear();
     force_redraw_ = true;
 }
 
 void App::settings_search_close(bool keep) {
-    if (!keep) {
-        settings_tab_ = ssearch_.orig_tab;
-        settings_row_ = ssearch_.orig_row;
-        settings_col_ = ssearch_.orig_col;
-    }
-    ssearch_.active = false;
-    ssearch_.index.clear();
-    ssearch_.hits.clear();
-    ssearch_.marks.clear();
-    ssearch_.cache_query = "\x01";
+    sscreen_.search_close(keep);
     edit_owner_.clear();
     force_redraw_ = true;
 }
@@ -129,26 +116,22 @@ void App::settings_search_follow() {
     // the hits of the query are made by the renderer; the key handler asks for them the same way
     std::ostringstream none;
     settings_search_paint(none, 0, 0, [](int) { return std::string(); });
-    if (ssearch_.hits.empty()) {
-        settings_tab_ = ssearch_.orig_tab;
-        settings_row_ = ssearch_.orig_row;
-        settings_col_ = ssearch_.orig_col;
+    if (sscreen_.search.hits.empty()) {
+        sscreen_.go_to(sscreen_.search.orig_tab, sscreen_.search.orig_row, sscreen_.search.orig_col);
         return;
     }
-    const int n = static_cast<int>(ssearch_.hits.size());
-    const SetHit& h = ssearch_.index[static_cast<size_t>(ssearch_.hits[static_cast<size_t>(std::clamp(ssearch_.sel, 0, n - 1))])];
-    settings_tab_ = h.tab;
-    settings_row_ = h.row;
-    settings_col_ = 0;
+    const int n = static_cast<int>(sscreen_.search.hits.size());
+    const SetHit& h = sscreen_.search.index[static_cast<size_t>(sscreen_.search.hits[static_cast<size_t>(std::clamp(sscreen_.search.sel, 0, n - 1))])];
+    sscreen_.go_to(h.tab, h.row, 0);
 }
 
 void App::settings_search_key(int key) {
     const bool arrow = last_key_was_arrow();
-    const int n = static_cast<int>(ssearch_.hits.size());
+    const int n = static_cast<int>(sscreen_.search.hits.size());
     if (!arrow && key == 27) {   // ESC clears the query first, then leaves the search
-        if (!ssearch_.query.empty()) {
-            ssearch_.query.clear();
-            ssearch_.sel = ssearch_.first = 0;
+        if (!sscreen_.search.query.empty()) {
+            sscreen_.search.query.clear();
+            sscreen_.search.sel = sscreen_.search.first = 0;
             edit_owner_.clear();
             settings_search_follow();
         } else settings_search_close(false);
@@ -158,25 +141,25 @@ void App::settings_search_key(int key) {
         if (n > 0) {
             settings_search_follow();
             settings_search_close(true);
-            status_line_ = "found it: " + std::string(kSearchTabNames[std::clamp(settings_tab_, 0, 5)]) + " tab";
+            status_line_ = "found it: " + std::string(kSearchTabNames[std::clamp(sscreen_.tab, 0, 5)]) + " tab";
         }
         return;
     }
     if (arrow && (key == 'A' || key == 'B')) {
         const int step = nav_jump(5);
-        ssearch_.sel = std::clamp(ssearch_.sel + (key == 'B' ? step : -step), 0, std::max(0, n - 1));
+        sscreen_.search.sel = std::clamp(sscreen_.search.sel + (key == 'B' ? step : -step), 0, std::max(0, n - 1));
         settings_search_follow();
         return;
     }
-    edit_focus("settings-search", ssearch_.query);
-    if (edit_text_key(ssearch_.query, edit_caret_, edit_anchor_, key, 60, nullptr)) {
-        ssearch_.sel = ssearch_.first = 0;
+    edit_focus("settings-search", sscreen_.search.query);
+    if (edit_text_key(sscreen_.search.query, edit_caret_, edit_anchor_, key, 60, nullptr)) {
+        sscreen_.search.sel = sscreen_.search.first = 0;
         settings_search_follow();
     }
 }
 
 void App::settings_search_paint(std::ostringstream& frame, int W, int MAX_Y, const std::function<std::string(int)>& B) const {
-    SettingsSearch& S = const_cast<SettingsSearch&>(ssearch_);
+    SettingsSearch& S = const_cast<SettingsSearch&>(sscreen_.search);
     // ----- the hits of the query -----
     if (S.cache_query != S.query) {
         S.cache_query = S.query;
@@ -276,7 +259,7 @@ void App::settings_search_paint(std::ostringstream& frame, int W, int MAX_Y, con
     }
     for (; y < MAX_Y; ++y) bars(y);
     // the live preview / description of the highlighted option (GENERAL and ANIMA/VIZ rows)
-    if (n > 0 && (settings_tab_ == 1 || settings_tab_ == 2)) settings_preview_draw(frame, W, MAX_Y, settings_tab_, B);
+    if (n > 0 && (sscreen_.tab == 1 || sscreen_.tab == 2)) settings_preview_draw(frame, W, MAX_Y, sscreen_.tab, B);
     else settings_preview_end();
 }
 

@@ -94,11 +94,8 @@ bool App::browse_open_key(const std::string& action, int key, int lookup_key, si
     } else if (action == "HKeyQueueUndoClear") { // bring back the queue that was just cleared
         queue_undo_clear();
     } else if (action == "HKeySetting") {
-        settings_open();
+        settings_open(); // (on the first tab, its first row)
         mode_ = Mode::Settings;
-        settings_tab_ = 0;
-        settings_row_ = 0;
-        settings_col_ = 0;
     } else if (action == "HKeyPlaylist") {
         playlist_open_editor();
     } else if (action == "HKeyMetaEditor") { // SHIFT+m: edit file names / tags, fetch metadata

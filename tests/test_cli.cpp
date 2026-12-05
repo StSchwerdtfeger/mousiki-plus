@@ -357,3 +357,15 @@ TEST(cli_hooks_parse_expand_and_limit) {
     CHECK_EQ(allowed, 8);                                                    // 8 runs in 10 s, then it is cut off
     CHECK(lim.allow(t0 + std::chrono::seconds(30)));                         // and goes on once the window has passed
 }
+
+// An answer that goes over the network does not name the user's home folder (a path names the account).
+TEST(cli_network_answers_hide_the_home_folder) {
+    using mousiki::cli::hide_home_path;
+    CHECK_EQ(hide_home_path("no script called \"x\" (scripts: /home/alice/.config/mousiki/cli)", "/home/alice"),
+             std::string("no script called \"x\" (scripts: ~/.config/mousiki/cli)"));
+    CHECK_EQ(hide_home_path("C:\\Users\\Alice\\AppData\\x and C:/Users/Alice/y", "C:\\Users\\Alice"), std::string("~\\AppData\\x and ~/y"));
+    CHECK_EQ(hide_home_path("/home/alex/music", "/home/al"), std::string("/home/alex/music"));   // (only the whole folder name)
+    CHECK_EQ(hide_home_path("/home/al", "/home/al/"), std::string("~"));
+    CHECK_EQ(hide_home_path("/x/y", "/"), std::string("/x/y"));   // (no home to hide)
+    CHECK_EQ(hide_home_path("nothing here", ""), std::string("nothing here"));
+}

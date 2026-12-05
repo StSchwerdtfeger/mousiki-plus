@@ -1,0 +1,79 @@
+# Test coverage: which lines and branches of Mousiki's own code the tests reach (unit tests and the UI smoke test). A REPORT ONLY:
+# nothing here fails on a number -- it shows where the big functions (settings screen, render_frame, the radio's keys) are not tested
+# yet. Once a week and by hand (Actions -> Coverage -> Run workflow). The run summary has the totals and the files with the least
+# coverage; the artifact "coverage" holds the full HTML report (open coverage/index.html) and a Cobertura XML for other tools.
+name: Coverage
+
+on:
+  schedule:
+    - cron: "23 4 * * 6"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  coverage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+
+      - name: Install gcovr and pyte
+        # (pinned: a report that changes by itself from one week to the next would hide what the code did)
+        run: python3 -m pip install --break-system-packages "gcovr==8.3" "pyte==0.8.2"
+
+      # GCC with --coverage, no optimisation (every line counts where it stands), no precompiled header and no ccache (both get in
+      # the way of the .gcno / .gcda files)
+      - name: Configure
+        run: >
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DMOUSIKI_BUILD_TESTS=ON -DMOUSIKI_PCH=OFF -DMOUSIKI_USE_CCACHE=OFF
+          -DCMAKE_C_FLAGS="--coverage -O0" -DCMAKE_CXX_FLAGS="--coverage -O0" -DCMAKE_EXE_LINKER_FLAGS="--coverage"
+
+      - name: Build the tests and the player
+        run: cmake --build build --target mousiki_tests mousiki --parallel 4
+
+      # The tests are run for their coverage only: a failure is reported by the Tests workflow, so it does not stop this report.
+      - name: Run the unit tests
+        run: ./build/mousiki_tests > unit.log 2>&1 || echo "::warning::unit tests failed (see the Tests workflow)"
+      - name: Run the UI smoke test
+        env:
+          MOUSIKI_SMOKE_JOBS: "2"
+          MOUSIKI_SMOKE_SOFT_KILL: "1"   # (the player ends the normal way after each scenario: only then are its coverage files written)
+          MOUSIKI_SMOKE_LIMIT: "5400"    # (the build without optimisation is slower)
+          MOUSIKI_SMOKE_SCENARIO_LIMIT: "1200"
+        run: python3 tests/ui_smoke.py build/mousiki --scripts scripts > ui.log 2>&1 || echo "::warning::UI smoke test failed (see the Tests workflow)"
+
+      - name: Report
+        run: |
+          mkdir -p coverage
+          gcovr --root . --object-directory build \
+            --filter 'src/' --filter 'src_radio/' --filter 'src_audio_book/' \
+            --exclude 'third_party/' --exclude 'tests/' --exclude 'fuzz/' --exclude '.*\.inc$' \
+            --gcov-ignore-errors=no_working_dir_found --gcov-ignore-parse-errors=negative_hits.warn_once_per_file \
+            --txt coverage/summary.txt --html-details coverage/index.html --cobertura coverage/coverage.xml \
+            --print-summary | tee coverage/totals.txt
+          {
+            echo "## Test coverage (report only)"
+            echo '```'
+            cat coverage/totals.txt
+            echo '```'
+            echo "### The 25 files with the most lines not reached"
+            echo '```'
+            python3 tools/coverage_least.py coverage/summary.txt 25
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
+        if: always()
+        with:
+          name: coverage
+          path: |
+            coverage
+            unit.log
+            ui.log
+          retention-days: 30

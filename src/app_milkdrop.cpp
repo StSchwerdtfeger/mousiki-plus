@@ -131,7 +131,7 @@ void App::milkdrop_effect_step(int dir, bool global) {
         nx = video_fx_step(settings_.milkdrop_fx, dir);
         settings_.milkdrop_fx = nx;
         settings_.milkdrop_fx_on = true;
-        settings_dirty_ = true;
+        sscreen_.dirty = true;
     }
     milkdrop_pic_key_.clear();
     status_line_ = std::string(own ? "milkdrop effect of this track: " : "milkdrop effect: ") + video_fx_name(nx);
@@ -150,7 +150,7 @@ void App::milkdrop_effect_toggle(bool global) {
     } else {
         settings_.milkdrop_fx_on = !settings_.milkdrop_fx_on;
         now_on = settings_.milkdrop_fx_on;
-        settings_dirty_ = true;
+        sscreen_.dirty = true;
     }
     milkdrop_pic_key_.clear();
     status_line_ = now_on ? "milkdrop: the effect is on" : "milkdrop: no effect on the visuals";
@@ -250,7 +250,7 @@ void App::milkdrop_auto_set(bool on) {
             video_auto_apply();
         }
     }
-    settings_dirty_ = true;
+    sscreen_.dirty = true;
     force_redraw_ = true;
 }
 
@@ -1660,7 +1660,7 @@ void App::handle_mdb_key(int key) {
             if (playing) milkdrop_track_apply();
         } else if (it.kind == 3 && mdb_default_) { // Settings: the preset the visuals start with
             settings_.milkdrop_default_preset = it.path;
-            settings_dirty_ = true;
+            sscreen_.dirty = true;
             status_line_ = "milkdrop: the visuals start with \"" + it.name + "\" (s saves)";
             mdb_close(false); // (the preset shown before comes back)
             milkdrop_apply_settings();

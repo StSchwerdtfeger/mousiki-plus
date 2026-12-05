@@ -340,6 +340,22 @@ std::string pv_desc(int id, const Settings& s) {
     return "";
 }
 
+// The preview of the rows that pick a view (Lyrics/Viz Defaults, No Lyrics, No Video): the view they pick.
+PvKind kind_of_viz_default(int id, const Settings& s) {
+    // Lyrics/Viz Defaults is edited in viz_default (0 sphere, 1 osci, 2 spectro, 3 lyrics, 4 last used: the view in use, lyric_viz);
+    // lyric_viz alone is only what the field shows now, so the preview showed the wrong picture until the row was changed twice.
+    int v = id == kSidLyricViz ? s.viz_default : id == kSidNoVideoViz ? s.novideo_viz : s.nolyrics_viz;
+    if (id == kSidNoVideoViz && v == 4) v = 3; // the lyrics (3 = lyrics here); "none" has nothing to preview, shown as the lyrics too
+    if (id == kSidLyricViz && v == 4) v = (s.element_lyrics || s.video_view) ? 3 : s.lyric_viz; // the view in use right now
+    if (id == kSidLyricViz && v == 5) return kPvVideo; // video: the sample video
+    if (id == kSidLyricViz && v == 6) return kPvMilk; // milkdrop: a preset
+    if (id == kSidLyricViz && v == 7) return kPvChladni; // the Chladni figures
+    if (id == kSidNoLyricsViz && v == 4) return kPvVideo;
+    if (id == kSidNoLyricsViz && v == 5) return kPvMilk;
+    if (id == kSidNoVideoViz && v == 5) return kPvMilk;
+    return v == 0 ? kPvSphere : v == 1 ? kPvScope : v == 2 ? kPvSpectro : kPvLyrics;
+}
+
 PvKind kind_of(int id, const Settings& s) {
     switch (id) {
         case kSidLyrAlign:
@@ -443,20 +459,7 @@ PvKind kind_of(int id, const Settings& s) {
         case kSidPauseSphere: return kPvSphere;
         case kSidLyricViz:
         case kSidNoLyricsViz:
-        case kSidNoVideoViz: {
-            // Lyrics/Viz Defaults is edited in viz_default (0 sphere, 1 osci, 2 spectro, 3 lyrics, 4 last used: the view in use, lyric_viz);
-            // lyric_viz alone is only what the field shows now, so the preview showed the wrong picture until the row was changed twice.
-            int v = id == kSidLyricViz ? s.viz_default : id == kSidNoVideoViz ? s.novideo_viz : s.nolyrics_viz;
-            if (id == kSidNoVideoViz && v == 4) v = 3; // the lyrics (3 = lyrics here); "none" has nothing to preview, shown as the lyrics too
-            if (id == kSidLyricViz && v == 4) v = (s.element_lyrics || s.video_view) ? 3 : s.lyric_viz; // the view in use right now
-            if (id == kSidLyricViz && v == 5) return kPvVideo; // video: the sample video
-            if (id == kSidLyricViz && v == 6) return kPvMilk; // milkdrop: a preset
-            if (id == kSidLyricViz && v == 7) return kPvChladni; // the Chladni figures
-            if (id == kSidNoLyricsViz && v == 4) return kPvVideo;
-            if (id == kSidNoLyricsViz && v == 5) return kPvMilk;
-            if (id == kSidNoVideoViz && v == 5) return kPvMilk;
-            return v == 0 ? kPvSphere : v == 1 ? kPvScope : v == 2 ? kPvSpectro : kPvLyrics;
-        }
+        case kSidNoVideoViz: return kind_of_viz_default(id, s);
         case kSidLatinMacrons:
         case kSidLatinWo:
         case kSidLatinHanzi:
@@ -498,14 +501,37 @@ struct PvOut {
 
 std::string settings_row_description(int id, const Settings& s) { return pv_desc(id, s); }
 
+// What a preview function gets: the locals of settings_preview_draw() it works with (references: what it changes -- the rows, the box's
+// size -- is what settings_preview_draw() then draws).
+struct App::PvDraw {
+    std::ostringstream& frame;
+    const int W, MAX_Y, tab;
+    const std::function<std::string(int)>& B;
+    const int id;
+    const PvKind kind, shown;
+    SettingsPreviewState& P;
+    const std::chrono::steady_clock::time_point now;
+    const std::string& R;
+    const int iw, visible;
+    int& bh;
+    int& ih;
+    int& body_h;
+    std::vector<float>& lr;
+    PvOut& out;
+    VideoFrame& vfx;
+    VideoFrame& vscaled;
+    const bool compact;
+    const int cw;
+};
+
 void App::settings_preview_draw(std::ostringstream& frame, int W, int MAX_Y, int tab, const std::function<std::string(int)>& B) const {
     if (W < kPreviewMinW) return;
-    const int id = settings_item_id(settings_view_, tab, settings_row_);
+    const int id = settings_item_id(sscreen_.view, tab, sscreen_.row);
     const PvKind kind = kind_of(id, settings_);
     if (!pv_) pv_ = std::make_shared<SettingsPreviewState>();
     SettingsPreviewState& P = *pv_;
-    if (fxpick_
-            .open) { // the effect list is open over the settings and has a larger preview of its own: this box is not drawn behind it (a cut-off part of it showed above the list); what it runs stops
+    // the effect list is open over the settings and has a larger preview of its own: this box is not drawn behind it (a cut-off part of it showed above the list); what it runs stops
+    if (fxpick_.open) {
         P.spec.set_visible(false);
         if (P.vid) P.vid->stop();
         return;
@@ -536,32 +562,8 @@ void App::settings_preview_draw(std::ostringstream& frame, int W, int MAX_Y, int
         }
         if (!P.vid_ok) shown = kPvLyrics; // no sample (or no ffmpeg): the lyrics stand in for it, as before
     }
-    { // the MilkDrop preview: the preset "amandio c - secret garden 4" while its row is shown; the preset from before comes back afterwards
-        Milkdrop& M = Milkdrop::instance();
-        if (kind == kPvMilk && !milkdrop_usable()) // (no MilkDrop here: the rows of the MilkDrop settings keep their text, the field rows show the lyrics)
-            shown = (id == kSidMdPreset || id == kSidMdUseFx || id == kSidMdFx || id == kSidMdDither || id == kSidMdColors || id == kSidMdShowName ||
-                     id == kSidMdBright || id == kSidMdSat || id == kSidMdContrast)
-                ? kPvDesc
-                : kPvLyrics;
-        // (the preset chosen as Default Preset; none chosen: the sample preset "amandio c - secret garden 4")
-        const std::string md_want = shown == kPvMilk ? settings_.milkdrop_default_preset : std::string();
-        auto md_play = [&] {
-            if (md_want.empty()) M.play_named("amandio c - secret garden 4");
-            else M.play_path(md_want);
-            P.md_cur = md_want;
-            P.md_fresh = true;
-        };
-        if (shown == kPvMilk && !P.md_active) {
-            P.md_prev = M.preset_path();
-            if (!M.locked()) {
-                M.set_locked(true);
-                P.md_pv_locked = true;
-            }
-            md_play();
-            P.md_active = true;
-        } else if (shown == kPvMilk && P.md_active && P.md_cur != md_want) md_play();
-        else if (shown != kPvMilk && P.md_active) { settings_preview_end(); }
-    }
+    // the MilkDrop preview: the preset "amandio c - secret garden 4" (or the Default Preset) while its row is shown; the preset from before comes back afterwards
+    shown = static_cast<PvKind>(pv_milkdrop_follow(id, kind, shown));
     if (kind == kPvNone) return;
 
     const std::string R = "\x1b[0m";
@@ -574,56 +576,7 @@ void App::settings_preview_draw(std::ostringstream& frame, int W, int MAX_Y, int
 
     // ---- the signal, only for what is shown ------------------------------------------------------------------
     std::vector<float> lr;
-    const bool wants_signal = kind == kPvBars || kind == kPvScope || kind == kPvSpectro || kind == kPvSphere;
-    if (wants_signal) {
-        const size_t n = static_cast<size_t>(std::lround(P.dt * 48000.0));
-        double t = P.sig;
-        if (kind == kPvSpectro || kind == kPvBars) { // (the spectrum bars listen to the same lively sound)
-            // a spectrogram the Creator makes from the text "Mousiki Plus" (made once, played in a loop)
-            if (!P.text_made) {
-                P.text_made = true;
-                const creator::Gray g = creator::gray_from_text("Mousiki Plus", 6);
-                creator::SpecOptions so;
-                so.rate = 48000;
-                so.seconds = 8.0;
-                so.octaves = 6;
-                creator::Stereo st;
-                if (!g.empty() && creator::render_spectrogram_sound(g, so, st) && !st.l.empty()) {
-                    const size_t gap = 48000 * 3 / 2; // a pause between two rounds
-                    P.text_audio.assign((st.l.size() + gap) * 2, 0.0f);
-                    for (size_t i = 0; i < st.l.size(); ++i) {
-                        P.text_audio[2 * i] = st.l[i];
-                        P.text_audio[2 * i + 1] = st.r[i];
-                    }
-                }
-            }
-            if (!P.text_audio.empty()) {
-                const size_t total = P.text_audio.size() / 2;
-                lr.resize(n * 2);
-                for (size_t i = 0; i < n; ++i) {
-                    const size_t k = (P.text_pos + i) % total;
-                    lr[2 * i] = P.text_audio[2 * k];
-                    lr[2 * i + 1] = P.text_audio[2 * k + 1];
-                }
-                P.text_pos = (P.text_pos + n) % total;
-            } else preview_chord_frames(t, n, lr);
-        } else preview_chord_frames(t, n, lr);
-        P.sig = t;
-        std::vector<float> mono(n);
-        for (size_t i = 0; i < n; ++i) mono[i] = 0.5f * (lr[2 * i] + lr[2 * i + 1]);
-        if (kind == kPvBars || kind == kPvSphere) {
-            P.fft.set_fluidity(settings_.visualizer_fluidity);
-            P.fft.set_degradation_speed(settings_.visualizer_degradation_speed);
-            P.fft.set_viscosity(settings_.visualizer_viscosity);
-            P.fft.push_samples(mono.data(), mono.size(), 48000);
-        }
-        if (kind == kPvScope) P.osc.push_frames(lr.data(), n);
-        if (kind == kPvBars && settings_.bars_style == 1) P.hifi.push(lr.data(), n, 48000);
-        if (kind == kPvSpectro) {
-            P.spec.set_visible(true);
-            P.spec.push(lr.data(), n, 48000);
-        }
-    }
+    if (kind == kPvBars || kind == kPvScope || kind == kPvSpectro || kind == kPvSphere) pv_feed_signal(kind, lr);
 
     PvOut out;
     VideoFrame vfx; // (the sample video's frame with the retro effect on it)
@@ -631,615 +584,27 @@ void App::settings_preview_draw(std::ostringstream& frame, int W, int MAX_Y, int
     const bool compact =
         kind == kPvVolume || kind == kPvBars || kind == kPvWave || kind == kPvTranslit || kind == kPvEmoji || kind == kPvMarquee || kind == kPvPane;
     const int cw = compact ? iw - 4 : iw - 2; // content width (one blank column each side; the compact previews have two, like the DESCRIPTION box)
+    PvDraw d{frame, W, MAX_Y, tab, B, id, kind, shown, P, now, R, iw, visible, bh, ih, body_h, lr, out, vfx, vscaled, compact, cw};
     switch (shown) {
-        case kPvLyrics: {
-            struct S {
-                double at;
-                const char* text;
-            };
-            static const S kLines[] = {{0.0, "Meow, Meooooow"}, {3.0, "Meow meow Meeeeow meow"}, {6.0, "Mrrrow, meooow, mew mew"}, {9.0, "Meow... Meeeoooow!"}};
-            std::vector<LyricLine> lines;
-            for (const S& s : kLines) {
-                LyricLine l;
-                l.start_time = s.at;
-                l.full_text = s.text;
-                std::istringstream iss(s.text);
-                std::string w;
-                double at = s.at;
-                while (iss >> w) {
-                    l.words.push_back({at, w});
-                    at += 0.6;
-                }
-                lines.push_back(l);
-            }
-            const double el = std::fmod(P.t, 12.0);
-            int active = 0;
-            for (size_t i = 0; i < lines.size(); ++i)
-                if (lines[i].start_time <= el) active = static_cast<int>(i);
-            std::vector<std::string> rows(static_cast<size_t>(body_h), std::string(static_cast<size_t>(cw), ' '));
-            if (settings_.lyrics_animation == 4) {
-                std::string word = lines[static_cast<size_t>(active)].full_text;
-                for (const auto& wt : lines[static_cast<size_t>(active)].words)
-                    if (wt.first <= el) word = wt.second;
-                const int pad = std::max(0, (cw - display_width(word)) / 2);
-                rows[static_cast<size_t>(body_h / 2)] = std::string(static_cast<size_t>(pad), ' ') + ansi_for(settings_.active_word_color) + word + R;
-            } else if (settings_.lyrics_animation == 3) {
-                auto wr = render_lyric_line_wrapped(lines[static_cast<size_t>(active)], el, cw, true, settings_);
-                const int st = std::max(0, (body_h - static_cast<int>(wr.size())) / 2);
-                for (size_t i = 0; i < wr.size() && st + static_cast<int>(i) < body_h; ++i) rows[static_cast<size_t>(st) + i] = wr[i];
-            } else {
-                std::vector<std::string> flat;
-                int a_start = 0, a_count = 1;
-                for (int li = 0; li < static_cast<int>(lines.size()); ++li) {
-                    auto wr = render_lyric_line_wrapped(lines[static_cast<size_t>(li)], el, cw, li == active, settings_);
-                    if (li == active) {
-                        a_start = static_cast<int>(flat.size());
-                        a_count = static_cast<int>(wr.size());
-                    }
-                    for (auto& r : wr) flat.push_back(std::move(r));
-                }
-                const int start = a_start + a_count / 2 - body_h / 2;
-                for (int row = 0; row < body_h; ++row) {
-                    const int idx = start + row;
-                    if (idx >= 0 && idx < static_cast<int>(flat.size())) rows[static_cast<size_t>(row)] = flat[static_cast<size_t>(idx)];
-                }
-            }
-            out.rows = rows;
-            out.w = cw;
-            const char* al = settings_.lyrics_alignment == 1 ? "left" : settings_.lyrics_alignment == 2 ? "right" : "center";
-            out.caption = std::string("alignment: ") + al;
-            break;
-        }
+        case kPvLyrics: pv_draw_lyrics(d); break;
         case kPvDisk:
-        case kPvCover: {
-            if (!settings_.element_disk) { // the field is removed: no disk and no cover
-                out.caption = "Disk / Cover field removed";
-                break;
-            }
-            const bool border_row =
-                kind == kPvDisk && id == kSidDiskBorder; // (Classic Disk Border: the disk with its ":  :" column, or centred without it, as on the main screen)
-            const std::string sep_text = "  " + settings_.meta_separator + "  ";
-            const int sep_cols = border_row ? display_width(sep_text) : 0;
-            const int dc = std::min(30, cw - sep_cols), dr = std::min(15, body_h);
-            std::vector<std::string> rows;
-            P.angle = std::fmod(P.angle + kAngularVelocity * settings_.disk_rotation_speed * P.dt, kTwoPi);
-            const bool cover_look = kind == kPvCover;
-            if (cover_look) {
-                if (!P.cover.ok) make_sample_cover(P.cover);
-                if (cf_->full_res && gfxs_.proto != GfxProto::None && settings_.cover_mode <= 4) {
-                    // a real picture (like the Style Option overlay): the box gets placeholders, the picture is set up below
-                    for (int i = 0; i < dr; ++i) rows.push_back(gfx_hole(dc));
-                    out.cover_mode = settings_.cover_mode;
-                    out.caption = settings_.album_cover ? "sample cover (image)" : "sample cover (image; Album Cover is off)";
-                } else {
-                    rows = album_cover_lines_for(P.cover, settings_.cover_mode, settings_.cover_contrast, settings_.cover_brightness, settings_.cover_colors,
-                                                 P.angle, dc, dr, settings_.cover_chroma, settings_.cover_grad_sat, settings_.cover_vivid_eff());
-                    out.caption = std::string(gfxs_.proto != GfxProto::None && cf_->full_res ? "sample cover (braille)" : "sample cover") +
-                        (settings_.album_cover ? "" : " (Album Cover is off)");
-                }
-            }
-            if (rows.empty()) {
-                rows = disk_.frame(P.angle);
-                if (static_cast<int>(rows.size()) > dr) rows.resize(static_cast<size_t>(dr));
-                for (size_t i = 0; i < rows.size(); ++i) {
-                    const float t = rows.size() > 1 ? static_cast<float>(i) / static_cast<float>(rows.size() - 1) : 0.0f;
-                    rows[i] = disk_gradient_ansi(settings_.disk_color, settings_.disk_color_end, t, settings_.disk_vivid) + rows[i] + R;
-                }
-                out.caption = id == kSidDiskVivid ? "plain disk, gradient vividness " + std::to_string(settings_.disk_vivid) + "%"
-                                                  : "disk speed " + std::to_string(settings_.disk_rotation_speed).substr(0, 4);
-            }
-            if (border_row && !rows.empty() && !cover_look) {
-                const std::string bsep = ansi_for(settings_.border_color, false) + sep_text + R;
-                const int lead = std::max(0, (sep_cols - 1) / 2); // (without the column the disk sits in the middle of that space, as on the main screen)
-                for (std::string& r : rows)
-                    r = settings_.disk_border
-                        ? r + bsep
-                        : std::string(static_cast<size_t>(lead), ' ') + r + std::string(static_cast<size_t>(std::max(0, sep_cols - lead)), ' ');
-                out.caption = settings_.disk_border ? "Classic Disk Border: on" : "Classic Disk Border: off";
-            }
-            out.rows = rows;
-            out.w = dc + sep_cols;
-            break;
-        }
-        case kPvVolume: {
-            const int vol = 85;
-            const VolBarLook vlook = volume_bar_look(settings_.volume_indicator, 38); // (as on the main screen)
-            const int vcells = vlook.cells;
-            const int hashes = (vol * vcells) / 100;
-            const std::string played = ansi_for(settings_.progress_played_color), unplayed = ansi_for(settings_.progress_remaining_color);
-            const std::string border = ansi_for(settings_.border_color, false);
-            std::string fill;
-            const double ang = volume_clock_angle();
-            if (settings_.volume_gradient) {
-                const auto cells = volume_bar_cells(settings_.volume_indicator, hashes, ang, vcells);
-                for (size_t i = 0; i < cells.size(); ++i)
-                    fill += vivid_gradient_ansi(settings_.visualizer_color, settings_.visualizer_color_end, static_cast<float>(i) / (vcells - 1),
-                                                settings_.vivid_of(settings_.volume_vivid)) +
-                        cells[i];
-            } else {
-                fill = played + volume_bar_fill(settings_.volume_indicator, hashes, ang, vcells);
-            }
-            const std::string open = vlook.brackets ? "[" : "", close = vlook.brackets ? "]" : "";
-            const std::string bar_short =
-                border + open + R + fill + R + unplayed + std::string(static_cast<size_t>(vcells - hashes), '-') + R + border + close + R + " 85%";
-            const std::string bar = border + "\x1b[1mVOLUME\x1b[22m:" + bar_short;
-            const int vw = 7 + (vlook.brackets ? 2 : 0) + vcells + 4;
-            std::vector<std::string> rows;
-            int w = vw;
-            if (id == kSidDummy) {
-                // The real buttons (as in the PROGRESS BAR panel): three framed 13-column boxes; the middle one shows PAUSE while
-                // playing and PLAY while paused (alternating here), and << / >> flash in the bottom border colour while seeking.
-                if (settings_.element_dummy_buttons) {
-                    const int bw = 13;
-                    // With a smooth border gradient the three rows fade from the top to the bottom colour (as the frame does
-                    // line by line on the main screen); rough keeps the top colour and only the bottom line in the bottom colour.
-                    const bool smooth = settings_.border_smooth;
-                    const std::string ba = ansi_for(settings_.border_color, false), bb = ansi_for(settings_.border_color_bottom, false);
-                    const std::string bm = smooth ? gradient_ansi(settings_.border_color, settings_.border_color_bottom, 0.5f, false) : ba;
-                    const bool paused = (static_cast<int>(P.t / 2.0) % 2) == 1;
-                    const bool flash = std::fmod(P.t, 4.0) < 0.5;
-                    const bool back = static_cast<int>(P.t / 4.0) % 2 == 0;
-                    auto mid = [&](const std::string& text, const std::string& tx) {
-                        const std::string bar = bm + settings_.box_vertical + R;
-                        return bar + " " + tx + center_pad(text, 9) + R + " " + bar;
-                    };
-                    const std::string lb = (flash && back) ? bb : bm, rb = (flash && !back) ? bb : bm;
-                    const std::string pl = paused ? "PLAY" : "PAUSE";
-                    const bool all = cw >= 3 * bw;
-                    std::string t, m, bt;
-                    if (all) {
-                        t = box_top("", bw, ba) + box_top("", bw, ba) + box_top("", bw, ba);
-                        m = mid("<<<", lb) + mid(pl, bm) + mid(">>>", rb);
-                        bt = box_bottom(bw, "", bb) + box_bottom(bw, "", bb) + box_bottom(bw, "", bb);
-                        w = 3 * bw;
-                    } else { // a narrow box: the play / pause button alone
-                        t = box_top("", bw, ba);
-                        m = mid(pl, bm);
-                        bt = box_bottom(bw, "", bb);
-                        w = bw;
-                    }
-                    rows = {t, m, bt};
-                } else {
-                    rows = {"(Dummy Buttons are off)"};
-                    w = 23;
-                }
-                out.caption = settings_.element_dummy_buttons ? "Dummy Buttons: on" : "Dummy Buttons: off";
-            } else {
-                rows = {cw < vw ? bar_short : bar}; // (a narrow box: without the "VOLUME:" label)
-                if (cw < vw) w = vw - 7;
-                out.caption = std::string("Volume Indicator: ") + (settings_.volume_gradient ? "gradient" : "no gradient");
-            }
-            out.rows = rows;
-            out.w = w;
-            break;
-        }
-        case kPvBars: {
-            std::vector<std::string> rows;
-            const int n = std::min(cw, 48);
-            const auto bars = P.fft.compute_bars(n, P.dt);
-            std::string top, bot;
-            for (int i = 0; i < n; ++i) {
-                const float t = n > 1 ? static_cast<float>(i) / static_cast<float>(n - 1) : 0.0f;
-                const std::string a = !settings_.viz_center_color.empty()
-                    ? vivid_multi_stop_gradient_ansi(settings_.viz_left_color, settings_.viz_center_color, settings_.viz_right_color, t,
-                                                     settings_.vivid_of(settings_.bars_vivid))
-                    : vivid_gradient_ansi(settings_.visualizer_color, settings_.visualizer_color_end, t, settings_.vivid_of(settings_.bars_vivid));
-                top += a + fft_glyph(std::max(0, bars[static_cast<size_t>(i)] - 4));
-                bot += a + fft_glyph(std::min(bars[static_cast<size_t>(i)], 4));
-            }
-            rows = {ansi_for(settings_.border_color, false) + "Title : Chords" + R, ansi_for(settings_.border_color, false) + "Artist: Test signal" + R, "",
-                    top + R, bot + R};
-            if (settings_.bars_style == 1) { // Hi-Fi: the same drawing as under the meta data (four rows high, the test signal in stereo)
-                HifiView hv;
-                hv.cells = n;
-                hv.rows = 4;
-                hv.resolution = settings_.hifi_resolution;
-                hv.channels = settings_.hifi_channels;
-                hv.color = settings_.hifi_color;
-                hv.scale = settings_.hifi_scale;
-                hv.adapt = settings_.hifi_adapt;
-                hv.fscale = settings_.hifi_fscale;
-                hv.gain = settings_.hifi_gain;
-                hv.range = settings_.hifi_range;
-                hv.split = settings_.hifi_split;
-                hv.fluidity = settings_.hifi_fluidity;
-                hv.degradation = settings_.hifi_degradation;
-                hv.viscosity = settings_.hifi_viscosity;
-                hv.dt = P.dt;
-                spectro_gradient_from(settings_);
-                const auto& pal = spectro_palette(settings_.spectro.scheme);
-                const std::vector<std::string> hr = hifi_rows(
-                    P.hifi, hv,
-                    [&](float t) {
-                        return !settings_.viz_center_color.empty()
-                            ? vivid_multi_stop_gradient_ansi(settings_.viz_left_color, settings_.viz_center_color, settings_.viz_right_color, t,
-                                                             settings_.vivid_of(settings_.bars_vivid))
-                            : vivid_gradient_ansi(settings_.visualizer_color, settings_.visualizer_color_end, t, settings_.vivid_of(settings_.bars_vivid));
-                    },
-                    [&](float f) {
-                        const auto& c = pal[static_cast<size_t>(std::clamp(48 + static_cast<int>(f * 207.0f), 0, 255))];
-                        return "\x1b[38;2;" + std::to_string(c[0]) + ";" + std::to_string(c[1]) + ";" + std::to_string(c[2]) + "m";
-                    });
-                rows = {ansi_for(settings_.border_color, false) + "Title : Chords" + R, ansi_for(settings_.border_color, false) + "Artist: Test signal" + R,
-                        ""};
-                for (const auto& l : hr) rows.push_back(l + R);
-            }
-            { // what the highlighted option does (the box grows with it)
-                std::string key;
-                switch (id) {
-                    case kSidVisualizer: key = "onoff"; break;
-                    case kSidBarStyle: key = "style"; break;
-                    case kSidHifiRes: key = "hifires"; break;
-                    case kSidHifiChan: key = "hifichan"; break;
-                    case kSidHifiColor: key = "hificolor"; break;
-                    case kSidHifiScale: key = "hifiscale"; break;
-                    case kSidHifiAdapt: key = "hifiadapt"; break;
-                    case kSidHifiSplit: key = "hifisplit"; break;
-                    case kSidHifiFScale: key = "hififscale"; break;
-                    case kSidHifiGain: key = "hifigain"; break;
-                    case kSidHifiRange: key = "hifirange"; break;
-                    case kSidBarBehavior: key = "behavior"; break;
-                    case kSidVisFluidity: key = "fluidity"; break;
-                    case kSidVisDegr: key = "degradation"; break;
-                    case kSidVisVisc: key = "viscosity"; break;
-                    default: break;
-                }
-                const std::string help = bars_help(key);
-                if (!help.empty()) {
-                    rows.push_back("");
-                    for (const std::string& w : wrap_lines(help, std::max(20, n), 5)) rows.push_back(w);
-                }
-            }
-            out.rows = rows;
-            out.w = n;
-            out.caption = std::string(bars_preset_name(bars_preset_of(settings_.bar_fluidity(), settings_.bar_degradation(), settings_.bar_viscosity()))) +
-                ": fluidity " + std::to_string(settings_.bar_fluidity()) + "  degradation " + std::to_string(settings_.bar_degradation()) + "  viscosity " +
-                std::to_string(settings_.bar_viscosity());
-            break;
-        }
-        case kPvWave: {
-            if (P.env_raw.empty()) {
-                const auto pcm = sample_pcm();
-                P.env_raw = WaveformQuantizer::generate_high_res_envelope(pcm, 4096, false, 1);
-                P.env_smooth = WaveformQuantizer::generate_high_res_envelope(pcm, 4096, true, 1);
-            }
-            const int n = cw;
-            const double frac = std::fmod(P.t / 20.0, 1.0);
-            const int active = static_cast<int>(frac * n);
-            const std::string cp = vivid_colour_ansi(settings_.progress_played_color, settings_.wave_vivid, true, kWaveGlowGain),
-                              cu = vivid_colour_ansi(settings_.progress_remaining_color, settings_.wave_vivid, true, kWaveGlowGain);
-            if (settings_.element_waveform) {
-                const auto levels = WaveformQuantizer::resample_for_ui(settings_.waveform_smooth ? P.env_smooth : P.env_raw, n);
-                std::string top, mid, bot;
-                for (int i = 0; i < n; ++i) {
-                    const BrailleColumn col = WaveformQuantizer::get_column(i < static_cast<int>(levels.size()) ? levels[static_cast<size_t>(i)] : 0);
-                    const std::string& c = i < active ? cp : cu;
-                    if (i == 0 || i == active) {
-                        top += c;
-                        mid += c;
-                        bot += c;
-                    }
-                    top += col.top;
-                    mid += col.mid;
-                    bot += col.bot;
-                }
-                out.rows = {top + R, mid + R, bot + R};
-                out.caption = std::string("Waveform Style: ") + (settings_.waveform_smooth ? "smooth" : "raw");
-            } else {
-                const int inner = std::max(0, n - 2);
-                const int filled = std::clamp(static_cast<int>(frac * inner), 0, inner);
-                out.rows = {"",
-                            "[" + cp + std::string(static_cast<size_t>(filled), '#') + R + cu + std::string(static_cast<size_t>(inner - filled), '-') + R + "]",
-                            ""};
-                out.caption = "waveform off: the plain bar";
-            }
-            out.w = n;
-            break;
-        }
-        case kPvScope: {
-            const int rows_n = std::min(body_h, 12);
-            const OsciSet& os = settings_.osci();
-            const auto cells = P.osc.render(cw, rows_n, osci_scope_params(settings_, P.dt, 0));
-            for (int i = 0; i < static_cast<int>(cells.size()); ++i) {
-                std::string line, last;
-                for (int cell = 0; cell < cw; ++cell) {
-                    const auto& c = cells[static_cast<size_t>(i)][static_cast<size_t>(cell)];
-                    if (c.braille == 0) {
-                        line += ' ';
-                        continue;
-                    }
-                    const float t = cw > 1 ? static_cast<float>(cell) / static_cast<float>(cw - 1) : 0.0f;
-                    const float lvl = std::round(c.level / 255.0f * 7.0f) / 7.0f;
-                    const float k = 0.30f + 0.70f * lvl;
-                    std::string ansi;
-                    if (os.palette == 0)
-                        ansi = osci_dim_ansi(
-                            vivid_gradient_ansi(settings_.visualizer_color, settings_.visualizer_color_end, t, settings_.vivid_of(settings_.scope_vivid)), k);
-                    else {
-                        int r = 255, g = 255, b = 255;
-                        osci_palette_rgb(settings_, os.palette, c.hue / 255.0f, r, g, b);
-                        ansi = osci_rgb_seq(r, g, b, k);
-                    }
-                    if (ansi != last) {
-                        line += ansi;
-                        last = ansi;
-                    }
-                    line += braille_utf8(c.braille);
-                }
-                out.rows.push_back(line + R);
-            }
-            out.w = cw;
-            out.caption = "oscilloscope";
-            break;
-        }
-        case kPvSpectro: {
-            // always the plain defaults (the regular spectrogram as an image, mel scale, Roseus colours), whatever the spectrogram is set to:
-            // the preview only shows what a spectrogram is, it is not connected to the SHIFT+i values (nor to the waterfall)
-            SpectroSettings sp;
-            sp.motion = 1; // scrolling, so the small picture is full at once; span: a short stretch of time across the box
-            sp.span = 10;
-            P.spec.update(sp);
-            const int srows = std::min(body_h, 12);
-            if (gfxs_.proto != GfxProto::None) { // the picture wherever the terminal can show one, braille only without Kitty / Sixel
-                // the image style (the default): the terminal draws the picture, the box holds placeholders (main loop: pv_spectro_gfx_)
-                pv_spectro_set_ = sp;
-                for (int r = 0; r < srows; ++r) out.rows.push_back(gfx_hole(cw));
-                out.picture = true;
-                out.caption = "spectrogram (image; default look)";
-            } else {
-                out.rows = P.spec.braille(sp, cw, srows);
-                out.caption = "spectrogram (braille; default look)";
-            }
-            out.w = cw;
-            break;
-        }
-        case kPvSphere: {
-            const auto bars = P.fft.compute_bars(48, P.dt);
-            const auto rows = P.sph.render(std::min(cw, 40), std::min(body_h, 12), bars, P.dt);
-            const std::string a = gradient_ansi(settings_.visualizer_color, settings_.visualizer_color_end, 0.5f);
-            for (const std::string& r : rows) out.rows.push_back(a + r + R);
-            out.w = std::min(cw, 40);
-            out.caption = "sphere";
-            break;
-        }
-        case kPvTranslit: {
-            // What the option changes, for the highlighted row: the examples of the manual with the result for each value of the setting; the value in
-            // use is lit. Under it a few examples that never change. Rows that are wider than the box scroll (marquee).
-            TranslitPreviewIn tin; // (translit_preview.cpp: the same examples in the radio's Settings)
-            tin.kind = id == kSidLatinMacrons ? 0 : id == kSidLatinWo ? 1 : id == kSidLatinHanzi ? 2 : 3;
-            tin.macrons = settings_.latin_macrons ? 1 : 0;
-            tin.wo = settings_.latin_wo ? 1 : 0;
-            tin.hanzi = settings_.latin_hanzi;
-            tin.lookup_on = settings_.latin_lookup;
-            tin.cw = cw;
-            tin.t = P.t;
-            tin.lit = "\x1b[7m";
-            tin.off = R;
-            // the optional kanji reader (pykakasi; janome cuts the words): what it does here, in one line
-            tin.reader_line = kanji_->broken ? "kanji reader: not installed (pip install pykakasi janome)"
-                : !settings_.latin_letters   ? "kanji reader: reads while Latin letters are on (" + hotkey_text("HKeyTranslit", "\"") + ")"
-                                             : "kanji reader: on (its readings come in after a moment)";
-            const TranslitPreviewOut tout = translit_preview(tin);
-            out.rows.insert(out.rows.end(), tout.rows.begin(), tout.rows.end());
-            const std::string& cap = tout.caption;
-            { // longer than the box: the box grows (as far as the screen allows) so that nothing is cut off
-                const int want = std::min(visible - 1, static_cast<int>(out.rows.size()) + 3);
-                if (want > bh) {
-                    bh = want;
-                    ih = bh - 2;
-                    body_h = ih - 1;
-                }
-            }
-            if (static_cast<int>(out.rows.size()) > body_h) out.rows.resize(static_cast<size_t>(body_h));
-            out.w = 0; // left aligned
-            out.caption = cap;
-            break;
-        }
-        case kPvEmoji: {
-            const int em = settings_.emoji_mode;
-            out.rows.push_back(std::string("now: Replace Emoji ") + (em == 2 ? "All" : em == 1 ? "Safe" : "Off"));
-            out.rows.push_back("");
-            out.rows.push_back("            All   Safe  Off");
-            static const char* const kName[] = {"note", "radio", "alien", "book", "red heart", "thumbs up"};
-            static const char* const kEmoji[] = {"\U0001f3b5", "\U0001f4fb", "\U0001f47e", "\U0001f4d6", "\u2764\ufe0f", "\U0001f44d\U0001f3fd"};
-            // Safe keeps a plain one-codepoint emoji and turns every joined / flag / skin-tone / VS16 form into "?".
-            static const bool kSafeKeeps[] = {true, true, true, true, false, false};
-            for (int i = 0; i < 6; ++i) {
-                std::string n = kName[i];
-                n.resize(12, ' ');
-                // (the real emoji are last on their row so a different width cannot push anything; 26 columns in all)
-                out.rows.push_back(n + "?     " + (kSafeKeeps[i] ? std::string("kept  ") : std::string("?     ")) + kEmoji[i]);
-            }
-            out.rows.push_back("");
-            for (const std::string& w : wrap_lines("Safe: plain emoji stay, risky ones become \"?\"", cw, 3)) out.rows.push_back(w);
-            out.w = 0;
-            out.caption = "";
-            break;
-        }
-        case kPvVideo: { // the sample video, looping, drawn like the video view of the main screen
-            VideoPlayer& V = *P.vid;
-            int cw0 = 10, ch0 = 20;
-            gfx_cell_pixels(settings_.cell_pixels, cw0, ch0);
-            cw0 = std::max(4, cw0);
-            ch0 = std::max(8, ch0);
-            const bool picture = gfxs_.proto != GfxProto::None;
-            const int avail_w = std::max(8, cw), avail_h = std::max(3, body_h);
-            int vcols = 0, vrows = 0, dw = 0, dh = 0, fw = 0, fh = 0;
-            if (picture) {
-                V.fit(avail_w * cw0, avail_h * ch0, 1.0, fw, fh);
-                vcols = std::clamp((fw + cw0 / 2) / cw0, 1, avail_w);
-                vrows = std::clamp((fh + ch0 / 2) / ch0, 1, avail_h);
-                const int maxw = gfxs_.proto == GfxProto::Sixel ? 480 : 640;
-                const double f = std::min(1.0, static_cast<double>(maxw) / (vcols * cw0));
-                dw = std::max(2, static_cast<int>(vcols * cw0 * f) & ~1);
-                dh = std::max(2, static_cast<int>(vrows * ch0 * f) & ~1);
-            } else {
-                V.fit(avail_w * 2, avail_h * 4, 2.0 * cw0 / ch0, fw, fh);
-                vcols = std::clamp((fw + 1) / 2, 1, avail_w);
-                vrows = std::clamp((fh + 3) / 4, 1, avail_h);
-                dw = vcols * 2;
-                dh = vrows * 4;
-            }
-            double vt = P.t;
-            const double vdur = V.duration();
-            if (vdur > 1.0) vt = std::fmod(vt, vdur);
-            bool fresh = false;
-            const VideoFrame* fr = V.frame_for(vt, dw, dh, true, &fresh);
-            if (fr && (fr->w != dw || fr->h != dh)) {
-                vscaled = VideoPlayer::resample(*fr, dw, dh);
-                fr = &vscaled;
-            }
-            {
-                VideoLook look;
-                look.fx = settings_.video_fx_on ? settings_.video_fx : 0;
-                look.contrast = settings_.video_contrast;
-                look.brightness = settings_.video_brightness;
-                look.colors = settings_.video_colors;
-                look.chroma = settings_.video_chroma;
-                look.dither = settings_.video_dither;
-                look.base = settings_.video_base;
-                look.fxc = settings_.video_fxc;
-                if (video_fx_uses_gradient(look.fx)) look.grad = video_fx_gradient(settings_);
-                if (fr && look.active()) {
-                    vfx = *fr;
-                    VideoPlayer::apply_look(vfx, look, vt, !picture, V.previous_frame());
-                    fr = &vfx;
-                }
-            }
-            if (!fr) { // the decoder is starting (or failed): say it in the middle
-                std::string msg = V.status();
-                if (msg.empty()) msg = "video: ...";
-                out.rows = {truncate_str(msg, std::max(1, cw))};
-                out.w = display_width(out.rows[0]);
-                out.caption = "sample video";
-                break;
-            }
-            if (picture) {
-                for (int r = 0; r < vrows; ++r) out.rows.push_back(gfx_hole(vcols));
-                out.video = true;
-                out.vframe = fr;
-                out.vfresh = fresh;
-                out.vcols = vcols;
-                out.vrows = vrows;
-                out.vw = dw;
-                out.vh = dh;
-                out.cw0 = cw0;
-                out.ch0 = ch0;
-                out.caption = "sample video (image)";
-            } else {
-                const auto cells = VideoPlayer::braille(*fr, vcols, vrows);
-                for (int r = 0; r < vrows; ++r) {
-                    std::string line, last_ansi;
-                    for (int c = 0; c < vcols; ++c) {
-                        const auto& cell = cells[static_cast<size_t>(r)][static_cast<size_t>(c)];
-                        if (cell.mask == 0 || (settings_.video_round && vrows >= 3 && vcols >= 4 && (r == 0 || r == vrows - 1) && (c == 0 || c == vcols - 1))) {
-                            line += ' ';
-                            continue;
-                        } // (rounded: the four corner cells stay empty)
-                        const float tt = vcols > 1 ? static_cast<float>(c) / static_cast<float>(vcols - 1) : 0.0f;
-                        const float lvl = std::round(cell.level / 255.0f * 7.0f) / 7.0f;
-                        const std::string ansi = osci_dim_ansi(
-                            vivid_gradient_ansi(settings_.visualizer_color, settings_.visualizer_color_end, tt, settings_.vivid_of(settings_.scope_vivid)),
-                            0.30f + 0.70f * lvl);
-                        if (ansi != last_ansi) {
-                            line += ansi;
-                            last_ansi = ansi;
-                        }
-                        const int cp = 0x2800 + cell.mask;
-                        line += static_cast<char>(0xE0 | (cp >> 12));
-                        line += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
-                        line += static_cast<char>(0x80 | (cp & 0x3F));
-                    }
-                    out.rows.push_back(line + "\x1b[0m");
-                }
-                out.caption = "sample video (braille)";
-            }
-            out.w = vcols;
-            break;
-        }
-        case kPvDesc: { // a few lines of text: what the highlighted option does
-            const int dw = iw - 4;
-            for (const std::string& para : split_lines_nl(pv_desc(id, settings_))) {
-                if (para.empty()) continue;
-                if (!out.rows.empty()) out.rows.push_back("");
-                for (const std::string& w : wrap_lines(para, dw, 14)) out.rows.push_back(w);
-            }
-            // two columns of room each side, two rows above and below; the box is as tall as the text needs (and the screen allows)
-            out.rows.insert(out.rows.begin(), 2, std::string()); // (two blank rows above; the one below and the caption row (empty here) make two)
-            out.rows.push_back("");
-            bh = std::min(visible - 1, static_cast<int>(out.rows.size()) + 3);
-            ih = bh - 2;
-            body_h = ih - 1;
-            out.w = dw;
-            break;
-        }
-        case kPvPlayback: {
-            const int dw = iw - 4; // the small play-mode box beside the search bar (the letter changes with the value), then what each mode does
-            const int mode = std::clamp(settings_.play_mode, 0, 4);
-            const std::string border = ansi_for(settings_.border_color, false);
-            const std::string lit = ansi_for(settings_.tab_current_color, false);
-            const std::string cell = play_mode_cell(); // (" S ", " SQ ")
-            const int bw = play_mode_box_w();
-            std::string dashes;
-            for (int i = 0; i < bw - 2; ++i) dashes += "\u2500";
-            const int pad = std::max(0, (dw - bw) / 2);
-            const std::string sp(static_cast<size_t>(pad), ' ');
-            out.rows.push_back(sp + border + "\u256d" + dashes + "\u256e" + R);
-            out.rows.push_back(sp + border + settings_.box_vertical + R + border + cell + R + border + settings_.box_vertical + R);
-            out.rows.push_back(sp + border + "\u2570" + dashes + "\u256f" + R);
-            out.rows.push_back("");
-            static const char* const kModes[] = {"L  list: play along the list (LQ: the queue)", "R  loop: repeat this track",
-                                                 "S  shuffle: a random next track (SQ: of the queue)", "O  stop: stop after this track",
-                                                 "Q  queue: play the queue, then stop"};
-            for (int i = 0; i < 5; ++i) out.rows.push_back((i == mode ? lit : std::string()) + truncate_str(kModes[i], dw) + (i == mode ? R : std::string()));
-            out.rows.push_back("");
-            for (const std::string& w : wrap_lines("The letter is shown in the box next to the search bar; m / j change it.", dw, 3)) out.rows.push_back(w);
-            out.rows.insert(out.rows.begin(), 2, std::string()); // (two blank rows above; the one below and the caption row (empty here) make two)
-            out.rows.push_back("");
-            bh = std::min(visible - 1, static_cast<int>(out.rows.size()) + 3);
-            ih = bh - 2;
-            body_h = ih - 1;
-            out.w = dw;
-            break;
-        }
-        case kPvMarquee: {
-            const std::string text = "Meowsome Moew Orchestra And The Best-Of-All-Meows feat. Bozai   ";
-            const int w = std::max(8, std::min(cw - 8, 24));
-            std::string shown;
-            if (settings_.marquee) {
-                const std::string loop = text + text;
-                const size_t off = static_cast<size_t>(P.t * 6.0) % text.size();
-                shown = loop.substr(off, static_cast<size_t>(w));
-            } else {
-                shown = text.substr(0, static_cast<size_t>(w - 3)) + "...";
-            }
-            out.rows = {"Title : " + shown};
-            out.w = 8 + w;
-            out.caption = settings_.marquee ? "Marquee on: the title scrolls" : "Marquee off: cut with ...";
-            break;
-        }
-        case kPvPane: { // the frame of the upper pane, as it is drawn (the same helpers): disk | meta data | lyrics / viz field
-            const int w = std::clamp(cw, 24, 44);
-            // The corners as the option gives them (the Settings screen itself is the other way round): marked, so the corner pass leaves them alone.
-            panestyle::Glyphs pg = panestyle::glyphs(settings_);
-            for (std::string* g : {&pg.ul, &pg.ur, &pg.ll, &pg.lr}) {
-                if (settings_.sharp_corners) sharpen_corners(*g);
-                *g = std::string(kKeepCornerMark) + *g;
-            }
-            PanePreview pp = pane_preview(settings_.top_pane_style, w, "disk", "meta", "viz", pg, ansi_for(settings_.border_color, false),
-                                          ansi_for(settings_.border_color_bottom, false), ansi_for(settings_.legend_color, false), "\x1b[0m");
-            out.rows = std::move(pp.rows);
-            out.w = w;
-            out.caption = pp.caption;
-            break;
-        }
+        case kPvCover: pv_draw_disk_cover(d); break;
+        case kPvVolume: pv_draw_volume(d); break;
+        case kPvBars: pv_draw_bars(d); break;
+        case kPvWave: pv_draw_wave(d); break;
+        case kPvScope: pv_draw_scope(d); break;
+        case kPvSpectro: pv_draw_spectro(d); break;
+        case kPvSphere: pv_draw_sphere(d); break;
+        case kPvTranslit: pv_draw_translit(d); break;
+        case kPvEmoji: pv_draw_emoji(d); break;
+        case kPvVideo: pv_draw_video(d); break;
+        case kPvDesc: pv_draw_desc(d); break;
+        case kPvPlayback: pv_draw_playback(d); break;
+        case kPvMarquee: pv_draw_marquee(d); break;
+        case kPvPane: pv_draw_pane(d); break;
+        case kPvClap: pv_draw_clap(d); break;
         case kPvMilk: out.milk = true; break;
         case kPvChladni: out.chl = true; break;
-        case kPvClap: { // what shows while a video loads: the text note, the small clapperboard (a picture or braille) or nothing
-            out.clap = true;
-            out.caption = settings_.video_clap == 1 ? "loading: clap" : settings_.video_clap == 0 ? "loading: text note" : "loading: none";
-            break;
-        }
         default: return;
     }
 
@@ -1252,10 +617,138 @@ void App::settings_preview_draw(std::ostringstream& frame, int W, int MAX_Y, int
         ih = bh - 2;
         body_h = ih - 1;
     }
+    // centred on the option rows, one row higher (the tallest boxes, which already fill the field, start one row below the first option row)
+    const int free_rows = std::max(0, (visible - 1 - bh) / 2);
+    const int top = 4 + (free_rows >= 2 ? free_rows - 1 : free_rows);
+    const int bottom = top + bh - 1;
+    pv_draw_frame(d, top, bottom);
+    const int inner_x = kPreviewX + 1;
+    pv_fill_live(d, inner_x, top);
+    const int nrows = std::min(static_cast<int>(out.rows.size()), body_h);
+    const int vtop = std::max(0, (body_h - nrows) / 2);
+    const int xo = out.w > 0 ? std::max(1, (iw - out.w) / 2 + 1) : (compact ? 3 : 2);
+    if (out.cover_mode >= 0 && nrows > 0) { // the sample cover as a picture (it uses the picture slot gfx_)
+        pv_cover_pic_ = true;
+        meta_sty_gfx(pv_->cover, out.cover_mode, settings_.cover_contrast, settings_.cover_brightness, settings_.cover_colors, settings_.cover_chroma,
+                     pv_->angle, inner_x + xo - 2, top + vtop, out.w, nrows, settings_.cover_grad_sat, settings_.cover_vivid_eff());
+    }
+    if (out.video && nrows > 0 && out.vframe)
+        pv_place_video(d, inner_x + xo - 2, top + vtop); // the sample video as a picture (it uses the picture slot gfx_, like the sample cover)
+    if (out.picture && nrows > 0) { // where the picture goes (0-based row and column)
+        pv_spectro_area_[0] = top + vtop;
+        pv_spectro_area_[1] = inner_x + xo - 2;
+        pv_spectro_area_[2] = out.w;
+        pv_spectro_area_[3] = nrows;
+    }
+    for (int i = 0; i < nrows; ++i)
+        if (!out.rows[static_cast<size_t>(i)].empty()) pos(top + 1 + vtop + i, inner_x + xo - 1, out.rows[static_cast<size_t>(i)] + R);
+    if (!out.caption.empty()) {
+        std::string cap = out.caption;
+        if (display_width(cap) > iw - 2) cap = truncate_str(cap, iw - 2);
+        const int cx = inner_x + std::max(1, (iw - display_width(cap)) / 2);
+        pos(bottom - 1, cx, ansi_for(settings_.tab_current_color, false) + cap + R);
+    }
+}
+
+// The MilkDrop preview follows the row shown: its preset starts when the row comes, the preset from before comes back when it goes.
+// (kind and the returned kind are PvKind: what the box shows, which is the lyrics or the description where MilkDrop cannot run here)
+int App::pv_milkdrop_follow(int id, int kind_in, int shown_in) const {
+    const PvKind kind = static_cast<PvKind>(kind_in);
+    PvKind shown = static_cast<PvKind>(shown_in);
+    SettingsPreviewState& P = *pv_;
+    Milkdrop& M = Milkdrop::instance();
+    if (kind == kPvMilk && !milkdrop_usable()) // (no MilkDrop here: the rows of the MilkDrop settings keep their text, the field rows show the lyrics)
+        shown = (id == kSidMdPreset || id == kSidMdUseFx || id == kSidMdFx || id == kSidMdDither || id == kSidMdColors || id == kSidMdShowName ||
+                 id == kSidMdBright || id == kSidMdSat || id == kSidMdContrast)
+            ? kPvDesc
+            : kPvLyrics;
+    // (the preset chosen as Default Preset; none chosen: the sample preset "amandio c - secret garden 4")
+    const std::string md_want = shown == kPvMilk ? settings_.milkdrop_default_preset : std::string();
+    auto md_play = [&] {
+        if (md_want.empty()) M.play_named("amandio c - secret garden 4");
+        else M.play_path(md_want);
+        P.md_cur = md_want;
+        P.md_fresh = true;
+    };
+    if (shown == kPvMilk && !P.md_active) {
+        P.md_prev = M.preset_path();
+        if (!M.locked()) {
+            M.set_locked(true);
+            P.md_pv_locked = true;
+        }
+        md_play();
+        P.md_active = true;
+    } else if (shown == kPvMilk && P.md_active && P.md_cur != md_want) md_play();
+    else if (shown != kPvMilk && P.md_active) { settings_preview_end(); }
+    return shown;
+}
+
+// The sound the signal previews (bars, scope, spectrogram, sphere) listen to, for the time since the last frame: the spectrogram made from
+// the text "Mousiki Plus" (bars and spectrogram) or the sample chord; it goes to the analysers of the preview shown, and into lr.
+void App::pv_feed_signal(int kind_in, std::vector<float>& lr) const {
+    const PvKind kind = static_cast<PvKind>(kind_in);
+    SettingsPreviewState& P = *pv_;
+    const size_t n = static_cast<size_t>(std::lround(P.dt * 48000.0));
+    double t = P.sig;
+    if (kind == kPvSpectro || kind == kPvBars) { // (the spectrum bars listen to the same lively sound)
+        // a spectrogram the Creator makes from the text "Mousiki Plus" (made once, played in a loop)
+        if (!P.text_made) {
+            P.text_made = true;
+            const creator::Gray g = creator::gray_from_text("Mousiki Plus", 6);
+            creator::SpecOptions so;
+            so.rate = 48000;
+            so.seconds = 8.0;
+            so.octaves = 6;
+            creator::Stereo st;
+            if (!g.empty() && creator::render_spectrogram_sound(g, so, st) && !st.l.empty()) {
+                const size_t gap = 48000 * 3 / 2; // a pause between two rounds
+                P.text_audio.assign((st.l.size() + gap) * 2, 0.0f);
+                for (size_t i = 0; i < st.l.size(); ++i) {
+                    P.text_audio[2 * i] = st.l[i];
+                    P.text_audio[2 * i + 1] = st.r[i];
+                }
+            }
+        }
+        if (!P.text_audio.empty()) {
+            const size_t total = P.text_audio.size() / 2;
+            lr.resize(n * 2);
+            for (size_t i = 0; i < n; ++i) {
+                const size_t k = (P.text_pos + i) % total;
+                lr[2 * i] = P.text_audio[2 * k];
+                lr[2 * i + 1] = P.text_audio[2 * k + 1];
+            }
+            P.text_pos = (P.text_pos + n) % total;
+        } else preview_chord_frames(t, n, lr);
+    } else preview_chord_frames(t, n, lr);
+    P.sig = t;
+    std::vector<float> mono(n);
+    for (size_t i = 0; i < n; ++i) mono[i] = 0.5f * (lr[2 * i] + lr[2 * i + 1]);
+    if (kind == kPvBars || kind == kPvSphere) {
+        P.fft.set_fluidity(settings_.visualizer_fluidity);
+        P.fft.set_degradation_speed(settings_.visualizer_degradation_speed);
+        P.fft.set_viscosity(settings_.visualizer_viscosity);
+        P.fft.push_samples(mono.data(), mono.size(), 48000);
+    }
+    if (kind == kPvScope) P.osc.push_frames(lr.data(), n);
+    if (kind == kPvBars && settings_.bars_style == 1) P.hifi.push(lr.data(), n, 48000);
+    if (kind == kPvSpectro) {
+        P.spec.set_visible(true);
+        P.spec.push(lr.data(), n, 48000);
+    }
+}
+
+// The box: its title (the row's name) and its borders, the inside blank.
+void App::pv_draw_frame(PvDraw& d, int top, int bottom) const {
+    std::ostringstream& frame = d.frame;
+    const auto& B = d.B;
+    const std::string& R = d.R;
+    const int iw = d.iw, tab = d.tab, id = d.id;
+    const PvKind shown = d.shown;
+    auto pos = [&](int y, int x, const std::string& s) { frame << "\x1b[" << y << ";" << x << "H" << s; };
     std::string label = "Preview";
     {
         std::string head;
-        for (const SetLine& L : settings_layout(settings_view_, tab)) {
+        for (const SetLine& L : settings_layout(sscreen_.view, tab)) {
             if (L.header) {
                 if (*L.text) head = L.text;
                 continue;
@@ -1267,10 +760,6 @@ void App::settings_preview_draw(std::ostringstream& frame, int W, int MAX_Y, int
     }
     if (shown == kPvDesc || shown == kPvPlayback) label = "DESCRIPTION";
     if (display_width(label) > iw - 2) label = "Preview";
-    // centred on the option rows, one row higher (the tallest boxes, which already fill the field, start one row below the first option row)
-    const int free_rows = std::max(0, (visible - 1 - bh) / 2);
-    const int top = 4 + (free_rows >= 2 ? free_rows - 1 : free_rows);
-    const int bottom = top + bh - 1;
     const int x0 = kPreviewX, x1 = kPreviewX + iw + 1;
     pos(top, x0, B(top) + "┌─ " + R + ansi_for(settings_.tab_current_color, false) + label + R + B(top) + " ");
     {
@@ -1290,7 +779,13 @@ void App::settings_preview_draw(std::ostringstream& frame, int W, int MAX_Y, int
         for (int i = 0; i < iw; ++i) dash += "─";
         frame << dash << "┘" << R;
     }
-    const int inner_x = x0 + 1;
+}
+
+// The previews drawn by the code of their own views once the box is placed: Clap Loading, the Chladni figure, the MilkDrop preset.
+void App::pv_fill_live(PvDraw& d, int inner_x, int top) const {
+    PvOut& out = d.out;
+    SettingsPreviewState& P = d.P;
+    const int iw = d.iw, body_h = d.body_h, cw = d.cw, id = d.id;
     if (out.clap) { // the loading picture of a video, made by the same code as the video view (the box inside is iw x body_h cells)
         out.rows.assign(static_cast<size_t>(body_h), std::string(static_cast<size_t>(iw), ' '));
         out.w = iw;
@@ -1342,73 +837,54 @@ void App::settings_preview_draw(std::ostringstream& frame, int W, int MAX_Y, int
             out.caption = "MilkDrop";
         }
     }
-    const int nrows = std::min(static_cast<int>(out.rows.size()), body_h);
-    const int vtop = std::max(0, (body_h - nrows) / 2);
-    const int xo = out.w > 0 ? std::max(1, (iw - out.w) / 2 + 1) : (compact ? 3 : 2);
-    if (out.cover_mode >= 0 && nrows > 0) { // the sample cover as a picture (it uses the picture slot gfx_)
-        pv_cover_pic_ = true;
-        meta_sty_gfx(pv_->cover, out.cover_mode, settings_.cover_contrast, settings_.cover_brightness, settings_.cover_colors, settings_.cover_chroma,
-                     pv_->angle, inner_x + xo - 2, top + vtop, out.w, nrows, settings_.cover_grad_sat, settings_.cover_vivid_eff());
-    }
-    if (out.video && nrows > 0 && out.vframe) { // the sample video as a picture (it uses the picture slot gfx_, like the sample cover)
-        pv_cover_pic_ = true;
-        GfxFrame& g = gfx_;
-        const std::string key = std::to_string(out.vw) + "x" + std::to_string(out.vh) + "|" + std::to_string(out.vcols) + "x" + std::to_string(out.vrows) +
-            "|" + std::to_string(inner_x + xo - 2) + "," + std::to_string(top + vtop) + (settings_.video_round ? "|r" : "|-");
-        const bool resized =
-            key != P.vid_key || !g.plain || g.w != out.vw || g.h != out.vh || g.level.size() != static_cast<size_t>(out.vw) * out.vh || g.id != 0;
-        g.plain = true;
-        g.truecolor = false;
-        g.direct = true;
-        g.scale = 1;
-        g.out_cw = out.cw0;
-        g.out_ch = out.ch0;
-        g.cols = out.vcols;
-        g.rows = out.vrows;
-        g.w = out.vw;
-        g.h = out.vh;
-        g.col = inner_x + xo - 2;
-        g.row = top + vtop;
-        g.id = 0;
-        g.grid.clear();
-        g.cut_w = 0;
-        g.crop = 0;
-        g.opaque = settings_.black_background;
-        g.erase = !settings_.black_background;
-        g.active = true;
-        g.fresh = out.vfresh || resized;
-        if (g.fresh) {
-            VideoPlayer::quantize(*out.vframe, g.hue, g.level, settings_.video_dither);
-            if (settings_.video_round) { // Video Rounded Corners: the corners cut round, like in the main screen (a quarter circle of about half a cell)
-                const int rp = std::clamp(g.w / std::max(1, out.vcols) * 11 / 20, 2, std::min(g.w, g.h) / 2);
-                const float rf = static_cast<float>(rp);
-                for (int y = 0; y < rp; ++y)
-                    for (int x = 0; x < rp; ++x) {
-                        const float dx = rf - static_cast<float>(x) - 0.5f, dy = rf - static_cast<float>(y) - 0.5f;
-                        if (dx * dx + dy * dy <= rf * rf) continue;
-                        const int xs[2] = {x, g.w - 1 - x}, ys[2] = {y, g.h - 1 - y};
-                        for (int a = 0; a < 2; ++a)
-                            for (int b = 0; b < 2; ++b) g.level[static_cast<size_t>(ys[b]) * g.w + xs[a]] = 0;
-                    }
-            }
-            const auto& pal = VideoPlayer::palette();
-            for (size_t i = 0; i < pal.size() && i < g.pal.size(); ++i) g.pal[i] = pal[i];
-            P.vid_key = key;
+}
+
+// The sample video as a picture at column col, row row of the screen (it uses the picture slot gfx_, like the sample cover).
+void App::pv_place_video(PvDraw& d, int col, int row) const {
+    const PvOut& out = d.out;
+    SettingsPreviewState& P = d.P;
+    pv_cover_pic_ = true;
+    GfxFrame& g = gfx_;
+    const std::string key = std::to_string(out.vw) + "x" + std::to_string(out.vh) + "|" + std::to_string(out.vcols) + "x" + std::to_string(out.vrows) + "|" +
+        std::to_string(col) + "," + std::to_string(row) + (settings_.video_round ? "|r" : "|-");
+    const bool resized = key != P.vid_key || !g.plain || g.w != out.vw || g.h != out.vh || g.level.size() != static_cast<size_t>(out.vw) * out.vh || g.id != 0;
+    g.plain = true;
+    g.truecolor = false;
+    g.direct = true;
+    g.scale = 1;
+    g.out_cw = out.cw0;
+    g.out_ch = out.ch0;
+    g.cols = out.vcols;
+    g.rows = out.vrows;
+    g.w = out.vw;
+    g.h = out.vh;
+    g.col = col;
+    g.row = row;
+    g.id = 0;
+    g.grid.clear();
+    g.cut_w = 0;
+    g.crop = 0;
+    g.opaque = settings_.black_background;
+    g.erase = !settings_.black_background;
+    g.active = true;
+    g.fresh = out.vfresh || resized;
+    if (g.fresh) {
+        VideoPlayer::quantize(*out.vframe, g.hue, g.level, settings_.video_dither);
+        if (settings_.video_round) { // Video Rounded Corners: the corners cut round, like in the main screen (a quarter circle of about half a cell)
+            const int rp = std::clamp(g.w / std::max(1, out.vcols) * 11 / 20, 2, std::min(g.w, g.h) / 2);
+            const float rf = static_cast<float>(rp);
+            for (int y = 0; y < rp; ++y)
+                for (int x = 0; x < rp; ++x) {
+                    const float dx = rf - static_cast<float>(x) - 0.5f, dy = rf - static_cast<float>(y) - 0.5f;
+                    if (dx * dx + dy * dy <= rf * rf) continue;
+                    const int xs[2] = {x, g.w - 1 - x}, ys[2] = {y, g.h - 1 - y};
+                    for (int a = 0; a < 2; ++a)
+                        for (int b = 0; b < 2; ++b) g.level[static_cast<size_t>(ys[b]) * g.w + xs[a]] = 0;
+                }
         }
-    }
-    if (out.picture && nrows > 0) { // where the picture goes (0-based row and column)
-        pv_spectro_area_[0] = top + vtop;
-        pv_spectro_area_[1] = inner_x + xo - 2;
-        pv_spectro_area_[2] = out.w;
-        pv_spectro_area_[3] = nrows;
-    }
-    for (int i = 0; i < nrows; ++i)
-        if (!out.rows[static_cast<size_t>(i)].empty()) pos(top + 1 + vtop + i, inner_x + xo - 1, out.rows[static_cast<size_t>(i)] + R);
-    if (!out.caption.empty()) {
-        std::string cap = out.caption;
-        if (display_width(cap) > iw - 2) cap = truncate_str(cap, iw - 2);
-        const int cx = inner_x + std::max(1, (iw - display_width(cap)) / 2);
-        pos(bottom - 1, cx, ansi_for(settings_.tab_current_color, false) + cap + R);
+        const auto& pal = VideoPlayer::palette();
+        for (size_t i = 0; i < pal.size() && i < g.pal.size(); ++i) g.pal[i] = pal[i];
+        P.vid_key = key;
     }
 }
 
@@ -1428,5 +904,705 @@ void App::settings_preview_set_prev(const std::string& preset) const {
 }
 
 SpectroAnalyzer* App::settings_preview_spectro() const { return pv_ ? &pv_->spec : nullptr; }
+
+// ---- the previews, one function each ----
+void App::pv_draw_lyrics(PvDraw& d) const {
+    PvOut& out = d.out;
+    SettingsPreviewState& P = d.P;
+    int& body_h = d.body_h;
+    const int cw = d.cw;
+    const std::string& R = d.R;
+    struct S {
+        double at;
+        const char* text;
+    };
+    static const S kLines[] = {{0.0, "Meow, Meooooow"}, {3.0, "Meow meow Meeeeow meow"}, {6.0, "Mrrrow, meooow, mew mew"}, {9.0, "Meow... Meeeoooow!"}};
+    std::vector<LyricLine> lines;
+    for (const S& s : kLines) {
+        LyricLine l;
+        l.start_time = s.at;
+        l.full_text = s.text;
+        std::istringstream iss(s.text);
+        std::string w;
+        double at = s.at;
+        while (iss >> w) {
+            l.words.push_back({at, w});
+            at += 0.6;
+        }
+        lines.push_back(l);
+    }
+    const double el = std::fmod(P.t, 12.0);
+    int active = 0;
+    for (size_t i = 0; i < lines.size(); ++i)
+        if (lines[i].start_time <= el) active = static_cast<int>(i);
+    std::vector<std::string> rows(static_cast<size_t>(body_h), std::string(static_cast<size_t>(cw), ' '));
+    if (settings_.lyrics_animation == 4) {
+        std::string word = lines[static_cast<size_t>(active)].full_text;
+        for (const auto& wt : lines[static_cast<size_t>(active)].words)
+            if (wt.first <= el) word = wt.second;
+        const int pad = std::max(0, (cw - display_width(word)) / 2);
+        rows[static_cast<size_t>(body_h / 2)] = std::string(static_cast<size_t>(pad), ' ') + ansi_for(settings_.active_word_color) + word + R;
+    } else if (settings_.lyrics_animation == 3) {
+        auto wr = render_lyric_line_wrapped(lines[static_cast<size_t>(active)], el, cw, true, settings_);
+        const int st = std::max(0, (body_h - static_cast<int>(wr.size())) / 2);
+        for (size_t i = 0; i < wr.size() && st + static_cast<int>(i) < body_h; ++i) rows[static_cast<size_t>(st) + i] = wr[i];
+    } else {
+        std::vector<std::string> flat;
+        int a_start = 0, a_count = 1;
+        for (int li = 0; li < static_cast<int>(lines.size()); ++li) {
+            auto wr = render_lyric_line_wrapped(lines[static_cast<size_t>(li)], el, cw, li == active, settings_);
+            if (li == active) {
+                a_start = static_cast<int>(flat.size());
+                a_count = static_cast<int>(wr.size());
+            }
+            for (auto& r : wr) flat.push_back(std::move(r));
+        }
+        const int start = a_start + a_count / 2 - body_h / 2;
+        for (int row = 0; row < body_h; ++row) {
+            const int idx = start + row;
+            if (idx >= 0 && idx < static_cast<int>(flat.size())) rows[static_cast<size_t>(row)] = flat[static_cast<size_t>(idx)];
+        }
+    }
+    out.rows = rows;
+    out.w = cw;
+    const char* al = settings_.lyrics_alignment == 1 ? "left" : settings_.lyrics_alignment == 2 ? "right" : "center";
+    out.caption = std::string("alignment: ") + al;
+    return;
+}
+
+void App::pv_draw_disk_cover(PvDraw& d) const {
+    PvOut& out = d.out;
+    const int id = d.id;
+    const PvKind kind = d.kind;
+    SettingsPreviewState& P = d.P;
+    int& body_h = d.body_h;
+    const int cw = d.cw;
+    const std::string& R = d.R;
+    if (!settings_.element_disk) { // the field is removed: no disk and no cover
+        out.caption = "Disk / Cover field removed";
+        return;
+    }
+    const bool border_row =
+        kind == kPvDisk && id == kSidDiskBorder; // (Classic Disk Border: the disk with its ":  :" column, or centred without it, as on the main screen)
+    const std::string sep_text = "  " + settings_.meta_separator + "  ";
+    const int sep_cols = border_row ? display_width(sep_text) : 0;
+    const int dc = std::min(30, cw - sep_cols), dr = std::min(15, body_h);
+    std::vector<std::string> rows;
+    P.angle = std::fmod(P.angle + kAngularVelocity * settings_.disk_rotation_speed * P.dt, kTwoPi);
+    const bool cover_look = kind == kPvCover;
+    if (cover_look) {
+        if (!P.cover.ok) make_sample_cover(P.cover);
+        if (cf_->full_res && gfxs_.proto != GfxProto::None && settings_.cover_mode <= 4) {
+            // a real picture (like the Style Option overlay): the box gets placeholders, the picture is set up below
+            for (int i = 0; i < dr; ++i) rows.push_back(gfx_hole(dc));
+            out.cover_mode = settings_.cover_mode;
+            out.caption = settings_.album_cover ? "sample cover (image)" : "sample cover (image; Album Cover is off)";
+        } else {
+            rows = album_cover_lines_for(P.cover, settings_.cover_mode, settings_.cover_contrast, settings_.cover_brightness, settings_.cover_colors, P.angle,
+                                         dc, dr, settings_.cover_chroma, settings_.cover_grad_sat, settings_.cover_vivid_eff());
+            out.caption = std::string(gfxs_.proto != GfxProto::None && cf_->full_res ? "sample cover (braille)" : "sample cover") +
+                (settings_.album_cover ? "" : " (Album Cover is off)");
+        }
+    }
+    if (rows.empty()) {
+        rows = disk_.frame(P.angle);
+        if (static_cast<int>(rows.size()) > dr) rows.resize(static_cast<size_t>(dr));
+        for (size_t i = 0; i < rows.size(); ++i) {
+            const float t = rows.size() > 1 ? static_cast<float>(i) / static_cast<float>(rows.size() - 1) : 0.0f;
+            rows[i] = disk_gradient_ansi(settings_.disk_color, settings_.disk_color_end, t, settings_.disk_vivid) + rows[i] + R;
+        }
+        out.caption = id == kSidDiskVivid ? "plain disk, gradient vividness " + std::to_string(settings_.disk_vivid) + "%"
+                                          : "disk speed " + std::to_string(settings_.disk_rotation_speed).substr(0, 4);
+    }
+    if (border_row && !rows.empty() && !cover_look) {
+        const std::string bsep = ansi_for(settings_.border_color, false) + sep_text + R;
+        const int lead = std::max(0, (sep_cols - 1) / 2); // (without the column the disk sits in the middle of that space, as on the main screen)
+        for (std::string& r : rows)
+            r = settings_.disk_border ? r + bsep
+                                      : std::string(static_cast<size_t>(lead), ' ') + r + std::string(static_cast<size_t>(std::max(0, sep_cols - lead)), ' ');
+        out.caption = settings_.disk_border ? "Classic Disk Border: on" : "Classic Disk Border: off";
+    }
+    out.rows = rows;
+    out.w = dc + sep_cols;
+    return;
+}
+
+void App::pv_draw_volume(PvDraw& d) const {
+    PvOut& out = d.out;
+    const int id = d.id;
+    SettingsPreviewState& P = d.P;
+    const int cw = d.cw;
+    const std::string& R = d.R;
+    const int vol = 85;
+    const VolBarLook vlook = volume_bar_look(settings_.volume_indicator, 38); // (as on the main screen)
+    const int vcells = vlook.cells;
+    const int hashes = (vol * vcells) / 100;
+    const std::string played = ansi_for(settings_.progress_played_color), unplayed = ansi_for(settings_.progress_remaining_color);
+    const std::string border = ansi_for(settings_.border_color, false);
+    std::string fill;
+    const double ang = volume_clock_angle();
+    if (settings_.volume_gradient) {
+        const auto cells = volume_bar_cells(settings_.volume_indicator, hashes, ang, vcells);
+        for (size_t i = 0; i < cells.size(); ++i)
+            fill += vivid_gradient_ansi(settings_.visualizer_color, settings_.visualizer_color_end, static_cast<float>(i) / (vcells - 1),
+                                        settings_.vivid_of(settings_.volume_vivid)) +
+                cells[i];
+    } else {
+        fill = played + volume_bar_fill(settings_.volume_indicator, hashes, ang, vcells);
+    }
+    const std::string open = vlook.brackets ? "[" : "", close = vlook.brackets ? "]" : "";
+    const std::string bar_short =
+        border + open + R + fill + R + unplayed + std::string(static_cast<size_t>(vcells - hashes), '-') + R + border + close + R + " 85%";
+    const std::string bar = border + "\x1b[1mVOLUME\x1b[22m:" + bar_short;
+    const int vw = 7 + (vlook.brackets ? 2 : 0) + vcells + 4;
+    std::vector<std::string> rows;
+    int w = vw;
+    if (id == kSidDummy) {
+        // The real buttons (as in the PROGRESS BAR panel): three framed 13-column boxes; the middle one shows PAUSE while
+        // playing and PLAY while paused (alternating here), and << / >> flash in the bottom border colour while seeking.
+        if (settings_.element_dummy_buttons) {
+            const int bw = 13;
+            // With a smooth border gradient the three rows fade from the top to the bottom colour (as the frame does
+            // line by line on the main screen); rough keeps the top colour and only the bottom line in the bottom colour.
+            const bool smooth = settings_.border_smooth;
+            const std::string ba = ansi_for(settings_.border_color, false), bb = ansi_for(settings_.border_color_bottom, false);
+            const std::string bm = smooth ? gradient_ansi(settings_.border_color, settings_.border_color_bottom, 0.5f, false) : ba;
+            const bool paused = (static_cast<int>(P.t / 2.0) % 2) == 1;
+            const bool flash = std::fmod(P.t, 4.0) < 0.5;
+            const bool back = static_cast<int>(P.t / 4.0) % 2 == 0;
+            auto mid = [&](const std::string& text, const std::string& tx) {
+                const std::string bar = bm + settings_.box_vertical + R;
+                return bar + " " + tx + center_pad(text, 9) + R + " " + bar;
+            };
+            const std::string lb = (flash && back) ? bb : bm, rb = (flash && !back) ? bb : bm;
+            const std::string pl = paused ? "PLAY" : "PAUSE";
+            const bool all = cw >= 3 * bw;
+            std::string t, m, bt;
+            if (all) {
+                t = box_top("", bw, ba) + box_top("", bw, ba) + box_top("", bw, ba);
+                m = mid("<<<", lb) + mid(pl, bm) + mid(">>>", rb);
+                bt = box_bottom(bw, "", bb) + box_bottom(bw, "", bb) + box_bottom(bw, "", bb);
+                w = 3 * bw;
+            } else { // a narrow box: the play / pause button alone
+                t = box_top("", bw, ba);
+                m = mid(pl, bm);
+                bt = box_bottom(bw, "", bb);
+                w = bw;
+            }
+            rows = {t, m, bt};
+        } else {
+            rows = {"(Dummy Buttons are off)"};
+            w = 23;
+        }
+        out.caption = settings_.element_dummy_buttons ? "Dummy Buttons: on" : "Dummy Buttons: off";
+    } else {
+        rows = {cw < vw ? bar_short : bar}; // (a narrow box: without the "VOLUME:" label)
+        if (cw < vw) w = vw - 7;
+        out.caption = std::string("Volume Indicator: ") + (settings_.volume_gradient ? "gradient" : "no gradient");
+    }
+    out.rows = rows;
+    out.w = w;
+    return;
+}
+
+void App::pv_draw_bars(PvDraw& d) const {
+    PvOut& out = d.out;
+    const int id = d.id;
+    SettingsPreviewState& P = d.P;
+    const int cw = d.cw;
+    const std::string& R = d.R;
+    std::vector<std::string> rows;
+    const int n = std::min(cw, 48);
+    const auto bars = P.fft.compute_bars(n, P.dt);
+    std::string top, bot;
+    for (int i = 0; i < n; ++i) {
+        const float t = n > 1 ? static_cast<float>(i) / static_cast<float>(n - 1) : 0.0f;
+        const std::string a = !settings_.viz_center_color.empty()
+            ? vivid_multi_stop_gradient_ansi(settings_.viz_left_color, settings_.viz_center_color, settings_.viz_right_color, t,
+                                             settings_.vivid_of(settings_.bars_vivid))
+            : vivid_gradient_ansi(settings_.visualizer_color, settings_.visualizer_color_end, t, settings_.vivid_of(settings_.bars_vivid));
+        top += a + fft_glyph(std::max(0, bars[static_cast<size_t>(i)] - 4));
+        bot += a + fft_glyph(std::min(bars[static_cast<size_t>(i)], 4));
+    }
+    rows = {ansi_for(settings_.border_color, false) + "Title : Chords" + R, ansi_for(settings_.border_color, false) + "Artist: Test signal" + R, "", top + R,
+            bot + R};
+    if (settings_.bars_style == 1) { // Hi-Fi: the same drawing as under the meta data (four rows high, the test signal in stereo)
+        HifiView hv;
+        hv.cells = n;
+        hv.rows = 4;
+        hv.resolution = settings_.hifi_resolution;
+        hv.channels = settings_.hifi_channels;
+        hv.color = settings_.hifi_color;
+        hv.scale = settings_.hifi_scale;
+        hv.adapt = settings_.hifi_adapt;
+        hv.fscale = settings_.hifi_fscale;
+        hv.gain = settings_.hifi_gain;
+        hv.range = settings_.hifi_range;
+        hv.split = settings_.hifi_split;
+        hv.fluidity = settings_.hifi_fluidity;
+        hv.degradation = settings_.hifi_degradation;
+        hv.viscosity = settings_.hifi_viscosity;
+        hv.dt = P.dt;
+        spectro_gradient_from(settings_);
+        const auto& pal = spectro_palette(settings_.spectro.scheme);
+        const std::vector<std::string> hr = hifi_rows(
+            P.hifi, hv,
+            [&](float t) {
+                return !settings_.viz_center_color.empty()
+                    ? vivid_multi_stop_gradient_ansi(settings_.viz_left_color, settings_.viz_center_color, settings_.viz_right_color, t,
+                                                     settings_.vivid_of(settings_.bars_vivid))
+                    : vivid_gradient_ansi(settings_.visualizer_color, settings_.visualizer_color_end, t, settings_.vivid_of(settings_.bars_vivid));
+            },
+            [&](float f) {
+                const auto& c = pal[static_cast<size_t>(std::clamp(48 + static_cast<int>(f * 207.0f), 0, 255))];
+                return "\x1b[38;2;" + std::to_string(c[0]) + ";" + std::to_string(c[1]) + ";" + std::to_string(c[2]) + "m";
+            });
+        rows = {ansi_for(settings_.border_color, false) + "Title : Chords" + R, ansi_for(settings_.border_color, false) + "Artist: Test signal" + R, ""};
+        for (const auto& l : hr) rows.push_back(l + R);
+    }
+    { // what the highlighted option does (the box grows with it)
+        std::string key;
+        switch (id) {
+            case kSidVisualizer: key = "onoff"; break;
+            case kSidBarStyle: key = "style"; break;
+            case kSidHifiRes: key = "hifires"; break;
+            case kSidHifiChan: key = "hifichan"; break;
+            case kSidHifiColor: key = "hificolor"; break;
+            case kSidHifiScale: key = "hifiscale"; break;
+            case kSidHifiAdapt: key = "hifiadapt"; break;
+            case kSidHifiSplit: key = "hifisplit"; break;
+            case kSidHifiFScale: key = "hififscale"; break;
+            case kSidHifiGain: key = "hifigain"; break;
+            case kSidHifiRange: key = "hifirange"; break;
+            case kSidBarBehavior: key = "behavior"; break;
+            case kSidVisFluidity: key = "fluidity"; break;
+            case kSidVisDegr: key = "degradation"; break;
+            case kSidVisVisc: key = "viscosity"; break;
+            default: break;
+        }
+        const std::string help = bars_help(key);
+        if (!help.empty()) {
+            rows.push_back("");
+            for (const std::string& w : wrap_lines(help, std::max(20, n), 5)) rows.push_back(w);
+        }
+    }
+    out.rows = rows;
+    out.w = n;
+    out.caption = std::string(bars_preset_name(bars_preset_of(settings_.bar_fluidity(), settings_.bar_degradation(), settings_.bar_viscosity()))) +
+        ": fluidity " + std::to_string(settings_.bar_fluidity()) + "  degradation " + std::to_string(settings_.bar_degradation()) + "  viscosity " +
+        std::to_string(settings_.bar_viscosity());
+    return;
+}
+
+void App::pv_draw_wave(PvDraw& d) const {
+    PvOut& out = d.out;
+    SettingsPreviewState& P = d.P;
+    const int cw = d.cw;
+    const std::string& R = d.R;
+    if (P.env_raw.empty()) {
+        const auto pcm = sample_pcm();
+        P.env_raw = WaveformQuantizer::generate_high_res_envelope(pcm, 4096, false, 1);
+        P.env_smooth = WaveformQuantizer::generate_high_res_envelope(pcm, 4096, true, 1);
+    }
+    const int n = cw;
+    const double frac = std::fmod(P.t / 20.0, 1.0);
+    const int active = static_cast<int>(frac * n);
+    const std::string cp = vivid_colour_ansi(settings_.progress_played_color, settings_.wave_vivid, true, kWaveGlowGain),
+                      cu = vivid_colour_ansi(settings_.progress_remaining_color, settings_.wave_vivid, true, kWaveGlowGain);
+    if (settings_.element_waveform) {
+        const auto levels = WaveformQuantizer::resample_for_ui(settings_.waveform_smooth ? P.env_smooth : P.env_raw, n);
+        std::string top, mid, bot;
+        for (int i = 0; i < n; ++i) {
+            const BrailleColumn col = WaveformQuantizer::get_column(i < static_cast<int>(levels.size()) ? levels[static_cast<size_t>(i)] : 0);
+            const std::string& c = i < active ? cp : cu;
+            if (i == 0 || i == active) {
+                top += c;
+                mid += c;
+                bot += c;
+            }
+            top += col.top;
+            mid += col.mid;
+            bot += col.bot;
+        }
+        out.rows = {top + R, mid + R, bot + R};
+        out.caption = std::string("Waveform Style: ") + (settings_.waveform_smooth ? "smooth" : "raw");
+    } else {
+        const int inner = std::max(0, n - 2);
+        const int filled = std::clamp(static_cast<int>(frac * inner), 0, inner);
+        out.rows = {"", "[" + cp + std::string(static_cast<size_t>(filled), '#') + R + cu + std::string(static_cast<size_t>(inner - filled), '-') + R + "]",
+                    ""};
+        out.caption = "waveform off: the plain bar";
+    }
+    out.w = n;
+    return;
+}
+
+void App::pv_draw_scope(PvDraw& d) const {
+    PvOut& out = d.out;
+    SettingsPreviewState& P = d.P;
+    int& body_h = d.body_h;
+    const int cw = d.cw;
+    const std::string& R = d.R;
+    const int rows_n = std::min(body_h, 12);
+    const OsciSet& os = settings_.osci();
+    const auto cells = P.osc.render(cw, rows_n, osci_scope_params(settings_, P.dt, 0));
+    for (int i = 0; i < static_cast<int>(cells.size()); ++i) {
+        std::string line, last;
+        for (int cell = 0; cell < cw; ++cell) {
+            const auto& c = cells[static_cast<size_t>(i)][static_cast<size_t>(cell)];
+            if (c.braille == 0) {
+                line += ' ';
+                continue;
+            }
+            const float t = cw > 1 ? static_cast<float>(cell) / static_cast<float>(cw - 1) : 0.0f;
+            const float lvl = std::round(c.level / 255.0f * 7.0f) / 7.0f;
+            const float k = 0.30f + 0.70f * lvl;
+            std::string ansi;
+            if (os.palette == 0)
+                ansi = osci_dim_ansi(
+                    vivid_gradient_ansi(settings_.visualizer_color, settings_.visualizer_color_end, t, settings_.vivid_of(settings_.scope_vivid)), k);
+            else {
+                int r = 255, g = 255, b = 255;
+                osci_palette_rgb(settings_, os.palette, c.hue / 255.0f, r, g, b);
+                ansi = osci_rgb_seq(r, g, b, k);
+            }
+            if (ansi != last) {
+                line += ansi;
+                last = ansi;
+            }
+            line += braille_utf8(c.braille);
+        }
+        out.rows.push_back(line + R);
+    }
+    out.w = cw;
+    out.caption = "oscilloscope";
+    return;
+}
+
+void App::pv_draw_spectro(PvDraw& d) const {
+    PvOut& out = d.out;
+    SettingsPreviewState& P = d.P;
+    int& body_h = d.body_h;
+    const int cw = d.cw;
+    // always the plain defaults (the regular spectrogram as an image, mel scale, Roseus colours), whatever the spectrogram is set to:
+    // the preview only shows what a spectrogram is, it is not connected to the SHIFT+i values (nor to the waterfall)
+    SpectroSettings sp;
+    sp.motion = 1; // scrolling, so the small picture is full at once; span: a short stretch of time across the box
+    sp.span = 10;
+    P.spec.update(sp);
+    const int srows = std::min(body_h, 12);
+    if (gfxs_.proto != GfxProto::None) { // the picture wherever the terminal can show one, braille only without Kitty / Sixel
+        // the image style (the default): the terminal draws the picture, the box holds placeholders (main loop: pv_spectro_gfx_)
+        pv_spectro_set_ = sp;
+        for (int r = 0; r < srows; ++r) out.rows.push_back(gfx_hole(cw));
+        out.picture = true;
+        out.caption = "spectrogram (image; default look)";
+    } else {
+        out.rows = P.spec.braille(sp, cw, srows);
+        out.caption = "spectrogram (braille; default look)";
+    }
+    out.w = cw;
+    return;
+}
+
+void App::pv_draw_sphere(PvDraw& d) const {
+    PvOut& out = d.out;
+    SettingsPreviewState& P = d.P;
+    int& body_h = d.body_h;
+    const int cw = d.cw;
+    const std::string& R = d.R;
+    const auto bars = P.fft.compute_bars(48, P.dt);
+    const auto rows = P.sph.render(std::min(cw, 40), std::min(body_h, 12), bars, P.dt);
+    const std::string a = gradient_ansi(settings_.visualizer_color, settings_.visualizer_color_end, 0.5f);
+    for (const std::string& r : rows) out.rows.push_back(a + r + R);
+    out.w = std::min(cw, 40);
+    out.caption = "sphere";
+    return;
+}
+
+void App::pv_draw_translit(PvDraw& d) const {
+    PvOut& out = d.out;
+    const int id = d.id;
+    SettingsPreviewState& P = d.P;
+    int& ih = d.ih;
+    int& bh = d.bh;
+    int& body_h = d.body_h;
+    const int cw = d.cw;
+    const std::string& R = d.R;
+    const int visible = d.visible;
+    // What the option changes, for the highlighted row: the examples of the manual with the result for each value of the setting; the value in
+    // use is lit. Under it a few examples that never change. Rows that are wider than the box scroll (marquee).
+    TranslitPreviewIn tin; // (translit_preview.cpp: the same examples in the radio's Settings)
+    tin.kind = id == kSidLatinMacrons ? 0 : id == kSidLatinWo ? 1 : id == kSidLatinHanzi ? 2 : 3;
+    tin.macrons = settings_.latin_macrons ? 1 : 0;
+    tin.wo = settings_.latin_wo ? 1 : 0;
+    tin.hanzi = settings_.latin_hanzi;
+    tin.lookup_on = settings_.latin_lookup;
+    tin.cw = cw;
+    tin.t = P.t;
+    tin.lit = "\x1b[7m";
+    tin.off = R;
+    // the optional kanji reader (pykakasi; janome cuts the words): what it does here, in one line
+    tin.reader_line = kanji_->broken ? "kanji reader: not installed (pip install pykakasi janome)"
+        : !settings_.latin_letters   ? "kanji reader: reads while Latin letters are on (" + hotkey_text("HKeyTranslit", "\"") + ")"
+                                     : "kanji reader: on (its readings come in after a moment)";
+    const TranslitPreviewOut tout = translit_preview(tin);
+    out.rows.insert(out.rows.end(), tout.rows.begin(), tout.rows.end());
+    const std::string& cap = tout.caption;
+    { // longer than the box: the box grows (as far as the screen allows) so that nothing is cut off
+        const int want = std::min(visible - 1, static_cast<int>(out.rows.size()) + 3);
+        if (want > bh) {
+            bh = want;
+            ih = bh - 2;
+            body_h = ih - 1;
+        }
+    }
+    if (static_cast<int>(out.rows.size()) > body_h) out.rows.resize(static_cast<size_t>(body_h));
+    out.w = 0; // left aligned
+    out.caption = cap;
+    return;
+}
+
+void App::pv_draw_emoji(PvDraw& d) const {
+    PvOut& out = d.out;
+    const int cw = d.cw;
+    const int em = settings_.emoji_mode;
+    out.rows.push_back(std::string("now: Replace Emoji ") + (em == 2 ? "All" : em == 1 ? "Safe" : "Off"));
+    out.rows.push_back("");
+    out.rows.push_back("            All   Safe  Off");
+    static const char* const kName[] = {"note", "radio", "alien", "book", "red heart", "thumbs up"};
+    static const char* const kEmoji[] = {"\U0001f3b5", "\U0001f4fb", "\U0001f47e", "\U0001f4d6", "\u2764\ufe0f", "\U0001f44d\U0001f3fd"};
+    // Safe keeps a plain one-codepoint emoji and turns every joined / flag / skin-tone / VS16 form into "?".
+    static const bool kSafeKeeps[] = {true, true, true, true, false, false};
+    for (int i = 0; i < 6; ++i) {
+        std::string n = kName[i];
+        n.resize(12, ' ');
+        // (the real emoji are last on their row so a different width cannot push anything; 26 columns in all)
+        out.rows.push_back(n + "?     " + (kSafeKeeps[i] ? std::string("kept  ") : std::string("?     ")) + kEmoji[i]);
+    }
+    out.rows.push_back("");
+    for (const std::string& w : wrap_lines("Safe: plain emoji stay, risky ones become \"?\"", cw, 3)) out.rows.push_back(w);
+    out.w = 0;
+    out.caption = "";
+    return;
+}
+
+// the sample video, looping, drawn like the video view of the main screen
+void App::pv_draw_video(PvDraw& d) const {
+    PvOut& out = d.out;
+    SettingsPreviewState& P = d.P;
+    int& body_h = d.body_h;
+    const int cw = d.cw;
+    VideoFrame& vfx = d.vfx;
+    VideoFrame& vscaled = d.vscaled;
+    VideoPlayer& V = *P.vid;
+    int cw0 = 10, ch0 = 20;
+    gfx_cell_pixels(settings_.cell_pixels, cw0, ch0);
+    cw0 = std::max(4, cw0);
+    ch0 = std::max(8, ch0);
+    const bool picture = gfxs_.proto != GfxProto::None;
+    const int avail_w = std::max(8, cw), avail_h = std::max(3, body_h);
+    int vcols = 0, vrows = 0, dw = 0, dh = 0, fw = 0, fh = 0;
+    if (picture) {
+        V.fit(avail_w * cw0, avail_h * ch0, 1.0, fw, fh);
+        vcols = std::clamp((fw + cw0 / 2) / cw0, 1, avail_w);
+        vrows = std::clamp((fh + ch0 / 2) / ch0, 1, avail_h);
+        const int maxw = gfxs_.proto == GfxProto::Sixel ? 480 : 640;
+        const double f = std::min(1.0, static_cast<double>(maxw) / (vcols * cw0));
+        dw = std::max(2, static_cast<int>(vcols * cw0 * f) & ~1);
+        dh = std::max(2, static_cast<int>(vrows * ch0 * f) & ~1);
+    } else {
+        V.fit(avail_w * 2, avail_h * 4, 2.0 * cw0 / ch0, fw, fh);
+        vcols = std::clamp((fw + 1) / 2, 1, avail_w);
+        vrows = std::clamp((fh + 3) / 4, 1, avail_h);
+        dw = vcols * 2;
+        dh = vrows * 4;
+    }
+    double vt = P.t;
+    const double vdur = V.duration();
+    if (vdur > 1.0) vt = std::fmod(vt, vdur);
+    bool fresh = false;
+    const VideoFrame* fr = V.frame_for(vt, dw, dh, true, &fresh);
+    if (fr && (fr->w != dw || fr->h != dh)) {
+        vscaled = VideoPlayer::resample(*fr, dw, dh);
+        fr = &vscaled;
+    }
+    {
+        VideoLook look;
+        look.fx = settings_.video_fx_on ? settings_.video_fx : 0;
+        look.contrast = settings_.video_contrast;
+        look.brightness = settings_.video_brightness;
+        look.colors = settings_.video_colors;
+        look.chroma = settings_.video_chroma;
+        look.dither = settings_.video_dither;
+        look.base = settings_.video_base;
+        look.fxc = settings_.video_fxc;
+        if (video_fx_uses_gradient(look.fx)) look.grad = video_fx_gradient(settings_);
+        if (fr && look.active()) {
+            vfx = *fr;
+            VideoPlayer::apply_look(vfx, look, vt, !picture, V.previous_frame());
+            fr = &vfx;
+        }
+    }
+    if (!fr) { // the decoder is starting (or failed): say it in the middle
+        std::string msg = V.status();
+        if (msg.empty()) msg = "video: ...";
+        out.rows = {truncate_str(msg, std::max(1, cw))};
+        out.w = display_width(out.rows[0]);
+        out.caption = "sample video";
+        return;
+    }
+    if (picture) {
+        for (int r = 0; r < vrows; ++r) out.rows.push_back(gfx_hole(vcols));
+        out.video = true;
+        out.vframe = fr;
+        out.vfresh = fresh;
+        out.vcols = vcols;
+        out.vrows = vrows;
+        out.vw = dw;
+        out.vh = dh;
+        out.cw0 = cw0;
+        out.ch0 = ch0;
+        out.caption = "sample video (image)";
+    } else {
+        const auto cells = VideoPlayer::braille(*fr, vcols, vrows);
+        for (int r = 0; r < vrows; ++r) {
+            std::string line, last_ansi;
+            for (int c = 0; c < vcols; ++c) {
+                const auto& cell = cells[static_cast<size_t>(r)][static_cast<size_t>(c)];
+                if (cell.mask == 0 || (settings_.video_round && vrows >= 3 && vcols >= 4 && (r == 0 || r == vrows - 1) && (c == 0 || c == vcols - 1))) {
+                    line += ' ';
+                    continue;
+                } // (rounded: the four corner cells stay empty)
+                const float tt = vcols > 1 ? static_cast<float>(c) / static_cast<float>(vcols - 1) : 0.0f;
+                const float lvl = std::round(cell.level / 255.0f * 7.0f) / 7.0f;
+                const std::string ansi = osci_dim_ansi(
+                    vivid_gradient_ansi(settings_.visualizer_color, settings_.visualizer_color_end, tt, settings_.vivid_of(settings_.scope_vivid)),
+                    0.30f + 0.70f * lvl);
+                if (ansi != last_ansi) {
+                    line += ansi;
+                    last_ansi = ansi;
+                }
+                const int cp = 0x2800 + cell.mask;
+                line += static_cast<char>(0xE0 | (cp >> 12));
+                line += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+                line += static_cast<char>(0x80 | (cp & 0x3F));
+            }
+            out.rows.push_back(line + "\x1b[0m");
+        }
+        out.caption = "sample video (braille)";
+    }
+    out.w = vcols;
+    return;
+}
+
+// a few lines of text: what the highlighted option does
+void App::pv_draw_desc(PvDraw& d) const {
+    PvOut& out = d.out;
+    const int id = d.id;
+    const int iw = d.iw;
+    int& ih = d.ih;
+    int& bh = d.bh;
+    int& body_h = d.body_h;
+    const int visible = d.visible;
+    const int dw = iw - 4;
+    for (const std::string& para : split_lines_nl(pv_desc(id, settings_))) {
+        if (para.empty()) continue;
+        if (!out.rows.empty()) out.rows.push_back("");
+        for (const std::string& w : wrap_lines(para, dw, 14)) out.rows.push_back(w);
+    }
+    // two columns of room each side, two rows above and below; the box is as tall as the text needs (and the screen allows)
+    out.rows.insert(out.rows.begin(), 2, std::string()); // (two blank rows above; the one below and the caption row (empty here) make two)
+    out.rows.push_back("");
+    bh = std::min(visible - 1, static_cast<int>(out.rows.size()) + 3);
+    ih = bh - 2;
+    body_h = ih - 1;
+    out.w = dw;
+    return;
+}
+
+void App::pv_draw_playback(PvDraw& d) const {
+    PvOut& out = d.out;
+    const int iw = d.iw;
+    int& ih = d.ih;
+    int& bh = d.bh;
+    int& body_h = d.body_h;
+    const std::string& R = d.R;
+    const int visible = d.visible;
+    const int dw = iw - 4; // the small play-mode box beside the search bar (the letter changes with the value), then what each mode does
+    const int mode = std::clamp(settings_.play_mode, 0, 4);
+    const std::string border = ansi_for(settings_.border_color, false);
+    const std::string lit = ansi_for(settings_.tab_current_color, false);
+    const std::string cell = play_mode_cell(); // (" S ", " SQ ")
+    const int bw = play_mode_box_w();
+    std::string dashes;
+    for (int i = 0; i < bw - 2; ++i) dashes += "\u2500";
+    const int pad = std::max(0, (dw - bw) / 2);
+    const std::string sp(static_cast<size_t>(pad), ' ');
+    out.rows.push_back(sp + border + "\u256d" + dashes + "\u256e" + R);
+    out.rows.push_back(sp + border + settings_.box_vertical + R + border + cell + R + border + settings_.box_vertical + R);
+    out.rows.push_back(sp + border + "\u2570" + dashes + "\u256f" + R);
+    out.rows.push_back("");
+    static const char* const kModes[] = {"L  list: play along the list (LQ: the queue)", "R  loop: repeat this track",
+                                         "S  shuffle: a random next track (SQ: of the queue)", "O  stop: stop after this track",
+                                         "Q  queue: play the queue, then stop"};
+    for (int i = 0; i < 5; ++i) out.rows.push_back((i == mode ? lit : std::string()) + truncate_str(kModes[i], dw) + (i == mode ? R : std::string()));
+    out.rows.push_back("");
+    for (const std::string& w : wrap_lines("The letter is shown in the box next to the search bar; m / j change it.", dw, 3)) out.rows.push_back(w);
+    out.rows.insert(out.rows.begin(), 2, std::string()); // (two blank rows above; the one below and the caption row (empty here) make two)
+    out.rows.push_back("");
+    bh = std::min(visible - 1, static_cast<int>(out.rows.size()) + 3);
+    ih = bh - 2;
+    body_h = ih - 1;
+    out.w = dw;
+    return;
+}
+
+void App::pv_draw_marquee(PvDraw& d) const {
+    PvOut& out = d.out;
+    SettingsPreviewState& P = d.P;
+    const int cw = d.cw;
+    const std::string text = "Meowsome Moew Orchestra And The Best-Of-All-Meows feat. Bozai   ";
+    const int w = std::max(8, std::min(cw - 8, 24));
+    std::string shown;
+    if (settings_.marquee) {
+        const std::string loop = text + text;
+        const size_t off = static_cast<size_t>(P.t * 6.0) % text.size();
+        shown = loop.substr(off, static_cast<size_t>(w));
+    } else {
+        shown = text.substr(0, static_cast<size_t>(w - 3)) + "...";
+    }
+    out.rows = {"Title : " + shown};
+    out.w = 8 + w;
+    out.caption = settings_.marquee ? "Marquee on: the title scrolls" : "Marquee off: cut with ...";
+    return;
+}
+
+// the frame of the upper pane, as it is drawn (the same helpers): disk | meta data | lyrics / viz field
+void App::pv_draw_pane(PvDraw& d) const {
+    PvOut& out = d.out;
+    const int cw = d.cw;
+    const int w = std::clamp(cw, 24, 44);
+    // The corners as the option gives them (the Settings screen itself is the other way round): marked, so the corner pass leaves them alone.
+    panestyle::Glyphs pg = panestyle::glyphs(settings_);
+    for (std::string* g : {&pg.ul, &pg.ur, &pg.ll, &pg.lr}) {
+        if (settings_.sharp_corners) sharpen_corners(*g);
+        *g = std::string(kKeepCornerMark) + *g;
+    }
+    PanePreview pp = pane_preview(settings_.top_pane_style, w, "disk", "meta", "viz", pg, ansi_for(settings_.border_color, false),
+                                  ansi_for(settings_.border_color_bottom, false), ansi_for(settings_.legend_color, false), "\x1b[0m");
+    out.rows = std::move(pp.rows);
+    out.w = w;
+    out.caption = pp.caption;
+    return;
+}
+
+// what shows while a video loads: the text note, the small clapperboard (a picture or braille) or nothing
+void App::pv_draw_clap(PvDraw& d) const {
+    PvOut& out = d.out;
+    out.clap = true;
+    out.caption = settings_.video_clap == 1 ? "loading: clap" : settings_.video_clap == 0 ? "loading: text note" : "loading: none";
+    return;
+}
 
 } // namespace mousiki

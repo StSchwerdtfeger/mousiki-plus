@@ -1,6 +1,6 @@
 #pragma once
 // The REFERENCE tab of the Settings screen: the rebindable hotkey rows and the row range they take. Only the files that draw or
-// edit that tab include this (app.cpp, app_keys_browse.cpp, app_settings.cpp, app_settings_screen.cpp).
+// edit that tab include this (app.cpp, app_keys_browse.cpp, app_settings.cpp, app_settings_screen.cpp, settings_screen.cpp).
 
 namespace mousiki {
 

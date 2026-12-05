@@ -145,6 +145,23 @@ std::vector<std::string> script_names() {
     return out;
 }
 
+std::string hide_home_path(const std::string& text, const std::string& home) {
+    std::string h = home;
+    while (h.size() > 1 && (h.back() == '/' || h.back() == '\\')) h.pop_back();
+    if (h.size() < 2) return text;   // ("/" or nothing: no home to hide)
+    std::string out = text;
+    std::string other = h;   // the same folder written with the other kind of slash
+    for (char& c : other) c = c == '\\' ? '/' : c == '/' ? '\\' : c;
+    for (const std::string& form : {h, other})
+        for (size_t at = out.find(form); at != std::string::npos; at = out.find(form, at + 1)) {
+            const size_t end = at + form.size();   // (the whole folder name only: "/home/al" is not part of "/home/alex")
+            const unsigned char next = end < out.size() ? static_cast<unsigned char>(out[end]) : 0;
+            if (next == 0 || next == '/' || next == '\\' || !(std::isalnum(next) || next == '_' || next == '-' || next == '.' || next >= 0x80))
+                out.replace(at, form.size(), "~");
+        }
+    return out;
+}
+
 bool read_script(const std::string& name, std::vector<std::string>& lines, std::string& error) {
     lines.clear();
     if (!valid_name(name)) {

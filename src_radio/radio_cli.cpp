@@ -535,6 +535,13 @@ std::string RadioApp::cli_cmd_in(RadioCliCall& call) {
     if (sp == std::string::npos || !cli::parse_duration(arg.substr(0, sp), sec)) return fail("in <time> <command>, e.g. in 30m stop (at most 24h)");
     const std::string what = cli::trim(arg.substr(sp + 1));
     if (what.empty()) return fail("in <time> <command>");
+    if (job.origin == cli::Origin::Network) {   // what the network may not run is refused now, not silently when the timer fires
+        for (const std::string& part : cli::split_chain(what)) {
+            std::string n, a;
+            radio_split_command(part, n, a);
+            if (const std::string why = radio_network_refusal(n); !why.empty()) return fail(why);
+        }
+    }
     if (cli_timers.size() >= 50) return fail("50 timers are waiting: cancel some");
     cli::Timer t;
     t.at = std::chrono::steady_clock::now() + std::chrono::milliseconds(static_cast<long long>(sec * 1000));

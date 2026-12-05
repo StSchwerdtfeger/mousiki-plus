@@ -64,7 +64,7 @@ namespace mousiki {
 
 bool App::wizard_allowed_over_mode() const {
     switch (mode_) {
-        case Mode::Settings: return theme_->ui == 0 && leave_prompt_ == 0 && !ssearch_.active;   // not in the theme editor or a question
+        case Mode::Settings: return theme_->ui == 0 && sscreen_.leave_prompt == 0 && !sscreen_.search.active;   // not in the theme editor or a question
         case Mode::Cheatsheet: return !cheat_->searching;                      // the search field takes typed text
         case Mode::Console:
         case Mode::History:

@@ -89,8 +89,11 @@ std::vector<Pending> queue_from_json(const std::string& text);   // entries that
 void queue_push(std::vector<Pending>& q, const Pending& p);
 // Takes `which` (0 Last.fm, 1 ListenBrainz) off the first `n` entries that are waiting for it, and drops entries waiting for nothing.
 void queue_done(std::vector<Pending>& q, int which, size_t n);
-// The first (at most kBatch) tracks waiting for `which`, oldest first.
-std::vector<Track> queue_batch(const std::vector<Pending>& q, int which);
+// The first (at most `max`, at most kBatch) tracks waiting for `which`, oldest first.
+std::vector<Track> queue_batch(const std::vector<Pending>& q, int which, size_t max = kBatch);
+// Takes Last.fm off the entries that began more than kLastfmMaxAgeSec before `now` (Last.fm ignores them); returns how many.
+size_t queue_drop_old_for_lastfm(std::vector<Pending>& q, long long now);
+constexpr long long kLastfmMaxAgeSec = 14LL * 24 * 3600;   // Last.fm takes scrobbles up to 14 days old
 size_t queue_count(const std::vector<Pending>& q, int which);
 // Takes `which` off every entry (a service that was disconnected: its waiting scrobbles are not sent to a later account).
 void queue_forget(std::vector<Pending>& q, int which);
@@ -128,6 +131,8 @@ enum class Outcome {
     AuthLost,  // the access is gone (revoked on the site, a wrong token): stop sending, the user connects again
     Rejected,  // the request itself was refused: not sent again
     NotYet,    // auth.getSession: the user has not allowed it in the browser yet
+    KeyRefused,  // Last.fm refused the program's API key itself (invalid 10, suspended 26, wrong secret 13): nothing can be sent with it,
+                 // the waiting scrobbles are kept until the key is changed
 };
 struct Reply {
     Outcome outcome = Outcome::Retry;

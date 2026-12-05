@@ -23,6 +23,9 @@ std::string unquote(const std::string& s);
 // "90", "90s", "10m", "2h", "1h30m", "1.5m" -> seconds (0 < sec <= max_sec); false for anything else
 bool parse_duration(const std::string& s, double& sec, double max_sec = 86400.0);
 std::string duration_text(double sec);   // 3725 -> "1h02m05s", 75 -> "1m15s", 9 -> "9s"
+// An answer for the network (/api/cli): the user's home folder in it becomes "~" (a folder path names the user account; the caller over
+// the network has no use for it). `home` with both kinds of slash. Nothing changes for an empty or too short home.
+std::string hide_home_path(const std::string& text, const std::string& home);
 
 // Where the scripts and the aliases are kept
 std::filesystem::path dir();                                // <config folder>/cli

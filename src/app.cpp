@@ -62,6 +62,7 @@
 #include "update_check.h"
 #include "open_url.h"
 #include "task_owner.h"
+#include "frame_pacer.h"
 #include "app_settings_tables.h"
 #include "app_settings_ref.h"
 #include <cstring>
@@ -1036,7 +1037,7 @@ void App::log_event(const std::string& msg) {
 // the cheat sheet's could quietly drift apart. The cheat sheet ('?') is the
 // single, authoritative list of every command, rebindable or not -- hence
 // the note. All sections scroll together as one list; see ref_display_row()
-// below for how a selectable row (settings_row_) maps to the row it's
+// below for how a selectable row (sscreen_.row) maps to the row it's
 // actually drawn on, once the section headers/dividers are accounted for.
 //
 // IMPORTANT: kRefRows[row].action is looked up in settings_.hotkeys (a
@@ -1195,8 +1196,9 @@ App::~App() = default;
 // Main loop
 // ---------------------------------------------------------------------
 
-// One pass of the main loop, part 1: ask the terminal what it speaks (pictures) and hand every queued key to handle_key().
-void App::run_poll_terminal(TerminalIO& term, bool& gfx_shown) {
+// The image styles (oscilloscope or spectrogram) need to know what the terminal speaks: asked once, and again when the protocol
+// setting changes (a picture on screen is cleared first).
+void App::run_probe_terminal(bool& gfx_shown) {
     // the image styles (oscilloscope or spectrogram) need to know what the terminal speaks: ask once, and again when
     // the protocol setting changes
     // (the cover is a picture in the cover looks 0-4 -- the default is 2 -- so the terminal is asked at the start whatever the oscilloscope / spectrogram styles are: before, with braille styles the cover stayed braille until an image style was chosen once)
@@ -1224,6 +1226,47 @@ void App::run_poll_terminal(TerminalIO& term, bool& gfx_shown) {
                                              std::to_string(cwp) + "x" + std::to_string(chp) + " px");
         }
     }
+}
+
+// True while a single-line text field is edited: CTRL+c / x / v are keys then, not signals.
+bool App::text_entry_wanted() const {
+    // A single-line text field is being edited right now: hand Ctrl+C /
+    // Ctrl+X / Ctrl+V to the app as keystrokes instead of letting the
+    // console treat Ctrl+C as "kill this process" (Windows, where the
+    // ENABLE_PROCESSED_INPUT bit is what does that) or swallow it via
+    // ISIG (POSIX). Re-derived every frame rather than toggled on mode
+    // entry/exit: mode_ can change in ways that skip a hand-off (ESC out
+    // of an edit, a prompt), and leaving the flag stuck would mean
+    // Ctrl+C no longer quits the app. Same key set both platforms, see
+    // win_poll_key()/poll_key() for how it arrives as kKeyCtrlC/X/V.
+    const bool playlist_text_field = mode_ == Mode::Playlist &&
+        ((playlist_->export_open && playlist_->export_field == 0) || (playlist_->import_open && playlist_->import_field == 0) ||
+         (!playlist_->export_open && !playlist_->import_open &&
+          ((playlist_->tab == 0 && playlist_->edit_focus <= 1) || (playlist_->tab == 1 && playlist_->manage_focus == 0))));
+    return mode_ == Mode::Search || mode_ == Mode::ColorEdit || (mode_ == Mode::BulkAdd && !bulk_->add_results_ready) ||
+        (mode_ == Mode::QueueToPlaylist && qtp_->stage >= 1) || (mode_ == Mode::RetryLyrics && rl_->rl_text_ptr(rl_->focus) != nullptr) ||
+        (mode_ == Mode::ReadLyrics && rd_->add_open) || // add lyrics manually: the search fields (and CTRL+c clears the choice)
+        (mode_ == Mode::ReadLyrics && rd_->te_open && rd_->te_focus == 0 && !rd_->te_ask && !rd_->te_new_ask) || // the translation editor (CTRL+c copies)
+        (audiobook_ && book_->note_edit && book_->note_typing && !book_->note_discard_ask) || // the note editor (CTRL+c copies)
+        (audiobook_ && book_->note_shown && !book_->note_edit) || // a note in the field: CTRL+c copies it
+        (audiobook_ && mode_ == Mode::BookOverlay && book_->ov_kind == BookOv::Notes) || // the notes overlay (list, path fields, editor)
+        (mode_ == Mode::Cheatsheet && cheat_->searching) || (mode_ == Mode::Settings && sscreen_.search.active) ||
+        (mode_ == Mode::Wizard && wizard_->st.searching) ||
+        (mode_ == Mode::Settings && scrobble_ov_.open && scrobble_ui::typing(scrobble_ov_)) || // the token / API key field (CTRL+v pastes)
+        (mode_ == Mode::MetaEdit && meta_->tab == 0 && (meta_->focus == 0 || meta_->focus == 2)) ||
+        (mode_ == Mode::CoverFetch && cf_->tab == 0 && cf_->focus == 0) ||
+        (mode_ == Mode::VideoFetch && (vfs_->focus == 0 || vf_.running)) || // (CTRL+c cancels a running download)
+        mode_ == Mode::VideoLink || // (CTRL+c clears the choice; a search field is in use)
+        mode_ == Mode::VideoSearch ||
+        (mode_ == Mode::CliScripts && cliov_ &&
+         (cliov_->focus == 1 || cliov_->filtering || cliov_->prompt != 0)) || // the script editor (CTRL+c / x / v: text and whole lines)
+        playlist_text_field;
+}
+
+// One pass of the main loop, part 1: ask the terminal what it speaks (pictures) and hand every queued key to handle_key().
+void App::run_poll_terminal(TerminalIO& term, bool& gfx_shown) {
+    run_probe_terminal(gfx_shown);
+    set_text_entry(text_entry_wanted());
     // Drain every key already queued before rendering, rather than
     // one per frame. A single keystroke can arrive as more than one
     // poll_key() call's worth of data -- any non-ASCII character (a
@@ -1238,38 +1281,6 @@ void App::run_poll_terminal(TerminalIO& term, bool& gfx_shown) {
     // has a complete, valid buffer. This never blocks waiting for
     // more input: poll_key() is non-blocking and returns 0 the
     // moment nothing already-received is left to hand back.
-    // A single-line text field is being edited right now: hand Ctrl+C /
-    // Ctrl+X / Ctrl+V to the app as keystrokes instead of letting the
-    // console treat Ctrl+C as "kill this process" (Windows, where the
-    // ENABLE_PROCESSED_INPUT bit is what does that) or swallow it via
-    // ISIG (POSIX). Re-derived every frame rather than toggled on mode
-    // entry/exit: mode_ can change in ways that skip a hand-off (ESC out
-    // of an edit, a prompt), and leaving the flag stuck would mean
-    // Ctrl+C no longer quits the app. Same key set both platforms, see
-    // win_poll_key()/poll_key() for how it arrives as kKeyCtrlC/X/V.
-    const bool playlist_text_field = mode_ == Mode::Playlist &&
-        ((playlist_->export_open && playlist_->export_field == 0) || (playlist_->import_open && playlist_->import_field == 0) ||
-         (!playlist_->export_open && !playlist_->import_open &&
-          ((playlist_->tab == 0 && playlist_->edit_focus <= 1) || (playlist_->tab == 1 && playlist_->manage_focus == 0))));
-    set_text_entry(
-        mode_ == Mode::Search || mode_ == Mode::ColorEdit || (mode_ == Mode::BulkAdd && !bulk_->add_results_ready) ||
-        (mode_ == Mode::QueueToPlaylist && qtp_->stage >= 1) || (mode_ == Mode::RetryLyrics && rl_->rl_text_ptr(rl_->focus) != nullptr) ||
-        (mode_ == Mode::ReadLyrics && rd_->add_open) || // add lyrics manually: the search fields (and CTRL+c clears the choice)
-        (mode_ == Mode::ReadLyrics && rd_->te_open && rd_->te_focus == 0 && !rd_->te_ask && !rd_->te_new_ask) || // the translation editor (CTRL+c copies)
-        (audiobook_ && book_->note_edit && book_->note_typing && !book_->note_discard_ask) || // the note editor (CTRL+c copies)
-        (audiobook_ && book_->note_shown && !book_->note_edit) || // a note in the field: CTRL+c copies it
-        (audiobook_ && mode_ == Mode::BookOverlay && book_->ov_kind == BookOv::Notes) || // the notes overlay (list, path fields, editor)
-        (mode_ == Mode::Cheatsheet && cheat_->searching) || (mode_ == Mode::Settings && ssearch_.active) || (mode_ == Mode::Wizard && wizard_->st.searching) ||
-        (mode_ == Mode::Settings && scrobble_ov_.open && scrobble_ui::typing(scrobble_ov_)) || // the token / API key field (CTRL+v pastes)
-        (mode_ == Mode::MetaEdit && meta_->tab == 0 && (meta_->focus == 0 || meta_->focus == 2)) ||
-        (mode_ == Mode::CoverFetch && cf_->tab == 0 && cf_->focus == 0) ||
-        (mode_ == Mode::VideoFetch && (vfs_->focus == 0 || vf_.running)) || // (CTRL+c cancels a running download)
-        mode_ == Mode::VideoLink || // (CTRL+c clears the choice; a search field is in use)
-        mode_ == Mode::VideoSearch ||
-        (mode_ == Mode::CliScripts && cliov_ &&
-         (cliov_->focus == 1 || cliov_->filtering || cliov_->prompt != 0)) || // the script editor (CTRL+c / x / v: text and whole lines)
-        playlist_text_field);
-
     for (int key = term.poll_key(); key != 0; key = term.poll_key()) {
         const bool in_settings = mode_ == Mode::Settings || mode_ == Mode::ColorEdit;
         if (in_settings) status_line_.clear(); // a message stays until the next key; then the "unsaved changes" note shows again
@@ -1404,16 +1415,13 @@ void App::run_tick() {
     }
 }
 
-int App::run() {
-    struct PasteAware {
-        PasteAware() { set_paste_aware(true); }
-        ~PasteAware() { set_paste_aware(false); }
-    } paste_aware_guard; // (the radio does not handle kKeyPaste: it gets the pasted text as keys)
-    // Coming back from the radio the App is still alive (it was only suspended): nothing is initialised or restored again.
-    const bool resuming = suspended_;
-    suspended_ = false;
-    settings_view_.hifi = settings_.bars_style == 1;
-    settings_view_.book = audiobook_; // (the settings screen shows this mode's rows)
+// ---- the parts of run(): one pass of its loop is poll, tick, render, then these (the order is that of the loop) ----
+
+// Everything run() does before its loop: logging, the snapshot or the first track, the wizard on the very first start. Coming back from
+// the radio (`resuming`) only the remote app and the scrobbler are set up again.
+void App::run_start(bool resuming) {
+    sscreen_.view.hifi = settings_.bars_style == 1;
+    sscreen_.view.book = audiobook_; // (the settings screen shows this mode's rows)
     remote::start("player");
     if (!resuming)
         spawn_bg("tool diagnostics",
@@ -1470,553 +1478,517 @@ int App::run() {
         // player suspended, not restarted).
         if (wizard::kEnabled && !settings_.wizard_seen && !audiobook_) wizard_open();
     } // !resuming
+}
 
-    TerminalIO term;
-    if (resuming) {
-        quit_ = false;
-        switch_mode_ = false;
-        force_redraw_ = true;
+// The effect list over the VIDEO SETTINGS overlay (its preview is a picture) stands over a still main screen too: the animated spectrum / volume bars behind it
+// wrote their changed lines into the preview's cells (glitches through the picture).
+// The Style Option overlay opened from the main screen (SHIFT+s), and SEARCH YT while its thumbnail is a picture: the main screen behind it stands still. Its disk and
+// visualizations would change lines every frame, and each of those line writes lands next to the preview picture (Sixel
+// replaces the cells under it): the picture then flickers. Only the panel (and its preview picture) is live.
+bool App::run_freeze_main(std::string& frame_str, const TerminalIO& term) {
+    bool sty_frozen = false;
+    {
+        // (SEARCH YT with a thumbnail picture freezes the main screen too: the line writes of the live screen next to a Sixel picture wipe it)
+        const bool freeze = ((mode_ == Mode::MetaEdit && meta_->sty_from_main) || (mode_ == Mode::VideoSearch && vs_->pic != 0) ||
+                             (mode_ == Mode::VideoLink && vl_->pic != 0) || (mode_ == Mode::VideoMenu && fxpick_.open && fxpick_pic_ != 0)) &&
+            frame_main_len_ != std::string::npos && frame_main_len_ <= frame_str.size();
+        // (the look chosen in the panel is shown behind it at once: the frozen screen is taken again when the look changes)
+        const std::string look_sig = std::to_string(eff_cover_mode()) + "|" + std::to_string(eff_cover_contrast()) + "|" +
+            std::to_string(eff_cover_brightness()) + "|" + std::to_string(eff_cover_colors()) + "|" + std::to_string(eff_cover_gsat()) + "|" +
+            std::to_string(eff_cover_vivid()) + "|" + std::to_string(eff_cover_chroma()) + "|" + (settings_.album_cover ? "a" : "d");
+        if (freeze && (frozen_body_.empty() || frozen_cols_ != term.cols() || frozen_rows_ != term.rows() || frozen_sig_ != look_sig)) {
+            frozen_body_ = frame_str.substr(0, frame_main_len_);
+            frozen_cols_ = term.cols();
+            frozen_rows_ = term.rows();
+            frozen_sig_ = look_sig;
+        } else if (freeze) {
+            sty_frozen = true;
+            frame_str = frozen_body_ + frame_str.substr(frame_main_len_);
+            frame_main_len_ = frozen_body_.size();
+        } else frozen_body_.clear();
     }
-    last_frame_time_ = std::chrono::steady_clock::now();
-    last_autosave_at_ = std::chrono::steady_clock::now();
-    ConsoleLog::instance().log_verbose("terminal: " + std::to_string(term.rows()) + "x" + std::to_string(term.cols()) + " (rows x cols, raw ioctl)");
+    return sty_frozen;
+}
 
-    std::string last_frame_str;
-    int still_frames =
-        0; // frames in a row that were the same as the one before (Reduce Motion When Paused: a screen that stands still is looked at less often)
-    std::vector<std::string> prev_lines; // the main screen's lines as last sent (diff_frame_lines)
-    std::string last_floating; // the overlay part of the last frame
-    auto last_frame_written_at = std::chrono::steady_clock::now();
-    auto last_whole_lines_at = std::chrono::steady_clock::now(); // the last frame whose changed lines were all sent whole (not as parts)
-    bool gfx_shown = false;
-    unsigned long gfx_tick = 0;
+// The pictures this frame can show (the spectrogram's, the Settings preview's) and whether Sixel is in use; it also feeds the
+// spectrogram's analysis and marks the pictures as to be sent again after a clear screen.
+App::RunFrameCtx App::run_frame_context(const std::string& frame_str, bool gfx_shown) {
+    // Static screens (menus, settings, a paused player) produce the very
+    // same bytes frame after frame; sending them again only gives the
+    // terminal something to repaint. Skip identical frames, but still
+    // resend one every couple of seconds so the screen heals itself if
+    // anything outside the app (a terminal resize/restore) scribbled on it.
+    // Sixel: the text skips the picture's cells (they stay as they are on screen), so the picture is only sent when
+    // there is a new one, or when it is not on screen yet / the screen was cleared (then the current one at once).
+    // spectrogram picture (tiles): where the frame put it, unless a big overlay covers the whole area
+    const int sp_proto = gfxs_.proto == GfxProto::Kitty ? 1 : gfxs_.proto == GfxProto::Sixel ? 2 : 0;
+    // Only a main-screen (or spectrogram full-screen) frame shows it: the full-screen takeovers (settings, cheat
+    // sheet, playlists ...) also lay out the top panel for their sizing, which must not count as "drawn".
+    const bool main_frame = frame_main_len_ != std::string::npos;
+    // (the meta editor, the cover fetch and the video fetch lay out the main screen behind their own screen to know its height: the
+    // spectrogram of that hidden screen must not be drawn -- it took the place of their pictures as soon as a track played)
+    const bool own_screen = mode_ == Mode::CoverFetch || mode_ == Mode::VideoFetch || (mode_ == Mode::MetaEdit && !meta_->sty_from_main);
+    const bool sp_img = main_frame && !own_screen && spectro_.area[0] >= 0 && sp_proto != 0 && !list_overlay_active() && !queue_overlay_active();
+    const bool sp_creator = sp_img && creator_->show; // the creator's preview has its own spectrogram, settings and picture
+    // The spectrogram's analysis keeps running while a track is loaded, shown or not (a menu or another view over it, a pause): it
+    // is cheap, and the history is there when the picture is opened again -- before, the feed was switched off whenever a frame did not
+    // draw it, so what was played meanwhile was missing (gaps after an overlay, an empty picture when opened during a pause).
+    // Keep Spectrogram History (Settings): off = the analysis runs only while a spectrogram is on screen. In both cases the memory of the analysis
+    // (several MB: the kept samples and the history) goes back to the system once no spectrogram has been shown for ten seconds and nothing is being
+    // kept for later (no track, or the history switched off).
+    const bool sp_on_screen = spectro_.used && main_frame;
+    if (spectro_keep_analysing(sp_on_screen)) spectro().update(layout_spectro_on_ ? layout_spectro_ : settings_.spectro);
+    else if (!sp_on_screen) spectro().set_visible(false);
+    // (the Settings preview's own analysis: its memory goes back as soon as Settings / the colour editor are left)
+    if (mode_ != Mode::Settings && mode_ != Mode::ColorEdit) {
+        if (SpectroAnalyzer* pv = settings_preview_spectro()) pv->release();
+    }
+    // the Settings preview box: its spectrogram is a picture too (settings_preview.cpp)
+    const bool pv_img = (mode_ == Mode::Settings || mode_ == Mode::ColorEdit) && pv_spectro_area_[0] >= 0 && sp_proto != 0 && settings_preview_spectro();
+    if (frame_str.find("\x1b[2J") != std::string::npos) {
+        spectro_.gfx.invalidate();
+        creator_->spectro_gfx.invalidate();
+        pv_spectro_gfx_.invalidate();
+    }
+    const bool sixel_on =
+        (gfxs_.ok && gfxs_.proto == GfxProto::Sixel && gfx_.active && gfx_.crop < gfx_.cols) || (sp_img && sp_proto == 2) || (pv_img && sp_proto == 2);
+    if (sixel_on && (!gfx_shown || frame_str.find("\x1b[2J") != std::string::npos)) {
+        gfx_.fresh = true;
+        gfx2_.fresh = true;
+        gfx3_.fresh = true;
+    }
+    return RunFrameCtx{sp_proto, sp_img, sp_creator, pv_img, sixel_on};
+}
 
-
-    int false_wakes = 0; // wake-ups for input in a row that gave no key (see the wait at the end of the loop)
-    bool woke_for_input = false;
-    while (!quit_) {
-        if (terminal_quit_signalled()) {
-            quit_ = true;
-            break;
-        } // SIGTERM / SIGHUP: the normal way out, so everything is saved
-        const auto frame_start = std::chrono::steady_clock::now();
-        const auto input_before = last_input_;
-        run_poll_terminal(term, gfx_shown);
-        if (last_input_ != input_before) false_wakes = 0; // a real key: waiting for input works
-        else if (woke_for_input) ++false_wakes;
-        woke_for_input = false;
-        run_tick();
-        const auto t_after_tick = std::chrono::steady_clock::now();
-        auto t_after_render = t_after_tick;
-
-        // A layout bug on some odd terminal size (a negative width reaching a
-        // std::string, a vector sized from a negative row count, ...) would
-        // throw out of render_frame(), through run(), and end the program --
-        // which is exactly what a window being dragged smaller looks like from
-        // the outside. Skip that one frame instead (the next resize event or
-        // frame will usually lay out fine), log it, and force a full repaint
-        // once rendering works again.
-        terminal_black_background(settings_.black_background); // Settings -> GENERAL -> TERMINAL (only writes when it changes)
-        terminal_default_text(settings_.list_color); // text without a colour of its own: the list text colour
-        std::string frame_str;
-        try {
-            sphere_turning_ = false; // (set again by the lyrics panel when it draws a turning sphere)
-            milkdrop_drawn_ = false; // (set by milkdrop_draw())
-            chladni_drawn_ = false; // (set by the Chladni drawing)
-            gfx3_.active = false; // (the effect list's own picture: switched on again by fxpick_picture() when it needs the third slot)
-            frame_str = render_frame(term);
-            t_after_render = std::chrono::steady_clock::now();
-            if (settings_.sharp_corners) { // (the Settings screen is drawn sharp: with the option on it is the one that is round)
-                if (mode_ == Mode::Settings || mode_ == Mode::ColorEdit) roundify_corners(frame_str);
-                else sharpen_corners(frame_str);
+// The text of the frame into `wire`: only the lines of the main screen that changed (whole frames every 2 s, after a clear, when an
+// overlay came or went); sets pic_urgent when a picture has to go out in this very write.
+void App::run_frame_text(RunLoop& loop, std::string& frame_str, std::string& wire, bool& pic_urgent, bool sty_frozen, const RunFrameCtx& c,
+                         std::chrono::steady_clock::time_point frame_now) {
+    std::string& last_frame_str = loop.last_frame_str;
+    int& still_frames = loop.still_frames;
+    std::vector<std::string>& prev_lines = loop.prev_lines;
+    std::string& last_floating = loop.last_floating;
+    auto& last_frame_written_at = loop.last_frame_written_at;
+    auto& last_whole_lines_at = loop.last_whole_lines_at;
+    const bool sixel_on = c.sixel_on;
+    // (no heal frame under the frozen Style Option overlay: the whole screen written again every two seconds makes the picture blink)
+    // (Cover Options in the meta editor: its preview is a Sixel picture too -- a whole-frame write puts the editor's text into its cells)
+    const bool cov_pic = gfxs_.proto == GfxProto::Sixel && mode_ == Mode::MetaEdit && meta_->cov_open;
+    const bool heal = !sty_frozen && !cov_pic && frame_now - last_frame_written_at > std::chrono::seconds(2);
+    still_frames = (frame_str == last_frame_str) ? std::min(still_frames + 1, 1000) : 0;
+    if (frame_str != last_frame_str || heal) {
+        // The main screen: only the lines that changed (at 120 / 165 fps the whole screen every frame would be
+        // megabytes per second for the terminal). Full frames: every 2 s, after a clear, or when an overlay changed.
+        const size_t main_len = frame_main_len_ <= frame_str.size() ? frame_main_len_ : std::string::npos;
+        const std::string floating = main_len == std::string::npos ? std::string() : frame_str.substr(main_len);
+        // A floating panel whose text changed but that stands on the very same cells (its rectangle as in the frame before: a live number,
+        // another row selected) covers them all again by itself: the lines of the screen under it need not go out again. (Every such
+        // change used to send the whole screen -- with the MilkDrop visuals' overlay, whose timings change all the time, every frame.)
+        static int prev_float_rect[4] = {0, 0, 0, 0};
+        const bool same_rect = !floating.empty() && !last_floating.empty() && float_rect_[2] > 0 && float_rect_[3] > 0 &&
+            std::memcmp(prev_float_rect, float_rect_, sizeof(prev_float_rect)) == 0;
+        std::memcpy(prev_float_rect, float_rect_, sizeof(prev_float_rect));
+        bool diffed = false;
+        if (main_len != std::string::npos && frame_str.compare(0, 3, "\x1b[H") == 0) {
+            std::string d;
+            const std::string body = frame_str.substr(3, main_len - 3);
+            // (every 2 s the changed lines go out whole: what is left on screen of a stray write or a terminal's own repaint of a line that
+            // keeps changing is written over again -- the parts of a line that does not change are never sent otherwise)
+            const bool whole_lines = frame_now - last_whole_lines_at > std::chrono::seconds(2);
+            if (whole_lines) last_whole_lines_at = frame_now;
+            if (diff_frame_lines(body, prev_lines, d, whole_lines)) {
+                if (!heal && (floating == last_floating || same_rect)) {
+                    // what follows the lines continues where the whole frame would have left the cursor
+                    const long nl = static_cast<long>(std::count(body.begin(), body.end(), '\n'));
+                    wire = d + "\x1b[" + std::to_string(nl + 1) + ";1H\x1b[0m" + floating;
+                    diffed = true;
+                }
             }
-            terminal_font::use_corner_font(settings_.thick_borders > 0);
-            if (settings_.thick_borders >
-                0) // (the thick round corners only when their small font could be put in place, else heavy lines with thin round corners)
-                thicken_borders(frame_str, terminal_font::corner_font_ready() ? 2 : 1);
-        } catch (const std::exception& e) {
-            ConsoleLog::instance().log_basic(std::string("render skipped (") + std::to_string(term.cols()) + "x" + std::to_string(term.rows()) +
-                                             "): " + e.what());
-            force_redraw_ = true;
-            std::this_thread::sleep_for(std::chrono::milliseconds(40));
-            continue;
+        } else prev_lines.clear();
+        if (!diffed) {
+            if (main_len != std::string::npos && frame_str.compare(0, 3, "\x1b[H") != 0) {
+                const size_t h = frame_str.find("\x1b[H"); // "\x1b[2J\x1b[H": remember the lines for the next diff
+                std::string ignore;
+                if (h != std::string::npos && h + 3 <= main_len) diff_frame_lines(frame_str.substr(h + 3, main_len - h - 3), prev_lines, ignore);
+            }
+            wire = frame_str;
         }
-        // The effect list over the VIDEO SETTINGS overlay (its preview is a picture) stands over a still main screen too: the animated spectrum / volume bars behind it
-        // wrote their changed lines into the preview's cells (glitches through the picture).
-        // The Style Option overlay opened from the main screen (SHIFT+s), and SEARCH YT while its thumbnail is a picture: the main screen behind it stands still. Its disk and
-        // visualizations would change lines every frame, and each of those line writes lands next to the preview picture (Sixel
-        // replaces the cells under it): the picture then flickers. Only the panel (and its preview picture) is live.
-        bool sty_frozen = false;
-        {
-            const bool freeze = ((mode_ == Mode::MetaEdit && meta_->sty_from_main) || (mode_ == Mode::VideoSearch && vs_->pic != 0) ||
-                                 (mode_ == Mode::VideoLink && vl_->pic != 0) || (mode_ == Mode::VideoMenu && fxpick_.open && fxpick_pic_ != 0)) &&
-                frame_main_len_ != std::string::npos &&
-                frame_main_len_ <=
-                    frame_str
-                        .size(); // (SEARCH YT with a thumbnail picture freezes the main screen too: the line writes of the live screen next to a Sixel picture wipe it)
-            // (the look chosen in the panel is shown behind it at once: the frozen screen is taken again when the look changes)
-            const std::string look_sig = std::to_string(eff_cover_mode()) + "|" + std::to_string(eff_cover_contrast()) + "|" +
-                std::to_string(eff_cover_brightness()) + "|" + std::to_string(eff_cover_colors()) + "|" + std::to_string(eff_cover_gsat()) + "|" +
-                std::to_string(eff_cover_vivid()) + "|" + std::to_string(eff_cover_chroma()) + "|" + (settings_.album_cover ? "a" : "d");
-            if (freeze && (frozen_body_.empty() || frozen_cols_ != term.cols() || frozen_rows_ != term.rows() || frozen_sig_ != look_sig)) {
-                frozen_body_ = frame_str.substr(0, frame_main_len_);
-                frozen_cols_ = term.cols();
-                frozen_rows_ = term.rows();
-                frozen_sig_ = look_sig;
-            } else if (freeze) {
-                sty_frozen = true;
-                frame_str = frozen_body_ + frame_str.substr(frame_main_len_);
-                frame_main_len_ = frozen_body_.size();
-            } else frozen_body_.clear();
-        }
-        // Static screens (menus, settings, a paused player) produce the very
-        // same bytes frame after frame; sending them again only gives the
-        // terminal something to repaint. Skip identical frames, but still
-        // resend one every couple of seconds so the screen heals itself if
-        // anything outside the app (a terminal resize/restore) scribbled on it.
-        // Sixel: the text skips the picture's cells (they stay as they are on screen), so the picture is only sent when
-        // there is a new one, or when it is not on screen yet / the screen was cleared (then the current one at once).
-        // spectrogram picture (tiles): where the frame put it, unless a big overlay covers the whole area
-        const int sp_proto = gfxs_.proto == GfxProto::Kitty ? 1 : gfxs_.proto == GfxProto::Sixel ? 2 : 0;
-        // Only a main-screen (or spectrogram full-screen) frame shows it: the full-screen takeovers (settings, cheat
-        // sheet, playlists ...) also lay out the top panel for their sizing, which must not count as "drawn".
-        const bool main_frame = frame_main_len_ != std::string::npos;
-        // (the meta editor, the cover fetch and the video fetch lay out the main screen behind their own screen to know its height: the
-        // spectrogram of that hidden screen must not be drawn -- it took the place of their pictures as soon as a track played)
-        const bool own_screen = mode_ == Mode::CoverFetch || mode_ == Mode::VideoFetch || (mode_ == Mode::MetaEdit && !meta_->sty_from_main);
-        const bool sp_img = main_frame && !own_screen && spectro_.area[0] >= 0 && sp_proto != 0 && !list_overlay_active() && !queue_overlay_active();
-        const bool sp_creator = sp_img && creator_->show; // the creator's preview has its own spectrogram, settings and picture
-        // The spectrogram's analysis keeps running while a track is loaded, shown or not (a menu or another view over it, a pause): it
-        // is cheap, and the history is there when the picture is opened again -- before, the feed was switched off whenever a frame did not
-        // draw it, so what was played meanwhile was missing (gaps after an overlay, an empty picture when opened during a pause).
-        // Keep Spectrogram History (Settings): off = the analysis runs only while a spectrogram is on screen. In both cases the memory of the analysis
-        // (several MB: the kept samples and the history) goes back to the system once no spectrogram has been shown for ten seconds and nothing is being
-        // kept for later (no track, or the history switched off).
-        const bool sp_on_screen = spectro_.used && main_frame;
-        if (spectro_keep_analysing(sp_on_screen)) spectro().update(layout_spectro_on_ ? layout_spectro_ : settings_.spectro);
-        else if (!sp_on_screen) spectro().set_visible(false);
-        // (the Settings preview's own analysis: its memory goes back as soon as Settings / the colour editor are left)
-        if (mode_ != Mode::Settings && mode_ != Mode::ColorEdit) {
-            if (SpectroAnalyzer* pv = settings_preview_spectro()) pv->release();
-        }
-        // the Settings preview box: its spectrogram is a picture too (settings_preview.cpp)
-        const bool pv_img = (mode_ == Mode::Settings || mode_ == Mode::ColorEdit) && pv_spectro_area_[0] >= 0 && sp_proto != 0 && settings_preview_spectro();
-        if (frame_str.find("\x1b[2J") != std::string::npos) {
-            spectro_.gfx.invalidate();
-            creator_->spectro_gfx.invalidate();
-            pv_spectro_gfx_.invalidate();
-        }
-        const bool sixel_on =
-            (gfxs_.ok && gfxs_.proto == GfxProto::Sixel && gfx_.active && gfx_.crop < gfx_.cols) || (sp_img && sp_proto == 2) || (pv_img && sp_proto == 2);
-        if (sixel_on && (!gfx_shown || frame_str.find("\x1b[2J") != std::string::npos)) {
+        // Style Option overlay: a whole frame (another row selected) writes the screen's text again, also in the picture's cells
+        // (Sixel shows that text until the picture is sent): the pictures go out again in this same write.
+        if ((sty_frozen || cov_pic) && sixel_on && !diffed) {
             gfx_.fresh = true;
-            gfx2_.fresh = true;
-            gfx3_.fresh = true;
+            if (gfx2_.active) gfx2_.fresh = true;
+            if (gfx3_.active) gfx3_.fresh = true;
+            pic_urgent = true;
         }
-        const auto frame_now = std::chrono::steady_clock::now();
-        std::string wire; // ONE write per frame (text + picture): two writes let the terminal paint in between = flicker
-        // The picture must go in this very write (the text around it was written for it -- a panel came or went, a whole frame under a Sixel
-        // overlay): it is sent even while the terminal is still taking the picture before.
-        bool pic_urgent = false;
-        // (no heal frame under the frozen Style Option overlay: the whole screen written again every two seconds makes the picture blink)
-        // (Cover Options in the meta editor: its preview is a Sixel picture too -- a whole-frame write puts the editor's text into its cells)
-        const bool cov_pic = gfxs_.proto == GfxProto::Sixel && mode_ == Mode::MetaEdit && meta_->cov_open;
-        const bool heal = !sty_frozen && !cov_pic && frame_now - last_frame_written_at > std::chrono::seconds(2);
-        still_frames = (frame_str == last_frame_str) ? std::min(still_frames + 1, 1000) : 0;
-        if (frame_str != last_frame_str || heal) {
-            // The main screen: only the lines that changed (at 120 / 165 fps the whole screen every frame would be
-            // megabytes per second for the terminal). Full frames: every 2 s, after a clear, or when an overlay changed.
-            const size_t main_len = frame_main_len_ <= frame_str.size() ? frame_main_len_ : std::string::npos;
-            const std::string floating = main_len == std::string::npos ? std::string() : frame_str.substr(main_len);
-            // A floating panel whose text changed but that stands on the very same cells (its rectangle as in the frame before: a live number,
-            // another row selected) covers them all again by itself: the lines of the screen under it need not go out again. (Every such
-            // change used to send the whole screen -- with the MilkDrop visuals' overlay, whose timings change all the time, every frame.)
-            static int prev_float_rect[4] = {0, 0, 0, 0};
-            const bool same_rect = !floating.empty() && !last_floating.empty() && float_rect_[2] > 0 && float_rect_[3] > 0 &&
-                std::memcmp(prev_float_rect, float_rect_, sizeof(prev_float_rect)) == 0;
-            std::memcpy(prev_float_rect, float_rect_, sizeof(prev_float_rect));
-            bool diffed = false;
-            if (main_len != std::string::npos && frame_str.compare(0, 3, "\x1b[H") == 0) {
-                std::string d;
-                const std::string body = frame_str.substr(3, main_len - 3);
-                // (every 2 s the changed lines go out whole: what is left on screen of a stray write or a terminal's own repaint of a line that
-                // keeps changing is written over again -- the parts of a line that does not change are never sent otherwise)
-                const bool whole_lines = frame_now - last_whole_lines_at > std::chrono::seconds(2);
-                if (whole_lines) last_whole_lines_at = frame_now;
-                if (diff_frame_lines(body, prev_lines, d, whole_lines)) {
-                    if (!heal && (floating == last_floating || same_rect)) {
-                        // what follows the lines continues where the whole frame would have left the cursor
-                        const long nl = static_cast<long>(std::count(body.begin(), body.end(), '\n'));
-                        wire = d + "\x1b[" + std::to_string(nl + 1) + ";1H\x1b[0m" + floating;
-                        diffed = true;
-                    }
-                }
-            } else prev_lines.clear();
-            if (!diffed) {
-                if (main_len != std::string::npos && frame_str.compare(0, 3, "\x1b[H") != 0) {
-                    const size_t h = frame_str.find("\x1b[H"); // "\x1b[2J\x1b[H": remember the lines for the next diff
-                    std::string ignore;
-                    if (h != std::string::npos && h + 3 <= main_len) diff_frame_lines(frame_str.substr(h + 3, main_len - h - 3), prev_lines, ignore);
-                }
-                wire = frame_str;
-            }
-            // Style Option overlay: a whole frame (another row selected) writes the screen's text again, also in the picture's cells
-            // (Sixel shows that text until the picture is sent): the pictures go out again in this same write.
-            if ((sty_frozen || cov_pic) && sixel_on && !diffed) {
-                gfx_.fresh = true;
-                if (gfx2_.active) gfx2_.fresh = true;
-                if (gfx3_.active) gfx3_.fresh = true;
-                pic_urgent = true;
-            }
-            // A floating panel (a question, the "<" menu, a small overlay) came or went: the text it left over the picture's cells
-            // must be wiped. Sixel keeps its picture only while the cells are skipped, so then the cells are written as spaces and
-            // the picture is sent again in the same write (nothing shows in between).
-            // (under the Style Option overlay a change inside the panel -- another row selected -- leaves the picture's cells as they are)
-            const bool floating_changed = floating != last_floating && !same_rect && !((sty_frozen || cov_pic) && !floating.empty() && !last_floating.empty());
-            const bool resend_pic =
-                cov_pic && !diffed && gfx_.active; // whole frame: the picture's cells hold text again, so blank them and send the picture in the same write
-            // A panel came, went or moved over the main screen (the spectrogram options, a menu ...): the spectrogram picture is drawn again
-            // completely in this same write. The tiles it touches are sent anyway, but a terminal may also drop parts of a picture next
-            // to the text that was rewritten, and a tile that did not change (a paused track) would never be sent again.
-            {
-                static int last_rect[4] = {0, 0, 0, 0};
-                if ((floating_changed && std::memcmp(last_rect, float_rect_, sizeof(last_rect)) != 0) || (heal && !floating.empty() && !sty_frozen)) {
-                    spectro_.gfx.invalidate();
-                    creator_->spectro_gfx.invalidate();
-                }
-                std::memcpy(last_rect, float_rect_, sizeof(last_rect));
-            }
-            if (sixel_on && floating_changed && gfx_.active) {
-                gfx_.fresh = true;
-                if (gfx2_.active) gfx2_.fresh = true;
-                if (gfx3_.active) gfx3_.fresh = true;
-            }
-            if (floating_changed || resend_pic)
-                pic_urgent =
-                    true; // (Kitty too: the hole for the panel is cut into the picture)   // (the second picture's cells are blanked too: it goes out again in the same write)
-            last_floating = floating;
-            last_frame_str = std::move(frame_str);
-            last_frame_written_at = frame_now;
-            gfx_fill_holes(wire, sixel_on && !((floating_changed || resend_pic) && gfx_.active));
-        }
-        // The scope image goes after the text (Sixel replaces the cells; a Kitty image sits under the text and is
-        // replaced in place). The text frame is often unchanged and then not sent at all, the picture still is.
+        // A floating panel (a question, the "<" menu, a small overlay) came or went: the text it left over the picture's cells
+        // must be wiped. Sixel keeps its picture only while the cells are skipped, so then the cells are written as spaces and
+        // the picture is sent again in the same write (nothing shows in between).
+        // (under the Style Option overlay a change inside the panel -- another row selected -- leaves the picture's cells as they are)
+        const bool floating_changed = floating != last_floating && !same_rect && !((sty_frozen || cov_pic) && !floating.empty() && !last_floating.empty());
+        const bool resend_pic =
+            cov_pic && !diffed && gfx_.active; // whole frame: the picture's cells hold text again, so blank them and send the picture in the same write
+        // A panel came, went or moved over the main screen (the spectrogram options, a menu ...): the spectrogram picture is drawn again
+        // completely in this same write. The tiles it touches are sent anyway, but a terminal may also drop parts of a picture next
+        // to the text that was rewritten, and a tile that did not change (a paused track) would never be sent again.
         {
-            ++gfx_tick;
-            const int cap = gfx_picture_cap(gfxs_.proto, settings_.image_scale); // Kitty 60, Sixel 30 (full) / 60 (half, third)
-            const unsigned long every = static_cast<unsigned long>(std::max(
-                1, ((chladni_drawn_ ? std::max(settings_.osci().frame_rate, settings_.chladni.frame_rate) : settings_.osci().frame_rate) + cap / 2) / cap));
-            gfxs_.due = (gfx_tick % every) == 0;
-            // The terminal is still taking the last picture (the writer thread): a new one waits (it is owed and goes out with the first frame
-            // after); only a picture that must go with this frame's text, or a first one, is sent at once.
-            const bool hold_pic = !pic_urgent && !gfx_urgent_ && write_frame_async_allowed() && write_frame_picture_busy();
-            gfx_urgent_ = false;
-            if (gfxs_.ok && gfx_.active && gfxs_.proto != GfxProto::None) {
-                const bool visible = gfx_.crop < gfx_.cols;
-                if (visible && gfx_.fresh && gfx_shown && hold_pic) gfx_owed_ = true;
-                else if (visible && (gfx_.fresh || !gfx_shown || gfx_owed_)) {
-                    gfx_owed_ = false;
-                    const auto enc0 = std::chrono::steady_clock::now();
-                    wire += gfx_emit(gfxs_.proto, gfx_);
-                    video_timing().encode_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - enc0).count();
-                    gfx_shown = true;
-                    // the oscilloscope picture covers its cells: the caption box goes on top of it again
-                    if (caption_rect_[2] > 0 && !caption_text_.empty())
-                        wire += "\x1b[" + std::to_string(caption_rect_[0] + 1) + ";" + std::to_string(caption_rect_[1] + 1) + "H" + caption_text_ + "\x1b[0m";
-                } else if (!visible && gfx_shown) {
-                    wire += gfx_clear(gfxs_.proto);
-                    gfx_shown = false;
-                }
-            } else if (gfx_shown) {
+            static int last_rect[4] = {0, 0, 0, 0};
+            if ((floating_changed && std::memcmp(last_rect, float_rect_, sizeof(last_rect)) != 0) || (heal && !floating.empty() && !sty_frozen)) {
+                spectro_.gfx.invalidate();
+                creator_->spectro_gfx.invalidate();
+            }
+            std::memcpy(last_rect, float_rect_, sizeof(last_rect));
+        }
+        if (sixel_on && floating_changed && gfx_.active) {
+            gfx_.fresh = true;
+            if (gfx2_.active) gfx2_.fresh = true;
+            if (gfx3_.active) gfx3_.fresh = true;
+        }
+        if (floating_changed || resend_pic)
+            pic_urgent =
+                true; // (Kitty too: the hole for the panel is cut into the picture)   // (the second picture's cells are blanked too: it goes out again in the same write)
+        last_floating = floating;
+        last_frame_str = std::move(frame_str);
+        last_frame_written_at = frame_now;
+        gfx_fill_holes(wire, sixel_on && !((floating_changed || resend_pic) && gfx_.active));
+    }
+}
+
+// The pictures (oscilloscope / video / cover, the overlay's second one, the effect list's third one) after the text.
+void App::run_frame_pictures(RunLoop& loop, std::string& wire, bool pic_urgent) {
+    bool& gfx_shown = loop.gfx_shown;
+    unsigned long& gfx_tick = loop.gfx_tick;
+    std::string& last_frame_str = loop.last_frame_str;
+    std::vector<std::string>& prev_lines = loop.prev_lines;
+    // The scope image goes after the text (Sixel replaces the cells; a Kitty image sits under the text and is
+    // replaced in place). The text frame is often unchanged and then not sent at all, the picture still is.
+    {
+        ++gfx_tick;
+        const int cap = gfx_picture_cap(gfxs_.proto, settings_.image_scale); // Kitty 60, Sixel 30 (full) / 60 (half, third)
+        const unsigned long every = static_cast<unsigned long>(std::max(
+            1, ((chladni_drawn_ ? std::max(settings_.osci().frame_rate, settings_.chladni.frame_rate) : settings_.osci().frame_rate) + cap / 2) / cap));
+        gfxs_.due = (gfx_tick % every) == 0;
+        // The terminal is still taking the last picture (the writer thread): a new one waits (it is owed and goes out with the first frame
+        // after); only a picture that must go with this frame's text, or a first one, is sent at once.
+        const bool hold_pic = !pic_urgent && !gfx_urgent_ && write_frame_async_allowed() && write_frame_picture_busy();
+        gfx_urgent_ = false;
+        if (gfxs_.ok && gfx_.active && gfxs_.proto != GfxProto::None) {
+            const bool visible = gfx_.crop < gfx_.cols;
+            if (visible && gfx_.fresh && gfx_shown && hold_pic) gfx_owed_ = true;
+            else if (visible && (gfx_.fresh || !gfx_shown || gfx_owed_)) {
+                gfx_owed_ = false;
+                const auto enc0 = std::chrono::steady_clock::now();
+                wire += gfx_emit(gfxs_.proto, gfx_);
+                video_timing().encode_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - enc0).count();
+                gfx_shown = true;
+                // the oscilloscope picture covers its cells: the caption box goes on top of it again
+                if (caption_rect_[2] > 0 && !caption_text_.empty())
+                    wire += "\x1b[" + std::to_string(caption_rect_[0] + 1) + ";" + std::to_string(caption_rect_[1] + 1) + "H" + caption_text_ + "\x1b[0m";
+            } else if (!visible && gfx_shown) {
                 wire += gfx_clear(gfxs_.proto);
                 gfx_shown = false;
-                // Sixel has no delete: the picture stays until its cells are written over, and a line diff that finds the cells
-                // unchanged (spaces before, spaces now -- the Settings cover preview) never rewrites them. Send the next frame whole.
-                if (gfxs_.proto == GfxProto::Sixel) {
-                    last_frame_str.clear();
-                    prev_lines.clear();
-                }
             }
-            if (gfxs_.proto == GfxProto::None) gfx_shown = false;
-            // the overlay's second picture (the XY box) goes with the first one
-            if (gfxs_.ok && gfx_.active && gfx2_.active && gfxs_.proto != GfxProto::None) {
-                if (gfx2_.crop >= gfx2_.cols) {
-                    if (gfx2_shown_) {
-                        wire += gfx_clear(gfxs_.proto, 1);
-                        gfx2_shown_ = false;
-                    }
-                } else if (gfx2_.fresh && gfx2_shown_ && hold_pic) gfx2_owed_ = true;
-                else if (gfx2_.fresh || !gfx2_shown_ || gfx2_owed_) {
-                    wire += gfx_emit(gfxs_.proto, gfx2_);
-                    gfx2_shown_ = true;
-                    gfx2_owed_ = false;
+        } else if (gfx_shown) {
+            wire += gfx_clear(gfxs_.proto);
+            gfx_shown = false;
+            // Sixel has no delete: the picture stays until its cells are written over, and a line diff that finds the cells
+            // unchanged (spaces before, spaces now -- the Settings cover preview) never rewrites them. Send the next frame whole.
+            if (gfxs_.proto == GfxProto::Sixel) {
+                last_frame_str.clear();
+                prev_lines.clear();
+            }
+        }
+        if (gfxs_.proto == GfxProto::None) gfx_shown = false;
+        // the overlay's second picture (the XY box) goes with the first one
+        if (gfxs_.ok && gfx_.active && gfx2_.active && gfxs_.proto != GfxProto::None) {
+            if (gfx2_.crop >= gfx2_.cols) {
+                if (gfx2_shown_) {
+                    wire += gfx_clear(gfxs_.proto, 1);
+                    gfx2_shown_ = false;
                 }
-            } else if (gfx2_shown_) {
-                wire += gfx_clear(gfxs_.proto, 1);
-                gfx2_shown_ = false;
-                // Sixel has no way to delete a picture: the overlay's two pictures stay on screen until their cells are written
-                // over. The main screen's line diff and the picture holes would leave them, so the next frame is a full one
-                // and the main picture is sent again (it erases its own cells first).
-                if (gfxs_.proto == GfxProto::Sixel) {
+            } else if (gfx2_.fresh && gfx2_shown_ && hold_pic) gfx2_owed_ = true;
+            else if (gfx2_.fresh || !gfx2_shown_ || gfx2_owed_) {
+                wire += gfx_emit(gfxs_.proto, gfx2_);
+                gfx2_shown_ = true;
+                gfx2_owed_ = false;
+            }
+        } else if (gfx2_shown_) {
+            wire += gfx_clear(gfxs_.proto, 1);
+            gfx2_shown_ = false;
+            // Sixel has no way to delete a picture: the overlay's two pictures stay on screen until their cells are written
+            // over. The main screen's line diff and the picture holes would leave them, so the next frame is a full one
+            // and the main picture is sent again (it erases its own cells first).
+            if (gfxs_.proto == GfxProto::Sixel) {
+                last_frame_str.clear();
+                prev_lines.clear();
+                gfx_shown = false;
+            }
+        }
+        // The effect list's preview in its own third picture (both slots above belong to the screen behind it): Kitty image 7203; on Sixel drawn
+        // after them. The panel cuts a hole into the pictures behind (their cells there are neither blanked nor drawn), so a picture behind that
+        // goes out (the video playing under the panel) leaves the preview as it is.
+        if (gfx3_.active && gfxs_.proto != GfxProto::None) {
+            if (gfx3_.fresh && gfx3_shown_ && hold_pic) gfx3_owed_ = true;
+            else if (gfx3_.fresh || !gfx3_shown_ || gfx3_owed_) {
+                gfx3_.fresh = true;
+                wire += gfx_emit(gfxs_.proto, gfx3_);
+                gfx3_shown_ = true;
+                gfx3_owed_ = false;
+            }
+        } else {
+            gfx3_owed_ = false;
+            if (gfx3_shown_) {
+                wire += gfx_clear(gfxs_.proto, 2);
+                gfx3_shown_ = false;
+                if (gfxs_.proto == GfxProto::Sixel) { // (no delete in Sixel: the next frame is a whole one, the pictures behind are sent again)
                     last_frame_str.clear();
                     prev_lines.clear();
                     gfx_shown = false;
+                    gfx2_shown_ = false;
                 }
-            }
-            // The effect list's preview in its own third picture (both slots above belong to the screen behind it): Kitty image 7203; on Sixel drawn
-            // after them. The panel cuts a hole into the pictures behind (their cells there are neither blanked nor drawn), so a picture behind that
-            // goes out (the video playing under the panel) leaves the preview as it is.
-            if (gfx3_.active && gfxs_.proto != GfxProto::None) {
-                if (gfx3_.fresh && gfx3_shown_ && hold_pic) gfx3_owed_ = true;
-                else if (gfx3_.fresh || !gfx3_shown_ || gfx3_owed_) {
-                    gfx3_.fresh = true;
-                    wire += gfx_emit(gfxs_.proto, gfx3_);
-                    gfx3_shown_ = true;
-                    gfx3_owed_ = false;
-                }
-            } else {
-                gfx3_owed_ = false;
-                if (gfx3_shown_) {
-                    wire += gfx_clear(gfxs_.proto, 2);
-                    gfx3_shown_ = false;
-                    if (gfxs_.proto == GfxProto::Sixel) { // (no delete in Sixel: the next frame is a whole one, the pictures behind are sent again)
-                        last_frame_str.clear();
-                        prev_lines.clear();
-                        gfx_shown = false;
-                        gfx2_shown_ = false;
-                    }
-                }
-            }
-        }
-        if (sp_img) {
-            int cw = 10, chh = 20;
-            gfx_cell_pixels(settings_.cell_pixels, cw, chh);
-            const bool floating = float_rect_[2] > 0 && float_rect_[3] > 0;
-            const bool caption = !floating && caption_rect_[2] > 0; // the "fetching lyrics" box: a hole in the picture
-            SpectroGfx& sgfx = sp_creator ? creator_->spectro_gfx : spectro_.gfx;
-            wire += sgfx.emit(sp_proto,
-                              sp_creator               ? creator_->spectro_set
-                                  : layout_spectro_on_ ? layout_spectro_
-                                                       : settings_.spectro,
-                              sp_creator ? creator_->spectro : spectro(), spectro_.area[0], spectro_.area[1], spectro_.area[2], spectro_.area[3], cw, chh, true,
-                              floating      ? float_rect_[1]
-                                  : caption ? caption_rect_[0]
-                                            : 0,
-                              floating      ? float_rect_[0]
-                                  : caption ? caption_rect_[1]
-                                            : 0,
-                              floating      ? float_rect_[3]
-                                  : caption ? 1
-                                            : 0,
-                              floating      ? float_rect_[2]
-                                  : caption ? caption_rect_[2]
-                                            : 0);
-        } else {
-            if (spectro_.gfx.shown()) wire = spectro_.gfx.clear(sp_proto) + wire; // before the new screen's text
-            if (creator_->spectro_gfx.shown()) wire = creator_->spectro_gfx.clear(sp_proto) + wire;
-        }
-        if (pv_img) {
-            int cw = 10, chh = 20;
-            gfx_cell_pixels(settings_.cell_pixels, cw, chh);
-            wire += pv_spectro_gfx_.emit(sp_proto, pv_spectro_set_, *settings_preview_spectro(), pv_spectro_area_[0], pv_spectro_area_[1], pv_spectro_area_[2],
-                                         pv_spectro_area_[3], cw, chh, true, 0, 0, 0, 0);
-        } else if (pv_spectro_gfx_.shown()) {
-            wire = pv_spectro_gfx_.clear(sp_proto) + wire;
-        }
-        if (!wire.empty()) {
-            // a slow frame is written to the console log (a few lines a second at most) so a stutter can be told apart: the time spent
-            // building the frame, the time the terminal needed to take the data, and how much it was
-            const auto built = std::chrono::steady_clock::now();
-            const size_t wire_kib = wire.size() / 1024;
-            // a frame with a picture goes to the writer thread: the next frame is built while the terminal swallows this one
-            // (while a picture is shown, every frame goes to the writer -- also the small ones: a direct write would wait for the picture before it)
-            const bool async_write = gfx_.active && write_frame_async_allowed();
-            // (a picture is in it when it carries picture data: Kitty's graphics commands or a Sixel picture; a big panel of text is no picture)
-            const bool has_pic = wire.size() >= 4096 && (wire.find("\x1b_G") != std::string::npos || wire.find("\x1bP") != std::string::npos);
-            if (async_write) write_frame_async(std::move(wire), has_pic ? 1 : 0);
-            else write_frame(wire);
-            const auto done = std::chrono::steady_clock::now();
-            const double build_ms = std::chrono::duration<double, std::milli>(built - frame_start).count();
-            last_build_ms_ = std::clamp(build_ms, 1.0, 100.0);
-            const double write_ms = std::chrono::duration<double, std::milli>(done - built).count();
-            static std::chrono::steady_clock::time_point last_slow{};
-            if ((build_ms > 40.0 || write_ms > 40.0 || (async_write && write_frame_last_ms() > 40.0)) && gfx_.active &&
-                done - last_slow >= std::chrono::milliseconds(400)) {
-                last_slow = done;
-                ConsoleLog::instance().log_basic(
-                    "slow frame: built in " + std::to_string(static_cast<int>(build_ms)) + " ms (input and tick " +
-                    std::to_string(static_cast<int>(std::chrono::duration<double, std::milli>(t_after_tick - frame_start).count())) + ", render_frame " +
-                    std::to_string(static_cast<int>(std::chrono::duration<double, std::milli>(t_after_render - t_after_tick).count())) + ", the rest " +
-                    std::to_string(static_cast<int>(std::chrono::duration<double, std::milli>(built - t_after_render).count())) + "), " +
-                    (async_write ? "waited " + std::to_string(static_cast<int>(write_ms)) + " ms for the writer (the terminal took " +
-                             std::to_string(static_cast<int>(write_frame_last_ms())) + " ms for the last frame), "
-                                 : "the terminal took " + std::to_string(static_cast<int>(write_ms)) + " ms, ") +
-                    std::to_string(wire_kib) + " KiB (picture " + std::to_string(gfx_.w) + "x" + std::to_string(gfx_.h) + "; look " +
-                    (video_timing().worker.load() ? "(on the worker) " : "") + std::to_string(static_cast<int>(video_timing().look_ms.load())) + " ms [grade " +
-                    std::to_string(static_cast<int>(video_timing().grade_ms.load())) + ", effect " + std::to_string(video_timing().fx.load()) + ": " +
-                    std::to_string(static_cast<int>(video_timing().fx_ms.load())) + ", threads " + std::to_string(video_timing().threads.load()) +
-                    "], colours " + std::to_string(static_cast<int>(video_timing().quant_ms.load())) + " ms, encoding " +
-                    std::to_string(static_cast<int>(video_timing().encode_ms.load())) + " ms, scope " +
-                    std::to_string(static_cast<int>(video_timing().scope_ms.load())) + " ms)");
-            }
-            // Every 5 s while pictures go out: a summary of where the time goes (frames with a picture per second, the mean build / wait /
-            // size, the stage times of the last picture, the MilkDrop picture, the memory of the program) -- not only the slow frames above
-            if (gfx_.active && has_pic) {
-                struct Sum {
-                    int n = 0;
-                    double build = 0, wait = 0, kib = 0;
-                    std::chrono::steady_clock::time_point since{};
-                };
-                static Sum sum;
-                // Sixel: a terminal that takes a picture far longer than the frame interval (Windows Terminal parses every colour change of a
-                // sixel) is given a narrower picture: 100 -> 75 -> 56 -> 42 %. Slower than 110 ms for 3 s steps down; back up only after 10 s
-                // under 45 ms and 60 s after the last step down (else the width would swing). MOUSIKI_SIXEL_AUTOFIT=0 switches it off.
-                if (gfxs_.proto == GfxProto::Sixel) {
-                    static const bool autofit = [] {
-                        const char* e = std::getenv("MOUSIKI_SIXEL_AUTOFIT");
-                        return !(e && e[0] == '0');
-                    }();
-                    static double ema = 0.0;
-                    static std::chrono::steady_clock::time_point slow_since{}, fast_since{}, last_down{};
-                    ema = ema * 0.8 + std::min(400.0, write_frame_last_ms()) * 0.2;
-                    if (autofit) {
-                        const auto t = done;
-                        if (ema > 110.0) {
-                            if (slow_since == std::chrono::steady_clock::time_point{}) slow_since = t;
-                        } else slow_since = {};
-                        if (ema < 45.0) {
-                            if (fast_since == std::chrono::steady_clock::time_point{}) fast_since = t;
-                        } else fast_since = {};
-                        const int old_pct = sixel_auto_pct_;
-                        if (slow_since != std::chrono::steady_clock::time_point{} && t - slow_since > std::chrono::seconds(3) && sixel_auto_pct_ > 42) {
-                            sixel_auto_pct_ = sixel_auto_pct_ > 75 ? 75 : sixel_auto_pct_ > 56 ? 56 : 42;
-                            last_down = t;
-                            slow_since = {};
-                        } else if (fast_since != std::chrono::steady_clock::time_point{} && t - fast_since > std::chrono::seconds(10) &&
-                                   t - last_down > std::chrono::seconds(60) && sixel_auto_pct_ < 100) {
-                            sixel_auto_pct_ = sixel_auto_pct_ < 56 ? 56 : sixel_auto_pct_ < 75 ? 75 : 100;
-                            fast_since = {};
-                        }
-                        if (sixel_auto_pct_ != old_pct) {
-                            ConsoleLog::instance().log_basic("sixel: the terminal needs about " + std::to_string(static_cast<int>(ema)) +
-                                                             " ms for a picture -- picture width " + (sixel_auto_pct_ < old_pct ? "lowered" : "raised") +
-                                                             " to " + std::to_string(sixel_auto_pct_) + " % (MOUSIKI_SIXEL_AUTOFIT=0 turns this off)");
-                        }
-                    }
-                }
-                const bool perf = ConsoleLog::instance().perf_log(); // (--perf-log: the summary is only written when asked for)
-                if (perf) {
-                    if (sum.n == 0) sum.since = built;
-                    ++sum.n;
-                    sum.build += build_ms;
-                    sum.wait += write_ms;
-                    sum.kib += static_cast<double>(wire_kib);
-                    const double span = std::chrono::duration<double>(done - sum.since).count();
-                    if (span >= 5.0) {
-                        const long rss_kib = process_rss_kib();
-                        char buf[420];
-                        std::snprintf(buf, sizeof buf,
-                                      "pictures: %.1f/s, per frame build %.1f ms, wait for the writer %.1f ms (last terminal write %.0f ms), %.0f KiB; last "
-                                      "picture %dx%d: look %.0f ms, colours %.0f ms, encoding %.0f ms%s; MilkDrop %.0f ms; memory %s",
-                                      sum.n / span, sum.build / sum.n, sum.wait / sum.n, write_frame_last_ms(), sum.kib / sum.n, gfx_.w, gfx_.h,
-                                      video_timing().look_ms.load(), video_timing().quant_ms.load(), video_timing().encode_ms.load(),
-                                      video_timing().worker.load() ? " (look on the worker)" : "", Milkdrop::instance().frame_ms(),
-                                      rss_kib >= 0 ? (std::to_string(rss_kib / 1024) + " MiB").c_str() : "n/a");
-                        ConsoleLog::instance().log_basic(buf);
-                        if (video_.has_video()) { // is the film the slow part? the decoder's rate against the rate it is wanted at, and how many pictures wait ahead
-                            static uint64_t last_decoded = 0;
-                            const uint64_t dn = video_.decoded_total();
-                            ConsoleLog::instance().log_basic("video: the decoder delivered " +
-                                                             std::to_string(static_cast<int>(static_cast<double>(dn - last_decoded) / span + 0.5)) +
-                                                             " pictures/s (wanted " + std::to_string(video_.frames_per_second()) + "), " +
-                                                             std::to_string(video_.queued()) + " wait in the buffer");
-                            last_decoded = dn;
-                        }
-                        sum = Sum();
-                    }
-                }
-            }
-        }
-        // 25fps (was 12.5fps) — the 700ms waveform reveal animation only
-        // got ~9 frames to work with at the old 80ms cadence, which
-        // showed as a handful of visible ~11% jumps rather than a smooth
-        // continuous expansion. Also smooths disk rotation and the
-        // visualizer's motion generally. Text-frame rendering is cheap
-        // enough that doubling the rate here is not a meaningful CPU/
-        // battery concern.
-        { // wait for the next frame; a key (or a changed terminal size) ends the wait at once
-            int fps = std::max(1, settings_.osci().frame_rate);
-            // Reduce Motion When Paused: nothing plays (or it is paused), nobody touched a key for a few seconds and the main screen is
-            // showing: about 10 frames a second are plenty for a slowly turning disk. Any key brings the full rate back (the wait below
-            // ends with it). Measured (idle, paused): 2.3% of a core at 30 fps, 1.0% at 10, 0.5% with the 4 below.
-            // A turning sphere is left alone (at 10 frames a second it stutters): it keeps the full rate; Pause Sphere stops it instead.
-            // (Low Resource Mode switches it on whatever the setting says.) MilkDrop is calmed too: it is drawn at 10 pictures a second (the render
-            // thread is told in milkdrop_apply_settings()), so a paused screen with visuals costs a third of what it did.
-            // The delay is Reduce Motion Delay (3 s). The focus-based form (Reduce Motion When Unfocused): the terminal window told that it lost the
-            // focus, and the delay has passed since the last key: calm as well while a track plays -- except a playing video, which keeps its pictures.
-            const bool focused = terminal_has_focus();
-            if (focused && !term_focus_prev_) last_input_ = std::chrono::steady_clock::now(); // (the focus is back: the full rate at once)
-            term_focus_prev_ = focused;
-            const bool idle_for = std::chrono::steady_clock::now() - last_input_ > std::chrono::seconds(settings_.effective_reduce_delay());
-            const bool video_runs = has_track_ && !player_.is_paused() && settings_.video_mode && (settings_.video_view || video_full_) && video_.has_video();
-            const bool idle_calm = idle_for &&
-                ((settings_.effective_reduce_motion() && mode_ == Mode::Browse && (!has_track_ || player_.is_paused())) ||
-                 (settings_.effective_reduce_unfocused() && !focused && !video_runs));
-            md_calm_ = idle_calm;
-            const bool calm = idle_calm && !sphere_turning_ && !milkdrop_drawn_;
-            if (calm) fps = std::min(fps, 10);
-            // Low Resource Mode: the screen is never redrawn more than 15 times a second (a video and MilkDrop below keep their own rates)
-            if (settings_.low_resource) fps = std::min(fps, Settings::kLowResourceMaxFps);
-            // ... and when 20 of them in a row (2 s) were exactly the same, the screen stands still (paused, nothing moving): 4 a second are
-            // enough to notice what arrives (a cover, a lyrics result, a command of the remote app); a key or a change brings the 10 back at once.
-            const bool resting = calm && still_frames >= 20;
-            if (resting) fps = std::min(fps, 4);
-            // MilkDrop on the screen at more pictures a second than the loop's rate: the loop follows them (MilkDrop Frame Rate 45 / 60)
-            if (chladni_drawn_ && !idle_calm)
-                fps = std::max(fps, std::clamp(settings_.chladni.frame_rate, 10, 165)); // (the figures at Chladni's own frame rate)
-            if (milkdrop_drawn_) fps = idle_calm ? 10 : std::max(fps, std::clamp(settings_.milkdrop_fps, 10, 60));
-            // A video on the screen: the loop wakes up at the moment the next picture of the film is due (its time against the audio clock), so
-            // every picture is shown at its own moment. (It used to wake 60 times a second: a 25 fps film then showed its pictures for 33 and 50 ms
-            // in turn -- an uneven motion.) While the decoder has nothing waiting (starting, a seek) it looks 60 times a second as before.
-            auto until = frame_start + std::chrono::microseconds(1000000 / fps);
-            if (settings_.video_mode && (settings_.video_view || video_full_) && has_track_ && !player_.is_paused() && video_.has_video()) {
-                double npts = 0.0;
-                if (video_.next_pts(npts)) {
-                    double tnow = player_.smooth_elapsed() + present_lead_s_; // (the time video_draw() picks the picture for)
-                    const double vdur = video_.duration();
-                    if (vdur > 1.0 && tnow >= vdur) tnow = std::fmod(tnow, vdur); // (a video shorter than the track plays again from its start)
-                    const double wait_s = std::clamp((npts - tnow) / std::max(0.25, player_.speed()), 0.0, 0.1);
-                    until = std::min(until, std::chrono::steady_clock::now() + std::chrono::microseconds(static_cast<long long>(wait_s * 1e6) + 500));
-                } else {
-                    until = std::min(until, frame_start + std::chrono::microseconds(1000000 / 60));
-                }
-            }
-            const int r0 = term.rows(), c0 = term.cols();
-            // A frame is never shorter than ~5 ms, so a flood of input (mouse reports, a held key) cannot make the loop spin.
-            const auto floor_t = std::min(until, frame_start + std::chrono::milliseconds(5));
-            std::this_thread::sleep_until(floor_t);
-            while (true) {
-                const auto now = std::chrono::steady_clock::now();
-                if (now >= until) break;
-                if (false_wakes >= 3) { // the input keeps signalling although there was no key to read: wait by sleeping, as before
-                    std::this_thread::sleep_for(std::chrono::milliseconds(2));
-                    if (term.rows() != r0 || term.cols() != c0) break;
-                    continue;
-                }
-                const int left = static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(until - now).count()) + 1;
-                // a picture is owed (the terminal was busy with the one before): the moment the writer is done the loop goes on and sends it
-                const bool owed = picture_owed() && write_frame_async_allowed();
-                if (owed && !write_frame_picture_busy()) break;
-                if (term.wait_input(std::min(left, owed ? 3 : resting ? 100 : 40))) {
-                    woke_for_input = true;
-                    break;
-                } // (in slices of at most 40 ms: the terminal size is looked at in between)
-                false_wakes = 0; // it did wait: input does not stay signalled
-                if (term.rows() != r0 || term.cols() != c0) break;
             }
         }
     }
+}
 
+// The spectrogram's picture and the Settings preview's (or what clears them).
+void App::run_frame_spectro(std::string& wire, const RunFrameCtx& c) {
+    const int sp_proto = c.sp_proto;
+    const bool sp_img = c.sp_img, sp_creator = c.sp_creator, pv_img = c.pv_img;
+    if (sp_img) {
+        int cw = 10, chh = 20;
+        gfx_cell_pixels(settings_.cell_pixels, cw, chh);
+        const bool floating = float_rect_[2] > 0 && float_rect_[3] > 0;
+        const bool caption = !floating && caption_rect_[2] > 0; // the "fetching lyrics" box: a hole in the picture
+        SpectroGfx& sgfx = sp_creator ? creator_->spectro_gfx : spectro_.gfx;
+        wire += sgfx.emit(sp_proto,
+                          sp_creator               ? creator_->spectro_set
+                              : layout_spectro_on_ ? layout_spectro_
+                                                   : settings_.spectro,
+                          sp_creator ? creator_->spectro : spectro(), spectro_.area[0], spectro_.area[1], spectro_.area[2], spectro_.area[3], cw, chh, true,
+                          floating      ? float_rect_[1]
+                              : caption ? caption_rect_[0]
+                                        : 0,
+                          floating      ? float_rect_[0]
+                              : caption ? caption_rect_[1]
+                                        : 0,
+                          floating      ? float_rect_[3]
+                              : caption ? 1
+                                        : 0,
+                          floating      ? float_rect_[2]
+                              : caption ? caption_rect_[2]
+                                        : 0);
+    } else {
+        if (spectro_.gfx.shown()) wire = spectro_.gfx.clear(sp_proto) + wire; // before the new screen's text
+        if (creator_->spectro_gfx.shown()) wire = creator_->spectro_gfx.clear(sp_proto) + wire;
+    }
+    if (pv_img) {
+        int cw = 10, chh = 20;
+        gfx_cell_pixels(settings_.cell_pixels, cw, chh);
+        wire += pv_spectro_gfx_.emit(sp_proto, pv_spectro_set_, *settings_preview_spectro(), pv_spectro_area_[0], pv_spectro_area_[1], pv_spectro_area_[2],
+                                     pv_spectro_area_[3], cw, chh, true, 0, 0, 0, 0);
+    } else if (pv_spectro_gfx_.shown()) {
+        wire = pv_spectro_gfx_.clear(sp_proto) + wire;
+    }
+}
+
+// Writes the frame (a frame with a picture on the writer thread), logs a slow one, and every 5 s with --perf-log a summary; Sixel's
+// picture width follows how fast the terminal takes the pictures.
+void App::run_write_frame(std::string& wire, std::chrono::steady_clock::time_point frame_start, std::chrono::steady_clock::time_point t_after_tick,
+                          std::chrono::steady_clock::time_point t_after_render) {
+    // a slow frame is written to the console log (a few lines a second at most) so a stutter can be told apart: the time spent
+    // building the frame, the time the terminal needed to take the data, and how much it was
+    const auto built = std::chrono::steady_clock::now();
+    const size_t wire_kib = wire.size() / 1024;
+    // a frame with a picture goes to the writer thread: the next frame is built while the terminal swallows this one
+    // (while a picture is shown, every frame goes to the writer -- also the small ones: a direct write would wait for the picture before it)
+    const bool async_write = gfx_.active && write_frame_async_allowed();
+    // (a picture is in it when it carries picture data: Kitty's graphics commands or a Sixel picture; a big panel of text is no picture)
+    const bool has_pic = wire.size() >= 4096 && (wire.find("\x1b_G") != std::string::npos || wire.find("\x1bP") != std::string::npos);
+    if (async_write) write_frame_async(std::move(wire), has_pic ? 1 : 0);
+    else write_frame(wire);
+    const auto done = std::chrono::steady_clock::now();
+    const double build_ms = std::chrono::duration<double, std::milli>(built - frame_start).count();
+    last_build_ms_ = std::clamp(build_ms, 1.0, 100.0);
+    const double write_ms = std::chrono::duration<double, std::milli>(done - built).count();
+    static std::chrono::steady_clock::time_point last_slow{};
+    if ((build_ms > 40.0 || write_ms > 40.0 || (async_write && write_frame_last_ms() > 40.0)) && gfx_.active &&
+        done - last_slow >= std::chrono::milliseconds(400)) {
+        last_slow = done;
+        ConsoleLog::instance().log_basic(
+            "slow frame: built in " + std::to_string(static_cast<int>(build_ms)) + " ms (input and tick " +
+            std::to_string(static_cast<int>(std::chrono::duration<double, std::milli>(t_after_tick - frame_start).count())) + ", render_frame " +
+            std::to_string(static_cast<int>(std::chrono::duration<double, std::milli>(t_after_render - t_after_tick).count())) + ", the rest " +
+            std::to_string(static_cast<int>(std::chrono::duration<double, std::milli>(built - t_after_render).count())) + "), " +
+            (async_write ? "waited " + std::to_string(static_cast<int>(write_ms)) + " ms for the writer (the terminal took " +
+                     std::to_string(static_cast<int>(write_frame_last_ms())) + " ms for the last frame), "
+                         : "the terminal took " + std::to_string(static_cast<int>(write_ms)) + " ms, ") +
+            std::to_string(wire_kib) + " KiB (picture " + std::to_string(gfx_.w) + "x" + std::to_string(gfx_.h) + "; look " +
+            (video_timing().worker.load() ? "(on the worker) " : "") + std::to_string(static_cast<int>(video_timing().look_ms.load())) + " ms [grade " +
+            std::to_string(static_cast<int>(video_timing().grade_ms.load())) + ", effect " + std::to_string(video_timing().fx.load()) + ": " +
+            std::to_string(static_cast<int>(video_timing().fx_ms.load())) + ", threads " + std::to_string(video_timing().threads.load()) + "], colours " +
+            std::to_string(static_cast<int>(video_timing().quant_ms.load())) + " ms, encoding " +
+            std::to_string(static_cast<int>(video_timing().encode_ms.load())) + " ms, scope " +
+            std::to_string(static_cast<int>(video_timing().scope_ms.load())) + " ms)");
+    }
+    // Every 5 s while pictures go out: a summary of where the time goes (frames with a picture per second, the mean build / wait /
+    // size, the stage times of the last picture, the MilkDrop picture, the memory of the program) -- not only the slow frames above
+    if (gfx_.active && has_pic) {
+        struct Sum {
+            int n = 0;
+            double build = 0, wait = 0, kib = 0;
+            std::chrono::steady_clock::time_point since{};
+        };
+        static Sum sum;
+        // Sixel: a terminal that takes a picture far longer than the frame interval (Windows Terminal parses every colour change of a
+        // sixel) is given a narrower picture: 100 -> 75 -> 56 -> 42 %. Slower than 110 ms for 3 s steps down; back up only after 10 s
+        // under 45 ms and 60 s after the last step down (else the width would swing). MOUSIKI_SIXEL_AUTOFIT=0 switches it off.
+        if (gfxs_.proto == GfxProto::Sixel) {
+            static const bool autofit = [] {
+                const char* e = std::getenv("MOUSIKI_SIXEL_AUTOFIT");
+                return !(e && e[0] == '0');
+            }();
+            static double ema = 0.0;
+            static std::chrono::steady_clock::time_point slow_since{}, fast_since{}, last_down{};
+            ema = ema * 0.8 + std::min(400.0, write_frame_last_ms()) * 0.2;
+            if (autofit) {
+                const auto t = done;
+                if (ema > 110.0) {
+                    if (slow_since == std::chrono::steady_clock::time_point{}) slow_since = t;
+                } else slow_since = {};
+                if (ema < 45.0) {
+                    if (fast_since == std::chrono::steady_clock::time_point{}) fast_since = t;
+                } else fast_since = {};
+                const int old_pct = sixel_auto_pct_;
+                if (slow_since != std::chrono::steady_clock::time_point{} && t - slow_since > std::chrono::seconds(3) && sixel_auto_pct_ > 42) {
+                    sixel_auto_pct_ = sixel_auto_pct_ > 75 ? 75 : sixel_auto_pct_ > 56 ? 56 : 42;
+                    last_down = t;
+                    slow_since = {};
+                } else if (fast_since != std::chrono::steady_clock::time_point{} && t - fast_since > std::chrono::seconds(10) &&
+                           t - last_down > std::chrono::seconds(60) && sixel_auto_pct_ < 100) {
+                    sixel_auto_pct_ = sixel_auto_pct_ < 56 ? 56 : sixel_auto_pct_ < 75 ? 75 : 100;
+                    fast_since = {};
+                }
+                if (sixel_auto_pct_ != old_pct) {
+                    ConsoleLog::instance().log_basic("sixel: the terminal needs about " + std::to_string(static_cast<int>(ema)) +
+                                                     " ms for a picture -- picture width " + (sixel_auto_pct_ < old_pct ? "lowered" : "raised") + " to " +
+                                                     std::to_string(sixel_auto_pct_) + " % (MOUSIKI_SIXEL_AUTOFIT=0 turns this off)");
+                }
+            }
+        }
+        const bool perf = ConsoleLog::instance().perf_log(); // (--perf-log: the summary is only written when asked for)
+        if (perf) {
+            if (sum.n == 0) sum.since = built;
+            ++sum.n;
+            sum.build += build_ms;
+            sum.wait += write_ms;
+            sum.kib += static_cast<double>(wire_kib);
+            const double span = std::chrono::duration<double>(done - sum.since).count();
+            if (span >= 5.0) {
+                const long rss_kib = process_rss_kib();
+                char buf[420];
+                std::snprintf(buf, sizeof buf,
+                              "pictures: %.1f/s, per frame build %.1f ms, wait for the writer %.1f ms (last terminal write %.0f ms), %.0f KiB; last "
+                              "picture %dx%d: look %.0f ms, colours %.0f ms, encoding %.0f ms%s; MilkDrop %.0f ms; memory %s",
+                              sum.n / span, sum.build / sum.n, sum.wait / sum.n, write_frame_last_ms(), sum.kib / sum.n, gfx_.w, gfx_.h,
+                              video_timing().look_ms.load(), video_timing().quant_ms.load(), video_timing().encode_ms.load(),
+                              video_timing().worker.load() ? " (look on the worker)" : "", Milkdrop::instance().frame_ms(),
+                              rss_kib >= 0 ? (std::to_string(rss_kib / 1024) + " MiB").c_str() : "n/a");
+                ConsoleLog::instance().log_basic(buf);
+                if (video_.has_video()) { // is the film the slow part? the decoder's rate against the rate it is wanted at, and how many pictures wait ahead
+                    static uint64_t last_decoded = 0;
+                    const uint64_t dn = video_.decoded_total();
+                    ConsoleLog::instance().log_basic(
+                        "video: the decoder delivered " + std::to_string(static_cast<int>(static_cast<double>(dn - last_decoded) / span + 0.5)) +
+                        " pictures/s (wanted " + std::to_string(video_.frames_per_second()) + "), " + std::to_string(video_.queued()) + " wait in the buffer");
+                    last_decoded = dn;
+                }
+                sum = Sum();
+            }
+        }
+    }
+}
+
+// 25fps (was 12.5fps) — the 700ms waveform reveal animation only
+// got ~9 frames to work with at the old 80ms cadence, which
+// showed as a handful of visible ~11% jumps rather than a smooth
+// continuous expansion. Also smooths disk rotation and the
+// visualizer's motion generally. Text-frame rendering is cheap
+// enough that doubling the rate here is not a meaningful CPU/
+// battery concern.
+void App::run_wait_next_frame(RunLoop& loop, TerminalIO& term, std::chrono::steady_clock::time_point frame_start) {
+    const int still_frames = loop.still_frames;
+    int& false_wakes = loop.false_wakes;
+    bool& woke_for_input = loop.woke_for_input;
+    { // wait for the next frame; a key (or a changed terminal size) ends the wait at once
+        // The frame rate of the moment (frame_pacer.h: Reduce Motion When Paused / When Unfocused, Low Resource Mode, a screen that stands
+        // still, Chladni and MilkDrop at their own rates). Any key brings the full rate back at once (the wait below ends with it).
+        const bool focused = terminal_has_focus();
+        if (focused && !term_focus_prev_) last_input_ = std::chrono::steady_clock::now(); // (the focus is back: the full rate at once)
+        term_focus_prev_ = focused;
+        PaceInput pin;
+        pin.frame_rate = settings_.osci().frame_rate;
+        pin.idle_for_delay = std::chrono::steady_clock::now() - last_input_ > std::chrono::seconds(settings_.effective_reduce_delay());
+        pin.reduce_motion = settings_.effective_reduce_motion();
+        pin.reduce_unfocused = settings_.effective_reduce_unfocused();
+        pin.main_screen = mode_ == Mode::Browse;
+        pin.playing = has_track_ && !player_.is_paused();
+        pin.focused = focused;
+        pin.video_runs = has_track_ && !player_.is_paused() && settings_.video_mode && (settings_.video_view || video_full_) && video_.has_video();
+        pin.sphere_turning = sphere_turning_;
+        pin.milkdrop_drawn = milkdrop_drawn_;
+        pin.chladni_drawn = chladni_drawn_;
+        pin.low_resource = settings_.low_resource;
+        pin.low_resource_max_fps = Settings::kLowResourceMaxFps;
+        pin.still_frames = still_frames;
+        pin.chladni_rate = settings_.chladni.frame_rate;
+        pin.milkdrop_fps = settings_.milkdrop_fps;
+        const PaceResult pace = frame_pace(pin);
+        md_calm_ = pace.idle_calm; // (MilkDrop is drawn at 10 pictures a second meanwhile: milkdrop_apply_settings())
+        const int fps = pace.fps;
+        const bool resting = pace.resting;
+        // A video on the screen: the loop wakes up at the moment the next picture of the film is due (its time against the audio clock), so
+        // every picture is shown at its own moment. (It used to wake 60 times a second: a 25 fps film then showed its pictures for 33 and 50 ms
+        // in turn -- an uneven motion.) While the decoder has nothing waiting (starting, a seek) it looks 60 times a second as before.
+        auto until = frame_start + std::chrono::microseconds(1000000 / fps);
+        if (settings_.video_mode && (settings_.video_view || video_full_) && has_track_ && !player_.is_paused() && video_.has_video()) {
+            double npts = 0.0;
+            if (video_.next_pts(npts)) {
+                // (the time video_draw() picks the picture for; a video shorter than the track plays again from its start)
+                const double wait_s = video_wait_seconds(npts, player_.smooth_elapsed() + present_lead_s_, video_.duration(), player_.speed());
+                until = std::min(until, std::chrono::steady_clock::now() + std::chrono::microseconds(static_cast<long long>(wait_s * 1e6) + 500));
+            } else {
+                until = std::min(until, frame_start + std::chrono::microseconds(1000000 / 60));
+            }
+        }
+        const int r0 = term.rows(), c0 = term.cols();
+        // A frame is never shorter than ~5 ms, so a flood of input (mouse reports, a held key) cannot make the loop spin.
+        const auto floor_t = std::min(until, frame_start + std::chrono::milliseconds(5));
+        std::this_thread::sleep_until(floor_t);
+        while (true) {
+            const auto now = std::chrono::steady_clock::now();
+            if (now >= until) break;
+            if (false_wakes >= 3) { // the input keeps signalling although there was no key to read: wait by sleeping, as before
+                std::this_thread::sleep_for(std::chrono::milliseconds(2));
+                if (term.rows() != r0 || term.cols() != c0) break;
+                continue;
+            }
+            const int left = static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(until - now).count()) + 1;
+            // a picture is owed (the terminal was busy with the one before): the moment the writer is done the loop goes on and sends it
+            const bool owed = picture_owed() && write_frame_async_allowed();
+            if (owed && !write_frame_picture_busy()) break;
+            if (term.wait_input(std::min(left, owed ? 3 : resting ? 100 : 40))) {
+                woke_for_input = true;
+                break;
+            } // (in slices of at most 40 ms: the terminal size is looked at in between)
+            false_wakes = 0; // it did wait: input does not stay signalled
+            if (term.rows() != r0 || term.cols() != c0) break;
+        }
+    }
+}
+
+// After the loop: the pictures off the screen; to the radio (the player is only suspended) or the real end.
+int App::run_finish(TerminalIO& term, bool& gfx_shown) {
     if (gfx_shown) {
         write_frame(gfx_clear(gfxs_.proto));
         gfx_shown = false;
@@ -2066,6 +2038,91 @@ int App::run() {
         std::cout.flush();
     }
     return 0;
+}
+
+int App::run() {
+    struct PasteAware {
+        PasteAware() { set_paste_aware(true); }
+        ~PasteAware() { set_paste_aware(false); }
+    } paste_aware_guard; // (the radio does not handle kKeyPaste: it gets the pasted text as keys)
+    // Coming back from the radio the App is still alive (it was only suspended): nothing is initialised or restored again.
+    const bool resuming = suspended_;
+    suspended_ = false;
+    run_start(resuming);
+
+    TerminalIO term;
+    if (resuming) {
+        quit_ = false;
+        switch_mode_ = false;
+        force_redraw_ = true;
+    }
+    last_frame_time_ = std::chrono::steady_clock::now();
+    last_autosave_at_ = std::chrono::steady_clock::now();
+    ConsoleLog::instance().log_verbose("terminal: " + std::to_string(term.rows()) + "x" + std::to_string(term.cols()) + " (rows x cols, raw ioctl)");
+
+    RunLoop loop;
+    loop.last_frame_written_at = loop.last_whole_lines_at = std::chrono::steady_clock::now();
+    while (!quit_) {
+        if (terminal_quit_signalled()) {
+            quit_ = true;
+            break;
+        } // SIGTERM / SIGHUP: the normal way out, so everything is saved
+        const auto frame_start = std::chrono::steady_clock::now();
+        const auto input_before = last_input_;
+        run_poll_terminal(term, loop.gfx_shown);
+        if (last_input_ != input_before) loop.false_wakes = 0; // a real key: waiting for input works
+        else if (loop.woke_for_input) ++loop.false_wakes;
+        loop.woke_for_input = false;
+        run_tick();
+        const auto t_after_tick = std::chrono::steady_clock::now();
+        auto t_after_render = t_after_tick;
+
+        // A layout bug on some odd terminal size (a negative width reaching a
+        // std::string, a vector sized from a negative row count, ...) would
+        // throw out of render_frame(), through run(), and end the program --
+        // which is exactly what a window being dragged smaller looks like from
+        // the outside. Skip that one frame instead (the next resize event or
+        // frame will usually lay out fine), log it, and force a full repaint
+        // once rendering works again.
+        terminal_black_background(settings_.black_background); // Settings -> GENERAL -> TERMINAL (only writes when it changes)
+        terminal_default_text(settings_.list_color); // text without a colour of its own: the list text colour
+        std::string frame_str;
+        try {
+            sphere_turning_ = false; // (set again by the lyrics panel when it draws a turning sphere)
+            milkdrop_drawn_ = false; // (set by milkdrop_draw())
+            chladni_drawn_ = false; // (set by the Chladni drawing)
+            gfx3_.active = false; // (the effect list's own picture: switched on again by fxpick_picture() when it needs the third slot)
+            frame_str = render_frame(term);
+            t_after_render = std::chrono::steady_clock::now();
+            if (settings_.sharp_corners) { // (the Settings screen is drawn sharp: with the option on it is the one that is round)
+                if (mode_ == Mode::Settings || mode_ == Mode::ColorEdit) roundify_corners(frame_str);
+                else sharpen_corners(frame_str);
+            }
+            terminal_font::use_corner_font(settings_.thick_borders > 0);
+            if (settings_.thick_borders >
+                0) // (the thick round corners only when their small font could be put in place, else heavy lines with thin round corners)
+                thicken_borders(frame_str, terminal_font::corner_font_ready() ? 2 : 1);
+        } catch (const std::exception& e) {
+            ConsoleLog::instance().log_basic(std::string("render skipped (") + std::to_string(term.cols()) + "x" + std::to_string(term.rows()) +
+                                             "): " + e.what());
+            force_redraw_ = true;
+            std::this_thread::sleep_for(std::chrono::milliseconds(40));
+            continue;
+        }
+        const bool sty_frozen = run_freeze_main(frame_str, term);
+        const RunFrameCtx ctx = run_frame_context(frame_str, loop.gfx_shown);
+        const auto frame_now = std::chrono::steady_clock::now();
+        std::string wire; // ONE write per frame (text + picture): two writes let the terminal paint in between = flicker
+        // The picture must go in this very write (the text around it was written for it -- a panel came or went, a whole frame under a Sixel
+        // overlay): it is sent even while the terminal is still taking the picture before.
+        bool pic_urgent = false;
+        run_frame_text(loop, frame_str, wire, pic_urgent, sty_frozen, ctx, frame_now);
+        run_frame_pictures(loop, wire, pic_urgent);
+        run_frame_spectro(wire, ctx);
+        if (!wire.empty()) run_write_frame(wire, frame_start, t_after_tick, t_after_render);
+        run_wait_next_frame(loop, term, frame_start);
+    }
+    return run_finish(term, loop.gfx_shown);
 }
 
 // Everything that has to happen when the player really ends (quit, or quit from the radio while the player was

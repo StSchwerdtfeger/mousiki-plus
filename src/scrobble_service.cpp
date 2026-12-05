@@ -220,8 +220,14 @@ bool Scrobbler::pick_job(long long now, Job& job) {
             return true;
         }
     }
-    if (lf_on && !key.empty() && now >= lf_retry_at_) {
-        const std::vector<Track> batch = queue_batch(queue_, 0);
+    if (lf_on && !key.empty() && !lf_key_refused_ && now >= lf_retry_at_) {
+        // Last.fm ignores scrobbles older than 14 days: they are taken off its list here, and the overlay says so
+        if (const size_t old = queue_drop_old_for_lastfm(queue_, now)) {
+            queue_dirty_ = true;
+            lf_note_ = std::to_string(old) + (old == 1 ? " scrobble was" : " scrobbles were") + " older than 14 days: Last.fm does not take them (not sent)";
+            log_line("Last.fm: " + std::to_string(old) + " scrobble(s) older than 14 days left out");
+        }
+        const std::vector<Track> batch = queue_batch(queue_, 0, batch_limit_[0]);
         if (!batch.empty()) {
             job.kind = Job::LfScrobble;
             job.count = batch.size();
@@ -231,7 +237,7 @@ bool Scrobbler::pick_job(long long now, Job& job) {
         }
     }
     if (lb_on && now >= lb_retry_at_) {
-        const std::vector<Track> batch = queue_batch(queue_, 1);
+        const std::vector<Track> batch = queue_batch(queue_, 1, batch_limit_[1]);
         if (!batch.empty()) {
             job.kind = Job::LbScrobble;
             job.count = batch.size();
@@ -296,6 +302,8 @@ void Scrobbler::finish_job(const Job& job, const HttpResult& res, long long now)
             if (lf_stage_ != 2 || job.credential != lf_token_) return;
             if (r.outcome == Outcome::Ok && !r.session_key.empty()) {
                 acc_.lastfm.session_key = r.session_key;
+                lf_key_refused_ = false;
+                batch_limit_[0] = kBatch;
                 acc_.lastfm.user = r.user;
                 acc_.lastfm.enabled = true;
                 lf_stage_ = 0;
@@ -350,6 +358,8 @@ void Scrobbler::finish_job(const Job& job, const HttpResult& res, long long now)
         case Outcome::Ok:
             failures = 0;
             if (scrobbles) {
+                refused_singles_[which] = 0;
+                batch_limit_[which] = std::min(kBatch, batch_limit_[which] * 2);   // (back to full batches step by step after a split)
                 queue_done(queue_, which, job.count);
                 queue_dirty_ = true;
                 note = std::to_string(job.count) + (job.count == 1 ? " scrobble sent" : " scrobbles sent") +
@@ -376,12 +386,39 @@ void Scrobbler::finish_job(const Job& job, const HttpResult& res, long long now)
             return;
         case Outcome::Rejected:
             if (!scrobbles) return;
-            // refused as such: sending the same again cannot help, so these scrobbles are dropped (a bad one must not block the rest)
             failures = 0;
-            queue_done(queue_, which, job.count);
+            if (job.count > 1) {
+                // one bad scrobble refuses the whole request: nothing is dropped, the next requests are half as big until the bad one
+                // is found alone (the good ones go through on the way)
+                batch_limit_[which] = std::max<size_t>(1, job.count / 2);
+                note = "refused (" + r.message + "): sending in smaller parts to find the scrobble it does not take";
+                log_line(std::string(service_name(which)) + " refused " + std::to_string(job.count) + " scrobbles: " + r.message + " -- splitting");
+                return;
+            }
+            if (refused_singles_[which] >= 2) {
+                // two single scrobbles refused in a row already: the refusal is about the service (or this program), not about the
+                // scrobbles -- from now on they are kept and tried again later, until a request goes through
+                ++refused_singles_[which];
+                ++failures;
+                retry_at = now + backoff_sec(failures);
+                note = "refused again and again (" + r.message + "): the scrobbles are kept, next try in " + std::to_string(backoff_sec(failures)) + " s";
+                log_line(std::string(service_name(which)) + ": " + note);
+                return;
+            }
+            ++refused_singles_[which];
+            // this one scrobble is what the service does not take: it alone is dropped
+            queue_done(queue_, which, 1);
             queue_dirty_ = true;
-            note = "refused: " + r.message;
-            log_line(std::string(service_name(which)) + " refused " + std::to_string(job.count) + " scrobble(s): " + r.message);
+            batch_limit_[which] = kBatch;
+            note = "one scrobble refused and left out: " + r.message;
+            log_line(std::string(service_name(which)) + " refused one scrobble: " + r.message);
+            return;
+        case Outcome::KeyRefused:
+            // the program's API key itself: nothing can go to Last.fm with it; the waiting scrobbles stay until the key is changed
+            lf_key_refused_ = true;
+            note = "Last.fm refused the API key (" + r.message + "): nothing is sent, the scrobbles wait -- see LAST.FM API KEY";
+            note_ = "Last.fm: " + note;
+            log_line(note);
             return;
     }
 }
@@ -430,6 +467,7 @@ View Scrobbler::view() const {
     v.lf_note = lf_note_;
     v.lf_own_key = api_key_ok(acc_.lastfm.api_key);
     v.lf_has_key = !api_key_locked().empty() && !api_secret_locked().empty();
+    v.lf_key_refused = lf_key_refused_;
     v.lf_key_masked = v.lf_own_key ? masked(acc_.lastfm.api_key) : std::string();
     v.lf_pending = queue_count(queue_, 0);
     v.lb_connected = !acc_.listenbrainz.token.empty();
@@ -486,6 +524,8 @@ void Scrobbler::disconnect(int which) {
         acc_.lastfm.session_key.clear();
         acc_.lastfm.user.clear();
         lf_stage_ = 0;
+        lf_key_refused_ = false;   // (another key, or none: it is tried again)
+        batch_limit_[0] = kBatch;
         lf_token_.clear();
         lf_lost_ = false;
         np_lastfm_ = false;
@@ -500,6 +540,8 @@ void Scrobbler::disconnect(int which) {
         np_listenbrainz_ = false;
         lb_failures_ = 0;
         lb_retry_at_ = 0;
+        batch_limit_[1] = kBatch;
+        refused_singles_[1] = 0;
         lb_note_ = "disconnected: the token is deleted here (a new one: listenbrainz.org/settings)";
     }
     queue_forget(queue_, which);   // (its waiting scrobbles are not sent to a later account)
@@ -528,6 +570,8 @@ bool Scrobbler::set_own_key(const std::string& key, const std::string& secret) {
     acc_.lastfm.session_key.clear();
     acc_.lastfm.user.clear();
     lf_stage_ = 0;
+    lf_key_refused_ = false;   // (another key, or none: it is tried again)
+    batch_limit_[0] = kBatch;
     lf_token_.clear();
     acc_.lastfm.api_key = key;
     acc_.lastfm.api_secret = secret;
@@ -544,6 +588,8 @@ void Scrobbler::clear_own_key() {
     acc_.lastfm.session_key.clear();
     acc_.lastfm.user.clear();
     lf_stage_ = 0;
+    lf_key_refused_ = false;   // (another key, or none: it is tried again)
+    batch_limit_[0] = kBatch;
     lf_token_.clear();
     acc_.lastfm.api_key.clear();
     acc_.lastfm.api_secret.clear();

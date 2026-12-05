@@ -503,7 +503,7 @@ const App::SettingsRowDef* App::settings_row_def(int wanted) {
         choice_row(kSidHifiSplit, "HifiSplit", NUM(hifi_split), {"remove", "add"}, {1, 0}, 1, 1),
         choice_row(kSidHifiFScale, "HifiFrequencyScale", NUM(hifi_fscale), {"linear", "logarithmic", "mel", "bark", "erb"}, {}, -1, 2),
         choice_row(kSidBarStyle, "VisualizerStyle", NUM(bars_style), {"classic", "hi-fi"}, {}, 0, 0,
-                   [](App& a, bool) { a.settings_view_.hifi = a.settings_.bars_style == 1; }),
+                   [](App& a, bool) { a.sscreen_.view.hifi = a.settings_.bars_style == 1; }),
         choice_row(kSidPaneStyle, "TopPaneStyle", NUM(top_pane_style),
                    {"one box", "three panes I", "three panes II", "three panes III", "two panes", "gap", "three panes T"}, {}, -1, -1),
         // (the ratios first; the stored number 0 is the last one)

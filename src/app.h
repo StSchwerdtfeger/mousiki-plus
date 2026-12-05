@@ -36,7 +36,8 @@
 #include "video_menu_rules.h"   // VmSnap (likewise)
 #include "video_track_rules.h"  // VideoFullLayout (likewise)
 #include "task_owner.h"
-#include "app_settings_tables.h"   // SettingsView (a member)
+#include "app_settings_tables.h"   // SettingsView
+#include "settings_screen.h"       // SettingsScreen (a member)
 #include "milkdrop_menu_rules.h"   // MdSnap, MdEff (likewise)
 #include "disk_art.h"
 #include "remote_server.h"
@@ -186,7 +187,37 @@ public:
     ~App(); // (app.cpp: the parts kept behind a pointer, like the READ LYRICS state, are complete types only there)
     int run();
     void run_poll_terminal(TerminalIO& term, bool& gfx_shown); // (app.cpp) parts of one pass of the main loop of run()
+    void run_probe_terminal(bool& gfx_shown); // (its parts: asking the terminal for pictures, whether a text field takes CTRL+c / x / v)
+    bool text_entry_wanted() const;
     void run_tick();
+    // What run()'s loop keeps from one frame to the next (made fresh by every run(): coming back from the radio starts over).
+    struct RunLoop {
+        std::string last_frame_str; // the frame as last sent
+        int still_frames = 0; // frames in a row that were the same as the one before (Reduce Motion: looked at less often)
+        std::vector<std::string> prev_lines; // the main screen's lines as last sent (diff_frame_lines)
+        std::string last_floating; // the overlay part of the last frame
+        std::chrono::steady_clock::time_point last_frame_written_at, last_whole_lines_at;
+        bool gfx_shown = false; // the main picture is on the screen
+        unsigned long gfx_tick = 0;
+        int false_wakes = 0; // wake-ups for input in a row that gave no key (see run_wait_next_frame())
+        bool woke_for_input = false;
+    };
+    // What one frame can show besides its text (run_frame_context())
+    struct RunFrameCtx {
+        int sp_proto = 0; // the picture protocol of the spectrogram: 0 none, 1 Kitty, 2 Sixel
+        bool sp_img = false, sp_creator = false, pv_img = false, sixel_on = false;
+    };
+    void run_start(bool resuming);
+    bool run_freeze_main(std::string& frame_str, const TerminalIO& term);
+    RunFrameCtx run_frame_context(const std::string& frame_str, bool gfx_shown);
+    void run_frame_text(RunLoop& loop, std::string& frame_str, std::string& wire, bool& pic_urgent, bool sty_frozen, const RunFrameCtx& c,
+                        std::chrono::steady_clock::time_point frame_now);
+    void run_frame_pictures(RunLoop& loop, std::string& wire, bool pic_urgent);
+    void run_frame_spectro(std::string& wire, const RunFrameCtx& c);
+    void run_write_frame(std::string& wire, std::chrono::steady_clock::time_point frame_start, std::chrono::steady_clock::time_point t_after_tick,
+                         std::chrono::steady_clock::time_point t_after_render);
+    void run_wait_next_frame(RunLoop& loop, TerminalIO& term, std::chrono::steady_clock::time_point frame_start);
+    int run_finish(TerminalIO& term, bool& gfx_shown);
     void shutdown(); // really end the session (also when it was suspended for the radio)
     bool suspended() const { return suspended_; }
     // The audio book player is the same engine as the music player with a different library (the AUDIO BOOK PATH, only its
@@ -1277,7 +1308,6 @@ private:
     // --- the cover of a track in the meta editor: the picture under the fields and the "Cover Options" overlay ---
     // The choice made here is kept per track (cover_store.h) and goes before the album's default and before Settings -> Cover Search
     // (except "Within File Only").
-    int order_swap_from_ = -1; // Viz Order rows: the place the chosen view came from (the row that changed with it)
     int auto_prev_view_ = 3; // Auto Video: the view before a track with a video took the field (0..2 a visual, 3 lyrics)
     bool auto_prev_set_ = false;
     // the main screen kept standing behind the Style Option / video search overlays (App::run); per App like everything else
@@ -1595,9 +1625,6 @@ private:
     // Settings screen: the settings as they were when it opened. `s` saves and closes, ESC / q puts them back (discard).
     Settings settings_snapshot_;
     std::string settings_snapshot_text_;
-    bool settings_dirty_ = false;
-    int leave_prompt_ =
-        0; // 1: "unsaved settings" question on ESC, 2: "unsaved theme" question (CREATE THEME), 3: "overwrite the theme?", 4: "delete the theme?" (CHOOSE THEME)
     struct ThemeState; // defined in app_state_theme.h (only the files that use it include that)
     std::unique_ptr<ThemeState> theme_; // allocated in the constructor
     void settings_open();
@@ -2038,49 +2065,22 @@ private:
     // line by line: each field is placed where it belongs, so a wrong width on one row cannot shift
     // the escape sequences of the next one.
     Settings& settings_;
-    static constexpr int kSettingsTabCount = 6; // Colors, On/Off, Animation, Paths, Reference, About App
-    int settings_tab_ = 0;
-    mutable SettingsView
-        settings_view_; // (mutable: drawing the screen syncs it with the bars style, as the global did) which rows the GENERAL / ANIMA tabs list in this App (app_settings_tables.h; set in run(), and when the bars style changes)
-    int settings_row_ = 0; // resets to 0 on every tab switch
-    int settings_col_ = 0; // 0 or 1 -- only the Colors tab has 2-cell rows
-    // The search of the Settings screen ("/", SHIFT+7 on a German keyboard; app_settings_search.cpp): finds options on every tab by their name,
-    // value, description and category; while it is open the highlighted result is the row the tab and row cursor stand on (so the live preview
-    // box follows it); ENTER keeps that place, ESC puts the cursor back where it was.
-    struct SetHit {
-        int tab = 0, row = 0;
-        std::string label, category, value, desc, line; // line: what a result row shows (label, value, place), the text the search marks
-        std::string full; // the same with nothing cut: what the highlighted row scrolls (marquee) when line is cut
-        bool cut = false; // a label or value was too wide for its column
-    };
-    struct SettingsSearch {
-        bool active = false;
-        std::string query;
-        int sel = 0, first = 0;
-        int orig_tab = 0, orig_row = 0, orig_col = 0;
-        mutable std::vector<SetHit> index; // every option (built when the search opens)
-        mutable std::vector<int> hits; // indexes into `index`, best first (for the query)
-        mutable std::vector<std::vector<std::pair<size_t, size_t>>> marks; // the matched byte ranges of each shown result's line
-        mutable std::string cache_query = "\x01";
-        mutable int marq_idx = -1; // the marquee of the highlighted result (restarts when another one is highlighted)
-        mutable std::chrono::steady_clock::time_point marq_since{};
-    } ssearch_;
+    // The Settings screen: where the cursor is, the rows the tabs list, the unsaved flag, the question before leaving, the search,
+    // the undo of key changes -- and the rules of moving around it (settings_screen.h). App keeps the values, the drawing, the keys.
+    SettingsScreen sscreen_;
+    static constexpr int kSettingsTabCount = SettingsScreen::kTabCount;
+    using SetHit = SettingsScreen::SetHit; // (the search of the Settings screen: app_settings_search.cpp)
+    using SettingsSearch = SettingsScreen::Search;
     void settings_search_open();
     void settings_search_close(bool keep);
     void settings_search_key(int key);
     void settings_search_follow(); // the cursor of the screen goes to the selected result
     std::vector<SetHit> settings_search_build_index();
     void settings_search_paint(std::ostringstream& frame, int W, int MAX_Y, const std::function<std::string(int)>& B) const;
-    // REFERENCE tab: the last 5 key changes can be undone with Ctrl+Shift+U. An entry is the hotkey map from before the
-    // change and the selectable row it concerned (0 = every key was reset; undoing puts the cursor on the first key that came back).
-    struct RefUndo {
-        std::unordered_map<std::string, std::string> hotkeys;
-        int row = 0;
-    };
-    std::vector<RefUndo> ref_undo_;
+    // REFERENCE tab: the last 5 key changes can be undone with CTRL+SHIFT+u (sscreen_.key_undo).
     void ref_undo_push(int row);
     void ref_undo_pop();
-    void ref_reset_keys(int row); // row 0: every key, else that one row (1-based like settings_row_)
+    void ref_reset_keys(int row); // row 0: every key, else that one row (1-based like sscreen_.row)
     std::string color_edit_buffer_; // live text while mode_==ColorEdit
 
     // --- caret / selection for the single-line text fields ----------------
@@ -2120,12 +2120,26 @@ private:
     // tab (tab 0), or nullptr if that row/col isn't a real cell.
     std::string* color_field_ptr(int row, int col);
     std::string settings_get_value(int row, int col) const;
-    // Commits color_edit_buffer_ into (settings_tab_, settings_row_,
-    // settings_col_). Colors are clamped/validated as a 0-255 code;
+    // (its parts and those of settings_options_for(), one per area: nothing for a row of another area)
+    std::optional<std::string> settings_value_views(int vid, int row) const;
+    std::optional<std::string> settings_value_video(int vid) const;
+    std::optional<std::string> settings_value_milkdrop(int vid) const;
+    std::optional<std::vector<std::string>> settings_options_views(int oid) const;
+    std::optional<std::vector<std::string>> settings_options_video(int oid) const;
+    std::optional<std::vector<std::string>> settings_options_milkdrop(int oid) const;
+    // Commits color_edit_buffer_ into (sscreen_.tab, sscreen_.row,
+    // sscreen_.col). Colors are clamped/validated as a 0-255 code;
     // everything else is stored close to verbatim.
     void settings_commit_edit();
     void settings_commit_edit_impl();
-    std::string settings_note_; // what enforce_visual_switches() changed on its own after the last edit of a setting
+    // (its parts: app_settings.cpp)
+    bool settings_commit_typed(int id, const std::string& v, const std::string& buf);
+    bool settings_commit_visual_words(int id, const std::string& v, const std::string& buf);
+    bool settings_commit_video_words(int id, const std::string& v, const std::string& buf);
+    bool settings_commit_views(int id, const std::string& v, const std::string& buf);
+    bool settings_commit_words(int id, const std::string& v, const std::string& buf);
+    void settings_commit_switch(int id, const std::string& v, bool is_true);
+    void settings_commit_path(const std::string& buf);
     void lyrics_view_nudge(); // fetch the lyrics of the playing track (the lyrics view has just been switched on)
 
     std::string peek_frame_;
@@ -2141,11 +2155,18 @@ private:
     void theme_open_import();
     void theme_import_files(const std::vector<std::filesystem::path>& files);
     void handle_theme_key(int key);
+    void theme_key_export(int key); // (its parts: EXPORT THEME, IMPORT THEMES, the THEME list and its templates, CREATE THEME)
+    void theme_key_import(int key);
+    void theme_key_list(int key);
+    void theme_key_create(int key);
     void build_theme_screen(std::ostringstream& frame, int W, int player_h) const;
     // Left/Right quick-cycle for rows with a fixed set of options (bools,
     // enums). No-op for rows that don't have one (colors, hotkeys) --
     // those are Enter-to-type only.
     void settings_cycle(int dir);
+    void settings_cycle_status_views(int id, const std::string& note);
+    void settings_cycle_status_video(int id, const std::string& note);
+    void settings_cycle_status_other(int id); // (the status line after the step, by area)
     std::vector<std::string> settings_options_for(int tab, int row) const;
     // The rows of the GENERAL and ANIMA/VIZ tabs that are described by the table of app_settings_rows.cpp (switches, picks from a
     // list of words, percentages): one entry there says what the row shows, which values it offers, what a change sets in motion
@@ -2170,8 +2191,45 @@ private:
     void settings_tab_about(SettingsPaint& c) const;
     // The preview box right of the rows of GENERAL / ANIMA/VIZ: a live example of the highlighted option only (settings_preview.cpp)
     void settings_preview_draw(std::ostringstream& frame, int W, int MAX_Y, int tab, const std::function<std::string(int)>& border_at) const;
+    // (its previews, one function each: settings_preview.cpp; PvDraw holds the locals of settings_preview_draw() they work with)
+    struct PvDraw;
+    void pv_draw_lyrics(PvDraw& d) const;
+    void pv_draw_disk_cover(PvDraw& d) const;
+    void pv_draw_volume(PvDraw& d) const;
+    void pv_draw_bars(PvDraw& d) const;
+    void pv_draw_wave(PvDraw& d) const;
+    void pv_draw_scope(PvDraw& d) const;
+    void pv_draw_spectro(PvDraw& d) const;
+    void pv_draw_sphere(PvDraw& d) const;
+    void pv_draw_translit(PvDraw& d) const;
+    void pv_draw_emoji(PvDraw& d) const;
+    void pv_draw_video(PvDraw& d) const;
+    void pv_draw_desc(PvDraw& d) const;
+    void pv_draw_playback(PvDraw& d) const;
+    void pv_draw_marquee(PvDraw& d) const;
+    void pv_draw_pane(PvDraw& d) const;
+    void pv_draw_clap(PvDraw& d) const;
+    // (and the parts around them: the MilkDrop preset that follows the row, the sound of the signal previews, the box, the live previews,
+    // the sample video's picture; the kinds are settings_preview.cpp's PvKind)
+    int pv_milkdrop_follow(int id, int kind, int shown) const;
+    void pv_feed_signal(int kind, std::vector<float>& lr) const;
+    void pv_draw_frame(PvDraw& d, int top, int bottom) const;
+    void pv_fill_live(PvDraw& d, int inner_x, int top) const;
+    void pv_place_video(PvDraw& d, int col, int row) const;
     mutable std::shared_ptr<struct SettingsPreviewState> pv_;
     void handle_settings_key(int key);
+    void remote_overlay_key(int key); // (handle_settings_key's parts: the REMOTE APP overlay, the screen's keys, the rows' keys)
+    bool settings_key_screen(int key);
+    void settings_key_move(int key);
+    // (its parts: app_settings.cpp)
+    bool settings_key_milkdrop_rows(int key);
+    void settings_key_leave_prompt(int key);
+    bool settings_key_action_rows(int key);
+    void settings_key_edit_field(int key);
+    void settings_key_edit_commit(); // (its parts: ENTER, the length limit, the other keys)
+    int settings_edit_limit() const;
+    void settings_key_edit_text(int key);
+    void settings_key_enter();
 
     // --- PATHS tab (tab 3) --------------------------------------------------
     // The LOCAL PATH, DOWNLOAD PATH and PLAYLIST PATH sections (they used
@@ -2179,7 +2237,7 @@ private:
     // of them are editable path lists, each introduced by a section header
     // and ending in a "+ new path" row.
     // Headers are painted but never selectable, so this struct maps the
-    // flat selectable index the arrow keys walk (settings_row_) onto the
+    // flat selectable index the arrow keys walk (sscreen_.row) onto the
     // display row actually drawn on screen. Both the renderer and the
     // ColorEdit cursor placement go through it (via path_display_row()), so
     // they can never disagree on where a row landed. The selectable rows

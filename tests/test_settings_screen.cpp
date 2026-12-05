@@ -45,11 +45,11 @@ struct SettingsProbe {
     void restore() {
         a.settings_ = base;
         a.status_line_.clear();
-        a.settings_note_.clear();
+        a.sscreen_.note.clear();
         a.color_edit_buffer_.clear();
-        a.order_swap_from_ = -1;
-        a.settings_col_ = 0;
-        a.settings_view_.hifi = base.bars_style == 1;
+        a.sscreen_.order_swap_from = -1;
+        a.sscreen_.col = 0;
+        a.sscreen_.view.hifi = base.bars_style == 1;
         set_emoji_mode(base.emoji_mode);
         translit_set_style(base.latin_macrons, base.latin_wo);
         translit_set_default_hanzi(base.latin_hanzi);
@@ -58,12 +58,12 @@ struct SettingsProbe {
         a.player_.set_pause_fade(base.pause_fade);
         a.player_.set_normalization(base.normalize, static_cast<float>(base.normalize_target_lufs), static_cast<float>(base.normalize_max_boost_db));
     }
-    void set_book_layout(bool book) { a.settings_view_.book = book; }
-    const SettingsView& view() const { return a.settings_view_; }
+    void set_book_layout(bool book) { a.sscreen_.view.book = book; }
+    const SettingsView& view() const { return a.sscreen_.view; }
     void select(int tab, int row) {
-        a.settings_tab_ = tab;
-        a.settings_row_ = row;
-        a.settings_col_ = 0;
+        a.sscreen_.tab = tab;
+        a.sscreen_.row = row;
+        a.sscreen_.col = 0;
     }
     std::string value(int row, int col = 0) const { return a.settings_get_value(row, col); }
     std::vector<std::string> options(int tab, int row) const { return a.settings_options_for(tab, row); }
@@ -74,7 +74,7 @@ struct SettingsProbe {
     }
     void cycle(int dir) { a.settings_cycle(dir); }
     std::string status() const { return a.status_line_; }
-    std::string note() const { return a.settings_note_; }
+    std::string note() const { return a.sscreen_.note; }
     static bool cli_has_handler(const std::string& n) {
         for (const auto& [name, h] : App::cli_handlers())
             if (n == name) return true;
@@ -110,7 +110,7 @@ struct SettingsProbe {
         for (const auto& l : wl)
             if (!ns.count(l) && l.rfind("##", 0) != 0) out += "  - " + l + "\n";
         out += "  player: stereo=" + std::to_string(a.player_.stereo_enabled()) + " norm=" + std::to_string(a.player_.normalization_enabled()) + "\n";
-        out += "  hifi_rows=" + std::to_string(a.settings_view_.hifi) + " swap_from=" + std::to_string(a.order_swap_from_) +
+        out += "  hifi_rows=" + std::to_string(a.sscreen_.view.hifi) + " swap_from=" + std::to_string(a.sscreen_.order_swap_from) +
             " redraw=" + std::to_string(a.force_redraw_) + "\n";
         return out;
     }
@@ -313,6 +313,22 @@ TEST(cli_dump_when_asked) {
     }
     std::ofstream f(out, std::ios::binary);
     f << all.str();
+}
+
+// `in <time> <command>` from the network: a command the network may not run is refused when the timer is set (it used to be accepted
+// and then refused, silently, when the timer fired); an allowed one is still scheduled.
+TEST(cli_network_timer_is_checked_when_it_is_set) {
+    mt::TempHome home;
+    App& app = *new App;   // (never destroyed, as above)
+    const JoinTasksAtEnd join_tasks{app};
+    SettingsProbe p(app);
+    const std::string refused = p.cli("in 1s quit", cli::Origin::Network);
+    CHECK(refused.find("not allowed over the network") != std::string::npos);
+    CHECK(p.cli("timers", cli::Origin::Typed).find("no timers") != std::string::npos);
+    CHECK(p.cli("in 1h volume 20; quit", cli::Origin::Network).find("not allowed") != std::string::npos);   // (every part of a chain)
+    CHECK(p.cli("in 1h volume 20", cli::Origin::Network).find("timer") != std::string::npos);
+    CHECK(p.cli("in 1h quit", cli::Origin::Typed).find("timer") != std::string::npos);   // (typed: as before)
+    p.cli("cancel all", cli::Origin::Typed);
 }
 
 // Every command of the table has a handler in App, or is a command of the player that remote_apply() runs (`mousiki --cmd`

@@ -77,7 +77,9 @@ Off by default: nothing is sent before you connect an account in Settings → GE
   server checked for their character set before they are kept, and any server text is reduced to printable characters before it
   reaches the screen (no terminal escapes from a server).
 - **Behaviour on errors:** one request at a time, at most one a second; failures back off from 30 s to 30 minutes; a refused
-  request is dropped rather than repeated; a revoked access (Last.fm error 9, ListenBrainz 401) stops sending and deletes the
+  batch is split in halves until the one scrobble the service does not take is found and only that one is left out (at most two
+  in a row: after that the scrobbles are kept and retried later, so a service that refuses everything cannot empty the queue); a
+  refused API key stops sending to Last.fm and keeps the queue; a revoked access (Last.fm error 9, ListenBrainz 401) stops sending and deletes the
   useless key. The queue of unsent scrobbles (`scrobble_queue.json`, 0600, at most 3,000) holds listening history but no secret.
 - **Disconnect** deletes the key/token from the file at once (and the scrobbles still waiting for that service). Neither service
   offers a way to revoke from the client: the overlay tells you where to revoke it on the site.

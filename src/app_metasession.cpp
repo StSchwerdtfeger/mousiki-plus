@@ -689,9 +689,8 @@ std::array<bool, kMetaFieldCount> App::meta_want_for(const std::string& path, un
     for (int i = 1; i < kMetaFieldCount; ++i) {
         if (opts & 2u) want[i] = true;                                        // all
         else if (opts & (1u << (i + 1))) want[i] = true;                      // artist .. genre ticked (bits 2..6)
-        else if ((opts & 1u) && !(opts & kMetaFetchTagBits) && i != static_cast<int>(MetaField::Genre))
-            want[i] = meta_display_value(path, i, e)
-                          .empty();   // missing only (the genre is not part of it: it costs two more MusicBrainz requests a song -- tick "genre" or "all")
+        // missing only (the genre is not part of it: it costs two more MusicBrainz requests a song -- tick "genre" or "all")
+        else if ((opts & 1u) && !(opts & kMetaFetchTagBits) && i != static_cast<int>(MetaField::Genre)) want[i] = meta_display_value(path, i, e).empty();
     }
     return want;
 }

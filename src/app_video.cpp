@@ -1233,11 +1233,8 @@ bool App::video_draw_src(Src& V, bool playing_one, bool is_video, std::string& p
     // A picture reaches the screen about one terminal write after it was chosen (a sixel frame takes the terminal 50-150 ms): the frame shown is the
     // one for the moment it will be on screen, so the picture is not that much behind the sound. Only while it plays, only with a picture
     // protocol (a text frame is written at once), and at most a quarter of a second.
-    if (playing_one && has_track_ && !paused)
-        t = std::max(
-            t,
-            player_
-                .smooth_elapsed()); // (between the steps of the sound device: see Player::smooth_elapsed)   // (between the steps of the sound device: see Player::smooth_elapsed)
+    // (between the steps of the sound device: see Player::smooth_elapsed)
+    if (playing_one && has_track_ && !paused) t = std::max(t, player_.smooth_elapsed());
     if (!paused) t += present_lead_s_;
     // A video shorter than the track plays again from its start for the rest of the time; a longer one is simply cut off with the track.
     const double vdur = V.duration();

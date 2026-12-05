@@ -12,7 +12,7 @@ struct Settings;
 std::string settings_row_description(int id, const Settings& s);
 
 // The GENERAL tab (tab 1, formerly ON/OFF) and the ANIMA/VIZ tab (tab 2) are laid out as categories: a header line, then its rows. Every
-// selectable row has an id (SetId, the same numbers on both tabs); settings_row_ counts the selectable rows of the tab
+// selectable row has an id (SetId, the same numbers on both tabs); sscreen_.row counts the selectable rows of the tab
 // only, so settings_item_id() turns it into the id that settings_get_value() / settings_options_for() /
 // settings_commit_edit() / settings_cycle() and the renderer work with. Adding a row = one id + one line in a layout.
 enum SetId {
@@ -223,7 +223,7 @@ enum SetId {
     kSidScrobbleLastfm,
     kSidScrobbleLb, // SCROBBLING (GENERAL, music player): [ENTER] opens the SCROBBLING overlay (scrobble_overlay.h)
 };
-// Which rows the GENERAL and ANIMA/VIZ tabs list -- part of the App that shows them (App::settings_view_), passed to every function
+// Which rows the GENERAL and ANIMA/VIZ tabs list -- part of the App that shows them (App::sscreen_.view), passed to every function
 // below (it was two global flags, which the music player's and the audio book's App, both alive at once, shared).
 struct SettingsView {
     bool book = false; // the audio book player: its tabs leave out what only belongs to the music player and name the lyrics view "notes"

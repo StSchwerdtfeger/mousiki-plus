@@ -551,6 +551,13 @@ std::string App::cli_cmd_in(CliCall& call) {
     if (sp == std::string::npos || !cli::parse_duration(arg.substr(0, sp), sec)) return fail("in <time> <command>, e.g. in 30m pause (at most 24h)");
     const std::string what = cli::trim(arg.substr(sp + 1));
     if (what.empty()) return fail("in <time> <command>");
+    if (job.origin == Origin::Network) {   // what the network may not run is refused now, not silently when the timer fires
+        for (const std::string& part : cli::split_chain(what)) {
+            std::string n, a;
+            cli::split_command(part, n, a);
+            if (const std::string why = cli::network_refusal(n, a); !why.empty()) return fail(why);
+        }
+    }
     if (cli_timers_.size() >= 50) return fail("50 timers are waiting: cancel some");
     cli::Timer t;
     t.at = std::chrono::steady_clock::now() + std::chrono::milliseconds(static_cast<long long>(sec * 1000));
@@ -739,11 +746,8 @@ std::string App::cli_cmd_open(CliCall& call) {
     if (mode_ != Mode::Browse && mode_ != Mode::Search && mode_ != Mode::Console) return fail("close the open screen first (ESC)");
     if (w == "console") mode_ = Mode::Console;
     else if (w == "settings") {
-        settings_open();
+        settings_open(); // (on the first tab, its first row)
         mode_ = Mode::Settings;
-        settings_tab_ = 0;
-        settings_row_ = 0;
-        settings_col_ = 0;
     } else if (w == "cheatsheet" || w == "keys") {
         mode_ = Mode::Cheatsheet;
         cheat_->searching = false;

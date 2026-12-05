@@ -5,6 +5,15 @@ name: format
 
 on:
   workflow_dispatch:
+  push:   # (a push straight to a branch is checked too: the files it changed, compared with the commit before it)
+    paths:
+      - "src/**"
+      - "src_radio/**"
+      - "src_audio_book/**"
+      - "tests/**"
+      - "fuzz/**"
+      - ".clang-format"
+      - ".github/workflows/format.yml"
   pull_request:
     paths:
       - "src/**"
@@ -33,10 +42,11 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y clang-format-18
       - name: Check the changed files
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          # the pull request's base, or for a push the commit before it (all zeros for a new branch: then every file is checked)
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -euo pipefail
-          if [ -n "${BASE_SHA:-}" ]; then
+          if [ -n "${BASE_SHA:-}" ] && [ "$BASE_SHA" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
             files=$(git diff --name-only --diff-filter=AM "$BASE_SHA"...HEAD -- 'src/*.cpp' 'src/*.h' 'src/*.mm' 'src_radio/*.cpp' 'src_radio/*.h' \
                     'src_audio_book/*.cpp' 'src_audio_book/*.h' 'tests/*.cpp' 'tests/*.h' 'fuzz/*.cpp' 'fuzz/*.h')
           else   # (started by hand: every file)

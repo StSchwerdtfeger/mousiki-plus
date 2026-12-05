@@ -255,6 +255,23 @@ class Session:
         print("---- end of screen (alive=%s) ----" % self.alive())
 
     def kill(self):
+        # MOUSIKI_SMOKE_SOFT_KILL=1 (the coverage workflow): SIGTERM first -- the program ends the normal way (SIGTERM is its "quit"), so
+        # what it ran is written out (the .gcda files of --coverage are written at a normal end only); SIGKILL after 8 s if it is still there.
+        if os.environ.get("MOUSIKI_SMOKE_SOFT_KILL") == "1":
+            try:
+                os.kill(self.pid, signal.SIGTERM)
+                end = time.time() + 8
+                while time.time() < end:
+                    pid, _ = os.waitpid(self.pid, os.WNOHANG)
+                    if pid:
+                        return
+                    try:
+                        if select.select([self.fd], [], [], 0.1)[0]:
+                            os.read(self.fd, 65536)
+                    except Exception:
+                        time.sleep(0.1)
+            except Exception:
+                pass
         # A blocking waitpid hung on macOS: the dying program can wait for its terminal output to be read (the pty buffer
         # is full), so keep draining the master side while waiting, and give up after 10 s.
         try:
@@ -5873,7 +5890,9 @@ def milkdrop_window(binary, root, scripts):
             w2, h2 = (int(x) for x in head.split(b"\n")[1].split())
             check(abs(w2 / h2 - 4 / 3) < 0.03, "milkdrop window: Aspect Ratio 4:3 gives the window that shape (%dx%d)" % (w2, h2))
             # (the first frame of a quiet scene is darker than the black point: all black is right then, and any light that is there must be green)
-            check((mg > 1 or mr + mg + mb == 0) and mr <= mg * 0.5 and mb <= mg * 0.5, "milkdrop window: the effect (Phosphor Green) is on the window's picture too (mean R %.1f G %.1f B %.1f)" % (mr, mg, mb))
+            # (green phosphor: red and blue get the same light, and only the hottest spots -- burning towards white while green is
+            # already at 255 -- bring red up to about 0.66 of green; 0.7 leaves room for that, a picture without the effect is far above)
+            check((mg > 1 or mr + mg + mb == 0) and mr <= mg * 0.7 and mb <= mg * 0.7 and abs(mr - mb) <= 0.1 * mg + 0.5, "milkdrop window: the effect (Phosphor Green) is on the window's picture too (mean R %.1f G %.1f B %.1f)" % (mr, mg, mb))
         sess.send("|", 1.0)
     finally:
         sess.kill()

@@ -216,10 +216,9 @@ std::vector<LocalTrack> LocalSource::scan(const std::vector<std::string>& custom
                             fs::path dcanon = fs::canonical(entry.path().parent_path(), cec);
                             dit = canon_dirs.emplace(dkey, cec ? dkey : path_str(dcanon)).first;
                         }
-                        key = path_str(
-                            fs::path(dit->second) /
-                            entry.path()
-                                .filename()); // (joined as a path: the same separators as the canonical path of a symbolic link, so a file found both ways is one key on Windows too)
+                        // (joined as a path: the same separators as the canonical path of a symbolic link, so a file found both ways is one key
+                        // on Windows too)
+                        key = path_str(fs::path(dit->second) / entry.path().filename());
                     }
                 }
                 if (!seen_canonical.insert(key).second) continue; // already listed via another root
