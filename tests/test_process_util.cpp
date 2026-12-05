@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-using namespace muisc;
+using namespace mousiki;
 
 TEST(cmd_quoting_keeps_text_inside_its_quotes) {
     std::string q;
@@ -47,8 +47,8 @@ TEST(cmd_round_trip_through_a_real_cmd_exe) {
         }
         f << "-c \"import sys, json; print(json.dumps(sys.argv[1:]))\" %*\r\n";
     }
-    const std::vector<std::string> sent = {"plain", "two words", "a \"quoted\" word", "x\" & echo PWNED & \"", "%PATH%",
-                                           "100%", "C:\\dir\\", "caret^ bang! amp& pipe| lt< gt>", "back\\\"slash"};
+    const std::vector<std::string> sent = {
+        "plain", "two words", "a \"quoted\" word", "x\" & echo PWNED & \"", "%PATH%", "100%", "C:\\dir\\", "caret^ bang! amp& pipe| lt< gt>", "back\\\"slash"};
     Args args = {shim.string()};
     args.insert(args.end(), sent.begin(), sent.end());
     const ProcResult r = run_capture(args, true);

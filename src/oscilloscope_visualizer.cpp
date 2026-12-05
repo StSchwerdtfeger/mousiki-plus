@@ -5,13 +5,11 @@
 #include <chrono>
 #include <cmath>
 
-namespace muisc {
+namespace mousiki {
 namespace {
 
 // kBrailleMap[y][x] = bit of that subpixel inside a 2x4 braille cell.
-const uint8_t kBrailleMap[4][2] = {
-    {0x01, 0x08}, {0x02, 0x10}, {0x04, 0x20}, {0x40, 0x80}
-};
+const uint8_t kBrailleMap[4][2] = {{0x01, 0x08}, {0x02, 0x10}, {0x04, 0x20}, {0x40, 0x80}};
 
 // Mono detection: energy ratio (L-R)^2 / (L+R)^2 over the drawn window.
 // Below kMonoFull the scope is fully in phase-portrait mode, above
@@ -56,10 +54,14 @@ void OscilloscopeVisualizer::copy_ring_from(OscilloscopeVisualizer& src) {
     int w;
     {
         std::lock_guard<std::mutex> lk(src.mtx_);
-        a = src.ch0_; b = src.ch1_; w = src.write_;
+        a = src.ch0_;
+        b = src.ch1_;
+        w = src.write_;
     }
     std::lock_guard<std::mutex> lk(mtx_);
-    ch0_ = a; ch1_ = b; write_ = w;
+    ch0_ = a;
+    ch1_ = b;
+    write_ = w;
 }
 
 float OscilloscopeVisualizer::recent_peak(size_t frames) {
@@ -85,7 +87,10 @@ size_t OscilloscopeVisualizer::recent_mono(float* out, size_t frames) {
 
 void OscilloscopeVisualizer::replace_ring(const float* interleaved_lr, size_t frames) {
     if (!interleaved_lr || frames == 0) return;
-    if (frames > static_cast<size_t>(kRingFrames)) { interleaved_lr += 2 * (frames - static_cast<size_t>(kRingFrames)); frames = static_cast<size_t>(kRingFrames); }
+    if (frames > static_cast<size_t>(kRingFrames)) {
+        interleaved_lr += 2 * (frames - static_cast<size_t>(kRingFrames));
+        frames = static_cast<size_t>(kRingFrames);
+    }
     std::lock_guard<std::mutex> lk(mtx_);
     ch0_.fill(0.0f);
     ch1_.fill(0.0f);
@@ -122,7 +127,10 @@ OscilloscopeVisualizer::Measure OscilloscopeVisualizer::measure(const Params& pa
     meas_bb_ += (sbb / n - meas_bb_) * k;
     meas_ab_ += (sab / n - meas_ab_) * k;
     // peak hold: the highest peak of the last two seconds
-    if (pk >= meas_peak_ || now - meas_peak_t_ > 2.0) { meas_peak_ = pk; meas_peak_t_ = now; }
+    if (pk >= meas_peak_ || now - meas_peak_t_ > 2.0) {
+        meas_peak_ = pk;
+        meas_peak_t_ = now;
+    }
     // what is shown changes twice a second
     if (now - meas_shown_t_ >= 0.5) {
         meas_shown_t_ = now;
@@ -188,7 +196,10 @@ void OscilloscopeVisualizer::paint(int pw, int ph, const Params& params) {
     }
 
     // --- phosphor buffer: resize / wipe / decay --------------------------
-    if (wipe) { mono_ = 0.0f; scale_ = 0.0f; }
+    if (wipe) {
+        mono_ = 0.0f;
+        scale_ = 0.0f;
+    }
     if (glow_w_ != pw || glow_h_ != ph || wipe || energy != energy_) {
         energy_ = energy;
         glow_.assign(static_cast<size_t>(pw) * ph, 0.0f);
@@ -217,10 +228,18 @@ void OscilloscopeVisualizer::paint(int pw, int ph, const Params& params) {
     // Xiaolin Wu anti-aliased line; `i0`/`i1` = beam brightness at the ends.
     auto wu = [&](float x0, float y0, float x1, float y1, float i0, float i1) {
         const bool steep = std::fabs(y1 - y0) > std::fabs(x1 - x0);
-        if (steep) { std::swap(x0, y0); std::swap(x1, y1); }
-        if (x0 > x1) { std::swap(x0, x1); std::swap(y0, y1); std::swap(i0, i1); }
+        if (steep) {
+            std::swap(x0, y0);
+            std::swap(x1, y1);
+        }
+        if (x0 > x1) {
+            std::swap(x0, x1);
+            std::swap(y0, y1);
+            std::swap(i0, i1);
+        }
         auto put = [&](int a, int b, float cov, float inten) {
-            if (steep) plot(b, a, cov * inten); else plot(a, b, cov * inten);
+            if (steep) plot(b, a, cov * inten);
+            else plot(a, b, cov * inten);
         };
         const float dx = x1 - x0, dy = y1 - y0;
         if (dx < 1e-4f) { // a single point (silence / stationary beam)
@@ -302,8 +321,7 @@ void OscilloscopeVisualizer::paint(int pw, int ph, const Params& params) {
 
         // --- auto-gain (fast attack, slow release) ---------------------------
         float frame_peak = 0.0f;
-        for (int i = 0; i < kWin; ++i)
-            frame_peak = std::max(frame_peak, std::max(std::fabs(xs[i]), std::fabs(ys[i])));
+        for (int i = 0; i < kWin; ++i) frame_peak = std::max(frame_peak, std::max(std::fabs(xs[i]), std::fabs(ys[i])));
         // this frame's own peak counts at once (like the YT picture): with last frame's peak alone a louder frame was drawn clipped
         // against the borders of the grid and the next one, scaled down again, jumped back -- the figure pumped in size.
         // Rough mode keeps exactly that older behaviour: the clipped beam runs along the edges of the square.
@@ -331,11 +349,13 @@ void OscilloscopeVisualizer::paint(int pw, int ph, const Params& params) {
         const int up = (params.interpolate && kWin >= 4 && params.crt) ? (kWin <= 1024 ? 4 : (kWin <= 4096 ? 2 : 1)) : 1;
         const int nn = (kWin - 1) * up + 1;
         std::vector<float> px_(nn), py_(nn), vx_(nn), vy_(nn);
-        if (up == 1) { vx_ = vx0; vy_ = vy0; }
-        else {
+        if (up == 1) {
+            vx_ = vx0;
+            vy_ = vy0;
+        } else {
             auto cr = [](float p0, float p1, float p2, float p3, float t) {
-                return 0.5f * ((2.0f * p1) + (-p0 + p2) * t + (2.0f * p0 - 5.0f * p1 + 4.0f * p2 - p3) * t * t +
-                               (-p0 + 3.0f * p1 - 3.0f * p2 + p3) * t * t * t);
+                return 0.5f *
+                    ((2.0f * p1) + (-p0 + p2) * t + (2.0f * p0 - 5.0f * p1 + 4.0f * p2 - p3) * t * t + (-p0 + 3.0f * p1 - 3.0f * p2 + p3) * t * t * t);
             };
             for (int i = 0; i < kWin - 1; ++i) {
                 const int i0 = std::max(i - 1, 0), i3 = std::min(i + 2, kWin - 1);
@@ -396,15 +416,19 @@ void OscilloscopeVisualizer::paint(int pw, int ph, const Params& params) {
                                  : tail + (1.0f - tail) * (static_cast<float>(i) / (nn - 1));
             const float sp = i > 0 ? std::hypot(vx_[i] - vx_[i - 1], vy_[i] - vy_[i - 1]) * static_cast<float>(up) : 0.0f;
             if (params.z_axis) {
-                const float z = z_src == 1 ? std::clamp(std::hypot(vx_[i], vy_[i]) * 0.70710678f * 1.4f, 0.0f, 1.0f)
-                                           : 1.0f / (1.0f + 10.0f * sp);
+                const float z = z_src == 1 ? std::clamp(std::hypot(vx_[i], vy_[i]) * 0.70710678f * 1.4f, 0.0f, 1.0f) : 1.0f / (1.0f + 10.0f * sp);
                 inten *= (1.0f - z_depth) + z_depth * z;
             }
             const float hn = std::clamp((ht[i] - hue_lo_) / std::max(0.05f, hue_hi_ - hue_lo_), 0.0f, 1.0f);
             hue_s += (hn - hue_s) * (0.10f / static_cast<float>(up));
             cur_hue = hue_s;
             if (energy) {
-                if (i == 0) { px = x; py = y; pi = inten; continue; }   // the first sample only joins on to the last frame
+                if (i == 0) {
+                    px = x;
+                    py = y;
+                    pi = inten;
+                    continue;
+                }   // the first sample only joins on to the last frame
                 float e = seg_e / (params.dwell ? std::max(std::hypot(x - px, y - py), 0.7f) : flat_len);
                 if (blank_v > 0.0f) {
                     // Below 96 kHz the jumps between shapes are rounded off to a few samples, only a few times faster than a fast
@@ -416,7 +440,9 @@ void OscilloscopeVisualizer::paint(int pw, int ph, const Params& params) {
                 else wu(x, y, x, y, inten * seg_e, inten * seg_e);
             } else if (params.interpolate && i > 0) wu(px, py, x, y, pi, inten);
             else wu(x, y, x, y, inten, inten);
-            px = x; py = y; pi = inten;
+            px = x;
+            py = y;
+            pi = inten;
         }
         add_light = false;
     }
@@ -433,7 +459,11 @@ void OscilloscopeVisualizer::paint(int pw, int ph, const Params& params) {
                 mid[static_cast<size_t>(i)] = 0.5f * (ch0_[idx] + ch1_[idx]);
             }
         }
-        if (wipe) { yt_peak_ = 0.05f; yt_lo_ = 0.20f; yt_hi_ = 0.80f; }
+        if (wipe) {
+            yt_peak_ = 0.05f;
+            yt_lo_ = 0.20f;
+            yt_hi_ = 0.80f;
+        }
         // Trigger: the newest rising zero crossing that leaves a whole screen of samples behind it. A small noise guard
         // (the signal must have been clearly negative just before) keeps hiss from triggering on every ripple.
         const float guard = 0.03f * std::max(yt_peak_, 0.05f);
@@ -476,14 +506,13 @@ void OscilloscopeVisualizer::paint(int pw, int ph, const Params& params) {
             cur_hue = hue_s;
             if (params.interpolate && i > 0) wu(px, py, x, y, inten, inten);
             else wu(x, y, x, y, inten, inten);
-            px = x; py = y;
+            px = x;
+            py = y;
         }
     }
-
 }
 
-std::vector<std::vector<OscilloscopeVisualizer::Cell>>
-OscilloscopeVisualizer::render(int cols, int rows, const Params& params) {
+std::vector<std::vector<OscilloscopeVisualizer::Cell>> OscilloscopeVisualizer::render(int cols, int rows, const Params& params) {
     const float dot_threshold = std::clamp(params.dot_threshold, 0.01f, 1.0f);
     std::vector<std::vector<Cell>> out(std::max(0, rows));
     for (auto& r : out) r.assign(std::max(0, cols), Cell{});
@@ -504,7 +533,10 @@ OscilloscopeVisualizer::render(int cols, int rows, const Params& params) {
                     if (v >= dot_threshold) {
                         pattern |= kBrailleMap[yy][xx];
                         cell.sub[static_cast<size_t>(yy * 2 + xx)] = static_cast<uint8_t>(std::lround(std::clamp(v, 0.0f, 1.0f) * 255.0f));
-                        if (v >= level) { level = v; hue = hue_[at]; }
+                        if (v >= level) {
+                            level = v;
+                            hue = hue_[at];
+                        }
                     }
                 }
             }
@@ -518,9 +550,7 @@ OscilloscopeVisualizer::render(int cols, int rows, const Params& params) {
 
 // A true pixel picture: the same beam, drawn on a w x h grid, then a soft bloom around every lit pixel (a bright core,
 // a dimmer rim, a faint halo) so the line has the look of a phosphor trace instead of a 1 pixel wire.
-float OscilloscopeVisualizer::shown(float g) const {
-    return energy_ ? 1.0f - std::exp(-g) : g;
-}
+float OscilloscopeVisualizer::shown(float g) const { return energy_ ? 1.0f - std::exp(-g) : g; }
 
 void OscilloscopeVisualizer::render_image(int w, int h, const Params& params, std::vector<uint8_t>& level, std::vector<uint8_t>& hue) {
     level.assign(static_cast<size_t>(std::max(0, w)) * std::max(0, h), 0);
@@ -531,12 +561,11 @@ void OscilloscopeVisualizer::render_image(int w, int h, const Params& params, st
     std::vector<float> best(level.size(), 0.0f);   // strongest contribution so far, to pick the hue from
     constexpr int R = 2;
     const float gk = std::clamp(params.glow, 0.0f, 1.0f) / 0.60f;   // 0.60 = the original bloom
-    static const float kW[2 * R + 1][2 * R + 1] = {
-        {0.05f, 0.12f, 0.18f, 0.12f, 0.05f},
-        {0.12f, 0.45f, 0.62f, 0.45f, 0.12f},
-        {0.18f, 0.62f, 1.00f, 0.62f, 0.18f},
-        {0.12f, 0.45f, 0.62f, 0.45f, 0.12f},
-        {0.05f, 0.12f, 0.18f, 0.12f, 0.05f}};
+    static const float kW[2 * R + 1][2 * R + 1] = {{0.05f, 0.12f, 0.18f, 0.12f, 0.05f},
+                                                   {0.12f, 0.45f, 0.62f, 0.45f, 0.12f},
+                                                   {0.18f, 0.62f, 1.00f, 0.62f, 0.18f},
+                                                   {0.12f, 0.45f, 0.62f, 0.45f, 0.12f},
+                                                   {0.05f, 0.12f, 0.18f, 0.12f, 0.05f}};
     for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
             const size_t at = static_cast<size_t>(y) * w + x;
@@ -552,7 +581,10 @@ void OscilloscopeVisualizer::render_image(int w, int h, const Params& params, st
                     const float kw = (dx == 0 && dy == 0) ? 1.0f : std::min(1.0f, kW[dy + R][dx + R] * gk);
                     const float v = g * kw;
                     if (v > out[to]) out[to] = v;
-                    if (v > best[to]) { best[to] = v; hue[to] = static_cast<uint8_t>(std::lround(std::clamp(hue_[at], 0.0f, 1.0f) * 255.0f)); }
+                    if (v > best[to]) {
+                        best[to] = v;
+                        hue[to] = static_cast<uint8_t>(std::lround(std::clamp(hue_[at], 0.0f, 1.0f) * 255.0f));
+                    }
                 }
             }
         }
@@ -560,4 +592,4 @@ void OscilloscopeVisualizer::render_image(int w, int h, const Params& params, st
     for (size_t i = 0; i < out.size(); ++i) level[i] = static_cast<uint8_t>(std::lround(std::clamp(out[i], 0.0f, 1.0f) * 255.0f));
 }
 
-} // namespace muisc
+} // namespace mousiki

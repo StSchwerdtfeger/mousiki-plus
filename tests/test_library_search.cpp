@@ -6,14 +6,18 @@
 #include "test_framework.h"
 #include "text_edit.h"
 
-using namespace muisc;
+using namespace mousiki;
 
 namespace {
 std::vector<SearchIdx> synthetic_library(size_t n, uint32_t seed) {
-    static const char* words[] = {"love", "night", "fire", "heart", "dream", "blue", "dance", "summer", "river", "shadow", "gold", "moon", "city", "road", "rain",
-                                  "wild", "stone", "angel", "ocean", "storm", "light", "ghost", "silver", "paper", "winter", "thunder", "velvet", "echo", "mirror", "garden"};
+    static const char* words[] = {"love",  "night", "fire",   "heart", "dream",  "blue",    "dance",  "summer", "river",  "shadow",
+                                  "gold",  "moon",  "city",   "road",  "rain",   "wild",    "stone",  "angel",  "ocean",  "storm",
+                                  "light", "ghost", "silver", "paper", "winter", "thunder", "velvet", "echo",   "mirror", "garden"};
     uint32_t s = seed;
-    auto rnd = [&]() { s = s * 1664525u + 1013904223u; return s >> 8; };
+    auto rnd = [&]() {
+        s = s * 1664525u + 1013904223u;
+        return s >> 8;
+    };
     auto w = [&]() { return std::string(words[rnd() % 30]); };
     std::vector<SearchIdx> idx(n);
     for (auto& e : idx) {
@@ -54,9 +58,18 @@ TEST(library_search_scan_handles_tiny_and_empty_libraries_with_forced_threads) {
 }
 
 TEST(library_search_matches_like_fuzzy_score) {
-    const std::vector<std::string> targets = {"Another Love", "test_song-cover3", "Bohemian Rhapsody", "the quiet night", "cover3", "Sunday Morning Coming Down",
-                                              "Rock'n'Roll Suicide", "88 Lines about 44 Women", "Ünïcödé Tëst", "a"};
-    const std::vector<std::string> queries = {"another love", "anogher lobe", "testcover", "cov", "bohemian", "rhapsodie", "quiet nite", "sunday coming", "roll", "44", "zzz", "unicode"};
+    const std::vector<std::string> targets = {"Another Love",
+                                              "test_song-cover3",
+                                              "Bohemian Rhapsody",
+                                              "the quiet night",
+                                              "cover3",
+                                              "Sunday Morning Coming Down",
+                                              "Rock'n'Roll Suicide",
+                                              "88 Lines about 44 Women",
+                                              "Ünïcödé Tëst",
+                                              "a"};
+    const std::vector<std::string> queries = {"another love", "anogher lobe",  "testcover", "cov", "bohemian", "rhapsodie",
+                                              "quiet nite",   "sunday coming", "roll",      "44",  "zzz",      "unicode"};
     for (const auto& t : targets) {
         SearchIdx e;
         e.title_n = normalize_for_search(t);

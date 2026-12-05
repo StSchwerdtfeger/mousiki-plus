@@ -5,7 +5,7 @@
 #include <mutex>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 // Short-time FFT spectrum analyzer for the small visualizer strip under
 // the metadata panel.
@@ -99,4 +99,4 @@ private:
     float release_k_ = 30.0f; // fall/degradation speed, independent of spring_k_ (rise)
 };
 
-} // namespace muisc
+} // namespace mousiki

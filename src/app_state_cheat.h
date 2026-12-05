@@ -3,7 +3,7 @@
 #pragma once
 #include "app.h"
 
-namespace muisc {
+namespace mousiki {
 
 struct App::CheatState {
     // SHIFT+s inside the cheat sheet: search the commands (help_search.h). The result list is rebuilt by every frame
@@ -18,4 +18,4 @@ struct App::CheatState {
     mutable int jump_row = -1;              // set by ENTER: the next frame scrolls the table to this row
 };
 
-} // namespace muisc
+} // namespace mousiki

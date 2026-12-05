@@ -4,7 +4,7 @@
 #include <filesystem>
 #include <string>
 
-namespace muisc {
+namespace mousiki {
 
 namespace fs = std::filesystem;
 
@@ -62,7 +62,6 @@ std::string probe_track_genre(const fs::path& file);
 // the ones no screen shows) as one text, the values separated by " | ". One ffprobe call; "" when there is none. For the queue search.
 std::string probe_all_tag_text(const fs::path& file);
 
-TrackMetadata probe_metadata(const fs::path& file, const std::string& fallback_name,
-                              const std::string& fallback_artist, const std::string& location_label);
+TrackMetadata probe_metadata(const fs::path& file, const std::string& fallback_name, const std::string& fallback_artist, const std::string& location_label);
 
-} // namespace muisc
+} // namespace mousiki

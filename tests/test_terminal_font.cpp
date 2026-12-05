@@ -5,7 +5,7 @@
 #include "terminal_ui.h"
 #include "tiny_json.h"
 
-using namespace muisc;
+using namespace mousiki;
 
 TEST(terminal_font_fc_list_is_parsed_and_deduplicated) {
     const auto v = terminal_font::parse_fc_list("DejaVu Sans Mono,DejaVu Sans Mono Book\nCascadia Mono\n\nDejaVu Sans Mono\nNoto Mono\n");

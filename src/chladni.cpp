@@ -13,7 +13,7 @@
 #include "kiss_fftr.h"
 #include "par_pool.h"
 
-namespace muisc {
+namespace mousiki {
 
 namespace {
 
@@ -24,11 +24,16 @@ constexpr int kMaxMode = 24;             // the largest mode number the tables h
 constexpr int kMaxActive = 24;           // modes that make the figure at one time (the strongest)
 constexpr float kLambdaLo = 5.0f;        // m^2 + n^2 of the simplest mode (1, 2)
 
-int to_int(const std::string& v, int def) { char* e = nullptr; const long x = std::strtol(v.c_str(), &e, 10); return e && e != v.c_str() ? static_cast<int>(x) : def; }
+int to_int(const std::string& v, int def) {
+    char* e = nullptr;
+    const long x = std::strtol(v.c_str(), &e, 10);
+    return e && e != v.c_str() ? static_cast<int>(x) : def;
+}
 
 template <size_t N> int step_list(const int (&list)[N], int cur, int dir) {
     int i = 0;
-    for (size_t k = 0; k < N; ++k) if (list[k] <= cur) i = static_cast<int>(k);
+    for (size_t k = 0; k < N; ++k)
+        if (list[k] <= cur) i = static_cast<int>(k);
     i = std::clamp(i + (dir > 0 ? 1 : -1), 0, static_cast<int>(N) - 1);
     return list[i];
 }
@@ -43,8 +48,10 @@ inline uint8_t u8(float v) { return static_cast<uint8_t>(std::clamp(v, 0.0f, 255
 
 // ---- settings -----------------------------------------------------------------------------------------------------
 const char* chladni_row_label(int row) {
-    static const char* const L[kChladniRowCount] = {"Display", "Style", "Shapes", "Grains", "Voices", "Morph speed", "Agitation", "Line width", "Glow",
-        "Afterglow", "Min frequency", "Max frequency", "Complexity", "Layout", "Colors", "Frame rate", "Dot threshold", "Use Effect", "Effect", "Dither pattern", "Window resolution"};
+    static const char* const L[kChladniRowCount] = {
+        "Display",    "Style",      "Shapes",        "Grains",        "Voices",        "Morph speed",    "Agitation",
+        "Line width", "Glow",       "Afterglow",     "Min frequency", "Max frequency", "Complexity",     "Layout",
+        "Colors",     "Frame rate", "Dot threshold", "Use Effect",    "Effect",        "Dither pattern", "Window resolution"};
     return row >= 0 && row < kChladniRowCount ? L[row] : "";
 }
 
@@ -69,22 +76,35 @@ std::string chladni_row_value(const ChladniSettings& s, int row) {
         case kChUseFx: return s.fx_on ? "on" : "off";
         case kChFx: return video_fx_name(video_fx_canon(s.fx));
         case kChDither: return dither_name(std::clamp(s.dither, 0, kDitherPatterns - 1));
-        case kChWinRes: { const int w = std::clamp(s.win_res, 320, 1920); return std::to_string(w) + " x " + std::to_string(w * 3 / 4); }
+        case kChWinRes: {
+            const int w = std::clamp(s.win_res, 320, 1920);
+            return std::to_string(w) + " x " + std::to_string(w * 3 / 4);
+        }
     }
     return "";
 }
 
 namespace {
 void swap_look(ChladniSettings& s) {
-    std::swap(s.grains, s.alt.grains); std::swap(s.line_width, s.alt.line_width); std::swap(s.glow, s.alt.glow);
-    std::swap(s.persist, s.alt.persist); std::swap(s.palette, s.alt.palette); std::swap(s.frame_rate, s.alt.frame_rate); std::swap(s.threshold, s.alt.threshold);
-    std::swap(s.fx, s.alt.fx); std::swap(s.fx_on, s.alt.fx_on); std::swap(s.dither, s.alt.dither);
+    std::swap(s.grains, s.alt.grains);
+    std::swap(s.line_width, s.alt.line_width);
+    std::swap(s.glow, s.alt.glow);
+    std::swap(s.persist, s.alt.persist);
+    std::swap(s.palette, s.alt.palette);
+    std::swap(s.frame_rate, s.alt.frame_rate);
+    std::swap(s.threshold, s.alt.threshold);
+    std::swap(s.fx, s.alt.fx);
+    std::swap(s.fx_on, s.alt.fx_on);
+    std::swap(s.dither, s.alt.dither);
 }
 }  // namespace
 
 void chladni_set_style(ChladniSettings& s, int style) {
     style = style == 0 ? 0 : 1;
-    if (style != s.style) { swap_look(s); s.style = style; }
+    if (style != s.style) {
+        swap_look(s);
+        s.style = style;
+    }
 }
 
 void chladni_adjust(ChladniSettings& s, int row, int dir) {
@@ -121,7 +141,8 @@ bool chladni_row_visible(const ChladniSettings& s, int row) {
 
 std::vector<int> chladni_visible_rows(const ChladniSettings& s) {
     std::vector<int> r;
-    for (int i = kChStyle; i < kChladniRowCount; ++i) if (chladni_row_visible(s, i)) r.push_back(i);
+    for (int i = kChStyle; i < kChladniRowCount; ++i)
+        if (chladni_row_visible(s, i)) r.push_back(i);
     return r;
 }
 
@@ -145,12 +166,22 @@ std::vector<std::string> chladni_row_options(int row) {
 bool chladni_row_set(ChladniSettings& s, int row, const std::string& text) {
     auto norm = [](std::string t) {   // "50 %" / "1760 hz" / "60 fps" and a typed "50" are the same
         t = ascii_lower_str(std::move(t));
-        for (const char* suf : {" %", " hz", " fps", "%", "hz", "fps"}) { const size_t n = std::strlen(suf); if (t.size() > n && t.compare(t.size() - n, n, suf) == 0) { t.erase(t.size() - n); break; } }
+        for (const char* suf : {" %", " hz", " fps", "%", "hz", "fps"}) {
+            const size_t n = std::strlen(suf);
+            if (t.size() > n && t.compare(t.size() - n, n, suf) == 0) {
+                t.erase(t.size() - n);
+                break;
+            }
+        }
         while (!t.empty() && t.back() == ' ') t.pop_back();
         return t;
     };
     std::string want = norm(text);
-    if (row == kChUseFx) { if (want != "on" && want != "off" && want != "true" && want != "false") return false; s.fx_on = want == "on" || want == "true"; return true; }
+    if (row == kChUseFx) {
+        if (want != "on" && want != "off" && want != "true" && want != "false") return false;
+        s.fx_on = want == "on" || want == "true";
+        return true;
+    }
     const ChladniSettings keep = s;
     for (int i = 0; i < 400; ++i) chladni_adjust(s, row, -1);
     for (int i = 0; i < 400; ++i) {
@@ -180,9 +211,20 @@ bool chladni_config_key(ChladniSettings& s, const std::string& key, const std::s
     {
         const bool br = n.compare(0, 7, "braille") == 0;
         const std::string base = br ? n.substr(7) : n;
-        for (const char* k : kLookKeys) if (base == k) { look_style = br ? 0 : 1; n = base; break; }
+        for (const char* k : kLookKeys)
+            if (base == k) {
+                look_style = br ? 0 : 1;
+                n = base;
+                break;
+            }
     }
-    struct Restore { ChladniSettings& s; bool swapped; ~Restore() { if (swapped) swap_look(s); } } restore{s, look_style >= 0 && look_style != s.style};
+    struct Restore {
+        ChladniSettings& s;
+        bool swapped;
+        ~Restore() {
+            if (swapped) swap_look(s);
+        }
+    } restore{s, look_style >= 0 && look_style != s.style};
     if (restore.swapped) swap_look(s);
     std::string v = ascii_lower_str(value);
     while (!v.empty() && (v.back() == ' ' || v.back() == '\r' || v.back() == '\t')) v.pop_back();
@@ -201,9 +243,16 @@ bool chladni_config_key(ChladniSettings& s, const std::string& key, const std::s
     else if (n == "maxfreq") s.max_freq = std::clamp(to_int(v, s.max_freq), 880, 20000);
     else if (n == "complexity") s.complexity = std::clamp(to_int(v, s.complexity), 6, kMaxMode);
     else if (n == "layout") s.layout = v == "fill" ? 1 : 0;
-    else if (n == "colors") { for (int i = 0; i < kOsciPaletteCount; ++i) if (v == kOsciPaletteNames[i]) s.palette = i; }
-    else if (n == "framerate") { const int f = to_int(v, s.frame_rate); int b = kFrameRates[0]; for (int c : kFrameRates) if (f >= c) b = c; s.frame_rate = b; }
-    else if (n == "dotthreshold") s.threshold = std::clamp(to_int(v, s.threshold), 1, 100);
+    else if (n == "colors") {
+        for (int i = 0; i < kOsciPaletteCount; ++i)
+            if (v == kOsciPaletteNames[i]) s.palette = i;
+    } else if (n == "framerate") {
+        const int f = to_int(v, s.frame_rate);
+        int b = kFrameRates[0];
+        for (int c : kFrameRates)
+            if (f >= c) b = c;
+        s.frame_rate = b;
+    } else if (n == "dotthreshold") s.threshold = std::clamp(to_int(v, s.threshold), 1, 100);
     else if (n == "effect") s.fx = video_fx_from(v);
     else if (n == "effecton") s.fx_on = on(true);
     else if (n == "dither") s.dither = dither_from(v);
@@ -218,11 +267,16 @@ void chladni_config_write(std::ostream& out, const ChladniSettings& cur, const c
     chladni_set_style(s, 1);
     chladni_set_style(br, 0);
     o << c << " Chladni figures (\">\" overlay, CTRL+G full screen, CTRL+W window): sand on a vibrating plate that the music drives. Style braille|image,\n"
-      << c << " Shapes classic|shifting (shifting: the figure changes its shape like a real plate), Grains 5000-200000, Voices 1-8 (spectral peaks that drive the plate), MorphSpeed 0-100, Agitation 0-100,\n"
+      << c
+      << " Shapes classic|shifting (shifting: the figure changes its shape like a real plate), Grains 5000-200000, Voices 1-8 (spectral peaks that drive the "
+         "plate), MorphSpeed 0-100, Agitation 0-100,\n"
       << c << " LineWidth 10-100, Glow 0-100, Afterglow 0-95, MinFreq / MaxFreq (Hz: the pitches that map to the simplest / finest figure), Complexity 6-24,\n"
       << c << " Layout one plate|fill, Colors = the oscilloscope's palettes (gradient = the VIZ gradient), FrameRate 30-165, DotThreshold 1-100 (braille),\n"
-      << c << " WindowResolution 320-1920 (the row steps 480|640|800|1024|1280; pixels across of the window's picture, 4:3), Effect = a video effect over the picture (as VideoFx), EffectOn true|false, Dither auto|blue noise|bayer 2x2|... (as VideoDither).\n"
-      << c << " Grains, LineWidth, Glow, Afterglow, Colors, FrameRate, DotThreshold, Effect, EffectOn and Dither are kept for each style: the plain keys are the\n"
+      << c
+      << " WindowResolution 320-1920 (the row steps 480|640|800|1024|1280; pixels across of the window's picture, 4:3), Effect = a video effect over the "
+         "picture (as VideoFx), EffectOn true|false, Dither auto|blue noise|bayer 2x2|... (as VideoDither).\n"
+      << c
+      << " Grains, LineWidth, Glow, Afterglow, Colors, FrameRate, DotThreshold, Effect, EffectOn and Dither are kept for each style: the plain keys are the\n"
       << c << " image style's, the keys with Braille in front (BrailleGrains, ...) the braille style's.\n";
     o << p << "Style=" << (cur.style == 1 ? "image" : "braille") << "\n"
       << p << "Shapes=" << kShapeNames[std::clamp(s.shape, 0, 1)] << "\n"
@@ -255,7 +309,8 @@ void chladni_config_write(std::ostream& out, const ChladniSettings& cur, const c
 const std::vector<ChladniMode>& chladni_modes() {
     static const std::vector<ChladniMode> v = [] {
         std::vector<ChladniMode> r;
-        for (int n = 2; n <= kMaxMode; ++n) for (int m = 1; m < n; ++m) r.push_back({m, n});
+        for (int n = 2; n <= kMaxMode; ++n)
+            for (int m = 1; m < n; ++m) r.push_back({m, n});
         std::stable_sort(r.begin(), r.end(), [](const ChladniMode& a, const ChladniMode& b) {
             const int la = a.m * a.m + a.n * a.n, lb = b.m * b.m + b.n * b.n;
             return la != lb ? la < lb : a.m < b.m;
@@ -268,7 +323,10 @@ const std::vector<ChladniMode>& chladni_modes() {
 // The pitch -> eigenvalue map: lambda = m^2 + n^2 follows the pitch geometrically (a plate's frequency is proportional to it), from the simplest
 // mode at min_freq to the finest allowed one (`complexity`) at max_freq. A pitch between two modes is shared by the two neighbours in lambda order.
 namespace {
-struct ModeShare { size_t i, j; double frac; };
+struct ModeShare {
+    size_t i, j;
+    double frac;
+};
 ModeShare mode_share(double hz, const ChladniSettings& s) {
     const auto& modes = chladni_modes();
     const int cx = std::clamp(s.complexity, 6, kMaxMode);
@@ -306,7 +364,12 @@ struct ChladniEngine::Impl {
     std::vector<float> tgt, cur;
     bool have_target = false;
     // active modes (the strongest of `cur`, normalised)
-    struct Act { int m, n; float a; float b = -1.0f; int k = -1; };   // b: the mix of the mode's two standing waves (-1 = classic)
+    struct Act {
+        int m, n;
+        float a;
+        float b = -1.0f;
+        int k = -1;
+    };   // b: the mix of the mode's two standing waves (-1 = classic)
     std::vector<Act> act;
     std::vector<float> ph;          // the phase of every mode's mix: b = cos(phase) (pi = classic)
     int shape = 1;
@@ -326,8 +389,11 @@ struct ChladniEngine::Impl {
     double sand_clock = 0.0;
     // buffers
     std::vector<float> lv, bloom_a, bloom_b;
-    std::vector<uint8_t> hue_tab; int hue_w = 0, hue_h = 0, hue_layout = -1;   // render_image(): the colour index of every pixel
-    std::vector<int> bl_x0, bl_x1, bl_xi; std::vector<float> bl_tx; int bl_w = 0, bl_bw = 0;   // add_bloom(): the interpolation tables of one picture width
+    std::vector<uint8_t> hue_tab;
+    int hue_w = 0, hue_h = 0, hue_layout = -1;   // render_image(): the colour index of every pixel
+    std::vector<int> bl_x0, bl_x1, bl_xi;
+    std::vector<float> bl_tx;
+    int bl_w = 0, bl_bw = 0;   // add_bloom(): the interpolation tables of one picture width
     std::string text;
 
     Impl() {
@@ -338,7 +404,9 @@ struct ChladniEngine::Impl {
         fft = kiss_fftr_alloc(kFft, 0, nullptr, nullptr);
         reset();
     }
-    ~Impl() { if (fft) kiss_fftr_free(fft); }
+    ~Impl() {
+        if (fft) kiss_fftr_free(fft);
+    }
     void reset() {
         const size_t K = chladni_modes().size();
         tgt.assign(K, 0.0f);
@@ -348,15 +416,21 @@ struct ChladniEngine::Impl {
         have_target = false;
         // a figure to rest in before any sound: the classic (2, 5)
         const auto& md = chladni_modes();
-        for (size_t k = 0; k < K; ++k) if (md[k].m == 2 && md[k].n == 5) { tgt[k] = cur[k] = 1.0f; }
+        for (size_t k = 0; k < K; ++k)
+            if (md[k].m == 2 && md[k].n == 5) { tgt[k] = cur[k] = 1.0f; }
         level = level_fast = 0.0f;
-        gx.clear(); gy.clear(); ngr = 0;
-        acc.clear(); acc_w = acc_h = 0;
+        gx.clear();
+        gy.clear();
+        ngr = 0;
+        acc.clear();
+        acc_w = acc_h = 0;
         exposure = 1.0f;
         rebuild_active();
     }
     float frand() {   // 0 .. 1
-        rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
+        rng ^= rng << 13;
+        rng ^= rng >> 17;
+        rng ^= rng << 5;
         return static_cast<float>(rng >> 8) * (1.0f / 16777216.0f);
     }
     float grand() { return (frand() + frand() + frand() - 1.5f) * 2.0f; }   // ~N(0, 1), cheap
@@ -364,28 +438,43 @@ struct ChladniEngine::Impl {
     void rebuild_active() {
         const auto& md = chladni_modes();
         std::vector<std::pair<float, size_t>> idx;
-        for (size_t k = 0; k < cur.size(); ++k) if (cur[k] > 1e-4f) idx.push_back({cur[k], k});
+        for (size_t k = 0; k < cur.size(); ++k)
+            if (cur[k] > 1e-4f) idx.push_back({cur[k], k});
         std::sort(idx.begin(), idx.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
         if (idx.size() > static_cast<size_t>(kMaxActive)) idx.resize(kMaxActive);
         act.clear();
         float norm = 0.0f;
-        for (auto& [a, k] : idx) if (a > 0.015f * idx[0].first) norm += a * a;
-        if (idx.empty() || norm <= 0.0f) { act.push_back({2, 5, 1.0f, -1.0f, -1}); norm = 1.0f; }
-        else {
+        for (auto& [a, k] : idx)
+            if (a > 0.015f * idx[0].first) norm += a * a;
+        if (idx.empty() || norm <= 0.0f) {
+            act.push_back({2, 5, 1.0f, -1.0f, -1});
+            norm = 1.0f;
+        } else {
             act.clear();
             const float inv = 1.0f / std::sqrt(norm);
-            for (auto& [a, k] : idx) if (a > 0.015f * idx[0].first) act.push_back({md[k].m, md[k].n, a * inv, shape == 1 && k < ph.size() ? std::cos(ph[k]) : -1.0f, static_cast<int>(k)});
+            for (auto& [a, k] : idx)
+                if (a > 0.015f * idx[0].first)
+                    act.push_back({md[k].m, md[k].n, a * inv, shape == 1 && k < ph.size() ? std::cos(ph[k]) : -1.0f, static_cast<int>(k)});
         }
         max_n = 2;
         double sa2 = 0.0, g = 0.0;
-        for (const auto& m : act) { const double mix = 0.5 * (1.0 + static_cast<double>(m.b) * m.b); max_n = std::max(max_n, m.n); sa2 += static_cast<double>(m.a) * m.a * mix; g += static_cast<double>(m.a) * m.a * mix * (m.m * m.m + m.n * m.n); }
+        for (const auto& m : act) {
+            const double mix = 0.5 * (1.0 + static_cast<double>(m.b) * m.b);
+            max_n = std::max(max_n, m.n);
+            sa2 += static_cast<double>(m.a) * m.a * mix;
+            g += static_cast<double>(m.a) * m.a * mix * (m.m * m.m + m.n * m.n);
+        }
         zs = static_cast<float>(std::sqrt(0.5 * sa2));   // (rms of z: a mode with the mix b gives (1 + b^2) / 4 of its amplitude squared)
         g2 = static_cast<float>(kPi * kPi * 0.5 * g);
         if (zs < 1e-6f) zs = 1e-6f;
         if (g2 < 1e-6f) g2 = 1e-6f;
         std::ostringstream o;
         bool first = true;
-        for (const auto& m : act) { if (act.size() > 6 && &m - &act[0] >= 6) break; o << (first ? "" : " + ") << m.m << "/" << m.n; first = false; }
+        for (const auto& m : act) {
+            if (act.size() > 6 && &m - &act[0] >= 6) break;
+            o << (first ? "" : " + ") << m.m << "/" << m.n;
+            first = false;
+        }
         text = o.str();
     }
 
@@ -398,13 +487,21 @@ struct ChladniEngine::Impl {
             ax += a.a * (-static_cast<float>(a.m) * sx[a.m] * cyn - a.b * static_cast<float>(a.n) * sx[a.n] * cym);
             ay += a.a * (-static_cast<float>(a.n) * cxm * sy[a.n] - a.b * static_cast<float>(a.m) * cxn * sy[a.m]);
         }
-        z = zz; zx = ax * static_cast<float>(kPi); zy = ay * static_cast<float>(kPi);
+        z = zz;
+        zx = ax * static_cast<float>(kPi);
+        zy = ay * static_cast<float>(kPi);
     }
     static inline void trig(float x, int n, float* c, float* s) {   // cos / sin(k pi x), k = 0 .. n (Chebyshev recurrence)
         const float th = static_cast<float>(kPi) * x, c1 = std::cos(th), s1 = std::sin(th);
-        c[0] = 1.0f; s[0] = 0.0f; c[1] = c1; s[1] = s1;
+        c[0] = 1.0f;
+        s[0] = 0.0f;
+        c[1] = c1;
+        s[1] = s1;
         const float t2 = 2.0f * c1;
-        for (int k = 2; k <= n; ++k) { c[k] = t2 * c[k - 1] - c[k - 2]; s[k] = t2 * s[k - 1] - s[k - 2]; }
+        for (int k = 2; k <= n; ++k) {
+            c[k] = t2 * c[k - 1] - c[k - 2];
+            s[k] = t2 * s[k - 1] - s[k - 2];
+        }
     }
 
     void analyse(const float* mono, size_t n, int sr, const ChladniSettings& s, double dt) {
@@ -412,11 +509,15 @@ struct ChladniEngine::Impl {
         dt = std::clamp(dt, 0.001, 0.25);
         const size_t take = std::min<size_t>(n, kFft);
         std::fill(in.begin(), in.end(), 0.0f);
-        if (take > 0 && mono) for (size_t i = 0; i < take; ++i) in[kFft - take + i] = mono[n - take + i] * win[kFft - take + i];
+        if (take > 0 && mono)
+            for (size_t i = 0; i < take; ++i) in[kFft - take + i] = mono[n - take + i] * win[kFft - take + i];
         // loudness (rms of the newest ~40 ms)
         double e = 0.0;
         const size_t rn = std::min<size_t>(take, static_cast<size_t>(rate / 25));
-        for (size_t i = 0; i < rn; ++i) { const double v = mono[n - 1 - i]; e += v * v; }
+        for (size_t i = 0; i < rn; ++i) {
+            const double v = mono[n - 1 - i];
+            e += v * v;
+        }
         const double rms = rn ? std::sqrt(e / rn) : 0.0;
         const float db = static_cast<float>(20.0 * std::log10(std::max(rms, 1e-6)));
         const float lv_t = std::clamp((db + 48.0f) / 42.0f, 0.0f, 1.0f);
@@ -427,11 +528,18 @@ struct ChladniEngine::Impl {
         if (loud) {
             kiss_fftr(fft, in.data(), spec.data());
             const double binhz = static_cast<double>(rate) / kFft;
-            const int lo = std::max(2, static_cast<int>(s.min_freq / binhz)), hi = std::min(kFft / 2 - 2, static_cast<int>(std::min<double>(s.max_freq * 1.1, rate * 0.48) / binhz));
+            const int lo = std::max(2, static_cast<int>(s.min_freq / binhz)),
+                      hi = std::min(kFft / 2 - 2, static_cast<int>(std::min<double>(s.max_freq * 1.1, rate * 0.48) / binhz));
             std::vector<float> mag(static_cast<size_t>(hi + 2), 0.0f);
             float mx = 0.0f;
-            for (int b = lo - 1; b <= hi + 1; ++b) { mag[b] = std::sqrt(spec[b].r * spec[b].r + spec[b].i * spec[b].i); if (b >= lo && b <= hi) mx = std::max(mx, mag[b]); }
-            struct Pk { double hz; float a; };
+            for (int b = lo - 1; b <= hi + 1; ++b) {
+                mag[b] = std::sqrt(spec[b].r * spec[b].r + spec[b].i * spec[b].i);
+                if (b >= lo && b <= hi) mx = std::max(mx, mag[b]);
+            }
+            struct Pk {
+                double hz;
+                float a;
+            };
             std::vector<Pk> pk;
             for (int b = lo; b <= hi; ++b)
                 if (mag[b] > mag[b - 1] && mag[b] >= mag[b + 1] && mag[b] > 0.04f * mx && mag[b] > 0.02f) {
@@ -445,7 +553,8 @@ struct ChladniEngine::Impl {
             for (const Pk& p : pk) {
                 if (chosen.size() >= static_cast<size_t>(std::clamp(s.voices, 1, 8))) break;
                 bool near = false;
-                for (const Pk& c : chosen) if (std::fabs(std::log(p.hz / c.hz)) < 0.045) near = true;   // (a neighbour of a stronger peak: the same partial)
+                for (const Pk& c : chosen)
+                    if (std::fabs(std::log(p.hz / c.hz)) < 0.045) near = true;   // (a neighbour of a stronger peak: the same partial)
                 if (!near) chosen.push_back(p);
             }
             if (!chosen.empty()) {
@@ -467,7 +576,8 @@ struct ChladniEngine::Impl {
             const float drive = 0.05f + 1.6f * level_fast;   // (a silent moment keeps the figure)
             for (size_t k = 0; k < ph.size(); ++k) {
                 const float rate = 0.16f * (0.7f + 0.6f * std::fmod(static_cast<float>(k) * 0.618034f, 1.0f));   // rad/s, a little different per mode
-                ph[k] += static_cast<float>(dt) * rate * drive * (1.0f + 1.5f * s.morph / 100.0f);   // (calm by default: about 0.1 rad/s on a loud note; Morph speed 0 .. 100 scales it 1/8 .. 8 times)
+                ph[k] += static_cast<float>(dt) * rate * drive *
+                    (1.0f + 1.5f * s.morph / 100.0f);   // (calm by default: about 0.1 rad/s on a loud note; Morph speed 0 .. 100 scales it 1/8 .. 8 times)
             }
             if (have_target && dom_hz > 0.0) {
                 const double pos = chladni_mode_pos(dom_hz, s);
@@ -477,10 +587,11 @@ struct ChladniEngine::Impl {
                 }
                 if (loud) last_pos = pos;
             }
-            for (float& p : ph) if (p > 1000.0f || p < -1000.0f) p = std::fmod(p, static_cast<float>(2.0 * kPi));
+            for (float& p : ph)
+                if (p > 1000.0f || p < -1000.0f) p = std::fmod(p, static_cast<float>(2.0 * kPi));
         }
         // follow the target: attack faster than release; Morph speed 0 .. 100 -> attack time 0.5 s .. 0.02 s
-                const double tau_a = 0.5 * std::pow(0.04, s.morph / 100.0), tau_r = tau_a * 1.8;   // Morph speed 0 .. 100: 1.2 s .. 0.02 s
+        const double tau_a = 0.5 * std::pow(0.04, s.morph / 100.0), tau_r = tau_a * 1.8;   // Morph speed 0 .. 100: 1.2 s .. 0.02 s
         const float ka = static_cast<float>(1.0 - std::exp(-dt / tau_a)), kr = static_cast<float>(1.0 - std::exp(-dt / tau_r));
         if (have_target) {
             for (size_t k = 0; k < cur.size(); ++k) {
@@ -493,50 +604,78 @@ struct ChladniEngine::Impl {
     }
 
     // ---- drawing ----------------------------------------------------------------------------------------------------
-    struct Geo { int w, h; float cx, cy, unit; bool fill; };   // plate coordinates: x = (px - cx) / unit, y = (py - cy) / unit
+    struct Geo {
+        int w, h;
+        float cx, cy, unit;
+        bool fill;
+    };   // plate coordinates: x = (px - cx) / unit, y = (py - cy) / unit
     static Geo geo(int w, int h, const ChladniSettings& s) {
         Geo g;
-        g.w = w; g.h = h; g.fill = s.layout == 1;
-        g.cx = w * 0.5f; g.cy = h * 0.5f;
+        g.w = w;
+        g.h = h;
+        g.fill = s.layout == 1;
+        g.cx = w * 0.5f;
+        g.cy = h * 0.5f;
         g.unit = 0.5f * static_cast<float>(std::min(w, h)) * (s.layout == 1 ? 1.0f : 0.96f);   // (one plate keeps a small margin)
         return g;
     }
 
     void ensure_sand(int count) {
         if (ngr == count) return;
-        gx.resize(count); gy.resize(count);
-        for (int i = ngr; i < count; ++i) { gx[i] = frand() * 2.0f - 1.0f; gy[i] = frand() * 2.0f - 1.0f; }
+        gx.resize(count);
+        gy.resize(count);
+        for (int i = ngr; i < count; ++i) {
+            gx[i] = frand() * 2.0f - 1.0f;
+            gy[i] = frand() * 2.0f - 1.0f;
+        }
         ngr = count;
     }
 
-    struct SandCtx { Impl* self; uint32_t* rng; int n, nmax; float kappa, sdt, inv_g2, inv_zs, sig0, sigv, maxstep; };
+    struct SandCtx {
+        Impl* self;
+        uint32_t* rng;
+        int n, nmax;
+        float kappa, sdt, inv_g2, inv_zs, sig0, sigv, maxstep;
+    };
     static void sand_slice(void* vp, int c) {
-            SandCtx& k = *static_cast<SandCtx*>(vp);
-            Impl& I = *k.self;
-            uint32_t r = k.rng[c];
-            auto fr = [&r]() { r ^= r << 13; r ^= r >> 17; r ^= r << 5; return static_cast<float>(r >> 8) * (1.0f / 16777216.0f); };
-            auto gr = [&fr]() { return (fr() + fr() + fr() - 1.5f) * 2.0f; };
-            float cx[kMaxMode + 2], sx[kMaxMode + 2], cy[kMaxMode + 2], sy[kMaxMode + 2];
-            const int i0 = static_cast<int>(static_cast<int64_t>(k.n) * c / kSandSlices), i1 = static_cast<int>(static_cast<int64_t>(k.n) * (c + 1) / kSandSlices);
-            for (int i = i0; i < i1; ++i) {
-                float x = I.gx[i], y = I.gy[i];
-                I.trig(x, k.nmax, cx, sx);
-                I.trig(y, k.nmax, cy, sy);
-                float z, zx, zy;
-                I.field(cx, sx, cy, sy, z, zx, zy);
-                float dx = -k.kappa * k.sdt * z * zx * k.inv_g2, dy = -k.kappa * k.sdt * z * zy * k.inv_g2;
-                const float dl = std::sqrt(dx * dx + dy * dy);
-                if (dl > k.maxstep) { const float f = k.maxstep / dl; dx *= f; dy *= f; }
-                const float az = std::fabs(z) * k.inv_zs;
-                const float sg = k.sig0 + k.sigv * az * az;
-                x += dx + sg * gr();
-                y += dy + sg * gr();
-                if (x > 1.0f) x -= 2.0f; else if (x < -1.0f) x += 2.0f;
-                if (y > 1.0f) y -= 2.0f; else if (y < -1.0f) y += 2.0f;
-                I.gx[i] = x; I.gy[i] = y;
+        SandCtx& k = *static_cast<SandCtx*>(vp);
+        Impl& I = *k.self;
+        uint32_t r = k.rng[c];
+        auto fr = [&r]() {
+            r ^= r << 13;
+            r ^= r >> 17;
+            r ^= r << 5;
+            return static_cast<float>(r >> 8) * (1.0f / 16777216.0f);
+        };
+        auto gr = [&fr]() { return (fr() + fr() + fr() - 1.5f) * 2.0f; };
+        float cx[kMaxMode + 2], sx[kMaxMode + 2], cy[kMaxMode + 2], sy[kMaxMode + 2];
+        const int i0 = static_cast<int>(static_cast<int64_t>(k.n) * c / kSandSlices), i1 = static_cast<int>(static_cast<int64_t>(k.n) * (c + 1) / kSandSlices);
+        for (int i = i0; i < i1; ++i) {
+            float x = I.gx[i], y = I.gy[i];
+            I.trig(x, k.nmax, cx, sx);
+            I.trig(y, k.nmax, cy, sy);
+            float z, zx, zy;
+            I.field(cx, sx, cy, sy, z, zx, zy);
+            float dx = -k.kappa * k.sdt * z * zx * k.inv_g2, dy = -k.kappa * k.sdt * z * zy * k.inv_g2;
+            const float dl = std::sqrt(dx * dx + dy * dy);
+            if (dl > k.maxstep) {
+                const float f = k.maxstep / dl;
+                dx *= f;
+                dy *= f;
             }
-            k.rng[c] = r;
+            const float az = std::fabs(z) * k.inv_zs;
+            const float sg = k.sig0 + k.sigv * az * az;
+            x += dx + sg * gr();
+            y += dy + sg * gr();
+            if (x > 1.0f) x -= 2.0f;
+            else if (x < -1.0f) x += 2.0f;
+            if (y > 1.0f) y -= 2.0f;
+            else if (y < -1.0f) y += 2.0f;
+            I.gx[i] = x;
+            I.gy[i] = y;
         }
+        k.rng[c] = r;
+    }
 
     void step_sand(const ChladniSettings& s, double dt, int steps, int cap_n) {
         if (ngr <= 0) return;
@@ -557,7 +696,8 @@ struct ChladniEngine::Impl {
         // of its own, so a picture does not depend on how many cores there are) and run on the shared worker pool: the biggest cost of a picture.
         constexpr int kSlices = kSandSlices;
         uint32_t slice_rng[kSandSlices];
-        for (int c = 0; c < kSlices; ++c) slice_rng[c] = (static_cast<uint32_t>(frand() * 16777216.0f) * 2654435761u + static_cast<uint32_t>(c) * 0x9E3779B9u) | 1u;
+        for (int c = 0; c < kSlices; ++c)
+            slice_rng[c] = (static_cast<uint32_t>(frand() * 16777216.0f) * 2654435761u + static_cast<uint32_t>(c) * 0x9E3779B9u) | 1u;
         SandCtx ctx{this, slice_rng, ngr, nmax, kappa, sdt, inv_g2, inv_zs, sig0, sigv, maxstep};
         for (int st = 0; st < steps; ++st) ParPool::instance().run(kSlices, &Impl::sand_slice, &ctx);
         (void)cap_n;
@@ -580,8 +720,10 @@ struct ChladniEngine::Impl {
                     const int x0 = static_cast<int>(px);
                     const float fx = px - x0;
                     float* a = &acc[static_cast<size_t>(y0) * w + x0];
-                    a[0] += weight * (1 - fx) * (1 - fy); a[1] += weight * fx * (1 - fy);
-                    a[w] += weight * (1 - fx) * fy;       a[w + 1] += weight * fx * fy;
+                    a[0] += weight * (1 - fx) * (1 - fy);
+                    a[1] += weight * fx * (1 - fy);
+                    a[w] += weight * (1 - fx) * fy;
+                    a[w + 1] += weight * fx * fy;
                 }
             }
         }
@@ -594,12 +736,18 @@ struct ChladniEngine::Impl {
         bloom_a.assign(static_cast<size_t>(bw) * bh, 0.0f);
         // (the column of each pixel and its two neighbours with their weight are worked out once per picture width, not per pixel)
         if (static_cast<int>(bl_x0.size()) != w || bl_w != w || bl_bw != bw) {
-            bl_w = w; bl_bw = bw;
-            bl_x0.resize(static_cast<size_t>(w)); bl_x1.resize(static_cast<size_t>(w)); bl_tx.resize(static_cast<size_t>(w)); bl_xi.resize(static_cast<size_t>(w));
+            bl_w = w;
+            bl_bw = bw;
+            bl_x0.resize(static_cast<size_t>(w));
+            bl_x1.resize(static_cast<size_t>(w));
+            bl_tx.resize(static_cast<size_t>(w));
+            bl_xi.resize(static_cast<size_t>(w));
             for (int x = 0; x < w; ++x) {
                 const float fx = std::clamp((x + 0.5f) / 4.0f - 0.5f, 0.0f, static_cast<float>(bw - 1));
                 const int x0 = static_cast<int>(fx);
-                bl_x0[static_cast<size_t>(x)] = x0; bl_x1[static_cast<size_t>(x)] = std::min(bw - 1, x0 + 1); bl_tx[static_cast<size_t>(x)] = fx - x0;
+                bl_x0[static_cast<size_t>(x)] = x0;
+                bl_x1[static_cast<size_t>(x)] = std::min(bw - 1, x0 + 1);
+                bl_tx[static_cast<size_t>(x)] = fx - x0;
                 bl_xi[static_cast<size_t>(x)] = std::min(bw - 1, x / 4);
             }
         }
@@ -610,14 +758,18 @@ struct ChladniEngine::Impl {
         }
         bloom_b.assign(bloom_a.size(), 0.0f);
         for (int pass = 0; pass < 2; ++pass) {
-            for (int y = 0; y < bh; ++y) for (int x = 0; x < bw; ++x) {
-                const float a = bloom_a[static_cast<size_t>(y) * bw + std::max(0, x - 1)], b = bloom_a[static_cast<size_t>(y) * bw + x], c = bloom_a[static_cast<size_t>(y) * bw + std::min(bw - 1, x + 1)];
-                bloom_b[static_cast<size_t>(y) * bw + x] = 0.25f * a + 0.5f * b + 0.25f * c;
-            }
-            for (int y = 0; y < bh; ++y) for (int x = 0; x < bw; ++x) {
-                const float a = bloom_b[static_cast<size_t>(std::max(0, y - 1)) * bw + x], b = bloom_b[static_cast<size_t>(y) * bw + x], c = bloom_b[static_cast<size_t>(std::min(bh - 1, y + 1)) * bw + x];
-                bloom_a[static_cast<size_t>(y) * bw + x] = 0.25f * a + 0.5f * b + 0.25f * c;
-            }
+            for (int y = 0; y < bh; ++y)
+                for (int x = 0; x < bw; ++x) {
+                    const float a = bloom_a[static_cast<size_t>(y) * bw + std::max(0, x - 1)], b = bloom_a[static_cast<size_t>(y) * bw + x],
+                                c = bloom_a[static_cast<size_t>(y) * bw + std::min(bw - 1, x + 1)];
+                    bloom_b[static_cast<size_t>(y) * bw + x] = 0.25f * a + 0.5f * b + 0.25f * c;
+                }
+            for (int y = 0; y < bh; ++y)
+                for (int x = 0; x < bw; ++x) {
+                    const float a = bloom_b[static_cast<size_t>(std::max(0, y - 1)) * bw + x], b = bloom_b[static_cast<size_t>(y) * bw + x],
+                                c = bloom_b[static_cast<size_t>(std::min(bh - 1, y + 1)) * bw + x];
+                    bloom_a[static_cast<size_t>(y) * bw + x] = 0.25f * a + 0.5f * b + 0.25f * c;
+                }
         }
         const float k = strength * 1.6f;
         for (int y = 0; y < h; ++y) {
@@ -644,7 +796,11 @@ struct ChladniEngine::Impl {
         lv.assign(static_cast<size_t>(w) * h, 0.0f);
         {
             ensure_sand(std::clamp(s.grains, 5000, 200000));
-            if (acc_w != w || acc_h != h) { acc.assign(static_cast<size_t>(w) * h, 0.0f); acc_w = w; acc_h = h; }
+            if (acc_w != w || acc_h != h) {
+                acc.assign(static_cast<size_t>(w) * h, 0.0f);
+                acc_w = w;
+                acc_h = h;
+            }
             // simulate in fixed steps of about 1/60 s, at most 5 per picture
             sand_clock += dt;
             const int steps = std::clamp(static_cast<int>(sand_clock * 60.0), 1, 5);
@@ -655,28 +811,43 @@ struct ChladniEngine::Impl {
             for (float& a : acc) a *= keep;
             deposit(g, 1.0f);
             // auto exposure: the density of the pixels that hold grains
-            double sum = 0.0; size_t cnt = 0;
-            for (size_t i = 0; i < acc.size(); i += 3) if (acc[i] > 0.2f) { sum += acc[i]; ++cnt; }
+            double sum = 0.0;
+            size_t cnt = 0;
+            for (size_t i = 0; i < acc.size(); i += 3)
+                if (acc[i] > 0.2f) {
+                    sum += acc[i];
+                    ++cnt;
+                }
             const float mean = cnt > 20 ? static_cast<float>(sum / cnt) : 2.0f;
             const float want = 1.25f / std::max(0.8f, mean * 1.1f);
             exposure += (want - exposure) * 0.15f;
             {   // 1 - exp(-x) through a table (one exp per pixel was the biggest cost of a picture: 0.8 M pixels at 1024 x 768); the error is below 2e-5
-                static const std::vector<float> lut = [] { std::vector<float> t(1026); for (size_t i = 0; i < t.size(); ++i) t[i] = 1.0f - std::exp(-static_cast<float>(i) * (12.0f / 1024.0f)); return t; }();
+                static const std::vector<float> lut = [] {
+                    std::vector<float> t(1026);
+                    for (size_t i = 0; i < t.size(); ++i) t[i] = 1.0f - std::exp(-static_cast<float>(i) * (12.0f / 1024.0f));
+                    return t;
+                }();
                 const float sc = 1024.0f / 12.0f;
                 for (size_t i = 0; i < acc.size(); ++i) {
                     const float x = acc[i] * exposure * sc;
-                    if (x >= 1024.0f) { lv[i] = 1.0f; continue; }
+                    if (x >= 1024.0f) {
+                        lv[i] = 1.0f;
+                        continue;
+                    }
                     const int k = static_cast<int>(x);
                     lv[i] = lut[static_cast<size_t>(k)] + (lut[static_cast<size_t>(k) + 1] - lut[static_cast<size_t>(k)]) * (x - k);
                 }
             }
-            if (coarse) {   // braille: the dots are few, so a thin haze of sand between the lines would light all of them: only the sand that has piled up stays
+            if (coarse) { // braille: the dots are few, so a thin haze of sand between the lines would light all of them: only the sand that has piled up stays
                 const float lo = 0.3f, hi = 0.9f;
-                for (float& v : lv) { const float t = std::clamp((v - lo) / (hi - lo), 0.0f, 1.0f); v = t * t * (3.0f - 2.0f * t); }
+                for (float& v : lv) {
+                    const float t = std::clamp((v - lo) / (hi - lo), 0.0f, 1.0f);
+                    v = t * t * (3.0f - 2.0f * t);
+                }
             }
         }
         add_bloom(lv.data(), w, h, s.glow / 100.0f);
-        if (!coarse) {   // black is black: the faint haze of stray grains and of the glow is cut away, so the background is the terminal's own
+        if (!coarse) { // black is black: the faint haze of stray grains and of the glow is cut away, so the background is the terminal's own
             for (float& v : lv) v = v <= 0.12f ? 0.0f : (v - 0.12f) * (1.0f / 0.88f);
         }
     }
@@ -684,7 +855,11 @@ struct ChladniEngine::Impl {
 
 ChladniEngine::ChladniEngine() : p_(new Impl) {}
 ChladniEngine::~ChladniEngine() { delete p_; }
-void ChladniEngine::reset() { p_->reset(); level_ = 0.0f; dominant_hz_ = 0.0; }
+void ChladniEngine::reset() {
+    p_->reset();
+    level_ = 0.0f;
+    dominant_hz_ = 0.0;
+}
 int ChladniEngine::active_modes() const { return static_cast<int>(p_->act.size()); }
 std::string ChladniEngine::describe() const { return p_->text; }
 
@@ -695,20 +870,24 @@ void ChladniEngine::analyse(const float* mono, size_t n, int rate, const Chladni
 }
 
 void ChladniEngine::render_image(int w, int h, const ChladniSettings& s, double dt, std::vector<uint8_t>& level, std::vector<uint8_t>& hue) {
-    w = std::max(8, w); h = std::max(8, h);
+    w = std::max(8, w);
+    h = std::max(8, h);
     p_->paint(w, h, s, dt);
     level.resize(static_cast<size_t>(w) * h);
     hue.resize(level.size());
     const Impl::Geo g = Impl::geo(w, h, s);
     // the colour index of a pixel depends only on where it is (not on the sand): worked out once per picture size and layout, not 0.8 M square roots a frame
     if (p_->hue_w != w || p_->hue_h != h || p_->hue_layout != s.layout || p_->hue_tab.size() != level.size()) {
-        p_->hue_w = w; p_->hue_h = h; p_->hue_layout = s.layout;
+        p_->hue_w = w;
+        p_->hue_h = h;
+        p_->hue_layout = s.layout;
         p_->hue_tab.resize(level.size());
         for (int y = 0; y < h; ++y) {
             const float yy = (y + 0.5f - g.cy) / g.unit;
             for (int x = 0; x < w; ++x) {
                 const float xx = (x + 0.5f - g.cx) / g.unit;
-                p_->hue_tab[static_cast<size_t>(y) * w + x] = u8(std::min(1.0f, std::sqrt(xx * xx + yy * yy) * 0.7071f * (s.layout == 1 ? 0.7f : 1.0f)) * 255.0f);
+                p_->hue_tab[static_cast<size_t>(y) * w + x] =
+                    u8(std::min(1.0f, std::sqrt(xx * xx + yy * yy) * 0.7071f * (s.layout == 1 ? 0.7f : 1.0f)) * 255.0f);
             }
         }
     }
@@ -718,27 +897,30 @@ void ChladniEngine::render_image(int w, int h, const ChladniSettings& s, double 
 }
 
 std::vector<std::vector<ChladniEngine::Cell>> ChladniEngine::render(int cols, int rows, const ChladniSettings& s, double dt) {
-    cols = std::max(1, cols); rows = std::max(1, rows);
+    cols = std::max(1, cols);
+    rows = std::max(1, rows);
     const int w = cols * 2, h = rows * 4;
     p_->paint(w, h, s, dt, true);
     std::vector<std::vector<Cell>> out(static_cast<size_t>(rows), std::vector<Cell>(static_cast<size_t>(cols)));
     const float thr = std::clamp(s.threshold, 1, 100) / 100.0f;
     const Impl::Geo g = Impl::geo(w, h, s);
     static const uint8_t bit[4][2] = {{0x01, 0x08}, {0x02, 0x10}, {0x04, 0x20}, {0x40, 0x80}};
-    for (int r = 0; r < rows; ++r) for (int c = 0; c < cols; ++c) {
-        Cell& cell = out[static_cast<size_t>(r)][static_cast<size_t>(c)];
-        uint8_t mx = 0;
-        for (int dy = 0; dy < 4; ++dy) for (int dx = 0; dx < 2; ++dx) {
-            const float v = p_->lv[static_cast<size_t>(r * 4 + dy) * w + c * 2 + dx];
-            const uint8_t q = u8(v * 255.0f);
-            cell.sub[static_cast<size_t>(dy * 2 + dx)] = v >= thr ? q : 0;
-            if (v >= thr) cell.braille |= bit[dy][dx];
-            mx = std::max(mx, q);
+    for (int r = 0; r < rows; ++r)
+        for (int c = 0; c < cols; ++c) {
+            Cell& cell = out[static_cast<size_t>(r)][static_cast<size_t>(c)];
+            uint8_t mx = 0;
+            for (int dy = 0; dy < 4; ++dy)
+                for (int dx = 0; dx < 2; ++dx) {
+                    const float v = p_->lv[static_cast<size_t>(r * 4 + dy) * w + c * 2 + dx];
+                    const uint8_t q = u8(v * 255.0f);
+                    cell.sub[static_cast<size_t>(dy * 2 + dx)] = v >= thr ? q : 0;
+                    if (v >= thr) cell.braille |= bit[dy][dx];
+                    mx = std::max(mx, q);
+                }
+            cell.level = mx;
+            const float xx = (c * 2 + 1 - g.cx) / g.unit, yy = (r * 4 + 2 - g.cy) / g.unit;
+            cell.hue = u8(std::min(1.0f, std::sqrt(xx * xx + yy * yy) * 0.7071f * (s.layout == 1 ? 0.7f : 1.0f)) * 255.0f);
         }
-        cell.level = mx;
-        const float xx = (c * 2 + 1 - g.cx) / g.unit, yy = (r * 4 + 2 - g.cy) / g.unit;
-        cell.hue = u8(std::min(1.0f, std::sqrt(xx * xx + yy * yy) * 0.7071f * (s.layout == 1 ? 0.7f : 1.0f)) * 255.0f);
-    }
     return out;
 }
 
@@ -762,8 +944,8 @@ void ChladniEngine::set_modes_for_test(const std::vector<std::pair<int, int>>& m
     for (size_t i = 0; i < mn.size(); ++i)
         for (size_t k = 0; k < md.size(); ++k)
             if (md[k].m == mn[i].first && md[k].n == mn[i].second) { p_->cur[k] = p_->tgt[k] = i < amp.size() ? amp[i] : 1.0f; }
-    p_->have_target = false;   // (the figure stays as set until sound arrives)
+    p_->have_target = false; // (the figure stays as set until sound arrives)
     p_->rebuild_active();
 }
 
-} // namespace muisc
+} // namespace mousiki

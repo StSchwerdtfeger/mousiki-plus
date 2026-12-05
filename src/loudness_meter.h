@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <limits>
 
-namespace muisc {
+namespace mousiki {
 
 // Streaming "integrated loudness" meter following ITU-R BS.1770-4 / EBU R128
 // (the same measurement behind LUFS, ReplayGain 2.0 and the loudness
@@ -82,9 +82,7 @@ public:
     }
 
     // Seconds of audio measured so far.
-    double seconds_analyzed() const {
-        return static_cast<double>(total_samples_) / sample_rate_;
-    }
+    double seconds_analyzed() const { return static_cast<double>(total_samples_) / sample_rate_; }
 
     // True (once) if a new 100 ms step completed since the last call -- lets
     // the caller skip recomputing integrated_lufs() when nothing changed.
@@ -99,7 +97,10 @@ public:
     double integrated_lufs() const {
         double total_e = 0.0;
         uint64_t n = 0;
-        for (int i = 0; i < kBins; ++i) { total_e += hist_energy_[i]; n += hist_count_[i]; }
+        for (int i = 0; i < kBins; ++i) {
+            total_e += hist_energy_[i];
+            n += hist_count_[i];
+        }
         if (n == 0) return std::numeric_limits<double>::quiet_NaN();
 
         const double rel_gate = to_lufs(total_e / static_cast<double>(n)) - 10.0;
@@ -108,7 +109,10 @@ public:
 
         double e2 = 0.0;
         uint64_t n2 = 0;
-        for (int i = start; i < kBins; ++i) { e2 += hist_energy_[i]; n2 += hist_count_[i]; }
+        for (int i = start; i < kBins; ++i) {
+            e2 += hist_energy_[i];
+            n2 += hist_count_[i];
+        }
         if (n2 == 0) return std::numeric_limits<double>::quiet_NaN();
         return to_lufs(e2 / static_cast<double>(n2));
     }
@@ -116,7 +120,7 @@ public:
 private:
     static constexpr double kMinLufs = -70.0;   // absolute gate
     static constexpr double kBinWidth = 0.1;    // LU per histogram bin
-    static constexpr int    kBins = 1000;       // -70 ... +30 LUFS
+    static constexpr int kBins = 1000;       // -70 ... +30 LUFS
 
     static double to_lufs(double energy) { return -0.691 + 10.0 * std::log10(energy); }
 
@@ -126,28 +130,22 @@ private:
         const double pi = 3.14159265358979323846;
         {   // Stage 1 -- high shelf
             const double f0 = 1681.974450955533;
-            const double G  = 3.999843853973347;
-            const double Q  = 0.7071752369554196;
-            const double K  = std::tan(pi * f0 / sample_rate_);
+            const double G = 3.999843853973347;
+            const double Q = 0.7071752369554196;
+            const double K = std::tan(pi * f0 / sample_rate_);
             const double Vh = std::pow(10.0, G / 20.0);
             const double Vb = std::pow(Vh, 0.4996667741545416);
             const double a0 = 1.0 + K / Q + K * K;
-            b1_ = { (Vh + Vb * K / Q + K * K) / a0,
-                    2.0 * (K * K - Vh) / a0,
-                    (Vh - Vb * K / Q + K * K) / a0 };
-            a1_ = { 1.0,
-                    2.0 * (K * K - 1.0) / a0,
-                    (1.0 - K / Q + K * K) / a0 };
+            b1_ = {(Vh + Vb * K / Q + K * K) / a0, 2.0 * (K * K - Vh) / a0, (Vh - Vb * K / Q + K * K) / a0};
+            a1_ = {1.0, 2.0 * (K * K - 1.0) / a0, (1.0 - K / Q + K * K) / a0};
         }
         {   // Stage 2 -- RLB high-pass
             const double f0 = 38.13547087602444;
-            const double Q  = 0.5003270373238773;
-            const double K  = std::tan(pi * f0 / sample_rate_);
+            const double Q = 0.5003270373238773;
+            const double K = std::tan(pi * f0 / sample_rate_);
             const double a0 = 1.0 + K / Q + K * K;
-            b2_ = { 1.0, -2.0, 1.0 };
-            a2_ = { 1.0,
-                    2.0 * (K * K - 1.0) / a0,
-                    (1.0 - K / Q + K * K) / a0 };
+            b2_ = {1.0, -2.0, 1.0};
+            a2_ = {1.0, 2.0 * (K * K - 1.0) / a0, (1.0 - K / Q + K * K) / a0};
         }
     }
 
@@ -188,4 +186,4 @@ private:
     bool updated_ = false;
 };
 
-} // namespace muisc
+} // namespace mousiki

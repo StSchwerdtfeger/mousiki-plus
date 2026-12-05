@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc::ytdlp_update {
+namespace mousiki::ytdlp_update {
 
 // ---- helpers (pure; exposed for the tests) --------------------------------------------------------------------------------
 // "2026.10.26" -> {2026,10,26}; a nightly "2026.10.26.232815" has a fourth number. Anything else (no date) -> {}.
@@ -40,13 +40,19 @@ bool recommended(const Status& s);
 // The recommendation itself (the line shown once at start); "" when none is due.
 std::string recommendation(const Status& s);
 
-struct State { long long checked = 0; std::string latest, notified; };
+struct State {
+    long long checked = 0;
+    std::string latest, notified;
+};
 std::string state_to_text(const State& s);
 State state_from_text(const std::string& text);
 
 // What `yt-dlp -U` said, read as a kind of install.
 enum class Kind { UpToDate, Updated, Pip, PackageManager, NotWritable, Unknown };
-struct Reading { Kind kind = Kind::Unknown; std::string manager; };   // manager: the name found in the text ("brew", "apt", "scoop" ...)
+struct Reading {
+    Kind kind = Kind::Unknown;
+    std::string manager;
+};   // manager: the name found in the text ("brew", "apt", "scoop" ...)
 Reading read_update_output(const std::string& out);
 // What to tell the person for a copy that a package manager owns: the command to use.
 std::string manager_hint(const std::string& manager);
@@ -76,4 +82,4 @@ bool busy();
 // answer to type; ok=false when it was not understood or something is running.
 std::string run_command(const std::string& arg, const std::filesystem::path& script, bool allow_update, bool& ok);
 
-} // namespace muisc::ytdlp_update
+} // namespace mousiki::ytdlp_update

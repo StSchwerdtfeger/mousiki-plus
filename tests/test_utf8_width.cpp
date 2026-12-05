@@ -6,7 +6,7 @@
 #include "terminal_ui.h"
 #include "utf8_util.h"
 
-using namespace muisc;
+using namespace mousiki;
 
 namespace {
 const std::string kFffd = "\xEF\xBF\xBD";   // U+FFFD
@@ -18,7 +18,13 @@ const std::string kBracketed = "\xE3\x80\x8C" + kKana + "\xE3\x80\x8D";   // 「
 // Strings that are valid, cut short, or damaged in different ways.
 std::vector<std::string> samples() {
     return {
-        "", "plain ascii", "caf\xC3\xA9", kKana, kKanaNfd, kBracketed, "a" + kKana + "b" + kKanaNfd + "c",
+        "",
+        "plain ascii",
+        "caf\xC3\xA9",
+        kKana,
+        kKanaNfd,
+        kBracketed,
+        "a" + kKana + "b" + kKanaNfd + "c",
         "\xE3\x83",                       // a 3-byte character cut after 2 bytes
         "abc\xE3",                        // ... after 1 byte, at the end
         "\xE3\x83\x28\x29",               // lead byte followed by non-continuation bytes
@@ -46,7 +52,9 @@ TEST(utf8_valid_and_repair_basics) {
     CHECK_EQ(utf8_repair(kKana), kKana);
     CHECK_EQ(utf8_repair("caf\xC3\xA9"), std::string("caf\xC3\xA9"));
     // every byte that is not part of a valid sequence becomes one U+FFFD
-    CHECK_EQ(utf8_repair("a\x80" "b"), "a" + kFffd + "b");
+    CHECK_EQ(utf8_repair("a\x80"
+                         "b"),
+             "a" + kFffd + "b");
     CHECK_EQ(utf8_repair("\xE3\x83"), kFffd + kFffd);
     CHECK_EQ(utf8_repair("\xC0\xAF"), kFffd + kFffd);
 }
@@ -73,12 +81,16 @@ TEST(clean_tag_text_drops_controls_and_a_cut_tail) {
     CHECK_EQ(clean_tag_text("a\r\n\r\nb"), std::string("a b"));
     CHECK_EQ(clean_tag_text("a\x1b[31mred"), std::string("a[31mred"));    // ESC is removed, it would start a sequence
     CHECK_EQ(clean_tag_text(std::string("a\0b", 3)), std::string("ab"));
-    CHECK_EQ(clean_tag_text("a\xC2\x9B" "b"), std::string("ab"));          // U+009B (CSI) is a C1 control
+    CHECK_EQ(clean_tag_text("a\xC2\x9B"
+                            "b"),
+             std::string("ab"));          // U+009B (CSI) is a C1 control
     // a tag cut in the middle of its last character: the partial character is dropped, not shown as U+FFFD
     CHECK_EQ(clean_tag_text(kKana.substr(0, kKana.size() - 1)), kKana.substr(0, kKana.size() - 3));
     CHECK_EQ(clean_tag_text("abc\xE3"), std::string("abc"));
     // broken bytes elsewhere still become U+FFFD
-    CHECK_EQ(clean_tag_text("a\x80" "b"), "a" + kFffd + "b");
+    CHECK_EQ(clean_tag_text("a\x80"
+                            "b"),
+             "a" + kFffd + "b");
     for (const std::string& s : samples()) CHECK(utf8_is_valid(clean_tag_text(s)));
 }
 
@@ -166,9 +178,9 @@ TEST(emoji_safe_mode_keeps_plain_emoji_and_replaces_risky_clusters) {
 TEST(emoji_fast_path_sees_every_emoji_start) {
     set_emoji_mode(2);
     // every BMP emoji of the table is replaced by one "?" (width 1)
-    const unsigned cps[] = {0x231A, 0x23E9, 0x23F0, 0x23F3, 0x25FD, 0x2614, 0x2648, 0x267F, 0x2693, 0x26A1, 0x26AA, 0x26BD, 0x26C4, 0x26CE,
-                            0x26D4, 0x26EA, 0x26F2, 0x26F5, 0x26FA, 0x26FD, 0x2705, 0x270A, 0x2728, 0x274C, 0x274E, 0x2753, 0x2757, 0x2795,
-                            0x27B0, 0x27BF, 0x2B1B, 0x2B50, 0x2B55};
+    const unsigned cps[] = {0x231A, 0x23E9, 0x23F0, 0x23F3, 0x25FD, 0x2614, 0x2648, 0x267F, 0x2693, 0x26A1, 0x26AA,
+                            0x26BD, 0x26C4, 0x26CE, 0x26D4, 0x26EA, 0x26F2, 0x26F5, 0x26FA, 0x26FD, 0x2705, 0x270A,
+                            0x2728, 0x274C, 0x274E, 0x2753, 0x2757, 0x2795, 0x27B0, 0x27BF, 0x2B1B, 0x2B50, 0x2B55};
     for (unsigned cp : cps) {
         std::string s = "a";
         s += static_cast<char>(0xE0 | (cp >> 12));

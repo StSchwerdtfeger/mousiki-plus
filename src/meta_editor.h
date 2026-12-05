@@ -18,7 +18,7 @@
 // the Mode::MetaEdit screen and the keys around these functions.
 // ------------------------------------------------------------------------
 
-namespace muisc {
+namespace mousiki {
 
 namespace fs = std::filesystem;
 
@@ -76,11 +76,8 @@ std::string meta_fetch_opt_summary(unsigned opts);
 
 // --- autosaved session (a backup of the edits; the files stay untouched) ---
 fs::path meta_session_path();
-bool load_meta_session(std::vector<MetaEditEntry>& entries, std::vector<std::string>& fetch_list,
-                       unsigned& fetch_opts);
-void save_meta_session(const std::vector<MetaEditEntry>& entries,
-                       const std::vector<std::string>& fetch_list,
-                       unsigned fetch_opts);
+bool load_meta_session(std::vector<MetaEditEntry>& entries, std::vector<std::string>& fetch_list, unsigned& fetch_opts);
+void save_meta_session(const std::vector<MetaEditEntry>& entries, const std::vector<std::string>& fetch_list, unsigned fetch_opts);
 // Removes the session file. Used when the last pending edit is applied or the
 // session is explicitly discarded -- never as a side effect of just exiting.
 void delete_meta_session();
@@ -151,9 +148,7 @@ struct MetaFetchOutcome {
 // with is hard-coded in the script itself (API_KEY): an AcoustID key belongs
 // to a registered application, not to a user, so there is nothing to
 // configure here. Blocking -- callers run this on their own worker thread.
-MetaFetchOutcome run_acoustid_fetch(const std::vector<MetaFetchRequest>& reqs,
-                                    const fs::path& script,
-                                    const std::function<void(const MetaFetchResult&)>& on_result,
-                                    MetaFetchCancel* cancel = nullptr);
+MetaFetchOutcome run_acoustid_fetch(const std::vector<MetaFetchRequest>& reqs, const fs::path& script,
+                                    const std::function<void(const MetaFetchResult&)>& on_result, MetaFetchCancel* cancel = nullptr);
 
-} // namespace muisc
+} // namespace mousiki

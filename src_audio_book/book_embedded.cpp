@@ -9,7 +9,7 @@
 #include <map>
 #include <mutex>
 
-namespace muisc {
+namespace mousiki {
 
 namespace fs = std::filesystem;
 
@@ -19,7 +19,10 @@ std::vector<EmbeddedChapter> parse_embedded_chapters(const std::string& ffprobe_
     if (!tinyjson::parse(ffprobe_json, root)) return out;
     const tinyjson::Value* list = root.find("chapters");
     if (!list || list->type != tinyjson::Type::Array) return out;
-    struct Raw { double start, end; std::string title; };
+    struct Raw {
+        double start, end;
+        std::string title;
+    };
     std::vector<Raw> raw;
     for (const tinyjson::Value& c : list->arr) {
         if (c.type != tinyjson::Type::Object) continue;
@@ -28,7 +31,11 @@ std::vector<EmbeddedChapter> parse_embedded_chapters(const std::string& ffprobe_
             const tinyjson::Value* v = c.find(key);
             if (!v) return -1.0;
             if (v->type == tinyjson::Type::Number) return v->num;
-            if (v->type == tinyjson::Type::String) { char* e = nullptr; const double d = std::strtod(v->str.c_str(), &e); return e != v->str.c_str() ? d : -1.0; }
+            if (v->type == tinyjson::Type::String) {
+                char* e = nullptr;
+                const double d = std::strtod(v->str.c_str(), &e);
+                return e != v->str.c_str() ? d : -1.0;
+            }
             return -1.0;
         };
         Raw r{num("start_time"), num("end_time"), std::string()};
@@ -36,7 +43,10 @@ std::vector<EmbeddedChapter> parse_embedded_chapters(const std::string& ffprobe_
         if (!(r.end > r.start) || !std::isfinite(r.end)) r.end = -1.0;
         if (const tinyjson::Value* tags = c.find("tags")) {
             for (const auto& kv : tags->obj) {   // (the key's case varies between taggers: "title" / "TITLE")
-                if (ascii_lower_str(kv.first) == "title") { r.title = trim_ws(kv.second.as_string()); break; }
+                if (ascii_lower_str(kv.first) == "title") {
+                    r.title = trim_ws(kv.second.as_string());
+                    break;
+                }
             }
         }
         raw.push_back(std::move(r));
@@ -49,7 +59,10 @@ std::vector<EmbeddedChapter> parse_embedded_chapters(const std::string& ffprobe_
     std::vector<Raw> kept;
     for (size_t i = 0; i < raw.size(); ++i) {
         const bool known = raw[i].end > raw[i].start;
-        if (known && raw[i].end - raw[i].start < 1.0 && !kept.empty()) { kept.back().end = raw[i].end; continue; }
+        if (known && raw[i].end - raw[i].start < 1.0 && !kept.empty()) {
+            kept.back().end = raw[i].end;
+            continue;
+        }
         kept.push_back(raw[i]);
     }
     if (kept.size() < 2) return out;
@@ -65,9 +78,16 @@ std::vector<EmbeddedChapter> parse_embedded_chapters(const std::string& ffprobe_
 }
 
 namespace {
-struct Cached { long long size = 0; long long mtime = 0; std::vector<EmbeddedChapter> chapters; };
+struct Cached {
+    long long size = 0;
+    long long mtime = 0;
+    std::vector<EmbeddedChapter> chapters;
+};
 std::mutex g_mu;
-std::map<std::string, Cached>& cache() { static std::map<std::string, Cached> c; return c; }
+std::map<std::string, Cached>& cache() {
+    static std::map<std::string, Cached> c;
+    return c;
+}
 }
 
 std::vector<EmbeddedChapter> read_embedded_chapters(const fs::path& file) {
@@ -86,7 +106,11 @@ std::vector<EmbeddedChapter> read_embedded_chapters(const fs::path& file) {
     if (r.ok()) {
         double dur = 0.0;
         tinyjson::Value root;
-        if (tinyjson::parse(r.out, root)) if (const tinyjson::Value* f = root.find("format")) { const tinyjson::Value* d = f->find("duration"); if (d) dur = d->type == tinyjson::Type::String ? std::strtod(d->str.c_str(), nullptr) : d->as_number(); }
+        if (tinyjson::parse(r.out, root))
+            if (const tinyjson::Value* f = root.find("format")) {
+                const tinyjson::Value* d = f->find("duration");
+                if (d) dur = d->type == tinyjson::Type::String ? std::strtod(d->str.c_str(), nullptr) : d->as_number();
+            }
         chapters = parse_embedded_chapters(r.out, dur);
     }
     std::lock_guard<std::mutex> lk(g_mu);
@@ -100,4 +124,4 @@ bool embedded_chapters_worth_asking(const fs::path& file, size_t files_in_book) 
     return files_in_book <= 2;
 }
 
-} // namespace muisc
+} // namespace mousiki

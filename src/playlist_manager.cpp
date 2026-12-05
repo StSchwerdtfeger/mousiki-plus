@@ -11,12 +11,13 @@
 #include <fstream>
 #include <system_error>
 
-namespace muisc {
+namespace mousiki {
 
 namespace {
 
 std::string ascii_lower(std::string s) {
-    for (char& c : s) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    for (char& c : s)
+        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
     return s;
 }
 
@@ -32,10 +33,7 @@ void strip_eol(std::string& line) {
 std::string PlaylistManager::sanitize_name(const std::string& name) {
     std::string safe = name;
     for (char& c : safe) {
-        if (c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' ||
-            c == '<' || c == '>' || c == '|') {
-            c = '_';
-        }
+        if (c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|') { c = '_'; }
     }
     // Trailing dots/spaces are invalid/get silently stripped on Windows --
     // strip them here too so the name we show matches the file we wrote.
@@ -74,52 +72,56 @@ std::vector<PlaylistSummary> PlaylistManager::list(const fs::path& dir) {
         }
     }
 
-    std::sort(out.begin(), out.end(), [](const PlaylistSummary& a, const PlaylistSummary& b) {
-        return ascii_lower(a.name) < ascii_lower(b.name);
-    });
+    std::sort(out.begin(), out.end(), [](const PlaylistSummary& a, const PlaylistSummary& b) { return ascii_lower(a.name) < ascii_lower(b.name); });
     return out;
 }
 
-int PlaylistManager::rename_paths(const fs::path& dir,
-                                  const std::vector<std::pair<std::string, std::string>>& renames) {
+int PlaylistManager::rename_paths(const fs::path& dir, const std::vector<std::pair<std::string, std::string>>& renames) {
     if (renames.empty()) return 0;
     int changed = 0;
     for (const fs::path& folder : {dir, dir / kImportedDir}) {
-    std::error_code ec;
-    if (!fs::is_directory(folder, ec)) continue;
-    std::error_code iter_ec;
-    const fs::directory_iterator iter_end;
-    for (fs::directory_iterator it(folder, iter_ec); !iter_ec && it != iter_end; it.increment(iter_ec)) {
-        const fs::directory_entry& entry = *it;
-        std::error_code fec;
-        if (!entry.is_regular_file(fec) || fec) continue;
-        fs::path p = entry.path();
-        if (ascii_lower(path_utf8(p.extension())) != ".txt") continue;
-        std::vector<std::string> lines;
-        bool touched = false;
-        {
-            std::ifstream in(p);
-            std::string line;
-            while (std::getline(in, line)) {
-                strip_eol(line);
-                for (const auto& r : renames) {
-                    if (line == r.first) { line = r.second; touched = true; break; }
+        std::error_code ec;
+        if (!fs::is_directory(folder, ec)) continue;
+        std::error_code iter_ec;
+        const fs::directory_iterator iter_end;
+        for (fs::directory_iterator it(folder, iter_ec); !iter_ec && it != iter_end; it.increment(iter_ec)) {
+            const fs::directory_entry& entry = *it;
+            std::error_code fec;
+            if (!entry.is_regular_file(fec) || fec) continue;
+            fs::path p = entry.path();
+            if (ascii_lower(path_utf8(p.extension())) != ".txt") continue;
+            std::vector<std::string> lines;
+            bool touched = false;
+            {
+                std::ifstream in(p);
+                std::string line;
+                while (std::getline(in, line)) {
+                    strip_eol(line);
+                    for (const auto& r : renames) {
+                        if (line == r.first) {
+                            line = r.second;
+                            touched = true;
+                            break;
+                        }
+                    }
+                    lines.push_back(std::move(line));
                 }
-                lines.push_back(std::move(line));
             }
+            if (!touched) continue;
+            fs::path tmp = p;
+            tmp += ".tmp";
+            {
+                std::ofstream out(tmp, std::ios::trunc);
+                if (!out.is_open()) continue;
+                for (const auto& l : lines) out << l << "\n";
+            }
+            durable_rename(tmp, p, ec);
+            if (ec) {
+                fs::remove(tmp, ec);
+                continue;
+            }
+            ++changed;
         }
-        if (!touched) continue;
-        fs::path tmp = p;
-        tmp += ".tmp";
-        {
-            std::ofstream out(tmp, std::ios::trunc);
-            if (!out.is_open()) continue;
-            for (const auto& l : lines) out << l << "\n";
-        }
-        durable_rename(tmp, p, ec);
-        if (ec) { fs::remove(tmp, ec); continue; }
-        ++changed;
-    }
     }
     return changed;
 }
@@ -174,7 +176,8 @@ int PlaylistManager::copy_missing(const fs::path& from, const fs::path& to) {
             const fs::directory_entry& e = *it;
             if (!e.is_regular_file(ec)) continue;
             std::string ext = path_utf8(e.path().extension());
-            for (char& c : ext) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+            for (char& c : ext)
+                if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
             if (ext != ".txt") continue;
             const fs::path dst = dst_dir / e.path().filename();
             if (fs::exists(dst, ec)) continue;
@@ -192,14 +195,14 @@ bool PlaylistManager::save(const fs::path& dir, const Playlist& pl, std::string*
     const fs::path folder = pl.imported ? dir / kImportedDir : dir;
     fs::create_directories(folder, ec);
     if (ec) {
-        if (error) *error = "cannot create " + path_utf8(folder) + ": " + ec.message();   // name the folder: the bare system text does not say which path failed
+        if (error) *error = "cannot create " + path_utf8(folder) + ": " + ec.message(); // name the folder: the bare system text does not say which path failed
         return false;
     }
 
     fs::path file = folder / path_from_utf8(sanitize_name(pl.name) + ".txt");
     std::string text = "# mousiki playlist: " + pl.name + "\n";
     for (const auto& t : pl.tracks) text += path_utf8(t.path) + "\n";
-    if (!write_text_atomic(file, text)) {   // (temp file + rename: a crash never leaves a cut-off playlist)
+    if (!write_text_atomic(file, text)) { // (temp file + rename: a crash never leaves a cut-off playlist)
         if (error) *error = "could not open file for writing";
         return false;
     }
@@ -221,4 +224,4 @@ bool PlaylistManager::remove(const fs::path& dir, const std::string& name, std::
     return true;
 }
 
-} // namespace muisc
+} // namespace mousiki

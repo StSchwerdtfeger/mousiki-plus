@@ -7,11 +7,9 @@
 #include <cstdlib>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
-long long HifiBars::now_ms() {
-    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
-}
+long long HifiBars::now_ms() { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
 HifiBars::HifiBars() {
     cfg_ = kiss_fftr_alloc(kN, 0, nullptr, nullptr);
@@ -19,7 +17,9 @@ HifiBars::HifiBars() {
     ring_[1].assign(kN, 0.0f);
 }
 
-HifiBars::~HifiBars() { if (cfg_) std::free(cfg_); }
+HifiBars::~HifiBars() {
+    if (cfg_) std::free(cfg_);
+}
 
 bool HifiBars::active() const { return now_ms() - used_ms_.load(std::memory_order_relaxed) < 500; }
 
@@ -51,7 +51,8 @@ void HifiBars::analyse() {
     int rate;
     {
         std::lock_guard<std::mutex> lk(mtx_);
-        if (pushed_ == analysed_ && !spec_[0].empty() && !spec_[1].empty()) return;   // no new samples (paused, or the audio is not feeding): the last result stands
+        if (pushed_ == analysed_ && !spec_[0].empty() && !spec_[1].empty())
+            return;   // no new samples (paused, or the audio is not feeding): the last result stands
         analysed_ = pushed_;
         for (int c = 0; c < 2; ++c) {
             a[c].resize(kN);
@@ -72,7 +73,9 @@ void HifiBars::analyse() {
         kiss_fftr(static_cast<kiss_fftr_cfg>(cfg_), a[c].data(), fo.data());
         spec_[c].resize(kN / 2 + 1);
         for (int k = 0; k <= kN / 2; ++k)
-            spec_[c][static_cast<size_t>(k)] = std::sqrt(fo[static_cast<size_t>(k)].r * fo[static_cast<size_t>(k)].r + fo[static_cast<size_t>(k)].i * fo[static_cast<size_t>(k)].i) / (kN / 4.0f);
+            spec_[c][static_cast<size_t>(k)] =
+                std::sqrt(fo[static_cast<size_t>(k)].r * fo[static_cast<size_t>(k)].r + fo[static_cast<size_t>(k)].i * fo[static_cast<size_t>(k)].i) /
+                (kN / 4.0f);
     }
 }
 
@@ -93,7 +96,10 @@ float unwarp_of(int scale, float w, float lo, float hi) {   // the frequency in 
     if (scale == 2) return hz_of(w);
     if (scale == 0) return w;
     if (scale == 1) return std::exp(w);
-    for (int i = 0; i < 40; ++i) { const float mid = 0.5f * (lo + hi); (warp_of(scale, mid) < w ? lo : hi) = mid; }
+    for (int i = 0; i < 40; ++i) {
+        const float mid = 0.5f * (lo + hi);
+        (warp_of(scale, mid) < w ? lo : hi) = mid;
+    }
     return 0.5f * (lo + hi);
 }
 }
@@ -103,9 +109,15 @@ const std::vector<float>& HifiBars::bands(int channel, int n, double dt, int flu
     n = std::max(1, n);
     // one analysis per frame (the left, right and mix calls of one frame share it)
     const long long t = now_ms();
-    if (spec_ms_ < 0 || t - spec_ms_ >= 2 || spec_[0].empty()) { analyse(); spec_ms_ = t; }
+    if (spec_ms_ < 0 || t - spec_ms_ >= 2 || spec_[0].empty()) {
+        analyse();
+        spec_ms_ = t;
+    }
     int rate;
-    { std::lock_guard<std::mutex> lk(mtx_); rate = rate_; }
+    {
+        std::lock_guard<std::mutex> lk(mtx_);
+        rate = rate_;
+    }
     const float nyq = static_cast<float>(rate) / 2.0f;
     const float fmax = std::min(18000.0f, nyq * 0.98f);
     const int fsc = std::clamp(fscale_, 0, 4);
@@ -131,7 +143,8 @@ const std::vector<float>& HifiBars::bands(int channel, int n, double dt, int flu
             mag = 0.0f;
             const int ka = std::clamp(static_cast<int>(fa / bin_hz), 0, kN / 2), kb = std::clamp(static_cast<int>(fb / bin_hz), 0, kN / 2);
             for (int k = ka; k <= kb; ++k) {
-                const float v = channel == 2 ? 0.5f * (spec_[0][static_cast<size_t>(k)] + spec_[1][static_cast<size_t>(k)]) : spec_[channel][static_cast<size_t>(k)];
+                const float v =
+                    channel == 2 ? 0.5f * (spec_[0][static_cast<size_t>(k)] + spec_[1][static_cast<size_t>(k)]) : spec_[channel][static_cast<size_t>(k)];
                 mag = std::max(mag, v);
             }
         }
@@ -187,13 +200,15 @@ std::vector<std::string> hifi_rows(HifiBars& h, const HifiView& v, const std::fu
         const float a = std::max(h.adapt_avg, 0.05f);
         gamma = std::min(5.0f, gamma * std::clamp(std::log(0.3f) / std::log(std::min(a, 0.95f)), 1.0f, 3.5f));
     }
-    float sum = 0.0f; int cnt = 0;
+    float sum = 0.0f;
+    int cnt = 0;
     auto fill = [&](const std::vector<float>& lv, int first, int count, bool reversed) {   // lv: one level per band; count dot columns from `first`
         const int nb = static_cast<int>(lv.size());
         for (int j = 0; j < count; ++j) {
             const int b = v.resolution == 1 ? j / 2 : j;
             float x = lv[static_cast<size_t>(reversed ? nb - 1 - b : b)];
-            sum += x; ++cnt;
+            sum += x;
+            ++cnt;
             if (gamma != 1.0f) x = std::pow(x, gamma);
             dots[static_cast<size_t>(first + j)] = static_cast<int>(std::lround(x * static_cast<float>(H)));
         }
@@ -224,14 +239,20 @@ std::vector<std::string> hifi_rows(HifiBars& h, const HifiView& v, const std::fu
                 for (int row = 4 - k; row < 4; ++row) bits |= kBit[row][col];
                 top = std::max(top, k);
             }
-            if (bits == 0) { line += ' '; continue; }
+            if (bits == 0) {
+                line += ' ';
+                continue;
+            }
             // "corresponding": the colour is the one of the LEVEL at the highest lit dot of the cell (a step per dot line, as far as a cell
             // can hold one colour). The height of a dot is bent by the Height curve, so the level it stands for is height ^ (1 / gamma):
             // the colours keep their meaning (like the waterfall's) whatever Height is set to.
             const float y = (static_cast<float>(rb * 4 + top) - 0.5f) / static_cast<float>(H);
             const std::string ansi = v.color == 1 ? by_height(std::clamp(std::pow(std::clamp(y, 0.0f, 1.0f), 1.0f / gamma), 0.0f, 1.0f))
                                                   : gradient(cells > 1 ? static_cast<float>(c) / static_cast<float>(cells - 1) : 0.0f);
-            if (ansi != last) { line += ansi; last = ansi; }
+            if (ansi != last) {
+                line += ansi;
+                last = ansi;
+            }
             const int cp = 0x2800 + bits;
             line += static_cast<char>(0xE0 | (cp >> 12));
             line += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
@@ -243,4 +264,4 @@ std::vector<std::string> hifi_rows(HifiBars& h, const HifiView& v, const std::fu
     return rows;
 }
 
-} // namespace muisc
+} // namespace mousiki

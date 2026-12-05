@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc::creator {
+namespace mousiki::creator {
 
 // ---- pictures --------------------------------------------------------------------------------------------------
 
@@ -49,7 +49,9 @@ std::vector<std::string> braille_preview(const Gray& g, int cols, int rows, int 
 
 // ---- outlines --------------------------------------------------------------------------------------------------
 
-struct Pt { float x = 0, y = 0; };
+struct Pt {
+    float x = 0, y = 0;
+};
 
 struct Path {
     std::vector<Pt> pts;
@@ -133,4 +135,4 @@ bool read_wav16(const std::string& path_utf8, Stereo& out);
 // 16 bit stereo WAV. `path_utf8` is created (its folder must exist).
 bool write_wav16(const std::string& path_utf8, const Stereo& s, std::string* error = nullptr);
 
-}  // namespace muisc::creator
+}  // namespace mousiki::creator

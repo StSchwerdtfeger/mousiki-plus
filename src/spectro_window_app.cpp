@@ -31,7 +31,7 @@
 #include <io.h>
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 namespace {
 
@@ -45,7 +45,7 @@ struct Shared {
 
 void write_error(const std::string& msg) {
     std::error_code ec;
-    const std::filesystem::path dir = muisc::app_dirs::cache();
+    const std::filesystem::path dir = mousiki::app_dirs::cache();
     std::filesystem::create_directories(dir, ec);
     std::ofstream(dir / "spectro_window_error.txt") << msg << "\n";
 }
@@ -68,8 +68,8 @@ void reader_main(Shared* S) {
     for (;;) {
         uint8_t head[5];
         if (!read_exact(head, sizeof head)) break;
-        const uint32_t len = static_cast<uint32_t>(head[1]) | (static_cast<uint32_t>(head[2]) << 8) |
-                             (static_cast<uint32_t>(head[3]) << 16) | (static_cast<uint32_t>(head[4]) << 24);
+        const uint32_t len = static_cast<uint32_t>(head[1]) | (static_cast<uint32_t>(head[2]) << 8) | (static_cast<uint32_t>(head[3]) << 16) |
+            (static_cast<uint32_t>(head[4]) << 24);
         if (len > (64u << 20)) break;
         payload.resize(len);
         if (len > 0 && !read_exact(payload.data(), len)) break;
@@ -92,9 +92,12 @@ void reader_main(Shared* S) {
 }
 
 // ---- window position and size, kept between runs ----------------------------------------------------------------------
-struct Geometry { int x = sdl::kPosCentered, y = sdl::kPosCentered, w = 1100, h = 520; bool full = false, top = false; };
+struct Geometry {
+    int x = sdl::kPosCentered, y = sdl::kPosCentered, w = 1100, h = 520;
+    bool full = false, top = false;
+};
 
-std::filesystem::path geometry_file() { return muisc::app_dirs::config() / "spectro_window.txt"; }
+std::filesystem::path geometry_file() { return mousiki::app_dirs::config() / "spectro_window.txt"; }
 
 Geometry load_geometry(const sdl::Api& A) {
     Geometry g;
@@ -110,7 +113,11 @@ Geometry load_geometry(const sdl::Api& A) {
             sdl::Rect r{};
             if (A.GetDisplayBounds(i, &r) != 0) continue;
             const int mx = x + g.w / 2, my = y + 16;
-            if (mx >= r.x && mx < r.x + r.w && my >= r.y && my < r.y + r.h) { g.x = x; g.y = y; break; }
+            if (mx >= r.x && mx < r.x + r.w && my >= r.y && my < r.y + r.h) {
+                g.x = x;
+                g.y = y;
+                break;
+            }
         }
     }
     return g;
@@ -125,13 +132,15 @@ void save_geometry(const Geometry& g) {
 void write_ppm(const std::string& path, const std::vector<uint32_t>& px, int w, int h) {
     std::ofstream o(path, std::ios::binary);
     o << "P6\n" << w << " " << h << "\n255\n";
-    for (uint32_t v : px) { const char c[3] = {static_cast<char>(v >> 16), static_cast<char>(v >> 8), static_cast<char>(v)}; o.write(c, 3); }
+    for (uint32_t v : px) {
+        const char c[3] = {static_cast<char>(v >> 16), static_cast<char>(v >> 8), static_cast<char>(v)};
+        o.write(c, 3);
+    }
 }
 
 // Digits 3 x 5 (the frequency labels are plain numbers), one row per byte, bit 2 = left.
-const uint8_t kDigits[10][5] = {
-    {7, 5, 5, 5, 7}, {2, 6, 2, 2, 7}, {7, 1, 7, 4, 7}, {7, 1, 7, 1, 7}, {5, 5, 7, 1, 1},
-    {7, 4, 7, 1, 7}, {7, 4, 7, 5, 7}, {7, 1, 1, 1, 1}, {7, 5, 7, 5, 7}, {7, 5, 7, 1, 7}};
+const uint8_t kDigits[10][5] = {{7, 5, 5, 5, 7}, {2, 6, 2, 2, 7}, {7, 1, 7, 4, 7}, {7, 1, 7, 1, 7}, {5, 5, 7, 1, 1},
+                                {7, 4, 7, 1, 7}, {7, 4, 7, 5, 7}, {7, 1, 1, 1, 1}, {7, 5, 7, 5, 7}, {7, 5, 7, 1, 7}};
 
 // "k" (thousand) for the waterfall's frequency axis
 const uint8_t kGlyphK[5] = {5, 5, 6, 5, 5};
@@ -145,47 +154,66 @@ int spectro_window_main() {
     SpectroAnalyzer& an = spectro();
     an.set_visible(true);   // the feed is on from the start
     Shared& S = *new Shared;   // never freed: the reader thread may still sit in fread() while the window shuts down
-    std::thread(reader_main, &S).detach();   // detached on purpose (task_owner.h): blocked in fread() until the input ends; the window program ends with _Exit
+    std::thread(reader_main, &S).detach(); // detached on purpose (task_owner.h): blocked in fread() until the input ends; the window program ends with _Exit
 
     sdl::Api A;
     std::string err;
-    if (!sdl::load(A, &err)) { write_error(err); return 2; }
+    if (!sdl::load(A, &err)) {
+        write_error(err);
+        return 2;
+    }
     A.SetHint("SDL_WINDOWS_DPI_AWARENESS", "permonitorv2");
     A.SetHint("SDL_VIDEO_X11_NET_WM_BYPASS_COMPOSITOR", "0");
     A.SetHint("SDL_RENDER_SCALE_QUALITY", "1");
 #if defined(_WIN32)
     A.SetHint("SDL_RENDER_DRIVER", "direct3d11");
 #endif
-    if (A.Init(sdl::kInitVideo) != 0) { write_error(std::string("spectrogram window: SDL could not start the video system: ") + A.GetError()); return 3; }
+    if (A.Init(sdl::kInitVideo) != 0) {
+        write_error(std::string("spectrogram window: SDL could not start the video system: ") + A.GetError());
+        return 3;
+    }
 
     Geometry geo = load_geometry(A);
     sdl::Window* win = A.CreateWin("Mousiki spectrogram", geo.x, geo.y, geo.w, geo.h, sdl::kWinResizable | sdl::kWinHighDpi | sdl::kWinShown);
-    if (!win) { write_error(std::string("spectrogram window: cannot open a window: ") + A.GetError()); A.Quit(); return 4; }
+    if (!win) {
+        write_error(std::string("spectrogram window: cannot open a window: ") + A.GetError());
+        A.Quit();
+        return 4;
+    }
     sdl::Renderer* R = A.CreateRenderer(win, -1, sdl::kRenAccelerated | sdl::kRenVsync);
-    if (!R) { A.SetHint("SDL_RENDER_DRIVER", ""); R = A.CreateRenderer(win, -1, sdl::kRenAccelerated | sdl::kRenVsync); }
+    if (!R) {
+        A.SetHint("SDL_RENDER_DRIVER", "");
+        R = A.CreateRenderer(win, -1, sdl::kRenAccelerated | sdl::kRenVsync);
+    }
     if (!R) R = A.CreateRenderer(win, -1, sdl::kRenVsync);
-    if (!R) { write_error(std::string("spectrogram window: no usable renderer: ") + A.GetError()); A.DestroyWindow(win); A.Quit(); return 5; }
+    if (!R) {
+        write_error(std::string("spectrogram window: no usable renderer: ") + A.GetError());
+        A.DestroyWindow(win);
+        A.Quit();
+        return 5;
+    }
     if (geo.full) A.SetWindowFullscreen(win, sdl::kWinFullscreenDesktop);
     if (geo.top && A.SetWindowAlwaysOnTop) A.SetWindowAlwaysOnTop(win, 1);
     sdl::Chrome chrome;
-    chrome.init(A, win, muisc::config_value("ExtraWindowBar"));
+    chrome.init(A, win, mousiki::config_value("ExtraWindowBar"));
 
-    const char* shot_path = std::getenv("MOUSIKI_SPECTRO_SHOT");   // tests: save frame N as a PPM picture
-    const int shot_frame = std::getenv("MOUSIKI_SPECTRO_SHOT_FRAME") ? muisc::atoi_safe(std::getenv("MOUSIKI_SPECTRO_SHOT_FRAME")) : 240;
+    const char* shot_path = std::getenv("MOUSIKI_SPECTRO_SHOT"); // tests: save frame N as a PPM picture
+    const int shot_frame = std::getenv("MOUSIKI_SPECTRO_SHOT_FRAME") ? mousiki::atoi_safe(std::getenv("MOUSIKI_SPECTRO_SHOT_FRAME")) : 240;
     const bool shot_exit = std::getenv("MOUSIKI_SPECTRO_SHOT_EXIT") != nullptr;
 
-    constexpr int kTexW = 2048;          // texel columns: more than one page (1024 columns) plus what arrives meanwhile
+    constexpr int kTexW = 2048; // texel columns: more than one page (1024 columns) plus what arrives meanwhile
     sdl::Texture* tex = nullptr;
     int tex_h = 0;
-    uint64_t tex_upto = 0;               // the next column to put into the texture
-    std::string tex_key;                 // what the texture's content depends on (settings, colours, height)
+    uint64_t tex_upto = 0; // the next column to put into the texture
+    std::string tex_key; // what the texture's content depends on (settings, colours, height)
     std::vector<uint8_t> vals;
     std::vector<uint32_t> px;
     std::vector<sdl::Vertex> verts;
     std::vector<int> idx;
-    sdl::Texture* ptex = nullptr;        // the waterfall's palette: one row of 256 colours
+    sdl::Texture* ptex = nullptr; // the waterfall's palette: one row of 256 colours
     std::string ptex_key;
-    sdl::Texture* btex = nullptr; int btex_w = 0, btex_h = 0;
+    sdl::Texture* btex = nullptr;
+    int btex_w = 0, btex_h = 0;
     std::vector<uint8_t> bimg;
     std::vector<uint32_t> bpx;
     std::vector<SpectroAnalyzer::WfGraph> wgraphs;
@@ -228,7 +256,10 @@ int spectro_window_main() {
                     const bool full = (A.GetWindowFlags(win) & sdl::kWinFullscreenDesktop) == sdl::kWinFullscreenDesktop;
                     A.SetWindowFullscreen(win, full ? 0 : sdl::kWinFullscreenDesktop);
                 }
-            } else if (type == sdl::kEvTargetsReset || type == sdl::kEvDeviceReset) { resized = true; tex_key.clear(); }
+            } else if (type == sdl::kEvTargetsReset || type == sdl::kEvDeviceReset) {
+                resized = true;
+                tex_key.clear();
+            }
         }
         chrome.update(A, win, A.GetPerformanceCounter(), static_cast<double>(A.GetPerformanceFrequency()));
         if (S.eof.load()) quit = true;
@@ -236,8 +267,11 @@ int spectro_window_main() {
         {
             const uint32_t fl = A.GetWindowFlags(win);
             geo.full = (fl & sdl::kWinFullscreenDesktop) == sdl::kWinFullscreenDesktop;
-            if (!geo.full && !(fl & sdl::kWinMinimized)) { A.GetWindowPosition(win, &geo.x, &geo.y); A.GetWindowSize(win, &geo.w, &geo.h); }
-            if (fl & (sdl::kWinMinimized | sdl::kWinHidden)) {   // keep analysing (the feed must not overflow), draw nothing
+            if (!geo.full && !(fl & sdl::kWinMinimized)) {
+                A.GetWindowPosition(win, &geo.x, &geo.y);
+                A.GetWindowSize(win, &geo.w, &geo.h);
+            }
+            if (fl & (sdl::kWinMinimized | sdl::kWinHidden)) { // keep analysing (the feed must not overflow), draw nothing
                 std::lock_guard<std::mutex> lk(S.m);
                 an.update(spectro_win_unpack(S.cfg));
                 A.Delay(30);
@@ -250,21 +284,27 @@ int spectro_window_main() {
         // ---- settings, analysis ---------------------------------------------------------------------------------------
         {
             std::lock_guard<std::mutex> lk(S.m);
-            if (S.cfg_gen != cfg_seen) { cfg = S.cfg; cfg_seen = S.cfg_gen; }
+            if (S.cfg_gen != cfg_seen) {
+                cfg = S.cfg;
+                cfg_seen = S.cfg_gen;
+            }
         }
         const SpectroSettings s = spectro_win_unpack(cfg);
         an.update(s);
         {
             std::string t = std::string(cfg.title, strnlen(cfg.title, sizeof cfg.title));
             t = t.empty() ? "Mousiki spectrogram" : t + "  -  Mousiki spectrogram";
-            if (t != title_set) { A.SetWindowTitle(win, t.c_str()); title_set = t; }
+            if (t != title_set) {
+                A.SetWindowTitle(win, t.c_str());
+                title_set = t;
+            }
         }
 
         // ---- layout: frequency labels on the left, the picture beside them -------------------------------------------
         int ow = 0, oh = 0;
         A.GetRendererOutputSize(R, &ow, &oh);
-        const int sc = std::max(2, oh / 260);                       // pixel size of the label font
-        const int lw = s.labels ? 5 * 4 * sc + 3 * sc : 0;          // "20000" + a margin
+        const int sc = std::max(2, oh / 260); // pixel size of the label font
+        const int lw = s.labels ? 5 * 4 * sc + 3 * sc : 0; // "20000" + a margin
         const int pw = std::max(1, ow - lw), ph = std::max(1, oh);
         const int rate = an.rate();
         const uint64_t cpp = static_cast<uint64_t>(an.columns_per_page());
@@ -272,15 +312,18 @@ int spectro_window_main() {
 
         // ---- the waterfall: a picture of its own, made from the analysis for every frame --------------------------------
         if (s.view == 1) {
-            const int strip = s.labels ? 8 * sc : 0;                       // frequencies under the picture
+            const int strip = s.labels ? 8 * sc : 0; // frequencies under the picture
             const int wpw = std::max(16, ow), wph = std::max(16, oh - strip);
-            const bool braille = s.style == 0;      // SHIFT+i style braille: coloured lines of dots on black, image: the filled graphs with a black outline
+            const bool braille = s.style == 0; // SHIFT+i style braille: coloured lines of dots on black, image: the filled graphs with a black outline
             // The graphs are drawn by the graphics card (filled triangles coloured from a one-row palette texture, the outline as lines):
             // the processor only works out where the corners are, which is a few thousand points, so a full-screen window costs the
             // same as a small one and even an integrated chip keeps up with the monitor's refresh rate.
             if (!ptex) {
                 ptex = A.CreateTexture(R, sdl::kFmtARGB8888, sdl::kTexStatic, 256, 1);
-                if (!ptex) { write_error(std::string("spectrogram window: cannot create a texture: ") + A.GetError()); break; }
+                if (!ptex) {
+                    write_error(std::string("spectrogram window: cannot create a texture: ") + A.GetError());
+                    break;
+                }
                 A.SetTextureBlendMode(ptex, sdl::kBlendNone);
                 if (A.SetTextureScaleMode) A.SetTextureScaleMode(ptex, sdl::kScaleLinear);
                 ptex_key.clear();
@@ -289,7 +332,8 @@ int spectro_window_main() {
                 const std::string pk(reinterpret_cast<const char*>(cfg.pal), sizeof cfg.pal);
                 if (pk != ptex_key) {
                     uint32_t row[256];
-                    for (int i = 0; i < 256; ++i) row[i] = 0xFF000000u | (static_cast<uint32_t>(cfg.pal[i][0]) << 16) | (static_cast<uint32_t>(cfg.pal[i][1]) << 8) | cfg.pal[i][2];
+                    for (int i = 0; i < 256; ++i)
+                        row[i] = 0xFF000000u | (static_cast<uint32_t>(cfg.pal[i][0]) << 16) | (static_cast<uint32_t>(cfg.pal[i][1]) << 8) | cfg.pal[i][2];
                     A.UpdateTexture(ptex, nullptr, row, 256 * 4);
                     ptex_key = pk;
                 }
@@ -302,13 +346,18 @@ int spectro_window_main() {
                 if (!btex || btex_w != bw || btex_h != bh) {
                     if (btex) A.DestroyTexture(btex);
                     btex = A.CreateTexture(R, sdl::kFmtARGB8888, sdl::kTexStatic, bw, bh);
-                    if (!btex) { write_error(std::string("spectrogram window: cannot create a texture: ") + A.GetError()); break; }
+                    if (!btex) {
+                        write_error(std::string("spectrogram window: cannot create a texture: ") + A.GetError());
+                        break;
+                    }
                     A.SetTextureBlendMode(btex, sdl::kBlendNone);
                     if (A.SetTextureScaleMode) A.SetTextureScaleMode(btex, sdl::kScaleNearest);
-                    btex_w = bw; btex_h = bh;
+                    btex_w = bw;
+                    btex_h = bh;
                 }
                 SpectroSettings sb = s;
-                sb.wf_smooth = false;   // the dot grid moves a graph back one place at a time, as in the terminal (the glide, rounded to dots, made the rows shake back and forth)
+                sb.wf_smooth =
+                    false; // the dot grid moves a graph back one place at a time, as in the terminal (the glide, rounded to dots, made the rows shake back and forth)
                 an.waterfall(sb, bw, bh, true, bimg);
                 bpx.assign(static_cast<size_t>(bw) * bh, 0xFF000000u);
                 for (int cy = 0; cy < bh; cy += 4)
@@ -317,7 +366,8 @@ int spectro_window_main() {
                         for (int dy = 0; dy < 4; ++dy)
                             for (int dx = 0; dx < 2; ++dx) mx = std::max<int>(mx, bimg[static_cast<size_t>(cy + dy) * bw + cx + dx]);
                         if (mx == 0) continue;
-                        const uint32_t col = 0xFF000000u | (static_cast<uint32_t>(cfg.pal[mx][0]) << 16) | (static_cast<uint32_t>(cfg.pal[mx][1]) << 8) | cfg.pal[mx][2];
+                        const uint32_t col =
+                            0xFF000000u | (static_cast<uint32_t>(cfg.pal[mx][0]) << 16) | (static_cast<uint32_t>(cfg.pal[mx][1]) << 8) | cfg.pal[mx][2];
                         for (int dy = 0; dy < 4; ++dy)
                             for (int dx = 0; dx < 2; ++dx)
                                 if (bimg[static_cast<size_t>(cy + dy) * bw + cx + dx]) bpx[static_cast<size_t>(cy + dy) * bw + cx + dx] = col;
@@ -330,54 +380,61 @@ int spectro_window_main() {
             }
             int fwp = 0, amp = 1;
             if (!braille) {
-            an.waterfall_layout(s, wpw, wph, wgraphs, fwp, amp);
-            A.SetRenderDrawColor(R, 0, 0, 0, 255);
-            A.RenderClear(R);
-            const float u0 = (48 + 0.5f) / 256.0f;
-            const int thick = wph >= 1300 ? 2 : 1;   // a fine line stays fine on a big screen
-            for (const auto& G : wgraphs) {
-                wverts.clear(); widx.clear(); wpts.clear();
-                const int n = static_cast<int>(G.top.size());
-                for (int x = 0; x < n; ++x) {
-                    const float px = static_cast<float>(G.ox + x);
-                    const int top = G.top[static_cast<size_t>(x)];
-                    const float fr = std::clamp(static_cast<float>(G.baseline - top) / amp, 0.0f, 1.0f);
-                    const float ut = (48.0f + fr * 207.0f + 0.5f) / 256.0f;
-                    const int vi = static_cast<int>(wverts.size());
-                    const uint8_t cc = 255;
-                    wverts.push_back({px, static_cast<float>(top), cc, cc, cc, 255, ut, 0.5f});
-                    wverts.push_back({px, static_cast<float>(G.baseline), cc, cc, cc, 255, u0, 0.5f});
-                    wverts.push_back({px, static_cast<float>(G.bottom + 1), cc, cc, cc, 255, u0, 0.5f});
-                    if (x > 0) {
-                        const int p = vi - 3;
-                        const int q[12] = {p, p + 1, vi, p + 1, vi + 1, vi, p + 1, p + 2, vi + 1, p + 2, vi + 2, vi + 1};
-                        widx.insert(widx.end(), q, q + 12);
+                an.waterfall_layout(s, wpw, wph, wgraphs, fwp, amp);
+                A.SetRenderDrawColor(R, 0, 0, 0, 255);
+                A.RenderClear(R);
+                const float u0 = (48 + 0.5f) / 256.0f;
+                const int thick = wph >= 1300 ? 2 : 1; // a fine line stays fine on a big screen
+                for (const auto& G : wgraphs) {
+                    wverts.clear();
+                    widx.clear();
+                    wpts.clear();
+                    const int n = static_cast<int>(G.top.size());
+                    for (int x = 0; x < n; ++x) {
+                        const float px = static_cast<float>(G.ox + x);
+                        const int top = G.top[static_cast<size_t>(x)];
+                        const float fr = std::clamp(static_cast<float>(G.baseline - top) / amp, 0.0f, 1.0f);
+                        const float ut = (48.0f + fr * 207.0f + 0.5f) / 256.0f;
+                        const int vi = static_cast<int>(wverts.size());
+                        const uint8_t cc = 255;
+                        wverts.push_back({px, static_cast<float>(top), cc, cc, cc, 255, ut, 0.5f});
+                        wverts.push_back({px, static_cast<float>(G.baseline), cc, cc, cc, 255, u0, 0.5f});
+                        wverts.push_back({px, static_cast<float>(G.bottom + 1), cc, cc, cc, 255, u0, 0.5f});
+                        if (x > 0) {
+                            const int p = vi - 3;
+                            const int q[12] = {p, p + 1, vi, p + 1, vi + 1, vi, p + 1, p + 2, vi + 1, p + 2, vi + 2, vi + 1};
+                            widx.insert(widx.end(), q, q + 12);
+                        }
+                    }
+                    if (!widx.empty()) A.RenderGeometry(R, ptex, wverts.data(), static_cast<int>(wverts.size()), widx.data(), static_cast<int>(widx.size()));
+                    // the outline: along the curve, down both ends and along the lower edge
+                    wpts.push_back({G.ox, G.bottom});
+                    for (int x = 0; x < n; ++x) wpts.push_back({G.ox + x, G.top[static_cast<size_t>(x)]});
+                    wpts.push_back({G.ox + n - 1, G.bottom});
+                    wpts.push_back({G.ox, G.bottom});
+                    A.SetRenderDrawColor(R, 0, 0, 0, 255);
+                    for (int k = 0; k < thick; ++k) {
+                        A.RenderDrawLines(R, wpts.data(), static_cast<int>(wpts.size()));
+                        if (k + 1 < thick)
+                            for (auto& pt : wpts) pt.y += 1;
                     }
                 }
-                if (!widx.empty()) A.RenderGeometry(R, ptex, wverts.data(), static_cast<int>(wverts.size()), widx.data(), static_cast<int>(widx.size()));
-                // the outline: along the curve, down both ends and along the lower edge
-                wpts.push_back({G.ox, G.bottom});
-                for (int x = 0; x < n; ++x) wpts.push_back({G.ox + x, G.top[static_cast<size_t>(x)]});
-                wpts.push_back({G.ox + n - 1, G.bottom});
-                wpts.push_back({G.ox, G.bottom});
-                A.SetRenderDrawColor(R, 0, 0, 0, 255);
-                for (int k = 0; k < thick; ++k) {
-                    A.RenderDrawLines(R, wpts.data(), static_cast<int>(wpts.size()));
-                    if (k + 1 < thick) for (auto& pt : wpts) pt.y += 1;
-                }
             }
-            }
-            if (s.labels && rate > 0) {   // the frequencies of the front graph, under it
+            if (s.labels && rate > 0) { // the frequencies of the front graph, under it
                 A.SetRenderDrawColor(R, 190, 190, 190, 255);
                 for (const auto& [col, text] : spectro_axis_x(s, rate, wpw, 4 * sc)) {
                     int x = col * 4 * sc;
                     for (char ch : text) {
                         const uint8_t* g = nullptr;
-                        if (ch >= '0' && ch <= '9') g = kDigits[ch - '0']; else if (ch == 'k') g = kGlyphK;
+                        if (ch >= '0' && ch <= '9') g = kDigits[ch - '0'];
+                        else if (ch == 'k') g = kGlyphK;
                         if (g)
                             for (int gy = 0; gy < 5; ++gy)
                                 for (int gx = 0; gx < 3; ++gx)
-                                    if (g[gy] & (4 >> gx)) { const sdl::Rect r{x + gx * sc, wph + sc + gy * sc, sc, sc}; A.RenderFillRect(R, &r); }
+                                    if (g[gy] & (4 >> gx)) {
+                                        const sdl::Rect r{x + gx * sc, wph + sc + gy * sc, sc, sc};
+                                        A.RenderFillRect(R, &r);
+                                    }
                         x += 4 * sc;
                     }
                 }
@@ -398,7 +455,10 @@ int spectro_window_main() {
         if (!tex || tex_h != ph) {
             if (tex) A.DestroyTexture(tex);
             tex = A.CreateTexture(R, sdl::kFmtARGB8888, sdl::kTexStatic, kTexW, ph);
-            if (!tex) { write_error(std::string("spectrogram window: cannot create a texture: ") + A.GetError()); break; }
+            if (!tex) {
+                write_error(std::string("spectrogram window: cannot create a texture: ") + A.GetError());
+                break;
+            }
             if (A.SetTextureScaleMode) A.SetTextureScaleMode(tex, sdl::kScaleLinear);
             A.SetTextureBlendMode(tex, sdl::kBlendNone);
             tex_h = ph;
@@ -407,8 +467,8 @@ int spectro_window_main() {
         std::string key;
         {
             char b[256];
-            std::snprintf(b, sizeof b, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u,%d", s.scale, s.min_freq, s.max_freq, s.gain, s.range,
-                          s.freq_gain, s.window_log2, s.zero_pad, s.scheme, s.channels, s.span, an.generation(), ph);
+            std::snprintf(b, sizeof b, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u,%d", s.scale, s.min_freq, s.max_freq, s.gain, s.range, s.freq_gain, s.window_log2,
+                          s.zero_pad, s.scheme, s.channels, s.span, an.generation(), ph);
             key = b;
             key.append(reinterpret_cast<const char*>(cfg.pal), sizeof cfg.pal);
         }
@@ -423,7 +483,7 @@ int spectro_window_main() {
         if (ncols > tex_upto) {
             if (ncols - tex_upto > static_cast<uint64_t>(kTexW)) tex_upto = ncols - kTexW;
             uint64_t c = tex_upto;
-            while (c < ncols) {   // in pieces that do not cross the end of the ring
+            while (c < ncols) { // in pieces that do not cross the end of the ring
                 const uint64_t at = c % kTexW;
                 const uint64_t e = std::min<uint64_t>(ncols, c + (kTexW - at));
                 const int w = static_cast<int>(e - c);
@@ -441,7 +501,7 @@ int spectro_window_main() {
             }
             tex_upto = ncols;
         }
-        const uint64_t oldest = ncols > static_cast<uint64_t>(kTexW) ? ncols - kTexW + 1 : 0;   // still in the ring
+        const uint64_t oldest = ncols > static_cast<uint64_t>(kTexW) ? ncols - kTexW + 1 : 0; // still in the ring
 
         // ---- draw ---------------------------------------------------------------------------------------------------
         A.SetRenderDrawColor(R, 0, 0, 0, 255);
@@ -470,7 +530,7 @@ int spectro_window_main() {
         const double disp = an.display_columns();
         double head_x = -1;
         if (s.motion == 1) {
-            span(disp - static_cast<double>(cpp), disp, disp - static_cast<double>(cpp));   // scroll: the newest on the right
+            span(disp - static_cast<double>(cpp), disp, disp - static_cast<double>(cpp)); // scroll: the newest on the right
         } else {
             // sweep: the current page from the left up to the playhead, the rest of the previous page after a short gap
             const double head = std::fmod(disp, static_cast<double>(cpp));
@@ -487,7 +547,7 @@ int spectro_window_main() {
             const sdl::Rect r{static_cast<int>(head_x), 0, std::max(1, sc / 2), ph};
             A.RenderFillRect(R, &r);
         }
-        if (s.labels && rate > 0) {   // frequency labels, Audacity's round numbers, right-aligned
+        if (s.labels && rate > 0) { // frequency labels, Audacity's round numbers, right-aligned
             const int unit = 8 * sc;
             A.SetRenderDrawColor(R, 0, 0, 0, 255);
             const sdl::Rect bg{0, 0, lw, oh};
@@ -531,4 +591,4 @@ int spectro_window_main() {
     return 0;
 }
 
-} // namespace muisc
+} // namespace mousiki

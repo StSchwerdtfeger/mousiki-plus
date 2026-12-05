@@ -7,7 +7,7 @@
 
 #include "miniaudio.h"
 
-namespace muisc {
+namespace mousiki {
 
 StereoRing::StereoRing(size_t frames) : buf_((frames + 1) * 2, 0.0f), cap_(frames + 1) {}
 
@@ -100,4 +100,4 @@ size_t MicCapture::read(std::vector<float>& out, size_t max_frames) {
     return impl_->ring.read(out.data() + at, n);
 }
 
-} // namespace muisc
+} // namespace mousiki

@@ -16,7 +16,10 @@ inline int mode_switch_exit(int dir) { return dir < 0 ? kExitSwitchModeBack : kE
 // (kExitSwitchMode / kExitSwitchModeBack); main() picks the next mode with it.
 // The keys of the switch, read from config.txt when a mode starts (HKeyModeNext / HKeyModePrev, Settings -> REFERENCE; 0 = none):
 // the radio keeps them in its settings model (the player reads its own hotkeys).
-struct ModeKeys { int next = '*'; int prev = '_'; };
+struct ModeKeys {
+    int next = '*';
+    int prev = '_';
+};
 
 // The radio mode (src_radio/radio_main.cpp). Returns 0 on a normal quit, kExitSwitchMode / kExitSwitchModeBack for the mode switch.
 int radio_main(int argc, char** argv);

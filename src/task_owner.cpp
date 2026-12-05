@@ -6,7 +6,7 @@
 
 #include "console_log.h"
 
-namespace muisc {
+namespace mousiki {
 
 bool TaskOwner::spawn(const char* what, std::function<void()> fn) {
     return spawn(what, [f = std::move(fn)](const StopToken&) { f(); });
@@ -23,9 +23,7 @@ bool TaskOwner::spawn(const char* what, std::function<void(const StopToken&)> fn
     t.thread = std::thread([fn = std::move(fn), done = t.done, cv = cv_, cv_mu = cv_mu_, stop_token = token(), name = t.what]() {
         try {
             fn(stop_token);
-        } catch (const std::exception& e) {
-            ConsoleLog::instance().log_basic("internal error in " + name + ": " + e.what());
-        } catch (...) {
+        } catch (const std::exception& e) { ConsoleLog::instance().log_basic("internal error in " + name + ": " + e.what()); } catch (...) {
             ConsoleLog::instance().log_basic("internal error in " + name + " (unknown exception)");
         }
         {
@@ -49,7 +47,8 @@ void TaskOwner::request_stop() {
 int TaskOwner::running() const {
     std::lock_guard<std::mutex> lk(mu_);
     int n = 0;
-    for (const Task& t : tasks_) if (!t.done->load()) ++n;
+    for (const Task& t : tasks_)
+        if (!t.done->load()) ++n;
     return n;
 }
 
@@ -73,7 +72,8 @@ std::vector<std::string> TaskOwner::join_for(int ms) {
     {
         std::unique_lock<std::mutex> g(*cv_mu_);
         cv_->wait_for(g, std::chrono::milliseconds(ms < 0 ? 0 : ms), [&] {
-            for (const auto& f : flags) if (!f->load()) return false;
+            for (const auto& f : flags)
+                if (!f->load()) return false;
             return true;
         });
     }
@@ -102,4 +102,4 @@ TaskOwner& background_tasks() {
     return *owner;
 }
 
-}  // namespace muisc
+}  // namespace mousiki

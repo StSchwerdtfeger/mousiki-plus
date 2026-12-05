@@ -17,7 +17,7 @@
 #include <map>
 #include <set>
 
-using namespace muisc;
+using namespace mousiki;
 
 TEST(settings_defaults_per_oscilloscope_style) {
     mt::TempHome home;
@@ -45,7 +45,11 @@ TEST(settings_save_load_is_stable) {
     s.image_detail = 1;
     s.share_profiles = true;
     s.spectro_history = false;
-    s.disk_vivid = 140; s.cover_vivid = 150; s.scope_vivid = 130; s.bars_vivid = -1; s.volume_vivid = 0;
+    s.disk_vivid = 140;
+    s.cover_vivid = 150;
+    s.scope_vivid = 130;
+    s.bars_vivid = -1;
+    s.volume_vivid = 0;
     save_settings(s);
     const Settings back = load_settings();
     CHECK_EQ(back.disk_vivid, 140);
@@ -66,7 +70,9 @@ TEST(settings_save_load_is_stable) {
     save_settings(back);
     const Settings again = load_settings();
     auto sorted_lines = [](const std::string& text) {
-        std::vector<std::string> v; std::istringstream in(text); std::string l;
+        std::vector<std::string> v;
+        std::istringstream in(text);
+        std::string l;
         while (std::getline(in, l)) v.push_back(l);
         std::sort(v.begin(), v.end());
         return v;
@@ -125,8 +131,8 @@ TEST(settings_default_hotkeys_do_not_collide) {
         // The karaoke size keys work only inside the karaoke overlay, the mode keys outside it: each pair shares its keys.
         auto pair = [](const std::string& x, const std::string& y) {
             return (x == "HKeyModeNext" && y == "HKeyKaraokeBigger") || (x == "HKeyKaraokeBigger" && y == "HKeyModeNext") ||
-                   (x == "HKeyModePrev" && y == "HKeyKaraokeSmaller") || (x == "HKeyKaraokeSmaller" && y == "HKeyModePrev") ||
-                   shares_shift_b(x, y);   // SHIFT+b: the bookmark in the audio book mode, the bars overlay elsewhere
+                (x == "HKeyModePrev" && y == "HKeyKaraokeSmaller") || (x == "HKeyKaraokeSmaller" && y == "HKeyModePrev") ||
+                shares_shift_b(x, y);   // SHIFT+b: the bookmark in the audio book mode, the bars overlay elsewhere
         };
         if (!fresh && pair(it->second, action)) continue;
         if (!fresh) ::mt::fail(__FILE__, __LINE__, "key '" + key + "' is bound to both " + it->second + " and " + action);
@@ -155,7 +161,10 @@ TEST(multi_viz_settings_default_off_round_trip_and_are_part_of_the_look) {
     CHECK_EQ(s.mv_main, 0);        // the first pane: the field as it is
     CHECK_EQ(s.mv_2, 3);           // the second: the spectrogram
     CHECK_EQ(s.mv_3, 0);           // the third: off
-    s.multiviz = true; s.mv_main = 2; s.mv_2 = 4; s.mv_3 = 5;
+    s.multiviz = true;
+    s.mv_main = 2;
+    s.mv_2 = 4;
+    s.mv_3 = 5;
     save_settings(s);
     const Settings back = load_settings();
     CHECK(back.multiviz);
@@ -260,7 +269,9 @@ TEST(settings_modes_default_order_and_all_on) {
 TEST(settings_modes_round_trip_and_one_mode_stays_on) {
     mt::TempHome home;
     Settings s = load_settings();
-    s.mode_order[0] = 2; s.mode_order[1] = 0; s.mode_order[2] = 1;   // audio book, player, radio
+    s.mode_order[0] = 2;
+    s.mode_order[1] = 0;
+    s.mode_order[2] = 1;   // audio book, player, radio
     s.use_mode[1] = false;                                           // radio left out
     s.audiobook_path = "/some/books";
     s.start_mode = "audiobook";
@@ -290,7 +301,9 @@ TEST(settings_modes_round_trip_and_one_mode_stays_on) {
 TEST(settings_mode_order_is_always_a_permutation) {
     mt::TempHome home;
     Settings s = load_settings();
-    s.mode_order[0] = 1; s.mode_order[1] = 1; s.mode_order[2] = 7;   // nonsense
+    s.mode_order[0] = 1;
+    s.mode_order[1] = 1;
+    s.mode_order[2] = 7;   // nonsense
     s.mode_normalize();
     CHECK_EQ(mode_order_text(s.mode_order), std::string("player,radio,audiobook"));
     CHECK_EQ(mode_index("music"), 0);
@@ -395,7 +408,10 @@ TEST(book_profile_keeps_a_picked_theme_exactly) {
         std::istringstream a(settings_to_text(want)), b(settings_to_text(back));
         std::string la, lb;
         while (std::getline(a, la) && std::getline(b, lb)) {
-            if (la.compare(0, 5, "Color") == 0 && la != lb) { std::cerr << t.name << ": " << la << " != " << lb << "\n"; CHECK(false); }
+            if (la.compare(0, 5, "Color") == 0 && la != lb) {
+                std::cerr << t.name << ": " << la << " != " << lb << "\n";
+                CHECK(false);
+            }
         }
     }
 }
@@ -411,7 +427,8 @@ TEST(scripts_dir_override_accepts_only_a_checked_absolute_folder) {
 #if defined(_WIN32)
         _putenv_s("MOUSIKI_SCRIPTS_DIR", v.c_str());
 #else
-        if (v.empty()) unsetenv("MOUSIKI_SCRIPTS_DIR"); else setenv("MOUSIKI_SCRIPTS_DIR", v.c_str(), 1);
+        if (v.empty()) unsetenv("MOUSIKI_SCRIPTS_DIR");
+        else setenv("MOUSIKI_SCRIPTS_DIR", v.c_str(), 1);
 #endif
     };
     set_env(dir.string());
@@ -603,12 +620,20 @@ TEST(settings_old_viz_order_gets_video_after_lyrics) {
     // rewrite the order the way config files of the earlier versions have it (four names)
     const auto path = config_path();
     std::string text;
-    { std::ifstream in(path); std::stringstream ss; ss << in.rdbuf(); text = ss.str(); }
+    {
+        std::ifstream in(path);
+        std::stringstream ss;
+        ss << in.rdbuf();
+        text = ss.str();
+    }
     const size_t p = text.find("VizOrder=");
     CHECK(p != std::string::npos);
     const size_t e = text.find('\n', p);
     text.replace(p, e - p, "VizOrder=lyrics,sphere,spectro,osci");
-    { std::ofstream out(path); out << text; }
+    {
+        std::ofstream out(path);
+        out << text;
+    }
     const Settings b = load_settings();
     const int want[5] = {3, 4, 0, 2, 1};
     for (int i = 0; i < 5; ++i) CHECK_EQ(b.viz_order[i], want[i]);
@@ -658,10 +683,13 @@ TEST(settings_v_is_the_full_screen_video_and_an_old_config_is_migrated) {
         // (save writes every known hotkey: take the video key out of the file by hand)
         const std::filesystem::path cfg = config_path();
         std::ifstream in(cfg);
-        std::stringstream ss; ss << in.rdbuf(); in.close();
+        std::stringstream ss;
+        ss << in.rdbuf();
+        in.close();
         std::string txt = ss.str(), out;
         std::istringstream lines(txt);
-        for (std::string l; std::getline(lines, l);) if (l.rfind("HKeyVideoFull", 0) != 0) out += l + "\n";
+        for (std::string l; std::getline(lines, l);)
+            if (l.rfind("HKeyVideoFull", 0) != 0) out += l + "\n";
         std::ofstream(cfg) << out;
         const Settings back = load_settings();
         CHECK_EQ(back.hotkeys.at("HKeyVideoFull"), std::string("v"));
@@ -675,14 +703,23 @@ TEST(settings_video_resolution_buffer_and_effect_are_saved_and_read_back) {
     CHECK_EQ(s.video_res, 0);
     CHECK_EQ(s.video_buffer, 32);
     CHECK(s.video_mp3);                       // (yt-dlp mp3 from mp4: on by default)
-    s.video_res = 2; s.video_buffer = 128; s.video_fx = 7; s.video_mp3 = false;
+    s.video_res = 2;
+    s.video_buffer = 128;
+    s.video_fx = 7;
+    s.video_mp3 = false;
     save_settings(s);
     const Settings back = load_settings();
     CHECK_EQ(back.video_res, 2);
     CHECK_EQ(back.video_buffer, 128);
     CHECK(!back.video_mp3);
     CHECK_EQ(back.video_fx, 7);
-    s.video_contrast = 40; s.video_brightness = 65; s.video_colors = 25; s.video_chroma = 2; s.cover_chroma = 3; s.video_dither = 6; s.video_grad_sat = 45;
+    s.video_contrast = 40;
+    s.video_brightness = 65;
+    s.video_colors = 25;
+    s.video_chroma = 2;
+    s.cover_chroma = 3;
+    s.video_dither = 6;
+    s.video_grad_sat = 45;
     save_settings(s);
     const Settings b2 = load_settings();
     CHECK_EQ(b2.video_dither, 6);   // (golden ratio)
@@ -710,7 +747,8 @@ TEST(settings_an_old_config_with_gone_keys_and_values_loads_quietly) {
     fs::create_directories(config_path().parent_path());
     {
         std::ofstream f(config_path(), std::ios::binary);
-        f << "\xEF\xBB\xBF" "# written by Mousiki 4.9.0\r\n"
+        f << "\xEF\xBB\xBF"
+             "# written by Mousiki 4.9.0\r\n"
              "Volume=37\r\n"
              "VideoWindow=true\r\n"            // a key that no version of 5.0 knows
              "VideoWindowSize=big\r\n"
@@ -746,7 +784,10 @@ TEST(settings_an_old_config_with_gone_keys_and_values_loads_quietly) {
 TEST(settings_old_dither_effect_reads_as_dither_bw) {
     mt::TempHome home;
     fs::create_directories(config_path().parent_path());
-    { std::ofstream f(config_path()); f << "VideoFx=dither\n"; }
+    {
+        std::ofstream f(config_path());
+        f << "VideoFx=dither\n";
+    }
     const Settings s = load_settings();
     CHECK_EQ(s.video_fx, 21);                  // Dither B/W
 }
@@ -754,43 +795,71 @@ TEST(settings_old_dither_effect_reads_as_dither_bw) {
 // The Video Effect Contrast: reduced by default, saved by name, an unknown name (and the "auto" of the first version) reads as the default, a track's own is separate (test_cover_art).
 TEST(settings_video_effect_contrast_round_trips) {
     mt::TempHome home;
-    CHECK_EQ(load_settings().video_fxc, 1);                  // no file: reduced
+    CHECK_EQ(load_settings().video_fxc, 1); // no file: reduced
     Settings s = load_settings();
     s.video_fxc = 2;
     save_settings(s);
     std::string text;
-    { std::ifstream f(config_path()); std::stringstream ss; ss << f.rdbuf(); text = ss.str(); }
+    {
+        std::ifstream f(config_path());
+        std::stringstream ss;
+        ss << f.rdbuf();
+        text = ss.str();
+    }
     CHECK(text.find("VideoEffectContrast=low") != std::string::npos);
     CHECK_EQ(load_settings().video_fxc, 2);
-    { std::ofstream f(config_path()); f << "VideoEffectContrast=full\n"; }
+    {
+        std::ofstream f(config_path());
+        f << "VideoEffectContrast=full\n";
+    }
     CHECK_EQ(load_settings().video_fxc, 0);
-    { std::ofstream f(config_path()); f << "VideoEffectContrast=reduced\n"; }
+    {
+        std::ofstream f(config_path());
+        f << "VideoEffectContrast=reduced\n";
+    }
     CHECK_EQ(load_settings().video_fxc, 1);
-    { std::ofstream f(config_path()); f << "VideoEffectContrast=gibberish\n"; }
-    CHECK_EQ(load_settings().video_fxc, 1);                  // anything unknown: the default
-    { std::ofstream f(config_path()); f << "VideoEffectContrast=auto\n"; }
-    CHECK_EQ(load_settings().video_fxc, 1);                  // the first version's "auto": the default
+    {
+        std::ofstream f(config_path());
+        f << "VideoEffectContrast=gibberish\n";
+    }
+    CHECK_EQ(load_settings().video_fxc, 1); // anything unknown: the default
+    {
+        std::ofstream f(config_path());
+        f << "VideoEffectContrast=auto\n";
+    }
+    CHECK_EQ(load_settings().video_fxc, 1); // the first version's "auto": the default
 }
 
 // "clean" is the default Base Layer: a fresh install has it, and a config.txt from before (scanlines was the default then, and the file kept it as
 // if it had been chosen) is read as clean once -- the file is written again with the VideoBaseDefault marker, after which a choice stays.
 TEST(settings_base_layer_is_clean_by_default_and_an_old_saved_default_is_read_as_clean_once) {
     mt::TempHome home;
-    CHECK_EQ(load_settings().video_base, 4);                 // no file: clean
+    CHECK_EQ(load_settings().video_base, 4); // no file: clean
     fs::create_directories(config_path().parent_path());
-    { std::ofstream f(config_path()); f << "VideoFx=crt\nVideoBase=scanlines\n"; }
+    {
+        std::ofstream f(config_path());
+        f << "VideoFx=crt\nVideoBase=scanlines\n";
+    }
     const Settings a = load_settings();
-    CHECK_EQ(a.video_base, 4);                               // the old saved default: clean
+    CHECK_EQ(a.video_base, 4); // the old saved default: clean
     std::string text;
-    { std::ifstream f(config_path()); std::stringstream ss; ss << f.rdbuf(); text = ss.str(); }
+    {
+        std::ifstream f(config_path());
+        std::stringstream ss;
+        ss << f.rdbuf();
+        text = ss.str();
+    }
     CHECK(text.find("VideoBaseDefault=clean") != std::string::npos);
     CHECK(text.find("VideoBase=clean") != std::string::npos);
-    { std::ofstream f(config_path()); f << "VideoBaseDefault=clean\nVideoBase=aperture grille\n"; }   // chosen (or typed) after that: it stays
+    {
+        std::ofstream f(config_path());
+        f << "VideoBaseDefault=clean\nVideoBase=aperture grille\n";
+    } // chosen (or typed) after that: it stays
     CHECK_EQ(load_settings().video_base, 1);
     Settings b = load_settings();
     b.video_base = 0;
     save_settings(b);
-    CHECK_EQ(load_settings().video_base, 0);                 // scanlines picked on purpose stays scanlines
+    CHECK_EQ(load_settings().video_base, 0); // scanlines picked on purpose stays scanlines
 }
 
 // The safety net of every change to the settings code: for each `Key=value` line of the default config.txt, a copy of the file with that
@@ -801,10 +870,22 @@ TEST(settings_every_simple_key_round_trips_with_a_changed_value) {
     mt::TempHome home;
     save_settings(load_settings());
     std::string base;
-    { std::ifstream in(config_path(), std::ios::binary); std::ostringstream ss; ss << in.rdbuf(); base = ss.str(); }
+    {
+        std::ifstream in(config_path(), std::ios::binary);
+        std::ostringstream ss;
+        ss << in.rdbuf();
+        base = ss.str();
+    }
     CHECK(base.size() > 1000);
     std::vector<std::string> lines;
-    { std::istringstream in(base); std::string l; while (std::getline(in, l)) { if (!l.empty() && l.back() == '\r') l.pop_back(); lines.push_back(l); } }
+    {
+        std::istringstream in(base);
+        std::string l;
+        while (std::getline(in, l)) {
+            if (!l.empty() && l.back() == '\r') l.pop_back();
+            lines.push_back(l);
+        }
+    }
     // keys whose value is set by other settings on purpose (the written value is not the one read):
     //   VideoView: only on while the video mode and the lyrics are on;  SpectroLastStyle0/1: the view in use shows its own style.
     //   VideoFrameRate: two values only, 25 and 60 (settings_video_frame_rate_is_25_or_60 below)
@@ -814,11 +895,18 @@ TEST(settings_every_simple_key_round_trips_with_a_changed_value) {
     auto round_trip = [&](size_t idx, const std::string& key, const std::string& value) {
         std::string text;
         for (size_t i = 0; i < lines.size(); ++i) text += (i == idx ? key + "=" + value : lines[i]) + "\n";
-        { std::ofstream o(config_path(), std::ios::binary | std::ios::trunc); o << text; }
+        {
+            std::ofstream o(config_path(), std::ios::binary | std::ios::trunc);
+            o << text;
+        }
         const std::string out = settings_to_text(load_settings());
-        std::istringstream in(out); std::string l;
+        std::istringstream in(out);
+        std::string l;
         const std::string want = key + "=" + value;
-        while (std::getline(in, l)) { if (!l.empty() && l.back() == '\r') l.pop_back(); if (l == want) return true; }
+        while (std::getline(in, l)) {
+            if (!l.empty() && l.back() == '\r') l.pop_back();
+            if (l == want) return true;
+        }
         return false;
     };
     for (size_t i = 0; i < lines.size(); ++i) {
@@ -830,7 +918,8 @@ TEST(settings_every_simple_key_round_trips_with_a_changed_value) {
         if (skip.count(key)) continue;
         if (value == "true" || value == "false") {
             ++bools;
-            if (!round_trip(i, key, value == "true" ? "false" : "true")) problems.push_back(key + " (flag: " + value + " -> " + (value == "true" ? "false" : "true") + ")");
+            if (!round_trip(i, key, value == "true" ? "false" : "true"))
+                problems.push_back(key + " (flag: " + value + " -> " + (value == "true" ? "false" : "true") + ")");
             continue;
         }
         char* end = nullptr;
@@ -841,12 +930,16 @@ TEST(settings_every_simple_key_round_trips_with_a_changed_value) {
             bool ok = false;
             for (const long cand : {n + 1, n - 1, n + 5, n - 5, n + 10, n - 10, n + 25, n - 25, n * 2, n / 2, n * 2 + 1}) {
                 if (cand == n) continue;
-                if (round_trip(i, key, std::to_string(cand))) { ok = true; break; }
+                if (round_trip(i, key, std::to_string(cand))) {
+                    ok = true;
+                    break;
+                }
             }
             if (!ok) problems.push_back(key + " (number: " + value + ")");
             continue;
         }
-        if (key.rfind("Color", 0) == 0 && key != "ColorCodes") {   // a colour: a new value has to come back as the file has it (the colours are written as 0..255 palette numbers or #rrggbb)
+        if (key.rfind("Color", 0) == 0 &&
+            key != "ColorCodes") { // a colour: a new value has to come back as the file has it (the colours are written as 0..255 palette numbers or #rrggbb)
             ++colours;
             std::string other_value = value == "#102030" ? "#304050" : "#102030";
             if (!round_trip(i, key, other_value)) problems.push_back(key + " (colour: " + value + " -> " + other_value + ")");
@@ -863,24 +956,27 @@ TEST(settings_every_simple_key_round_trips_with_a_changed_value) {
 // The table of the simple settings: the names of older versions are still read, a number stays inside its range, a flag takes yes / true / 1.
 TEST(settings_table_reads_old_names_clamps_numbers_and_takes_flag_spellings) {
     mt::TempHome home;
-    save_settings(load_settings());   // (makes the folder of config.txt)
+    save_settings(load_settings()); // (makes the folder of config.txt)
     auto read = [&](const std::string& text) {
-        { std::ofstream o(config_path(), std::ios::binary | std::ios::trunc); o << "# test\n" << text; }   // (a comment line first)
+        {
+            std::ofstream o(config_path(), std::ios::binary | std::ios::trunc);
+            o << "# test\n" << text;
+        } // (a comment line first)
         return load_settings();
     };
-    CHECK_EQ(read("video_down_height=1000\n").video_down_height, 1000);          // the key of an older version
-    CHECK_EQ(read("VideoDownHeight=99999\n").video_down_height, 2160);           // above the range
-    CHECK_EQ(read("VideoDownHeight=5\n").video_down_height, 144);                // below it
-    CHECK_EQ(read("VideoDownHeight=abc\n").video_down_height, Settings().video_down_height);   // not a number: the default stays
+    CHECK_EQ(read("video_down_height=1000\n").video_down_height, 1000); // the key of an older version
+    CHECK_EQ(read("VideoDownHeight=99999\n").video_down_height, 2160); // above the range
+    CHECK_EQ(read("VideoDownHeight=5\n").video_down_height, 144); // below it
+    CHECK_EQ(read("VideoDownHeight=abc\n").video_down_height, Settings().video_down_height); // not a number: the default stays
     CHECK_EQ(read("VideoLayout=7\n").video_layout, 4);
-    {   // TrackBufferMB: at most a quarter of the RAM (and 16384); 8 at least
+    { // TrackBufferMB: at most a quarter of the RAM (and 16384); 8 at least
         const int cap = Settings::track_buffer_cap_mb();
         CHECK(cap >= Settings::kTrackBufferMinMB && cap <= Settings::kTrackBufferMaxMB);
         const long long ram = physical_memory_mb();
         if (ram > 0) CHECK(cap <= std::max<long long>(Settings::kTrackBufferMinMB, ram / 4));
         CHECK_EQ(read("TrackBufferMB=99999999\n").track_buffer_mb, cap);
         CHECK_EQ(read("TrackBufferMB=2\n").track_buffer_mb, Settings::kTrackBufferMinMB);
-    }                    // (4: the quartet)
+    } // (4: the quartet)
     CHECK_EQ(read("VideoFullMilkDropLayout=9\n").milkdrop_layout, 4);
     CHECK_EQ(read("VideoFullMilkDropLayout=-2\n").milkdrop_layout, 0);
     CHECK(read("VideoFullSource=milkdrop\n").vfull_milkdrop);
@@ -888,7 +984,10 @@ TEST(settings_table_reads_old_names_clamps_numbers_and_takes_flag_spellings) {
     CHECK(read("Eliment_vizfield=yes\n").element_vizfield);
     // the five element switches take their name, and the two older spellings (Eliment_* / Element_*); a value that is true / false either way
     {
-        struct E { const char* names[3]; bool Settings::*field; };
+        struct E {
+            const char* names[3];
+            bool Settings::*field;
+        };
         const E es[] = {{{"ElimentDisk", "Eliment_disk", "Element_disk"}, &Settings::element_disk},
                         {{"ElimentQueue", "Eliment_queue", "Element_queue"}, &Settings::element_queue},
                         {{"ElimentWaveForm", "Eliment_waveform_progress_bar", "Element_waveform"}, &Settings::element_waveform},
@@ -911,15 +1010,15 @@ TEST(settings_table_reads_old_names_clamps_numbers_and_takes_flag_spellings) {
     CHECK_EQ(read("CoverBrightness=47%\n").cover_brightness, 45);
     CHECK_EQ(read("CoverBrightness=48\n").cover_brightness, 50);
     CHECK_EQ(read("CoverContrast=\"33\"\n").cover_contrast, 35);
-    CHECK_EQ(read("CoverContrast=200\n").cover_contrast, 200);   // up to 200 %, the other cover percents stop at 100 (the vividness at 150)
+    CHECK_EQ(read("CoverContrast=200\n").cover_contrast, 200); // up to 200 %, the other cover percents stop at 100 (the vividness at 150)
     CHECK_EQ(read("CoverContrast=400\n").cover_contrast, 200);
     CHECK_EQ(read("CoverContrast=198%\n").cover_contrast, 200);
     CHECK_EQ(read("CoverColors=250\n").cover_colors, 100);
-    CHECK_EQ(Settings().cover_grad_sat, 30);   // the default: a mild gradient on the cover looks
+    CHECK_EQ(Settings().cover_grad_sat, 30); // the default: a mild gradient on the cover looks
     CHECK_EQ(read("CoverGradientSaturation=0\n").cover_grad_sat, 0);
     CHECK_EQ(read("CoverGradientSaturation=47%\n").cover_grad_sat, 45);
     CHECK_EQ(read("CoverGradientSaturation=250\n").cover_grad_sat, 100);
-    CHECK(Settings().bulk_save && !Settings().bulk_video);   // BULK ADD: saved as before, no video
+    CHECK(Settings().bulk_save && !Settings().bulk_video); // BULK ADD: saved as before, no video
     CHECK(!read("BulkAddSave=false\n").bulk_save);
     CHECK(read("BulkAddVideo=true\n").bulk_video);
     CHECK(read("BulkAddSave=true\nBulkAddVideo=false\n").bulk_save);
@@ -946,9 +1045,9 @@ TEST(settings_auto_play_and_pause_sphere_default_off) {
     const std::string text = settings_to_text(s);
     CHECK(text.find("AutoPlay=false") != std::string::npos);
     CHECK(text.find("PauseSphere=false") != std::string::npos);
-    CHECK_EQ(s.gapless, 0);                 // Gapless Playback: off by default
+    CHECK_EQ(s.gapless, 0); // Gapless Playback: off by default
     CHECK(text.find("Gapless=off") != std::string::npos);
-    CHECK_EQ(s.track_buffer_mb, 24);        // (24 MB: a window of about 70 s; was 64, before that 256)
+    CHECK_EQ(s.track_buffer_mb, 24); // (24 MB: a window of about 70 s; was 64, before that 256)
 }
 
 TEST(settings_gapless_values) {
@@ -966,7 +1065,7 @@ TEST(settings_gapless_values) {
 TEST(settings_video_frame_rate_is_25_or_60) {
     mt::TempHome home;
     CHECK_EQ(load_settings().video_fps, 25);
-    save_settings(load_settings());   // (the config folder and file exist from here on)
+    save_settings(load_settings()); // (the config folder and file exist from here on)
     auto with = [&](const std::string& v) {
         Settings s = load_settings();
         std::string text = settings_to_text(s);
@@ -974,7 +1073,10 @@ TEST(settings_video_frame_rate_is_25_or_60) {
         CHECK(at != std::string::npos);
         const size_t nl = text.find('\n', at);
         text = text.substr(0, at) + "VideoFrameRate=" + v + text.substr(nl);
-        { std::ofstream o(config_path(), std::ios::binary | std::ios::trunc); o << text; }
+        {
+            std::ofstream o(config_path(), std::ios::binary | std::ios::trunc);
+            o << text;
+        }
         return load_settings().video_fps;
     };
     CHECK_EQ(with("60"), 60);
@@ -995,18 +1097,18 @@ TEST(book_profile_keeps_sharp_corners_of_its_own) {
     book.sharp_corners = true;
     save_settings(book);
     const Settings again = load_settings();
-    CHECK(!again.sharp_corners);                                // the music player stays round
+    CHECK(!again.sharp_corners); // the music player stays round
     const Settings b2 = load_book_settings(again);
-    CHECK(b2.sharp_corners);                                    // the audio book mode is sharp
+    CHECK(b2.sharp_corners); // the audio book mode is sharp
     Settings p2 = again;
     p2.sharp_corners = true;
     save_settings(p2);
     const Settings b3 = load_book_settings(load_settings());
-    CHECK(b3.sharp_corners);                                    // (its own value, kept)
+    CHECK(b3.sharp_corners); // (its own value, kept)
     book = b3;
     book.sharp_corners = false;
     save_settings(book);
-    CHECK(load_settings().sharp_corners);                       // the player keeps its sharp corners
+    CHECK(load_settings().sharp_corners); // the player keeps its sharp corners
     CHECK(!load_book_settings(load_settings()).sharp_corners);
 }
 
@@ -1024,10 +1126,10 @@ TEST(settings_low_resource_mode_overrides_without_changing_the_stored_values) {
     CHECK_EQ(s.effective_track_buffer_mb(), Settings::kLowResourceBufferMB);
     CHECK(s.effective_reduce_motion());
     CHECK(!s.effective_spectro_history());
-    CHECK_EQ(s.track_buffer_mb, 24);          // (the setting itself is not touched)
+    CHECK_EQ(s.track_buffer_mb, 24); // (the setting itself is not touched)
     CHECK(s.spectro_history);
     s.track_buffer_mb = 8;
-    CHECK_EQ(s.effective_track_buffer_mb(), 8);   // (never raised: a smaller value stays)
+    CHECK_EQ(s.effective_track_buffer_mb(), 8); // (never raised: a smaller value stays)
     save_settings(s);
     const Settings back = load_settings();
     CHECK(back.low_resource);
@@ -1041,7 +1143,8 @@ TEST(settings_reduce_motion_delay_and_unfocused) {
     CHECK_EQ(s.effective_reduce_delay(), 3);
     CHECK(!s.reduce_motion_unfocused);
     CHECK(!s.effective_reduce_unfocused());
-    s.reduce_motion_delay = 90; s.reduce_motion_unfocused = true;
+    s.reduce_motion_delay = 90;
+    s.reduce_motion_unfocused = true;
     save_settings(s);
     Settings back = load_settings();
     CHECK_EQ(back.reduce_motion_delay, 90);

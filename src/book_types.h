@@ -10,7 +10,7 @@
 #include "book_cue.h"
 #include "book_split.h"
 
-namespace muisc {
+namespace mousiki {
 
 namespace fs = std::filesystem;
 
@@ -65,4 +65,4 @@ struct BookCutJob {
     std::chrono::steady_clock::time_point wait_start{}, last_try{};
 };
 
-} // namespace muisc
+} // namespace mousiki

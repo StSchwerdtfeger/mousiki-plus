@@ -53,7 +53,7 @@
 
 #include "app_internal.h"
 
-namespace muisc {
+namespace mousiki {
 
 void App::history_open() {
     mode_ = Mode::History;
@@ -63,15 +63,12 @@ void App::history_open() {
     hist_->pane = 0;
     hist_->add_sel = 0;
     hist_->status.clear();
-    if (history_.plays().empty())
-        hist_->status = "nothing played yet in this installation";
+    if (history_.plays().empty()) hist_->status = "nothing played yet in this installation";
     history_refresh_top();
     force_redraw_ = true; // full-screen takeover, same rule as entering Settings
 }
 
-void App::history_refresh_top() {
-    hist_->top_view = history_top(history_.plays(), hist_->most_first, &history_.archive());
-}
+void App::history_refresh_top() { hist_->top_view = history_top(history_.plays(), hist_->most_first, &history_.archive()); }
 
 // Closes the record of whatever is playing right now. Called on every
 // hand-over (a new track replacing it, playback running out, the app
@@ -88,6 +85,10 @@ void App::history_end_current_play() {
     // mid-track -- is not a completion, and that is what the Habits tab's
     // completion rate is built on.
     const bool completed = player_.finished() || history_force_complete_ || (len > 0.0 && heard >= 0.9 * len);
+    if (!audiobook_) {   // scrobbling: the last word on this play
+        scrobble::scrobbler().play_heard(heard);
+        scrobble::scrobbler().play_end();
+    }
     history_.finish_live(completed);
     history_.save(); // one small JSON write per finished track
 }
@@ -100,8 +101,7 @@ void App::history_begin_current_play() {
     p.id = history_track_id(current_.is_local, path_utf8(current_.path), current_.video_id);
     if (p.id.empty()) return; // nothing to aggregate by: record nothing rather than a phantom title
     p.title = metadata_.name;
-    if (p.title.empty() || p.title == "-")
-        p.title = clean_tag_text(path_utf8(current_.path.stem())); // untagged local file
+    if (p.title.empty() || p.title == "-") p.title = clean_tag_text(path_utf8(current_.path.stem())); // untagged local file
     p.artist = (metadata_.artist == "-") ? std::string() : metadata_.artist;
     p.len_sec = static_cast<double>(total_sec_);
     p.started_at = static_cast<long long>(std::time(nullptr));
@@ -112,10 +112,22 @@ void App::history_begin_current_play() {
         p.playlist = book;
     }
     history_.begin_play(p);
+    if (!audiobook_) {   // scrobbling (Settings -> GENERAL -> SCROBBLING): now playing, and the counting of this play begins
+        scrobble::Track t;
+        t.artist = p.artist;
+        t.title = metadata_.name;   // (the tag only: a file name is no title to scrobble)
+        t.album = metadata_.album;
+        t.duration = p.len_sec > 0 ? static_cast<int>(p.len_sec + 0.5) : 0;
+        t.started_at = p.started_at;
+        scrobble::scrobbler().play_begin(t);
+    }
     if (current_.is_local && !audiobook_) {   // what the file looks like now: finds it again if it is moved or renamed (file_prints.h)
         std::error_code ec;
         const auto sz = fs::file_size(current_.path, ec);
-        if (!ec) { FilePrints::get().set(path_utf8(current_.path), static_cast<long long>(sz), p.len_sec > 0 ? static_cast<long long>(p.len_sec * 1000.0) : -1); FilePrints::get().save_if_dirty(); }
+        if (!ec) {
+            FilePrints::get().set(path_utf8(current_.path), static_cast<long long>(sz), p.len_sec > 0 ? static_cast<long long>(p.len_sec * 1000.0) : -1);
+            FilePrints::get().save_if_dirty();
+        }
     }
 }
 
@@ -145,9 +157,11 @@ long long file_added_time(const fs::path& p) {
     return static_cast<long long>(std::max(st.st_mtime, st.st_ctime));
 }
 
-void App::history_queue_rows(const std::vector<HistoryTopRow>& rows, int take, const std::string& label,
-                             const std::string& empty_msg) {
-    if (rows.empty()) { hist_->status = empty_msg; return; }
+void App::history_queue_rows(const std::vector<HistoryTopRow>& rows, int take, const std::string& label, const std::string& empty_msg) {
+    if (rows.empty()) {
+        hist_->status = empty_msg;
+        return;
+    }
     const int n = std::min(take, static_cast<int>(rows.size()));
     int added = 0, missing = 0;
     for (int i = 0; i < n; ++i) {
@@ -159,7 +173,10 @@ void App::history_queue_rows(const std::vector<HistoryTopRow>& rows, int take, c
         } else {
             fs::path path = path_from_utf8(r.id);
             std::error_code ec;
-            if (!fs::exists(path, ec)) { ++missing; continue; } // moved/deleted since it was played
+            if (!fs::exists(path, ec)) {
+                ++missing;
+                continue;
+            } // moved/deleted since it was played
             const std::string title = r.title.empty() ? clean_tag_text(path_utf8(path.stem())) : r.title;
             QueueItem qi{true, title, artist, path, "", false, ""};
             if (!queue_pair_filter(qi)) continue;   // (a video of a song that is queued already)
@@ -179,8 +196,8 @@ void App::history_queue_rows(const std::vector<HistoryTopRow>& rows, int take, c
 void App::history_add_top_to_queue(int n) {
     // Ranked independently of the list above (which 'r' can flip to
     // least-played first): "top N" always means the N most-played titles.
-    history_queue_rows(history_top(history_.plays(), /*most_first=*/true, &history_.archive()), n,
-                       "Top " + std::to_string(n) + " tracks", "nothing played yet -- nothing to queue");
+    history_queue_rows(history_top(history_.plays(), /*most_first=*/true, &history_.archive()), n, "Top " + std::to_string(n) + " tracks",
+                       "nothing played yet -- nothing to queue");
 }
 
 void App::history_queue_smart(int col, int row) {
@@ -189,25 +206,31 @@ void App::history_queue_smart(int col, int row) {
     const std::string label = kSmartLabels[col][row];
     const long long now = static_cast<long long>(std::time(nullptr));
     const HistoryArchive* arch = &history_.archive();
-    if (col == 0) { history_add_top_to_queue(HistState::kAddCounts[row]); return; }
+    if (col == 0) {
+        history_add_top_to_queue(HistState::kAddCounts[row]);
+        return;
+    }
     if (col == 1) {   // top of the last 7 / 30 / 91 / 365 days
         static const int kDays[4] = {7, 30, 91, 365};
-        history_queue_rows(history_top_since(history_.plays(), arch, now - kDays[row] * 86400LL, true),
-                           HistState::kSmartListSize, label, "nothing played in that time -- nothing to queue");
+        history_queue_rows(history_top_since(history_.plays(), arch, now - kDays[row] * 86400LL, true), HistState::kSmartListSize, label,
+                           "nothing played in that time -- nothing to queue");
         return;
     }
     if (col == 2) {   // morning / day / evening / night
-        history_queue_rows(history_top_tod(history_.plays(), arch, row, true),
-                           HistState::kSmartListSize, label, "nothing played at that time of day yet -- nothing to queue");
+        history_queue_rows(history_top_tod(history_.plays(), arch, row, true), HistState::kSmartListSize, label,
+                           "nothing played at that time of day yet -- nothing to queue");
         return;
     }
     if (row == 2 || row == 3) {   // least played among what was played in the last 30 / 365 days
-        history_queue_rows(history_top_since(history_.plays(), arch, now - (row == 2 ? 30 : 365) * 86400LL, false),
-                           HistState::kSmartListSize, label, "nothing played in that time -- nothing to queue");
+        history_queue_rows(history_top_since(history_.plays(), arch, now - (row == 2 ? 30 : 365) * 86400LL, false), HistState::kSmartListSize, label,
+                           "nothing played in that time -- nothing to queue");
         return;
     }
     // Rows 0 and 1 work on the local library itself, not on the history.
-    if (all_local_tracks_.empty()) { hist_->status = "the local library is empty -- nothing to queue"; return; }
+    if (all_local_tracks_.empty()) {
+        hist_->status = "the local library is empty -- nothing to queue";
+        return;
+    }
     std::vector<HistoryTopRow> rows;
     if (row == 0) {   // the newest arrivals in the music folders
         std::vector<std::pair<long long, size_t>> by_time;
@@ -220,7 +243,9 @@ void App::history_queue_smart(int col, int row) {
         for (size_t k = 0; k < by_time.size() && static_cast<int>(rows.size()) < HistState::kSmartListSize; ++k) {
             const LocalTrack& t = all_local_tracks_[by_time[k].second];
             HistoryTopRow r;
-            r.id = path_utf8(t.path); r.title = t.title; r.artist = t.folder_artist;
+            r.id = path_utf8(t.path);
+            r.title = t.title;
+            r.artist = t.folder_artist;
             rows.push_back(r);
         }
     } else {          // the whole library, fewest plays first -- never played counts as 0
@@ -241,7 +266,9 @@ void App::history_queue_smart(int col, int row) {
         for (size_t k = 0; k < by_plays.size() && static_cast<int>(rows.size()) < HistState::kSmartListSize; ++k) {
             const LocalTrack& t = all_local_tracks_[by_plays[k].second];
             HistoryTopRow r;
-            r.id = path_utf8(t.path); r.title = t.title; r.artist = t.folder_artist;
+            r.id = path_utf8(t.path);
+            r.title = t.title;
+            r.artist = t.folder_artist;
             rows.push_back(r);
         }
     }
@@ -254,26 +281,51 @@ void App::handle_history_key(int key) {
     const bool arrow = last_key_was_arrow();
 
     // ESC in the smart grid only gives the focus back to the track list.
-    if (key == 27 && hist_->tab == 1 && hist_->pane == 1) { hist_->pane = 0; hist_->status.clear(); return; }
+    if (key == 27 && hist_->tab == 1 && hist_->pane == 1) {
+        hist_->pane = 0;
+        hist_->status.clear();
+        return;
+    }
     // Leaving: ESC, or SHIFT+h again -- the very key that opened this
     // (nothing here is a text field, so an uppercase 'H' is always that key).
-    if (key == 27 || key_is("HKeyHistory", key)) { mode_ = Mode::Browse; return; }
+    if (key == 27 || key_is("HKeyHistory", key)) {
+        mode_ = Mode::Browse;
+        return;
+    }
 
     // Top Tracks tab: TAB switches between the two panes (the track list and
     // ADD SMART HISTORY TO QUEUE). It never switches tabs (Left/Right do).
     if (key == 9) {
-        if (hist_->tab == 1 && !audiobook_) { hist_->pane ^= 1; hist_->status.clear(); }
+        if (hist_->tab == 1 && !audiobook_) {
+            hist_->pane ^= 1;
+            hist_->status.clear();
+        }
         return;
     }
 
     // Smart grid focused: all four arrows move in the grid (Left/Right do NOT
     // switch tabs here), Enter queues the highlighted list.
     if (hist_->tab == 1 && hist_->pane == 1) {
-        if (arrow && key == 'A') { if (hist_->add_sel > 0) --hist_->add_sel; return; }
-        if (arrow && key == 'B') { if (hist_->add_sel < 3) ++hist_->add_sel; return; }
-        if (arrow && key == 'D') { if (hist_->add_col > 0) --hist_->add_col; return; }
-        if (arrow && key == 'C') { if (hist_->add_col < 3) ++hist_->add_col; return; }
-        if (key == '\r' || key == '\n') { history_queue_smart(hist_->add_col, hist_->add_sel); return; }
+        if (arrow && key == 'A') {
+            if (hist_->add_sel > 0) --hist_->add_sel;
+            return;
+        }
+        if (arrow && key == 'B') {
+            if (hist_->add_sel < 3) ++hist_->add_sel;
+            return;
+        }
+        if (arrow && key == 'D') {
+            if (hist_->add_col > 0) --hist_->add_col;
+            return;
+        }
+        if (arrow && key == 'C') {
+            if (hist_->add_col < 3) ++hist_->add_col;
+            return;
+        }
+        if (key == '\r' || key == '\n') {
+            history_queue_smart(hist_->add_col, hist_->add_sel);
+            return;
+        }
     }
 
     // Tab strip: Left/Right cycle, 1/2/3/4 jump outright.
@@ -307,11 +359,15 @@ void App::handle_history_key(int key) {
             const int n = static_cast<int>(std::min<size_t>(100, plays.size()));
             if (hist_->selected >= 0 && hist_->selected < n) {
                 const HistoryPlay& p = plays[static_cast<size_t>(hist_->selected)];
-                id = p.id; title = p.title; artist = p.artist;
+                id = p.id;
+                title = p.title;
+                artist = p.artist;
             }
         } else if (hist_->selected >= 0 && hist_->selected < static_cast<int>(hist_->top_view.size())) {
             const HistoryTopRow& r = hist_->top_view[static_cast<size_t>(hist_->selected)];
-            id = r.id; title = r.title; artist = r.artist;
+            id = r.id;
+            title = r.title;
+            artist = r.artist;
         }
         if (id.empty()) return;
         if (audiobook_) {   // a chapter: its book opens, the chapter plays (with the bookmark questions)
@@ -326,7 +382,10 @@ void App::handle_history_key(int key) {
         } else {
             fs::path path = path_from_utf8(id);
             std::error_code ec;
-            if (!fs::exists(path, ec)) { hist_->status = "cannot play: the file no longer exists"; return; }
+            if (!fs::exists(path, ec)) {
+                hist_->status = "cannot play: the file no longer exists";
+                return;
+            }
             LocalTrack t{path_utf8(path.stem()), path, artist};
             start_local_track(t);
             hist_->status = "playing: " + (title.empty() ? path_utf8(path.stem()) : title);
@@ -337,9 +396,7 @@ void App::handle_history_key(int key) {
     // Up/Down: a cursor on the two list tabs, plain scrolling on Top Playlists / Habits
     // (whose content has no cursor and may be taller than the panel).
     const bool scroll_tab = (hist_->tab == HistState::kTabPlaylists || hist_->tab == HistState::kTabHabits);
-    const int total = (hist_->tab == 0)
-        ? static_cast<int>(std::min<size_t>(100, history_.plays().size()))
-        : static_cast<int>(hist_->top_view.size());
+    const int total = (hist_->tab == 0) ? static_cast<int>(std::min<size_t>(100, history_.plays().size())) : static_cast<int>(hist_->top_view.size());
     if (arrow && key == 'A') {
         if (scroll_tab) hist_->scroll = std::max(0, hist_->scroll - nav_jump(10));   // SHIFT+arrow / PgUp / PgDn: a page of 10
         else hist_->selected = std::max(0, hist_->selected - nav_jump(10));
@@ -358,10 +415,8 @@ void App::handle_history_key(int key) {
         if (hist_->tab != 1) return;
         hist_->most_first = !hist_->most_first;
         history_refresh_top();
-        if (hist_->selected >= static_cast<int>(hist_->top_view.size()))
-            hist_->selected = std::max(0, static_cast<int>(hist_->top_view.size()) - 1);
-        hist_->status = hist_->most_first ? "TOP TRACKS: most played first"
-                                              : "TOP TRACKS: least played first";
+        if (hist_->selected >= static_cast<int>(hist_->top_view.size())) hist_->selected = std::max(0, static_cast<int>(hist_->top_view.size()) - 1);
+        hist_->status = hist_->most_first ? "TOP TRACKS: most played first" : "TOP TRACKS: least played first";
         return;
     }
     if (key == 'q' || key == 'Q') mode_ = Mode::Browse;
@@ -379,8 +434,9 @@ void App::build_history_screen(std::ostringstream& frame, int W, int target_heig
 
     {   // one fused pane: LISTENING HISTORY rests on the top border line, the settings-style tab strip below it (no numbers)
         const auto strip = menu_tab_strip(W, audiobook_ ? "READING HISTORY" : "LISTENING HISTORY",
-                                          audiobook_ ? std::vector<std::string>{"HISTORY", "TOP CHAPTERS", "TOP BOOKS", "HABITS"} : std::vector<std::string>{"HISTORY", "TOP TRACKS", "TOP PLAYLISTS", "HABITS"}, hist_->tab, border, border,
-                                          settings_.box_upper_left, settings_.box_upper_right, settings_.box_vertical, 0, "", 0,
+                                          audiobook_ ? std::vector<std::string>{"HISTORY", "TOP CHAPTERS", "TOP BOOKS", "HABITS"}
+                                                     : std::vector<std::string>{"HISTORY", "TOP TRACKS", "TOP PLAYLISTS", "HABITS"},
+                                          hist_->tab, border, border, settings_.box_upper_left, settings_.box_upper_right, settings_.box_vertical, 0, "", 0,
                                           ansi_for(settings_.tab_current_color, false), ansi_for(settings_.tab_other_color, false));
         frame << strip.first << "\n" << strip.second << "\n";
     }
@@ -399,8 +455,8 @@ void App::build_history_screen(std::ostringstream& frame, int W, int target_heig
         ? "[\u2191\u2193\u2190\u2192] Pick a list  [ENTER] Add it to the queue  [TAB] Track list  [ESC] Leave the pane"
         : (hist_->tab == 1 && audiobook_)
         ? "[\u2190\u2192] Switch Tab  [1-4] Tab  [\u2191\u2193] Move  [SHIFT+\u2191\u2193] Page  [ENTER] Play the chapter  [r] Flip sort  [ESC] Exit"
-        : (hist_->tab == 1)
-        ? "[\u2190\u2192] Switch Tab  [1-4] Tab  [TAB] Smart history pane  [\u2191\u2193] Move  [SHIFT+\u2191\u2193] Page  [ENTER] Play  [r] Flip sort  [ESC] Exit"
+        : (hist_->tab == 1) ? "[\u2190\u2192] Switch Tab  [1-4] Tab  [TAB] Smart history pane  [\u2191\u2193] Move  [SHIFT+\u2191\u2193] Page  [ENTER] Play  "
+                              "[r] Flip sort  [ESC] Exit"
         : (hist_->tab == HistState::kTabPlaylists || hist_->tab == HistState::kTabHabits)
         ? "[\u2190\u2192] Switch Tab  [1-4] Tab  [\u2191\u2193] Scroll  [SHIFT+\u2191\u2193] Page  [ESC] Exit"
         : "[\u2190\u2192] Switch Tab  [1-4] Tab  [\u2191\u2193] Move  [SHIFT+\u2191\u2193] Page  [ENTER] Play  [ESC] Exit";
@@ -435,8 +491,7 @@ void App::build_history_screen(std::ostringstream& frame, int W, int target_heig
     if (top_tab)
         for (const auto& l : build_history_add_panel(W, add_body)) frame << l << "\n";
 
-    for (const auto& l : hint_lines)
-        frame << legend_colored(settings_, truncate_str(l, W)) << "\n";
+    for (const auto& l : hint_lines) frame << legend_colored(settings_, truncate_str(l, W)) << "\n";
     if (status_rows) frame << "\x1b[38;5;246m" << truncate_str(hist_->status, W) << "\x1b[0m\n";
 }
 
@@ -475,8 +530,7 @@ std::vector<std::string> App::build_history_panel(int total_width, int height) {
     // header in the app -- a full-width bar would read as a selected row.
     auto head = [&](const std::string& plain) {
         std::string t = truncate_str(plain, inner);
-        out.push_back(bar + " " + header_sgr(settings_) + t + R +
-                      std::string(static_cast<size_t>(std::max(0, inner - display_width(t))), ' ') + " " + bar);
+        out.push_back(bar + " " + header_sgr(settings_) + t + R + std::string(static_cast<size_t>(std::max(0, inner - display_width(t))), ' ') + " " + bar);
     };
     auto blank = [&]() { out.push_back(bar + " " + std::string(static_cast<size_t>(inner), ' ') + " " + bar); };
 
@@ -493,7 +547,9 @@ std::vector<std::string> App::build_history_panel(int total_width, int height) {
         const int text_w = std::max(16, inner - when_w - 2 - len_w - 2 - state_w - static_cast<int>(tsep.size()));
         const int title_w = text_w * 3 / 5;
         const int artist_w = text_w - title_w;
-        lines.push_back({T("WHEN", when_w) + "  " + T("TITLE", title_w) + tsep + T(audiobook_ ? "BOOK" : "ARTIST", artist_w) + L("LEN", len_w) + "  " + T("STATE", state_w), 1});
+        lines.push_back(
+            {T("WHEN", when_w) + "  " + T("TITLE", title_w) + tsep + T(audiobook_ ? "BOOK" : "ARTIST", artist_w) + L("LEN", len_w) + "  " + T("STATE", state_w),
+             1});
         if (total == 0) {
             lines.push_back({"nothing played yet -- plays show up here as soon as music runs", 0});
         } else {
@@ -503,9 +559,8 @@ std::vector<std::string> App::build_history_panel(int total_width, int height) {
                 if (t.empty() || t == "-") t = p.id;
                 const std::string a = (p.artist.empty() || p.artist == "-") ? std::string("-") : p.artist;
                 const bool live = (i == 0 && history_.live());
-                lines.push_back({T(format_when(p.started_at), when_w) + "  " + T(t, title_w) + tsep + T(a, artist_w) +
-                                 L(format_mmss(p.len_sec), len_w) + "  " +
-                                 T(live ? "PLAY" : (p.finished ? "done" : "skip"), state_w),
+                lines.push_back({T(format_when(p.started_at), when_w) + "  " + T(t, title_w) + tsep + T(a, artist_w) + L(format_mmss(p.len_sec), len_w) + "  " +
+                                     T(live ? "PLAY" : (p.finished ? "done" : "skip"), state_w),
                                  0});
             }
             cursor = hist_->selected + 1; // +1 for the column header above the rows
@@ -517,7 +572,9 @@ std::vector<std::string> App::build_history_panel(int total_width, int height) {
         const int text_w = std::max(16, inner - len_w - 2 - plays_w - static_cast<int>(tsep.size()));
         const int title_w = text_w * 3 / 5;
         const int artist_w = text_w - title_w;
-        lines.push_back({T("TITLE", title_w) + tsep + T(audiobook_ ? "BOOK" : "ARTIST", artist_w) + L("LEN", len_w) + "  " + std::string(static_cast<size_t>(std::max(0, plays_w - 7)), ' ') + "PLAYS " + (hist_->most_first ? "\u25bc" : "\u25b2"), 1});
+        lines.push_back({T("TITLE", title_w) + tsep + T(audiobook_ ? "BOOK" : "ARTIST", artist_w) + L("LEN", len_w) + "  " +
+                             std::string(static_cast<size_t>(std::max(0, plays_w - 7)), ' ') + "PLAYS " + (hist_->most_first ? "\u25bc" : "\u25b2"),
+                         1});
         if (hist_->top_view.empty()) {
             lines.push_back({"nothing played yet -- plays show up here as soon as music runs", 0});
         } else {
@@ -525,8 +582,7 @@ std::vector<std::string> App::build_history_panel(int total_width, int height) {
                 const HistoryTopRow& r = hist_->top_view[static_cast<size_t>(i)];
                 std::string t = r.title.empty() ? r.id : r.title;
                 const std::string a = (r.artist.empty() || r.artist == "-") ? std::string("-") : r.artist;
-                lines.push_back({T(t, title_w) + tsep + T(a, artist_w) + L(format_mmss(r.len_sec), len_w) + "  " +
-                                 L(std::to_string(r.plays), plays_w), 0});
+                lines.push_back({T(t, title_w) + tsep + T(a, artist_w) + L(format_mmss(r.len_sec), len_w) + "  " + L(std::to_string(r.plays), plays_w), 0});
             }
             cursor = hist_->selected + 1; // +1 for the column header above the rows
         }
@@ -537,12 +593,21 @@ std::vector<std::string> App::build_history_panel(int total_width, int height) {
         // --- Habits: three categories, each under a highlighted header ---
         const HistoryStats s = history_stats(history_.plays(), &history_.archive());
         const int lbl_w = std::max(20, inner - 20);
-        auto num1 = [](double v) { char b[32]; std::snprintf(b, sizeof b, "%.1f", v); return std::string(b); };
-        auto pct = [](double v) { char b[32]; std::snprintf(b, sizeof b, "%.0f", v * 100.0); return std::string(b); };
-        auto cat = [&](const char* name) { if (!lines.empty()) lines.push_back({std::string(), 0}); lines.push_back({std::string(name), 1}); };
-        auto item = [&](const std::string& label, const std::string& value) {
-            lines.push_back({T(label, lbl_w) + value, 0});
+        auto num1 = [](double v) {
+            char b[32];
+            std::snprintf(b, sizeof b, "%.1f", v);
+            return std::string(b);
         };
+        auto pct = [](double v) {
+            char b[32];
+            std::snprintf(b, sizeof b, "%.0f", v * 100.0);
+            return std::string(b);
+        };
+        auto cat = [&](const char* name) {
+            if (!lines.empty()) lines.push_back({std::string(), 0});
+            lines.push_back({std::string(name), 1});
+        };
+        auto item = [&](const std::string& label, const std::string& value) { lines.push_back({T(label, lbl_w) + value, 0}); };
         cat("SESSIONS");
         item("Sessions", std::to_string(s.sessions));
         item("Average session length", format_len(s.avg_session_sec));
@@ -568,7 +633,8 @@ std::vector<std::string> App::build_history_panel(int total_width, int height) {
                 const int l = mx > 0 ? static_cast<int>(std::ceil(s.hours[static_cast<size_t>(h)] / mx * 8.0 - 1e-9)) : 0;
                 const std::string g = lv[std::clamp(l, 0, 8)];
                 bars += " " + g + g + " ";
-                char b[8]; std::snprintf(b, sizeof b, " %02d ", h);
+                char b[8];
+                std::snprintf(b, sizeof b, " %02d ", h);
                 labs += b;
             }
             lines.push_back({bars, 0});
@@ -591,8 +657,9 @@ std::vector<std::string> App::build_history_panel(int total_width, int height) {
                 const int len = mx > 0 ? std::clamp(static_cast<int>(std::lround(avg / mx * bar_w)), 0, bar_w) : 0;
                 std::string bars;
                 for (int i = 0; i < len; ++i) bars += "\u2588";
-                lines.push_back({"  " + T(wd[d], day_w) + bars + std::string(static_cast<size_t>(bar_w - len), ' ') + "  " +
-                                 T(format_len(avg), avg_w) + "  " + T(format_len(cum), cum_w), 0});
+                lines.push_back({"  " + T(wd[d], day_w) + bars + std::string(static_cast<size_t>(bar_w - len), ' ') + "  " + T(format_len(avg), avg_w) + "  " +
+                                     T(format_len(cum), cum_w),
+                                 0});
             }
         }
         cursor = -1; // no cursor: this tab scrolls
@@ -633,7 +700,10 @@ std::vector<std::string> App::build_history_panel(int total_width, int height) {
             row(text, cursor_sgr(settings_.list_cursor_color, settings_.list_cursor_bg_color));
         else row(text, "");
     }
-    while (shown < body) { blank(); ++shown; }
+    while (shown < body) {
+        blank();
+        ++shown;
+    }
 
     out.push_back(box_bottom(total_width, info, border_ansi_bottom));
     return out;
@@ -643,10 +713,15 @@ std::vector<std::string> App::build_history_panel(int total_width, int height) {
 // terminals get two columns (week / month / quarter on the left, year / overall / summary on the right), narrow
 // ones one column that scrolls like Habits. Style per line: 0 plain, 1 section header, 3 legend-coloured rule.
 void App::history_playlists_lines(int inner, std::vector<std::pair<std::string, int>>& lines) const {
-    struct Period { const char* title; long long days; };   // 0 days = overall
-    static const Period kPeriods[5] = {
-        {"TOP PLAYLISTS OF THE WEEK", 7}, {"TOP PLAYLISTS OF THE MONTH", 30}, {"TOP PLAYLISTS OF THE QUARTER", 91},
-        {"TOP PLAYLISTS OF THE YEAR", 365}, {"TOP PLAYLIST OVERALL", 0}};
+    struct Period {
+        const char* title;
+        long long days;
+    };   // 0 days = overall
+    static const Period kPeriods[5] = {{"TOP PLAYLISTS OF THE WEEK", 7},
+                                       {"TOP PLAYLISTS OF THE MONTH", 30},
+                                       {"TOP PLAYLISTS OF THE QUARTER", 91},
+                                       {"TOP PLAYLISTS OF THE YEAR", 365},
+                                       {"TOP PLAYLIST OVERALL", 0}};
     const long long now = static_cast<long long>(std::time(nullptr));
     const bool two = inner >= 84;
     const std::string sep_txt = " " + (settings_.list_separator.empty() ? std::string("|") : settings_.list_separator) + " ";
@@ -666,23 +741,26 @@ void App::history_playlists_lines(int inner, std::vector<std::pair<std::string, 
     // (in the audio book mode this tab lists the books: the word is swapped in every text)
     auto bk = [&](std::string t) {
         if (!audiobook_) return t;
-        for (const auto& [from, to] : std::vector<std::pair<std::string, std::string>>{{"PLAYLISTS", "BOOKS"}, {"PLAYLIST", "BOOK"}, {"Playlists", "Books"}, {"playlists", "books"}, {"playlist", "book"}}) {
+        for (const auto& [from, to] : std::vector<std::pair<std::string, std::string>>{
+                 {"PLAYLISTS", "BOOKS"}, {"PLAYLIST", "BOOK"}, {"Playlists", "Books"}, {"playlists", "books"}, {"playlist", "book"}}) {
             size_t pos = 0;
-            while ((pos = t.find(from, pos)) != std::string::npos) { t.replace(pos, from.size(), to); pos += to.size(); }
+            while ((pos = t.find(from, pos)) != std::string::npos) {
+                t.replace(pos, from.size(), to);
+                pos += to.size();
+            }
         }
         return t;
     };
     auto section = [&](int p) {
         std::vector<std::pair<std::string, int>> out;
         out.push_back({T(bk(kPeriods[p].title), col_w), 1});
-        const auto rows = history_top_playlists(history_.plays(), &history_.archive(),
-                                                kPeriods[p].days > 0 ? now - kPeriods[p].days * 86400LL : 0, 5);
+        const auto rows = history_top_playlists(history_.plays(), &history_.archive(), kPeriods[p].days > 0 ? now - kPeriods[p].days * 86400LL : 0, 5);
         for (size_t i = 0; i < 5; ++i) {
             if (i < rows.size()) {
                 const auto& r = rows[i];
                 out.push_back({std::to_string(i + 1) + ". " + T(r.name, name_w) + "  " +
-                               R(std::to_string(r.plays) + (r.plays == 1 ? " play" : " plays"), plays_w) +
-                               R(format_len(r.listened_sec), time_w), 0});
+                                   R(std::to_string(r.plays) + (r.plays == 1 ? " play" : " plays"), plays_w) + R(format_len(r.listened_sec), time_w),
+                               0});
             } else {
                 out.push_back({std::to_string(i + 1) + ". " + (i == 0 ? bk("-- no playlist played in this period --") : "-"), 3});
             }
@@ -702,9 +780,13 @@ void App::history_playlists_lines(int inner, std::vector<std::pair<std::string, 
     sum.push_back({T(bk("Playlists played"), col_w - 8) + R(std::to_string(n_playlists), 8), 0});
     sum.push_back({T(bk("Plays from playlists"), col_w - 8) + R(std::to_string(n_plays), 8), 0});
     sum.push_back({T("Share of all plays", col_w - 8) +
-                   R(st.plays > 0 ? std::to_string(std::min(100, static_cast<int>(100.0 * static_cast<double>(n_plays) / st.plays + 0.5))) + "%" : "-", 8), 0});
+                       R(st.plays > 0 ? std::to_string(std::min(100, static_cast<int>(100.0 * static_cast<double>(n_plays) / st.plays + 0.5))) + "%" : "-", 8),
+                   0});
     if (n_plays == 0) {
-        sum.push_back({T(audiobook_ ? "Every chapter you play counts for its book." : "Queue a saved playlist (Enter on a playlist row) -- its plays are counted from then on.", col_w), 3});
+        sum.push_back({T(audiobook_ ? "Every chapter you play counts for its book."
+                                    : "Queue a saved playlist (Enter on a playlist row) -- its plays are counted from then on.",
+                         col_w),
+                       3});
     }
 
     auto append_col = [&](std::vector<std::pair<std::string, int>>& dst, const std::vector<std::vector<std::pair<std::string, int>>>& parts) {
@@ -732,8 +814,7 @@ void App::history_playlists_lines(int inner, std::vector<std::pair<std::string, 
     const std::pair<std::string, int> none{std::string(), 0};
     const int right_w = inner - sep_w - col_w;
     for (size_t i = 0; i < n; ++i)   // style 4 = already painted, exactly `inner` columns wide
-        lines.push_back({paint(i < left.size() ? left[i] : none, col_w) + sep +
-                         paint(i < right.size() ? right[i] : none, right_w), 4});
+        lines.push_back({paint(i < left.size() ? left[i] : none, col_w) + sep + paint(i < right.size() ? right[i] : none, right_w), 4});
 }
 
 // Top Tracks tab, second pane: ADD SMART HISTORY TO QUEUE, a 4 x 4 grid of
@@ -747,8 +828,8 @@ std::vector<std::string> App::build_history_add_panel(int total_width, int heigh
     const std::string bar = border_ansi + settings_.box_vertical + "\x1b[0m";
     const std::string R = "\x1b[0m";
     std::vector<std::string> out;
-    out.push_back(box_top(std::string("ADD SMART HISTORY TO QUEUE") + (hist_->pane == 1 ? focus_indicator(settings_, border_ansi) : ""),
-                          total_width, border_ansi));
+    out.push_back(
+        box_top(std::string("ADD SMART HISTORY TO QUEUE") + (hist_->pane == 1 ? focus_indicator(settings_, border_ansi) : ""), total_width, border_ansi));
 
     const std::string sep_txt = " " + (settings_.list_separator.empty() ? std::string("|") : settings_.list_separator) + " ";
     const int sep_w = display_width(sep_txt);
@@ -768,10 +849,8 @@ std::vector<std::string> App::build_history_add_panel(int total_width, int heigh
             } else if (i <= 4) {
                 const int row = i - 1;
                 text = kSmartLabels[c][row];
-                if (c == 0 && played < HistState::kAddCounts[row])
-                    text += played == 0 ? " (none yet)" : " (" + std::to_string(played) + ")";
-                if (focused && c == hist_->add_col && row == hist_->add_sel)
-                    sgr = cursor_sgr(settings_.list_cursor_color, settings_.list_cursor_bg_color);
+                if (c == 0 && played < HistState::kAddCounts[row]) text += played == 0 ? " (none yet)" : " (" + std::to_string(played) + ")";
+                if (focused && c == hist_->add_col && row == hist_->add_sel) sgr = cursor_sgr(settings_.list_cursor_color, settings_.list_cursor_bg_color);
             }
             if (c > 0) line += sep;
             line += sgr + pad_right(truncate_str(text, w), w) + R;
@@ -798,9 +877,7 @@ std::vector<std::string> App::build_history_add_panel(int total_width, int heigh
 // done). Asking for a second one meanwhile is answered with a warning.
 // ---------------------------------------------------------------------------
 
-std::string n_files_label(size_t n) {
-    return n == 0 ? std::string() : std::to_string(n) + (n == 1 ? " lyrics file" : " lyrics files");
-}
+std::string n_files_label(size_t n) { return n == 0 ? std::string() : std::to_string(n) + (n == 1 ? " lyrics file" : " lyrics files"); }
 
 
-} // namespace muisc
+} // namespace mousiki

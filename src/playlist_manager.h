@@ -24,7 +24,7 @@
 #include <utility>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 namespace fs = std::filesystem;
 
@@ -101,4 +101,4 @@ public:
     static std::string sanitize_name(const std::string& name);
 };
 
-} // namespace muisc
+} // namespace mousiki

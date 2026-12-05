@@ -3,7 +3,7 @@
 #pragma once
 #include "app.h"
 
-namespace muisc {
+namespace mousiki {
 
 struct App::CvState {
     bool search = false;
@@ -38,4 +38,4 @@ struct App::CvState {
     int convert_overlay_total() const;        // rows of whatever the list shows right now (files, folders or playlists)
 };
 
-} // namespace muisc
+} // namespace mousiki

@@ -2,14 +2,16 @@
 #include "test_framework.h"
 #include "text_edit.h"
 
-using namespace muisc;
+using namespace mousiki;
 
 namespace {
 struct Field {
     std::string s;
     size_t caret = 0, anchor = 0;
     bool key(int k, size_t limit = 100) { return edit_text_key(s, caret, anchor, k, limit, nullptr); }
-    void type(const std::string& text, size_t limit = 100) { for (unsigned char c : text) key(c, limit); }
+    void type(const std::string& text, size_t limit = 100) {
+        for (unsigned char c : text) key(c, limit);
+    }
 };
 }
 
@@ -100,7 +102,10 @@ namespace {
 std::string strip_sgr(const std::string& in) {
     std::string out;
     for (size_t i = 0; i < in.size(); ++i) {
-        if (in[i] == '\x1b') { while (i < in.size() && in[i] != 'm') ++i; continue; }
+        if (in[i] == '\x1b') {
+            while (i < in.size() && in[i] != 'm') ++i;
+            continue;
+        }
         out += in[i];
     }
     return out;
@@ -137,7 +142,8 @@ TEST(text_edit_block_caret_on_a_wide_character_keeps_the_width) {
 
 TEST(text_edit_combining_mark_stays_with_its_character) {
     // は + U+3099 (a decomposed ば): one character for the caret, the block cursor and backspace.
-    const std::string s = "a\xE3\x81\xAF\xE3\x82\x99" "b";
+    const std::string s = "a\xE3\x81\xAF\xE3\x82\x99"
+                          "b";
     CHECK_EQ(utf8_cuts(s).size(), static_cast<size_t>(4));   // 0, after a, after the pair, after b
     for (size_t caret : {size_t(1), size_t(7)}) {
         const EditPaint p = paint_edit_field(s, caret, caret, 20, "", true);
@@ -178,9 +184,7 @@ TEST(fuzzy_separators_fold_to_spaces) {
     CHECK(fuzzy_score("a b", "a_b") >= 900.0);
 }
 
-TEST(fuzzy_earlier_position_ranks_higher) {
-    CHECK(fuzzy_score("love", "love me do") > fuzzy_score("love", "all you need is love"));
-}
+TEST(fuzzy_earlier_position_ranks_higher) { CHECK(fuzzy_score("love", "love me do") > fuzzy_score("love", "all you need is love")); }
 
 TEST(fuzzy_run_together_words_find_the_file) {
     CHECK(fuzzy_score("testcover", "test_song-cover3") > 0.0);        // test + cover, "song" skipped
@@ -249,7 +253,8 @@ TEST(translit_hanzi_default_modes) {
     CHECK(transliterate("\xE6\x9D\xB1\xE4\xBA\xAC") != std::string("\xE6\x9D\xB1\xE4\xBA\xAC"));  // pinyin
     translit_set_default_hanzi(2);
     CHECK_EQ(transliterate("\xE6\x9D\xB1\xE4\xBA\xAC"), std::string("Toukyou"));   // Japanese: the built-in readings know it (no kanji reader needed)
-    CHECK_EQ(transliterate("\xE6\x9D\xB1\xE4\xBA\xAC\xE3\x81\xAE\xE7\xA9\xBA"), std::string("\xE6\x9D\xB1\xE4\xBA\xAC no \xE7\xA9\xBA"));   // kana in the text: Japanese in every mode
+    CHECK_EQ(transliterate("\xE6\x9D\xB1\xE4\xBA\xAC\xE3\x81\xAE\xE7\xA9\xBA"),
+             std::string("\xE6\x9D\xB1\xE4\xBA\xAC no \xE7\xA9\xBA"));   // kana in the text: Japanese in every mode
     translit_set_default_hanzi(0);
 }
 TEST(translit_japanese_kana_to_hepburn) {
@@ -291,27 +296,27 @@ TEST(translit_hangul_sound_changes) {
 TEST(translit_chinese_to_pinyin_and_kanji_stay) {
     CHECK_EQ(transliterate("谢谢你"), std::string("xi\xC3\xA8 xi\xC3\xA8 n\xC7\x90"));   // xiè xiè nǐ (simplified-only characters: Chinese)
     CHECK_EQ(transliterate("周杰伦 Jay"), std::string("zh\xC5\x8Du ji\xC3\xA9 l\xC3\xBAn Jay"));   // (伦 is simplified-only)
-    CHECK_EQ(transliterate("你好"), std::string("n\xC7\x90 h\xC7\x8Eo"));         // 你 is in the Japanese character set, but only Chinese text uses it: Chinese
-    CHECK_EQ(transliterate("東京"), std::string("東京"));                             // the same in every writing: left alone without a hint
-    CHECK_EQ(transliterate("愛してる"), std::string("\xE6\x84\x9B shiteru"));      // Japanese text: the kanji stays
+    CHECK_EQ(transliterate("你好"), std::string("n\xC7\x90 h\xC7\x8Eo")); // 你 is in the Japanese character set, but only Chinese text uses it: Chinese
+    CHECK_EQ(transliterate("東京"), std::string("東京")); // the same in every writing: left alone without a hint
+    CHECK_EQ(transliterate("愛してる"), std::string("\xE6\x84\x9B shiteru")); // Japanese text: the kanji stays
     CHECK_EQ(transliterate("plain ascii"), std::string("plain ascii"));
     CHECK_EQ(with_latin_spelling("さくら"), std::string("さくら sakura"));
     CHECK_EQ(with_latin_spelling("abc"), std::string("abc"));
     CHECK(fuzzy_score("sakura", with_latin_spelling("さくら")) >= 900.0);
-    CHECK(fuzzy_score("zhou jielun", with_latin_spelling("周杰伦")) > 0.0);   // (Chinese: 伦 only exists in the simplified writing)
+    CHECK(fuzzy_score("zhou jielun", with_latin_spelling("周杰伦")) > 0.0); // (Chinese: 伦 only exists in the simplified writing)
 }
 
 TEST(translit_script_is_told_from_the_characters_and_the_context) {
     CHECK(script_of("さくら") == Script::Japanese);
-    CHECK(script_of("桜") == Script::Japanese);              // a character only Japanese uses
-    CHECK(script_of("爱 们 这") == Script::Chinese);          // simplified-only characters
-    CHECK(script_of("東京") == Script::Unknown);             // the same in all writings
-    CHECK_EQ(transliterate("東京"), std::string("東京"));     // unknown: left alone
-    CHECK_EQ(transliterate("们"), std::string("men"));       // (pinyin without a tone: neutral tone)
+    CHECK(script_of("桜") == Script::Japanese); // a character only Japanese uses
+    CHECK(script_of("爱 们 这") == Script::Chinese); // simplified-only characters
+    CHECK(script_of("東京") == Script::Unknown); // the same in all writings
+    CHECK_EQ(transliterate("東京"), std::string("東京")); // unknown: left alone
+    CHECK_EQ(transliterate("们"), std::string("men")); // (pinyin without a tone: neutral tone)
     // a track decides for its other tags: kana in the title makes the artist Japanese; the artist is remembered for other tracks
     translit_learn("ありがとう", "周杰倫", "");
     CHECK_EQ(transliterate("周杰倫"), std::string("周杰倫"));
-    translit_learn("", "李榮浩", "我们");                       // simplified-only 们 in the album: Chinese
+    translit_learn("", "李榮浩", "我们"); // simplified-only 们 in the album: Chinese
     CHECK_EQ(transliterate("李榮浩"), std::string("l\xC7\x90 r\xC3\xB3ng h\xC3\xA0o"));
     // the reading dictionary and names written both ways
     CHECK_EQ(transliterate("米津玄師"), std::string("Yonezu Kenshi"));
@@ -333,7 +338,7 @@ TEST(name_lookup_answer_lines_are_read) {
 }
 
 TEST(translit_lookup_queue_and_answers) {
-    translit_learn("", "\xE9\x99\x88\xE5\xA5\x95\xE8\xBF\x85", "\xE4\xBB\xAC");   // 陈奕迅, simplified-only 们 in the album: Chinese
+    translit_learn("", "\xE9\x99\x88\xE5\xA5\x95\xE8\xBF\x85", "\xE4\xBB\xAC"); // 陈奕迅, simplified-only 们 in the album: Chinese
     const auto pending = translit_take_pending(5);
     bool found = false;
     for (const auto& n : pending) found = found || n == "\xE9\x99\x88\xE5\xA5\x95\xE8\xBF\x85";
@@ -354,8 +359,7 @@ TEST(translit_with_the_font_map_does_not_recurse_on_kept_kanji) {
 TEST(translit_a_folder_shared_by_many_artists_names_none_of_them) {
     for (int a = 0; a < 2; ++a) {
         const std::string artist = a == 0 ? "\xE5\xAE\x87\xE5\xA4\x9A\xE7\x94\xB0" : "\xE5\xB9\xB3\xE4\xBA\x95";
-        for (int t = 0; t < 4; ++t)
-            translit_learn("x", artist, "", "/m/Youtube/f" + std::to_string(a * 10 + t) + ".mp3");
+        for (int t = 0; t < 4; ++t) translit_learn("x", artist, "", "/m/Youtube/f" + std::to_string(a * 10 + t) + ".mp3");
     }
     CHECK_EQ(transliterate("\xE5\xB9\xB3\xE4\xBA\x95"), std::string("\xE5\xB9\xB3\xE4\xBA\x95"));
 }
@@ -365,7 +369,8 @@ TEST(translit_latin_name_beside_the_kana_name_shows_the_latin_one) {
     CHECK_EQ(transliterate("PARANMAUM \xE3\x83\x91\xE3\x83\xBC\xE3\x83\xA9\xE3\x83\xB3\xE3\x83\x9E\xE3\x82\xA6\xE3\x83\xA0"), std::string("PARANMAUM"));
     CHECK_EQ(transliterate("HAKU \xE3\x83\x8F\xE3\x82\xAF\xE3\x80\x82 (Jap.)"), std::string("HAKU (Jap.)"));
     // a translation that only sits beside a title is not a spelling of it
-    CHECK_EQ(transliterate("Mono No Aware \xE3\x81\x8B\xE3\x82\x80\xE3\x81\x8B\xE3\x82\x82\xE3\x81\x97\xE3\x81\x8B\xE3\x82\x82! I might stumble"), std::string("Mono No Aware kamukamoshikamo! I might stumble"));
+    CHECK_EQ(transliterate("Mono No Aware \xE3\x81\x8B\xE3\x82\x80\xE3\x81\x8B\xE3\x82\x82\xE3\x81\x97\xE3\x81\x8B\xE3\x82\x82! I might stumble"),
+             std::string("Mono No Aware kamukamoshikamo! I might stumble"));
     // an artist tag with kanji: learned from the tag
     translit_learn("x", "Anri \xE6\x9D\x8F\xE9\x87\x8C", "");
     CHECK_EQ(transliterate("Anri \xE6\x9D\x8F\xE9\x87\x8C"), std::string("Anri"));
@@ -373,16 +378,17 @@ TEST(translit_latin_name_beside_the_kana_name_shows_the_latin_one) {
 }
 
 TEST(translit_decomposed_kana_marks_and_particles) {
-    CHECK_EQ(transliterate("\xE3\x83\x88\xE3\x82\x99\xE3\x83\xAD\xE3\x83\x95\xE3\x82\x9A"), std::string("doropu"));   // ドロプ written as ト+゙ ロ フ+゚
-    CHECK_EQ(transliterate("\xE6\x97\xA5\xE6\x9C\xAC\xE3\x81\xAE\xE3\x82\xB7\xE3\x83\x86\xE3\x82\xA3"), std::string("\xE6\x97\xA5\xE6\x9C\xAC no shiti"));   // 日本のシティ
+    CHECK_EQ(transliterate("\xE3\x83\x88\xE3\x82\x99\xE3\x83\xAD\xE3\x83\x95\xE3\x82\x9A"), std::string("doropu")); // ドロプ written as ト+゙ ロ フ+゚
+    CHECK_EQ(transliterate("\xE6\x97\xA5\xE6\x9C\xAC\xE3\x81\xAE\xE3\x82\xB7\xE3\x83\x86\xE3\x82\xA3"),
+             std::string("\xE6\x97\xA5\xE6\x9C\xAC no shiti")); // 日本のシティ
 }
 
 TEST(translit_kanji_waiting_counts_the_lines_the_reader_has_not_answered) {
-    const std::string a = "\xE6\x98\x9F\xE3\x81\x8C\xE9\x99\x8D\xE3\x82\x8A\xE3\x81\xA6\xE3\x81\x8F\xE3\x82\x8B \xE5\xA4\x9C";   // 星が降りてくる 夜
+    const std::string a = "\xE6\x98\x9F\xE3\x81\x8C\xE9\x99\x8D\xE3\x82\x8A\xE3\x81\xA6\xE3\x81\x8F\xE3\x82\x8B \xE5\xA4\x9C"; // 星が降りてくる 夜
     const std::vector<std::string> lines = {a, "", "plain latin"};
-    CHECK_EQ(translit_kanji_waiting(lines), static_cast<size_t>(1));      // asked now, not answered
-    CHECK_EQ(translit_kanji_waiting(lines), static_cast<size_t>(1));      // (and not asked twice)
-    translit_take_kanji_pending(50);                                     // taken by the reader: still waiting
+    CHECK_EQ(translit_kanji_waiting(lines), static_cast<size_t>(1)); // asked now, not answered
+    CHECK_EQ(translit_kanji_waiting(lines), static_cast<size_t>(1)); // (and not asked twice)
+    translit_take_kanji_pending(50); // taken by the reader: still waiting
     CHECK_EQ(translit_kanji_waiting(lines), static_cast<size_t>(1));
     translit_kanji_found(a, "hoshi ga orite kuru yoru");
     CHECK_EQ(translit_kanji_waiting(lines), static_cast<size_t>(0));
@@ -390,15 +396,16 @@ TEST(translit_kanji_waiting_counts_the_lines_the_reader_has_not_answered) {
 
 TEST(translit_lyrics_line_with_a_latin_remark_is_not_a_name_pair) {
     // パラッパ x4 (wow-oh): a line of a song, not "Name (Latin name)": the whole line is spelled
-    const std::string r = transliterate("\xE3\x83\x91\xE3\x83\xA9\xE3\x83\x83\xE3\x83\x91 \xE3\x83\x91\xE3\x83\xA9\xE3\x83\x83\xE3\x83\x91 \xE3\x83\x91\xE3\x83\xA9\xE3\x83\x83\xE3\x83\x91 (wow-oh)");
+    const std::string r = transliterate("\xE3\x83\x91\xE3\x83\xA9\xE3\x83\x83\xE3\x83\x91 \xE3\x83\x91\xE3\x83\xA9\xE3\x83\x83\xE3\x83\x91 "
+                                        "\xE3\x83\x91\xE3\x83\xA9\xE3\x83\x83\xE3\x83\x91 (wow-oh)");
     CHECK(r.find("parappa") != std::string::npos);
     CHECK(r.find("wow-oh") != std::string::npos);
 }
 
 TEST(translit_reader_long_vowels_follow_the_macron_setting) {
-    const std::string t = "\xE4\xBB\x8A\xE6\x97\xA5\xE3\x81\xAF\xE3\x82\xB3\xE3\x83\xBC\xE3\x83\x92\xE3\x83\xBC";   // 今日はコーヒー
+    const std::string t = "\xE4\xBB\x8A\xE6\x97\xA5\xE3\x81\xAF\xE3\x82\xB3\xE3\x83\xBC\xE3\x83\x92\xE3\x83\xBC"; // 今日はコーヒー
     transliterate(t);
-    translit_kanji_found(t, "ky\xC3\xB4 wa k\xC5\x8Dh\xC4\xAB");   // what the reader writes: ô = o+u, ō ī = doubled vowels
+    translit_kanji_found(t, "ky\xC3\xB4 wa k\xC5\x8Dh\xC4\xAB"); // what the reader writes: ô = o+u, ō ī = doubled vowels
     translit_set_style(false, false);
     CHECK_EQ(transliterate(t), std::string("kyou wa koohii"));
     translit_set_style(true, false);
@@ -407,7 +414,7 @@ TEST(translit_reader_long_vowels_follow_the_macron_setting) {
 }
 
 TEST(translit_kanji_in_japanese_text_is_offered_to_a_reader_and_its_answer_is_shown) {
-    const std::string t = "\xE5\xA4\x9C\xE3\x81\xAB\xE9\xA7\x86\xE3\x81\x91\xE3\x82\x8B \xE3\x83\x86\xE3\x82\xB9\xE3\x83\x88";   // 夜に駆ける テスト
+    const std::string t = "\xE5\xA4\x9C\xE3\x81\xAB\xE9\xA7\x86\xE3\x81\x91\xE3\x82\x8B \xE3\x83\x86\xE3\x82\xB9\xE3\x83\x88"; // 夜に駆ける テスト
     transliterate(t);
     const auto pending = translit_take_kanji_pending(50);
     bool found = false;
@@ -415,7 +422,7 @@ TEST(translit_kanji_in_japanese_text_is_offered_to_a_reader_and_its_answer_is_sh
     CHECK(found);
     translit_kanji_found(t, "yoru ni kakeru tesuto");
     CHECK_EQ(transliterate(t), std::string("yoru ni kakeru tesuto"));
-    transliterate("\xE6\x9D\xB1\xE4\xBA\xAC");   // 東京 alone: could be Chinese, never offered
+    transliterate("\xE6\x9D\xB1\xE4\xBA\xAC"); // 東京 alone: could be Chinese, never offered
     for (const auto& n : translit_take_kanji_pending(50)) CHECK(n != "\xE6\x9D\xB1\xE4\xBA\xAC");
 }
 
@@ -424,15 +431,14 @@ TEST(lyrics_export_text_layers_original_translit_translation) {
     const std::vector<std::string> lines = {"さくら", "", "Hello", "hello"};
     const std::vector<std::string> tr = {"cherry blossom", "", "Hallo", "Hello"};
     translit_set_style(false, false);
-    CHECK_EQ(muisc::lyrics_export_text(lines, nullptr, false), std::string("さくら\n\nHello\nhello\n"));    // the original only: as it is
-    CHECK_EQ(muisc::lyrics_export_text(lines, &tr, false),
-             std::string("さくら\ncherry blossom\n\nHello\nHallo\n\nhello\n"));                                  // (a translation equal to its line is left out)
-    CHECK_EQ(muisc::lyrics_export_text(lines, &tr, true),
-             std::string("さくら\nsakura\ncherry blossom\n\nHello\nHallo\n\nhello\n"));
-    CHECK(muisc::lyrics_export_translit_differs(lines));
-    CHECK(!muisc::lyrics_export_translit_differs({"Hello", "world"}));
+    CHECK_EQ(mousiki::lyrics_export_text(lines, nullptr, false), std::string("さくら\n\nHello\nhello\n")); // the original only: as it is
+    CHECK_EQ(mousiki::lyrics_export_text(lines, &tr, false),
+             std::string("さくら\ncherry blossom\n\nHello\nHallo\n\nhello\n")); // (a translation equal to its line is left out)
+    CHECK_EQ(mousiki::lyrics_export_text(lines, &tr, true), std::string("さくら\nsakura\ncherry blossom\n\nHello\nHallo\n\nhello\n"));
+    CHECK(mousiki::lyrics_export_translit_differs(lines));
+    CHECK(!mousiki::lyrics_export_translit_differs({"Hello", "world"}));
     const std::vector<std::string> short_tr = {"x"};
-    CHECK_EQ(muisc::lyrics_export_text({"a", "b"}, &short_tr, false), std::string("a\nb\n"));                 // a translation of another length is not used
+    CHECK_EQ(mousiki::lyrics_export_text({"a", "b"}, &short_tr, false), std::string("a\nb\n")); // a translation of another length is not used
 }
 
 #include "lyrics_fetcher.h"
@@ -449,19 +455,22 @@ TEST(lyrics_translations_are_kept_per_language_and_service) {
     const std::vector<std::string> plain = {"a", "b"};
     auto make = [&](const char* svc, const char* l1) {
         LyricsTranslation t;
-        t.ok = true; t.from = "ja"; t.service = svc; t.lines = {l1, "second"};
+        t.ok = true;
+        t.from = "ja";
+        t.service = svc;
+        t.lines = {l1, "second"};
         return t;
     };
     CHECK(save_lyrics_translation(track, v, "en", plain, make("google", "G1")));
     CHECK(save_lyrics_translation(track, v, "en", plain, make("mymemory", "M1")));
     auto list = list_lyrics_translations(track, v, plain);
-    CHECK_EQ(list.size(), static_cast<size_t>(2));          // both are kept
+    CHECK_EQ(list.size(), static_cast<size_t>(2)); // both are kept
     LyricsTranslation got;
     CHECK(load_lyrics_translation(track, v, "en", plain, got, "google"));
     CHECK_EQ(got.lines[0], std::string("G1"));
     CHECK(load_lyrics_translation(track, v, "en", plain, got, "mymemory"));
     CHECK_EQ(got.lines[0], std::string("M1"));
-    CHECK(save_lyrics_translation(track, v, "en", plain, make("google", "G2")));   // the same service again: only its own is replaced
+    CHECK(save_lyrics_translation(track, v, "en", plain, make("google", "G2"))); // the same service again: only its own is replaced
     list = list_lyrics_translations(track, v, plain);
     CHECK_EQ(list.size(), static_cast<size_t>(2));
     CHECK(load_lyrics_translation(track, v, "en", plain, got, "google"));
@@ -474,9 +483,15 @@ TEST(lyrics_translations_are_kept_per_language_and_service) {
         CHECK(save_lyrics_translation(track, v, "de", plain, x));
         const fs::path legacy = lyrics_translation_file(track, v, "de");
         std::string body;
-        { std::ifstream f(legacy, std::ios::binary); body.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>()); }
+        {
+            std::ifstream f(legacy, std::ios::binary);
+            body.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+        }
         body.replace(body.find("svc=-"), 5, "svc=google");
-        { std::ofstream f(legacy, std::ios::binary | std::ios::trunc); f << body; }
+        {
+            std::ofstream f(legacy, std::ios::binary | std::ios::trunc);
+            f << body;
+        }
         list = list_lyrics_translations(track, v, plain);
         CHECK_EQ(list.size(), static_cast<size_t>(3));
         CHECK(load_lyrics_translation(track, v, "de", plain, got, "google"));
@@ -504,26 +519,26 @@ TEST(a_lyrics_file_can_be_assigned_to_a_track_by_hand) {
     { std::ofstream(b, std::ios::binary) << "[00:01.00]other text\n"; }
     { std::ofstream(e, std::ios::binary) << "  \n"; }
     std::string err;
-    CHECK(!assign_lyrics_file(track, dir / "nothing.lrc", &err));      // no such file
+    CHECK(!assign_lyrics_file(track, dir / "nothing.lrc", &err)); // no such file
     CHECK(!err.empty());
-    CHECK(!assign_lyrics_file(track, e, &err));                        // nothing in it
+    CHECK(!assign_lyrics_file(track, e, &err)); // nothing in it
     CHECK(assign_lyrics_file(track, a, &err));
     auto v = list_lyrics_versions(track);
-    CHECK_EQ(v.size(), static_cast<size_t>(1));                        // the copy in use
+    CHECK_EQ(v.size(), static_cast<size_t>(1)); // the copy in use
     CHECK(v[0].active);
-    CHECK(assign_lyrics_file(track, a, &err));                         // the same text again: nothing changes
+    CHECK(assign_lyrics_file(track, a, &err)); // the same text again: nothing changes
     CHECK_EQ(list_lyrics_versions(track).size(), static_cast<size_t>(1));
-    CHECK(assign_lyrics_file(track, b, &err));                         // another one: the first is put aside, not lost
+    CHECK(assign_lyrics_file(track, b, &err)); // another one: the first is put aside, not lost
     v = list_lyrics_versions(track);
     CHECK_EQ(v.size(), static_cast<size_t>(2));
     CHECK(lyrics_added_manually(track));
-    CHECK_EQ(lyrics_manual_origin_name(track), b.filename().string());   // the copy remembers the file it came from
-    CHECK(unassign_lyrics_file(track, &err));                          // the first one comes back, the source file stays
+    CHECK_EQ(lyrics_manual_origin_name(track), b.filename().string()); // the copy remembers the file it came from
+    CHECK(unassign_lyrics_file(track, &err)); // the first one comes back, the source file stays
     CHECK(fs::exists(b));
-    CHECK(lyrics_added_manually(track));                               // it is the first manual one
-    CHECK(unassign_lyrics_file(track, &err));                          // nothing older: the track has no saved lyrics now
+    CHECK(lyrics_added_manually(track)); // it is the first manual one
+    CHECK(unassign_lyrics_file(track, &err)); // nothing older: the track has no saved lyrics now
     CHECK(!lyrics_added_manually(track));
-    CHECK(!unassign_lyrics_file(track, &err));                         // nothing manual left
+    CHECK(!unassign_lyrics_file(track, &err)); // nothing manual left
     fs::remove_all(dir, ec);
 }
 
@@ -542,18 +557,23 @@ TEST(a_refetch_keeps_lyrics_that_were_added_by_hand) {
     std::string err;
     CHECK(assign_lyrics_file(track, mine, &err));
     const LyricsResult r = fetch_synced_lyrics("Song", "Artist", script.string(), track, /*force_network=*/true, 10.0);
-    if (r.status == LyricsStatus::PythonMissing) { fs::remove_all(dir, ec); return; }   // (no Python here: nothing to test)
+    if (r.status == LyricsStatus::PythonMissing) {
+        fs::remove_all(dir, ec);
+        return;
+    } // (no Python here: nothing to test)
     CHECK(r.status == LyricsStatus::Ok);
-    CHECK(lyrics_added_manually(track));                                                     // still the copy in use
-    CHECK(r.raw_lrc.find("my own line") != std::string::npos);                               // and what the reader gets
+    CHECK(lyrics_added_manually(track)); // still the copy in use
+    CHECK(r.raw_lrc.find("my own line") != std::string::npos); // and what the reader gets
     bool older = false;
-    for (const auto& v : list_lyrics_versions(track)) if (!v.active && v.detail.find("lrclib") != std::string::npos) older = true;
-    CHECK(older);                                                                            // the fetched lyrics wait as an older version
+    for (const auto& v : list_lyrics_versions(track))
+        if (!v.active && v.detail.find("lrclib") != std::string::npos) older = true;
+    CHECK(older); // the fetched lyrics wait as an older version
     const LyricsResult again = fetch_synced_lyrics("Song", "Artist", script.string(), track, true, 10.0);
     CHECK(again.status == LyricsStatus::Ok);
     size_t n = 0;
-    for (const auto& v : list_lyrics_versions(track)) if (!v.active) ++n;
-    CHECK_EQ(n, static_cast<size_t>(1));                                                     // the same text is not saved twice
+    for (const auto& v : list_lyrics_versions(track))
+        if (!v.active) ++n;
+    CHECK_EQ(n, static_cast<size_t>(1)); // the same text is not saved twice
     fs::remove_all(dir, ec);
 }
 
@@ -562,22 +582,27 @@ TEST(the_kanji_cache_starts_again_when_the_readers_rules_change) {
     const fs::path file = fs::temp_directory_path() / "mousiki_kanji_cache_rules.txt";
     std::error_code ec;
     fs::remove(file, ec);
-    const std::string k1 = "\xE6\x9C\xAA\xE6\x9D\xA5\xE3\x81\xAE\xE7\xA9\xBA\xE4\xB8\x80";   // 未来の空一
-    const std::string k2 = "\xE6\x9C\xAA\xE6\x9D\xA5\xE3\x81\xAE\xE7\xA9\xBA\xE4\xBA\x8C";   // 未来の空二
-    const std::string k3 = "\xE6\x9C\xAA\xE6\x9D\xA5\xE3\x81\xAE\xE7\xA9\xBA\xE4\xB8\x89";   // 未来の空三
-    auto content = [&] { std::ifstream in(file, std::ios::binary); std::ostringstream o; o << in.rdbuf(); return o.str(); };
-    { std::ofstream(file, std::ios::binary) << k1 << "\tmirai no sora ichi\n"; }                 // an older file: no rules line
+    const std::string k1 = "\xE6\x9C\xAA\xE6\x9D\xA5\xE3\x81\xAE\xE7\xA9\xBA\xE4\xB8\x80"; // 未来の空一
+    const std::string k2 = "\xE6\x9C\xAA\xE6\x9D\xA5\xE3\x81\xAE\xE7\xA9\xBA\xE4\xBA\x8C"; // 未来の空二
+    const std::string k3 = "\xE6\x9C\xAA\xE6\x9D\xA5\xE3\x81\xAE\xE7\xA9\xBA\xE4\xB8\x89"; // 未来の空三
+    auto content = [&] {
+        std::ifstream in(file, std::ios::binary);
+        std::ostringstream o;
+        o << in.rdbuf();
+        return o.str();
+    };
+    { std::ofstream(file, std::ios::binary) << k1 << "\tmirai no sora ichi\n"; } // an older file: no rules line
     translit_set_kanji_cache_file(file.string(), "rules-A");
-    CHECK_EQ(content(), std::string("#rules rules-A\n"));                                         // emptied, now named
-    CHECK(transliterate(k1) != "mirai no sora ichi");                                             // (its reading is gone)
-    translit_kanji_found(k2, "mirai no sora ni");                                                 // a new reading is kept under the rules line
+    CHECK_EQ(content(), std::string("#rules rules-A\n")); // emptied, now named
+    CHECK(transliterate(k1) != "mirai no sora ichi"); // (its reading is gone)
+    translit_kanji_found(k2, "mirai no sora ni"); // a new reading is kept under the rules line
     CHECK_EQ(content(), "#rules rules-A\n" + k2 + "\tmirai no sora ni\n");
-    translit_set_kanji_cache_file(file.string(), "rules-A");                                      // the same rules: kept
+    translit_set_kanji_cache_file(file.string(), "rules-A"); // the same rules: kept
     CHECK_EQ(content(), "#rules rules-A\n" + k2 + "\tmirai no sora ni\n");
-    translit_set_kanji_cache_file(file.string(), "rules-B");                                      // other rules: made again
+    translit_set_kanji_cache_file(file.string(), "rules-B"); // other rules: made again
     CHECK_EQ(content(), std::string("#rules rules-B\n"));
     fs::remove(file, ec);
-    translit_kanji_found(k3, "mirai no sora san");                                                // a file that is not there yet starts with its rules line
+    translit_kanji_found(k3, "mirai no sora san"); // a file that is not there yet starts with its rules line
     CHECK_EQ(content(), "#rules rules-B\n" + k3 + "\tmirai no sora san\n");
     translit_set_kanji_cache_file(std::string());
     fs::remove(file, ec);
@@ -592,7 +617,7 @@ TEST(manual_translations_are_numbered_and_listed_after_the_machine_ones) {
     CHECK_EQ(translate_service_name("manual3"), std::string("Manual Translation 3"));
     CHECK_EQ(translate_next_manual_service({}), std::string("manual"));
     CHECK_EQ(translate_next_manual_service({{"en", "", "google"}, {"en", "", "manual"}}), std::string("manual2"));
-    CHECK_EQ(translate_next_manual_service({{"en", "", "manual"}, {"de", "", "manual3"}}), std::string("manual2"));   // a gap is filled
+    CHECK_EQ(translate_next_manual_service({{"en", "", "manual"}, {"de", "", "manual3"}}), std::string("manual2")); // a gap is filled
 
     const fs::path dir = fs::temp_directory_path() / "mousiki_tr_manual";
     std::error_code ec;
@@ -605,7 +630,9 @@ TEST(manual_translations_are_numbered_and_listed_after_the_machine_ones) {
     const std::vector<std::string> plain = {"a", "", "b"};
     auto make = [&](const char* svc, const char* l1) {
         LyricsTranslation t;
-        t.ok = true; t.service = svc; t.lines = {l1, "", "second"};
+        t.ok = true;
+        t.service = svc;
+        t.lines = {l1, "", "second"};
         return t;
     };
     CHECK(save_lyrics_translation(track, v, "en", plain, make("manual2", "M2")));
@@ -622,7 +649,7 @@ TEST(manual_translations_are_numbered_and_listed_after_the_machine_ones) {
     LyricsTranslation got;
     CHECK(load_lyrics_translation(track, v, "en", plain, got, "manual2"));
     CHECK_EQ(got.lines[0], std::string("M2"));
-    CHECK(!load_lyrics_translation(track, v, "en", {"a", "", "other"}, got, "manual2"));   // other lyrics: ignored
+    CHECK(!load_lyrics_translation(track, v, "en", {"a", "", "other"}, got, "manual2")); // other lyrics: ignored
     CHECK(delete_lyrics_translation(track, v, "fr", "manual"));
     CHECK_EQ(list_lyrics_translations(track, v, plain).size(), static_cast<size_t>(2));
     fs::remove_all(dir, ec);
@@ -632,6 +659,6 @@ TEST(latin_wo_changes_the_particle_of_a_reader_text) {
     translit_set_style(false, false);
     const std::string a = transliterate_as("あいをこめて", -1, 0, -1);
     const std::string b = transliterate_as("あいをこめて", -1, 1, -1);
-    CHECK(a != b);   // (wo / o: the two differ)
+    CHECK(a != b); // (wo / o: the two differ)
     CHECK(b.find("wo") != std::string::npos);
 }

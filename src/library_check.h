@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 struct LcFile {
     std::string path;      // UTF-8
@@ -37,7 +37,11 @@ struct LcGroup {
     std::vector<LcMember> members;    // sorted: the shortest path / the same-folder ones together, the first is the one to keep by default
     bool rested = false;              // "let it rest": a decision that this is deliberate
     long long extra_bytes = 0;        // what all members but the first take up
-    bool any_same_folder() const { for (const auto& m : members) if (m.same_folder) return true; return false; }
+    bool any_same_folder() const {
+        for (const auto& m : members)
+            if (m.same_folder) return true;
+        return false;
+    }
 };
 
 struct LcResult {
@@ -60,13 +64,14 @@ struct LcProgress {
 };
 
 // The 64-bit hash of a whole file (eight bytes a step); 0 when it cannot be read. `cancel` ends it early (then 0).
-uint64_t lc_hash_file(const std::string& path_utf8, const std::atomic<bool>* cancel = nullptr, long long max_bytes = 0);   // max_bytes > 0: only the first bytes (the quick hash)
+uint64_t lc_hash_file(const std::string& path_utf8, const std::atomic<bool>* cancel = nullptr,
+                      long long max_bytes = 0);   // max_bytes > 0: only the first bytes (the quick hash)
 
 // The groups. `rested` are the decisions "let it rest": a group whose members are all in one of those sets is marked rested. `hash` is the hash
 // function (the tests give their own). Stops early and returns what it has when progress->cancel is set.
 LcResult lc_find_duplicates(std::vector<LcFile> files, const std::vector<std::set<std::string>>& rested,
-                            const std::function<uint64_t(const std::string&)>& hash, LcProgress* progress = nullptr,
-                            int threads = 1, const std::function<uint64_t(const std::string&)>& quick_hash = {}, long long quick_bytes = 0);
+                            const std::function<uint64_t(const std::string&)>& hash, LcProgress* progress = nullptr, int threads = 1,
+                            const std::function<uint64_t(const std::string&)>& quick_hash = {}, long long quick_bytes = 0);
 // (threads > 1 calls `hash` and `quick_hash` from several threads at once. quick_hash is the hash of the first quick_bytes bytes: files of one size
 // whose quick hashes differ are not copies and are not read whole.)
 
@@ -81,4 +86,4 @@ std::vector<std::string> lc_report_lines(const LcResult& r, bool full);
 std::string lc_size_text(long long bytes);
 std::string lc_dur_text(long long ms);
 
-}  // namespace muisc
+}  // namespace mousiki

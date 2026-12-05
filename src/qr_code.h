@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc::qr {
+namespace mousiki::qr {
 
 // The modules of the code, row by row (true = dark), without the quiet zone; empty when the text is too long.
 std::vector<std::vector<bool>> encode(const std::string& text);
@@ -14,4 +14,4 @@ std::vector<std::vector<bool>> encode(const std::string& text);
 // with a quiet zone of `quiet` modules around it. Fixed colours (16 / 231), so it scans on every terminal scheme.
 std::vector<std::string> render_half_blocks(const std::vector<std::vector<bool>>& modules, int quiet = 2);
 
-} // namespace muisc::qr
+} // namespace mousiki::qr

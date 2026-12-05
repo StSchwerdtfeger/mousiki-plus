@@ -6,7 +6,7 @@
 #include <vector>
 #include "version.h"
 
-namespace muisc {
+namespace mousiki {
 
 inline const std::vector<std::string>& about_app_text() {
     // "v4.2.0" padded to the width of the column, so "Licence" keeps its place in any version.
@@ -33,4 +33,4 @@ inline const std::vector<std::string>& about_app_text() {
     return lines;
 }
 
-} // namespace muisc
+} // namespace mousiki

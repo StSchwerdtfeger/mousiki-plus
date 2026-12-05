@@ -3,7 +3,7 @@
 #pragma once
 #include "app.h"
 
-namespace muisc {
+namespace mousiki {
 
 struct App::QtpState {
     int stage = 0;                  // 0 = new / existing, 1 = pick the existing playlist
@@ -15,4 +15,4 @@ struct App::QtpState {
     std::string new_name;           // stage 2: the name of a new playlist
 };
 
-} // namespace muisc
+} // namespace mousiki

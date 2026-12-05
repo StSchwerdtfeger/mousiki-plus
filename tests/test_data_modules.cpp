@@ -16,8 +16,8 @@
 #include "tiny_json.h"
 #include "utf8_util.h"
 
-using namespace muisc;
-namespace tj = muisc::tinyjson;
+using namespace mousiki;
+namespace tj = mousiki::tinyjson;
 
 // ---- tiny_json --------------------------------------------------------------------------------------------------
 
@@ -133,21 +133,20 @@ TEST(lyrics_sanitizer_removes_the_hangul_filler_only) {
 
 TEST(lyrics_plain_lines_word_tags_without_spaces_still_separate_the_words) {
     // enhanced LRC as some services write it: <time>word<time>word, no space anywhere
-    const std::vector<std::string> lines = lyrics_plain_lines(
-        "[00:34.279]<00:34.279>Talking<00:35.429>away\n"
-        "[00:51.514]<00:51.514>Take<00:52.914>on<00:54.330>me<00:55.697>(Take<00:56.297>on<00:56.849>me)\n");
+    const std::vector<std::string> lines =
+        lyrics_plain_lines("[00:34.279]<00:34.279>Talking<00:35.429>away\n"
+                           "[00:51.514]<00:51.514>Take<00:52.914>on<00:54.330>me<00:55.697>(Take<00:56.297>on<00:56.849>me)\n");
     CHECK_EQ(lines.size(), static_cast<size_t>(2));
     CHECK_EQ(lines[0], std::string("Talking away"));
     CHECK_EQ(lines[1], std::string("Take on me (Take on me)"));
 }
 
 TEST(lyrics_plain_lines_strip_timestamps_tags_and_blank_runs) {
-    const std::string lrc =
-        "[ar:Some Artist]\n[ti:Some Title]\n[offset:+250]\n"
-        "[00:12.30]First line\r\n"
-        "[00:15.00]<00:15.00>Second <00:15.50>line\n"
-        "\n\n\n"
-        "[01:02.5]Third   line   with  gaps\n";
+    const std::string lrc = "[ar:Some Artist]\n[ti:Some Title]\n[offset:+250]\n"
+                            "[00:12.30]First line\r\n"
+                            "[00:15.00]<00:15.00>Second <00:15.50>line\n"
+                            "\n\n\n"
+                            "[01:02.5]Third   line   with  gaps\n";
     const std::vector<std::string> lines = lyrics_plain_lines(lrc);
     CHECK_EQ(lines.size(), static_cast<size_t>(4));
     CHECK_EQ(lines[0], std::string("First line"));
@@ -178,13 +177,12 @@ TEST(lrc_a_number_of_hundreds_of_digits_is_skipped_and_does_not_throw) {
 }
 
 TEST(lyrics_read_lines_keep_the_times_and_line_up_with_the_plain_lines) {
-    const std::string lrc =
-        "[ar:Some Artist]\n[offset:+250]\n"
-        "[00:12.30]First line\n"
-        "[00:15.00]<00:15.00>Second <00:15.50>line\n"
-        "\n\n"
-        "[01:02.5]Third line\n"
-        "plain line without a time\n";
+    const std::string lrc = "[ar:Some Artist]\n[offset:+250]\n"
+                            "[00:12.30]First line\n"
+                            "[00:15.00]<00:15.00>Second <00:15.50>line\n"
+                            "\n\n"
+                            "[01:02.5]Third line\n"
+                            "plain line without a time\n";
     double delay = 99.0;
     const std::vector<LyricLine> l = lyrics_read_lines(lrc, &delay);
     const std::vector<std::string> plain = lyrics_plain_lines(lrc);
@@ -229,7 +227,10 @@ TEST(playlist_save_load_list_and_remove) {
 
     const fs::path song = home.path() / "music" / "Artist One" / "Song A.mp3";
     fs::create_directories(song.parent_path());
-    { std::ofstream f(song, std::ios::binary); f << "x"; }
+    {
+        std::ofstream f(song, std::ios::binary);
+        f << "x";
+    }
 
     Playlist pl;
     pl.name = "Zebra mix";
@@ -283,7 +284,10 @@ TEST(saving_a_playlist_replaces_the_file_without_leaving_a_temp_file) {
     CHECK(back.has_value());
     if (back) CHECK_EQ(back->tracks.size(), static_cast<size_t>(2));
     int files = 0;
-    for (const auto& e : fs::directory_iterator(dir)) { ++files; CHECK(e.path().extension() == ".txt"); }   // no "Atomic.txt.tmp" left
+    for (const auto& e : fs::directory_iterator(dir)) {
+        ++files;
+        CHECK(e.path().extension() == ".txt");
+    }   // no "Atomic.txt.tmp" left
     CHECK_EQ(files, 1);
 }
 
@@ -293,8 +297,10 @@ TEST(playlist_file_ignores_comments_and_blank_lines) {
     fs::create_directories(dir);
     {
         std::ofstream f(dir / "hand.txt", std::ios::binary);
-        f << "# mousiki playlist: hand\r\n\r\n" << (home.path() / "a" / "One.mp3").string() << "\r\n"
-          << "# a comment\n" << (home.path() / "b" / "Two.mp3").string() << "\n";
+        f << "# mousiki playlist: hand\r\n\r\n"
+          << (home.path() / "a" / "One.mp3").string() << "\r\n"
+          << "# a comment\n"
+          << (home.path() / "b" / "Two.mp3").string() << "\n";
     }
     const auto pl = PlaylistManager::load(dir, "hand");
     CHECK(pl.has_value());
@@ -316,8 +322,11 @@ TEST(playlist_names_with_reserved_characters_round_trip) {
 TEST(imported_playlists_live_in_their_own_subfolder) {
     mt::TempHome home;
     const fs::path dir = home.path() / "playlists";
-    Playlist mine; mine.name = "Mine";
-    Playlist given; given.name = "Given"; given.imported = true;
+    Playlist mine;
+    mine.name = "Mine";
+    Playlist given;
+    given.name = "Given";
+    given.imported = true;
     CHECK(PlaylistManager::save(dir, mine));
     CHECK(PlaylistManager::save(dir, given));
     CHECK(fs::exists(dir / "Mine.txt"));
@@ -553,7 +562,11 @@ TEST(shuffle_bag_plays_every_track_once_before_any_comes_twice) {
     ShuffleBag two;
     std::vector<std::string> k2 = {"a", "b"};
     int cur = 0;
-    for (int i = 0; i < 6; ++i) { const int n = two.pick(k2, cur, rng); CHECK(n != cur); cur = n; }
+    for (int i = 0; i < 6; ++i) {
+        const int n = two.pick(k2, cur, rng);
+        CHECK(n != cur);
+        cur = n;
+    }
     ShuffleBag one;
     CHECK_EQ(one.pick({"x"}, 0, rng), 0);
 }
@@ -604,9 +617,23 @@ TEST(a_missing_playlist_track_is_relinked_only_when_it_is_clear) {
 TEST(snapshot_keeps_the_length_of_a_queued_entry_and_drops_nonsense) {
     mt::TempHome home;
     SnapshotData d;
-    SnapshotTrack a; a.is_local = false; a.video_id = "abc"; a.title = "A"; a.duration_sec = 215.5; d.queue.push_back(a);
-    SnapshotTrack b; b.is_local = false; b.video_id = "def"; b.title = "B"; d.queue.push_back(b);              // no length known
-    SnapshotTrack c; c.is_local = false; c.video_id = "ghi"; c.title = "C"; c.duration_sec = 1e300; d.queue.push_back(c);   // a wrong figure is not saved
+    SnapshotTrack a;
+    a.is_local = false;
+    a.video_id = "abc";
+    a.title = "A";
+    a.duration_sec = 215.5;
+    d.queue.push_back(a);
+    SnapshotTrack b;
+    b.is_local = false;
+    b.video_id = "def";
+    b.title = "B";
+    d.queue.push_back(b);              // no length known
+    SnapshotTrack c;
+    c.is_local = false;
+    c.video_id = "ghi";
+    c.title = "C";
+    c.duration_sec = 1e300;
+    d.queue.push_back(c);   // a wrong figure is not saved
     save_snapshot(d);
     SnapshotData back;
     CHECK(load_snapshot(back));

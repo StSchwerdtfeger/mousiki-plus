@@ -9,7 +9,7 @@
 #include "console_log.h"
 #include "translit.h"
 
-namespace muisc {
+namespace mousiki {
 
 void App::poll_name_lookup() {
     const auto now = std::chrono::steady_clock::now();
@@ -92,4 +92,4 @@ void App::poll_kanji_reader() {
     });
 }
 
-}  // namespace muisc
+}  // namespace mousiki

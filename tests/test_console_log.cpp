@@ -6,7 +6,7 @@
 #include <filesystem>
 #include <fstream>
 
-using namespace muisc;
+using namespace mousiki;
 
 #ifndef _WIN32
 TEST(console_log_keeps_the_last_session_and_4000_lines) {
@@ -24,7 +24,10 @@ TEST(console_log_keeps_the_last_session_and_4000_lines) {
     const auto all = log.lines();
     CHECK(fs::exists(home / ".cache" / "mousiki" / "logs" / "console_previous.log"));
     bool has_first = false, has_second = false;
-    for (const auto& l : all) { if (l.find("first 4199") != std::string::npos) has_first = true; if (l.find("second one") != std::string::npos) has_second = true; }
+    for (const auto& l : all) {
+        if (l.find("first 4199") != std::string::npos) has_first = true;
+        if (l.find("second one") != std::string::npos) has_second = true;
+    }
     CHECK(has_first);    // the end of the last session is there ...
     CHECK(has_second);   // ... above this session's lines
     CHECK(all.size() > 4000);
@@ -35,7 +38,10 @@ TEST(console_log_keeps_the_last_session_and_4000_lines) {
     CHECK(log.toggle_level() == LogVerbosity::Basic);
     log.log_verbose("not logged");
     bool a = false, b = false;
-    for (const auto& l : log.lines()) { if (l.find("only in verbose") != std::string::npos) a = true; if (l.find("not logged") != std::string::npos) b = true; }
+    for (const auto& l : log.lines()) {
+        if (l.find("only in verbose") != std::string::npos) a = true;
+        if (l.find("not logged") != std::string::npos) b = true;
+    }
     CHECK(a);
     CHECK(!b);
     fs::remove_all(home);

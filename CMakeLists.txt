@@ -118,7 +118,7 @@ if(APPLE)
   set(MEDIA_MAC_SOURCE "${CMAKE_SOURCE_DIR}/src/media_session_mac.mm")
   set_source_files_properties("${MEDIA_MAC_SOURCE}" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 endif()
-file(GLOB_RECURSE MUISC_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/*.cpp")
+file(GLOB_RECURSE MOUSIKI_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/*.cpp")
 set(KISSFFT_SOURCES "${KISSFFT_DIR}/kiss_fft.c" "${KISSFFT_DIR}/kiss_fftr.c")
 set_source_files_properties(${KISSFFT_SOURCES} PROPERTIES LANGUAGE C)
 if(MSVC)   # kissfft is vendored unchanged (third_party/): its size_t -> int conversions (C4267) are known and harmless, so MSVC is not asked about them
@@ -162,15 +162,30 @@ endif()
 # (mousiki_tests), which used to compile all of it a second time. Include paths, definitions and libraries are PUBLIC on it,
 # so main.cpp and the tests are built with the same settings.
 set(MOUSIKI_MAIN_SOURCE "${CMAKE_SOURCE_DIR}/src/main.cpp")
-set(MUISC_CORE_SOURCES ${MUISC_SOURCES})
-list(REMOVE_ITEM MUISC_CORE_SOURCES "${MOUSIKI_MAIN_SOURCE}")
-add_library(mousiki_core OBJECT ${MUISC_CORE_SOURCES} ${KISSFFT_SOURCES} ${MINIZ_SOURCES})
+set(MOUSIKI_CORE_SOURCES ${MOUSIKI_SOURCES})
+list(REMOVE_ITEM MOUSIKI_CORE_SOURCES "${MOUSIKI_MAIN_SOURCE}")
+add_library(mousiki_core OBJECT ${MOUSIKI_CORE_SOURCES} ${KISSFFT_SOURCES} ${MINIZ_SOURCES})
 add_executable(mousiki "${MOUSIKI_MAIN_SOURCE}")
 target_link_libraries(mousiki PRIVATE mousiki_core)
 target_include_directories(mousiki_core PUBLIC "${CMAKE_SOURCE_DIR}/src" "${MINIAUDIO_DIR}" "${KISSFFT_DIR}" "${MINIZ_DIR}")
 # The version shown on the ABOUT APP tabs (src/version.h) comes from project(... VERSION ...) above,
 # so a release only has to change that one line.
 target_compile_definitions(mousiki_core PUBLIC MOUSIKI_VERSION="${PROJECT_VERSION}")
+
+# Scrobbling to Last.fm (src/scrobble_service.cpp) needs an API key of the application. A release build can put one in (free at
+# https://www.last.fm/api/account/create): set the environment variables MOUSIKI_LASTFM_API_KEY and MOUSIKI_LASTFM_API_SECRET (32 hex
+# digits each) before the first cmake run -- the release workflow takes them from the repository secrets LASTFM_API_KEY /
+# LASTFM_API_SECRET -- or pass -DMOUSIKI_LASTFM_API_KEY=... -DMOUSIKI_LASTFM_API_SECRET=... (the environment keeps them out of logged
+# command lines). Without one, each user enters a key of their own in the SCROBBLING overlay. (ListenBrainz needs nothing.)
+set(MOUSIKI_LASTFM_API_KEY "$ENV{MOUSIKI_LASTFM_API_KEY}" CACHE STRING "Last.fm API key built into Mousiki (32 hex digits; empty: users enter their own)")
+set(MOUSIKI_LASTFM_API_SECRET "$ENV{MOUSIKI_LASTFM_API_SECRET}" CACHE STRING "The Last.fm shared secret that belongs to MOUSIKI_LASTFM_API_KEY")
+if(MOUSIKI_LASTFM_API_KEY AND MOUSIKI_LASTFM_API_SECRET)
+  if(NOT MOUSIKI_LASTFM_API_KEY MATCHES "^[0-9a-fA-F]+$" OR NOT MOUSIKI_LASTFM_API_SECRET MATCHES "^[0-9a-fA-F]+$")
+    message(FATAL_ERROR "MOUSIKI_LASTFM_API_KEY / MOUSIKI_LASTFM_API_SECRET: 32 hex digits each")
+  endif()
+  set_property(SOURCE "${CMAKE_SOURCE_DIR}/src/scrobble_service.cpp" APPEND PROPERTY COMPILE_DEFINITIONS
+               MOUSIKI_LASTFM_API_KEY="${MOUSIKI_LASTFM_API_KEY}" MOUSIKI_LASTFM_API_SECRET="${MOUSIKI_LASTFM_API_SECRET}")
+endif()
 
 # Precompiled header: app.h (with the standard headers it pulls in) preprocesses to about 127,000 lines and 52 sources include it, so
 # every full build parsed it 52 times. With the precompiled header it is parsed once per build (a full build is much shorter, most of
@@ -258,10 +273,10 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/scripts")
 endif()
 
 if(ANDROID)
-  target_compile_definitions(mousiki_core PUBLIC MUISC_PLATFORM_ANDROID=1 MA_ENABLE_ONLY_SPECIFIC_BACKENDS=1 MA_ENABLE_OPENSL=1)
+  target_compile_definitions(mousiki_core PUBLIC MOUSIKI_PLATFORM_ANDROID=1 MA_ENABLE_ONLY_SPECIFIC_BACKENDS=1 MA_ENABLE_OPENSL=1)
   target_link_libraries(mousiki_core PUBLIC OpenSLES log android)
 elseif(WIN32)
-  target_compile_definitions(mousiki_core PUBLIC MUISC_PLATFORM_WINDOWS=1 MA_ENABLE_ONLY_SPECIFIC_BACKENDS=1 MA_ENABLE_WASAPI=1)
+  target_compile_definitions(mousiki_core PUBLIC MOUSIKI_PLATFORM_WINDOWS=1 MA_ENABLE_ONLY_SPECIFIC_BACKENDS=1 MA_ENABLE_WASAPI=1)
   target_link_libraries(mousiki_core PUBLIC ole32 winmm ws2_32 iphlpapi shell32 gdi32 user32 psapi)   # gdi32 / user32: the font list (terminal_font.cpp)
   if(NOT MOUSIKI_WINDOWS_SMTC)
     target_compile_definitions(mousiki_core PUBLIC MOUSIKI_NO_SMTC=1)
@@ -291,12 +306,12 @@ elseif(WIN32)
                            /bigobj)
   endif()
 elseif(APPLE)
-  target_compile_definitions(mousiki_core PUBLIC MUISC_PLATFORM_MACOS=1 MA_ENABLE_ONLY_SPECIFIC_BACKENDS=1 MA_ENABLE_COREAUDIO=1)
+  target_compile_definitions(mousiki_core PUBLIC MOUSIKI_PLATFORM_MACOS=1 MA_ENABLE_ONLY_SPECIFIC_BACKENDS=1 MA_ENABLE_COREAUDIO=1)
   target_link_libraries(mousiki_core PUBLIC "-framework CoreAudio" "-framework AudioToolbox" "-framework CoreFoundation" "-framework AudioUnit"
                         "-framework Foundation" "-framework MediaPlayer")
   target_sources(mousiki_core PRIVATE "${MEDIA_MAC_SOURCE}")
 elseif(UNIX AND NOT APPLE)
-  target_compile_definitions(mousiki_core PUBLIC MUISC_PLATFORM_LINUX=1 MA_ENABLE_ONLY_SPECIFIC_BACKENDS=1 MA_ENABLE_PULSEAUDIO=1 MA_ENABLE_ALSA=1)
+  target_compile_definitions(mousiki_core PUBLIC MOUSIKI_PLATFORM_LINUX=1 MA_ENABLE_ONLY_SPECIFIC_BACKENDS=1 MA_ENABLE_PULSEAUDIO=1 MA_ENABLE_ALSA=1)
   # Note: miniaudio talks to PipeWire through its PulseAudio *and* ALSA
   # compatibility shims (pipewire-pulse / pipewire-alsa) — there is no
   # separate native "ma_backend_pipewire" enum in upstream miniaudio.
@@ -359,7 +374,7 @@ target_include_directories(mousiki_core PUBLIC "${CMAKE_SOURCE_DIR}/src_audio_bo
 # Compiler warnings for GCC / Clang (MinGW included; MSVC has /W3 above): -Wall -Wextra on Mousiki's own sources only,
 # so the vendored libraries (miniaudio, kissfft, miniz, chromaprint) stay quiet. Warnings never stop the build.
 option(MOUSIKI_WARNINGS "GCC/Clang: build Mousiki's own sources with -Wall -Wextra" ON)
-set(MOUSIKI_OWN_SOURCES ${MUISC_SOURCES} ${RADIO_MODE_SOURCES} ${AUDIO_BOOK_SOURCES})
+set(MOUSIKI_OWN_SOURCES ${MOUSIKI_SOURCES} ${RADIO_MODE_SOURCES} ${AUDIO_BOOK_SOURCES})
 list(FILTER MOUSIKI_OWN_SOURCES EXCLUDE REGEX "(^|/)src/miniaudio_impl\\.cpp$")
 if(MOUSIKI_WARNINGS AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   set_property(SOURCE ${MOUSIKI_OWN_SOURCES} APPEND PROPERTY COMPILE_OPTIONS -Wall -Wextra)
@@ -404,10 +419,10 @@ if(MOUSIKI_BUILD_RADIO_STANDALONE)
   target_compile_definitions(mousiki_radio PRIVATE MOUSIKI_VERSION="${PROJECT_VERSION}")
   # MA_ENABLE_NULL: lets MOUSIKI_RADIO_NULL=1 run the radio headless (tests, CI).
   if(ANDROID)
-    target_compile_definitions(mousiki_radio PRIVATE MUISC_PLATFORM_ANDROID=1 MA_ENABLE_ONLY_SPECIFIC_BACKENDS=1 MA_ENABLE_OPENSL=1 MA_ENABLE_NULL=1)
+    target_compile_definitions(mousiki_radio PRIVATE MOUSIKI_PLATFORM_ANDROID=1 MA_ENABLE_ONLY_SPECIFIC_BACKENDS=1 MA_ENABLE_OPENSL=1 MA_ENABLE_NULL=1)
     target_link_libraries(mousiki_radio PRIVATE OpenSLES log android)
   elseif(WIN32)
-    target_compile_definitions(mousiki_radio PRIVATE MUISC_PLATFORM_WINDOWS=1 MA_ENABLE_ONLY_SPECIFIC_BACKENDS=1 MA_ENABLE_WASAPI=1 MA_ENABLE_NULL=1
+    target_compile_definitions(mousiki_radio PRIVATE MOUSIKI_PLATFORM_WINDOWS=1 MA_ENABLE_ONLY_SPECIFIC_BACKENDS=1 MA_ENABLE_WASAPI=1 MA_ENABLE_NULL=1
                                NOMINMAX WIN32_LEAN_AND_MEAN _USE_MATH_DEFINES _CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_WARNINGS)
     target_link_libraries(mousiki_radio PRIVATE ole32 winmm ws2_32 iphlpapi shell32 gdi32 user32)
     if(NOT MOUSIKI_WINDOWS_SMTC)
@@ -417,12 +432,12 @@ if(MOUSIKI_BUILD_RADIO_STANDALONE)
       target_compile_options(mousiki_radio PRIVATE /utf-8 /EHsc /W3)
     endif()
   elseif(APPLE)
-    target_compile_definitions(mousiki_radio PRIVATE MUISC_PLATFORM_MACOS=1 MA_ENABLE_ONLY_SPECIFIC_BACKENDS=1 MA_ENABLE_COREAUDIO=1 MA_ENABLE_NULL=1)
+    target_compile_definitions(mousiki_radio PRIVATE MOUSIKI_PLATFORM_MACOS=1 MA_ENABLE_ONLY_SPECIFIC_BACKENDS=1 MA_ENABLE_COREAUDIO=1 MA_ENABLE_NULL=1)
     target_link_libraries(mousiki_radio PRIVATE "-framework CoreAudio" "-framework AudioToolbox" "-framework CoreFoundation" "-framework AudioUnit"
                           "-framework Foundation" "-framework MediaPlayer")
     target_sources(mousiki_radio PRIVATE "${MEDIA_MAC_SOURCE}")
   else()
-    target_compile_definitions(mousiki_radio PRIVATE MUISC_PLATFORM_LINUX=1 MA_ENABLE_ONLY_SPECIFIC_BACKENDS=1 MA_ENABLE_PULSEAUDIO=1 MA_ENABLE_ALSA=1 MA_ENABLE_NULL=1)
+    target_compile_definitions(mousiki_radio PRIVATE MOUSIKI_PLATFORM_LINUX=1 MA_ENABLE_ONLY_SPECIFIC_BACKENDS=1 MA_ENABLE_PULSEAUDIO=1 MA_ENABLE_ALSA=1 MA_ENABLE_NULL=1)
     target_link_libraries(mousiki_radio PRIVATE dl m)
   endif()
 endif()
@@ -430,7 +445,7 @@ endif()
 message(STATUS "mousiki: building for ${CMAKE_SYSTEM_NAME}")
 
 if(MOUSIKI_FUZZ)
-  foreach(t lyrics json remote playlist cue tags decoder id3)
+  foreach(t lyrics json remote playlist cue tags decoder id3 scrobble)
     add_executable(mousiki_fuzz_${t} ${CMAKE_SOURCE_DIR}/fuzz/fuzz_${t}.cpp)
     target_link_libraries(mousiki_fuzz_${t} PRIVATE mousiki_core)
     target_include_directories(mousiki_fuzz_${t} PRIVATE ${CMAKE_SOURCE_DIR}/fuzz)

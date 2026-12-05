@@ -10,8 +10,8 @@
 
 int main(int argc, char** argv) {
 #if defined(_WIN32)
-    muisc::win_bootstrap_env();
-    if (!muisc::win_console_init()) {
+    mousiki::win_bootstrap_env();
+    if (!mousiki::win_console_init()) {
         std::cerr << "mousiki_radio: this console does not support ANSI escape sequences (use Windows Terminal).\n";
         return 1;
     }
@@ -25,7 +25,7 @@ int main(int argc, char** argv) {
     std::setlocale(LC_NUMERIC, "C");
     const int rc = radio_main(argc, argv);
 #if defined(_WIN32)
-    muisc::win_console_restore();
+    mousiki::win_console_restore();
 #endif
     return is_mode_switch(rc) ? 0 : rc;
 }

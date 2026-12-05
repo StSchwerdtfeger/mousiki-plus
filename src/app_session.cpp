@@ -58,7 +58,7 @@
 #include <mach-o/dyld.h>
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 
 // ---------------------------------------------------------------------
@@ -152,7 +152,8 @@ void App::restore_snapshot(const SnapshotData& snap) {
 }
 
 void App::maybe_autosave() {
-    if (!settings_.autosave_enabled || audiobook_) return;   // (the audio book player must not overwrite the music player's session: it keeps its place in the .cue files)
+    if (!settings_.autosave_enabled || audiobook_)
+        return;   // (the audio book player must not overwrite the music player's session: it keeps its place in the .cue files)
     double delay = std::max(1, settings_.autosave_delay_sec);
     double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - last_autosave_at_).count();
     if (elapsed < delay) return;
@@ -167,9 +168,8 @@ void App::maybe_autosave() {
 std::string App::autosave_indicator_glyph() const {
     if (!settings_.autosave_enabled || !settings_.autosave_indicator) return "";
 
-    double t = autosave_pulse_active_
-             ? std::chrono::duration<double>(std::chrono::steady_clock::now() - autosave_pulse_started_at_).count()
-             : kAutosavePulseSeconds + 1.0; // idle -- well past the pulse window
+    double t = autosave_pulse_active_ ? std::chrono::duration<double>(std::chrono::steady_clock::now() - autosave_pulse_started_at_).count()
+                                      : kAutosavePulseSeconds + 1.0; // idle -- well past the pulse window
 
     std::string glyph = settings_.autosave_chr.empty() ? "\u2022" : settings_.autosave_chr;
 
@@ -220,13 +220,14 @@ void App::launch_bulk_add_async(const std::string& url) {
         std::lock_guard<std::mutex> lk(bulk_->add_mutex);
         pending_bulk_add_ = BulkAddResult{};
     }
-    bulk_->add_thread = std::thread([this, url]() { run_guarded("playlist add", [&] {
-        BulkAddResult res;
-        res.items = online_.list_playlist(url, &res.error);
-        res.success = res.error.empty() && !res.items.empty();
-        std::lock_guard<std::mutex> lk(bulk_->add_mutex);
-        pending_bulk_add_ = std::move(res);
-    }); 
+    bulk_->add_thread = std::thread([this, url]() {
+        run_guarded("playlist add", [&] {
+            BulkAddResult res;
+            res.items = online_.list_playlist(url, &res.error);
+            res.success = res.error.empty() && !res.items.empty();
+            std::lock_guard<std::mutex> lk(bulk_->add_mutex);
+            pending_bulk_add_ = std::move(res);
+        });
         // Same reasoning as launch_search_async(): the poll loop is gated on
         // this flag, so it is raised whether or not the work succeeded.
         bulk_->add_ready = true;
@@ -291,13 +292,20 @@ void App::commit_bulk_add(bool all) {
 void App::drop_temp_streams(const fs::path& keep, bool all) {
     for (size_t i = 0; i < temp_streams_.size();) {
         const TempStream t = temp_streams_[i];
-        if (!all && t.audio == keep) { ++i; continue; }
+        if (!all && t.audio == keep) {
+            ++i;
+            continue;
+        }
         temp_streams_.erase(temp_streams_.begin() + static_cast<std::ptrdiff_t>(i));
         std::error_code ec;
-        if (vd_.active && vd_.track == t.audio) { std::lock_guard<std::mutex> lk(vd_.child_m); if (vd_.child) vd_.child->kill(); }   // (its video is not wanted any more)
+        if (vd_.active && vd_.track == t.audio) {
+            std::lock_guard<std::mutex> lk(vd_.child_m);
+            if (vd_.child) vd_.child->kill();
+        }   // (its video is not wanted any more)
         if (!t.had_video) {
             const std::string v = VideoLinks::get().video_for(path_utf8(t.audio));
-            if (!v.empty() && v != "-" && VideoLinks::get().tracks_for(v).size() <= 1 && cache_.is_video_download_file(path_from_utf8(v))) {   // (a video that other songs use stays)
+            if (!v.empty() && v != "-" && VideoLinks::get().tracks_for(v).size() <= 1 &&
+                cache_.is_video_download_file(path_from_utf8(v))) {   // (a video that other songs use stays)
                 fs::remove(path_from_utf8(v), ec);
                 VideoLinks::get().remove(path_utf8(t.audio));
                 ++video_rev_;
@@ -308,4 +316,4 @@ void App::drop_temp_streams(const fs::path& keep, bool all) {
     }
 }
 
-} // namespace muisc
+} // namespace mousiki

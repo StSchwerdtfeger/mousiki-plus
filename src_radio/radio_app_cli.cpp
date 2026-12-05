@@ -13,8 +13,8 @@
 #include <set>
 #include <sstream>
 
-using namespace muisc::radio;
-namespace cli = muisc::cli;
+using namespace mousiki::radio;
+namespace cli = mousiki::cli;
 
 namespace {
 constexpr int kKeyCtrlR = 0x12;
@@ -31,7 +31,7 @@ void RadioApp::cli_typed(const std::string& raw) {
     if (c.hist.empty() || c.hist.back() != line) c.hist.push_back(line);
     if (c.hist.size() > 100) c.hist.erase(c.hist.begin());
     c.hist_pos = -1;
-    muisc::ConsoleLog::instance().log_basic("CLI: " + line);
+    mousiki::ConsoleLog::instance().log_basic("CLI: " + line);
     cli_run(line, cli::Origin::Typed);
     while (c.out.size() > 200) c.out.erase(c.out.begin());
 }
@@ -50,8 +50,12 @@ bool RadioApp::cli_search_key(KeyCtx& kc) {
             um.search = "c:";
             um.search_edit.to_end(um.search);
         } else {   // "cs:words" -- ENTER opens the script overlay with that search
-            um.search.clear(); um.search_edit.reset(); um.cursor = 0;
-            ui.refilter(); ui.refilter_main_lists(); set_search_focus(false);
+            um.search.clear();
+            um.search_edit.reset();
+            um.cursor = 0;
+            ui.refilter();
+            ui.refilter_main_lists();
+            set_search_focus(false);
             cliov_open("", rest);
         }
         return true;
@@ -62,7 +66,9 @@ bool RadioApp::cli_search_key(KeyCtx& kc) {
             if (!c.hist.empty()) {
                 const int n = static_cast<int>(c.hist.size());
                 c.hist_pos = k == 'A' ? (c.hist_pos < 0 ? n - 1 : std::max(0, c.hist_pos - 1))
-                                      : (c.hist_pos < 0 ? -1 : c.hist_pos + 1 >= n ? -1 : c.hist_pos + 1);
+                                      : (c.hist_pos < 0            ? -1
+                                             : c.hist_pos + 1 >= n ? -1
+                                                                   : c.hist_pos + 1);
                 um.search = "c:" + (c.hist_pos < 0 ? std::string() : c.hist[static_cast<size_t>(c.hist_pos)]);
                 um.search_edit.to_end(um.search);
             }
@@ -71,7 +77,10 @@ bool RadioApp::cli_search_key(KeyCtx& kc) {
     }
     if (is_c && k == kKeyCtrlRight) {   // complete the command word (CTRL+RIGHT, not TAB)
         const std::string done = cli_complete(rest);
-        if (!done.empty()) { um.search = "c:" + done; um.search_edit.to_end(um.search); }
+        if (!done.empty()) {
+            um.search = "c:" + done;
+            um.search_edit.to_end(um.search);
+        }
         return true;
     }
     return false;
@@ -93,7 +102,8 @@ void RadioApp::capture_status() {
         c.seen[i] = cur;
         if (cur.empty()) continue;
         std::string one = cur;
-        for (char& ch : one) if (ch == '\n' || ch == '\r' || ch == '\t') ch = ' ';
+        for (char& ch : one)
+            if (ch == '\n' || ch == '\r' || ch == '\t') ch = ' ';
         const std::time_t t = std::time(nullptr);
         std::tm tmv{};
 #if defined(_WIN32)
@@ -127,34 +137,55 @@ bool RadioApp::key_console(KeyCtx& kc) {
     const bool key_console_again = !arrow && k == key_of(cfg, "Console");
     if (c.pane == 2) {   // the command line: every key is typed ([C] does not close it: ESC clears the line first, a second ESC closes)
         if (!arrow && k == 27) {
-            if (!c.buf.empty()) { c.buf.clear(); c.edit.reset(); ui.model.cli.hist_pos = -1; }
-            else { c.open = false; set_text_entry(ui.model.search_focus); }
-        } else if (!arrow && k == 9) { c.pane = 0; set_text_entry(false); }   // (the boxes go round: log, status messages, command line)
-        else if (!arrow && (k == 13 || k == 10)) { cli_typed(c.buf); c.buf.clear(); c.edit.reset(); }
-        else if (arrow && (k == 'A' || k == 'B')) {
+            if (!c.buf.empty()) {
+                c.buf.clear();
+                c.edit.reset();
+                ui.model.cli.hist_pos = -1;
+            } else {
+                c.open = false;
+                set_text_entry(ui.model.search_focus);
+            }
+        } else if (!arrow && k == 9) {
+            c.pane = 0;
+            set_text_entry(false);
+        }   // (the boxes go round: log, status messages, command line)
+        else if (!arrow && (k == 13 || k == 10)) {
+            cli_typed(c.buf);
+            c.buf.clear();
+            c.edit.reset();
+        } else if (arrow && (k == 'A' || k == 'B')) {
             CliTyped& h = ui.model.cli;
             if (!h.hist.empty()) {
                 const int n = static_cast<int>(h.hist.size());
                 h.hist_pos = k == 'A' ? (h.hist_pos < 0 ? n - 1 : std::max(0, h.hist_pos - 1))
-                                      : (h.hist_pos < 0 ? -1 : h.hist_pos + 1 >= n ? -1 : h.hist_pos + 1);
+                                      : (h.hist_pos < 0            ? -1
+                                             : h.hist_pos + 1 >= n ? -1
+                                                                   : h.hist_pos + 1);
                 c.buf = h.hist_pos < 0 ? std::string() : h.hist[static_cast<size_t>(h.hist_pos)];
                 c.edit.to_end(c.buf);
             }
         } else if (k == kKeyCtrlRight) {
             const std::string done = cli_complete(c.buf);
-            if (!done.empty()) { c.buf = done; c.edit.to_end(c.buf); }
+            if (!done.empty()) {
+                c.buf = done;
+                c.edit.to_end(c.buf);
+            }
         } else if (edit_text_key(c.buf, c.edit, k, 200, &c.note)) ui.model.cli.hist_pos = -1;
         return true;
     }
-    if (!arrow && (k == 27 || key_console_again || k == 'q' || k == 'Q')) { c.open = false; set_text_entry(ui.model.search_focus); }
-    else if (!arrow && k == 9) {   // TAB: the next box that is there (log -> status messages -> command line -> log)
+    if (!arrow && (k == 27 || key_console_again || k == 'q' || k == 'Q')) {
+        c.open = false;
+        set_text_entry(ui.model.search_focus);
+    } else if (!arrow && k == 9) {   // TAB: the next box that is there (log -> status messages -> command line -> log)
         int next = c.pane;
-        for (int i = 0; i < 3; ++i) { next = (next + 1) % 3; if (c.has[next]) break; }
+        for (int i = 0; i < 3; ++i) {
+            next = (next + 1) % 3;
+            if (c.has[next]) break;
+        }
         c.pane = next;
         set_text_entry(c.pane == 2);
-    }
-    else if (!arrow && (k == 'v' || k == 'V')) {
-        const bool on = muisc::ConsoleLog::instance().toggle_level() == muisc::LogVerbosity::Verbose;
+    } else if (!arrow && (k == 'v' || k == 'V')) {
+        const bool on = mousiki::ConsoleLog::instance().toggle_level() == mousiki::LogVerbosity::Verbose;
         ui.model.notice = on ? "verbose log: on (this session)" : "verbose log: off";
         notice_until = ui.model.t_sec + 4;
     } else if (arrow && (k == 'A' || k == 'B')) {
@@ -176,19 +207,24 @@ void RadioApp::cliov_refresh() {
     o.names.clear();
     o.names.push_back("startup");
     o.names.push_back("aliases");
-    for (const std::string& n : all) if (n != "startup" && n != "aliases") o.names.push_back(n);
+    for (const std::string& n : all)
+        if (n != "startup" && n != "aliases") o.names.push_back(n);
     o.texts.clear();
     for (const std::string& n : o.names) {
         std::vector<std::string> l;
         std::string err, t;
-        if (cli::read_script(n, l, err)) for (const std::string& x : l) t += x + "\n";
+        if (cli::read_script(n, l, err))
+            for (const std::string& x : l) t += x + "\n";
         o.texts.push_back(t);
     }
-    const std::string cur = (o.sel >= 0 && o.sel < static_cast<int>(o.shown.size())) ? o.names[static_cast<size_t>(o.shown[static_cast<size_t>(o.sel)])] : std::string();
+    const std::string cur =
+        (o.sel >= 0 && o.sel < static_cast<int>(o.shown.size())) ? o.names[static_cast<size_t>(o.shown[static_cast<size_t>(o.sel)])] : std::string();
     o.shown.clear();
-    for (size_t i = 0; i < o.names.size(); ++i) if (cli::script_matches(o.names[i], o.texts[i], o.filter)) o.shown.push_back(static_cast<int>(i));
+    for (size_t i = 0; i < o.names.size(); ++i)
+        if (cli::script_matches(o.names[i], o.texts[i], o.filter)) o.shown.push_back(static_cast<int>(i));
     o.sel = 0;
-    for (size_t i = 0; i < o.shown.size(); ++i) if (!cur.empty() && o.names[static_cast<size_t>(o.shown[i])] == cur) o.sel = static_cast<int>(i);
+    for (size_t i = 0; i < o.shown.size(); ++i)
+        if (!cur.empty() && o.names[static_cast<size_t>(o.shown[i])] == cur) o.sel = static_cast<int>(i);
     o.scroll = std::clamp(o.scroll, 0, std::max(0, static_cast<int>(o.shown.size()) - 1));
 }
 
@@ -200,8 +236,13 @@ void RadioApp::cliov_load(const std::string& name) {
     if (l.empty()) l.push_back("");
     o.lines = l;
     o.cur = name;
-    o.cy = 0; o.cx = o.anchor = 0; o.top = 0; o.mark = -1; o.help_open = false;
-    o.dirty = false; o.discard_armed = false;
+    o.cy = 0;
+    o.cx = o.anchor = 0;
+    o.top = 0;
+    o.mark = -1;
+    o.help_open = false;
+    o.dirty = false;
+    o.discard_armed = false;
     o.note.clear();
 }
 
@@ -214,8 +255,12 @@ void RadioApp::cliov_open(const std::string& name, const std::string& filter, bo
     o.from_settings = from_settings;
     cliov_refresh();
     if (!name.empty()) {
-        for (size_t i = 0; i < o.shown.size(); ++i) if (o.names[static_cast<size_t>(o.shown[i])] == name) o.sel = static_cast<int>(i);
-        if (cli::valid_name(name)) { cliov_load(name); o.focus = 1; }
+        for (size_t i = 0; i < o.shown.size(); ++i)
+            if (o.names[static_cast<size_t>(o.shown[i])] == name) o.sel = static_cast<int>(i);
+        if (cli::valid_name(name)) {
+            cliov_load(name);
+            o.focus = 1;
+        }
     } else if (!o.shown.empty() && !filter.empty()) {
         o.sel = 0;
         cliov_load(o.names[static_cast<size_t>(o.shown[0])]);
@@ -226,15 +271,21 @@ void RadioApp::cliov_open(const std::string& name, const std::string& filter, bo
 
 bool RadioApp::cliov_save() {
     CliOvModel& o = ui.model.cliov;
-    if (o.cur.empty()) { o.note = "no script: [n] makes a new one"; return false; }
+    if (o.cur.empty()) {
+        o.note = "no script: [n] makes a new one";
+        return false;
+    }
     std::vector<std::string> l = o.lines;
     while (l.size() > 1 && l.back().empty()) l.pop_back();
     std::string err;
-    if (!cli::write_script(o.cur, l, err)) { o.note = err; return false; }
+    if (!cli::write_script(o.cur, l, err)) {
+        o.note = err;
+        return false;
+    }
     o.dirty = false;
     o.discard_armed = false;
     o.note = "saved " + o.cur + ".cli";
-    muisc::ConsoleLog::instance().log_basic("CLI: saved script " + o.cur);
+    mousiki::ConsoleLog::instance().log_basic("CLI: saved script " + o.cur);
     cliov_refresh();
     return true;
 }
@@ -248,21 +299,32 @@ void RadioApp::cliov_run(bool from_editor) {
         else {
             label = o.names[static_cast<size_t>(o.shown[static_cast<size_t>(std::clamp(o.sel, 0, static_cast<int>(o.shown.size()) - 1))])];
             std::string err;
-            if (!cli::read_script(label, lines, err)) { o.out.push_back("error: " + err); return; }
+            if (!cli::read_script(label, lines, err)) {
+                o.out.push_back("error: " + err);
+                return;
+            }
         }
     }
-    if (label.empty()) { o.note = "nothing to run"; return; }
-    if (label == "aliases") { o.note = "aliases.cli is the alias list; it is not run"; return; }
+    if (label.empty()) {
+        o.note = "nothing to run";
+        return;
+    }
+    if (label == "aliases") {
+        o.note = "aliases.cli is the alias list; it is not run";
+        return;
+    }
     o.out.push_back("> run " + label + (from_editor && o.dirty ? " (the editor text, not saved)" : ""));
     cli::Job job;
     job.origin = cli::Origin::Script;   // (a script: caution commands need force)
     job.to_overlay = true;
     job.label = label;
     for (const std::string& l : lines) job.lines.push_back(l);
-    muisc::ConsoleLog::instance().log_basic("CLI: running script " + label + " from the editor");
+    mousiki::ConsoleLog::instance().log_basic("CLI: running script " + label + " from the editor");
     cli_step(job);
-    if (job.lines.empty() && !job.waiting) { o.out.push_back(job.failed ? "(stopped by an error)" : "(done)"); cli_finish(job); }
-    else cli_jobs.push_back(std::move(job));
+    if (job.lines.empty() && !job.waiting) {
+        o.out.push_back(job.failed ? "(stopped by an error)" : "(done)");
+        cli_finish(job);
+    } else cli_jobs.push_back(std::move(job));
     while (o.out.size() > 100) o.out.erase(o.out.begin());
 }
 
@@ -275,32 +337,49 @@ bool RadioApp::key_cliov(KeyCtx& kc) {
     auto line_end = [&] { o.cx = o.anchor = o.lines[static_cast<size_t>(o.cy)].size(); };
     auto fit_cx = [&] { o.cx = o.anchor = std::min(o.cx, o.lines[static_cast<size_t>(o.cy)].size()); };
     auto select_name = [&](const std::string& n) {
-        for (size_t i = 0; i < o.shown.size(); ++i) if (o.names[static_cast<size_t>(o.shown[i])] == n) o.sel = static_cast<int>(i);
+        for (size_t i = 0; i < o.shown.size(); ++i)
+            if (o.names[static_cast<size_t>(o.shown[i])] == n) o.sel = static_cast<int>(i);
     };
 
     if (o.help_open) {   // the list of the commands ([h]): UP / DOWN / PgUp / PgDn / HOME / END move, ESC, ENTER or h close it
         const int total = static_cast<int>(radio_command_list().size());
         const int page = std::max(1, o.rows - 1);
-        if (arrow && (key == 'A' || key == 'B')) o.help_sel += (key == 'A' ? -1 : 1) * (last_key_was_ctrl() ? 1000000 : (shifted || last_key_was_page()) ? page : 1);
+        if (arrow && (key == 'A' || key == 'B'))
+            o.help_sel += (key == 'A' ? -1 : 1) * (last_key_was_ctrl() ? 1000000 : (shifted || last_key_was_page()) ? page : 1);
         else if (!arrow && key == kKeyHome) o.help_sel = 0;
         else if (!arrow && key == kKeyEnd) o.help_sel = total - 1;
-        else if (!arrow && (key == 27 || key == 13 || key == 10 || key == 'h' || key == 'H' || key == 'q')) { o.help_open = false; return true; }
+        else if (!arrow && (key == 27 || key == 13 || key == 10 || key == 'h' || key == 'H' || key == 'q')) {
+            o.help_open = false;
+            return true;
+        }
         o.help_sel = std::clamp(o.help_sel, 0, std::max(0, total - 1));
         return true;
     }
     if (o.prompt == 1 || o.prompt == 2) {   // a name: a new script / the new name of the one selected
-        if (!arrow && key == 27) { o.prompt = 0; o.note.clear(); return true; }
+        if (!arrow && key == 27) {
+            o.prompt = 0;
+            o.note.clear();
+            return true;
+        }
         if (!arrow && (key == 13 || key == 10)) {
             const std::string n = cli::trim(o.name_buf);
             std::string err;
-            if (!cli::valid_name(n)) { o.note = "a name has letters, digits, - _ . only"; return true; }
+            if (!cli::valid_name(n)) {
+                o.note = "a name has letters, digits, - _ . only";
+                return true;
+            }
             if (o.prompt == 1) {
                 bool exists = false;
-                for (const std::string& x : o.names) if (x == n) exists = true;
-                if (exists && cli::script_path(n) != std::filesystem::path() && std::filesystem::exists(cli::script_path(n))) { o.note = "\"" + n + "\" exists already"; return true; }
+                for (const std::string& x : o.names)
+                    if (x == n) exists = true;
+                if (exists && cli::script_path(n) != std::filesystem::path() && std::filesystem::exists(cli::script_path(n))) {
+                    o.note = "\"" + n + "\" exists already";
+                    return true;
+                }
                 cliov_load(n);
                 o.lines = {"# " + n, ""};
-                o.cy = 1; o.cx = o.anchor = 0;
+                o.cy = 1;
+                o.cx = o.anchor = 0;
                 o.dirty = true;
                 o.focus = 1;
                 o.prompt = 0;
@@ -312,7 +391,10 @@ bool RadioApp::key_cliov(KeyCtx& kc) {
             } else {
                 const std::string from = o.names.empty() || o.shown.empty() ? std::string() : o.names[static_cast<size_t>(o.shown[static_cast<size_t>(o.sel)])];
                 std::string extra;
-                if (!cli::rename_script(from, n, err, &extra)) { o.note = err; return true; }
+                if (!cli::rename_script(from, n, err, &extra)) {
+                    o.note = err;
+                    return true;
+                }
                 if (o.cur == from) o.cur = n;
                 else if (o.cur == n && !o.dirty) cliov_load(n);   // (the file of that name is another one now: show it)
                 o.prompt = 0;
@@ -331,33 +413,68 @@ bool RadioApp::key_cliov(KeyCtx& kc) {
             std::string err;
             if (cli::trash_script(n, err)) {
                 o.note = n + " moved to the folder deleted/ of the cli folder";
-                if (o.cur == n) { o.cur.clear(); o.lines = {""}; o.dirty = false; o.cy = 0; o.cx = o.anchor = 0; }
+                if (o.cur == n) {
+                    o.cur.clear();
+                    o.lines = {""};
+                    o.dirty = false;
+                    o.cy = 0;
+                    o.cx = o.anchor = 0;
+                }
             } else o.note = err;
             o.prompt = 0;
             cliov_refresh();
-        } else if (!arrow) { o.prompt = 0; o.note = "not deleted"; }
+        } else if (!arrow) {
+            o.prompt = 0;
+            o.note = "not deleted";
+        }
         return true;
     }
     if (o.filtering) {   // the search field of the library
-        if (!arrow && (key == 27 || key == 13 || key == 10)) { o.filtering = false; return true; }
+        if (!arrow && (key == 27 || key == 13 || key == 10)) {
+            o.filtering = false;
+            return true;
+        }
         if (arrow && (key == 'A' || key == 'B')) o.filtering = false;
         else {
-            if (edit_text_key(o.filter, o.fedit, key, 80, &o.note)) { cliov_refresh(); o.sel = 0; o.scroll = 0; }
+            if (edit_text_key(o.filter, o.fedit, key, 80, &o.note)) {
+                cliov_refresh();
+                o.sel = 0;
+                o.scroll = 0;
+            }
             return true;
         }
     }
-    if (!arrow && key == 27 && o.focus == 1 && o.mark >= 0) { o.mark = -1; o.note.clear(); return true; }   // (the first ESC only takes the marks away)
+    if (!arrow && key == 27 && o.focus == 1 && o.mark >= 0) {
+        o.mark = -1;
+        o.note.clear();
+        return true;
+    }   // (the first ESC only takes the marks away)
     if (!arrow && key == 27) {
-        if (o.dirty && !o.discard_armed) { o.discard_armed = true; o.note = "unsaved changes: CTRL+S saves, ESC again closes without saving"; return true; }
-        o.dirty = false; o.discard_armed = false;
+        if (o.dirty && !o.discard_armed) {
+            o.discard_armed = true;
+            o.note = "unsaved changes: CTRL+S saves, ESC again closes without saving";
+            return true;
+        }
+        o.dirty = false;
+        o.discard_armed = false;
         o.open = false;
         o.from_settings = false;
         set_text_entry(ui.model.con.open ? ui.model.con.pane == 2 : ui.model.search_focus);
         return true;
     }
-    if (!arrow && key == 9) { o.focus ^= 1; o.mark = -1; return true; }
-    if (!arrow && key == kKeyCtrlS) { cliov_save(); return true; }
-    if (!arrow && key == kKeyCtrlR) { cliov_run(o.focus == 1); return true; }
+    if (!arrow && key == 9) {
+        o.focus ^= 1;
+        o.mark = -1;
+        return true;
+    }
+    if (!arrow && key == kKeyCtrlS) {
+        cliov_save();
+        return true;
+    }
+    if (!arrow && key == kKeyCtrlR) {
+        cliov_run(o.focus == 1);
+        return true;
+    }
     o.discard_armed = false;
 
     if (o.focus == 0) {   // the library
@@ -365,7 +482,11 @@ bool RadioApp::key_cliov(KeyCtx& kc) {
         auto pick = [&] {
             if (n == 0) return;
             const std::string name = o.names[static_cast<size_t>(o.shown[static_cast<size_t>(o.sel)])];
-            if (o.dirty && name != o.cur && !o.discard_armed) { o.discard_armed = true; o.note = "unsaved changes in " + o.cur + ": CTRL+S first, or the same key again to discard them"; return; }
+            if (o.dirty && name != o.cur && !o.discard_armed) {
+                o.discard_armed = true;
+                o.note = "unsaved changes in " + o.cur + ": CTRL+S first, or the same key again to discard them";
+                return;
+            }
             cliov_load(name);
             o.focus = 1;
         };
@@ -374,18 +495,53 @@ bool RadioApp::key_cliov(KeyCtx& kc) {
             o.sel = std::clamp(o.sel + (key == 'A' ? -step : step), 0, std::max(0, n - 1));
             return true;
         }
-        if (!arrow && (key == 13 || key == 10 || key == 'e' || key == 'E')) { pick(); return true; }
-        if (!arrow && key == '/') { o.filtering = true; o.fedit.to_end(o.filter); return true; }
-        if (!arrow && (key == 'n' || key == 'N')) { o.prompt = 1; o.name_buf.clear(); o.nedit.reset(); o.note = "name of the new script:"; return true; }
-        if (!arrow && (key == 'm' || key == 'M') && n > 0) { o.prompt = 2; o.name_buf = o.names[static_cast<size_t>(o.shown[static_cast<size_t>(o.sel)])]; o.nedit.to_end(o.name_buf); o.note = "new name:"; return true; }
+        if (!arrow && (key == 13 || key == 10 || key == 'e' || key == 'E')) {
+            pick();
+            return true;
+        }
+        if (!arrow && key == '/') {
+            o.filtering = true;
+            o.fedit.to_end(o.filter);
+            return true;
+        }
+        if (!arrow && (key == 'n' || key == 'N')) {
+            o.prompt = 1;
+            o.name_buf.clear();
+            o.nedit.reset();
+            o.note = "name of the new script:";
+            return true;
+        }
+        if (!arrow && (key == 'm' || key == 'M') && n > 0) {
+            o.prompt = 2;
+            o.name_buf = o.names[static_cast<size_t>(o.shown[static_cast<size_t>(o.sel)])];
+            o.nedit.to_end(o.name_buf);
+            o.note = "new name:";
+            return true;
+        }
         if (!arrow && (key == 'x' || key == 'X') && n > 0) {
             const std::string nm = o.names[static_cast<size_t>(o.shown[static_cast<size_t>(o.sel)])];
-            if (!std::filesystem::exists(cli::script_path(nm))) { o.note = nm + " has no file yet"; return true; }
-            o.prompt = 3; o.note = "move " + nm + " to deleted/ ? [y/n]"; return true;
+            if (!std::filesystem::exists(cli::script_path(nm))) {
+                o.note = nm + " has no file yet";
+                return true;
+            }
+            o.prompt = 3;
+            o.note = "move " + nm + " to deleted/ ? [y/n]";
+            return true;
         }
-        if (!arrow && (key == 'h' || key == 'H')) { o.help_open = true; o.help_sel = 0; o.help_top = 0; return true; }
-        if (!arrow && (key == 'r' || key == 'R')) { cliov_run(false); return true; }
-        if (!arrow && (key == 'c' || key == 'C')) { o.out.clear(); return true; }
+        if (!arrow && (key == 'h' || key == 'H')) {
+            o.help_open = true;
+            o.help_sel = 0;
+            o.help_top = 0;
+            return true;
+        }
+        if (!arrow && (key == 'r' || key == 'R')) {
+            cliov_run(false);
+            return true;
+        }
+        if (!arrow && (key == 'c' || key == 'C')) {
+            o.out.clear();
+            return true;
+        }
         return true;
     }
 
@@ -406,23 +562,36 @@ bool RadioApp::key_cliov(KeyCtx& kc) {
         const int lo = std::min(o.mark, o.cy), hi = std::max(o.mark, o.cy);
         const int cnt = hi - lo + 1;
         const std::string what = std::to_string(cnt) + (cnt == 1 ? " line" : " lines");
-        if (!arrow && key == kKeyCtrlC) { muisc::clipboard_set(muisc::lineblock::join_lines(o.lines, lo, hi)); o.note = "COPIED " + what; o.mark = -1; return true; }
+        if (!arrow && key == kKeyCtrlC) {
+            mousiki::clipboard_set(mousiki::lineblock::join_lines(o.lines, lo, hi));
+            o.note = "COPIED " + what;
+            o.mark = -1;
+            return true;
+        }
         if (!arrow && (key == kKeyCtrlX || key == kKeyDelete || key == 127 || key == 8)) {
-            if (key == kKeyCtrlX) muisc::clipboard_set(muisc::lineblock::join_lines(o.lines, lo, hi));
+            if (key == kKeyCtrlX) mousiki::clipboard_set(mousiki::lineblock::join_lines(o.lines, lo, hi));
             int at = 0;
-            muisc::lineblock::erase_lines(o.lines, lo, hi, at);
-            o.cy = at; o.cx = o.anchor = 0; o.mark = -1; o.dirty = true;
+            mousiki::lineblock::erase_lines(o.lines, lo, hi, at);
+            o.cy = at;
+            o.cx = o.anchor = 0;
+            o.mark = -1;
+            o.dirty = true;
             o.note = (key == kKeyCtrlX ? "CUT " : "DELETED ") + what;
             return true;
         }
         if (!arrow && key == kKeyCtrlV) {   // the marked lines are replaced by what is on the clipboard
-            std::string text = muisc::lineblock::clean_text(muisc::clipboard_get());
-            if (text.empty()) { o.note = "the clipboard is empty"; return true; }
+            std::string text = mousiki::lineblock::clean_text(mousiki::clipboard_get());
+            if (text.empty()) {
+                o.note = "the clipboard is empty";
+                return true;
+            }
             int at = 0;
-            muisc::lineblock::erase_lines(o.lines, lo, hi, at);
-            o.cy = at; o.cx = 0; o.mark = -1;
+            mousiki::lineblock::erase_lines(o.lines, lo, hi, at);
+            o.cy = at;
+            o.cx = 0;
+            o.mark = -1;
             if (text.back() != '\n') text += "\n";
-            const int added = muisc::lineblock::paste_lines(o.lines, o.cy, o.cx, text, kMaxLines);
+            const int added = mousiki::lineblock::paste_lines(o.lines, o.cy, o.cx, text, kMaxLines);
             o.anchor = o.cx = 0;
             o.dirty = true;
             o.note = "PASTED " + std::to_string(std::max(0, added)) + " lines in place of " + what;
@@ -432,7 +601,7 @@ bool RadioApp::key_cliov(KeyCtx& kc) {
         o.note.clear();
     }
     if (!arrow && key == kKeyCtrlV) {   // lines from the clipboard (a copy of marked lines, or a text of several lines from another program)
-        const int added = muisc::lineblock::paste_lines(o.lines, o.cy, o.cx, muisc::clipboard_get(), kMaxLines);
+        const int added = mousiki::lineblock::paste_lines(o.lines, o.cy, o.cx, mousiki::clipboard_get(), kMaxLines);
         if (added >= 0) {
             o.anchor = o.cx;
             o.dirty = true;
@@ -446,15 +615,27 @@ bool RadioApp::key_cliov(KeyCtx& kc) {
         fit_cx();
         return true;
     }
-    if (arrow && key == 'D' && o.cx == 0 && o.cy > 0) { --o.cy; line_end(); return true; }
-    if (arrow && key == 'C' && o.cx >= line.size() && o.cy + 1 < n) { ++o.cy; o.cx = o.anchor = 0; return true; }
+    if (arrow && key == 'D' && o.cx == 0 && o.cy > 0) {
+        --o.cy;
+        line_end();
+        return true;
+    }
+    if (arrow && key == 'C' && o.cx >= line.size() && o.cy + 1 < n) {
+        ++o.cy;
+        o.cx = o.anchor = 0;
+        return true;
+    }
     if (!arrow && (key == 13 || key == 10)) {
-        if (n >= static_cast<int>(kMaxLines)) { o.note = "500 lines at most"; return true; }
+        if (n >= static_cast<int>(kMaxLines)) {
+            o.note = "500 lines at most";
+            return true;
+        }
         const size_t at = std::min(o.cx, line.size());
         const std::string rest = line.substr(at);
         line.resize(at);
         o.lines.insert(o.lines.begin() + o.cy + 1, rest);
-        ++o.cy; o.cx = o.anchor = 0;
+        ++o.cy;
+        o.cx = o.anchor = 0;
         o.dirty = true;
         return true;
     }
@@ -462,7 +643,8 @@ bool RadioApp::key_cliov(KeyCtx& kc) {
         const size_t at = o.lines[static_cast<size_t>(o.cy - 1)].size();
         o.lines[static_cast<size_t>(o.cy - 1)] += line;
         o.lines.erase(o.lines.begin() + o.cy);
-        --o.cy; o.cx = o.anchor = at;
+        --o.cy;
+        o.cx = o.anchor = at;
         o.dirty = true;
         return true;
     }
@@ -473,7 +655,8 @@ bool RadioApp::key_cliov(KeyCtx& kc) {
         return true;
     }
     size_t caret = std::min(o.cx, line.size()), anchor = std::min(o.anchor, line.size());
-    if (muisc::edit_text_key(line, caret, anchor, key, 600, &o.note)) o.dirty = true;
-    o.cx = caret; o.anchor = anchor;
+    if (mousiki::edit_text_key(line, caret, anchor, key, 600, &o.note)) o.dirty = true;
+    o.cx = caret;
+    o.anchor = anchor;
     return true;
 }

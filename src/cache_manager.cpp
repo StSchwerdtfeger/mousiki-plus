@@ -16,7 +16,7 @@
 #include <mutex>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 CacheManager::CacheManager() {
     const char* home = std::getenv("HOME");
@@ -25,7 +25,7 @@ CacheManager::CacheManager() {
     // would re-read those bytes as ANSI, so a user profile with a
     // non-ASCII name produced a garbled base directory.
     fs::path base = home ? path_from_utf8(home) : fs::path(".");
-    cache_dir_ = muisc::app_dirs::cache();
+    cache_dir_ = mousiki::app_dirs::cache();
     download_dir_ = cache_dir_; // until Settings says otherwise (see set_download_dir)
     std::error_code ec;
     fs::create_directories(cache_dir_, ec); // ignore failure, we surface it on first write instead
@@ -76,19 +76,26 @@ std::string CacheManager::sanitize(const std::string& raw) {
         }
         // Multi-byte sequence: copy it whole, or skip a malformed lead byte.
         size_t len = static_cast<size_t>(utf8_seq_len(c));
-        if (len <= 1 || i + len > raw.size()) { ++i; continue; }
+        if (len <= 1 || i + len > raw.size()) {
+            ++i;
+            continue;
+        }
         bool well_formed = true;
         for (size_t k = 1; k < len; ++k) {
-            if ((static_cast<unsigned char>(raw[i + k]) & 0xC0) != 0x80) { well_formed = false; break; }
+            if ((static_cast<unsigned char>(raw[i + k]) & 0xC0) != 0x80) {
+                well_formed = false;
+                break;
+            }
         }
-        if (!well_formed) { ++i; continue; }
+        if (!well_formed) {
+            ++i;
+            continue;
+        }
         out.append(raw, i, len);
         i += len;
     }
 
-    while (out.find("__") != std::string::npos) {
-        out.replace(out.find("__"), 2, "_");
-    }
+    while (out.find("__") != std::string::npos) { out.replace(out.find("__"), 2, "_"); }
     while (!out.empty() && out.front() == '_') out.erase(out.begin());
     // A trailing dot or space is silently stripped by Windows itself, which
     // would make the name we write and the name we later look up disagree.
@@ -121,9 +128,7 @@ std::string CacheManager::legacy_sanitize(const std::string& raw) {
         if (ascii_alnum(c)) out += ascii_lower(static_cast<char>(c));
         else if (c == ' ' || c == '-' || c == '_') out += '_';
     }
-    while (out.find("__") != std::string::npos) {
-        out.replace(out.find("__"), 2, "_");
-    }
+    while (out.find("__") != std::string::npos) { out.replace(out.find("__"), 2, "_"); }
     if (out.empty()) out = "untitled";
     return out;
 }
@@ -156,14 +161,13 @@ fs::path CacheManager::path_for(const std::string& title, const std::string& ext
     return download_dir_ / (stem + "." + ext); // doesn't exist yet: this is the name a download writes
 }
 
-fs::path CacheManager::download_archive_path() const {
-    return download_dir_ / "history" / "downloaded_history.txt";
-}
+fs::path CacheManager::download_archive_path() const { return download_dir_ / "history" / "downloaded_history.txt"; }
 
 void CacheManager::record_download(const std::string& extractor, const std::string& id) const {
     // Only plain ids (a YouTube video id is 11 characters of A-Z a-z 0-9 _ -); URLs and odd input are not recorded.
     if (id.size() < 5 || id.size() > 40) return;
-    for (unsigned char c : id) if (!(std::isalnum(c) || c == '_' || c == '-')) return;
+    for (unsigned char c : id)
+        if (!(std::isalnum(c) || c == '_' || c == '-')) return;
     static std::mutex m;   // downloads run on several threads
     std::lock_guard<std::mutex> lk(m);
     std::error_code ec;
@@ -173,10 +177,17 @@ void CacheManager::record_download(const std::string& extractor, const std::stri
     const fs::path loose = download_dir_ / "downloaded_history.txt";   // an archive yt-dlp left in the download folder itself
     if (!fs::exists(file, ec) && fs::exists(loose, ec)) {
         fs::rename(loose, file, ec);
-        if (ec) { ec.clear(); fs::copy_file(loose, file, ec); if (!ec) fs::remove(loose, ec); }
+        if (ec) {
+            ec.clear();
+            fs::copy_file(loose, file, ec);
+            if (!ec) fs::remove(loose, ec);
+        }
     }
     append_unique_line(file, extractor + " " + id);
-    { std::lock_guard<std::mutex> hk(hist_->m); hist_->checked_ms = 0; }   // (in_history() reads the file again)
+    {
+        std::lock_guard<std::mutex> hk(hist_->m);
+        hist_->checked_ms = 0;
+    }   // (in_history() reads the file again)
 }
 
 bool CacheManager::in_history(const std::string& id) const {
@@ -192,16 +203,21 @@ bool CacheManager::in_history(const std::string& id) const {
             sz = fs::exists(f, ec) ? fs::file_size(f, ec) : static_cast<std::uintmax_t>(-1);
             tm = fs::exists(f, ec) ? static_cast<long long>(fs::last_write_time(f, ec).time_since_epoch().count()) : 0;
         };
-        std::uintmax_t sa, sb; long long ta, tb;
-        stat(a, sa, ta); stat(b, sb, tb);
+        std::uintmax_t sa, sb;
+        long long ta, tb;
+        stat(a, sa, ta);
+        stat(b, sb, tb);
         if (sa != h.size_a || sb != h.size_b || ta != h.time_a || tb != h.time_b) {
-            h.size_a = sa; h.size_b = sb; h.time_a = ta; h.time_b = tb;
+            h.size_a = sa;
+            h.size_b = sb;
+            h.time_a = ta;
+            h.time_b = tb;
             h.ids.clear();
             for (const fs::path& f : {a, b}) {
                 std::ifstream in(f, std::ios::binary);
                 std::string line;
                 while (std::getline(in, line)) {
-                    while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();   // (also a file saved by a text-mode editor: \r\r\n)
+                    while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back(); // (also a file saved by a text-mode editor: \r\r\n)
                     const size_t sp = line.find(' ');
                     if (sp != std::string::npos && sp + 1 < line.size()) h.ids.insert(line.substr(sp + 1));
                 }
@@ -224,7 +240,12 @@ void CacheManager::append_unique_line(const fs::path& file, const std::string& e
     {
         std::error_code ec;
         std::ifstream in(file, std::ios::binary | std::ios::ate);
-        if (in && in.tellg() > 0) { in.seekg(-1, std::ios::end); char last = 0; in.get(last); needs_newline = last != '\n'; }
+        if (in && in.tellg() > 0) {
+            in.seekg(-1, std::ios::end);
+            char last = 0;
+            in.get(last);
+            needs_newline = last != '\n';
+        }
     }
     std::ofstream out(file, std::ios::binary | std::ios::app);
     if (out) out << (needs_newline ? "\n" : "") << entry << "\n";
@@ -243,7 +264,7 @@ std::string CacheManager::cache_key(const std::string& title, const std::string&
         const size_t tab = line.find('\t');
         if (tab == std::string::npos) continue;
         const std::string lid = line.substr(0, tab), lstem = line.substr(tab + 1);
-        if (lid == id) own = lstem;          // this video was downloaded by Mousiki: under that name
+        if (lid == id) own = lstem; // this video was downloaded by Mousiki: under that name
         else if (lstem == stem) taken = true; // another video owns the plain title's file
     }
     if (!own.empty()) return own == stem ? title : title + " [" + id + "]";
@@ -265,7 +286,8 @@ fs::path CacheManager::video_archive_path() const { return download_dir_ / "hist
 
 static bool plain_video_id(const std::string& id) {
     if (id.size() < 5 || id.size() > 40) return false;
-    for (unsigned char c : id) if (!(std::isalnum(c) || c == '_' || c == '-')) return false;
+    for (unsigned char c : id)
+        if (!(std::isalnum(c) || c == '_' || c == '-')) return false;
     return true;
 }
 
@@ -300,7 +322,7 @@ bool CacheManager::is_video_download_file(const fs::path& file) const {
     std::error_code ec;
     const fs::path dir = (download_dir_ / "video_down").lexically_normal();
     const fs::path rel = file.lexically_normal().lexically_relative(dir);
-    if (!rel.empty() && *rel.begin() != "..") return true;   // inside the download folder for videos
+    if (!rel.empty() && *rel.begin() != "..") return true; // inside the download folder for videos
     const std::string want = "\t" + path_utf8(file);
     std::ifstream in(video_archive_path().parent_path() / "downloaded_videos_files.txt", std::ios::binary);
     std::string line;
@@ -326,7 +348,7 @@ fs::path CacheManager::find_video_download(const std::string& id) const {
             if (fs::is_regular_file(f, ec) && fs::file_size(f, ec) > 0) return f;
         }
     }
-    const std::string tag = "[" + id + "]";   // down_vid names its files "<title> [<id>].mp4"
+    const std::string tag = "[" + id + "]"; // down_vid names its files "<title> [<id>].mp4"
     for (fs::directory_iterator it(download_dir_ / "video_down", ec), end; !ec && it != end; it.increment(ec)) {
         const std::string name = path_utf8(it->path().filename());
         const std::string ext = path_utf8(it->path().extension());
@@ -343,4 +365,4 @@ bool CacheManager::is_cached(const std::string& title, const std::string& ext) c
     return fs::exists(p, ec) && fs::file_size(p, ec) > 0;
 }
 
-} // namespace muisc
+} // namespace mousiki

@@ -21,17 +21,23 @@
 #include <utility>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 namespace helpsearch {
 
 inline char fold(char c) { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; }
-inline std::string folded(const std::string& s) { std::string o = s; for (char& c : o) c = fold(c); return o; }
+inline std::string folded(const std::string& s) {
+    std::string o = s;
+    for (char& c : o) c = fold(c);
+    return o;
+}
 inline bool is_word_byte(char c) {
     const unsigned char u = static_cast<unsigned char>(c);
     return (u >= '0' && u <= '9') || (u >= 'a' && u <= 'z') || (u >= 'A' && u <= 'Z') || u >= 0x80;
 }
 
-struct Range { size_t from = 0, to = 0; };   // byte offsets in the text, to exclusive
+struct Range {
+    size_t from = 0, to = 0;
+};   // byte offsets in the text, to exclusive
 
 struct Hit {
     int matched = 0;            // how many query words were found
@@ -47,7 +53,10 @@ inline std::vector<std::string> split_words(const std::string& q) {
     std::string cur;
     for (char c : q) {
         if (is_word_byte(c)) cur += fold(c);
-        else if (!cur.empty()) { w.push_back(cur); cur.clear(); }
+        else if (!cur.empty()) {
+            w.push_back(cur);
+            cur.clear();
+        }
     }
     if (!cur.empty()) w.push_back(cur);
     return w;
@@ -85,10 +94,10 @@ inline int edit_distance_le(const std::string& a, const std::string& b, int limi
     for (int i = 1; i <= n; ++i) {
         for (int j = 1; j <= m; ++j) {
             const int cost = a[static_cast<size_t>(i - 1)] == b[static_cast<size_t>(j - 1)] ? 0 : 1;
-            int v = std::min({d[static_cast<size_t>(i - 1)][static_cast<size_t>(j)] + 1,
-                              d[static_cast<size_t>(i)][static_cast<size_t>(j - 1)] + 1,
+            int v = std::min({d[static_cast<size_t>(i - 1)][static_cast<size_t>(j)] + 1, d[static_cast<size_t>(i)][static_cast<size_t>(j - 1)] + 1,
                               d[static_cast<size_t>(i - 1)][static_cast<size_t>(j - 1)] + cost});
-            if (i > 1 && j > 1 && a[static_cast<size_t>(i - 1)] == b[static_cast<size_t>(j - 2)] && a[static_cast<size_t>(i - 2)] == b[static_cast<size_t>(j - 1)])
+            if (i > 1 && j > 1 && a[static_cast<size_t>(i - 1)] == b[static_cast<size_t>(j - 2)] &&
+                a[static_cast<size_t>(i - 2)] == b[static_cast<size_t>(j - 1)])
                 v = std::min(v, d[static_cast<size_t>(i - 2)][static_cast<size_t>(j - 2)] + 1);
             d[static_cast<size_t>(i)][static_cast<size_t>(j)] = v;
         }
@@ -98,12 +107,17 @@ inline int edit_distance_le(const std::string& a, const std::string& b, int limi
 }
 
 namespace detail {
-struct Token { size_t from, to; };
+struct Token {
+    size_t from, to;
+};
 inline std::vector<Token> tokens(const std::string& low) {
     std::vector<Token> t;
     size_t i = 0;
     while (i < low.size()) {
-        if (!is_word_byte(low[i])) { ++i; continue; }
+        if (!is_word_byte(low[i])) {
+            ++i;
+            continue;
+        }
         size_t j = i;
         while (j < low.size() && is_word_byte(low[j])) ++j;
         t.push_back({i, j});
@@ -153,7 +167,10 @@ inline int find_related(const std::string& low, const std::vector<Token>& toks, 
         bool in_group = std::find(group.begin(), group.end(), w) != group.end();
         if (!in_group && w.size() >= 4) {   // a typo or a start of a word of the group ("delet" for "delete")
             for (const std::string& g : group)
-                if (g.compare(0, w.size(), w) == 0 || edit_distance_le(w, g, 1) >= 0) { in_group = true; break; }
+                if (g.compare(0, w.size(), w) == 0 || edit_distance_le(w, g, 1) >= 0) {
+                    in_group = true;
+                    break;
+                }
         }
         if (!in_group) continue;
         for (const std::string& other : group) {
@@ -189,8 +206,14 @@ inline Hit match(const std::vector<std::string>& words, const std::string& text)
         const std::string& w = words[wi];
         std::vector<Range> r;
         int s = detail::find_pieces(low, toks, w, r);
-        if (s == 0) { r.clear(); s = detail::find_typos(low, toks, w, r); }
-        if (s == 0) { r.clear(); s = detail::find_related(low, toks, w, r); }
+        if (s == 0) {
+            r.clear();
+            s = detail::find_typos(low, toks, w, r);
+        }
+        if (s == 0) {
+            r.clear();
+            s = detail::find_related(low, toks, w, r);
+        }
         if (s > 0) {
             ++h.matched;
             if (wi < 31) h.mask |= 1u << wi;
@@ -218,4 +241,4 @@ inline bool better(const Hit& a, const Hit& b) {
 }
 
 } // namespace helpsearch
-} // namespace muisc
+} // namespace mousiki

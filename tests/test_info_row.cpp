@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-using namespace muisc;
+using namespace mousiki;
 
 static const char* kDot = " \xc2\xb7 ";
 
@@ -30,16 +30,19 @@ static std::string full_text() {
 }
 
 namespace {
-std::string trimmed(const std::string& t) { const size_t a = t.find_first_not_of(' '); return a == std::string::npos ? std::string() : t.substr(a); }
+std::string trimmed(const std::string& t) {
+    const size_t a = t.find_first_not_of(' ');
+    return a == std::string::npos ? std::string() : t.substr(a);
+}
 }  // namespace
 
-TEST(info_row_shows_title_artist_year_genre_format_and_time) {
-    CHECK_EQ(info_row_text(track_in(), 120), full_text());
-}
+TEST(info_row_shows_title_artist_year_genre_format_and_time) { CHECK_EQ(info_row_text(track_in(), 120), full_text()); }
 
 TEST(info_row_leaves_out_what_is_not_known) {
     InfoRowInput in = track_in();
-    in.year = ""; in.genre = "-"; in.format = "";
+    in.year = "";
+    in.genre = "-";
+    in.format = "";
     in.duration_sec = -1;
     CHECK_EQ(info_row_text(in, 120), std::string("Weightless") + kDot + "Marconi Union" + kDot + "--:--");
     in.artist = "";
@@ -52,7 +55,10 @@ TEST(info_row_is_never_wider_than_the_terminal) {
     for (int i = 0; i < 200; ++i) wide += "\xe3\x81\x82";   // double width
     in.title = wide;
     for (int64_t ms : {0, 500, 1500, 4000, 9000, 30000})
-        for (int w : {1, 2, 3, 10, 40}) { in.ms_since_change = ms; CHECK(display_width(info_row_text(in, w)) <= w); }
+        for (int w : {1, 2, 3, 10, 40}) {
+            in.ms_since_change = ms;
+            CHECK(display_width(info_row_text(in, w)) <= w);
+        }
     CHECK_EQ(info_row_text(in, 0), std::string());
     in.scroll = false;
     in.ms_since_change = 1000;
@@ -205,7 +211,8 @@ TEST(info_row_legend_uses_the_real_entry_points) {
     auto key_of = [](const std::string& action, const std::string&) { return "<" + action.substr(4) + ">"; };
     const std::string l = default_legend(key_of);
     CHECK(l.find("HKey") == std::string::npos);
-    for (const char* w : {"<Menus>] Menu Index", "<Wizard>] Wizard", "<Cheatsheet>] Cheat Sheet", "<Setting>] Settings", "Lib./Queue/Folder", "<ToggleLyricsBack>/<ToggleLyrics>] Viz."})
+    for (const char* w : {"<Menus>] Menu Index", "<Wizard>] Wizard", "<Cheatsheet>] Cheat Sheet", "<Setting>] Settings", "Lib./Queue/Folder",
+                          "<ToggleLyricsBack>/<ToggleLyrics>] Viz."})
         CHECK(l.find(w) != std::string::npos);
     // the default keys: SHIFT+l/k/f
     auto def = [](const std::string& action, const std::string& fb) {

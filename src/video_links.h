@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 class VideoLinks {
 public:
@@ -49,4 +49,4 @@ private:
     Impl* d_;
 };
 
-}  // namespace muisc
+}  // namespace mousiki

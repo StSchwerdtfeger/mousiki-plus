@@ -28,7 +28,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 // What differs between the two ways to draw (image / braille): the rows below are kept once for each. The braille grid has a few dozen dots
 // where the image has hundreds of pixels, so it wants fewer grains, thinner lines, less glow and its own dot threshold.
@@ -47,51 +47,75 @@ struct ChladniLook {
 
 struct ChladniSettings {
     int style = 1;          // 0 = braille, 1 = image (Kitty graphics / Sixel; braille where the terminal has neither)
-    int shape = 1;          // 0 = classic: every mode keeps the same antisymmetric pattern (the cross-like figures); 1 = shifting: the mix of each mode's two standing waves drifts, so the figure changes its shape
-    int grains = 60000;     // sand: number of grains, 5000 .. 200000 (steps of 5000)
-    int voices = 4;         // how many spectral peaks drive the plate at once, 1 .. 8
-    int morph = 50;         // 0 .. 100 %: how quickly the figure follows the music (0 = slow and calm, 100 = at once)
-    int agitation = 50;     // 0 .. 100 %: how much loudness shakes the sand (and thickens the lines)
-    int line_width = 40;    // 10 .. 100 %: width of the nodal lines / how tight the sand lies on them
-    int glow = 60;          // 0 .. 100 %: bloom around the figure
-    int persist = 30;       // 0 .. 95 %: afterglow (a grain leaves a short trail)
-    int min_freq = 55;      // Hz: the lowest pitch that is mapped (the simplest figure)
-    int max_freq = 3520;    // Hz: the highest pitch that is mapped (the finest figure)
-    int complexity = 16;    // highest mode number, 6 .. 24 (the finest figure has about this many lines across)
-    int win_res = 800;      // the extra window's picture: pixels across (4:3); the window scales it to its own size -- 640 | 800 | 1024 | 1280
-    int layout = 0;         // 0 = one plate (square, in the middle), 1 = fill: the plate repeats (mirrored) to fill the whole picture
-    int palette = 0;        // the oscilloscope's palettes: 0 = the VIZ gradient laid over the picture from left to right, the others by distance from the centre
-    int frame_rate = 30;    // screen refresh while this visual is shown: 30 | 45 | 60 | 90 | 120 | 165 fps
-    int threshold = 28;     // braille: brightness (%) a dot needs to light, 1 .. 100
+    int shape =
+        1; // 0 = classic: every mode keeps the same antisymmetric pattern (the cross-like figures); 1 = shifting: the mix of each mode's two standing waves drifts, so the figure changes its shape
+    int grains = 60000; // sand: number of grains, 5000 .. 200000 (steps of 5000)
+    int voices = 4; // how many spectral peaks drive the plate at once, 1 .. 8
+    int morph = 50; // 0 .. 100 %: how quickly the figure follows the music (0 = slow and calm, 100 = at once)
+    int agitation = 50; // 0 .. 100 %: how much loudness shakes the sand (and thickens the lines)
+    int line_width = 40; // 10 .. 100 %: width of the nodal lines / how tight the sand lies on them
+    int glow = 60; // 0 .. 100 %: bloom around the figure
+    int persist = 30; // 0 .. 95 %: afterglow (a grain leaves a short trail)
+    int min_freq = 55; // Hz: the lowest pitch that is mapped (the simplest figure)
+    int max_freq = 3520; // Hz: the highest pitch that is mapped (the finest figure)
+    int complexity = 16; // highest mode number, 6 .. 24 (the finest figure has about this many lines across)
+    int win_res = 800; // the extra window's picture: pixels across (4:3); the window scales it to its own size -- 640 | 800 | 1024 | 1280
+    int layout = 0; // 0 = one plate (square, in the middle), 1 = fill: the plate repeats (mirrored) to fill the whole picture
+    int palette = 0; // the oscilloscope's palettes: 0 = the VIZ gradient laid over the picture from left to right, the others by distance from the centre
+    int frame_rate = 30; // screen refresh while this visual is shown: 30 | 45 | 60 | 90 | 120 | 165 fps
+    int threshold = 28; // braille: brightness (%) a dot needs to light, 1 .. 100
     // The video effect over the picture (the same effects as the video's and MilkDrop's): off keeps the choice.
-    int fx = 0;             // video_fx.h effect number (0 = none)
-    bool fx_on = true;      // Use Effect
-    int dither = 0;         // dither pattern for the looks that dither (0 = auto, see video_fx.h)
+    int fx = 0; // video_fx.h effect number (0 = none)
+    bool fx_on = true; // Use Effect
+    int dither = 0; // dither pattern for the looks that dither (0 = auto, see video_fx.h)
     // The rows that differ between the two styles (figure, grains, line width, glow, afterglow, colors, frame rate, dot threshold, effect, dither) hold
     // the values of the style in `style` (the code reads them as before); `alt` holds those of the other style. chladni_set_style() swaps them.
     ChladniLook alt;
 };
-void chladni_set_style(ChladniSettings& s, int style);   // 0 braille, 1 image: the style's own values move into the rows
+void chladni_set_style(ChladniSettings& s, int style); // 0 braille, 1 image: the style's own values move into the rows
 
-enum ChladniRow { kChDisplay, kChStyle, kChShape, kChGrains, kChVoices, kChMorph, kChAgitation, kChLineWidth, kChGlow, kChPersist,
-                  kChMinFreq, kChMaxFreq, kChComplexity, kChLayout, kChPalette, kChFrameRate, kChThreshold, kChUseFx, kChFx, kChDither, kChWinRes,
-                  kChladniRowCount };
+enum ChladniRow {
+    kChDisplay,
+    kChStyle,
+    kChShape,
+    kChGrains,
+    kChVoices,
+    kChMorph,
+    kChAgitation,
+    kChLineWidth,
+    kChGlow,
+    kChPersist,
+    kChMinFreq,
+    kChMaxFreq,
+    kChComplexity,
+    kChLayout,
+    kChPalette,
+    kChFrameRate,
+    kChThreshold,
+    kChUseFx,
+    kChFx,
+    kChDither,
+    kChWinRes,
+    kChladniRowCount
+};
 // The rows the overlay shows (after "Display"): grains only for sand, line width only for lines, the dot threshold only for braille.
 bool chladni_row_visible(const ChladniSettings& s, int row);
 std::vector<int> chladni_visible_rows(const ChladniSettings& s);
 const char* chladni_row_label(int row);
-std::string chladni_row_value(const ChladniSettings& s, int row);   // kChDisplay is the caller's; the effect rows are the caller's too (it has the names)
-void chladni_adjust(ChladniSettings& s, int row, int dir);          // not the effect rows (the effect list is the caller's)
+std::string chladni_row_value(const ChladniSettings& s, int row); // kChDisplay is the caller's; the effect rows are the caller's too (it has the names)
+void chladni_adjust(ChladniSettings& s, int row, int dir); // not the effect rows (the effect list is the caller's)
 // Every value a row can take, in order (for the Settings screen's pick lists) and a row set from its text; false when the text is not one of them.
 std::vector<std::string> chladni_row_options(int row);
 bool chladni_row_set(ChladniSettings& s, int row, const std::string& text);
-void chladni_reset(ChladniSettings& s);                             // the defaults (the style stays)
+void chladni_reset(ChladniSettings& s); // the defaults (the style stays)
 // config keys Chladni<Name>=; true = the key was one of them
 bool chladni_config_key(ChladniSettings& s, const std::string& key, const std::string& value);
 void chladni_config_write(std::ostream& out, const ChladniSettings& s, const char* comment_prefix, const char* key_prefix = "Chladni");
 
 // The modes (m, n) with 1 <= m < n <= max_n, by eigenvalue m^2 + n^2 (the simplest first).
-struct ChladniMode { int m, n; };
+struct ChladniMode {
+    int m, n;
+};
 const std::vector<ChladniMode>& chladni_modes();
 // Position (index, fractional) in chladni_modes() for a pitch, and the mode pair nearest to it; the figure of a note is always the same.
 double chladni_mode_pos(double hz, const ChladniSettings& s);
@@ -99,10 +123,10 @@ double chladni_mode_pos(double hz, const ChladniSettings& s);
 class ChladniEngine {
 public:
     struct Cell {
-        uint8_t braille = 0;                 // U+2800 dot pattern, 0 = empty cell
-        uint8_t level = 0;                   // 0..255 brightness of the brightest subpixel
-        std::array<uint8_t, 8> sub{};        // brightness per subpixel (index = row * 2 + column)
-        uint8_t hue = 0;                     // 0..255 colour index of the cell
+        uint8_t braille = 0; // U+2800 dot pattern, 0 = empty cell
+        uint8_t level = 0; // 0..255 brightness of the brightest subpixel
+        std::array<uint8_t, 8> sub{}; // brightness per subpixel (index = row * 2 + column)
+        uint8_t hue = 0; // 0..255 colour index of the cell
     };
     ChladniEngine();
     ~ChladniEngine();
@@ -115,14 +139,15 @@ public:
     void render_image(int w, int h, const ChladniSettings& s, double dt, std::vector<uint8_t>& level, std::vector<uint8_t>& hue);
     // `cols` x `rows` braille cells (2 x 4 dots each).
     std::vector<std::vector<Cell>> render(int cols, int rows, const ChladniSettings& s, double dt);
-    float loudness() const { return level_; }                 // smoothed 0 .. 1
-    int active_modes() const;                                 // how many modes make the figure now
-    std::string describe() const;                             // "2/7 + 5/8 ..." for the big view's caption
+    float loudness() const { return level_; } // smoothed 0 .. 1
+    int active_modes() const; // how many modes make the figure now
+    std::string describe() const; // "2/7 + 5/8 ..." for the big view's caption
     double dominant_hz() const { return dominant_hz_; }
     // For tests: the displacement of the current figure at (x, y) in plate units, and the sand's mean |z| / rms(z) (a uniform spread gives about 0.8).
     double field_at(double x, double y) const;
     double sand_nodal_ratio() const;
     void set_modes_for_test(const std::vector<std::pair<int, int>>& mn, const std::vector<float>& amp);
+
 private:
     struct Impl;
     Impl* p_;
@@ -130,4 +155,4 @@ private:
     double dominant_hz_ = 0.0;
 };
 
-} // namespace muisc
+} // namespace mousiki

@@ -6,11 +6,9 @@
 #include <cmath>
 #include <cstdlib>
 
-namespace muisc {
+namespace mousiki {
 
-FftVisualizer::FftVisualizer() {
-    cfg_ = kiss_fftr_alloc(kFftSize, 0, nullptr, nullptr);
-}
+FftVisualizer::FftVisualizer() { cfg_ = kiss_fftr_alloc(kFftSize, 0, nullptr, nullptr); }
 
 FftVisualizer::~FftVisualizer() {
     if (cfg_) std::free(cfg_);
@@ -78,10 +76,7 @@ void FftVisualizer::compute_bands_locked(const std::array<float, kFftSize>& ring
     const float norm_ref = static_cast<float>(kFftSize) * static_cast<float>(kFftSize);
     const float fr = static_cast<float>(sr) / static_cast<float>(kFftSize);
 
-    static constexpr float EDGES[17] = {
-        30,   50,   80,   120,  180,  250,  350,  500,
-        700, 1000, 1400, 2000, 2800, 4000, 5600, 8000, 12000
-    };
+    static constexpr float EDGES[17] = {30, 50, 80, 120, 180, 250, 350, 500, 700, 1000, 1400, 2000, 2800, 4000, 5600, 8000, 12000};
     constexpr int HALF = kMaxBands / 2; // 16
 
     float right[HALF] = {};
@@ -168,9 +163,7 @@ std::vector<int> FftVisualizer::compute_bars(int num_bars, double dt) {
         // both edges rather than the edges being able to spike up
         // independently. Half-sine — 0 at i=0 and i=num_bars-1, 1 at the
         // center — applied as a multiplier on top of the boost curve.
-        float envelope = (num_bars > 1)
-            ? std::sin(3.14159265f * static_cast<float>(i) / static_cast<float>(num_bars - 1))
-            : 1.0f;
+        float envelope = (num_bars > 1) ? std::sin(3.14159265f * static_cast<float>(i) / static_cast<float>(num_bars - 1)) : 1.0f;
 
         targets[i] = std::pow(raw, 0.35f) * envelope;
     }
@@ -225,10 +218,8 @@ std::vector<int> FftVisualizer::compute_bars(int num_bars, double dt) {
         smoothed_bars_[num_bars - 1] = 0.0f;
     }
 
-    for (int i = 0; i < num_bars; ++i) {
-        bars[i] = static_cast<int>(std::round(std::clamp(smoothed_bars_[i], 0.0f, 1.0f) * 8.0f));
-    }
+    for (int i = 0; i < num_bars; ++i) { bars[i] = static_cast<int>(std::round(std::clamp(smoothed_bars_[i], 0.0f, 1.0f) * 8.0f)); }
     return bars;
 }
 
-} // namespace muisc
+} // namespace mousiki

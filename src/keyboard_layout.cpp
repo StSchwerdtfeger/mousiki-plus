@@ -13,7 +13,7 @@
 #include "process_util.h"
 #endif
 
-namespace muisc {
+namespace mousiki {
 namespace {
 
 
@@ -49,11 +49,14 @@ std::string value_after(const std::string& text, const std::string& key) {   // 
 // macOS: the layout NAME of the selected input source ("German", "U.S.", "British", "Austrian", ...)
 std::string mac_code(const std::string& text) {
     const std::string t = ascii_lower_str(text);
-    struct M { const char* name; const char* code; };
-    static const M m[] = {{"german", "de"}, {"austrian", "at"}, {"swiss", "ch"}, {"spanish", "es"}, {"italian", "it"},
-                          {"french", "fr"}, {"british", "gb"}, {"irish", "ie"}, {"australian", "au"}, {"canadian", "ca"},
-                          {"u.s.", "us"}, {"abc", "us"}, {"us", "us"}};
-    for (const auto& e : m) if (t.find(e.name) != std::string::npos) return e.code;
+    struct M {
+        const char* name;
+        const char* code;
+    };
+    static const M m[] = {{"german", "de"}, {"austrian", "at"},   {"swiss", "ch"},    {"spanish", "es"}, {"italian", "it"}, {"french", "fr"}, {"british", "gb"},
+                          {"irish", "ie"},  {"australian", "au"}, {"canadian", "ca"}, {"u.s.", "us"},    {"abc", "us"},     {"us", "us"}};
+    for (const auto& e : m)
+        if (t.find(e.name) != std::string::npos) return e.code;
     return "";
 }
 #endif
@@ -77,19 +80,30 @@ std::string detect() {
         default: return "";
     }
 #else
-    if (const char* e = std::getenv("MOUSIKI_KEYBOARD")) if (*e) return first_code(e);   // manual override, e.g. MOUSIKI_KEYBOARD=de
-    if (const char* e = std::getenv("XKB_DEFAULT_LAYOUT")) if (*e) return first_code(e);
+    if (const char* e = std::getenv("MOUSIKI_KEYBOARD"))
+        if (*e) return first_code(e);   // manual override, e.g. MOUSIKI_KEYBOARD=de
+    if (const char* e = std::getenv("XKB_DEFAULT_LAYOUT"))
+        if (*e) return first_code(e);
 #if defined(__APPLE__)
     const ProcResult r = run_capture({"defaults", "read", "com.apple.HIToolbox", "AppleSelectedInputSources"});  // stderr is discarded
-    if (r.exit_code == 0) { const std::string c = mac_code(r.out); if (!c.empty()) return c; }
+    if (r.exit_code == 0) {
+        const std::string c = mac_code(r.out);
+        if (!c.empty()) return c;
+    }
 #else
     {
         const ProcResult r = run_capture({"setxkbmap", "-query"});
-        if (r.exit_code == 0) { const std::string v = value_after(r.out, "layout:"); if (!first_code(v).empty()) return first_code(v); }
+        if (r.exit_code == 0) {
+            const std::string v = value_after(r.out, "layout:");
+            if (!first_code(v).empty()) return first_code(v);
+        }
     }
     {
         const ProcResult r = run_capture({"localectl", "status"});
-        if (r.exit_code == 0) { const std::string v = value_after(r.out, "X11 Layout:"); if (!first_code(v).empty()) return first_code(v); }
+        if (r.exit_code == 0) {
+            const std::string v = value_after(r.out, "X11 Layout:");
+            if (!first_code(v).empty()) return first_code(v);
+        }
     }
     {
         std::ifstream in("/etc/default/keyboard");
@@ -132,7 +146,8 @@ std::string mode_switch_back_label() {
 
 std::string default_size_mode_key(bool next) {
     const std::string c = keyboard_layout_code();
-    if (c == "us" || c == "gb" || c == "ie" || c == "au" || c == "ca" || c == "en" || c == "nz") return next ? "'" : ";";   // ] [ { } are the radio's timeshift keys; ; and ' sit side by side on a US keyboard
+    if (c == "us" || c == "gb" || c == "ie" || c == "au" || c == "ca" || c == "en" || c == "nz")
+        return next ? "'" : ";";   // ] [ { } are the radio's timeshift keys; ; and ' sit side by side on a US keyboard
     return next ? "*" : "_";
 }
 
@@ -180,4 +195,4 @@ std::string symbol_key_label(const std::string& key) {
     return key;
 }
 
-} // namespace muisc
+} // namespace mousiki

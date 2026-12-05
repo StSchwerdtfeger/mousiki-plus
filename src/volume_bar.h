@@ -21,7 +21,7 @@
 #include <vector>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 inline constexpr int kVolStyleCount = 5;
 inline constexpr int kVolStyleDisk = 4;
@@ -30,7 +30,10 @@ inline constexpr int kVolBarMax = 28;
 
 // The layout of the volume line "VOLUME:[bar] 100%" in `width` columns: the "#" look has the brackets, the braille looks do not (their cells
 // are the bar), so the bar gets two more cells. The label "VOLUME:" is 7 columns and " 100%" 5, so the line is exactly `width` at 100 %.
-struct VolBarLook { bool brackets; int cells; };
+struct VolBarLook {
+    bool brackets;
+    int cells;
+};
 inline VolBarLook volume_bar_look(int style, int width) {
     const bool br = style == 0;
     return {br, std::clamp(width - 5 - 7 - (br ? 2 : 0), 4, kVolBarMax)};
@@ -42,7 +45,8 @@ inline const char* const kVolIndicatorNames[kVolStyleCount] = {"#", "\xE2\xA0\xB
 
 // The style a config / settings name stands for (-1 when it is none of them).
 inline int volume_style_from_name(const std::string& v) {
-    for (int i = 0; i < kVolStyleCount; ++i) if (v == kVolIndicatorNames[i]) return i;
+    for (int i = 0; i < kVolStyleCount; ++i)
+        if (v == kVolIndicatorNames[i]) return i;
     return -1;
 }
 
@@ -140,11 +144,12 @@ inline std::vector<std::string> disk_cells(double angle, int total = kVolBarCell
 // The filled part of the VOLUME BAR as one string per position: n of the `total` positions (0..total). `angle` is the angle of
 // the disk animation (only the "disk" style uses it). Used where every cell gets a colour of its own (the gradient).
 inline std::vector<std::string> volume_bar_cells(int style, int n, double angle = 0.0, int total = kVolBarCells) {
-    static const char* const kRow[kVolBarMax] = {
-        "\xE2\xA3\xBE", "\xE2\xA3\xB3", "\xE2\xA2\xAF", "\xE2\xA1\xBF", "\xE2\xA3\xB7", "\xE2\xA3\x9F", "\xE2\xA1\xBE",
-        "\xE2\xA3\xBD", "\xE2\xA2\xAF", "\xE2\xA3\x9F", "\xE2\xA1\xBE", "\xE2\xA3\x9F", "\xE2\xA1\xBE", "\xE2\xA3\xBD",
-        "\xE2\xA2\xAF", "\xE2\xA3\x9F", "\xE2\xA1\xBE", "\xE2\xA3\xBD", "\xE2\xA3\xB3", "\xE2\xA3\xBB",   // ⣾⣳⢯⡿⣷⣟⡾⣽⢯⣟⡾⣟⡾⣽⢯⣟⡾⣽⣳⣻
-        "\xE2\xA3\xB7", "\xE2\xA1\xBF", "\xE2\xA3\xBB", "\xE2\xA2\xAF", "\xE2\xA3\xB3", "\xE2\xA3\x9F", "\xE2\xA1\xBE", "\xE2\xA3\xBD"};   // (the longer bars go on with ⣷⡿⣻⢯⣳⣟⡾⣽)
+    static const char* const
+        kRow[kVolBarMax] = {"\xE2\xA3\xBE", "\xE2\xA3\xB3", "\xE2\xA2\xAF", "\xE2\xA1\xBF", "\xE2\xA3\xB7", "\xE2\xA3\x9F", "\xE2\xA1\xBE",
+                            "\xE2\xA3\xBD", "\xE2\xA2\xAF", "\xE2\xA3\x9F", "\xE2\xA1\xBE", "\xE2\xA3\x9F", "\xE2\xA1\xBE", "\xE2\xA3\xBD",
+                            "\xE2\xA2\xAF", "\xE2\xA3\x9F", "\xE2\xA1\xBE", "\xE2\xA3\xBD", "\xE2\xA3\xB3", "\xE2\xA3\xBB", // ⣾⣳⢯⡿⣷⣟⡾⣽⢯⣟⡾⣟⡾⣽⢯⣟⡾⣽⣳⣻
+                            "\xE2\xA3\xB7", "\xE2\xA1\xBF", "\xE2\xA3\xBB", "\xE2\xA2\xAF", "\xE2\xA3\xB3", "\xE2\xA3\x9F", "\xE2\xA1\xBE",
+                            "\xE2\xA3\xBD"}; // (the longer bars go on with ⣷⡿⣻⢯⣳⣟⡾⣽)
     total = std::clamp(total, 1, static_cast<int>(kVolBarMax));
     n = std::clamp(n, 0, total);
     std::vector<std::string> out;
@@ -184,4 +189,4 @@ inline std::string volume_disk_snippet(double angle) {
     return cells[6] + cells[9];
 }
 
-} // namespace muisc
+} // namespace mousiki

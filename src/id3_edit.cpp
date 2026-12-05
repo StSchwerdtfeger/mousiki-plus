@@ -9,7 +9,7 @@
 
 #include "path_utf8.h"
 
-namespace muisc {
+namespace mousiki {
 namespace fs = std::filesystem;
 
 namespace {
@@ -22,36 +22,54 @@ struct Frame {
 
 bool valid_id(const std::string& id) {
     if (id.size() != 4) return false;
-    for (char c : id) if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))) return false;
+    for (char c : id)
+        if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))) return false;
     return true;
 }
 
 uint32_t syncsafe(const unsigned char* p) { return (uint32_t(p[0]) << 21) | (uint32_t(p[1]) << 14) | (uint32_t(p[2]) << 7) | uint32_t(p[3]); }
 void put_syncsafe(std::string& s, uint32_t v) {
-    s += static_cast<char>((v >> 21) & 0x7F); s += static_cast<char>((v >> 14) & 0x7F); s += static_cast<char>((v >> 7) & 0x7F); s += static_cast<char>(v & 0x7F);
+    s += static_cast<char>((v >> 21) & 0x7F);
+    s += static_cast<char>((v >> 14) & 0x7F);
+    s += static_cast<char>((v >> 7) & 0x7F);
+    s += static_cast<char>(v & 0x7F);
 }
 void put_be32(std::string& s, uint32_t v) {
-    s += static_cast<char>((v >> 24) & 0xFF); s += static_cast<char>((v >> 16) & 0xFF); s += static_cast<char>((v >> 8) & 0xFF); s += static_cast<char>(v & 0xFF);
+    s += static_cast<char>((v >> 24) & 0xFF);
+    s += static_cast<char>((v >> 16) & 0xFF);
+    s += static_cast<char>((v >> 8) & 0xFF);
+    s += static_cast<char>(v & 0xFF);
 }
 
 // UTF-8 -> UTF-16LE code units (a malformed byte becomes U+FFFD)
 std::string utf8_to_utf16le(const std::string& s) {
     std::string out;
-    auto unit = [&](uint32_t u) { out += static_cast<char>(u & 0xFF); out += static_cast<char>((u >> 8) & 0xFF); };
+    auto unit = [&](uint32_t u) {
+        out += static_cast<char>(u & 0xFF);
+        out += static_cast<char>((u >> 8) & 0xFF);
+    };
     for (size_t i = 0; i < s.size();) {
         const unsigned char c = static_cast<unsigned char>(s[i]);
         uint32_t cp = 0xFFFD;
         size_t n = 1;
         if (c < 0x80) cp = c;
-        else if ((c >> 5) == 0x6 && i + 1 < s.size()) { cp = ((c & 0x1Fu) << 6) | (static_cast<unsigned char>(s[i + 1]) & 0x3Fu); n = 2; }
-        else if ((c >> 4) == 0xE && i + 2 < s.size()) { cp = ((c & 0x0Fu) << 12) | ((static_cast<unsigned char>(s[i + 1]) & 0x3Fu) << 6) | (static_cast<unsigned char>(s[i + 2]) & 0x3Fu); n = 3; }
-        else if ((c >> 3) == 0x1E && i + 3 < s.size()) {
-            cp = ((c & 0x07u) << 18) | ((static_cast<unsigned char>(s[i + 1]) & 0x3Fu) << 12) | ((static_cast<unsigned char>(s[i + 2]) & 0x3Fu) << 6) | (static_cast<unsigned char>(s[i + 3]) & 0x3Fu);
+        else if ((c >> 5) == 0x6 && i + 1 < s.size()) {
+            cp = ((c & 0x1Fu) << 6) | (static_cast<unsigned char>(s[i + 1]) & 0x3Fu);
+            n = 2;
+        } else if ((c >> 4) == 0xE && i + 2 < s.size()) {
+            cp = ((c & 0x0Fu) << 12) | ((static_cast<unsigned char>(s[i + 1]) & 0x3Fu) << 6) | (static_cast<unsigned char>(s[i + 2]) & 0x3Fu);
+            n = 3;
+        } else if ((c >> 3) == 0x1E && i + 3 < s.size()) {
+            cp = ((c & 0x07u) << 18) | ((static_cast<unsigned char>(s[i + 1]) & 0x3Fu) << 12) | ((static_cast<unsigned char>(s[i + 2]) & 0x3Fu) << 6) |
+                (static_cast<unsigned char>(s[i + 3]) & 0x3Fu);
             n = 4;
         }
         i += n;
-        if (cp >= 0x10000) { cp -= 0x10000; unit(0xD800 + (cp >> 10)); unit(0xDC00 + (cp & 0x3FF)); }
-        else unit(cp);
+        if (cp >= 0x10000) {
+            cp -= 0x10000;
+            unit(0xD800 + (cp >> 10));
+            unit(0xDC00 + (cp & 0x3FF));
+        } else unit(cp);
     }
     return out;
 }
@@ -59,10 +77,22 @@ std::string utf8_to_utf16le(const std::string& s) {
 // the payload of a text frame: ASCII as ISO-8859-1; else UTF-16 with BOM (v2.3) or UTF-8 (v2.4)
 std::string text_payload(const std::string& value, int version) {
     bool ascii = true;
-    for (char c : value) if (static_cast<unsigned char>(c) >= 0x80 || c == 0) { ascii = false; break; }
+    for (char c : value)
+        if (static_cast<unsigned char>(c) >= 0x80 || c == 0) {
+            ascii = false;
+            break;
+        }
     std::string p;
-    if (ascii) { p += '\x00'; p += value; return p; }
-    if (version >= 4) { p += '\x03'; p += value; return p; }
+    if (ascii) {
+        p += '\x00';
+        p += value;
+        return p;
+    }
+    if (version >= 4) {
+        p += '\x03';
+        p += value;
+        return p;
+    }
     p += '\x01';
     p += "\xFF\xFE";
     p += utf8_to_utf16le(value);
@@ -78,8 +108,10 @@ std::string latin1_field(const std::string& s, size_t width) {
         uint32_t cp = 0xFFFD;
         size_t n = 1;
         if (c < 0x80) cp = c;
-        else if ((c >> 5) == 0x6 && i + 1 < s.size()) { cp = ((c & 0x1Fu) << 6) | (static_cast<unsigned char>(s[i + 1]) & 0x3Fu); n = 2; }
-        else if ((c >> 4) == 0xE && i + 2 < s.size()) n = 3;
+        else if ((c >> 5) == 0x6 && i + 1 < s.size()) {
+            cp = ((c & 0x1Fu) << 6) | (static_cast<unsigned char>(s[i + 1]) & 0x3Fu);
+            n = 2;
+        } else if ((c >> 4) == 0xE && i + 2 < s.size()) n = 3;
         else if ((c >> 3) == 0x1E && i + 3 < s.size()) n = 4;
         i += n;
         out += (cp < 0x100 && cp != 0) ? static_cast<char>(cp) : '?';
@@ -106,7 +138,10 @@ std::string id3v1_with_edits(const std::string& tag, const std::vector<std::pair
         else if (key == "TALB") t.replace(63, 30, latin1_field(value, 30));
         else if (key == "YEAR") {
             std::string y;
-            for (char c : value) { if (c < '0' || c > '9') break; if (y.size() < 4) y += c; }   // "2024-05-01" -> "2024"
+            for (char c : value) {
+                if (c < '0' || c > '9') break;
+                if (y.size() < 4) y += c;
+            }   // "2024-05-01" -> "2024"
             t.replace(93, 4, latin1_field(y.size() == 4 ? y : std::string(), 4));
         }
     }
@@ -114,7 +149,10 @@ std::string id3v1_with_edits(const std::string& tag, const std::vector<std::pair
 }
 
 Id3EditResult id3_edit_text_frames(const fs::path& file, const std::vector<std::pair<std::string, std::string>>& edits, std::string* err) {
-    auto fail = [&](const std::string& m) { if (err) *err = m; return Id3EditResult::Failed; };
+    auto fail = [&](const std::string& m) {
+        if (err) *err = m;
+        return Id3EditResult::Failed;
+    };
     std::error_code ec;
     const uintmax_t file_size = fs::file_size(file, ec);
     if (ec) return fail("cannot read the file: " + ec.message());
@@ -177,7 +215,8 @@ Id3EditResult id3_edit_text_frames(const fs::path& file, const std::vector<std::
     for (const auto& [key, value] : edits) {
         const std::string id = key == "YEAR" ? (version >= 4 ? "TDRC" : "TYER") : key;
         if (!valid_id(id)) return fail("not a frame name: " + key);
-        for (size_t i = frames.size(); i-- > 0;) if (frames[i].id == id) frames.erase(frames.begin() + static_cast<long>(i));
+        for (size_t i = frames.size(); i-- > 0;)
+            if (frames[i].id == id) frames.erase(frames.begin() + static_cast<long>(i));
         if (value.empty()) continue;
         Frame f;
         f.id = id;
@@ -188,13 +227,17 @@ Id3EditResult id3_edit_text_frames(const fs::path& file, const std::vector<std::
     std::string tag;
     for (const Frame& f : frames) {
         tag += f.id;
-        if (version == 4) put_syncsafe(tag, static_cast<uint32_t>(f.payload.size())); else put_be32(tag, static_cast<uint32_t>(f.payload.size()));
-        tag += f.flags[0]; tag += f.flags[1];
+        if (version == 4) put_syncsafe(tag, static_cast<uint32_t>(f.payload.size()));
+        else put_be32(tag, static_cast<uint32_t>(f.payload.size()));
+        tag += f.flags[0];
+        tag += f.flags[1];
         tag += f.payload;
     }
     tag.append(512, '\0');                                                                     // room for the next edit
     std::string head = "ID3";
-    head += static_cast<char>(version); head += '\0'; head += '\0';
+    head += static_cast<char>(version);
+    head += '\0';
+    head += '\0';
     put_syncsafe(head, static_cast<uint32_t>(tag.size()));
 
     const fs::path tmp = file.parent_path() / path_from_utf8(path_utf8(file.stem()) + ".mousiki-tmp" + path_utf8(file.extension()));
@@ -204,7 +247,11 @@ Id3EditResult id3_edit_text_frames(const fs::path& file, const std::vector<std::
         out.write(head.data(), static_cast<std::streamsize>(head.size()));
         out.write(tag.data(), static_cast<std::streamsize>(tag.size()));
         std::ifstream audio(file, std::ios::binary);
-        if (!audio.is_open()) { out.close(); fs::remove(tmp, ec); return fail("cannot read the file"); }
+        if (!audio.is_open()) {
+            out.close();
+            fs::remove(tmp, ec);
+            return fail("cannot read the file");
+        }
         audio.seekg(static_cast<std::streamoff>(audio_start));
         std::string buf(1 << 20, '\0');
         uint64_t left = audio_end - audio_start;
@@ -215,19 +262,33 @@ Id3EditResult id3_edit_text_frames(const fs::path& file, const std::vector<std::
             out.write(buf.data(), got);
             left -= static_cast<uint64_t>(got);
         }
-        if (!v1.empty()) { const std::string nv1 = id3v1_with_edits(v1, edits); out.write(nv1.data(), static_cast<std::streamsize>(nv1.size())); }
+        if (!v1.empty()) {
+            const std::string nv1 = id3v1_with_edits(v1, edits);
+            out.write(nv1.data(), static_cast<std::streamsize>(nv1.size()));
+        }
         out.flush();
-        if (!out.good()) { out.close(); fs::remove(tmp, ec); return fail("writing failed (disk full?): the file is unchanged"); }
+        if (!out.good()) {
+            out.close();
+            fs::remove(tmp, ec);
+            return fail("writing failed (disk full?): the file is unchanged");
+        }
     }
     const uintmax_t want = head.size() + tag.size() + (file_size - audio_start);   // (an ID3v1 tag keeps its 128 bytes)
     const uintmax_t got = fs::file_size(tmp, ec);
-    if (ec || got != want) { fs::remove(tmp, ec); return fail("the new file is not complete: the file is unchanged"); }
+    if (ec || got != want) {
+        fs::remove(tmp, ec);
+        return fail("the new file is not complete: the file is unchanged");
+    }
 
     const fs::file_status orig = fs::status(file, ec);
     if (!ec) fs::permissions(tmp, orig.permissions(), ec);                                     // (the mode of the original stays)
     durable_rename(tmp, file, ec);
-    if (ec) { std::error_code ig; fs::remove(tmp, ig); return fail("could not replace the file: " + ec.message() + " (is it playing right now?)"); }
+    if (ec) {
+        std::error_code ig;
+        fs::remove(tmp, ig);
+        return fail("could not replace the file: " + ec.message() + " (is it playing right now?)");
+    }
     return Id3EditResult::Done;
 }
 
-} // namespace muisc
+} // namespace mousiki

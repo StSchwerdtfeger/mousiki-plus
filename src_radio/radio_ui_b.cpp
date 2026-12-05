@@ -7,7 +7,7 @@
 #include "cheat_tabs.h"
 #include <cstring>
 
-namespace muisc::radio {
+namespace mousiki::radio {
 namespace detail {
 
 
@@ -51,7 +51,8 @@ std::vector<std::string> build_browse(const Style& s, const UiModel& m, const Ra
     // streams that are already in the station list (same stream = same_stream_url(), not just the same string)
     auto is_listed = [&](const BrowseStation& b) {
         if (!m.stations) return false;
-        for (const auto& st : *m.stations) if (same_stream_url(st.url, b.stream_url()) || same_stream_url(st.url, b.url)) return true;
+        for (const auto& st : *m.stations)
+            if (same_stream_url(st.url, b.stream_url()) || same_stream_url(st.url, b.url)) return true;
         return false;
     };
 
@@ -88,14 +89,13 @@ std::vector<std::string> build_browse(const Style& s, const UiModel& m, const Ra
             std::string tail = b.codec;
             if (b.bitrate > 0) tail = std::to_string(b.bitrate) + "k " + b.codec;
             const bool listed = is_listed(b);
-            const std::string text = std::string(listed ? "\u2022" : " ") + " " + name_shown + " " + sep + " "
-                                   + pad_right(utf8_take(b.countrycode, cc_w), cc_w) + " " + sep + " "
-                                   + pad_right(truncate_str(tail, tail_w), tail_w) + " " + sep + " "
-                                   + pad_right(truncate_str(b.tags, tags_w), tags_w);
+            const std::string text = std::string(listed ? "\u2022" : " ") + " " + name_shown + " " + sep + " " +
+                pad_right(utf8_take(b.countrycode, cc_w), cc_w) + " " + sep + " " + pad_right(truncate_str(tail, tail_w), tail_w) + " " + sep + " " +
+                pad_right(truncate_str(b.tags, tags_w), tags_w);
             // Lit whatever way the station was tuned (this menu, the main STATIONS list, a preset ...): same_stream_url()
             // compares either of the result's addresses with the tuned one, ignoring http/https, "/" and tracking queries.
-            const bool tuned = st.state != StreamState::Idle && !st.tuned_url.empty()
-                            && (same_stream_url(b.stream_url(), st.tuned_url) || same_stream_url(b.url, st.tuned_url));
+            const bool tuned = st.state != StreamState::Idle && !st.tuned_url.empty() &&
+                (same_stream_url(b.stream_url(), st.tuned_url) || same_stream_url(b.url, st.tuned_url));
             // same look as the main screen's STATIONS pane: the tuned station is lit, the cursor row wins over it
             std::string style = tuned ? s.list_playing : s.list;
             if (!b.online && !tuned) style = s.header;     // stations that failed their last check are dimmed
@@ -123,7 +123,8 @@ std::vector<std::string> build_browse(const Style& s, const UiModel& m, const Ra
             std::string country = b.country;
             if (!b.countrycode.empty()) country += (country.empty() ? "" : " ") + std::string("(") + b.countrycode + ")";
             std::string tags = b.tags;
-            for (size_t i = 0; i + 1 < tags.size(); ++i) if (tags[i] == ',' && tags[i + 1] != ' ') { tags.insert(i + 1, " "); }
+            for (size_t i = 0; i + 1 < tags.size(); ++i)
+                if (tags[i] == ',' && tags[i + 1] != ' ') { tags.insert(i + 1, " "); }
             std::string rate = b.bitrate > 0 ? std::to_string(b.bitrate) + " kbps" : "";
             if (!b.codec.empty()) rate += (rate.empty() ? "" : " ") + b.codec;
             if (b.hls) rate += " (HLS)";
@@ -135,8 +136,9 @@ std::vector<std::string> build_browse(const Style& s, const UiModel& m, const Ra
             kv("Bitrate", rate);
             kv("Votes", std::to_string(b.votes));
             kv("Clicks", std::to_string(b.clickcount) + " in the last 24 h");
-            kv("Online", b.online ? "yes" + (b.lastchecktime.empty() ? std::string() : "  (checked " + b.lastchecktime + " UTC)")
-                                  : "NO at the last check" + (b.lastchecktime.empty() ? std::string() : "  (" + b.lastchecktime + " UTC)"));
+            kv("Online",
+               b.online ? "yes" + (b.lastchecktime.empty() ? std::string() : "  (checked " + b.lastchecktime + " UTC)")
+                        : "NO at the last check" + (b.lastchecktime.empty() ? std::string() : "  (" + b.lastchecktime + " UTC)"));
             kv("Homepage", b.homepage, 2);
             kv("Stream", b.stream_url(), 3);
             std::string listed;
@@ -152,23 +154,27 @@ std::vector<std::string> build_browse(const Style& s, const UiModel& m, const Ra
     for (size_t i = 0; i < left.size(); ++i) out.push_back(left[i] + right[i]);
 
     // --- hints (same style as the PRESETS menu), status line, filler -------------------------------
-    out.push_back(seg_line(legend_segs(s.legend, s.legend_cmd, "[TAB] Next pane | [ENTER] Search / Tune | [\u2191\u2193] Navi. | [/] Back to NAME | [ESC] Clear / Close | RESULTS: [a] Add to list"), W));
+    out.push_back(seg_line(
+        legend_segs(s.legend, s.legend_cmd,
+                    "[TAB] Next pane | [ENTER] Search / Tune | [\u2191\u2193] Navi. | [/] Back to NAME | [ESC] Clear / Close | RESULTS: [a] Add to list"),
+        W));
     std::string status = bm.flash;
     if (status.empty()) {
         if (bm.state == BrowseState::Searching) status = "searching ...";
         else if (bm.state == BrowseState::Error) status = bm.message;
-        else if (bm.state == BrowseState::Done && n > 0) status = std::to_string(n) + " stations from " + bm.server + "  (most clicked first, offline ones hidden)";
+        else if (bm.state == BrowseState::Done && n > 0)
+            status = std::to_string(n) + " stations from " + bm.server + "  (most clicked first, offline ones hidden)";
     }
     out.push_back(seg_line({{s.header, status}}, W));
     // What is playing right now -- always shown, whether or not it is among the results.
     {
         std::string state_txt;
         switch (st.state) {
-            case StreamState::Live:         state_txt = "LIVE " + fmt_hms(st.listening_sec); break;
-            case StreamState::Buffering:    state_txt = "buffering"; break;
-            case StreamState::Connecting:   state_txt = "connecting"; break;
+            case StreamState::Live: state_txt = "LIVE " + fmt_hms(st.listening_sec); break;
+            case StreamState::Buffering: state_txt = "buffering"; break;
+            case StreamState::Connecting: state_txt = "connecting"; break;
             case StreamState::Reconnecting: state_txt = "reconnecting"; break;
-            case StreamState::Failed:       state_txt = "offline"; break;
+            case StreamState::Failed: state_txt = "offline"; break;
             default: break;
         }
         std::vector<Seg> row = {{s.key, "Tuned in: "}};
@@ -198,9 +204,9 @@ std::vector<std::string> build_browse(const Style& s, const UiModel& m, const Ra
 // How a key is shown in the cheat sheet and on the REFERENCE tab: a capital letter is a Shift press, so "T" reads
 // "SHIFT+t" (the binding itself stays "T"); labels such as "SHIFT+t" / "CTRL+SHIFT+u" get the lower-case letter too.
 std::string pretty_key(const std::string& k, const ModeKeys& mk) {
-    if (k == "@SWITCHKEY") return muisc::mode_key_label(mk.next);   // the key set in the player's REFERENCE tab, named for this keyboard
-    if (k == "@SWITCHBACK") return muisc::mode_key_label(mk.prev);
-    if (k == "(" || k == ")") return muisc::symbol_key_label(k);   // SHIFT+8 / SHIFT+9 on a German keyboard
+    if (k == "@SWITCHKEY") return mousiki::mode_key_label(mk.next);   // the key set in the player's REFERENCE tab, named for this keyboard
+    if (k == "@SWITCHBACK") return mousiki::mode_key_label(mk.prev);
+    if (k == "(" || k == ")") return mousiki::symbol_key_label(k);   // SHIFT+8 / SHIFT+9 on a German keyboard
     if (k.size() == 1 && k[0] >= 'A' && k[0] <= 'Z') return std::string("SHIFT+") + static_cast<char>(k[0] + 32);
     std::string o = k;
     size_t p = 0;
@@ -221,7 +227,10 @@ std::vector<std::string> wrap_words(const std::string& text, int width) {
         const size_t j = text.find(' ', i);
         std::string word = text.substr(i, j == std::string::npos ? std::string::npos : j - i);
         while (width > 0 && display_width(word) > width) {
-            if (!cur.empty()) { out.push_back(cur); cur.clear(); }
+            if (!cur.empty()) {
+                out.push_back(cur);
+                cur.clear();
+            }
             const std::string head = utf8_take(word, width);
             if (head.empty()) break;
             out.push_back(head);
@@ -229,7 +238,10 @@ std::vector<std::string> wrap_words(const std::string& text, int width) {
         }
         if (cur.empty()) cur = word;
         else if (display_width(cur) + 1 + display_width(word) <= width) cur += " " + word;
-        else { out.push_back(cur); cur = word; }
+        else {
+            out.push_back(cur);
+            cur = word;
+        }
         if (j == std::string::npos) break;
         i = j + 1;
     }
@@ -245,11 +257,11 @@ std::vector<std::string> wrap_words(const std::string& text, int width) {
 
 std::vector<std::string> build_wizard(const Style& s, const UiModel& m, int W, int rows) {
     const WizardPalette p = player_wizard_palette();
-    const std::string wb  = ansi_fg(p.border);
+    const std::string wb = ansi_fg(p.border);
     const std::string wbb = ansi_fg(p.border_bot);
     const int body_rows = std::max(1, rows - 2);        // the top and bottom border take two rows
 
-    static const muisc::DiskArt disk;
+    static const mousiki::DiskArt disk;
     std::vector<std::string> disk_frame;
     if (wizard::shows_disk(m.wizard.page)) disk_frame = disk.frame(m.wizard_angle);
     const wizard::View v = wizard::render(m.wizard, W, body_rows, disk_frame);
@@ -273,10 +285,10 @@ std::vector<std::string> build_wizard(const Style& s, const UiModel& m, int W, i
                 case wizard::Role::Header: line += header + sp.text + kReset; break;
                 case wizard::Role::Legend: line += legend + sp.text + kReset; break;
                 case wizard::Role::Cursor: line += cursor + sp.text + kReset; break;
-                case wizard::Role::Match:  line += header + "\x1b[4m" + sp.text + kReset; break;
+                case wizard::Role::Match: line += header + "\x1b[4m" + sp.text + kReset; break;
                 case wizard::Role::Disk:
                 case wizard::Role::Scroll: line += gradient_fg(p.disk_top, p.disk_bottom, sp.t) + sp.text + kReset; break;
-                default:                   line += base + sp.text + kReset; break;
+                default: line += base + sp.text + kReset; break;
             }
         }
         out.push_back(line + bar + trail);
@@ -340,30 +352,39 @@ std::vector<std::string> build_cheatsheet(const Style& s, const UiModel& m, int 
         auto is = [&](const char* p) { return c.compare(0, std::strlen(p), p) == 0; };
         if (is("PLAYBACK") || is("SOUND") || is("TIMESHIFT") || is("RECORD")) return 2;
         if (is("VISUALIZATIONS")) return 3;
-        if (is("NAVIGATION") || is("SEARCH") || is("PRESETS") || is("STATION LISTS") || is("BIG STATIONS") || is("RADIO BROWSER") || is("TEXT FIELDS")) return 4;
+        if (is("NAVIGATION") || is("SEARCH") || is("PRESETS") || is("STATION LISTS") || is("BIG STATIONS") || is("RADIO BROWSER") || is("TEXT FIELDS"))
+            return 4;
         return 5;   // SYSTEM, OVERLAYS AND MENUS, LISTENING HISTORY MENU, RADIO SETTINGS
     };
     m.cheat_tab_count = static_cast<int>(tab_names.size());
     const int sel_tab = std::clamp(m.cheat_tab, 0, m.cheat_tab_count - 1);
     const int tab = m.cheat_searching ? 0 : sel_tab;   // the search runs over the whole table (ENTER shows the row in the Full tab)
     std::vector<CheatRow> tab_rows;
-    if (tab == 0) { for (const auto& r : kCheatRows) tab_rows.push_back(r); }
-    else if (tab == 1) { for (const auto& r : important) tab_rows.push_back(r); }
-    else {
+    if (tab == 0) {
+        for (const auto& r : kCheatRows) tab_rows.push_back(r);
+    } else if (tab == 1) {
+        for (const auto& r : important) tab_rows.push_back(r);
+    } else {
         std::string cat;
-        for (const auto& r : kCheatRows) { if (r.header) cat = r.header; if (tab_of(cat) == tab) tab_rows.push_back(r); }
+        for (const auto& r : kCheatRows) {
+            if (r.header) cat = r.header;
+            if (tab_of(cat) == tab) tab_rows.push_back(r);
+        }
     }
-    const int visible = std::max(1, rows - 2 - (m.cheat_searching ? 0 : 3));   // the top and bottom border take two rows; the tab strip, a blank row under it and one at the bottom
+    const int visible = std::max(
+        1, rows - 2 - (m.cheat_searching ? 0 : 3));   // the top and bottom border take two rows; the tab strip, a blank row under it and one at the bottom
 
     // Every entry becomes display lines first (a category: blank spacer + title; a long description wraps), so the scroll
     // range counts what is really drawn. The description column starts after the widest key + 2 spaces.
     int key_w = 0;
-    for (const auto& r : tab_rows) key_w = std::max(key_w, display_width(muisc::cheat_tabs::arrows(pretty_key(r.key, m.settings.mode_keys))));
+    for (const auto& r : tab_rows) key_w = std::max(key_w, display_width(mousiki::cheat_tabs::arrows(pretty_key(r.key, m.settings.mode_keys))));
     key_w = std::min(key_w, std::max(10, inner / 2));
     const int desc_col = key_w + 2;
     const int desc_w = std::max(10, text_w - desc_col);
     const std::string header_bold = "\x1b[1m" + s.legend;   // bold + Header colour, like the player's header_sgr()
-    struct DLine { std::string plain, ansi; };
+    struct DLine {
+        std::string plain, ansi;
+    };
     std::vector<DLine> dl;
     std::vector<int> row_dline;
     std::vector<std::string> row_category;
@@ -372,11 +393,13 @@ std::vector<std::string> build_cheatsheet(const Style& s, const UiModel& m, int 
         row_dline.push_back(static_cast<int>(dl.size()) + (r.header ? 1 : 0));
         if (r.header) category = r.header;
         row_category.push_back(category);
-        if (r.header) { dl.push_back({"", ""}); dl.push_back({r.header, header_bold}); }
-        const std::string key = muisc::cheat_tabs::arrows(pretty_key(r.key, m.settings.mode_keys));
-        const auto parts = wrap_words(muisc::cheat_tabs::arrows(r.desc), desc_w);
-        for (size_t i = 0; i < parts.size(); ++i)
-            dl.push_back({(i == 0 ? pad_right(truncate_str(key, key_w), desc_col) : spaces(desc_col)) + parts[i], ""});
+        if (r.header) {
+            dl.push_back({"", ""});
+            dl.push_back({r.header, header_bold});
+        }
+        const std::string key = mousiki::cheat_tabs::arrows(pretty_key(r.key, m.settings.mode_keys));
+        const auto parts = wrap_words(mousiki::cheat_tabs::arrows(r.desc), desc_w);
+        for (size_t i = 0; i < parts.size(); ++i) dl.push_back({(i == 0 ? pad_right(truncate_str(key, key_w), desc_col) : spaces(desc_col)) + parts[i], ""});
     }
     const int total = static_cast<int>(dl.size());
     const int max_scroll = std::max(0, total - visible);
@@ -388,19 +411,24 @@ std::vector<std::string> build_cheatsheet(const Style& s, const UiModel& m, int 
     if (m.cheat_searching) {
         // ----- SHIFT+s: the search view replaces the table -----
         const std::string mark = header_bold + "\x1b[4m";
-        const std::vector<std::string> words = muisc::helpsearch::split_words(m.cheat_query);
-        struct Res { int row; muisc::helpsearch::Hit hit; std::string doc; };
+        const std::vector<std::string> words = mousiki::helpsearch::split_words(m.cheat_query);
+        struct Res {
+            int row;
+            mousiki::helpsearch::Hit hit;
+            std::string doc;
+        };
         std::vector<Res> res;
         if (!words.empty()) {
             size_t i = 0;
             for (const auto& r : tab_rows) {
                 // the key is padded to the table's key column, so the descriptions line up as in the table
-                std::string doc = pad_right(truncate_str(muisc::cheat_tabs::arrows(pretty_key(r.key, m.settings.mode_keys)), key_w), desc_col) + muisc::cheat_tabs::arrows(r.desc) + "  [" + row_category[i] + "]";
-                muisc::helpsearch::Hit h = muisc::helpsearch::match(words, doc);
-                if (muisc::helpsearch::worth_showing(h)) res.push_back({static_cast<int>(i), std::move(h), std::move(doc)});
+                std::string doc = pad_right(truncate_str(mousiki::cheat_tabs::arrows(pretty_key(r.key, m.settings.mode_keys)), key_w), desc_col) +
+                    mousiki::cheat_tabs::arrows(r.desc) + "  [" + row_category[i] + "]";
+                mousiki::helpsearch::Hit h = mousiki::helpsearch::match(words, doc);
+                if (mousiki::helpsearch::worth_showing(h)) res.push_back({static_cast<int>(i), std::move(h), std::move(doc)});
                 ++i;
             }
-            std::stable_sort(res.begin(), res.end(), [](const Res& a, const Res& b) { return muisc::helpsearch::better(a.hit, b.hit); });
+            std::stable_sort(res.begin(), res.end(), [](const Res& a, const Res& b) { return mousiki::helpsearch::better(a.hit, b.hit); });
             if (res.size() > 300) res.resize(300);
         }
         m.cheat_result_rows.clear();
@@ -419,7 +447,10 @@ std::vector<std::string> build_cheatsheet(const Style& s, const UiModel& m, int 
                 segs.push_back({"", q.substr(b)});
             } else {
                 size_t n = 0;
-                if (caret < q.size()) { n = 1; while (caret + n < q.size() && (static_cast<unsigned char>(q[caret + n]) & 0xC0) == 0x80) ++n; }
+                if (caret < q.size()) {
+                    n = 1;
+                    while (caret + n < q.size() && (static_cast<unsigned char>(q[caret + n]) & 0xC0) == 0x80) ++n;
+                }
                 segs.push_back({"", q.substr(0, caret)});
                 segs.push_back({"\x1b[7m", n ? q.substr(caret, n) : std::string(" ")});
                 segs.push_back({"", q.substr(caret + n)});
@@ -429,11 +460,14 @@ std::vector<std::string> build_cheatsheet(const Style& s, const UiModel& m, int 
         }
         {
             int full = 0;
-            for (const Res& r : res) if (r.hit.full()) ++full;
+            for (const Res& r : res)
+                if (r.hit.full()) ++full;
             std::string info;
             if (words.empty()) info = "Type what you look for: words in any order, typos and related words are found too.";
             else if (res.empty()) info = "Nothing found. Try fewer or other words.";
-            else info = std::to_string(res.size()) + (res.size() == 1 ? " command" : " commands") + (full < static_cast<int>(res.size()) ? " (" + std::to_string(full) + " with all words, the rest with some)" : "");
+            else
+                info = std::to_string(res.size()) + (res.size() == 1 ? " command" : " commands") +
+                    (full < static_cast<int>(res.size()) ? " (" + std::to_string(full) + " with all words, the rest with some)" : "");
             out.push_back(box_line(s, seg_line({{s.legend, info}}, inner), s.border));
             out.push_back(box_line(s, spaces(inner), s.border));
             used += 2;
@@ -456,8 +490,10 @@ std::vector<std::string> build_cheatsheet(const Style& s, const UiModel& m, int 
                     line_start = std::string::npos;
                     if (lines.size() >= max_lines) return lines;
                 }
-                if (line_start == std::string::npos) { line_start = i; line_w = ww; }
-                else line_w += gap + ww;
+                if (line_start == std::string::npos) {
+                    line_start = i;
+                    line_w = ww;
+                } else line_w += gap + ww;
                 line_end = j;
                 i = j;
             }
@@ -500,22 +536,27 @@ std::vector<std::string> build_cheatsheet(const Style& s, const UiModel& m, int 
     }
     {   // the tab strip: the selected tab reversed, the others in the legend colour
         std::vector<Seg> segs;
-        for (const auto& sg : muisc::cheat_tabs::strip(tab_names, sel_tab, inner)) segs.push_back({sg.selected ? "\x1b[7m" : s.legend, sg.text});
+        for (const auto& sg : mousiki::cheat_tabs::strip(tab_names, sel_tab, inner)) segs.push_back({sg.selected ? "\x1b[7m" : s.legend, sg.text});
         out.push_back(box_line(s, seg_line(segs, inner), s.border));
         out.push_back(box_line(s, spaces(inner), s.border));
     }
     int shown = 0;
-    muisc::overlay::Thumb thumb;
-    const bool bar_on = muisc::overlay::scroll_thumb(m.cheat_scroll, visible, total, thumb);
+    mousiki::overlay::Thumb thumb;
+    const bool bar_on = mousiki::overlay::scroll_thumb(m.cheat_scroll, visible, total, thumb);
     const WizardPalette pal = player_wizard_palette();   // the scroll bar, as in the wizard: a thumb in the disk gradient of the player
     auto bar_seg = [&](int r) -> Seg {
         if (!bar_on) return {"", " "};
         const bool on = r >= thumb.at && r < thumb.at + thumb.len;
-        return {gradient_fg(pal.disk_top, pal.disk_bottom, visible > 1 ? static_cast<float>(r) / static_cast<float>(visible - 1) : 0.0f), on ? "\u2588" : "\u2591"};
+        return {gradient_fg(pal.disk_top, pal.disk_bottom, visible > 1 ? static_cast<float>(r) / static_cast<float>(visible - 1) : 0.0f),
+                on ? "\u2588" : "\u2591"};
     };
     for (int i = m.cheat_scroll; i < total && shown < visible; ++i, ++shown)
-        out.push_back(box_line(s, seg_line({{dl[static_cast<size_t>(i)].ansi, pad_right(dl[static_cast<size_t>(i)].plain, text_w)}, bar_seg(shown)}, inner), s.border));
-    while (shown < visible) { out.push_back(box_line(s, seg_line({{"", spaces(text_w)}, bar_seg(shown)}, inner), s.border)); ++shown; }
+        out.push_back(
+            box_line(s, seg_line({{dl[static_cast<size_t>(i)].ansi, pad_right(dl[static_cast<size_t>(i)].plain, text_w)}, bar_seg(shown)}, inner), s.border));
+    while (shown < visible) {
+        out.push_back(box_line(s, seg_line({{"", spaces(text_w)}, bar_seg(shown)}, inner), s.border));
+        ++shown;
+    }
     out.push_back(box_line(s, spaces(inner), s.border));   // an empty row at the bottom: the table does not end right on the border line
 
     std::string bottom = "[? / ESC] close  [SHIFT+s] search  [\u2190\u2192 / TAB] tab";
@@ -528,9 +569,14 @@ std::vector<std::string> build_cheatsheet(const Style& s, const UiModel& m, int 
 // commands, never inside one), so on a narrow terminal nothing is cut off. The pane gives the rows the legend needs.
 std::vector<LegendGroup> stations_legend_groups(const StationsOverlay& so) {
     std::vector<LegendGroup> g;
-    g.push_back({"Move", {"[\u2191\u2193] Navi.", "[CTRL+\u2191\u2193] Top/bottom\001Top/bot.", "[ENTER] Tune/Open", "[/] Search", "[p:] Lists", "[ESC] Clear / Exit\001Exit"}, 3});
-    g.push_back({"Edit", {"[a] Add URL", "[SHIFT+c] Edit entry\001Edit", "[DEL] Delete\001Del",
-                          so.undo_count > 0 ? "[SHIFT+u] Undo (" + std::to_string(so.undo_count) + ")\001Undo" : "[SHIFT+u] Undo"}, 3});
+    g.push_back(
+        {"Move",
+         {"[\u2191\u2193] Navi.", "[CTRL+\u2191\u2193] Top/bottom\001Top/bot.", "[ENTER] Tune/Open", "[/] Search", "[p:] Lists", "[ESC] Clear / Exit\001Exit"},
+         3});
+    g.push_back({"Edit",
+                 {"[a] Add URL", "[SHIFT+c] Edit entry\001Edit", "[DEL] Delete\001Del",
+                  so.undo_count > 0 ? "[SHIFT+u] Undo (" + std::to_string(so.undo_count) + ")\001Undo" : "[SHIFT+u] Undo"},
+                 3});
     g.push_back({"Playback", {"[n/b/#] Next / back / random\001Next/Back", "[p] Mute", "[x] Stop", "[+/-] Volume"}, 3});
     g.push_back({"View", {"[SHIFT+t] Sort", "[L] Close"}, 3});
     return g;
@@ -556,7 +602,12 @@ std::vector<std::string> build_stations_overlay(const Style& s, const UiModel& m
     out.push_back(box_top(s, W, label, s.border));
 
     const StationList* shown_list = nullptr;
-    if (!m.active_list.empty()) for (const auto& l : m.lists) if (l.name == m.active_list) { shown_list = &l; break; }
+    if (!m.active_list.empty())
+        for (const auto& l : m.lists)
+            if (l.name == m.active_list) {
+                shown_list = &l;
+                break;
+            }
     const int idx_w = static_cast<int>(std::to_string(std::max<size_t>(1, shown_list ? shown_list->items.size() : stations.size())).size());
     const int country_w = 16, tail_w = 8;
     const int flex = std::max(12, inner - (idx_w + 5 * (2 + static_cast<int>(display_width(sep))) + country_w + tail_w));
@@ -568,28 +619,43 @@ std::vector<std::string> build_stations_overlay(const Style& s, const UiModel& m
         for (int r = 0; r < body; ++r) {
             const int li = first + r;
             if (li >= total) {
-                out.push_back(box_line(s, seg_line({{s.header, total == 0 && r == 0 ? (m.lists.empty() ? "no station lists yet - SHIFT+k creates one" : "no station list matches") : ""}}, inner), s.border));
+                out.push_back(box_line(
+                    s,
+                    seg_line(
+                        {{s.header, total == 0 && r == 0 ? (m.lists.empty() ? "no station lists yet - SHIFT+k creates one" : "no station list matches") : ""}},
+                        inner),
+                    s.border));
                 continue;
             }
             const StationList& l = m.lists[static_cast<size_t>(m.lvisible[static_cast<size_t>(li)])];
             const std::string cnt = std::to_string(l.items.size()) + (l.items.size() == 1 ? " station" : " stations");
             const int iw = index_width(static_cast<size_t>(std::max(0, total)));
             const int nw = std::max(5, inner - iw - (2 * display_width(sep) + 3) - 13);
-            const std::string text = pad_right(std::to_string(li + 1), iw) + sep + " " + pad_right(truncate_str(shown_text(l.name), nw), nw) + " " + sep + " " + pad_right(cnt, 13);
+            const std::string text =
+                pad_right(std::to_string(li + 1), iw) + sep + " " + pad_right(truncate_str(shown_text(l.name), nw), nw) + " " + sep + " " + pad_right(cnt, 13);
             out.push_back(box_line(s, seg_line({{li == lcursor && m.search_focus ? s.list_cursor : s.list, text}}, inner), s.border));
         }
-        out.push_back(box_bottom(s, W, std::max(0, total - (first + body)) > 0 ? "( " + std::to_string(total - (first + body)) + " more )" : "", s.border_bottom));
+        out.push_back(
+            box_bottom(s, W, std::max(0, total - (first + body)) > 0 ? "( " + std::to_string(total - (first + body)) + " more )" : "", s.border_bottom));
         m.stov.marquee_row = -1;
     } else {
         // column captions (the first row of the pane)
-        out.push_back(box_line(s, seg_line({{s.header, pad_right("NO", idx_w) + sep + " " + pad_right("NAME", name_w) + " " + sep + " " + pad_right("PRESET NAME", pre_w) + " " + sep + " "
-                                                       + pad_right("GENRE", genre_w) + " " + sep + " " + pad_right("COUNTRY", country_w) + " " + sep + " " + pad_right("STREAM", tail_w)}}, inner), s.border));
+        out.push_back(box_line(
+            s,
+            seg_line({{s.header,
+                       pad_right("NO", idx_w) + sep + " " + pad_right("NAME", name_w) + " " + sep + " " + pad_right("PRESET NAME", pre_w) + " " + sep + " " +
+                           pad_right("GENRE", genre_w) + " " + sep + " " + pad_right("COUNTRY", country_w) + " " + sep + " " + pad_right("STREAM", tail_w)}},
+                     inner),
+            s.border));
         const int rowsn = body - 1;
         const int cursor = std::clamp(m.cursor, 0, std::max(0, total - 1));
         const int first = follow_scroll(scroll_id(8), cursor, rowsn, total);
         for (int r = 0; r < rowsn; ++r) {
             const int vi = first + r;
-            if (vi >= total) { out.push_back(box_line(s, seg_line({{s.header, total == 0 && r == 0 ? "no station matches" : ""}}, inner), s.border)); continue; }
+            if (vi >= total) {
+                out.push_back(box_line(s, seg_line({{s.header, total == 0 && r == 0 ? "no station matches" : ""}}, inner), s.border));
+                continue;
+            }
             const int idx = m.visible[static_cast<size_t>(vi)];
             const Station& stn = stations[static_cast<size_t>(idx)];
             std::string tail = stn.codec_hint;
@@ -599,9 +665,9 @@ std::vector<std::string> build_stations_overlay(const Style& s, const UiModel& m
                                                    : pad_right(truncate_str(shown_text(stn.name), name_w), name_w);
             int number = idx + 1;
             if (shown_list) number = static_cast<int>(std::find(shown_list->items.begin(), shown_list->items.end(), idx) - shown_list->items.begin()) + 1;
-            const std::string text = pad_right(std::to_string(number), idx_w) + sep + " " + name_shown + " " + sep + " " + pad_right(truncate_str(stn.preset_name, pre_w), pre_w) + " " + sep + " "
-                                   + pad_right(truncate_str(stn.genre, genre_w), genre_w) + " " + sep + " " + pad_right(truncate_str(stn.country, country_w), country_w) + " " + sep + " "
-                                   + pad_right(truncate_str(tail, tail_w), tail_w);
+            const std::string text = pad_right(std::to_string(number), idx_w) + sep + " " + name_shown + " " + sep + " " +
+                pad_right(truncate_str(stn.preset_name, pre_w), pre_w) + " " + sep + " " + pad_right(truncate_str(stn.genre, genre_w), genre_w) + " " + sep +
+                " " + pad_right(truncate_str(stn.country, country_w), country_w) + " " + sep + " " + pad_right(truncate_str(tail, tail_w), tail_w);
             std::string style = (idx == st.tuned_index && st.state != StreamState::Idle) ? s.list_playing : s.list;
             if (hovered) style = s.list_cursor;
             out.push_back(box_line(s, seg_line({{style, text}}, inner), s.border));
@@ -628,22 +694,35 @@ std::vector<std::string> build_stations_overlay(const Style& s, const UiModel& m
         std::vector<std::string> panel;
         panel.push_back(box_top(s, pw, "Add a station by URL", s.border));
         panel.push_back(box_line(s, field_row(base, "URL:  ", so.add_url, so.add_edit[0], so.add_field == 0, pi, "", s.legend, false), s.border));
-        panel.push_back(box_line(s, field_row(base, "NAME: ", so.add_name, so.add_edit[1], so.add_field == 1, pi, so.add_name.empty() && so.add_field != 1 ? "(optional)" : "", s.legend, false), s.border));
-        panel.push_back(box_line(s, seg_line({{s.legend, so.add_error.empty() ? "http(s) stream address; an empty NAME becomes the host name" : so.add_error}}, pi), s.border));
+        panel.push_back(box_line(s,
+                                 field_row(base, "NAME: ", so.add_name, so.add_edit[1], so.add_field == 1, pi,
+                                           so.add_name.empty() && so.add_field != 1 ? "(optional)" : "", s.legend, false),
+                                 s.border));
+        panel.push_back(box_line(
+            s, seg_line({{s.legend, so.add_error.empty() ? "http(s) stream address; an empty NAME becomes the host name" : so.add_error}}, pi), s.border));
         panel.push_back(box_bottom(s, pw, "[ENTER] add  [TAB] URL / NAME  [ESC] cancel", s.border_bottom));
         splice_panel(panel, pw);
     }
     if (so.edit_open) {
-        static const char* const labels[StationsOverlay::kEditFields] = {"NAME:        ", "PRESET NAME: ", "URL:         ", "GENRE:       ", "COUNTRY:     ", "CODEC:       ", "KBPS:        "};
-        static const char* const helps[StationsOverlay::kEditFields] = {
-            "The station's name in the lists", "A shorter name for the PRESETS pane; empty = the station name", "http(s) stream address",
-            "e.g. Jazz", "e.g. DE", "AAC, MP3 ... (shown until the stream tells)", "0 = unknown"};
+        static const char* const labels[StationsOverlay::kEditFields] = {
+            "NAME:        ", "PRESET NAME: ", "URL:         ", "GENRE:       ", "COUNTRY:     ", "CODEC:       ", "KBPS:        "};
+        static const char* const helps[StationsOverlay::kEditFields] = {"The station's name in the lists",
+                                                                        "A shorter name for the PRESETS pane; empty = the station name",
+                                                                        "http(s) stream address",
+                                                                        "e.g. Jazz",
+                                                                        "e.g. DE",
+                                                                        "AAC, MP3 ... (shown until the stream tells)",
+                                                                        "0 = unknown"};
         const int pw = std::min(kEditOverlayW, W), pi = pw - 4;
         std::vector<std::string> panel;
         panel.push_back(box_top(s, pw, "Edit entry", s.border));
         for (int f = 0; f < StationsOverlay::kEditFields; ++f)
             panel.push_back(box_line(s, field_row(base, labels[f], so.edit_text[f], so.edit_ed[f], so.edit_field == f, pi, "", s.legend, false), s.border));
-        panel.push_back(box_line(s, seg_line({{s.legend, so.edit_error.empty() ? std::string(helps[std::clamp(so.edit_field, 0, StationsOverlay::kEditFields - 1)]) : so.edit_error}}, pi), s.border));
+        panel.push_back(box_line(
+            s,
+            seg_line({{s.legend, so.edit_error.empty() ? std::string(helps[std::clamp(so.edit_field, 0, StationsOverlay::kEditFields - 1)]) : so.edit_error}},
+                     pi),
+            s.border));
         panel.push_back(box_bottom(s, pw, "[ENTER] save  [TAB/\u2191\u2193] field  [ESC] cancel", s.border_bottom));
         splice_panel(panel, pw);
     }
@@ -653,7 +732,8 @@ std::vector<std::string> build_stations_overlay(const Style& s, const UiModel& m
         std::vector<std::string> panel;
         panel.push_back(box_top(s, pw, "Delete station", s.border));
         panel.push_back(box_line(s, seg_line({{s.header, utf8_take(d.name, pi)}}, pi), s.border));
-        panel.push_back(box_line(s, seg_line({{"\x1b[41;97m", pad_right(utf8_take(" Removed from the stations file, all presets and lists.", pi), pi)}}, pi), s.border));
+        panel.push_back(
+            box_line(s, seg_line({{"\x1b[41;97m", pad_right(utf8_take(" Removed from the stations file, all presets and lists.", pi), pi)}}, pi), s.border));
         panel.push_back(box_line(s, seg_line({{s.legend, "SHIFT+u takes it back as long as Mousiki runs."}}, pi), s.border));
         panel.push_back(box_bottom(s, pw, "[Y]es delete  [N]o / [ESC] keep", s.border_bottom));
         splice_panel(panel, pw);
@@ -686,7 +766,10 @@ std::vector<std::string> build_history_menu(const Style& s, const UiModel& m, in
     if (hm.tab == 0 && hm.hist) info = std::to_string(hm.hist->size()) + " lines (max " + std::to_string(kMaxHistoryEntries) + ")";
     else if (hm.tab == 1) info = hm.most_first ? "most listened first" : "least listened first";
 
-    struct Line { std::string text; int style = 0; };        // 0 plain, 1 header, 2 section header, 3 rule
+    struct Line {
+        std::string text;
+        int style = 0;
+    };        // 0 plain, 1 header, 2 section header, 3 rule
     std::vector<Line> lines;
     int cursor = -1;
     auto T = [](const std::string& str, int n) { return pad_right(truncate_str(shown_text(str), n), n); };
@@ -703,8 +786,9 @@ std::vector<std::string> build_history_menu(const Style& s, const UiModel& m, in
             const HistoryEntry& e = hm.hist->newest(i);
             const bool live = i == 0 && hm.hist->live_at_top();
             const std::string ttl = e.title.empty() && e.artist.empty() ? "(no title)" : e.title;
-            lines.push_back({T(live ? "now" : muisc::format_when(e.at), when_w) + "  " + T(e.channel, chan_w) + "  " + T(e.artist, art_w) + " " +
-                             T(ttl, tit_w) + " " + R(muisc::format_mmss(e.listened), len_w), 0});
+            lines.push_back({T(live ? "now" : mousiki::format_when(e.at), when_w) + "  " + T(e.channel, chan_w) + "  " + T(e.artist, art_w) + " " +
+                                 T(ttl, tit_w) + " " + R(mousiki::format_mmss(e.listened), len_w),
+                             0});
         }
         if (n > 0) cursor = std::clamp(hm.cursor, 0, static_cast<int>(n) - 1) + 1;
     } else if (hm.tab == 1) {
@@ -715,23 +799,30 @@ std::vector<std::string> build_history_menu(const Style& s, const UiModel& m, in
         const std::vector<HistoryChannelRow> top = hm.hist ? hm.hist->top_channels(hm.most_first) : std::vector<HistoryChannelRow>{};
         if (top.empty()) lines.push_back({"nothing recorded yet", 0});
         for (const auto& r : top)
-            lines.push_back({T(r.channel, chan_w) + "  " + R(std::to_string(r.songs), songs_w) + "  " + R(muisc::format_len(r.listened), time_w), 0});
+            lines.push_back({T(r.channel, chan_w) + "  " + R(std::to_string(r.songs), songs_w) + "  " + R(mousiki::format_len(r.listened), time_w), 0});
         if (!top.empty()) cursor = std::clamp(hm.top_cursor, 0, static_cast<int>(top.size()) - 1) + 2;
     } else {
         const HistoryStats st = hm.hist ? hm.hist->stats(hm.now) : HistoryStats{};
         const int lbl_w = std::max(20, inner - 24);
-        auto num1 = [](double v) { char b[32]; std::snprintf(b, sizeof b, "%.1f", v); return std::string(b); };
-        auto cat = [&](const char* name) { if (!lines.empty()) lines.push_back({"", 0}); lines.push_back({name, 2}); };
+        auto num1 = [](double v) {
+            char b[32];
+            std::snprintf(b, sizeof b, "%.1f", v);
+            return std::string(b);
+        };
+        auto cat = [&](const char* name) {
+            if (!lines.empty()) lines.push_back({"", 0});
+            lines.push_back({name, 2});
+        };
         auto item = [&](const std::string& label, const std::string& value) { lines.push_back({T(label, lbl_w) + value, 0}); };
         cat("SESSIONS");
         item("Sessions (a gap of 30 min starts a new one)", std::to_string(st.sessions));
-        item("Average session length", muisc::format_len(st.avg_session_sec));
+        item("Average session length", mousiki::format_len(st.avg_session_sec));
         item("Songs per session", num1(st.songs_per_session));
         cat("TIME LISTENED");
-        item("Listened today", muisc::format_len(st.today_sec));
-        item("Average day with radio", muisc::format_len(st.avg_day_sec));
+        item("Listened today", mousiki::format_len(st.today_sec));
+        item("Average day with radio", mousiki::format_len(st.avg_day_sec));
         item("Days with radio", std::to_string(st.days));
-        item("Total listened", muisc::format_len(st.total_sec));
+        item("Total listened", mousiki::format_len(st.total_sec));
         cat("CHANNELS");
         item("History lines (lifetime)", std::to_string(st.entries));
         item("Different channels", std::to_string(st.channels));
@@ -746,7 +837,8 @@ std::vector<std::string> build_history_menu(const Style& s, const UiModel& m, in
             for (int h = 0; h < 24; ++h) {
                 const int l = mx > 0 ? static_cast<int>(std::ceil(st.hours[static_cast<size_t>(h)] / mx * 8.0 - 1e-9)) : 0;
                 bars += std::string(" ") + lv[std::clamp(l, 0, 8)] + lv[std::clamp(l, 0, 8)] + " ";
-                char b[8]; std::snprintf(b, sizeof b, " %02d ", h);
+                char b[8];
+                std::snprintf(b, sizeof b, " %02d ", h);
                 labs += b;
             }
             lines.push_back({bars, 0});
@@ -766,8 +858,9 @@ std::vector<std::string> build_history_menu(const Style& s, const UiModel& m, in
                 const double avg = st.weekday_avg[static_cast<size_t>(d)];
                 const double cum = st.weekdays[static_cast<size_t>(d)];
                 const int len = mx > 0 ? std::clamp(static_cast<int>(std::round(avg / mx * bar_w)), 0, bar_w) : 0;
-                lines.push_back({"  " + pad_right(wd[d], day_w) + repeat("█", len) + spaces(bar_w - len) + "  " +
-                                 T(muisc::format_len(avg), avg_w) + "  " + T(muisc::format_len(cum), cum_w), 0});
+                lines.push_back({"  " + pad_right(wd[d], day_w) + repeat("█", len) + spaces(bar_w - len) + "  " + T(mousiki::format_len(avg), avg_w) + "  " +
+                                     T(mousiki::format_len(cum), cum_w),
+                                 0});
             }
         }
     }
@@ -817,7 +910,10 @@ std::vector<std::string> build_history_menu(const Style& s, const UiModel& m, in
         const int first = follow_scroll(scroll_id(9), cur, kYtResultRows, n);
         for (int i = 0; i < kYtResultRows; ++i) {
             const int idx = first + i;
-            if (idx >= n) { panel.push_back(box_line(s, spaces(oi), s.border)); continue; }
+            if (idx >= n) {
+                panel.push_back(box_line(s, spaces(oi), s.border));
+                continue;
+            }
             const YtItem& it = hm.yt.items[static_cast<size_t>(idx)];
             const char* mark = it.state == 1 ? "[..]" : it.state == 2 ? "[ok]" : it.state == 3 ? "[!!]" : "[  ]";
             const std::string len = fmt_clock_len(it.duration_sec);
@@ -836,13 +932,13 @@ std::vector<std::string> build_history_menu(const Style& s, const UiModel& m, in
         }
         if (note.empty()) note = "to: " + hm.yt_dir;
         panel.push_back(box_line(s, s.legend + pad_right(truncate_str(note, oi), oi) + kReset, s.border));
-        panel.push_back(box_bottom(s, ow, hm.yt_in_field ? "[ENTER] search  [↓/TAB] results  [ESC] close"
-                                                           : "[ENTER] download  [↑↓] select  [TAB] edit  [ESC] close", s.border_bottom));
+        panel.push_back(box_bottom(s, ow,
+                                   hm.yt_in_field ? "[ENTER] search  [↓/TAB] results  [ESC] close" : "[ENTER] download  [↑↓] select  [TAB] edit  [ESC] close",
+                                   s.border_bottom));
         const int ph = static_cast<int>(panel.size());
         const int x = std::max(0, (W - ow) / 2);
         const int y = std::clamp((rows - ph) / 2, 0, std::max(0, rows - ph));
-        for (int i = 0; i < ph; ++i)
-            out[static_cast<size_t>(y + i)] = splice_line(out[static_cast<size_t>(y + i)], x, panel[static_cast<size_t>(i)], ow);
+        for (int i = 0; i < ph; ++i) out[static_cast<size_t>(y + i)] = splice_line(out[static_cast<size_t>(y + i)], x, panel[static_cast<size_t>(i)], ow);
     }
     return out;
 }
@@ -867,12 +963,15 @@ std::vector<std::string> build_theme_picker(const RadioSettings& c, const Settin
     int cur = sm.theme_ui == 1 ? theme_index(c, sm.theme_list) : -1;
     if (sm.theme_ui == 3) {
         cur = theme_index(sm.theme_draft, sm.theme_list);
-        for (int k = 0; k < n && cur < 0; ++k) if (sm.theme_list[static_cast<size_t>(k)].name == sm.theme_base.name) cur = k;
+        for (int k = 0; k < n && cur < 0; ++k)
+            if (sm.theme_list[static_cast<size_t>(k)].name == sm.theme_base.name) cur = k;
     }
-    static const struct { const char* key; bool bg; } kSw[] = {
-        {"ColorBorderTop", false}, {"ColorBorderBottom", false}, {"ColorOnAirUpperLeft", false}, {"ColorOnAirBottomRight", false},
-        {"ColorMetadataKey", false}, {"ColorMetadataVal", false}, {"ColorVolumeCurrent", false},
-        {"ColorListInactiveFg", false}, {"ColorListPlayingFg", false}, {"ColorListCursorBg", true}};
+    static const struct {
+        const char* key;
+        bool bg;
+    } kSw[] = {{"ColorBorderTop", false},     {"ColorBorderBottom", false}, {"ColorOnAirUpperLeft", false}, {"ColorOnAirBottomRight", false},
+               {"ColorMetadataKey", false},   {"ColorMetadataVal", false},  {"ColorVolumeCurrent", false},  {"ColorListInactiveFg", false},
+               {"ColorListPlayingFg", false}, {"ColorListCursorBg", true}};
     for (int r = 0; r < visible; ++r) {
         const int y = static_cast<int>(out.size());
         const std::string b = bar(y) + "│" + kReset;
@@ -882,7 +981,8 @@ std::vector<std::string> build_theme_picker(const RadioSettings& c, const Settin
             const themes::Theme& t = sm.theme_list[static_cast<size_t>(i)];
             segs.push_back({header, i == cur ? "● " : "  "});
             // your own themes (not built in) are named in the header colour
-            segs.push_back({(t.builtin ? std::string() : header) + (i == sm.theme_sel ? "\x1b[7m" : ""), pad_right(truncate_str(t.name, themes::kMaxNameLen), themes::kMaxNameLen)});
+            segs.push_back({(t.builtin ? std::string() : header) + (i == sm.theme_sel ? "\x1b[7m" : ""),
+                            pad_right(truncate_str(t.name, themes::kMaxNameLen), themes::kMaxNameLen)});
             segs.push_back({"", "  "});
             for (const auto& k : kSw) {
                 const std::string* v = t.get(k.key, true);
@@ -894,9 +994,9 @@ std::vector<std::string> build_theme_picker(const RadioSettings& c, const Settin
         // more themes than rows: a scrollbar in the last column (a thumb as tall as the visible part is of the list)
         std::string sb = " ";
         {
-        muisc::overlay::Thumb th;
-        if (muisc::overlay::scroll_thumb(first, visible, n, th))
-            sb = bar(y) + (r >= th.at && r < th.at + th.len ? "\u2588" : "\u2591") + kReset;   // border-gradient colour of that row
+            mousiki::overlay::Thumb th;
+            if (mousiki::overlay::scroll_thumb(first, visible, n, th))
+                sb = bar(y) + (r >= th.at && r < th.at + th.len ? "\u2588" : "\u2591") + kReset;   // border-gradient colour of that row
         }
         out.push_back(b + " " + seg_line(segs, inner - 2) + " " + sb + " " + b);
     }
@@ -906,10 +1006,19 @@ std::vector<std::string> build_theme_picker(const RadioSettings& c, const Settin
     }
     out.push_back(bar(H - 3) + "└" + repeat("─", std::max(0, W - 2)) + "┘" + kReset);
     if (sm.leave_prompt == 4 && sm.theme_sel >= 0 && sm.theme_sel < n)
-        out.push_back(seg_line({{"\x1b[1;7m", " Do you want to delete theme \"" + truncate_str(sm.theme_list[static_cast<size_t>(sm.theme_sel)].name, themes::kMaxNameLen) + "\"? [y] Yes, delete  [n / ESC] No, keep it"}}, W));
+        out.push_back(seg_line({{"\x1b[1;7m",
+                                 " Do you want to delete theme \"" + truncate_str(sm.theme_list[static_cast<size_t>(sm.theme_sel)].name, themes::kMaxNameLen) +
+                                     "\"? [y] Yes, delete  [n / ESC] No, keep it"}},
+                               W));
     else
-    out.push_back(seg_line(legend_segs(legend, ansi_fg(c.legend_cmd), std::string(sm.theme_ui == 1 ? "[↑↓] Select  [SHIFT+↑↓] Page  [CTRL+↑↓] Top/bottom  [SHIFT+p] Preview  [ENTER] Apply  [SHIFT+d] Delete your own theme  [ESC] Back"
-                                                      : "[↑↓] Select  [SHIFT+↑↓] Page  [CTRL+↑↓] Top/bottom  [SHIFT+p] Preview  [ENTER] Use as template  [ESC] Back")), W));
+        out.push_back(seg_line(
+            legend_segs(
+                legend, ansi_fg(c.legend_cmd),
+                std::string(
+                    sm.theme_ui == 1
+                        ? "[↑↓] Select  [SHIFT+↑↓] Page  [CTRL+↑↓] Top/bottom  [SHIFT+p] Preview  [ENTER] Apply  [SHIFT+d] Delete your own theme  [ESC] Back"
+                        : "[↑↓] Select  [SHIFT+↑↓] Page  [CTRL+↑↓] Top/bottom  [SHIFT+p] Preview  [ENTER] Use as template  [ESC] Back")),
+            W));
     out.push_back(seg_line({{"\x1b[38;5;246m", utf8_take(sm.status, W)}}, W));
     return out;
 }
@@ -948,7 +1057,10 @@ std::vector<std::string> build_theme_io(const RadioSettings& c, const SettingsMo
         field("NAME", sm.theme_io_name, sm.theme_io_row == 0, themes::kMaxNameLen);
         field("FOLDER", sm.theme_io_dir, sm.theme_io_row == 1, fw);
         row_of({});
-        row_of({{legend, utf8_take("Exports the colors now set as one theme file: " + muisc::path_utf8(std::filesystem::path(sm.theme_io_dir) / themes::file_name_for(sm.theme_io_name)), inner)}});
+        row_of({{legend,
+                 utf8_take("Exports the colors now set as one theme file: " +
+                               mousiki::path_utf8(std::filesystem::path(sm.theme_io_dir) / themes::file_name_for(sm.theme_io_name)),
+                           inner)}});
         row_of({{legend, "(radio and player colors are both kept in the file; import it with SHIFT+i)"}});
     } else {
         field("FOLDER", sm.theme_io_dir, sm.theme_io_row == 0, fw);
@@ -962,15 +1074,19 @@ std::vector<std::string> build_theme_io(const RadioSettings& c, const SettingsMo
             const size_t nth = themes::read_theme_file(sm.theme_io_files[static_cast<size_t>(i)]).size();
             const std::string cnt = std::to_string(nth) + (nth == 1 ? " theme" : " themes");
             const bool sel = sm.theme_io_row == 1 && i == sm.theme_io_sel;
-            row_of({{sel ? "\x1b[7m" : "", pad_right(utf8_take(muisc::path_utf8(sm.theme_io_files[static_cast<size_t>(i)].filename()), inner - 12), inner - 12)}, {legend, pad_left(cnt, 12)}});
+            row_of(
+                {{sel ? "\x1b[7m" : "", pad_right(utf8_take(mousiki::path_utf8(sm.theme_io_files[static_cast<size_t>(i)].filename()), inner - 12), inner - 12)},
+                 {legend, pad_left(cnt, 12)}});
         }
         if (nf == 0) row_of({{legend, "no theme files (*.theme, *.txt) in this folder"}});
     }
     while (static_cast<int>(out.size()) < H - 3) row_of({});
     out.push_back(bar(H - 3) + "└" + repeat("─", std::max(0, W - 2)) + "┘" + kReset);
-    out.push_back(seg_line(legend_segs(legend, ansi_fg(c.legend_cmd), std::string(sm.editing ? "[ENTER] Apply  [ESC] Cancel  [←→] Cursor  [Ctrl+C/X/V] Copy/Cut/Paste"
-                                   : exp ? "[↑↓] Field  [ENTER] Edit  [s] Export  [ESC] Cancel"
-                                         : "[↑↓] Select  [ENTER] Import the file (or edit the folder)  [a] Import all  [ESC] Cancel")), W));
+    out.push_back(seg_line(legend_segs(legend, ansi_fg(c.legend_cmd),
+                                       std::string(sm.editing ? "[ENTER] Apply  [ESC] Cancel  [←→] Cursor  [Ctrl+C/X/V] Copy/Cut/Paste"
+                                                       : exp  ? "[↑↓] Field  [ENTER] Edit  [s] Export  [ESC] Cancel"
+                                                              : "[↑↓] Select  [ENTER] Import the file (or edit the folder)  [a] Import all  [ESC] Cancel")),
+                           W));
     out.push_back(seg_line({{"\x1b[38;5;246m", utf8_take(sm.status, W)}}, W));
     return out;
 }
@@ -1005,8 +1121,8 @@ std::vector<std::string> build_settings_impl(const RadioSettings& c, const Setti
             segs.push_back({"\x1b[41;37m", p.s + spaces(std::max(0, themes::kMaxNameLen + 1 - p.cols))});
         } else {
             const bool empty = cr->theme_name.empty();
-            segs.push_back({on_name ? "\x1b[7m" : (empty ? legend : ""),
-                            pad_right(empty ? std::string("(type a name)") : cr->theme_name, themes::kMaxNameLen + 1)});
+            segs.push_back(
+                {on_name ? "\x1b[7m" : (empty ? legend : ""), pad_right(empty ? std::string("(type a name)") : cr->theme_name, themes::kMaxNameLen + 1)});
         }
         segs.push_back({"", "   "});
         segs.push_back({on_tpl ? "\x1b[7m" : "", " CHOOSE THEME AS TEMPLATE "});
@@ -1017,13 +1133,17 @@ std::vector<std::string> build_settings_impl(const RadioSettings& c, const Setti
         std::vector<Seg> top, bot;
         const std::string b0 = bar(0), b1 = bar(1);
         top.push_back({b0, "┌─ SETTINGS " + repeat(Hz, 9) + "┐"});
-        bot.push_back({b1, V}); bot.push_back({"", spaces(20)}); bot.push_back({b1, "└"});
+        bot.push_back({b1, V});
+        bot.push_back({"", spaces(20)});
+        bot.push_back({b1, "└"});
         int used = 22;
         for (int i = 0; i < 6; ++i) {
             const bool cur = i == sm.tab;
             const std::string label = cur ? std::string("[") + kSettingsTabs[i] + "]" : std::string(kSettingsTabs[i]);
             const int tw = display_width(label) + 4;
-            top.push_back({"", "  "}); top.push_back({cur ? tab_cur : tab_oth, label}); top.push_back({"", "  "});
+            top.push_back({"", "  "});
+            top.push_back({cur ? tab_cur : tab_oth, label});
+            top.push_back({"", "  "});
             bot.push_back({b1, repeat(Hz, tw)});
             used += tw;
             if (i < 5) {
@@ -1058,7 +1178,7 @@ std::vector<std::string> build_settings_impl(const RadioSettings& c, const Setti
         }
         {
             std::string info;
-            if (muisc::helpsearch::split_words(S.query).empty()) info = "Type what you look for: an option, a word of its description, a key ...";
+            if (mousiki::helpsearch::split_words(S.query).empty()) info = "Type what you look for: an option, a word of its description, a key ...";
             else if (n == 0) info = "Nothing found. Try fewer or other words.";
             else info = std::to_string(n) + (n == 1 ? " option" : " options") + " -- ENTER goes to the highlighted one";
             line({{legend, "   " + truncate_str(info, listw)}});
@@ -1072,7 +1192,9 @@ std::vector<std::string> build_settings_impl(const RadioSettings& c, const Setti
             const bool cur = i == S.sel;
             const bool over = h.cut || display_width(h.line) > avail;
             const bool scrolls = cur && over;   // too wide: the highlighted result scrolls its whole text (marquee), the others end in "..."
-            const std::string shown = scrolls ? marquee_or_truncate(S.marquee_row, S.marquee_since, std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(), h.full, avail, S.hits[static_cast<size_t>(i)])
+            const std::string shown = scrolls ? marquee_or_truncate(S.marquee_row, S.marquee_since,
+                                                                    std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(),
+                                                                    h.full, avail, S.hits[static_cast<size_t>(i)])
                                               : (display_width(h.line) > avail ? truncate_str(h.line, avail) : h.line);
             const size_t shown_limit = scrolls ? 0 : (display_width(h.line) > avail ? (shown.size() >= 3 ? shown.size() - 3 : 0) : shown.size());
             const std::string base = cur ? "\x1b[7m" : "";
@@ -1093,7 +1215,10 @@ std::vector<std::string> build_settings_impl(const RadioSettings& c, const Setti
         while (static_cast<int>(out.size()) < H - 3) line({});
     } else if (sm.tab == 1 || sm.tab == 2) {
         // ---- GENERAL and ANIMA/VIZ: rows under category headers (like the player's tabs); scrolls with the cursor
-        struct DLine { std::vector<Seg> segs; int row = -1; };
+        struct DLine {
+            std::vector<Seg> segs;
+            int row = -1;
+        };
         std::vector<DLine> dl;
         int rr = 0;
         rs_set_hifi_rows(c.bars_style == 1);
@@ -1106,8 +1231,11 @@ std::vector<std::string> build_settings_impl(const RadioSettings& c, const Setti
             const bool sel = rr == sm.row;
             std::string v = rs_row_value(c, sm.tab, rr);
             // the "disk" look of the Volume indicator is shown as two braille blocks of the animation itself
-            if ((sm.tab == 1 || sm.tab == 2) && v == muisc::kVolIndicatorNames[muisc::kVolStyleDisk]) v = muisc::volume_disk_snippet(muisc::volume_clock_angle());
-            std::vector<Seg> segs = {{"", "   " + pad_right(l.id == kRsMdFavShuffle ? truncate_str("Shuffle " + radio_md_shuffle_label(c), 26) : std::string(l.text), 26) + ":  "}, {sel ? "\x1b[7m" : "", v}};
+            if ((sm.tab == 1 || sm.tab == 2) && v == mousiki::kVolIndicatorNames[mousiki::kVolStyleDisk])
+                v = mousiki::volume_disk_snippet(mousiki::volume_clock_angle());
+            std::vector<Seg> segs = {
+                {"", "   " + pad_right(l.id == kRsMdFavShuffle ? truncate_str("Shuffle " + radio_md_shuffle_label(c), 26) : std::string(l.text), 26) + ":  "},
+                {sel ? "\x1b[7m" : "", v}};
             if (sm.tab == 1 && std::string(l.text) == "Terminal Size") {   // columns x rows: two numbers (LEFT / RIGHT switch, ENTER types the lit one)
                 auto field = [&](int col, int n) -> Seg {
                     if (sel && sm.editing && sm.col == col) {
@@ -1119,24 +1247,26 @@ std::vector<std::string> build_settings_impl(const RadioSettings& c, const Setti
                 segs = {{"", "   " + pad_right(l.text, 26) + ":  "}, field(0, c.term_cols), {"", " x "}, field(1, c.term_rows)};
                 segs.push_back({"", "  "});
                 segs.push_back({sel && sm.col == 2 && !sm.editing ? "\x1b[7m" : "", "[ Back to default ]"});   // (as in the music player's row)
-            } else
-            if ((sm.tab == 1 || sm.tab == 2) && std::string(l.text) == "Volume indicator") {   // two values: the look | gradient or not (LEFT / RIGHT switch, ENTER changes)
-                segs = {{"", "   " + pad_right(l.text, 26) + ":  "}, {sel && sm.col == 0 ? "\x1b[7m" : "", v},
+            } else if ((sm.tab == 1 || sm.tab == 2) &&
+                       std::string(l.text) == "Volume indicator") {   // two values: the look | gradient or not (LEFT / RIGHT switch, ENTER changes)
+                segs = {{"", "   " + pad_right(l.text, 26) + ":  "},
+                        {sel && sm.col == 0 ? "\x1b[7m" : "", v},
                         {"", spaces(std::max(0, 10 - display_width(v)))},
                         {sel && sm.col == 1 ? "\x1b[7m" : "", c.volume_gradient ? "gradient   " : "no gradient"}};
                 if (sel) segs.push_back({tab_cur, "   [ENTER] change"});
-            } else
-            if (sel) segs.push_back({tab_cur, spaces(std::max(0, 20 - display_width(v))) + "< \u2194 >"});
+            } else if (sel) segs.push_back({tab_cur, spaces(std::max(0, 20 - display_width(v))) + "< \u2194 >"});
             dl.push_back({segs, rr});
             ++rr;
         }
         const int avail = std::max(1, (H - 3) - static_cast<int>(out.size()));
         const int total = static_cast<int>(dl.size());
         int cur = 0;
-        for (int i = 0; i < total; ++i) if (dl[static_cast<size_t>(i)].row == sm.row) cur = i;
+        for (int i = 0; i < total; ++i)
+            if (dl[static_cast<size_t>(i)].row == sm.row) cur = i;
         int first = std::clamp(cur - avail / 2, 0, std::max(0, total - avail));
         if (first <= 2 && cur < avail) first = 0;   // near the top: keep the first category header visible (as long as the cursor row still fits)
-        else if (first > 0 && cur < first - 1 + avail && dl[static_cast<size_t>(first)].row >= 0 && dl[static_cast<size_t>(first) - 1].row < 0) first = std::max(0, first - 1);
+        else if (first > 0 && cur < first - 1 + avail && dl[static_cast<size_t>(first)].row >= 0 && dl[static_cast<size_t>(first) - 1].row < 0)
+            first = std::max(0, first - 1);
         for (int i = first; i < total && i < first + avail; ++i) {
             std::vector<Seg> segs = dl[static_cast<size_t>(i)].segs;
             line(segs);
@@ -1144,14 +1274,16 @@ std::vector<std::string> build_settings_impl(const RadioSettings& c, const Setti
         while (static_cast<int>(out.size()) < H - 3) line({});
     } else if (sm.tab == 4) {
         // ---- REFERENCE: the note, then the rebindable keys under category headers; scrolls with the cursor
-        struct DLine { std::vector<Seg> segs; int action = -1; };
+        struct DLine {
+            std::vector<Seg> segs;
+            int action = -1;
+        };
         std::vector<DLine> dl;
         dl.push_back({{}, -1});
         dl.push_back({{{legend, "   SEE CHEAT SHEET FOR FULL LIST OF COMMANDS, `?`"}}, -1});
         {   // selectable row 0: every key back to its default (Ctrl+Shift+U takes it back), right under the note
             const bool sel = sm.row == 0;
-            dl.push_back({{{"", "   " + pad_right("Reset All Keys To Default", 26) + ":  "},
-                           {sel ? "\x1b[7m" : "", pad_right("[ENTER] reset", 20)}}, 0});
+            dl.push_back({{{"", "   " + pad_right("Reset All Keys To Default", 26) + ":  "}, {sel ? "\x1b[7m" : "", pad_right("[ENTER] reset", 20)}}, 0});
         }
         for (int i = 0; i < kKeyActionCount; ++i) {
             if (kKeyActions[i].header) {
@@ -1170,7 +1302,8 @@ std::vector<std::string> build_settings_impl(const RadioSettings& c, const Setti
         }
         const int avail = std::max(1, (H - 3) - static_cast<int>(out.size()));
         int cur = 0;
-        for (size_t i = 0; i < dl.size(); ++i) if (dl[i].action == sm.row) cur = static_cast<int>(i);
+        for (size_t i = 0; i < dl.size(); ++i)
+            if (dl[i].action == sm.row) cur = static_cast<int>(i);
         const int total = static_cast<int>(dl.size());
         const int first = std::clamp(cur - avail / 2, 0, std::max(0, total - avail));
         for (int i = first; i < total && i < first + avail; ++i) line(dl[static_cast<size_t>(i)].segs);
@@ -1219,7 +1352,9 @@ std::vector<std::string> build_settings_impl(const RadioSettings& c, const Setti
                     else if (r == 2) def = sp.download_dir.parent_path();
                     else if (r == 5) def.clear();   // the usual places
                     else def = sp.history_dir.parent_path();
-                    const std::string shown = unused ? std::string("SAME PATH AS THE MUSIC PLAYER IS USED") : r == 5 ? Milkdrop::instance().find_presets_dir() : muisc::path_utf8(def);
+                    const std::string shown = unused ? std::string("SAME PATH AS THE MUSIC PLAYER IS USED")
+                        : r == 5                     ? Milkdrop::instance().find_presets_dir()
+                                                     : mousiki::path_utf8(def);
                     segs.push_back({sel ? "\x1b[7m" : list_ink, pad_right(utf8_take(shown, kFieldW), kFieldW)});
                 } else {
                     segs.push_back({sel ? "\x1b[7m" : list_ink, pad_right(utf8_take(val, kFieldW), kFieldW)});
@@ -1242,15 +1377,17 @@ std::vector<std::string> build_settings_impl(const RadioSettings& c, const Setti
             const int ci = theme_index(c, sm.theme_list);
             const std::string tn = ci >= 0 ? sm.theme_list[static_cast<size_t>(ci)].name : std::string("(custom)");
             const bool on = sm.row == 0;
-            line({{"\x1b[1m" + header, pad_right("THEME", 15)}, {"", pad_right("SELECT", 14) + ": "},
-                  {on && sm.col == 0 ? "\x1b[7m" : "", pad_right(truncate_str(tn, themes::kMaxNameLen), themes::kMaxNameLen + 1)}, {"", "   "},
+            line({{"\x1b[1m" + header, pad_right("THEME", 15)},
+                  {"", pad_right("SELECT", 14) + ": "},
+                  {on && sm.col == 0 ? "\x1b[7m" : "", pad_right(truncate_str(tn, themes::kMaxNameLen), themes::kMaxNameLen + 1)},
+                  {"", "   "},
                   {on && sm.col == 1 ? "\x1b[7m" : "", " CREATE THEME "}});
             const std::string b = bar(static_cast<int>(out.size()));
             line({{b, repeat(Hz, inner)}});
         }
         auto preview = [&](int r) -> std::vector<Seg> {
             const ColorRowSpec& spec = kColorRows[r];
-            const auto is = [&](std::string RadioSettings::* f) { return spec.field1 == f; };
+            const auto is = [&](std::string RadioSettings::*f) { return spec.field1 == f; };
             const std::string v1 = cellv(r, 0), v2 = cellv(r, 1);
             auto grad = [&](const std::string& a, const std::string& b) {
                 std::vector<Seg> g;
@@ -1263,10 +1400,12 @@ std::vector<std::string> build_settings_impl(const RadioSettings& c, const Setti
             if (is(&RadioSettings::osci_left)) return grad(v1, v2);
             if (is(&RadioSettings::meta_key))
                 return {{ansi_fg(v1.empty() ? c.list_fg : v1), "Station"}, {"", " : "}, {ansi_fg(v2.empty() ? c.list_fg : v2), "Deutschlandfunk"}};
-            if (is(&RadioSettings::freq_line))
-                return {{ansi_fg(v1), "──╦──┬──╦── "}, {ansi_fg(v2), "92  ·  96"}};
+            if (is(&RadioSettings::freq_line)) return {{ansi_fg(v1), "──╦──┬──╦── "}, {ansi_fg(v2), "92  ·  96"}};
             if (is(&RadioSettings::volume_current))
-                return {{"", "VOLUME:["}, {ansi_fg(v1), muisc::volume_bar_fill(c.volume_indicator, 9, muisc::volume_clock_angle())}, {ansi_fg(v2), "-----------"}, {"", "]"}};
+                return {{"", "VOLUME:["},
+                        {ansi_fg(v1), mousiki::volume_bar_fill(c.volume_indicator, 9, mousiki::volume_clock_angle())},
+                        {ansi_fg(v2), "-----------"},
+                        {"", "]"}};
             auto styled = [&](const std::string& fg, const std::string& bg, bool cursor) {
                 std::string a = ansi_fg(fg) + ansi_bg(bg);
                 if (cursor && a.empty()) a = "\x1b[7m";
@@ -1275,8 +1414,7 @@ std::vector<std::string> build_settings_impl(const RadioSettings& c, const Setti
             if (is(&RadioSettings::search_fg))
                 return {{ansi_fg(c.search_inactive_fg.empty() ? c.list_fg : c.search_inactive_fg) + ansi_bg(c.search_inactive_bg), "/s: "},
                         {ansi_fg(v1.empty() ? c.list_fg : v1) + ansi_bg(v2.empty() ? c.list_bg : v2), "QUERY"}};
-            if (is(&RadioSettings::search_inactive_fg))
-                return {{ansi_fg(v1.empty() ? c.list_fg : v1) + ansi_bg(v2), "/s:               "}};
+            if (is(&RadioSettings::search_inactive_fg)) return {{ansi_fg(v1.empty() ? c.list_fg : v1) + ansi_bg(v2), "/s:               "}};
             if (is(&RadioSettings::list_fg)) return {{styled(v1, v2, false), "3 | Station name      | Pop "}};
             if (is(&RadioSettings::list_playing_fg)) return {{styled(v1, v2, false), "3 | Station (tuned)    | Pop "}};
             if (is(&RadioSettings::list_cursor_fg)) return {{styled(v1, v2, true), "3 | Station (hovered)  | Pop "}};
@@ -1304,9 +1442,7 @@ std::vector<std::string> build_settings_impl(const RadioSettings& c, const Setti
                 if (sel && sm.editing) {   // caret and marked range, like the path and key fields
                     const EditPaint p = paint_edit_field(sm.buffer, sm.edit, 4, "\x1b[41;37m", true);
                     segs.push_back({"\x1b[41;37m", p.s + spaces(std::max(0, 5 - p.cols))});
-                }
-                else
-                    segs.push_back({sel ? "\x1b[7m" : "", pad_right(v, 5)});
+                } else segs.push_back({sel ? "\x1b[7m" : "", pad_right(v, 5)});
                 const bool is_bg = (col == 1) && spec.label2 && std::string(spec.label2) == "BG";
                 segs.push_back({"", " "});
                 segs.push_back({is_bg ? ansi_bg(v) : ansi_fg(v), is_bg ? "  " : "██"});
@@ -1323,10 +1459,13 @@ std::vector<std::string> build_settings_impl(const RadioSettings& c, const Setti
             line(segs);
             if (!cr && r == 0) {   // SMOOTHNESS: how the frame's colour runs from TOP to BOTTOM
                 const bool on = sm.row == 2;
-                std::vector<Seg> sg = {{"", pad_right("", 15)}, {"", pad_right("SMOOTHNESS", 14) + ": "},
+                std::vector<Seg> sg = {{"", pad_right("", 15)},
+                                       {"", pad_right("SMOOTHNESS", 14) + ": "},
                                        {on ? "\x1b[7m" : "", pad_right(c.border_smooth ? "smooth" : "rough", 7)}};
                 if (on) sg.push_back({tab_cur, "< \u2194 >"});
-                sg.push_back({legend, std::string(on ? "  " : "       ") + (c.border_smooth ? "frame fades from TOP to BOTTOM" : "only the bottom border line = BOTTOM")});
+                sg.push_back(
+                    {legend,
+                     std::string(on ? "  " : "       ") + (c.border_smooth ? "frame fades from TOP to BOTTOM" : "only the bottom border line = BOTTOM")});
                 line(sg);
             }
         }
@@ -1343,17 +1482,21 @@ std::vector<std::string> build_settings_impl(const RadioSettings& c, const Setti
     else if (sm.tab == 1 && sm.editing) hint = "[ENTER] Apply  [ESC] Cancel  [\u2190\u2192] Cursor  type a number (0 = leave the terminal as it is)";
     else if (sm.tab == 3) hint = "[SHIFT+\u2190\u2192/TAB] Switch  [/] Search  [ENTER] Edit / toggle  [s] Save  [ESC/q] Discard";
     else if (sm.tab >= 1) hint = "[SHIFT+\u2190\u2192/TAB] Switch  [/] Search  [←→/ENTER] Change  [s] Save  [ESC/q] Discard";
-    else if (cr && cr->editing) hint = cr->theme_row < 0 ? "[ENTER] Apply  [ESC] Cancel  [\u2190\u2192] Cursor  type the theme's name (25 characters at most)"
-                                                       : "[ENTER] Apply  [ESC] Cancel  [\u2190\u2192] Cursor  type a palette number 0-255 (empty or 0 = terminal colour)";
+    else if (cr && cr->editing)
+        hint = cr->theme_row < 0 ? "[ENTER] Apply  [ESC] Cancel  [\u2190\u2192] Cursor  type the theme's name (25 characters at most)"
+                                 : "[ENTER] Apply  [ESC] Cancel  [\u2190\u2192] Cursor  type a palette number 0-255 (empty or 0 = terminal colour)";
     else if (cr) hint = "[ENTER] Edit/Open  [s] Save theme  [ESC] Discard";
     else if (sm.editing) hint = "[ENTER] Apply  [ESC] Cancel  [\u2190\u2192] Cursor  type a palette number 0-255 (empty or 0 = terminal colour)";
     else hint = "[SHIFT+\u2190\u2192/TAB] Switch  [/] Search  [ENTER] Edit  [e] Edit/Save theme  [SHIFT+e/i] Ex-/Import  [s] Save  [ESC/q] Discard";
     if (sm.leave_prompt == 3)
-        hint = " Do you want to overwrite theme \"" + truncate_str(themes::sanitize_name(sm.theme_name), themes::kMaxNameLen) + "\"? [y] Yes, overwrite  [n / ESC] No, keep editing";
+        hint = " Do you want to overwrite theme \"" + truncate_str(themes::sanitize_name(sm.theme_name), themes::kMaxNameLen) +
+            "\"? [y] Yes, overwrite  [n / ESC] No, keep editing";
     else if (sm.leave_prompt == 2) hint = " Unsaved theme! [s] Save it  [d] Discard it  [ESC] Keep editing";
     else if (sm.leave_prompt == 1) hint = " Unsaved changes! [s] Save and leave  [d] Discard and leave  [ESC] Keep editing";
     out.push_back(seg_line(sm.leave_prompt ? std::vector<Seg>{{"\x1b[1;7m", hint}} : legend_segs(legend, ansi_fg(c.legend_cmd), hint), W));
-    out.push_back(seg_line({{"\x1b[38;5;246m", utf8_take(sm.status.empty() && sm.dirty ? std::string("Unsaved changes! Save with `s` or discard with `ESC`.") : sm.status, W)}}, W));
+    out.push_back(seg_line(
+        {{"\x1b[38;5;246m", utf8_take(sm.status.empty() && sm.dirty ? std::string("Unsaved changes! Save with `s` or discard with `ESC`.") : sm.status, W)}},
+        W));
     return out;
 }
 std::vector<std::string> build_adev_overlay(const RadioSettings& c, const SettingsModel& sm) {
@@ -1378,14 +1521,18 @@ std::vector<std::string> build_adev_overlay(const RadioSettings& c, const Settin
     auto bottom = [&](const std::string& text) {
         const std::string t = " " + truncate_str(text, W - 8) + " ";
         const int dashes = std::max(0, W - 2 - display_width(t));
-        return border_bottom + c.box_lower_left + repeat(c.box_horizontal, dashes / 2) + t + repeat(c.box_horizontal, dashes - dashes / 2) + c.box_lower_right + kReset;
+        return border_bottom + c.box_lower_left + repeat(c.box_horizontal, dashes / 2) + t + repeat(c.box_horizontal, dashes - dashes / 2) + c.box_lower_right +
+            kReset;
     };
     std::string def_name;
-    for (const auto& d : sm.adev_list) if (d.is_default) def_name = d.name;
+    for (const auto& d : sm.adev_list)
+        if (d.is_default) def_name = d.name;
     std::vector<std::string> lines;
     lines.push_back(top("Choose Audio Device"));
     lines.push_back(row("", false));
-    lines.push_back(row(entry(sm.adev_sel == 0, "System Default" + (def_name.empty() ? std::string() : " (" + def_name + ")"), c.audio_device.empty() ? "in use" : ""), sm.adev_sel == 0));
+    lines.push_back(
+        row(entry(sm.adev_sel == 0, "System Default" + (def_name.empty() ? std::string() : " (" + def_name + ")"), c.audio_device.empty() ? "in use" : ""),
+            sm.adev_sel == 0));
     bool there = false;
     for (size_t i = 0; i < sm.adev_list.size(); ++i) {
         const int r = static_cast<int>(i) + 1;
@@ -1398,7 +1545,8 @@ std::vector<std::string> build_adev_overlay(const RadioSettings& c, const Settin
     if (!c.audio_device.empty() && !there) lines.push_back(row("  " + truncate_str(c.audio_device, inner - 18) + " (not found)", false));
     if (!sm.adev_err.empty()) lines.push_back(row("  " + sm.adev_err, false));
     lines.push_back(row("", false));
-    for (const std::string& l : wrap_lines("The choice is the same for the music player, the radio and the audio books. The stream moves to the new device at once.", inner, 3))
+    for (const std::string& l :
+         wrap_lines("The choice is the same for the music player, the radio and the audio books. The stream moves to the new device at once.", inner, 3))
         lines.push_back(row(l, false));
     lines.push_back(row("", false));
     lines.push_back(bottom("[↑↓] [ENTER] use  [r] look again  [ESC] close"));
@@ -1407,22 +1555,23 @@ std::vector<std::string> build_adev_overlay(const RadioSettings& c, const Settin
 std::vector<std::string> build_bars_overlay(const RadioSettings& c, const UiModel& m) {
     const int W = kBarsOverlayW, inner = W - 4;
     const std::string border = ansi_fg(c.border_top), border_bottom = ansi_fg(c.border_bottom);
-    const std::vector<int> rows = muisc::bars_rows(c);
+    const std::vector<int> rows = mousiki::bars_rows(c);
     const int n = static_cast<int>(rows.size());
     const int at = std::clamp(m.overlay_row, 0, n - 1);
     int scroll = m.bars_scroll;
     const int room = m.rows - (kPanelH + 2) - 5;   // the frame: top, blank, blank, hint, bottom
-    const muisc::BarsWindow w = muisc::bars_window(n, at, scroll, room);
+    const mousiki::BarsWindow w = mousiki::bars_window(n, at, scroll, room);
     const_cast<UiModel&>(m).bars_scroll = scroll;
     std::vector<std::string> lines;
     const std::string t = " Spectrum Bars ";
-    lines.push_back(border + c.box_upper_left + c.box_horizontal + t + repeat(c.box_horizontal, std::max(0, W - 3 - display_width(t))) + c.box_upper_right + kReset);
+    lines.push_back(border + c.box_upper_left + c.box_horizontal + t + repeat(c.box_horizontal, std::max(0, W - 3 - display_width(t))) + c.box_upper_right +
+                    kReset);
     auto frame = [&](const std::string& body, const std::string& right) { return border + c.box_vertical + kReset + " " + body + " " + right; };
     const std::string bar = border + c.box_vertical + kReset;
     lines.push_back(frame(spaces(inner), bar));
     for (int i = 0; i < w.cap; ++i) {
         const int ri = w.first + i;
-        const std::string label = muisc::bars_row_label(rows[static_cast<size_t>(ri)]), val = muisc::bars_value(c, rows[static_cast<size_t>(ri)]);
+        const std::string label = mousiki::bars_row_label(rows[static_cast<size_t>(ri)]), val = mousiki::bars_value(c, rows[static_cast<size_t>(ri)]);
         const std::string l = std::string(ri == at ? "> " : "  ") + label;
         const int gap = std::max(1, inner - display_width(l) - display_width(val));
         const std::string body = truncate_str(l + spaces(gap) + val, inner);
@@ -1435,7 +1584,8 @@ std::vector<std::string> build_bars_overlay(const RadioSettings& c, const UiMode
     lines.push_back(frame(hint + spaces(std::max(0, inner - display_width(hint))), bar));
     const std::string b = " [B / ESC] close ";
     const int dashes = std::max(0, W - 2 - display_width(b));
-    lines.push_back(border_bottom + c.box_lower_left + repeat(c.box_horizontal, dashes / 2) + b + repeat(c.box_horizontal, dashes - dashes / 2) + c.box_lower_right + kReset);
+    lines.push_back(border_bottom + c.box_lower_left + repeat(c.box_horizontal, dashes / 2) + b + repeat(c.box_horizontal, dashes - dashes / 2) +
+                    c.box_lower_right + kReset);
     return lines;
 }
 
@@ -1444,8 +1594,10 @@ std::vector<std::string> build_settings(const RadioSettings& c, const SettingsMo
     if (sm.theme_ui == 1 || sm.theme_ui == 3) return build_theme_picker(c, sm, W, rows);
     if (sm.theme_ui == 2) {   // the COLORS rows of the draft, in the draft's own colours
         SettingsModel tm = sm;
-        tm.theme_ui = 0; tm.tab = 0;
-        tm.row = sm.theme_row; tm.col = sm.theme_col;
+        tm.theme_ui = 0;
+        tm.tab = 0;
+        tm.row = sm.theme_row;
+        tm.col = sm.theme_col;
         tm.editing = sm.editing && sm.theme_row >= 0;
         return build_settings_impl(sm.theme_draft, tm, W, rows, &sm);
     }
@@ -1459,7 +1611,7 @@ std::vector<std::string> build_settings(const RadioSettings& c, const SettingsMo
             out[static_cast<size_t>(y) + i] = splice_line(out[static_cast<size_t>(y) + i], x, panel[i], kAdevOverlayW);
     }
     // the overlays over the settings (REMOTE APP, FONT): the radio's colours and box glyphs
-    muisc::remote_ui::Style st;
+    mousiki::remote_ui::Style st;
     st.border = ansi_fg(c.border_top);
     st.border_bottom = ansi_fg(c.border_bottom);
     st.header = "\x1b[1m" + ansi_fg(c.header);   // captions, like the labels of the settings rows
@@ -1468,14 +1620,18 @@ std::vector<std::string> build_settings(const RadioSettings& c, const SettingsMo
     st.value = st.text;
     st.change = "\x1b[41;37m";
     st.cursor = "\x1b[7m";
-    st.ul = c.box_upper_left; st.ur = c.box_upper_right; st.ll = c.box_lower_left; st.lr = c.box_lower_right;
-    st.h = c.box_horizontal;  st.v = c.box_vertical;
+    st.ul = c.box_upper_left;
+    st.ur = c.box_upper_right;
+    st.ll = c.box_lower_left;
+    st.lr = c.box_lower_right;
+    st.h = c.box_horizontal;
+    st.v = c.box_vertical;
     if (c.border_smooth) st.border_at = [&c](float t) { return gradient_fg(c.border_top, c.border_bottom, t); };
     if (sm.remote_ov.open) {   // GENERAL -> REMOTE / UPDATES -> Remote App: the REMOTE APP overlay, centred over the settings
-        const muisc::remote_ui::Values v{c.remote_app, c.remote_port, c.remote_pin};
+        const mousiki::remote_ui::Values v{c.remote_app, c.remote_port, c.remote_pin};
         int w = 0;
         const int H = static_cast<int>(out.size());
-        const std::vector<std::string> panel = muisc::remote_ui::build(sm.remote_ov, v, st, W - 2, H, w);
+        const std::vector<std::string> panel = mousiki::remote_ui::build(sm.remote_ov, v, st, W - 2, H, w);
         const int x = std::max(0, (W - w) / 2);
         const int y = std::clamp((H - static_cast<int>(panel.size())) / 2, 0, std::max(0, H - static_cast<int>(panel.size())));
         for (size_t i = 0; i < panel.size() && y + static_cast<int>(i) < H; ++i)
@@ -1491,4 +1647,4 @@ std::string fmt_loudness(double v) {
 }
 
 } // namespace detail
-} // namespace muisc::radio
+} // namespace mousiki::radio

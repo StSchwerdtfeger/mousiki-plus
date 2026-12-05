@@ -7,7 +7,7 @@
 
 #include "path_utf8.h"
 
-namespace muisc {
+namespace mousiki {
 
 void PlaylistState::reset_for_new() {
     export_open = false;
@@ -37,7 +37,10 @@ std::vector<PlaylistLibRow> PlaylistState::lib_rows() const {
     for (size_t i = 0; i < edit_lib_view.size(); ++i) {
         const std::string dir = path_utf8(edit_lib_view[i].path.parent_path());
         auto it = members.find(dir);
-        if (it == members.end()) { order.push_back(dir); it = members.emplace(dir, std::vector<int>()).first; }
+        if (it == members.end()) {
+            order.push_back(dir);
+            it = members.emplace(dir, std::vector<int>()).first;
+        }
         it->second.push_back(static_cast<int>(i));
     }
     std::vector<PlaylistLibRow> rows;
@@ -45,7 +48,9 @@ std::vector<PlaylistLibRow> PlaylistState::lib_rows() const {
         const std::vector<int>& m = members[dir];
         const fs::path d = path_from_utf8(dir);
         PlaylistLibRow h;
-        h.header = true; h.lib = m.front(); h.folder = dir;
+        h.header = true;
+        h.lib = m.front();
+        h.folder = dir;
         const std::string parent = path_utf8(d.parent_path().filename());
         h.name = (parent.empty() ? std::string() : parent + " / ") + path_utf8(d.filename());
         if (h.name.empty()) h.name = dir;
@@ -53,7 +58,15 @@ std::vector<PlaylistLibRow> PlaylistState::lib_rows() const {
         h.open = folder_open.count(dir) > 0;
         rows.push_back(h);
         if (!h.open) continue;
-        for (int li : m) { PlaylistLibRow f; f.header = false; f.lib = li; f.folder = dir; f.count = 0; f.open = false; rows.push_back(f); }
+        for (int li : m) {
+            PlaylistLibRow f;
+            f.header = false;
+            f.lib = li;
+            f.folder = dir;
+            f.count = 0;
+            f.open = false;
+            rows.push_back(f);
+        }
     }
     return rows;
 }
@@ -82,7 +95,10 @@ void PlaylistState::add_hovering() {
     if (edit_lib_selected < 0 || edit_lib_selected >= static_cast<int>(edit_lib_view.size())) return;
     const auto& t = edit_lib_view[static_cast<size_t>(edit_lib_selected)];
     for (auto& existing : edit_tracks) {
-        if (existing.path == t.path) { status = "already in the playlist"; return; }
+        if (existing.path == t.path) {
+            status = "already in the playlist";
+            return;
+        }
     }
     PlaylistTrack pt;
     pt.title = t.title;
@@ -107,25 +123,41 @@ void PlaylistState::add_folder(const std::vector<LocalTrack>& all) {
         ++total;
         if (!have.insert(path_utf8(t.path)).second) continue;
         PlaylistTrack pt;
-        pt.title = t.title; pt.artist = t.folder_artist; pt.path = t.path; pt.missing = false;
+        pt.title = t.title;
+        pt.artist = t.folder_artist;
+        pt.path = t.path;
+        pt.missing = false;
         edit_tracks.push_back(std::move(pt));
         added.push_back(t.path);
     }
-    if (total == 0) { status = "nothing to add -- no titles in this folder"; return; }
-    if (added.empty()) { status = "all " + std::to_string(total) + " titles of the folder are in the playlist already"; return; }
+    if (total == 0) {
+        status = "nothing to add -- no titles in this folder";
+        return;
+    }
+    if (added.empty()) {
+        status = "all " + std::to_string(total) + " titles of the folder are in the playlist already";
+        return;
+    }
     add_undo.push_back(added);
     edit_dirty = true;
     status = "added " + std::to_string(added.size()) + " titles of \"" + path_utf8(dir.filename()) + "\" (SHIFT+u takes them back)";
 }
 
 void PlaylistState::undo_add() {
-    if (add_undo.empty()) { status = "nothing to undo"; return; }
+    if (add_undo.empty()) {
+        status = "nothing to undo";
+        return;
+    }
     const std::vector<fs::path> last = add_undo.back();
     add_undo.pop_back();
     size_t n = 0;
     for (const auto& p : last) {
         for (size_t i = 0; i < edit_tracks.size(); ++i)
-            if (edit_tracks[i].path == p) { edit_tracks.erase(edit_tracks.begin() + static_cast<long>(i)); ++n; break; }
+            if (edit_tracks[i].path == p) {
+                edit_tracks.erase(edit_tracks.begin() + static_cast<long>(i));
+                ++n;
+                break;
+            }
     }
     edit_track_selected = std::clamp(edit_track_selected, 0, std::max(0, static_cast<int>(edit_tracks.size()) - 1));
     edit_dirty = true;
@@ -161,4 +193,4 @@ bool PlaylistState::save_renames(const std::string& name) const {
     return !edit_orig_name.empty() && PlaylistManager::sanitize_name(edit_orig_name) != PlaylistManager::sanitize_name(name);
 }
 
-}  // namespace muisc
+}  // namespace mousiki

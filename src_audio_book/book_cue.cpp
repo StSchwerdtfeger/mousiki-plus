@@ -10,7 +10,7 @@
 #include <fstream>
 #include <sstream>
 
-namespace muisc {
+namespace mousiki {
 
 namespace fs = std::filesystem;
 
@@ -35,7 +35,8 @@ bool BookCue::load(const fs::path& file) {
     std::stringstream ss;
     ss << in.rdbuf();
     std::string all = ss.str();
-    if (all.size() >= 3 && static_cast<unsigned char>(all[0]) == 0xEF && static_cast<unsigned char>(all[1]) == 0xBB && static_cast<unsigned char>(all[2]) == 0xBF) {
+    if (all.size() >= 3 && static_cast<unsigned char>(all[0]) == 0xEF && static_cast<unsigned char>(all[1]) == 0xBB &&
+        static_cast<unsigned char>(all[2]) == 0xBF) {
         bom_ = true;
         all.erase(0, 3);
     }
@@ -161,4 +162,4 @@ void BookCue::set(const std::string& key, const std::string& value) {
     lines_.insert(lines_.begin() + static_cast<std::ptrdiff_t>(end), line);
 }
 
-} // namespace muisc
+} // namespace mousiki

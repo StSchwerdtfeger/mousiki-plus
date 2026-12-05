@@ -57,7 +57,7 @@
 #include <mach-o/dyld.h>
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 
 // ---------------------------------------------------------------------
@@ -86,7 +86,13 @@ bool App::creator_load() {
         std::string t = creator_->text;
         std::replace(t.begin(), t.end(), '|', '\n');
         *g = gray_from_text(t, 6);
-        if (g->empty()) { creator_->status = "Type some text first"; creator_->gray.reset(); creator_->preview.clear(); creator_->loaded_key.clear(); return false; }
+        if (g->empty()) {
+            creator_->status = "Type some text first";
+            creator_->gray.reset();
+            creator_->preview.clear();
+            creator_->loaded_key.clear();
+            return false;
+        }
         creator_->gray = g;
         gray = g;
     }
@@ -99,7 +105,10 @@ fs::path App::creator_dir() const {
     fs::path dir;
     const std::string cache_dir = path_utf8(cache_.cache_dir());
     for (const auto& p : settings_.local_music_paths)
-        if (!p.empty() && p != cache_dir) { dir = path_from_utf8(p); break; }
+        if (!p.empty() && p != cache_dir) {
+            dir = path_from_utf8(p);
+            break;
+        }
     if (dir.empty()) {
         const char* home = std::getenv("HOME");
         if (!home) home = std::getenv("USERPROFILE");
@@ -114,7 +123,8 @@ bool App::creator_dir_prepare() {
     fs::create_directories(dir, ec);
     const fs::path marker = dir / kCreatorMarker;
     if (fs::exists(marker, ec)) return false;
-    std::ofstream(marker) << "Mousiki Plus creator folder: the files in here are not part of the library; open them from the creator overlay (^), Created files.\n";
+    std::ofstream(marker)
+        << "Mousiki Plus creator folder: the files in here are not part of the library; open them from the creator overlay (^), Created files.\n";
     return true;
 }
 
@@ -137,7 +147,10 @@ void App::creator_list_refresh() {
 
 void App::creator_open_file(const fs::path& wav) {
     auto audio = std::make_shared<creator::Stereo>();
-    if (!creator::read_wav16(path_utf8(wav), *audio)) { creator_->status = "Could not read " + path_utf8(wav.filename()); return; }
+    if (!creator::read_wav16(path_utf8(wav), *audio)) {
+        creator_->status = "Could not read " + path_utf8(wav.filename());
+        return;
+    }
     LocalTrack t;
     t.title = clean_tag_text(path_utf8(wav.stem()));
     t.path = wav;
@@ -164,7 +177,10 @@ void App::creator_render_and_play() {
         to.invert = inv;
         to.simplify = creator_->detail == 0 ? 1.6f : creator_->detail == 1 ? 0.8f : 0.4f;
         auto paths = trace_outlines(*gray, to);
-        if (paths.empty()) { creator_->status = "Nothing to draw: no clear shapes (try Invert)"; return; }
+        if (paths.empty()) {
+            creator_->status = "Nothing to draw: no clear shapes (try Invert)";
+            return;
+        }
         XyOptions xo;
         xo.rate = 48000;
         xo.seconds = seconds;
@@ -173,7 +189,10 @@ void App::creator_render_and_play() {
         fit_to_unit(paths);
         limit_length(paths, (xo.rate / xo.fps) * 0.03);
         paths = order_paths(std::move(paths));
-        if (!render_xy(paths, xo, audio)) { creator_->status = "Nothing to draw"; return; }
+        if (!render_xy(paths, xo, audio)) {
+            creator_->status = "Nothing to draw";
+            return;
+        }
     } else {
         SpecOptions so;
         so.seconds = seconds;
@@ -181,7 +200,10 @@ void App::creator_render_and_play() {
         so.octaves = std::clamp(creator_->octaves, 3, 6);
         so.reverb = creator_->reverb == 0 ? 0.0 : creator_->reverb == 1 ? 0.25 : 0.5;
         so.invert = inv;
-        if (!render_spectrogram_sound(*gray, so, audio)) { creator_->status = "Silent: the picture has no bright part (try Invert)"; return; }
+        if (!render_spectrogram_sound(*gray, so, audio)) {
+            creator_->status = "Silent: the picture has no bright part (try Invert)";
+            return;
+        }
     }
     // <first music folder>/creator, or ~/Music/creator
     const fs::path dir = creator_dir();
@@ -200,7 +222,10 @@ void App::creator_render_and_play() {
     fs::path out = dir / (base + ".wav");
     for (int n = 2; fs::exists(out, ec) && n < 1000; ++n) out = dir / (base + "_" + std::to_string(n) + ".wav");
     std::string err;
-    if (!write_wav16(path_utf8(out), audio, &err)) { creator_->status = "Could not save: " + err; return; }
+    if (!write_wav16(path_utf8(out), audio, &err)) {
+        creator_->status = "Could not save: " + err;
+        return;
+    }
     log_event("Creator: saved " + path_utf8(out));
     rescan_library();
     LocalTrack t;
@@ -214,8 +239,8 @@ void App::creator_render_and_play() {
     creator_->audio = std::make_shared<Stereo>(std::move(audio));
     creator_->preview_kind = creator_->target;
     creator_preview_open();
-    status_line_ = std::string("Created ") + (creator_->target == 0 ? "oscilloscope music" : "spectrogram sound") +
-                   " (" + std::to_string(static_cast<int>(seconds)) + " s): " + path_utf8(out);
+    status_line_ = std::string("Created ") + (creator_->target == 0 ? "oscilloscope music" : "spectrogram sound") + " (" +
+        std::to_string(static_cast<int>(seconds)) + " s): " + path_utf8(out);
 }
 
 void App::creator_key(int key) {
@@ -224,10 +249,23 @@ void App::creator_key(int key) {
     // The list of the created files
     if (creator_->list_open) {
         const int n = static_cast<int>(creator_->files.size());
-        if (arrow && key == 'A') { if (n) creator_->list_sel = (creator_->list_sel + n - 1) % n; return; }
-        if (arrow && key == 'B') { if (n) creator_->list_sel = (creator_->list_sel + 1) % n; return; }
-        if (!arrow && (key == 27 || key == 127 || key == 8)) { creator_->list_open = false; return; }
-        if (!arrow && (key == '\r' || key == '\n') && n > 0) { creator_->list_open = false; creator_open_file(creator_->files[static_cast<size_t>(creator_->list_sel)]); return; }
+        if (arrow && key == 'A') {
+            if (n) creator_->list_sel = (creator_->list_sel + n - 1) % n;
+            return;
+        }
+        if (arrow && key == 'B') {
+            if (n) creator_->list_sel = (creator_->list_sel + 1) % n;
+            return;
+        }
+        if (!arrow && (key == 27 || key == 127 || key == 8)) {
+            creator_->list_open = false;
+            return;
+        }
+        if (!arrow && (key == '\r' || key == '\n') && n > 0) {
+            creator_->list_open = false;
+            creator_open_file(creator_->files[static_cast<size_t>(creator_->list_sel)]);
+            return;
+        }
         return;   // SPACE and everything else do nothing
     }
     const std::vector<int> ids = creator_rows();
@@ -243,20 +281,45 @@ void App::creator_key(int key) {
             case RSound: cycle(creator_->target, 2, dir); break;
             case RLen: cycle(creator_->len, 5, dir); break;
             case RInvert: cycle(creator_->invert, 3, dir); break;
-            case ROpt1: if (creator_->target == 0) cycle(creator_->fps, 4, dir); else cycle(creator_->scale, 7, dir); break;
-            case ROpt2: if (creator_->target == 0) cycle(creator_->motion, 4, dir); else creator_->octaves = std::clamp(creator_->octaves + dir, 3, 6); break;
-            case ROpt3: if (creator_->target == 0) cycle(creator_->detail, 3, dir); else cycle(creator_->reverb, 3, dir); break;
+            case ROpt1:
+                if (creator_->target == 0) cycle(creator_->fps, 4, dir);
+                else cycle(creator_->scale, 7, dir);
+                break;
+            case ROpt2:
+                if (creator_->target == 0) cycle(creator_->motion, 4, dir);
+                else creator_->octaves = std::clamp(creator_->octaves + dir, 3, 6);
+                break;
+            case ROpt3:
+                if (creator_->target == 0) cycle(creator_->detail, 3, dir);
+                else cycle(creator_->reverb, 3, dir);
+                break;
             case RGrid: creator_->grid = !creator_->grid; break;
             case RView: cycle(creator_->live_view, 3, dir); break;
             default: break;
         }
     };
-    if (arrow && key == 'A') { creator_->row = (creator_->row + rows - 1) % rows; return; }
-    if (arrow && key == 'B') { creator_->row = (creator_->row + 1) % rows; return; }
-    if (!arrow && key == 9) { creator_->row = (creator_->row + 1) % rows; return; }   // TAB
-    if (!arrow && key == 27) { mode_ = Mode::Browse; return; }
+    if (arrow && key == 'A') {
+        creator_->row = (creator_->row + rows - 1) % rows;
+        return;
+    }
+    if (arrow && key == 'B') {
+        creator_->row = (creator_->row + 1) % rows;
+        return;
+    }
+    if (!arrow && key == 9) {
+        creator_->row = (creator_->row + 1) % rows;
+        return;
+    }   // TAB
+    if (!arrow && key == 27) {
+        mode_ = Mode::Browse;
+        return;
+    }
     if (on_field) {
-        if (!arrow && (key == '\r' || key == '\n')) { creator_->status.clear(); if (creator_load()) creator_->row = std::min(rows - 1, creator_->row + 1); return; }
+        if (!arrow && (key == '\r' || key == '\n')) {
+            creator_->status.clear();
+            if (creator_load()) creator_->row = std::min(rows - 1, creator_->row + 1);
+            return;
+        }
         // SPACE types a space in the text (needed for words); on every other row it does nothing
         edit_focus("creator-text", creator_->text);
         if (edit_text_key(creator_->text, edit_caret_, edit_anchor_, key, 80, &creator_->status)) {
@@ -265,12 +328,30 @@ void App::creator_key(int key) {
         }
         return;
     }
-    if (arrow && key == 'D') { change(-1); return; }
-    if (arrow && key == 'C') { change(+1); return; }
+    if (arrow && key == 'D') {
+        change(-1);
+        return;
+    }
+    if (arrow && key == 'C') {
+        change(+1);
+        return;
+    }
     if (!arrow && (key == '\r' || key == '\n')) {
-        if (id == RCreate) { creator_render_and_play(); return; }
-        if (id == RStart) { creator_->status.clear(); creator_live_start(); return; }
-        if (id == RFiles) { creator_list_refresh(); creator_->list_open = true; creator_->status.clear(); return; }
+        if (id == RCreate) {
+            creator_render_and_play();
+            return;
+        }
+        if (id == RStart) {
+            creator_->status.clear();
+            creator_live_start();
+            return;
+        }
+        if (id == RFiles) {
+            creator_list_refresh();
+            creator_->list_open = true;
+            creator_->status.clear();
+            return;
+        }
         change(+1);
         return;
     }
@@ -324,7 +405,9 @@ std::vector<std::string> App::build_creator_panel() const {
         const int first = std::clamp(creator_->list_sel - visible / 2, 0, std::max(0, n - visible));
         for (int i = 0; i < visible; ++i) {
             const int k = first + i;
-            if (k < n) lines.push_back(row(std::string(k == creator_->list_sel ? "> " : "  ") + path_utf8(creator_->files[static_cast<size_t>(k)].filename()), k == creator_->list_sel));
+            if (k < n)
+                lines.push_back(row(std::string(k == creator_->list_sel ? "> " : "  ") + path_utf8(creator_->files[static_cast<size_t>(k)].filename()),
+                                    k == creator_->list_sel));
             else lines.push_back(row(n == 0 && i == 0 ? "  (nothing created yet)" : "", false));
         }
         lines.push_back(row(n ? "Newest first. ENTER plays the file and opens its preview." : "Create something first.", false));
@@ -340,33 +423,45 @@ std::vector<std::string> App::build_creator_panel() const {
         const int id = ids[static_cast<size_t>(idx)];
         const bool at = idx == cur;
         switch (id) {
-        case RMode: lines.push_back(row(two(at, "Creator mode", mic ? "< Microphone >" : "< Text to sound >"), at)); break;
-        case RText: {   // the text field, with the caret while it has the keyboard
-            const std::string prefix = std::string(at ? "> " : "  ") + "Text: ";
-            if (at) {
-                const EditPaint p = paint_edit_field(creator_->text, edit_caret_, edit_anchor_, std::max(1, inner - display_width(prefix) - 1), "", true);
-                const int fill = std::max(0, inner - display_width(prefix) - p.cols);
-                lines.push_back(bar + " " + prefix + p.s + std::string(static_cast<size_t>(fill), ' ') + " " + bar);
-            } else {
-                lines.push_back(row(prefix + (creator_->text.empty() ? std::string("(type a text, | = new line)") : creator_->text), false));
+            case RMode: lines.push_back(row(two(at, "Creator mode", mic ? "< Microphone >" : "< Text to sound >"), at)); break;
+            case RText: {   // the text field, with the caret while it has the keyboard
+                const std::string prefix = std::string(at ? "> " : "  ") + "Text: ";
+                if (at) {
+                    const EditPaint p = paint_edit_field(creator_->text, edit_caret_, edit_anchor_, std::max(1, inner - display_width(prefix) - 1), "", true);
+                    const int fill = std::max(0, inner - display_width(prefix) - p.cols);
+                    lines.push_back(bar + " " + prefix + p.s + std::string(static_cast<size_t>(fill), ' ') + " " + bar);
+                } else {
+                    lines.push_back(row(prefix + (creator_->text.empty() ? std::string("(type a text, | = new line)") : creator_->text), false));
+                }
+                break;
             }
-            break;
-        }
-        case RSound: lines.push_back(row(two(at, "Sound", scope ? "< Oscilloscope (XY) >" : "< Spectrogram >"), at)); break;
-        case RLen: lines.push_back(row(two(at, "Length", "< " + std::to_string(kCreatorLens[std::clamp(creator_->len, 0, 4)]) + " s >"), at)); break;
-        case RInvert: lines.push_back(row(two(at, "Invert", creator_->invert == 0 ? "< Auto >" : creator_->invert == 1 ? "< On >" : "< Off >"), at)); break;
-        case ROpt1: lines.push_back(row(scope ? two(at, "Frame rate", "< " + std::to_string(kCreatorFps[std::clamp(creator_->fps, 0, 3)]) + " per second >")
-                                              : two(at, "Scale", std::string("< ") + creator::scale_name(static_cast<creator::Scale>(std::clamp(creator_->scale, 0, 6))) + " >"), at)); break;
-        case ROpt2: lines.push_back(row(scope ? two(at, "Motion", std::string("< ") + kCreatorMotionNames[std::clamp(creator_->motion, 0, 3)] + " >")
-                                              : two(at, "Octaves", "< " + std::to_string(std::clamp(creator_->octaves, 3, 6)) + " >"), at)); break;
-        case ROpt3: lines.push_back(row(scope ? two(at, "Detail", std::string("< ") + kCreatorDetailNames[std::clamp(creator_->detail, 0, 2)] + " >")
-                                              : two(at, "Reverb", std::string("< ") + kCreatorReverbNames[std::clamp(creator_->reverb, 0, 2)] + " >"), at)); break;
-        case RGrid: lines.push_back(row(two(at, "Scope grid", creator_->grid ? "< On >" : "< Off >"), at)); break;
-        case RView: lines.push_back(row(two(at, "Live view", std::string("< ") + kCreatorViewNames[std::clamp(creator_->live_view, 0, 2)] + " >"), at)); break;
-        case RCreate: lines.push_back(row(two(at, "Create, save and preview", ""), at)); break;
-        case RStart: lines.push_back(row(two(at, "Start the microphone preview", ""), at)); break;
-        case RFiles: lines.push_back(row(two(at, "Created files...", ""), at)); break;
-        default: break;
+            case RSound: lines.push_back(row(two(at, "Sound", scope ? "< Oscilloscope (XY) >" : "< Spectrogram >"), at)); break;
+            case RLen: lines.push_back(row(two(at, "Length", "< " + std::to_string(kCreatorLens[std::clamp(creator_->len, 0, 4)]) + " s >"), at)); break;
+            case RInvert: lines.push_back(row(two(at, "Invert", creator_->invert == 0 ? "< Auto >" : creator_->invert == 1 ? "< On >" : "< Off >"), at)); break;
+            case ROpt1:
+                lines.push_back(row(
+                    scope ? two(at, "Frame rate", "< " + std::to_string(kCreatorFps[std::clamp(creator_->fps, 0, 3)]) + " per second >")
+                          : two(at, "Scale", std::string("< ") + creator::scale_name(static_cast<creator::Scale>(std::clamp(creator_->scale, 0, 6))) + " >"),
+                    at));
+                break;
+            case ROpt2:
+                lines.push_back(row(scope ? two(at, "Motion", std::string("< ") + kCreatorMotionNames[std::clamp(creator_->motion, 0, 3)] + " >")
+                                          : two(at, "Octaves", "< " + std::to_string(std::clamp(creator_->octaves, 3, 6)) + " >"),
+                                    at));
+                break;
+            case ROpt3:
+                lines.push_back(row(scope ? two(at, "Detail", std::string("< ") + kCreatorDetailNames[std::clamp(creator_->detail, 0, 2)] + " >")
+                                          : two(at, "Reverb", std::string("< ") + kCreatorReverbNames[std::clamp(creator_->reverb, 0, 2)] + " >"),
+                                    at));
+                break;
+            case RGrid: lines.push_back(row(two(at, "Scope grid", creator_->grid ? "< On >" : "< Off >"), at)); break;
+            case RView:
+                lines.push_back(row(two(at, "Live view", std::string("< ") + kCreatorViewNames[std::clamp(creator_->live_view, 0, 2)] + " >"), at));
+                break;
+            case RCreate: lines.push_back(row(two(at, "Create, save and preview", ""), at)); break;
+            case RStart: lines.push_back(row(two(at, "Start the microphone preview", ""), at)); break;
+            case RFiles: lines.push_back(row(two(at, "Created files...", ""), at)); break;
+            default: break;
         }
     }
     if (!mic) {
@@ -394,16 +489,19 @@ std::vector<std::string> App::build_creator_panel() const {
     }
     {   // the note / the last message, on two rows (wrapped at a space)
         const std::string note = creator_->status.empty()
-            ? (mic ? "Watch your microphone as a spectrogram or an oscilloscope, and record it. Allow microphone access if asked."
-               : scope ? "Left channel = x, right channel = y: the XY scope draws the text. A preview opens after creation."
-                     : "The text is the spectrogram: time runs left to right, pitch bottom to top. A preview opens after creation.")
+            ? (mic         ? "Watch your microphone as a spectrogram or an oscilloscope, and record it. Allow microphone access if asked."
+                   : scope ? "Left channel = x, right channel = y: the XY scope draws the text. A preview opens after creation."
+                           : "The text is the spectrogram: time runs left to right, pitch bottom to top. A preview opens after creation.")
             : creator_->status;
         std::string l1 = note, l2;
         if (display_width(note) > inner) {
             size_t cut = std::string::npos;
             for (size_t k = 0; k < note.size(); ++k)
                 if (note[k] == ' ' && display_width(note.substr(0, k)) <= inner) cut = k;
-            if (cut != std::string::npos) { l1 = note.substr(0, cut); l2 = note.substr(cut + 1); }
+            if (cut != std::string::npos) {
+                l1 = note.substr(0, cut);
+                l2 = note.substr(cut + 1);
+            }
         }
         lines.push_back(row(l1, false));
         lines.push_back(row(l2, false));
@@ -495,7 +593,10 @@ void App::creator_live_start() {
     if (!creator_->mic) creator_->mic = std::make_unique<MicCapture>();
     creator_remember_previous();                 // a playing song would be heard by the microphone: it stops and comes back afterwards
     std::string err;
-    if (!creator_->mic->start(44100, err)) { creator_->status = "Microphone: " + err; return; }
+    if (!creator_->mic->start(44100, err)) {
+        creator_->status = "Microphone: " + err;
+        return;
+    }
     if (has_track_) {
         device_stop();   // on the device worker (see App::device_run())
         has_track_ = false;
@@ -548,7 +649,10 @@ void App::creator_live_tick() {
 }
 
 void App::creator_record_toggle() {
-    if (creator_->rec_on) { creator_record_save(); return; }
+    if (creator_->rec_on) {
+        creator_record_save();
+        return;
+    }
     creator_->rec.clear();
     creator_->rec_on = true;
     status_line_ = "Recording ... [ENTER] stops and saves";
@@ -558,13 +662,20 @@ void App::creator_record_toggle() {
 void App::creator_record_save() {
     creator_->rec_on = false;
     force_redraw_ = true;
-    if (creator_->rec.size() < 2 * static_cast<size_t>(creator_->rec_rate) / 20) { status_line_ = "Recording too short: not saved"; creator_->rec.clear(); return; }
+    if (creator_->rec.size() < 2 * static_cast<size_t>(creator_->rec_rate) / 20) {
+        status_line_ = "Recording too short: not saved";
+        creator_->rec.clear();
+        return;
+    }
     creator::Stereo st;
     st.rate = creator_->rec_rate;
     const size_t n = creator_->rec.size() / 2;
     st.l.resize(n);
     st.r.resize(n);
-    for (size_t i = 0; i < n; ++i) { st.l[i] = creator_->rec[2 * i]; st.r[i] = creator_->rec[2 * i + 1]; }
+    for (size_t i = 0; i < n; ++i) {
+        st.l[i] = creator_->rec[2 * i];
+        st.r[i] = creator_->rec[2 * i + 1];
+    }
     creator_->rec.clear();
     std::error_code ec;
     fs::create_directories(creator_dir(), ec);
@@ -581,7 +692,10 @@ void App::creator_record_save() {
     fs::path out = creator_dir() / (std::string("mic_") + stamp + ".wav");
     for (int k = 2; fs::exists(out, ec) && k < 1000; ++k) out = creator_dir() / (std::string("mic_") + stamp + "_" + std::to_string(k) + ".wav");
     std::string err;
-    if (!creator::write_wav16(path_utf8(out), st, &err)) { status_line_ = "Could not save the recording: " + err; return; }
+    if (!creator::write_wav16(path_utf8(out), st, &err)) {
+        status_line_ = "Could not save the recording: " + err;
+        return;
+    }
     log_event("Creator: saved " + path_utf8(out));
     if (newly) rescan_library();
     status_line_ = "Recording saved: " + path_utf8(out) + " (" + std::to_string(static_cast<int>(st.seconds())) + " s)";
@@ -602,7 +716,10 @@ void App::creator_preview_loop() {
 }
 
 void App::creator_preview_tick() {
-    if (creator_->live) { creator_live_tick(); return; }
+    if (creator_->live) {
+        creator_live_tick();
+        return;
+    }
     if (!creator_->show || !creator_->audio || !has_track_) return;
     const creator::Stereo& a = *creator_->audio;
     const double pos = player_.poll_elapsed();
@@ -618,7 +735,10 @@ void App::creator_preview_tick() {
     while (creator_->fed < target) {
         const size_t n = std::min<size_t>(4096, target - creator_->fed);
         lr.resize(n * 2);
-        for (size_t i = 0; i < n; ++i) { lr[2 * i] = a.l[creator_->fed + i]; lr[2 * i + 1] = a.r[creator_->fed + i]; }
+        for (size_t i = 0; i < n; ++i) {
+            lr[2 * i] = a.l[creator_->fed + i];
+            lr[2 * i + 1] = a.r[creator_->fed + i];
+        }
         if (creator_->preview_kind == 0) creator_->scope.push_frames(lr.data(), n);
         else creator_->spectro.push(lr.data(), n, a.rate);
         creator_->fed += n;
@@ -627,10 +747,20 @@ void App::creator_preview_tick() {
 
 void App::creator_preview_key(int key) {
     const bool arrow = last_key_was_arrow();
-    if (!arrow && key == 27) { creator_preview_close(); return; }
-    if (!arrow && (key == 'g' || key == 'G') && creator_->preview_kind != 1) { creator_->grid = !creator_->grid; force_redraw_ = true; return; }
+    if (!arrow && key == 27) {
+        creator_preview_close();
+        return;
+    }
+    if (!arrow && (key == 'g' || key == 'G') && creator_->preview_kind != 1) {
+        creator_->grid = !creator_->grid;
+        force_redraw_ = true;
+        return;
+    }
     if (creator_->live) {
-        if (!arrow && (key == '\r' || key == '\n')) { creator_record_toggle(); return; }
+        if (!arrow && (key == '\r' || key == '\n')) {
+            creator_record_toggle();
+            return;
+        }
         if (!arrow && (key == 'v' || key == 'V')) {
             creator_->live_view = (creator_->live_view + 1) % 3;
             creator_->preview_kind = kCreatorViewKind[creator_->live_view];
@@ -643,7 +773,8 @@ void App::creator_preview_key(int key) {
         return;
     }
     if (!arrow && key == ' ') {
-        if (player_.is_paused()) player_.resume(); else player_.pause();
+        if (player_.is_paused()) player_.resume();
+        else player_.pause();
         return;
     }
 }
@@ -675,7 +806,8 @@ std::string App::build_creator_preview(int W, const char* clear_prefix) const {
         // a square picture in the middle; its own look: the CRT beam in music mode (the exact figure), classic green phosphor
         int cw0 = 10, ch0 = 20;
         if (image) gfx_cell_pixels(settings_.cell_pixels, cw0, ch0);
-        cw0 = std::max(4, cw0); ch0 = std::max(8, ch0);
+        cw0 = std::max(4, cw0);
+        ch0 = std::max(8, ch0);
         int cols = image ? static_cast<int>(std::lround(static_cast<double>(rows) * ch0 / cw0)) : rows * 2;
         if (creator_->preview_kind == 2) cols = W - 4;   // the time trace uses the full width
         cols = std::clamp(cols, 4, W - 4);
@@ -697,13 +829,23 @@ std::string App::build_creator_preview(int W, const char* clear_prefix) const {
             const int cws = std::max(2, std::min(std::clamp(640 / std::max(1, cols), 4, cw0), cw0 / scale));
             const int chs = std::max(4, static_cast<int>(std::lround(static_cast<double>(cws) * ch0 / cw0)));
             GfxFrame& F = gfx_;
-            F.id = 0; F.scale = scale; F.out_cw = cw0; F.out_ch = ch0; F.crop = 0; F.cut_w = 0;
-            F.cols = cols; F.rows = rows; F.w = cols * cws; F.h = rows * chs;
-            F.row = 1; F.col = 1 + margin;
+            F.id = 0;
+            F.scale = scale;
+            F.out_cw = cw0;
+            F.out_ch = ch0;
+            F.crop = 0;
+            F.cut_w = 0;
+            F.cols = cols;
+            F.rows = rows;
+            F.w = cols * cws;
+            F.h = rows * chs;
+            F.row = 1;
+            F.col = 1 + margin;
             creator_->scope.render_image(F.w, F.h, p, F.level, F.hue);
             for (auto& c : F.pal) c = {90, 255, 130};
             std::fill(F.hue.begin(), F.hue.end(), static_cast<uint8_t>(0));
-            if (creator_->grid) F.grid = scope_grid_pixels(F.w, F.h, cols, rows, gkind, 4, 4); else F.grid.clear();
+            if (creator_->grid) F.grid = scope_grid_pixels(F.w, F.h, cols, rows, gkind, 4, 4);
+            else F.grid.clear();
             int gr = 128, gg = 128, gb = 128;
             try_parse_rgb(settings_.scope_grid_color.empty() ? settings_.list_color : settings_.scope_grid_color, gr, gg, gb);
             F.grid_rgb = {static_cast<uint8_t>(gr), static_cast<uint8_t>(gg), static_cast<uint8_t>(gb)};
@@ -717,7 +859,8 @@ std::string App::build_creator_preview(int W, const char* clear_prefix) const {
             pane = scope_big_pane(creator_->scope, p, cols, rows, creator_->grid, gkind, grid_ansi, color_of, 4, 4);
         }
         for (int r = 0; r < rows; ++r)
-            f << bar << std::string(static_cast<size_t>(margin), ' ') << (r < static_cast<int>(pane.size()) ? pane[static_cast<size_t>(r)] : std::string(static_cast<size_t>(cols), ' '))
+            f << bar << std::string(static_cast<size_t>(margin), ' ')
+              << (r < static_cast<int>(pane.size()) ? pane[static_cast<size_t>(r)] : std::string(static_cast<size_t>(cols), ' '))
               << std::string(static_cast<size_t>(std::max(0, W - 2 - margin - cols)), ' ') << bar << "\n";
     } else {
         SpectroAnalyzer& a = creator_->spectro;
@@ -731,13 +874,18 @@ std::string App::build_creator_preview(int W, const char* clear_prefix) const {
         const int unit = image ? std::max(1, chh) : 4;
         const auto labels = spectro_axis(sp, a.rate(), srows * unit, unit);
         std::vector<std::string> lab(static_cast<size_t>(srows));
-        for (const auto& l : labels) if (l.first >= 0 && l.first < srows) lab[static_cast<size_t>(l.first)] = l.second;
+        for (const auto& l : labels)
+            if (l.first >= 0 && l.first < srows) lab[static_cast<size_t>(l.first)] = l.second;
         std::string ruler(static_cast<size_t>(cols), ' ');
         const int step = sp.span <= 5 ? 1 : sp.span <= 10 ? 2 : sp.span <= 30 ? 5 : 10;
         for (int t = 0; t <= sp.span; t += step) {
             const int x = static_cast<int>(static_cast<long long>(t) * (cols - 1) / std::max(1, sp.span));
             const std::string txt = std::to_string(t) + "s";
-            const int x0 = std::clamp(x - (t == 0 ? 0 : t == sp.span ? static_cast<int>(txt.size()) - 1 : static_cast<int>(txt.size()) / 2), 0, std::max(0, cols - static_cast<int>(txt.size())));
+            const int x0 = std::clamp(x -
+                                          (t == 0             ? 0
+                                               : t == sp.span ? static_cast<int>(txt.size()) - 1
+                                                              : static_cast<int>(txt.size()) / 2),
+                                      0, std::max(0, cols - static_cast<int>(txt.size())));
             for (size_t k = 0; k < txt.size() && x0 + static_cast<int>(k) < cols; ++k) ruler[static_cast<size_t>(x0) + k] = txt[k];
         }
         f << bar << legend << std::string(static_cast<size_t>(label_w + 1), ' ') << ruler << R << bar << "\n";
@@ -756,9 +904,14 @@ std::string App::build_creator_preview(int W, const char* clear_prefix) const {
         }
     }
     const std::string grid_hint = scope ? "  [G] grid " + std::string(creator_->grid ? "off" : "on") : std::string();
-    if (live) f << box_bottom(W, std::string("[ENTER] ") + (creator_->rec_on ? "stop and save" : "record") + "  [V] view" + grid_hint + "  [ESC] close", border_bottom) << "\n";
-    else f << box_bottom(W, "[ESC] stop and close  [SPACE] pause" + grid_hint + "  -- loops; your scope / spectrogram settings are not used", border_bottom) << "\n";
+    if (live)
+        f << box_bottom(W, std::string("[ENTER] ") + (creator_->rec_on ? "stop and save" : "record") + "  [V] view" + grid_hint + "  [ESC] close",
+                        border_bottom)
+          << "\n";
+    else
+        f << box_bottom(W, "[ESC] stop and close  [SPACE] pause" + grid_hint + "  -- loops; your scope / spectrogram settings are not used", border_bottom)
+          << "\n";
     return clamp_output_rows(f.str(), term_rows_);
 }
 
-} // namespace muisc
+} // namespace mousiki

@@ -8,7 +8,7 @@
 
 #include "translit.h"
 
-namespace muisc {
+namespace mousiki {
 
 namespace fs = std::filesystem;
 
@@ -75,11 +75,8 @@ struct LyricsResult {
 // Network lyrics searches also try other spellings of the names when the first search finds nothing: the Latin-letters spelling Mousiki
 // shows, the title / artist without their Latin or without their Japanese part, the title alone (LyricsNameVariants=, default on).
 void set_lyrics_name_variants(bool on);
-LyricsResult fetch_synced_lyrics(const std::string& title, const std::string& artist,
-                                  const std::string& helper_script_path,
-                                  const fs::path& track_path = fs::path(),
-                                  bool force_network = false,
-                                  double track_seconds = 0.0);
+LyricsResult fetch_synced_lyrics(const std::string& title, const std::string& artist, const std::string& helper_script_path,
+                                 const fs::path& track_path = fs::path(), bool force_network = false, double track_seconds = 0.0);
 
 // --- the versions of a track's lyrics ------------------------------------------------------------------------
 // Lyrics can come from three places: written INTO the audio file (tags), a FETCHED copy in the "lyrics" folder next to
@@ -141,4 +138,4 @@ std::vector<LyricLine> parse_lrc_text(const std::string& lrc_text, bool enhanced
 // write into (nothing fetched/cached for this track) or the write failed.
 bool save_lyrics_delay(const fs::path& track_path, double delay_sec);
 
-} // namespace muisc
+} // namespace mousiki

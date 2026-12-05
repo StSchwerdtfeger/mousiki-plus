@@ -17,7 +17,7 @@
 #include <algorithm>
 #include <mutex>
 
-namespace muisc {
+namespace mousiki {
 
 std::string App::audio_device_label() const {
     if (settings_.audio_device.empty()) return "System Default";
@@ -44,14 +44,21 @@ void App::audio_device_close() {
 void App::audio_device_key(int key) {
     const bool arrow = last_key_was_arrow();
     const int rows = 1 + static_cast<int>(adev_->list.size());
-    if (arrow && key == 'A') { adev_->sel = (adev_->sel + rows - 1) % rows; return; }
-    if (arrow && key == 'B') { adev_->sel = (adev_->sel + 1) % rows; return; }
+    if (arrow && key == 'A') {
+        adev_->sel = (adev_->sel + rows - 1) % rows;
+        return;
+    }
+    if (arrow && key == 'B') {
+        adev_->sel = (adev_->sel + 1) % rows;
+        return;
+    }
     if (!arrow && (key == 'r' || key == 'R')) {   // look again (a headset that was just plugged in)
         const std::string keep = adev_->sel > 0 && adev_->sel <= static_cast<int>(adev_->list.size()) ? adev_->list[adev_->sel - 1].name : std::string();
         adev_->err.clear();
         adev_->list = list_output_devices(&adev_->err);
         adev_->sel = 0;
-        for (size_t i = 0; i < adev_->list.size(); ++i) if (!keep.empty() && adev_->list[i].name == keep) adev_->sel = static_cast<int>(i) + 1;
+        for (size_t i = 0; i < adev_->list.size(); ++i)
+            if (!keep.empty() && adev_->list[i].name == keep) adev_->sel = static_cast<int>(i) + 1;
         status_line_ = "audio devices: " + std::to_string(adev_->list.size()) + " found";
         return;
     }
@@ -105,14 +112,16 @@ std::vector<std::string> App::build_audio_device_panel() const {
     };
     const std::string active = player_.active_device();
     std::string def_name;
-    for (const AudioOutputDevice& d : adev_->list) if (d.is_default) def_name = d.name;
+    for (const AudioOutputDevice& d : adev_->list)
+        if (d.is_default) def_name = d.name;
 
     std::vector<std::string> lines;
     lines.push_back(box_top("Choose Audio Device", W, border));
     lines.push_back(row("", false));
     {
         const bool chosen = settings_.audio_device.empty();
-        lines.push_back(row(entry(adev_->sel == 0, "System Default" + (def_name.empty() ? std::string() : " (" + def_name + ")"), chosen ? "in use" : ""), adev_->sel == 0));
+        lines.push_back(row(entry(adev_->sel == 0, "System Default" + (def_name.empty() ? std::string() : " (" + def_name + ")"), chosen ? "in use" : ""),
+                            adev_->sel == 0));
     }
     for (size_t i = 0; i < adev_->list.size(); ++i) {
         const int r = static_cast<int>(i) + 1;
@@ -123,16 +132,18 @@ std::vector<std::string> App::build_audio_device_panel() const {
     }
     if (!settings_.audio_device.empty()) {   // the chosen device is not there (unplugged): say so instead of hiding it
         bool there = false;
-        for (const AudioOutputDevice& d : adev_->list) if (d.name == settings_.audio_device) there = true;
+        for (const AudioOutputDevice& d : adev_->list)
+            if (d.name == settings_.audio_device) there = true;
         if (!there) lines.push_back(row("  " + truncate_str(settings_.audio_device, inner - 18) + " (not found)", false));
     }
     if (!adev_->err.empty()) lines.push_back(row("  " + adev_->err, false));
     lines.push_back(row("", false));
-    for (const std::string& l : wrap_lines("The choice is the same for the music player, the radio and the audio books. A playing track moves to the new device at once.", inner, 3))
+    for (const std::string& l :
+         wrap_lines("The choice is the same for the music player, the radio and the audio books. A playing track moves to the new device at once.", inner, 3))
         lines.push_back(row(l, false));
     lines.push_back(row("", false));
     lines.push_back(centred_bottom(settings_, W, "[↑↓] [ENTER] use  [r] look again  [ESC] close", border_bottom));
     return lines;
 }
 
-} // namespace muisc
+} // namespace mousiki

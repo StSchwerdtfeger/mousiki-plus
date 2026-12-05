@@ -12,7 +12,7 @@
 #include <functional>
 #include <sstream>
 
-namespace muisc {
+namespace mousiki {
 
 namespace {
 const char* const kSearchTabNames[] = {"COLORS", "GENERAL", "ANIMA/VIZ", "PATHS", "REFERENCE", "ABOUT APP"};
@@ -39,16 +39,19 @@ std::vector<App::SetHit> App::settings_search_build_index() {
         // (the columns are 26 and 14 wide: what is wider is cut with "..." there, and the highlighted result scrolls its whole text)
         h.cut = display_width(label) > 25 || display_width(h.value) > 13;
         const std::string where = std::string(kSearchTabNames[tab]) + " / " + category;
-        h.line = pad_to(display_width(label) > 25 ? truncate_str(label, 25) : label, 26) + pad_to(display_width(h.value) > 13 ? truncate_str(h.value, 13) : h.value, 14) + where;
+        h.line = pad_to(display_width(label) > 25 ? truncate_str(label, 25) : label, 26) +
+            pad_to(display_width(h.value) > 13 ? truncate_str(h.value, 13) : h.value, 14) + where;
         h.full = label + "   " + (h.value.empty() ? std::string() : h.value + "   ") + where;
         out.push_back(std::move(h));
     };
     // COLORS: THEME, SMOOTHNESS and the colour rows
     {
-        static const char* grp[22] = {"BORDER_COLOR", "DISK", "METADATA", "VIZ", "PROGRESS_BAR", "SEARCH", "SEARCH INACTIVE", "LIST", "LIST", "LIST", "QUEUE", "QUEUE", "QUEUE",
-                                      "LYRICS", "LYRICS", "LYRICS", "HEADER", "LEGEND", "TAB_NAMES", "CHANGE", "FOCUS", "INFO"};
-        static const char* l1n[22] = {"top", "top", "key", "left", "played", "foreground", "foreground", "inactive", "playing", "cursor", "inactive", "playing", "cursor",
-                                      "inactive line", "active line", "active word", "text", "keys", "current tab", "text", "colour", "colour"};
+        static const char* grp[22] = {"BORDER_COLOR", "DISK",   "METADATA",  "VIZ",    "PROGRESS_BAR", "SEARCH", "SEARCH INACTIVE", "LIST",
+                                      "LIST",         "LIST",   "QUEUE",     "QUEUE",  "QUEUE",        "LYRICS", "LYRICS",          "LYRICS",
+                                      "HEADER",       "LEGEND", "TAB_NAMES", "CHANGE", "FOCUS",        "INFO"};
+        static const char* l1n[22] = {"top",     "top",    "key",         "left",    "played", "foreground",    "foreground",  "inactive",
+                                      "playing", "cursor", "inactive",    "playing", "cursor", "inactive line", "active line", "active word",
+                                      "text",    "keys",   "current tab", "text",    "colour", "colour"};
         add(0, 0, "THEME", "COLORS", "Pick a ready-made colour scheme or create your own theme");
         add(0, 2, "SMOOTHNESS", "COLORS", "How the colour of the frame runs from top to bottom: smooth or rough");
         for (int i = 0; i < 22; ++i)
@@ -59,7 +62,10 @@ std::vector<App::SetHit> App::settings_search_build_index() {
         std::string cat;
         int row = 0;
         for (const SetLine& L : settings_layout(settings_view_, tab)) {
-            if (L.header) { cat = L.text; continue; }
+            if (L.header) {
+                cat = L.text;
+                continue;
+            }
             add(tab, row, L.text, cat, settings_row_description(L.id, settings_));
             ++row;
         }
@@ -70,7 +76,10 @@ std::vector<App::SetHit> App::settings_search_build_index() {
         std::string head;
         std::string last;
         for (const PathRow& r : build_path_rows()) {
-            if (r.kind == PathRow::Kind::Header) { head = r.label; continue; }
+            if (r.kind == PathRow::Kind::Header) {
+                head = r.label;
+                continue;
+            }
             if (r.kind != PathRow::Kind::Path || r.sel < 0) continue;
             std::string name = r.label && *r.label ? std::string(r.label) : head;
             if (name.empty() || name == last) continue;
@@ -137,8 +146,12 @@ void App::settings_search_key(int key) {
     const bool arrow = last_key_was_arrow();
     const int n = static_cast<int>(ssearch_.hits.size());
     if (!arrow && key == 27) {   // ESC clears the query first, then leaves the search
-        if (!ssearch_.query.empty()) { ssearch_.query.clear(); ssearch_.sel = ssearch_.first = 0; edit_owner_.clear(); settings_search_follow(); }
-        else settings_search_close(false);
+        if (!ssearch_.query.empty()) {
+            ssearch_.query.clear();
+            ssearch_.sel = ssearch_.first = 0;
+            edit_owner_.clear();
+            settings_search_follow();
+        } else settings_search_close(false);
         return;
     }
     if (!arrow && (key == '\r' || key == '\n')) {
@@ -170,12 +183,16 @@ void App::settings_search_paint(std::ostringstream& frame, int W, int MAX_Y, con
         S.hits.clear();
         S.marks.clear();
         const std::vector<std::string> words = helpsearch::split_words(S.query);
-        struct Res { int idx; helpsearch::Hit hit; };
+        struct Res {
+            int idx;
+            helpsearch::Hit hit;
+        };
         std::vector<Res> res;
         if (!words.empty()) {
             for (size_t i = 0; i < S.index.size(); ++i) {
                 const SetHit& h = S.index[i];
-                const std::string doc = h.line + (h.cut ? "  " + h.full : std::string()) + "  " + h.desc;   // (the description is searched, only the line is shown; a cut label is searched whole)
+                const std::string doc = h.line + (h.cut ? "  " + h.full : std::string()) + "  " +
+                    h.desc;   // (the description is searched, only the line is shown; a cut label is searched whole)
                 helpsearch::Hit m = helpsearch::match(words, doc);
                 if (helpsearch::worth_showing(m)) res.push_back({static_cast<int>(i), std::move(m)});
             }
@@ -196,9 +213,7 @@ void App::settings_search_paint(std::ostringstream& frame, int W, int MAX_Y, con
     const int listw = W >= 107 ? 66 : std::max(10, W - 4);   // (the preview box starts at column 71)
     const int visible = std::max(1, MAX_Y - 3);
     int y = 3;
-    auto bars = [&](int row) {
-        frame << "\x1b[" << row << ";1H" << B(row) << "│" << R << "\x1b[" << row << ";" << W << "H" << B(row) << "│" << R;
-    };
+    auto bars = [&](int row) { frame << "\x1b[" << row << ";1H" << B(row) << "│" << R << "\x1b[" << row << ";" << W << "H" << B(row) << "│" << R; };
     auto put = [&](int row, int x, const std::string& text) { frame << "\x1b[" << row << ";" << x << "H" << text; };
     // the query
     bars(y);
@@ -244,7 +259,9 @@ void App::settings_search_paint(std::ostringstream& frame, int W, int MAX_Y, con
         const bool scrolls = sel && over;
         const std::string shown = scrolls ? marquee_or_truncate(h.full, avail, S.hits[static_cast<size_t>(i)], S.marq_idx, S.marq_since)
                                           : (display_width(h.line) > avail ? truncate_str(h.line, avail) : h.line);
-        const size_t shown_limit = scrolls ? 0 : (display_width(h.line) > avail ? (shown.size() >= 3 ? shown.size() - 3 : 0) : shown.size());   // (no marks on a scrolling text or on the dots)
+        const size_t shown_limit = scrolls
+            ? 0
+            : (display_width(h.line) > avail ? (shown.size() >= 3 ? shown.size() - 3 : 0) : shown.size());   // (no marks on a scrolling text or on the dots)
         std::string painted;
         size_t pos = 0;
         for (const auto& g : S.marks[static_cast<size_t>(i)]) {
@@ -263,4 +280,4 @@ void App::settings_search_paint(std::ostringstream& frame, int W, int MAX_Y, con
     else settings_preview_end();
 }
 
-}  // namespace muisc
+}  // namespace mousiki

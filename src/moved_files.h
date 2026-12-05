@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 // The file name of a path, lower case (UTF-8 path in, case does not matter).
 inline std::string moved_name_key(const std::string& path) {
@@ -61,12 +61,20 @@ inline const std::vector<std::string>* size_index_candidates(const std::vector<s
     const bool fresh = idx.have && idx.key == key && now - idx.made < std::chrono::minutes(10);
     if (!fresh) {
         if (idx.too_slow && idx.key == key && now - idx.made < std::chrono::minutes(10)) return nullptr;
-        idx.have = true; idx.too_slow = false; idx.key = key; idx.made = now; idx.by_size.clear();
+        idx.have = true;
+        idx.too_slow = false;
+        idx.key = key;
+        idx.made = now;
+        idx.by_size.clear();
         for (const std::string& e : existing) {
             std::error_code ec;
             const auto sz = std::filesystem::file_size(path_from_utf8(e), ec);
             if (!ec) idx.by_size[static_cast<long long>(sz)].push_back(e);
-            if (std::chrono::steady_clock::now() - now > std::chrono::seconds(20)) { idx.too_slow = true; idx.by_size.clear(); return nullptr; }
+            if (std::chrono::steady_clock::now() - now > std::chrono::seconds(20)) {
+                idx.too_slow = true;
+                idx.by_size.clear();
+                return nullptr;
+            }
         }
     }
     const auto it = idx.by_size.find(size);
@@ -98,30 +106,51 @@ inline std::map<std::string, std::string> find_moved(const std::set<std::string>
     std::vector<std::string> unnamed;    // missing paths with no file of their name: renamed?
     for (const std::string& o : missing) {
         const auto range = by_name.equal_range(moved_name_key(o));
-        if (range.first == range.second) { unnamed.push_back(o); continue; }
-        if (std::next(range.first) == range.second) { found[o] = range.first->second; ++wanted[range.first->second]; continue; }
+        if (range.first == range.second) {
+            unnamed.push_back(o);
+            continue;
+        }
+        if (std::next(range.first) == range.second) {
+            found[o] = range.first->second;
+            ++wanted[range.first->second];
+            continue;
+        }
         const FilePrint op = FilePrints::get().find(o);   // several of that name: the print decides
         std::string pick;
         int best = 0, n_best = 0;
         for (auto it = range.first; it != range.second; ++it) {
             const int m = print_match(op, it->second);
-            if (m > best) { best = m; pick = it->second; n_best = 1; }
-            else if (m == best && m > 0) ++n_best;
+            if (m > best) {
+                best = m;
+                pick = it->second;
+                n_best = 1;
+            } else if (m == best && m > 0) ++n_best;
         }
-        if (best > 0 && n_best == 1) { found[o] = pick; ++wanted[pick]; }
+        if (best > 0 && n_best == 1) {
+            found[o] = pick;
+            ++wanted[pick];
+        }
     }
     for (const std::string& o : unnamed) {
         const FilePrint op = FilePrints::get().find(o);
         if (!op.known() || op.size <= 0) continue;
-        const std::vector<std::string>* cands = size_index_candidates(existing, op.size);   // (the sizes of the library are read once, see size_index_candidates)
+        const std::vector<std::string>* cands = size_index_candidates(existing, op.size); // (the sizes of the library are read once, see size_index_candidates)
         if (!cands) continue;
         std::string pick;
         int n = 0;
-        for (const std::string& c : *cands) if (print_match(op, c) == 2) { pick = c; ++n; }   // (a renamed file needs the length too)
-        if (n == 1) { found[o] = pick; ++wanted[pick]; }
+        for (const std::string& c : *cands)
+            if (print_match(op, c) == 2) {
+                pick = c;
+                ++n;
+            } // (a renamed file needs the length too)
+        if (n == 1) {
+            found[o] = pick;
+            ++wanted[pick];
+        }
     }
-    for (const auto& kv : found) if (wanted[kv.second] == 1) out[kv.first] = kv.second;
+    for (const auto& kv : found)
+        if (wanted[kv.second] == 1) out[kv.first] = kv.second;
     return out;
 }
 
-}  // namespace muisc
+} // namespace mousiki

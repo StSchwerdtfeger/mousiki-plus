@@ -6,7 +6,7 @@
 #include <utility>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 struct NameLookupResult {
     bool ok = false;
@@ -32,4 +32,4 @@ struct KanjiReadResult {
 // Reads Japanese texts with pykakasi (scripts/kanji_reading.py, optional package installed by the user, runs on this computer).
 KanjiReadResult read_kanji(const std::filesystem::path& script, const std::vector<std::string>& texts);
 
-}  // namespace muisc
+}  // namespace mousiki

@@ -4,7 +4,7 @@
 // of the overlay -- no other number has to be changed by hand.
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 // The VIDEO SETTINGS overlay (&), top to bottom.
 enum VMenuRow : int {
@@ -47,7 +47,8 @@ enum VMenuRow : int {
 };
 
 // VIDEO OPTIONS (the Video key in the big video) lists the rows of VIDEO SETTINGS (except Full Screen Video) by the same ids; this one is only there:
-inline constexpr int kVmMp4AudioRow = kVmRowCount;   // Use mp4 audio for this song (a song paired with a video; listed after "Use individual settings for this track")
+inline constexpr int kVmMp4AudioRow =
+    kVmRowCount;   // Use mp4 audio for this song (a song paired with a video; listed after "Use individual settings for this track")
 
 // The COVER STYLE OVERLAY (meta editor / SHIFT+s of the main screen): the cover look of one track (style_rows() below); the selection is an
 // index into that list, never a bare number. (The video settings of a track are in VIDEO SETTINGS / VIDEO OPTIONS, its MilkDrop settings in
@@ -67,8 +68,8 @@ enum StyleRow : int {
     kStAlbum            // Look of the whole album (always the last row)
 };
 inline std::vector<StyleRow> style_rows() {
-    return {kStLook, kStCoverContrast, kStCoverBrightness, kStCoverColors, kStCoverGradSat, kStCoverVivid, kStCoverChroma,
-            kStResetCover, kStSetCover, kStZeroCover, kStCoverUndo, kStAlbum};
+    return {kStLook,        kStCoverContrast, kStCoverBrightness, kStCoverColors, kStCoverGradSat, kStCoverVivid,
+            kStCoverChroma, kStResetCover,    kStSetCover,        kStZeroCover,   kStCoverUndo,    kStAlbum};
 }
 
-}  // namespace muisc
+}  // namespace mousiki

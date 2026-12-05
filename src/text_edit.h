@@ -8,7 +8,7 @@
 #include "terminal_ui.h"
 #include "utf8_util.h"
 
-namespace muisc {
+namespace mousiki {
 
 // Every text-entry field below (search box, bulk-add link field, color
 // hex field, the retry-lyrics title/artist/type fields) only accepted
@@ -21,9 +21,7 @@ namespace muisc {
 // much as on Windows. win_poll_key() (Windows) and the POSIX raw-input
 // path both hand such a keystroke over one UTF-8 byte per call already;
 // this is what actually lets any of those bytes through.
-inline bool is_text_key(int key) {
-    return (key >= 32 && key < 127) || (key >= 0x80 && key <= 0xFF);
-}
+inline bool is_text_key(int key) { return (key >= 32 && key < 127) || (key >= 0x80 && key <= 0xFF); }
 
 // ---------------------------------------------------------------------------
 // Single-line text editing: caret, selection, and how a field is painted
@@ -85,7 +83,8 @@ inline size_t utf8_prev_cut(const std::string& s, size_t off) {
 
 inline size_t utf8_next_cut(const std::string& s, size_t off) {
     if (off >= s.size()) return s.size();
-    for (size_t c : utf8_cuts(s)) if (c > off) return c;
+    for (size_t c : utf8_cuts(s))
+        if (c > off) return c;
     return s.size();
 }
 
@@ -119,7 +118,10 @@ inline void le_move(std::string& s, size_t& caret, size_t& anchor, int dir, bool
 
 inline void le_backspace(std::string& s, size_t& caret, size_t& anchor) {
     le_clamp(s, caret, anchor);
-    if (le_has_sel(caret, anchor)) { le_erase_selection(s, caret, anchor); return; }
+    if (le_has_sel(caret, anchor)) {
+        le_erase_selection(s, caret, anchor);
+        return;
+    }
     size_t p = utf8_prev_cut(s, caret);
     s.erase(p, caret - p);
     caret = anchor = p;
@@ -127,7 +129,10 @@ inline void le_backspace(std::string& s, size_t& caret, size_t& anchor) {
 
 inline void le_delete_forward(std::string& s, size_t& caret, size_t& anchor) {
     le_clamp(s, caret, anchor);
-    if (le_has_sel(caret, anchor)) { le_erase_selection(s, caret, anchor); return; }
+    if (le_has_sel(caret, anchor)) {
+        le_erase_selection(s, caret, anchor);
+        return;
+    }
     size_t n = utf8_next_cut(s, caret);
     s.erase(caret, n - caret);
     anchor = caret;
@@ -182,8 +187,15 @@ inline size_t le_word_right(const std::string& s, size_t caret) {
 // CTRL+z (and CTRL+y, the key that sits there on a QWERTZ keyboard) takes back the last change of the field that has the keyboard:
 // typed characters of one run count as one step, a deletion, a paste or a cut each as its own. The history belongs to the buffer
 // (kept by its address); when the text was changed from outside between two keys (another value loaded) it starts over.
-struct LeUndoStep { std::string text; size_t caret = 0; };
-struct LeUndoHist { std::vector<LeUndoStep> steps; std::string last; int kind = 0; };
+struct LeUndoStep {
+    std::string text;
+    size_t caret = 0;
+};
+struct LeUndoHist {
+    std::vector<LeUndoStep> steps;
+    std::string last;
+    int kind = 0;
+};
 inline std::unordered_map<const void*, LeUndoHist>& le_undo_map() {
     static std::unordered_map<const void*, LeUndoHist> m;
     return m;
@@ -191,7 +203,11 @@ inline std::unordered_map<const void*, LeUndoHist>& le_undo_map() {
 inline bool le_is_undo_key(int key) { return key == kKeyCtrlZ || key == 25; }   // 25 = the control byte of CTRL+y
 // For the editors that handle their keys by hand: records the change a key made when the scope ends (whatever way the handler returns).
 struct LeUndoScope {
-    const void* id; const std::string& buf; std::string before; size_t caret; int key;
+    const void* id;
+    const std::string& buf;
+    std::string before;
+    size_t caret;
+    int key;
     LeUndoScope(const void* i, const std::string& b, size_t c, int k) : id(i), buf(b), before(b), caret(c), key(k) {}
     ~LeUndoScope();
 };
@@ -200,8 +216,14 @@ inline bool le_undo_key(const void* id, std::string& buf, size_t& caret, size_t&
     if (changed) *changed = false;
     if (!le_is_undo_key(key)) return false;
     LeUndoHist& h = le_undo_map()[id];
-    if (h.last != buf) { h.steps.clear(); h.kind = 0; }
-    if (h.steps.empty()) { if (status) *status = "nothing to undo"; return true; }
+    if (h.last != buf) {
+        h.steps.clear();
+        h.kind = 0;
+    }
+    if (h.steps.empty()) {
+        if (status) *status = "nothing to undo";
+        return true;
+    }
     LeUndoStep st = std::move(h.steps.back());
     h.steps.pop_back();
     buf = st.text;
@@ -216,7 +238,10 @@ inline bool le_undo_key(const void* id, std::string& buf, size_t& caret, size_t&
 // other make one step; any other change (or a caret move in between) starts a new one.
 inline void le_undo_note(const void* id, const std::string& buf, const std::string& before, size_t caret_before, int key) {
     LeUndoHist& h = le_undo_map()[id];
-    if (h.last != before) { h.steps.clear(); h.kind = 0; }
+    if (h.last != before) {
+        h.steps.clear();
+        h.kind = 0;
+    }
     if (buf != before) {
         const int kind = (is_text_key(key) && !last_key_was_arrow()) ? 1 : 2;
         if (!(kind == 1 && h.kind == 1)) {
@@ -246,20 +271,46 @@ inline LeUndoScope::~LeUndoScope() { le_undo_note(id, buf, before, caret, key); 
 // return false. `status` (nullable) receives the short feedback these keys
 // produce ("COPIED"/"CUT"/"PASTED"), because a box with no status line of
 // its own should not go silent on a copy.
-inline bool edit_text_key_core(std::string& buf, size_t& caret, size_t& anchor, int key,
-                               size_t limit, std::string* status) {
-    auto say = [&](const char* s) { if (status) *status = s; };
+inline bool edit_text_key_core(std::string& buf, size_t& caret, size_t& anchor, int key, size_t limit, std::string* status) {
+    auto say = [&](const char* s) {
+        if (status) *status = s;
+    };
     // Modifier combinations arrive as their own sentinel values
     // (terminal_ui.h) precisely because the bare ones are already taken: an
     // arrow press collapses to the letter it would otherwise type, and a
     // typed 'c' has to stay a typed 'c' inside a word.
-    if (key == kKeyHome) { caret = anchor = 0; return false; }
-    if (key == kKeyEnd) { caret = anchor = buf.size(); return false; }
-    if (key == kKeyShiftLeft) { le_move(buf, caret, anchor, -1, true); return false; }
-    if (key == kKeyShiftRight) { le_move(buf, caret, anchor, +1, true); return false; }
-    if (key == kKeyCtrlLeft || key == kKeyCtrlShiftLeft) { le_clamp(buf, caret, anchor); caret = le_word_left(buf, caret); if (key == kKeyCtrlLeft) anchor = caret; return false; }
-    if (key == kKeyCtrlRight || key == kKeyCtrlShiftRight) { le_clamp(buf, caret, anchor); caret = le_word_right(buf, caret); if (key == kKeyCtrlRight) anchor = caret; return false; }
-    if (key == kKeyDelete) { le_delete_forward(buf, caret, anchor); return true; }
+    if (key == kKeyHome) {
+        caret = anchor = 0;
+        return false;
+    }
+    if (key == kKeyEnd) {
+        caret = anchor = buf.size();
+        return false;
+    }
+    if (key == kKeyShiftLeft) {
+        le_move(buf, caret, anchor, -1, true);
+        return false;
+    }
+    if (key == kKeyShiftRight) {
+        le_move(buf, caret, anchor, +1, true);
+        return false;
+    }
+    if (key == kKeyCtrlLeft || key == kKeyCtrlShiftLeft) {
+        le_clamp(buf, caret, anchor);
+        caret = le_word_left(buf, caret);
+        if (key == kKeyCtrlLeft) anchor = caret;
+        return false;
+    }
+    if (key == kKeyCtrlRight || key == kKeyCtrlShiftRight) {
+        le_clamp(buf, caret, anchor);
+        caret = le_word_right(buf, caret);
+        if (key == kKeyCtrlRight) anchor = caret;
+        return false;
+    }
+    if (key == kKeyDelete) {
+        le_delete_forward(buf, caret, anchor);
+        return true;
+    }
     if (key == kKeyCtrlC) {
         size_t a = 0, b = 0;
         le_range(caret, anchor, a, b);
@@ -277,8 +328,15 @@ inline bool edit_text_key_core(std::string& buf, size_t& caret, size_t& anchor, 
         say("CUT");
         return true;
     }
-    if (key == kKeyCtrlV) { le_paste(buf, caret, anchor, clipboard_get(), limit); say("PASTED"); return true; }
-    if (key == 127 || key == 8) { le_backspace(buf, caret, anchor); return true; }
+    if (key == kKeyCtrlV) {
+        le_paste(buf, caret, anchor, clipboard_get(), limit);
+        say("PASTED");
+        return true;
+    }
+    if (key == 127 || key == 8) {
+        le_backspace(buf, caret, anchor);
+        return true;
+    }
     // A genuinely typed A-D goes into the buffer ("C:\" has no way past this
     // check otherwise), while an arrow press moves the caret Left/Right -- and
     // Up/Down is dropped here: every field this is used on is a single line,
@@ -289,12 +347,14 @@ inline bool edit_text_key_core(std::string& buf, size_t& caret, size_t& anchor, 
         le_move(buf, caret, anchor, key == 'D' ? -1 : +1, false);
         return false;
     }
-    if (is_text_key(key)) { le_insert(buf, caret, anchor, static_cast<char>(key), limit); return true; }
+    if (is_text_key(key)) {
+        le_insert(buf, caret, anchor, static_cast<char>(key), limit);
+        return true;
+    }
     return false;
 }
 
-inline bool edit_text_key(std::string& buf, size_t& caret, size_t& anchor, int key,
-                          size_t limit, std::string* status) {
+inline bool edit_text_key(std::string& buf, size_t& caret, size_t& anchor, int key, size_t limit, std::string* status) {
     bool changed = false;
     if (le_undo_key(&buf, buf, caret, anchor, key, status, &changed)) return changed;   // CTRL+z / CTRL+y
     const std::string before = buf;
@@ -324,8 +384,7 @@ struct EditPaint {
 // colour; it must be exactly the SGR the caller has already put in effect,
 // because display_width() cannot see through ANSI escapes -- colouring first
 // and measuring afterwards would miscount every row.
-inline EditPaint paint_edit_field(const std::string& s, size_t caret, size_t anchor, int w,
-                                  const std::string& restore, bool block) {
+inline EditPaint paint_edit_field(const std::string& s, size_t caret, size_t anchor, int w, const std::string& restore, bool block) {
     EditPaint out;
     if (w < 1) w = 1;
     le_clamp(s, caret, anchor);
@@ -334,11 +393,10 @@ inline EditPaint paint_edit_field(const std::string& s, size_t caret, size_t anc
 
     const std::vector<size_t> cuts = utf8_cuts(s);
     std::vector<int> col(cuts.size(), 0); // col[i] = display column of cuts[i]
-    for (size_t i = 1; i < cuts.size(); ++i) {
-        col[i] = col[i - 1] + display_width(s.substr(cuts[i - 1], cuts[i] - cuts[i - 1]));
-    }
+    for (size_t i = 1; i < cuts.size(); ++i) { col[i] = col[i - 1] + display_width(s.substr(cuts[i - 1], cuts[i] - cuts[i - 1])); }
     auto idx_of = [&](size_t off) -> size_t {
-        for (size_t i = 0; i < cuts.size(); ++i) if (cuts[i] == off) return i;
+        for (size_t i = 0; i < cuts.size(); ++i)
+            if (cuts[i] == off) return i;
         return cuts.size() - 1;
     };
     const size_t caret_i = idx_of(caret);   // the moving end of the marked range: the window follows it, in both directions
@@ -352,14 +410,20 @@ inline EditPaint paint_edit_field(const std::string& s, size_t caret, size_t anc
         // stops short of the end of the text so no blank space is left behind it).
         const int max_start = std::max(0, col.back() - (w - 1));
         const int want = std::min(caret_col, max_start);
-        for (size_t i = 0; i <= caret_i; ++i) { if (col[i] <= want) lo_i = i; else break; }
+        for (size_t i = 0; i <= caret_i; ++i) {
+            if (col[i] <= want) lo_i = i;
+            else break;
+        }
     } else {
         // The leftmost window that still keeps the caret inside it: starting any
         // further left would push the caret past the right edge, starting further
         // right would hide text the caret is sitting on.
         const int target = caret_col - (w - 1);
         for (size_t i = 0; i <= caret_i; ++i) {
-            if (col[i] >= target) { lo_i = i; break; }
+            if (col[i] >= target) {
+                lo_i = i;
+                break;
+            }
             lo_i = caret_i;
         }
     }
@@ -388,8 +452,7 @@ inline EditPaint paint_edit_field(const std::string& s, size_t caret, size_t anc
             std::string blk;
             for (int k = 0; k < cw; ++k) blk += "\u2588";
             emit(cuts[i], cuts[i + 1], sel, blk.c_str());
-        }
-        else emit(cuts[i], cuts[i + 1], sel, nullptr);
+        } else emit(cuts[i], cuts[i + 1], sel, nullptr);
     }
     // Caret at (or beyond) the end of the window: there is no character to
     // replace, so the block is appended -- which only fits because the window
@@ -400,7 +463,6 @@ inline EditPaint paint_edit_field(const std::string& s, size_t caret, size_t anc
     if (draw_block && caret_i >= hi_i) out.cols += 1;
     return out;
 }
-
 
 
 // Lowercases AND folds common word-separator punctuation (hyphen,
@@ -421,7 +483,15 @@ inline EditPaint paint_edit_field(const std::string& s, size_t caret, size_t anc
 // The Latin letters with accents / umlauts (U+00C0 .. U+017F) as plain ASCII, so "Ärzte", "arzte" and "Aerzte"-style typing find each
 // other ("é" -> "e", "ß" -> "ss", "æ" -> "ae" ...). nullptr: not a letter (the multiplication and division signs).
 inline const char* const* latin_fold_table() {
-    static const char* const t[192] = {"a","a","a","a","a","a","ae","c","e","e","e","e","i","i","i","i","d","n","o","o","o","o","o",nullptr,"o","u","u","u","u","y","th","ss","a","a","a","a","a","a","ae","c","e","e","e","e","i","i","i","i","d","n","o","o","o","o","o",nullptr,"o","u","u","u","u","y","th","y","a","a","a","a","a","a","c","c","c","c","c","c","c","c","d","d","d","d","e","e","e","e","e","e","e","e","e","e","g","g","g","g","g","g","g","g","h","h","h","h","i","i","i","i","i","i","i","i","i","i",nullptr,nullptr,"j","j","k","k","k","l","l","l","l","l","l",nullptr,nullptr,"l","l","n","n","n","n","n","n","n","n","n","o","o","o","o","o","o","oe","oe","r","r","r","r","r","r","s","s","s","s","s","s","s","s","t","t","t","t","t","t","u","u","u","u","u","u","u","u","u","u","u","u","w","w","y","y","y","z","z","z","z","z","z","s"};
+    static const char* const t[192] = {
+        "a", "a", "a",  "a",  "a", "a", "ae", "c",     "e",     "e", "e", "e", "i", "i", "i",  "i", "d", "n", "o",     "o",     "o", "o", "o", nullptr,
+        "o", "u", "u",  "u",  "u", "y", "th", "ss",    "a",     "a", "a", "a", "a", "a", "ae", "c", "e", "e", "e",     "e",     "i", "i", "i", "i",
+        "d", "n", "o",  "o",  "o", "o", "o",  nullptr, "o",     "u", "u", "u", "u", "y", "th", "y", "a", "a", "a",     "a",     "a", "a", "c", "c",
+        "c", "c", "c",  "c",  "c", "c", "d",  "d",     "d",     "d", "e", "e", "e", "e", "e",  "e", "e", "e", "e",     "e",     "g", "g", "g", "g",
+        "g", "g", "g",  "g",  "h", "h", "h",  "h",     "i",     "i", "i", "i", "i", "i", "i",  "i", "i", "i", nullptr, nullptr, "j", "j", "k", "k",
+        "k", "l", "l",  "l",  "l", "l", "l",  nullptr, nullptr, "l", "l", "n", "n", "n", "n",  "n", "n", "n", "n",     "n",     "o", "o", "o", "o",
+        "o", "o", "oe", "oe", "r", "r", "r",  "r",     "r",     "r", "s", "s", "s", "s", "s",  "s", "s", "s", "t",     "t",     "t", "t", "t", "t",
+        "u", "u", "u",  "u",  "u", "u", "u",  "u",     "u",     "u", "u", "u", "w", "w", "y",  "y", "y", "z", "z",     "z",     "z", "z", "z", "s"};
     return t;
 }
 
@@ -437,13 +507,26 @@ inline unsigned fold_greek_cyrillic(unsigned cp) {
     if (cp >= 0x410 && cp <= 0x42F) return cp + 32;                          // Cyrillic capitals
     if (cp >= 0x400 && cp <= 0x40F) return cp == 0x401 ? 0x435u : cp + 80;   // Ѐ .. Џ (Ё counts as Е)
     switch (cp) {
-        case 0x386: case 0x3AC: return 0x3B1;                 // ά
-        case 0x388: case 0x3AD: return 0x3B5;                 // έ
-        case 0x389: case 0x3AE: return 0x3B7;                 // ή
-        case 0x38A: case 0x3AF: case 0x3AA: case 0x3CA: case 0x390: return 0x3B9;   // ί ϊ ΐ
-        case 0x38C: case 0x3CC: return 0x3BF;                 // ό
-        case 0x38E: case 0x3CD: case 0x3AB: case 0x3CB: case 0x3B0: return 0x3C5;   // ύ ϋ ΰ
-        case 0x38F: case 0x3CE: return 0x3C9;                 // ώ
+        case 0x386:
+        case 0x3AC: return 0x3B1;                 // ά
+        case 0x388:
+        case 0x3AD: return 0x3B5;                 // έ
+        case 0x389:
+        case 0x3AE: return 0x3B7;                 // ή
+        case 0x38A:
+        case 0x3AF:
+        case 0x3AA:
+        case 0x3CA:
+        case 0x390: return 0x3B9;   // ί ϊ ΐ
+        case 0x38C:
+        case 0x3CC: return 0x3BF;                 // ό
+        case 0x38E:
+        case 0x3CD:
+        case 0x3AB:
+        case 0x3CB:
+        case 0x3B0: return 0x3C5;   // ύ ϋ ΰ
+        case 0x38F:
+        case 0x3CE: return 0x3C9;                 // ώ
         case 0x3C2: return 0x3C3;                             // ς
         case 0x451: return 0x435;                             // ё
         default: return cp;
@@ -459,15 +542,25 @@ inline std::string normalize_for_search(std::string s) {
         const unsigned char c = static_cast<unsigned char>(s[i]);
         if (c == 0xC3 && i + 1 < s.size()) {   // U+00C0 .. U+00FF
             const unsigned cp = 0xC0u + (static_cast<unsigned char>(s[i + 1]) - 0x80u);
-            if (cp >= 0xC0 && cp <= 0xFF && tab[cp - 0xC0]) { o += tab[cp - 0xC0]; ++i; continue; }
-        } else if (c >= 0xCE && c <= 0xD1 && i + 1 < s.size() && (static_cast<unsigned char>(s[i + 1]) & 0xC0) == 0x80) {   // Greek, Cyrillic (U+0380 .. U+045F)
+            if (cp >= 0xC0 && cp <= 0xFF && tab[cp - 0xC0]) {
+                o += tab[cp - 0xC0];
+                ++i;
+                continue;
+            }
+        } else if (c >= 0xCE && c <= 0xD1 && i + 1 < s.size() && (static_cast<unsigned char>(s[i + 1]) & 0xC0) == 0x80) { // Greek, Cyrillic (U+0380 .. U+045F)
             const unsigned cp = ((c & 0x1Fu) << 6) | (static_cast<unsigned char>(s[i + 1]) & 0x3Fu);
             const unsigned f = fold_greek_cyrillic(cp);
-            o += static_cast<char>(0xC0 | (f >> 6)); o += static_cast<char>(0x80 | (f & 0x3F));
-            ++i; continue;
-        } else if ((c == 0xC4 || c == 0xC5) && i + 1 < s.size()) {   // U+0100 .. U+017F
+            o += static_cast<char>(0xC0 | (f >> 6));
+            o += static_cast<char>(0x80 | (f & 0x3F));
+            ++i;
+            continue;
+        } else if ((c == 0xC4 || c == 0xC5) && i + 1 < s.size()) { // U+0100 .. U+017F
             const unsigned cp = (c == 0xC4 ? 0x100u : 0x140u) + (static_cast<unsigned char>(s[i + 1]) - 0x80u);
-            if (cp >= 0x100 && cp <= 0x17F && tab[cp - 0xC0]) { o += tab[cp - 0xC0]; ++i; continue; }
+            if (cp >= 0x100 && cp <= 0x17F && tab[cp - 0xC0]) {
+                o += tab[cp - 0xC0];
+                ++i;
+                continue;
+            }
         }
         o += (c == '-' || c == '_' || c == '.' || c == '/') ? ' ' : static_cast<char>(c);
     }
@@ -479,7 +572,10 @@ inline std::vector<std::string> split_words(const std::string& s) {
     std::string cur;
     for (char c : s) {
         if (c == ' ' || c == '\t') {
-            if (!cur.empty()) { words.push_back(cur); cur.clear(); }
+            if (!cur.empty()) {
+                words.push_back(cur);
+                cur.clear();
+            }
         } else {
             cur += c;
         }
@@ -491,7 +587,7 @@ inline std::vector<std::string> split_words(const std::string& s) {
 // Standard edit distance (single-char insert/delete/substitute cost 1).
 // Small strings only (track titles/artists/search words) — the O(n*m)
 // DP table is negligible at this scale.
-inline int levenshtein(const std::string& a, const std::string& b) {   // (an adjacent swap counts as one edit: "teh" -> "the")
+inline int levenshtein(const std::string& a, const std::string& b) { // (an adjacent swap counts as one edit: "teh" -> "the")
     size_t n = a.size(), m = b.size();
     std::vector<std::vector<int>> dp(n + 1, std::vector<int>(m + 1, 0));
     for (size_t i = 0; i <= n; ++i) dp[i][0] = static_cast<int>(i);
@@ -527,12 +623,12 @@ inline double word_pair_quality(const std::string& qw, const std::string& tw) {
 // run on from there. `q` has no spaces; `t` is the normalised text. Returns the number of skipped words, -1 = no such way.
 inline int abbreviation_skips(const std::string& q, const std::string& t) {
     if (q.size() < 4 || q.size() > 40 || t.size() < q.size()) return -1;
-    {   // cheap exit first: some word has to start with the query's first character
+    { // cheap exit first: some word has to start with the query's first character
         bool any = false;
         for (size_t i = 0; i < t.size() && !any; ++i) any = t[i] == q[0] && (i == 0 || t[i - 1] == ' ' || t[i - 1] == '\t');
         if (!any) return -1;
     }
-    std::vector<std::pair<size_t, size_t>> w;   // [from, to) of the text's words
+    std::vector<std::pair<size_t, size_t>> w; // [from, to) of the text's words
     for (size_t i = 0; i < t.size();) {
         while (i < t.size() && (t[i] == ' ' || t[i] == '\t')) ++i;
         const size_t b = i;
@@ -546,8 +642,9 @@ inline int abbreviation_skips(const std::string& q, const std::string& t) {
     const int INF = 1 << 20;
     // state: (qi chars matched, word wi, chars consumed of wi = ci). Plain DP over qi.
     std::vector<std::vector<std::vector<int>>> dp(q.size() + 1, std::vector<std::vector<int>>(w.size()));
-    for (auto& r : dp) for (size_t i = 0; i < w.size(); ++i) r[i].assign(w[i].second - w[i].first + 1, INF);
-    for (size_t wi = 0; wi < w.size(); ++wi)   // the first character starts a word (the words before it are not "skipped": the match starts there)
+    for (auto& r : dp)
+        for (size_t i = 0; i < w.size(); ++i) r[i].assign(w[i].second - w[i].first + 1, INF);
+    for (size_t wi = 0; wi < w.size(); ++wi) // the first character starts a word (the words before it are not "skipped": the match starts there)
         if (t[w[wi].first] == q[0]) dp[1][wi][1] = 0;
     for (size_t qi = 1; qi < q.size(); ++qi)
         for (size_t wi = 0; wi < w.size(); ++wi)
@@ -555,8 +652,8 @@ inline int abbreviation_skips(const std::string& q, const std::string& t) {
                 const int cur = dp[qi][wi][ci];
                 if (cur >= INF) continue;
                 const size_t len = w[wi].second - w[wi].first;
-                if (ci < len && t[w[wi].first + ci] == q[qi]) dp[qi + 1][wi][ci + 1] = std::min(dp[qi + 1][wi][ci + 1], cur);   // on in this word
-                for (size_t wj = wi + 1; wj < w.size(); ++wj)                                                                    // a later word starts
+                if (ci < len && t[w[wi].first + ci] == q[qi]) dp[qi + 1][wi][ci + 1] = std::min(dp[qi + 1][wi][ci + 1], cur); // on in this word
+                for (size_t wj = wi + 1; wj < w.size(); ++wj) // a later word starts
                     if (t[w[wj].first] == q[qi]) dp[qi + 1][wj][1] = std::min(dp[qi + 1][wj][1], cur + static_cast<int>(wj - wi - 1));
             }
     int best = INF;
@@ -598,7 +695,10 @@ inline double fuzzy_score(const std::string& query, const std::string& target) {
         for (auto& qw : q_words) {
             double best_quality = -1.0;
             for (auto& tw : t_words) best_quality = std::max(best_quality, word_pair_quality(qw, tw));
-            if (best_quality < 0.55) { ok = false; break; }   // this query word doesn't fit anywhere close enough -- not a real match
+            if (best_quality < 0.55) {
+                ok = false;
+                break;
+            } // this query word doesn't fit anywhere close enough -- not a real match
             total_quality += best_quality;
         }
         if (ok) fuzzy = (total_quality / static_cast<double>(q_words.size())) * 100.0; // tier 2: fuzzy, always below tier 1's range
@@ -612,4 +712,4 @@ inline double fuzzy_score(const std::string& query, const std::string& target) {
 }
 
 
-} // namespace muisc
+} // namespace mousiki

@@ -2,11 +2,13 @@
 // The inputs that come from outside, one function each, shared by the libFuzzer targets (fuzz/fuzz_*.cpp) and by the quick random-input test
 // that runs with the normal tests (tests/test_parser_robustness.cpp). Every function takes arbitrary bytes and must neither crash, hang, nor
 // trip a sanitizer; what comes out does not matter here.
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -30,9 +32,11 @@
 #include "playlist_import.h"
 #include "playlist_manager.h"
 #include "remote_server.h"
+#include "scrobble.h"
+#include "scrobble_overlay.h"
 #include "tiny_json.h"
 
-namespace muisc::fuzz {
+namespace mousiki::fuzz {
 
 inline std::string text_of(const uint8_t* d, size_t n) { return std::string(reinterpret_cast<const char*>(d), n); }
 
@@ -88,7 +92,10 @@ inline std::string network_line_answer(const std::string& line, bool& ok) {
             else why = "unknown command \"" + name + "\"";
         }
         out += (out.empty() ? "" : "\n") + (why.empty() ? "ok: " + name + (arg.empty() ? "" : " " + arg) : "error: " + why);
-        if (!why.empty() && !soft) { ok = false; break; }
+        if (!why.empty() && !soft) {
+            ok = false;
+            break;
+        }
     }
     return out;
 }
@@ -98,18 +105,23 @@ inline std::string network_line_answer(const std::string& line, bool& ok) {
 // commands of whatever runs next in the same process, the normal tests among them).
 class NetworkAnswerer {
 public:
-    NetworkAnswerer() : t_([this] {
-        while (!stop_.load()) {
-            for (const remote::Command& c : remote::net::take_commands()) {
-                if (c.name != "cli" || c.id.empty()) continue;
-                bool ok = true;
-                const std::string text = network_line_answer(c.arg, ok);
-                remote::net::deliver_reply(c.id, ok, text);
-            }
-            std::this_thread::sleep_for(std::chrono::microseconds(200));
-        }
-    }) {}
-    ~NetworkAnswerer() { stop_ = true; t_.join(); }
+    NetworkAnswerer()
+        : t_([this] {
+              while (!stop_.load()) {
+                  for (const remote::Command& c : remote::net::take_commands()) {
+                      if (c.name != "cli" || c.id.empty()) continue;
+                      bool ok = true;
+                      const std::string text = network_line_answer(c.arg, ok);
+                      remote::net::deliver_reply(c.id, ok, text);
+                  }
+                  std::this_thread::sleep_for(std::chrono::microseconds(200));
+              }
+          }) {}
+    ~NetworkAnswerer() {
+        stop_ = true;
+        t_.join();
+    }
+
 private:
     std::atomic<bool> stop_{false};
     std::thread t_;
@@ -141,7 +153,9 @@ inline void remote_case(const uint8_t* d, size_t n) {
     (void)remote::net::lan_peer(pr.line, true);
     (void)remote::net::pin_ok(pr.line);
     const unsigned char last = n ? d[n - 1] : 0;
-    const std::string peer = last < 200 ? "192.168.1." + std::to_string(last) : last < 230 ? "100.64.0." + std::to_string(last) : "8.8.8." + std::to_string(last);
+    const std::string peer = last < 200 ? "192.168.1." + std::to_string(last)
+        : last < 230                    ? "100.64.0." + std::to_string(last)
+                                        : "8.8.8." + std::to_string(last);
     for (const bool cli_on : {false, true}) {
         if (cli_on && raw.find("/api/cli") == std::string::npos) break;   // (the same answer as with it off)
         remote::net::configure({false, 4747, "654321", "", false});        // (a new PIN: every lock-out ends)
@@ -160,12 +174,61 @@ inline void remote_case(const uint8_t* d, size_t n) {
 inline void id3_case(const uint8_t* d, size_t n) {
     const auto f = write_scratch("fuzz_tags.mp3", d, n);
     const unsigned char k = n ? d[0] : 0;
-    std::vector<std::pair<std::string, std::string>> edits = {{"TIT2", "Fuzz title"}, {"TPE1", (k & 1) ? "" : "Artist \xC3\xA9 \xE6\x97\xA5"},
-                                                              {"TALB", std::string(k % 61, 'a')}, {"YEAR", (k & 2) ? "1999" : ""}};
+    std::vector<std::pair<std::string, std::string>> edits = {
+        {"TIT2", "Fuzz title"}, {"TPE1", (k & 1) ? "" : "Artist \xC3\xA9 \xE6\x97\xA5"}, {"TALB", std::string(k % 61, 'a')}, {"YEAR", (k & 2) ? "1999" : ""}};
     std::string err;
     (void)id3_edit_text_frames(f, edits, &err);
     if (n >= 128) (void)id3v1_with_edits(text_of(d + n - 128, 128), edits);
     (void)id3v1_with_edits(text_of(d, n), edits);
+}
+
+// Scrobbling: what Last.fm / ListenBrainz answer (any status, any body), what curl printed, the two files (scrobble.json,
+// scrobble_queue.json), and the overlay's paste and keys; the first byte picks the HTTP status. Whatever comes back must be printable text
+// and keys / tokens that pass the checks (they go into a request), never an escape sequence.
+inline void scrobble_case(const uint8_t* d, size_t n) {
+    using namespace mousiki::scrobble;
+    const std::string raw = text_of(d, n);
+    static const int kStatus[] = {0, 200, 400, 401, 403, 404, 429, 500, 502, 503};
+    const int http = kStatus[(n ? d[0] : 0) % (sizeof kStatus / sizeof kStatus[0])];
+    auto printable = [](const std::string& s) {
+        for (char c : s)
+            if (static_cast<unsigned char>(c) < 0x20 || c == 0x7f) std::abort();
+    };
+    for (const Reply& r : {lastfm_reply(http, raw), listenbrainz_submit_reply(http, raw), listenbrainz_validate_reply(http, raw)}) {
+        printable(r.message);
+        printable(r.user);
+        if (!r.session_key.empty() && !token_ok(r.session_key)) std::abort();
+        if (!r.token.empty() && !token_ok(r.token)) std::abort();
+    }
+    const HttpResult h = curl_result(n ? d[0] % 8 : 0, raw);
+    if (h.http != 0 && (h.http < 100 || h.http > 599)) std::abort();
+    const Accounts a = accounts_from_json(raw);
+    if ((!a.lastfm.session_key.empty() && !token_ok(a.lastfm.session_key)) || (!a.listenbrainz.token.empty() && !token_ok(a.listenbrainz.token))) std::abort();
+    printable(a.lastfm.user);
+    (void)accounts_from_json(accounts_to_json(a));
+    std::vector<Pending> q = queue_from_json(raw);
+    if (q.size() > kQueueMax) std::abort();
+    if (!q.empty()) {
+        (void)lastfm_body(lastfm_scrobble(queue_batch(q, 0), "k", "s"), "secret");
+        (void)listenbrainz_json("import", queue_batch(q, 1));
+    }
+    // the request a tag can be part of: a body with anything in it never breaks out of its quoted value
+    HttpRequest req;
+    req.url = kListenBrainzSubmit;
+    req.headers = {"Content-Type: application/json"};
+    req.body = raw;
+    req.post = true;
+    const std::string cfg = curl_config(req);
+    size_t lines = 0;
+    for (char c : cfg) lines += c == '\n';
+    if (lines != 4) std::abort();
+    // the overlay: a paste and a few keys
+    mousiki::scrobble_ui::State st;
+    st.open = true;
+    st.editing = 1 + (n ? d[0] % 3 : 0);
+    mousiki::scrobble_ui::paste(st, raw);
+    View v;
+    for (size_t i = 0; i < std::min<size_t>(n, 64); ++i) (void)mousiki::scrobble_ui::key(st, v, d[i], (d[i] & 0x80) != 0);
 }
 
 // a playlist of the program (one path a line) and an imported M3U / M3U8
@@ -185,7 +248,9 @@ inline void cue_case(const uint8_t* d, size_t n) {
     const auto f = write_scratch("fuzz_book.cue", d, n);
     BookCue c;
     if (c.load(f)) {
-        (void)c.get("TITLE"); (void)c.get("REM NARRATOR"); (void)c.get_raw("REM BOOKMARK");
+        (void)c.get("TITLE");
+        (void)c.get("REM NARRATOR");
+        (void)c.get_raw("REM BOOKMARK");
         c.set("REM PUBLISHER", "x");
         (void)c.save(scratch_dir() / "fuzz_book_out.cue");
     }
@@ -209,7 +274,11 @@ inline void tags_case(const uint8_t* d, size_t n) {
     else if (e == ".wav") (void)probe_wav_native(f);
     else if (e == ".sid") (void)read_sid_header(f);
     // (the other readers are tried on every file too: a file is not always what its extension says)
-    (void)probe_id3v2_native(f); (void)probe_flac_native(f); (void)probe_ogg_native(f); (void)probe_mp4_native(f); (void)probe_wav_native(f);
+    (void)probe_id3v2_native(f);
+    (void)probe_flac_native(f);
+    (void)probe_ogg_native(f);
+    (void)probe_mp4_native(f);
+    (void)probe_wav_native(f);
 }
 
-} // namespace muisc::fuzz
+} // namespace mousiki::fuzz

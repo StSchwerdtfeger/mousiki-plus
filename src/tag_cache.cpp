@@ -15,10 +15,10 @@
 
 namespace fs = std::filesystem;
 
-namespace muisc {
+namespace mousiki {
 
 namespace {
-constexpr const char* kHeader = "# mousiki tag cache 2";   // (2: + the genre column; an older file is read again, which is the one pass that reads the genre too)
+constexpr const char* kHeader = "# mousiki tag cache 2"; // (2: + the genre column; an older file is read again, which is the one pass that reads the genre too)
 
 std::string esc(const std::string& s) {
     std::string o;
@@ -37,7 +37,10 @@ std::string unesc(const std::string& s) {
     std::string o;
     o.reserve(s.size());
     for (size_t i = 0; i < s.size(); ++i) {
-        if (s[i] != '\\' || i + 1 >= s.size()) { o += s[i]; continue; }
+        if (s[i] != '\\' || i + 1 >= s.size()) {
+            o += s[i];
+            continue;
+        }
         const char n = s[++i];
         o += n == 't' ? '\t' : n == 'n' ? '\n' : n == 'r' ? '\r' : n;
     }
@@ -70,9 +73,9 @@ TagStamp tag_stamp(const fs::path& file) {
 }
 
 fs::path tag_cache_path(bool books) {
-    const char* home = std::getenv("HOME");   // (UTF-8 on Windows too, see win_bootstrap_env())
+    const char* home = std::getenv("HOME"); // (UTF-8 on Windows too, see win_bootstrap_env())
     const fs::path base = home ? path_from_utf8(home) : fs::path(".");
-    return muisc::app_dirs::cache() / (books ? "tag_cache_books.txt" : "tag_cache.txt");
+    return mousiki::app_dirs::cache() / (books ? "tag_cache_books.txt" : "tag_cache.txt");
 }
 
 TagCacheMap tag_cache_load(const fs::path& file) {
@@ -82,7 +85,7 @@ TagCacheMap tag_cache_load(const fs::path& file) {
     std::string line;
     if (!std::getline(in, line)) return map;
     if (!line.empty() && line.back() == '\r') line.pop_back();
-    if (line != kHeader) return map;   // another format: read everything again
+    if (line != kHeader) return map; // another format: read everything again
     while (std::getline(in, line)) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
         const std::vector<std::string> f = split_tabs(line);
@@ -116,13 +119,13 @@ bool tag_cache_save_stream(const fs::path& file, const std::function<void(const 
         char num[32];
         produce([&](const std::string& key, const TagStamp& stamp, const RowMeta& meta) {
             std::snprintf(num, sizeof num, "%.3f", meta.duration_sec);
-            out << esc(key) << '\t' << stamp.size << '\t' << stamp.mtime << '\t' << num << '\t' << esc(meta.title) << '\t'
-                << esc(meta.artist) << '\t' << esc(meta.album) << '\t' << esc(meta.year) << '\t' << esc(meta.genre) << '\n';
+            out << esc(key) << '\t' << stamp.size << '\t' << stamp.mtime << '\t' << num << '\t' << esc(meta.title) << '\t' << esc(meta.artist) << '\t'
+                << esc(meta.album) << '\t' << esc(meta.year) << '\t' << esc(meta.genre) << '\n';
         });
         if (!out) return false;
     }
     fs::rename(tmp, file, ec);
-    if (ec) {   // (Windows: rename onto an existing file can fail -- remove it first)
+    if (ec) { // (Windows: rename onto an existing file can fail -- remove it first)
         fs::remove(file, ec);
         ec.clear();
         fs::rename(tmp, file, ec);
@@ -136,4 +139,4 @@ bool tag_cache_save(const fs::path& file, const TagCacheMap& map) {
     });
 }
 
-} // namespace muisc
+} // namespace mousiki

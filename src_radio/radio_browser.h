@@ -19,7 +19,7 @@
 #include <vector>
 #include "radio_stations.h"
 
-namespace muisc::radio {
+namespace mousiki::radio {
 
 // What the six input panes hold, as typed.
 struct BrowseQuery {
@@ -101,4 +101,4 @@ private:
     std::shared_ptr<Shared> sh_;
 };
 
-} // namespace muisc::radio
+} // namespace mousiki::radio

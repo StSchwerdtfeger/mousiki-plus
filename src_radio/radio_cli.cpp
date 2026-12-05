@@ -13,21 +13,22 @@
 #include <cmath>
 #include <sstream>
 
-using namespace muisc::radio;
-namespace cli = muisc::cli;
+using namespace mousiki::radio;
+namespace cli = mousiki::cli;
 
 namespace {
 
-std::string lower(std::string s) { for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c))); return s; }
+std::string lower(std::string s) {
+    for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
 
 }  // namespace
 
 // How the radio finds scripts/check_update.py: the player's program sets it (main.cpp); the standalone radio has none.
-std::filesystem::path (*muisc::radio::radio_script_locator)(const std::string&) = nullptr;
+std::filesystem::path (*mousiki::radio::radio_script_locator)(const std::string&) = nullptr;
 
-std::vector<std::string> muisc::radio::radio_command_list() {
-    return radio_command_list_lines();
-}
+std::vector<std::string> mousiki::radio::radio_command_list() { return radio_command_list_lines(); }
 
 cli::State RadioApp::cli_state() const {
     const RadioStatus rs = engine.status();
@@ -46,7 +47,10 @@ std::string RadioApp::cli_station_line() const {
     const RadioStatus rs = engine.status();
     if (rs.state == StreamState::Idle) return "stopped";
     if (rs.state == StreamState::Failed) return "failed: " + (rs.tuned_name.empty() ? std::string("station") : rs.tuned_name);
-    std::string r = rs.timeshift_paused ? "paused: " : rs.state == StreamState::Live ? "playing: " : rs.state == StreamState::Reconnecting ? "reconnecting: " : "connecting: ";
+    std::string r = rs.timeshift_paused         ? "paused: "
+        : rs.state == StreamState::Live         ? "playing: "
+        : rs.state == StreamState::Reconnecting ? "reconnecting: "
+                                                : "connecting: ";
     r += rs.tuned_name.empty() ? rs.info.station : rs.tuned_name;
     if (!rs.info.title.empty()) r += "  \"" + (rs.info.artist.empty() ? std::string() : rs.info.artist + " - ") + rs.info.title + "\"";
     r += "  vol " + std::to_string(rs.volume) + "%" + (rs.muted ? " (muted)" : "");
@@ -65,7 +69,8 @@ std::string RadioApp::cli_run(const std::string& raw, cli::Origin origin, const 
     job.lines.push_back(line);
     cli_step(job);
     std::string reply = job.out.empty() ? std::string() : job.out.back();
-    if (job.lines.empty() && !job.waiting) cli_finish(job); else cli_jobs.push_back(std::move(job));
+    if (job.lines.empty() && !job.waiting) cli_finish(job);
+    else cli_jobs.push_back(std::move(job));
     return reply;
 }
 
@@ -73,13 +78,18 @@ void RadioApp::cli_finish(cli::Job& job) {
     if (job.reply_id.empty()) return;
     std::string all;
     for (size_t i = 0; i < job.out.size(); ++i) all += (i ? "\n" : "") + job.out[i];
-    muisc::remote::reply(job.reply_id, !job.failed, all);
+    mousiki::remote::reply(job.reply_id, !job.failed, all);
 }
 
 void RadioApp::cli_step(cli::Job& job) {
     job.waiting = false;
     while (!job.lines.empty()) {
-        if (++job.executed > 1000) { job.failed = true; job.lines.clear(); job.out.push_back("error: more than 1000 lines in one run (a script that calls itself?)"); break; }
+        if (++job.executed > 1000) {
+            job.failed = true;
+            job.lines.clear();
+            job.out.push_back("error: more than 1000 lines in one run (a script that calls itself?)");
+            break;
+        }
         bool soft = false;
         const std::string line = cli::script_line(job.lines.front(), soft);
         job.lines.pop_front();
@@ -101,9 +111,13 @@ void RadioApp::cli_step(cli::Job& job) {
             while (rows.size() > cap) rows.erase(rows.begin());
         };
         if (job.origin == cli::Origin::Typed) to_rows(ui.model.cli.out, 200);   // the pane of "c:" and the console show the answers
-        else if (!ok) muisc::ConsoleLog::instance().log_basic("CLI error: " + reply + "  [" + job.label + "]");
+        else if (!ok) mousiki::ConsoleLog::instance().log_basic("CLI error: " + reply + "  [" + job.label + "]");
         if (job.to_overlay) to_rows(ui.model.cliov.out, 100);                  // the script overlay shows the answers at the bottom of its editor
-        if (!ok && !soft) { job.failed = true; job.lines.clear(); break; }
+        if (!ok && !soft) {
+            job.failed = true;
+            job.lines.clear();
+            break;
+        }
         if (job.waiting) break;
     }
 }
@@ -122,8 +136,10 @@ void RadioApp::cli_hooks_tick() {
     if (cli_hook_snap.valid) {
         const CliHookSnap& o = cli_hook_snap;
         std::vector<std::string> ev;
-        if (now.tuned && (!o.tuned || o.url != now.url)) { cli_hook_station_pending = true; cli_hook_station_at = t; }
-        else if (now.tuned && o.tuned && now.paused != o.paused) ev.push_back(now.paused ? "pause" : "resume");
+        if (now.tuned && (!o.tuned || o.url != now.url)) {
+            cli_hook_station_pending = true;
+            cli_hook_station_at = t;
+        } else if (now.tuned && o.tuned && now.paused != o.paused) ev.push_back(now.paused ? "pause" : "resume");
         if (o.tuned && !now.tuned) ev.push_back(rs.state == StreamState::Failed ? "stream-error" : "idle");
 
         cli_hook_snap = now;
@@ -142,38 +158,47 @@ void RadioApp::cli_fire_hook(const std::string& event) {
     if (!cli::read_script("hooks", lines, err)) return;
     const std::vector<cli::Hook> hooks = cli::parse_hooks(lines, true);
     std::vector<std::string> run;
-    for (const cli::Hook& h : hooks) if (h.event == event) run.push_back(h.chain);
+    for (const cli::Hook& h : hooks)
+        if (h.event == event) run.push_back(h.chain);
     if (run.empty()) return;
     if (!cli_hook_limit.allow(std::chrono::steady_clock::now())) {
-        if (!cli_hook_warned) { cli_hook_warned = true; muisc::ConsoleLog::instance().log_basic("CLI: hooks paused: more than 8 runs in 10 s (does a hook cause its own event?)"); }
+        if (!cli_hook_warned) {
+            cli_hook_warned = true;
+            mousiki::ConsoleLog::instance().log_basic("CLI: hooks paused: more than 8 runs in 10 s (does a hook cause its own event?)");
+        }
         return;
     }
     cli_hook_warned = false;
     const RadioStatus rs = engine.status();
     const bool tuned = rs.state != StreamState::Idle && rs.state != StreamState::Failed;
-    const std::map<std::string, std::string> vals = {
-        {"station", tuned ? (rs.tuned_name.empty() ? rs.info.station : rs.tuned_name) : std::string()},
-        {"title", rs.info.title}, {"artist", rs.info.artist},
-        {"state", !tuned ? "stopped" : rs.timeshift_paused ? "paused" : "playing"}, {"volume", std::to_string(rs.volume)}};
+    const std::map<std::string, std::string> vals = {{"station", tuned ? (rs.tuned_name.empty() ? rs.info.station : rs.tuned_name) : std::string()},
+                                                     {"title", rs.info.title},
+                                                     {"artist", rs.info.artist},
+                                                     {"state",
+                                                      !tuned                    ? "stopped"
+                                                          : rs.timeshift_paused ? "paused"
+                                                                                : "playing"},
+                                                     {"volume", std::to_string(rs.volume)}};
     for (const std::string& chain : run) {
         cli::Job job;
         job.origin = cli::Origin::Script;
         job.label = "on " + event;
         job.lines.push_back(cli::expand_hook(chain, vals));
-        muisc::ConsoleLog::instance().log_basic("CLI hook " + event + ": " + job.lines.front());
+        mousiki::ConsoleLog::instance().log_basic("CLI hook " + event + ": " + job.lines.front());
         cli_step(job);
-        if (job.lines.empty() && !job.waiting) cli_finish(job); else cli_jobs.push_back(std::move(job));
+        if (job.lines.empty() && !job.waiting) cli_finish(job);
+        else cli_jobs.push_back(std::move(job));
     }
 }
 
 void RadioApp::cli_tick() {
     cli_hooks_tick();
     {   // the late answers of `update` / `update yt-dlp` (the module has written its own console-log lines)
-        muisc::ytdlp_update::Status st;
-        muisc::ytdlp_update::Result res;
+        mousiki::ytdlp_update::Status st;
+        mousiki::ytdlp_update::Result res;
         std::string msg;
-        if (muisc::ytdlp_update::take_check(st)) msg = muisc::ytdlp_update::describe(st);
-        else if (muisc::ytdlp_update::take_update(res)) msg = res.message;
+        if (mousiki::ytdlp_update::take_check(st)) msg = mousiki::ytdlp_update::describe(st);
+        else if (mousiki::ytdlp_update::take_update(res)) msg = res.message;
         if (!msg.empty()) {
             ui.model.notice = msg;
             notice_until = ui.model.t_sec + 8;
@@ -183,35 +208,51 @@ void RadioApp::cli_tick() {
     }
     const auto now = std::chrono::steady_clock::now();
     for (size_t i = 0; i < cli_timers.size();) {
-        if (cli_timers[i].at > now) { ++i; continue; }
+        if (cli_timers[i].at > now) {
+            ++i;
+            continue;
+        }
         const cli::Timer t = cli_timers[i];
         cli_timers.erase(cli_timers.begin() + static_cast<long>(i));
         cli_run(t.line, t.origin == cli::Origin::Typed ? cli::Origin::Script : t.origin);
     }
     for (size_t i = 0; i < cli_jobs.size();) {
         cli::Job& j = cli_jobs[i];
-        if (j.waiting && j.wait_until > now) { ++i; continue; }
+        if (j.waiting && j.wait_until > now) {
+            ++i;
+            continue;
+        }
         cli_step(j);
-        if (j.lines.empty() && !j.waiting) { cli_finish(j); cli_jobs.erase(cli_jobs.begin() + static_cast<long>(i)); }
-        else ++i;
+        if (j.lines.empty() && !j.waiting) {
+            cli_finish(j);
+            cli_jobs.erase(cli_jobs.begin() + static_cast<long>(i));
+        } else ++i;
     }
 }
 
 std::string RadioApp::cli_exec(const std::string& line_in, cli::Job& job, bool& ok) {
     const std::string line = cli::trim(line_in);
-    auto fail = [&](const std::string& m) { ok = false; return m; };
+    auto fail = [&](const std::string& m) {
+        ok = false;
+        return m;
+    };
     std::string name, arg;
     radio_split_command(line, name, arg);
     const bool net = job.origin == cli::Origin::Network;
     if (name == "quit" || name == "exit") {
-        if (job.origin == cli::Origin::Typed) return fail("quit is not a command of the radio command line: close the radio with [" + window_key_label("Quit") + "] (`mousiki --cmd quit` does it from outside)");
+        if (job.origin == cli::Origin::Typed)
+            return fail("quit is not a command of the radio command line: close the radio with [" + window_key_label("Quit") +
+                        "] (`mousiki --cmd quit` does it from outside)");
         return fail("quit is not a command of the radio command line: use `mousiki --cmd quit` (there is nothing here to confirm it)");
     }
     if (net) {
         if (const std::string why = radio_network_refusal(name); !why.empty()) return fail(why);
     }
     // the aliases of the user (aliases.cli): a name that is none of the commands (a command is never shadowed)
-    if (!cli_aliases_loaded) { cli_aliases = cli::load_aliases(); cli_aliases_loaded = true; }
+    if (!cli_aliases_loaded) {
+        cli_aliases = cli::load_aliases();
+        cli_aliases_loaded = true;
+    }
     if (!find_radio_command(name)) {
         const auto it = cli_aliases.find(name);
         if (it != cli_aliases.end()) {
@@ -223,7 +264,8 @@ std::string RadioApp::cli_exec(const std::string& line_in, cli::Job& job, bool& 
     }
     // the command itself: its handler (the commands with an answer of their own), else a playback command of the radio
     RadioCliCall call{name, arg, job, ok};
-    for (const auto& [n, h] : cli_handlers()) if (name == n) return (this->*h)(call);
+    for (const auto& [n, h] : cli_handlers())
+        if (name == n) return (this->*h)(call);
     return cli_playback_command(call);
 }
 
@@ -233,29 +275,14 @@ std::string RadioApp::cli_exec(const std::string& line_in, cli::Job& job, bool& 
 
 const std::vector<std::pair<const char*, RadioApp::RadioCliHandler>>& RadioApp::cli_handlers() {
     static const std::vector<std::pair<const char*, RadioCliHandler>> kHandlers = {
-        {"alias", &RadioApp::cli_cmd_alias},
-        {"unalias", &RadioApp::cli_cmd_alias},
-        {"hooks", &RadioApp::cli_cmd_hooks},
-        {"settings", &RadioApp::cli_cmd_settings},
-        {"set", &RadioApp::cli_cmd_set},
-        {"help", &RadioApp::cli_cmd_help},
-        {"window", &RadioApp::cli_cmd_window},
-        {"windows", &RadioApp::cli_cmd_window},
-        {"open", &RadioApp::cli_cmd_open},
-        {"edit", &RadioApp::cli_cmd_open},
-        {"status", &RadioApp::cli_cmd_status},
-        {"echo", &RadioApp::cli_cmd_echo},
-        {"update", &RadioApp::cli_cmd_update},
-        {"wait", &RadioApp::cli_cmd_wait},
-        {"in", &RadioApp::cli_cmd_in},
-        {"timers", &RadioApp::cli_cmd_timers},
-        {"cancel", &RadioApp::cli_cmd_cancel},
-        {"if", &RadioApp::cli_cmd_if},
-        {"run", &RadioApp::cli_cmd_run},
-        {"scripts", &RadioApp::cli_cmd_scripts},
-        {"get", &RadioApp::cli_cmd_get},
-        {"stations", &RadioApp::cli_cmd_stations},
-        {"tune", &RadioApp::cli_cmd_stations},
+        {"alias", &RadioApp::cli_cmd_alias},       {"unalias", &RadioApp::cli_cmd_alias},   {"hooks", &RadioApp::cli_cmd_hooks},
+        {"settings", &RadioApp::cli_cmd_settings}, {"set", &RadioApp::cli_cmd_set},         {"help", &RadioApp::cli_cmd_help},
+        {"window", &RadioApp::cli_cmd_window},     {"windows", &RadioApp::cli_cmd_window},  {"open", &RadioApp::cli_cmd_open},
+        {"edit", &RadioApp::cli_cmd_open},         {"status", &RadioApp::cli_cmd_status},   {"echo", &RadioApp::cli_cmd_echo},
+        {"update", &RadioApp::cli_cmd_update},     {"wait", &RadioApp::cli_cmd_wait},       {"in", &RadioApp::cli_cmd_in},
+        {"timers", &RadioApp::cli_cmd_timers},     {"cancel", &RadioApp::cli_cmd_cancel},   {"if", &RadioApp::cli_cmd_if},
+        {"run", &RadioApp::cli_cmd_run},           {"scripts", &RadioApp::cli_cmd_scripts}, {"get", &RadioApp::cli_cmd_get},
+        {"stations", &RadioApp::cli_cmd_stations}, {"tune", &RadioApp::cli_cmd_stations},
     };
     return kHandlers;
 }
@@ -269,26 +296,39 @@ std::string RadioApp::cli_playback_command(RadioCliCall& call) {
     const bool tuned = was.state != StreamState::Idle && was.state != StreamState::Failed;
     if (name == "pause" && !tuned) return "nothing is tuned";
     if ((name == "seek" || name == "live") && !tuned) return fail("nothing is tuned");
-    if (name == "seek" && std::fabs(muisc::remote::number(arg, 0.0)) < 0.5) return fail("seek <seconds>, e.g. seek -30");
+    if (name == "seek" && std::fabs(mousiki::remote::number(arg, 0.0)) < 0.5) return fail("seek <seconds>, e.g. seek -30");
     if (name == "volume" && arg.empty()) return "volume " + std::to_string(was.volume) + "%" + (was.muted ? " (muted)" : "");
     if (!is_radio_playback_command(name)) return fail("unknown command \"" + name + "\" (help lists them)");
     remote_apply({name, arg, "", false});
     const RadioStatus rs = engine.status();
     const std::string where = rs.tuned_name.empty() ? rs.info.station : rs.tuned_name;
     if (name == "stop") return tuned ? "stopped: " + where : "already stopped";
-    if (name == "pause") return was.timeshift_paused ? "already paused: " + where : "paused: " + where + " (the stream keeps buffering; `play` continues here, `live` jumps to the live edge)";
-    if (name == "play") return !tuned ? "tuning the station under the cursor" : was.timeshift_paused ? "resumed: " + where : was.muted ? "sound on: " + where : "already playing: " + where;
+    if (name == "pause")
+        return was.timeshift_paused ? "already paused: " + where
+                                    : "paused: " + where + " (the stream keeps buffering; `play` continues here, `live` jumps to the live edge)";
+    if (name == "play")
+        return !tuned              ? "tuning the station under the cursor"
+            : was.timeshift_paused ? "resumed: " + where
+            : was.muted            ? "sound on: " + where
+                                   : "already playing: " + where;
     if (name == "play-pause") return !tuned ? "tuning the station under the cursor" : rs.timeshift_paused ? "paused: " + where : "playing: " + where;
     if (name == "next" || name == "prev" || name == "shuffle") {
         const int ti = rs.tuned_index;
         const std::string now = ti >= 0 && ti < static_cast<int>(ui.stations.size()) ? ui.stations[static_cast<size_t>(ti)].name : where;
         return std::string(name == "next" ? "next station: " : name == "prev" ? "previous station: " : "random station: ") + now;
     }
-    if (name == "live") return "back at the live edge: " + where + (was.behind_sec >= 2.0 ? "  (was " + cli::duration_text(was.behind_sec) + " behind)" : std::string());
-    if (name == "seek") { const double d = muisc::remote::number(arg, 0.0); return std::string("seek ") + (d >= 0 ? "+" : "") + std::to_string(static_cast<int>(d)) + " s in the buffer of " + where; }
-    if (name == "volume" || name == "volume-up" || name == "volume-down") return "volume " + std::to_string(was.volume) + "% -> " + std::to_string(rs.volume) + "%" + (rs.muted ? " (muted)" : "");
-    if (name == "mute" || name == "unmute" || name == "toggle-mute") return std::string(rs.muted ? "muted" : "sound on") + (was.muted == rs.muted ? " (was already)" : "") + "  volume " + std::to_string(rs.volume) + "%";
-    if (name == "playback-mode") return std::string("station order: ") + (ui.model.shuffle ? "shuffle (next / prev pick random stations)" : "list (next / prev go through the list)");
+    if (name == "live")
+        return "back at the live edge: " + where + (was.behind_sec >= 2.0 ? "  (was " + cli::duration_text(was.behind_sec) + " behind)" : std::string());
+    if (name == "seek") {
+        const double d = mousiki::remote::number(arg, 0.0);
+        return std::string("seek ") + (d >= 0 ? "+" : "") + std::to_string(static_cast<int>(d)) + " s in the buffer of " + where;
+    }
+    if (name == "volume" || name == "volume-up" || name == "volume-down")
+        return "volume " + std::to_string(was.volume) + "% -> " + std::to_string(rs.volume) + "%" + (rs.muted ? " (muted)" : "");
+    if (name == "mute" || name == "unmute" || name == "toggle-mute")
+        return std::string(rs.muted ? "muted" : "sound on") + (was.muted == rs.muted ? " (was already)" : "") + "  volume " + std::to_string(rs.volume) + "%";
+    if (name == "playback-mode")
+        return std::string("station order: ") + (ui.model.shuffle ? "shuffle (next / prev pick random stations)" : "list (next / prev go through the list)");
     return "ok: " + name;
 }
 
@@ -324,7 +364,9 @@ std::string RadioApp::cli_cmd_hooks(RadioCliCall& /*call*/) {
     std::vector<std::string> hl;
     std::string err, evs;
     for (const std::string& e : cli::hook_events(true)) evs += (evs.empty() ? "" : " ") + e;
-    if (!cli::read_script("hooks", hl, err)) return "no hooks yet. Write them with `edit hooks`, one per line:  on <event> = <commands>   (events: " + evs + ";  {station} {title} {artist} {state} {volume} are filled in)";
+    if (!cli::read_script("hooks", hl, err))
+        return "no hooks yet. Write them with `edit hooks`, one per line:  on <event> = <commands>   (events: " + evs +
+            ";  {station} {title} {artist} {state} {volume} are filled in)";
     const std::vector<cli::Hook> hs = cli::parse_hooks(hl, true);
     if (hs.empty()) return "hooks.cli has no usable line for the radio. Format:  on <event> = <commands>   (events: " + evs + ")";
     std::string r = std::to_string(hs.size()) + (hs.size() == 1 ? " hook:" : " hooks:");
@@ -383,22 +425,31 @@ std::string RadioApp::cli_cmd_window(RadioCliCall& call) {
     if (w.empty() || w.size() > 2) return fail("window <scope|spectro|milkdrop|chladni|all> [on|off|toggle]");
     const std::string how = w.size() > 1 ? w[1] : "toggle";
     if (how != "on" && how != "off" && how != "toggle" && how != "open" && how != "close") return fail("window " + w[0] + " on | off | toggle");
-    struct W { const char* name; const char* alt; bool (*running)(); void (RadioApp::*toggle)(); };
+    struct W {
+        const char* name;
+        const char* alt;
+        bool (*running)();
+        void (RadioApp::*toggle)();
+    };
     static const W kWins[] = {
-        {"scope", "oscilloscope", &muisc::scope_window_running, &RadioApp::toggle_scope_window},
-        {"spectro", "spectrogram", &muisc::spectro_window_running, &RadioApp::toggle_spectro_window},
-        {"milkdrop", "milk", &muisc::milkdrop_window_running, &RadioApp::toggle_milkdrop_window},
-        {"chladni", "figures", &muisc::chladni_window_running, &RadioApp::toggle_chladni_window},
+        {"scope", "oscilloscope", &mousiki::scope_window_running, &RadioApp::toggle_scope_window},
+        {"spectro", "spectrogram", &mousiki::spectro_window_running, &RadioApp::toggle_spectro_window},
+        {"milkdrop", "milk", &mousiki::milkdrop_window_running, &RadioApp::toggle_milkdrop_window},
+        {"chladni", "figures", &mousiki::chladni_window_running, &RadioApp::toggle_chladni_window},
     };
     const bool all = w[0] == "all";
     const W* one = nullptr;
-    for (const W& x : kWins) if (w[0] == x.name || w[0] == x.alt) one = &x;
+    for (const W& x : kWins)
+        if (w[0] == x.name || w[0] == x.alt) one = &x;
     if (!all && !one) return fail(w[0] == "video" ? "the radio has no video window" : "window: scope | spectro | milkdrop | chladni | all");
     bool want_on;
     if (how == "on" || how == "open") want_on = true;
     else if (how == "off" || how == "close") want_on = false;
-    else if (all) { bool any = false; for (const W& x : kWins) any = any || x.running(); want_on = !any; }
-    else want_on = !one->running();
+    else if (all) {
+        bool any = false;
+        for (const W& x : kWins) any = any || x.running();
+        want_on = !any;
+    } else want_on = !one->running();
     std::string done;
     for (const W& x : kWins) {
         if (!all && &x != one) continue;
@@ -416,7 +467,7 @@ std::string RadioApp::cli_cmd_open(RadioCliCall& call) {
     // the screens of the radio that belong to the command line
     UiModel& um = ui.model;
     const bool busy = um.cheat_open || um.wizard_open || um.hmenu.open || um.settings.open || um.menu.open || um.browse.open || um.lmenu.open || um.stov.open ||
-                      um.overlay != 0 || um.scope_big || um.spectro_full || um.chladni_full || um.cliov.open;
+        um.overlay != 0 || um.scope_big || um.spectro_full || um.chladni_full || um.cliov.open;
     if (busy) return fail("close the open screen first (ESC)");
     if (name == "edit") {
         const std::string n = cli::unquote(arg);
@@ -428,15 +479,20 @@ std::string RadioApp::cli_cmd_open(RadioCliCall& call) {
     if (w == "console") console_open(0);
     else if (w == "scripts" || w == "script") cliov_open("", "");
     else if (w == "settings") settings_open();
-    else if (w == "history") { um.hmenu.open = true; um.hmenu.flash.clear(); um.hmenu.cursor = 0; um.hmenu.top_cursor = 0; um.hmenu.scroll = 0; }
-    else if (w == "cheatsheet" || w == "keys") { um.cheat_open = true; um.cheat_scroll = 0; }
-    else return fail("open console | scripts | settings | history | cheatsheet");
+    else if (w == "history") {
+        um.hmenu.open = true;
+        um.hmenu.flash.clear();
+        um.hmenu.cursor = 0;
+        um.hmenu.top_cursor = 0;
+        um.hmenu.scroll = 0;
+    } else if (w == "cheatsheet" || w == "keys") {
+        um.cheat_open = true;
+        um.cheat_scroll = 0;
+    } else return fail("open console | scripts | settings | history | cheatsheet");
     return "opened " + w;
 }
 
-std::string RadioApp::cli_cmd_status(RadioCliCall& /*call*/) {
-    return cli_station_line() + "  mode " + (ui.model.shuffle ? "shuffle" : "list");
-}
+std::string RadioApp::cli_cmd_status(RadioCliCall& /*call*/) { return cli_station_line() + "  mode " + (ui.model.shuffle ? "shuffle" : "list"); }
 
 std::string RadioApp::cli_cmd_echo(RadioCliCall& call) {
     const std::string& arg = call.arg;
@@ -451,9 +507,10 @@ std::string RadioApp::cli_cmd_update(RadioCliCall& call) {
     const std::string a = lower(arg);
     const bool upd = a == "yt-dlp" || a == "ytdlp" || a == "yt-dlp now";
     if (upd && job.origin != cli::Origin::Typed) return fail("update yt-dlp changes a program on this computer: type it yourself in the command line (c:)");
-    if (!muisc::radio::radio_script_locator) return fail("update is not available in the standalone radio (it needs the scripts folder of Mousiki)");
+    if (!mousiki::radio::radio_script_locator) return fail("update is not available in the standalone radio (it needs the scripts folder of Mousiki)");
     bool started = false;
-    const std::string answer = muisc::ytdlp_update::run_command(arg, muisc::radio::radio_script_locator("check_update.py"), job.origin == cli::Origin::Typed, started);
+    const std::string answer =
+        mousiki::ytdlp_update::run_command(arg, mousiki::radio::radio_script_locator("check_update.py"), job.origin == cli::Origin::Typed, started);
     if (!started) return fail(answer);
     return answer;
 }
@@ -492,16 +549,26 @@ std::string RadioApp::cli_cmd_timers(RadioCliCall& /*call*/) {
     if (cli_timers.empty()) return "no timers";
     std::string r;
     const auto now = std::chrono::steady_clock::now();
-    for (const cli::Timer& t : cli_timers) r += (r.empty() ? "" : "\n") + std::string("timer ") + std::to_string(t.id) + ": in " + cli::duration_text(std::max(0.0, std::chrono::duration<double>(t.at - now).count())) + " -- " + t.line;
+    for (const cli::Timer& t : cli_timers)
+        r += (r.empty() ? "" : "\n") + std::string("timer ") + std::to_string(t.id) + ": in " +
+            cli::duration_text(std::max(0.0, std::chrono::duration<double>(t.at - now).count())) + " -- " + t.line;
     return r;
 }
 
 std::string RadioApp::cli_cmd_cancel(RadioCliCall& call) {
     const std::string& arg = call.arg;
     auto fail = [&call](const std::string& m) { return call.fail(m); };
-    if (arg.empty() || lower(arg) == "all") { const size_t n = cli_timers.size(); cli_timers.clear(); return "cancelled " + std::to_string(n) + (n == 1 ? " timer" : " timers"); }
+    if (arg.empty() || lower(arg) == "all") {
+        const size_t n = cli_timers.size();
+        cli_timers.clear();
+        return "cancelled " + std::to_string(n) + (n == 1 ? " timer" : " timers");
+    }
     const int id = std::atoi(arg.c_str());
-    for (size_t i = 0; i < cli_timers.size(); ++i) if (cli_timers[i].id == id) { cli_timers.erase(cli_timers.begin() + static_cast<long>(i)); return "cancelled timer " + std::to_string(id); }
+    for (size_t i = 0; i < cli_timers.size(); ++i)
+        if (cli_timers[i].id == id) {
+            cli_timers.erase(cli_timers.begin() + static_cast<long>(i));
+            return "cancelled timer " + std::to_string(id);
+        }
     return fail("no timer " + arg);
 }
 
@@ -517,8 +584,15 @@ std::string RadioApp::cli_cmd_if(RadioCliCall& call) {
         const std::string probe = cond.empty() ? w[k] : cond + " " + w[k];
         bool cok = false;
         cli::eval_condition(probe, cli_state(), cok);
-        if (cok) { cond = probe; ++k; break; }
-        if (lw == "not" || lw == "!") { cond = cond.empty() ? "!" : cond + " !"; continue; }
+        if (cok) {
+            cond = probe;
+            ++k;
+            break;
+        }
+        if (lw == "not" || lw == "!") {
+            cond = cond.empty() ? "!" : cond + " !";
+            continue;
+        }
         return fail("if: not a condition: " + probe + " (playing paused stopped muted unmuted volume>50 ...)");
     }
     if (k >= w.size()) return fail("if <condition> <command>");
@@ -558,7 +632,8 @@ std::string RadioApp::cli_cmd_get(RadioCliCall& call) {
     const RadioStatus rs = engine.status();
     if (const RadioCliSetting* e = find_radio_cli_setting(arg)) return cfg.*(e->field) ? "true" : "false";
     if (k == "volume") return std::to_string(rs.volume);
-    if (k == "state") return rs.state == StreamState::Idle ? "stopped" : rs.state == StreamState::Failed ? "failed" : rs.timeshift_paused ? "paused" : "playing";
+    if (k == "state")
+        return rs.state == StreamState::Idle ? "stopped" : rs.state == StreamState::Failed ? "failed" : rs.timeshift_paused ? "paused" : "playing";
     if (k == "station") return rs.tuned_name.empty() ? rs.info.station : rs.tuned_name;
     if (k == "title") return rs.info.title;
     if (k == "artist") return rs.info.artist;
@@ -574,7 +649,8 @@ std::string RadioApp::cli_cmd_stations(RadioCliCall& call) {
     const std::vector<std::string> words = cli::split_words(lower(arg));
     auto matches = [&](const Station& s) {
         const std::string n = lower(s.name + " " + s.genre + " " + s.country);
-        for (const std::string& w : words) if (n.find(w) == std::string::npos) return false;
+        for (const std::string& w : words)
+            if (n.find(w) == std::string::npos) return false;
         return true;
     };
     if (name == "stations") {
@@ -582,7 +658,9 @@ std::string RadioApp::cli_cmd_stations(RadioCliCall& call) {
         int n = 0;
         for (size_t i = 0; i < ui.stations.size(); ++i) {
             if (!matches(ui.stations[i])) continue;
-            if (++n <= 10) r += (r.empty() ? "" : "\n") + std::to_string(i + 1) + ". " + ui.stations[i].name + (ui.stations[i].genre.empty() ? "" : "  (" + ui.stations[i].genre + ")");
+            if (++n <= 10)
+                r += (r.empty() ? "" : "\n") + std::to_string(i + 1) + ". " + ui.stations[i].name +
+                    (ui.stations[i].genre.empty() ? "" : "  (" + ui.stations[i].genre + ")");
         }
         if (!n) return words.empty() ? "no stations" : "no station matches \"" + arg + "\"";
         return std::to_string(n) + (n == 1 ? " station" : " stations") + (n > 10 ? " (first 10)" : "") + ":\n" + r;
@@ -590,12 +668,20 @@ std::string RadioApp::cli_cmd_stations(RadioCliCall& call) {
     if (arg.empty()) return fail("tune <n | words>  (stations lists them)");
     int idx = -1;
     const bool num = std::all_of(arg.begin(), arg.end(), [](unsigned char c) { return std::isdigit(c); });
-    if (num) { idx = std::atoi(arg.c_str()) - 1; if (idx < 0 || idx >= static_cast<int>(ui.stations.size())) return fail("no station " + arg + " (1.." + std::to_string(ui.stations.size()) + ")"); }
-    else for (size_t i = 0; i < ui.stations.size(); ++i) if (matches(ui.stations[i])) { idx = static_cast<int>(i); break; }
+    if (num) {
+        idx = std::atoi(arg.c_str()) - 1;
+        if (idx < 0 || idx >= static_cast<int>(ui.stations.size())) return fail("no station " + arg + " (1.." + std::to_string(ui.stations.size()) + ")");
+    } else
+        for (size_t i = 0; i < ui.stations.size(); ++i)
+            if (matches(ui.stations[i])) {
+                idx = static_cast<int>(i);
+                break;
+            }
     if (idx < 0) return fail("no station matches \"" + arg + "\"");
     tune_to(idx);
     const Station& s = ui.stations[static_cast<size_t>(idx)];
-    return "tuning: " + s.name + (s.genre.empty() ? "" : "  (" + s.genre + (s.country.empty() ? "" : ", " + s.country) + ")") + "  [" + std::to_string(idx + 1) + "/" + std::to_string(ui.stations.size()) + "]";
+    return "tuning: " + s.name + (s.genre.empty() ? "" : "  (" + s.genre + (s.country.empty() ? "" : ", " + s.country) + ")") + "  [" +
+        std::to_string(idx + 1) + "/" + std::to_string(ui.stations.size()) + "]";
 }
 
 
@@ -605,14 +691,25 @@ std::string RadioApp::cli_complete(const std::string& line) {
     const std::string word = lower(cli::trim(line));
     if (word.empty()) return std::string();
     std::vector<std::string> hits;
-    for (const RadioCommand& c : radio_commands()) if (std::string(c.name).rfind(word, 0) == 0) hits.push_back(c.name);
-    for (const auto& a : radio_short_forms()) if (std::string(a.first).rfind(word, 0) == 0 && std::string(a.first).size() > 1) hits.push_back(a.first);
-    if (!cli_aliases_loaded) { cli_aliases = cli::load_aliases(); cli_aliases_loaded = true; }
-    for (const auto& [k, v] : cli_aliases) { (void)v; if (lower(k).rfind(word, 0) == 0) hits.push_back(k); }
+    for (const RadioCommand& c : radio_commands())
+        if (std::string(c.name).rfind(word, 0) == 0) hits.push_back(c.name);
+    for (const auto& a : radio_short_forms())
+        if (std::string(a.first).rfind(word, 0) == 0 && std::string(a.first).size() > 1) hits.push_back(a.first);
+    if (!cli_aliases_loaded) {
+        cli_aliases = cli::load_aliases();
+        cli_aliases_loaded = true;
+    }
+    for (const auto& [k, v] : cli_aliases) {
+        (void)v;
+        if (lower(k).rfind(word, 0) == 0) hits.push_back(k);
+    }
     std::sort(hits.begin(), hits.end());
     hits.erase(std::unique(hits.begin(), hits.end()), hits.end());
     CliTyped& c = ui.model.cli;
-    if (hits.empty()) { c.out.push_back("  no command starts with \"" + word + "\""); return std::string(); }
+    if (hits.empty()) {
+        c.out.push_back("  no command starts with \"" + word + "\"");
+        return std::string();
+    }
     if (hits.size() == 1) return hits[0] + " ";
     std::string common = hits[0];
     std::string list;

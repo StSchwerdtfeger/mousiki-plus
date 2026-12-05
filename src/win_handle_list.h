@@ -5,11 +5,10 @@
 #include <windows.h>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 #ifndef PROC_THREAD_ATTRIBUTE_HANDLE_LIST
-#define PROC_THREAD_ATTRIBUTE_HANDLE_LIST \
-    ProcThreadAttributeValue(9, FALSE, TRUE, FALSE)
+#define PROC_THREAD_ATTRIBUTE_HANDLE_LIST ProcThreadAttributeValue(9, FALSE, TRUE, FALSE)
 #endif
 
 // RAII wrapper around a PROC_THREAD_ATTRIBUTE_LIST restricted to an explicit
@@ -50,14 +49,14 @@ public:
             list_ = nullptr;
             return;
         }
-        if (!UpdateProcThreadAttribute(list_, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
-                                       handles_.data(), handles_.size() * sizeof(HANDLE),
-                                       nullptr, nullptr)) {
+        if (!UpdateProcThreadAttribute(list_, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, handles_.data(), handles_.size() * sizeof(HANDLE), nullptr, nullptr)) {
             DeleteProcThreadAttributeList(list_);
             list_ = nullptr;
         }
     }
-    ~HandleInheritList() { if (list_) DeleteProcThreadAttributeList(list_); }
+    ~HandleInheritList() {
+        if (list_) DeleteProcThreadAttributeList(list_);
+    }
     HandleInheritList(const HandleInheritList&) = delete;
     HandleInheritList& operator=(const HandleInheritList&) = delete;
 
@@ -70,5 +69,5 @@ private:
     LPPROC_THREAD_ATTRIBUTE_LIST list_ = nullptr;
 };
 
-} // namespace muisc
+} // namespace mousiki
 #endif

@@ -127,7 +127,10 @@ struct RadioApp {
     unsigned browse_state_seen = 0;           // last BrowseState we reacted to (as int)
     unsigned browse_gen_seen = 0;
     bool browse_jump_to_results = false;      // ENTER in a pane: when the results arrive, move to RESULTS
-    struct KeyUndo { std::map<std::string, std::string> keys; int row; };
+    struct KeyUndo {
+        std::map<std::string, std::string> keys;
+        int row;
+    };
     std::vector<KeyUndo> key_undo;
     RadioSettings settings_snapshot;
     bool settings_snapshot_valid = false;
@@ -186,22 +189,25 @@ struct RadioApp {
     void lm_save(bool leave);
     void lm_sync_entry();
     void load_storage();
-    void remote_apply(const muisc::remote::Command& c);
+    void remote_apply(const mousiki::remote::Command& c);
     // the command line (radio_cli.cpp): `mousiki --cli`, /api/cli, scripts, timers
-    muisc::cli::State cli_state() const;
+    mousiki::cli::State cli_state() const;
     std::string cli_station_line() const;
-    std::string cli_run(const std::string& line, muisc::cli::Origin origin, const std::string& reply_id = "");
-    void cli_step(muisc::cli::Job& job);
-    void cli_finish(muisc::cli::Job& job);
-    std::string cli_exec(const std::string& line, muisc::cli::Job& job, bool& ok);
+    std::string cli_run(const std::string& line, mousiki::cli::Origin origin, const std::string& reply_id = "");
+    void cli_step(mousiki::cli::Job& job);
+    void cli_finish(mousiki::cli::Job& job);
+    std::string cli_exec(const std::string& line, mousiki::cli::Job& job, bool& ok);
     // One command of cli_exec(): its name and argument, the job it runs in, the result (fail() sets it false). Each command has a
     // handler (cli_handlers(), radio_cli.cpp); the playback commands go through cli_playback_command().
     struct RadioCliCall {
         const std::string& name;
         const std::string& arg;
-        muisc::cli::Job& job;
+        mousiki::cli::Job& job;
         bool& ok;
-        std::string fail(const std::string& m) { ok = false; return m; }
+        std::string fail(const std::string& m) {
+            ok = false;
+            return m;
+        }
     };
     using RadioCliHandler = std::string (RadioApp::*)(RadioCliCall&);
     static const std::vector<std::pair<const char*, RadioCliHandler>>& cli_handlers();
@@ -238,19 +244,22 @@ struct RadioApp {
     void cliov_open(const std::string& name, const std::string& filter, bool from_settings = false);
     bool cliov_save();
     void cliov_run(bool from_editor);
-    std::deque<muisc::cli::Job> cli_jobs;
-    std::vector<muisc::cli::Timer> cli_timers;
+    std::deque<mousiki::cli::Job> cli_jobs;
+    std::vector<mousiki::cli::Timer> cli_timers;
     int cli_timer_serial = 0;
     // aliases (aliases.cli), hooks (hooks.cli: station-change pause resume stream-error idle) and `set` (radio_cli.cpp)
     std::map<std::string, std::string> cli_aliases;
     bool cli_aliases_loaded = false;
     void cli_hooks_tick();
     void cli_fire_hook(const std::string& event);
-    struct CliHookSnap { bool valid = false, tuned = false, paused = false; std::string url; };
+    struct CliHookSnap {
+        bool valid = false, tuned = false, paused = false;
+        std::string url;
+    };
     CliHookSnap cli_hook_snap;
     bool cli_hook_station_pending = false, cli_hook_warned = false;
     std::chrono::steady_clock::time_point cli_hook_station_at{};
-    muisc::cli::HookLimiter cli_hook_limit;
+    mousiki::cli::HookLimiter cli_hook_limit;
     void set_search_focus(bool on);
     void settings_close(bool save);
     void settings_open();
@@ -295,7 +304,8 @@ struct RadioApp {
     void settings_search_follow();         // the tab / row cursor goes to the highlighted result
     bool key_settings_edit(KeyCtx& kc);    // (a part of key_settings: a field is being edited)
     bool key_history(KeyCtx& kc);
-    bool key_overlay_switch(KeyCtx& kc);   // the overlays that belong together switch directly (osci <-> spectrogram <-> their big overlays; stations <-> presets <-> station lists)
+    bool key_overlay_switch(
+        KeyCtx& kc); // the overlays that belong together switch directly (osci <-> spectrogram <-> their big overlays; stations <-> presets <-> station lists)
     void open_presets_menu();
     bool key_stations_dialogs(KeyCtx& kc);
     bool key_overlays_a(KeyCtx& kc);

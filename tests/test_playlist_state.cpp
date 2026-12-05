@@ -4,7 +4,7 @@
 #include "playlist_state.h"
 #include "test_framework.h"
 
-using namespace muisc;
+using namespace mousiki;
 namespace fs = std::filesystem;
 
 namespace {
@@ -15,9 +15,7 @@ LocalTrack track(const std::string& folder, const std::string& name) {
     t.folder_artist = folder;
     return t;
 }
-std::vector<LocalTrack> library() {
-    return {track("Alpha", "a1"), track("Alpha", "a2"), track("Beta", "b1"), track("Beta", "b2"), track("Beta", "b3")};
-}
+std::vector<LocalTrack> library() { return {track("Alpha", "a1"), track("Alpha", "a2"), track("Beta", "b1"), track("Beta", "b2"), track("Beta", "b3")}; }
 std::string titles(const PlaylistState& p) {
     std::string s;
     for (const auto& t : p.edit_tracks) s += (s.empty() ? "" : ",") + t.title;
@@ -68,7 +66,10 @@ TEST(playlist_state_adds_a_folder_without_doubles) {
 TEST(playlist_state_moves_and_removes_titles) {
     PlaylistState p;
     p.edit_lib_view = library();
-    for (int i = 0; i < 3; ++i) { p.edit_lib_selected = i; p.add_hovering(); }
+    for (int i = 0; i < 3; ++i) {
+        p.edit_lib_selected = i;
+        p.add_hovering();
+    }
     p.edit_dirty = false;
     p.move_hovering(-1);   // at the top: nothing
     CHECK_EQ(titles(p), std::string("a1,a2,b1"));

@@ -7,7 +7,7 @@
 #include <vector>
 #include "streaming_pcm.h"
 
-namespace muisc {
+namespace mousiki {
 
 namespace fs = std::filesystem;
 
@@ -37,9 +37,7 @@ public:
     // `pcm_data` is interleaved with `channels` (1 or 2) samples per frame;
     // stereo is folded to mono (L+R)/2 per frame first, so the waveform looks
     // the same whether or not stereo playback is on.
-    static std::vector<float> generate_high_res_envelope(const std::vector<float>& pcm_data,
-                                                           int resolution = 4096, bool smooth = true,
-                                                           int channels = 1);
+    static std::vector<float> generate_high_res_envelope(const std::vector<float>& pcm_data, int resolution = 4096, bool smooth = true, int channels = 1);
 
     // "Frontend" pass — cheap enough to run every frame (or at least on
     // every resize): resamples the fixed high-res envelope down to
@@ -52,8 +50,7 @@ public:
     // an un-rescaled partial slice of the track on a narrow one.
     // The same model from the figures of the analysis pass of a long track (StreamingPcm windowed mode: sums of
     // squares per `gran` frames), without the samples themselves.
-    static std::vector<float> envelope_from_bins(const std::vector<float>& sumsq, size_t gran, size_t total_frames,
-                                                 int resolution = 4096, bool smooth = true);
+    static std::vector<float> envelope_from_bins(const std::vector<float>& sumsq, size_t gran, size_t total_frames, int resolution = 4096, bool smooth = true);
     static std::vector<float> finish_envelope(const std::vector<float>& raw_rms, int resolution, bool smooth);
 
     static std::vector<int> resample_for_ui(const std::vector<float>& high_res_model, int terminal_width);
@@ -73,8 +70,7 @@ public:
 // `pcm` when finished. `on_chunk`, if given, is called after each chunk
 // with the chunk that was just produced — this feeds the live FFT
 // visualizer without it needing to touch `pcm` directly.
-void stream_decode_ffmpeg(const fs::path& file_path, StreamingPcm& pcm,
-                           const std::function<void(const float*, size_t)>& on_chunk = nullptr);
+void stream_decode_ffmpeg(const fs::path& file_path, StreamingPcm& pcm, const std::function<void(const float*, size_t)>& on_chunk = nullptr);
 
 // Long tracks (StreamingPcm::windowed): keeps the window around the player's position filled, moving to wherever the
 // player seeks, until `abandoned()` (nobody holds the track any more). Runs on its own thread.
@@ -87,4 +83,4 @@ void analyse_track(const fs::path& file_path, StreamingPcm& pcm, const std::func
 // as a fallback), so playback never resamples it -- up to 96 kHz. 44100 when it cannot be found out.
 int native_sample_rate(const fs::path& file_path, const std::string& sampling_hint, double duration_sec, bool cap_96k = true);
 
-} // namespace muisc
+} // namespace mousiki

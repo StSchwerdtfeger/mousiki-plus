@@ -20,13 +20,14 @@
 #include <thread>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 // What a task looks at to end early.
 class StopToken {
 public:
     explicit StopToken(std::shared_ptr<const std::atomic<bool>> flag) : flag_(std::move(flag)) {}
     bool stop_requested() const { return flag_ && flag_->load(); }
+
 private:
     std::shared_ptr<const std::atomic<bool>> flag_;
 };
@@ -53,7 +54,10 @@ public:
     // those still running (empty: all joined).
     std::vector<std::string> join_for(int ms);
     // request_stop(), then join_for(ms).
-    std::vector<std::string> stop_and_join(int ms) { request_stop(); return join_for(ms); }
+    std::vector<std::string> stop_and_join(int ms) {
+        request_stop();
+        return join_for(ms);
+    }
 
 private:
     struct Task {
@@ -74,4 +78,4 @@ private:
 // probes and recordings, small one-off jobs. Never destroyed; main.cpp joins it at the end (bg_wait_all()).
 TaskOwner& background_tasks();
 
-}  // namespace muisc
+}  // namespace mousiki

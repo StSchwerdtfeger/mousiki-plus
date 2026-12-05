@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc::lineblock {
+namespace mousiki::lineblock {
 
 // Line breaks of any kind -> '\n'; control characters are dropped (a tab becomes a space); nothing else is changed.
 inline std::string clean_text(const std::string& text) {
@@ -14,8 +14,10 @@ inline std::string clean_text(const std::string& text) {
     o.reserve(text.size());
     for (size_t i = 0; i < text.size(); ++i) {
         const unsigned char c = static_cast<unsigned char>(text[i]);
-        if (c == '\r') { o.push_back('\n'); if (i + 1 < text.size() && text[i + 1] == '\n') ++i; }
-        else if (c == '\n') o.push_back('\n');
+        if (c == '\r') {
+            o.push_back('\n');
+            if (i + 1 < text.size() && text[i + 1] == '\n') ++i;
+        } else if (c == '\n') o.push_back('\n');
         else if (c == '\t') o.push_back(' ');
         else if (c >= 32 && c != 127) o.push_back(static_cast<char>(c));
     }
@@ -37,7 +39,11 @@ inline std::string join_lines(const std::vector<std::string>& lines, int first, 
 
 // Takes lines first..last out (at least one, empty, line is left). Returns how many were taken. `at` is set to where the caret line goes.
 inline int erase_lines(std::vector<std::string>& lines, int first, int last, int& at) {
-    if (lines.empty()) { lines.push_back(""); at = 0; return 0; }
+    if (lines.empty()) {
+        lines.push_back("");
+        at = 0;
+        return 0;
+    }
     first = std::clamp(first, 0, static_cast<int>(lines.size()) - 1);
     last = std::clamp(last, first, static_cast<int>(lines.size()) - 1);
     const int n = last - first + 1;
@@ -61,7 +67,10 @@ inline int paste_lines(std::vector<std::string>& lines, int& cy, size_t& cx, con
     size_t from = 0;
     for (;;) {
         const size_t nl = text.find('\n', from);
-        if (nl == std::string::npos) { parts.push_back(text.substr(from)); break; }
+        if (nl == std::string::npos) {
+            parts.push_back(text.substr(from));
+            break;
+        }
         parts.push_back(text.substr(from, nl - from));
         from = nl + 1;
     }
@@ -92,4 +101,4 @@ inline int paste_lines(std::vector<std::string>& lines, int& cy, size_t& cx, con
     return static_cast<int>(added);
 }
 
-} // namespace muisc::lineblock
+} // namespace mousiki::lineblock

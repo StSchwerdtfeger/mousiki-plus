@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 constexpr double kMatchThreshold = 0.75;     // title AND artist
 constexpr double kMatchTitleOnly = 0.90;     // an entry without any artist
@@ -49,6 +49,7 @@ public:
     ~PlaylistMatcher();
     PlaylistMatcher(const PlaylistMatcher&) = delete;
     PlaylistMatcher& operator=(const PlaylistMatcher&) = delete;
+
 private:
     struct Impl;
     Impl* d_;
@@ -58,4 +59,4 @@ private:
 // bracketed parts like "(Remastered)" ignored). The Latin spelling of CJK text is tried too; the better value counts.
 double text_similarity(const std::string& a, const std::string& b);
 
-}  // namespace muisc
+}  // namespace mousiki

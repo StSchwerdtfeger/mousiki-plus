@@ -11,7 +11,7 @@
 #include "utf8_util.h"
 #include "string_util.h"
 
-namespace muisc::media {
+namespace mousiki::media {
 
 namespace detail {
 // The platform part: media_session_mpris.cpp (Linux), media_session_mac.mm (macOS); elsewhere the stubs below.
@@ -30,7 +30,8 @@ Info info_from_status(const std::vector<std::pair<std::string, std::string>>& kv
     Info i;
     std::string station;
     auto get = [&](const char* k) -> const std::string* {
-        for (const auto& p : kv) if (p.first == k) return &p.second;
+        for (const auto& p : kv)
+            if (p.first == k) return &p.second;
         return nullptr;
     };
     if (const std::string* v = get("state")) i.state = (*v == "playing" || *v == "muted") ? "playing" : *v == "paused" ? "paused" : "stopped";
@@ -40,8 +41,11 @@ Info info_from_status(const std::vector<std::pair<std::string, std::string>>& kv
     if (const std::string* v = get("station")) station = *v;
     if (const std::string* v = get("position_sec")) i.position = std::max(0.0, std::atof(v->c_str()));
     if (const std::string* v = get("duration_sec")) i.duration = std::max(0.0, std::atof(v->c_str()));
-    if (const std::string* v = get("speed")) { const double sp = std::atof(v->c_str()); if (sp >= 0.25 && sp <= 4.0) i.speed = sp; }
-    if (const std::string* v = get("volume")) i.volume = std::clamp(muisc::atoi_safe(v->c_str()), 0, 100);
+    if (const std::string* v = get("speed")) {
+        const double sp = std::atof(v->c_str());
+        if (sp >= 0.25 && sp <= 4.0) i.speed = sp;
+    }
+    if (const std::string* v = get("volume")) i.volume = std::clamp(mousiki::atoi_safe(v->c_str()), 0, 100);
     i.title = clean_tag_text(i.title);   // well-formed UTF-8, no control characters: D-Bus and macOS reject anything else
     i.artist = clean_tag_text(i.artist);
     i.album = clean_tag_text(i.album);
@@ -50,7 +54,12 @@ Info info_from_status(const std::vector<std::pair<std::string, std::string>>& kv
         if (i.title.empty()) i.title = station;
         else if (i.album.empty()) i.album = station;
     }
-    if (i.state == "stopped") { i.title.clear(); i.artist.clear(); i.album.clear(); i.position = i.duration = 0.0; }
+    if (i.state == "stopped") {
+        i.title.clear();
+        i.artist.clear();
+        i.album.clear();
+        i.position = i.duration = 0.0;
+    }
     return i;
 }
 
@@ -81,7 +90,8 @@ remote::Command command_for(const std::string& method, long long value, const In
 
 bool start() {
     if (g_on) return true;
-    if (const char* off = std::getenv("MOUSIKI_NO_MEDIA")) if (*off) return false;   // (the tests set it: no media session on the developer's desktop)
+    if (const char* off = std::getenv("MOUSIKI_NO_MEDIA"))
+        if (*off) return false;   // (the tests set it: no media session on the developer's desktop)
     if (!read_media_keys()) return false;
     g_on = detail::backend_start();
     return g_on;
@@ -106,4 +116,4 @@ std::vector<remote::Command> poll() {
     return detail::backend_poll(g_last);
 }
 
-} // namespace muisc::media
+} // namespace mousiki::media

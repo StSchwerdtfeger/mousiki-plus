@@ -19,6 +19,7 @@ Needs Linux or macOS and the Python package `pyte` (pip install pyte). Without t
 (exit code 77, which CTest treats as skipped).
 """
 import base64
+import json
 import os
 import re
 import select
@@ -8527,6 +8528,115 @@ def radio_overlay_switch(binary, root, scripts):
         sess.kill()
 
 
+def scrobbling_overlay(binary, root, scripts):
+    """Settings -> GENERAL -> SCROBBLING: the two rows, the SCROBBLING overlay, a refused token, a switch, an own API key (masked,
+    owner-only file), deleting it. Nothing here reaches the network: no account gets connected."""
+    home = os.path.join(root, "scrobble_home")
+    lib = os.path.join(root, "music")
+    cfg = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfg)
+    with open(os.path.join(cfg, "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\n" % lib)
+    sess = Session(binary, home, scripts, quiet_stderr=True)
+    key = "0123456789abcdef0123456789abcdef"
+    secret = "fedcba9876543210fedcba9876543210"
+    try:
+        for _ in range(30):
+            sess.pump(0.5)
+            if "HELP WIZARD" in sess.text():
+                break
+        close_wizard(sess)
+        for _ in range(20):
+            sess.pump(0.5)
+            if "Alpha Song" in sess.text():
+                break
+        sess.send("s", 1.5)
+        sess.send(b"\t", 0.6)
+        def find(label):
+            for line in sess.screen.display:
+                if label in line and "Preview:" not in line:
+                    return line
+            return ""
+        def lastfm_row():   # (the DESCRIPTION box beside the rows also names Last.fm: the row is the line with "not connected")
+            for line in sess.screen.display:
+                if "Last.fm" in line and "not connected" in line:
+                    return line
+            return ""
+        for _ in range(120):   # (down to the row: its DESCRIPTION shows while it is hovered; action rows have no < > marker)
+            if "Tells Last.fm" in sess.text():
+                break
+            sess.send(b"\x1b[B", 0.08)
+        sess.pump(0.4)
+        check("Tells Last.fm" in sess.text() and "[ENTER]" in lastfm_row(), "scrobbling: the Last.fm row reads 'not connected' and has its DESCRIPTION")
+        check("password is typed into Mousiki" in sess.text(), "scrobbling: the DESCRIPTION says no password is typed in")
+        check("ListenBrainz" in sess.text(), "scrobbling: the ListenBrainz row is there")
+        sess.send(b"\r", 1.0)
+        t = sess.text()
+        check("SCROBBLING" in t and "LAST.FM" in t and "LISTENBRAINZ" in t and "NOW PLAYING" in t, "scrobbling: ENTER opens the SCROBBLING overlay")
+        check("never sees your password" in t, "scrobbling: the overlay says no password is typed in")
+        check_frame(sess, "scrobbling overlay")
+        # ListenBrainz: a token that is no token is refused before anything is sent
+        sess.send(b"\x1b[B", 0.3)
+        sess.send(b"\x1b[B", 0.3)
+        sess.send(b"\r", 0.6)
+        sess.send(b"\x1b[200~not a token\x1b[201~", 0.6)
+        check("not a token" not in sess.text(), "scrobbling: the pasted token is shown as dots")
+        sess.send(b"\r", 0.8)
+        check("letters, digits and dashes" in sess.text(), "scrobbling: a malformed token is refused")
+        sess.send(b"\x1b", 0.6)
+        check("nothing changed" in sess.text() and "SCROBBLING" in sess.text(), "scrobbling: ESC leaves the field, the overlay stays")
+        # the Scrobble switch of ListenBrainz: written at once into scrobble.json (owner-only)
+        sess.send(b"\x1b[B", 0.3)
+        sess.send(b"\r", 0.8)
+        path = os.path.join(cfg, "scrobble.json")
+        for _ in range(10):
+            if os.path.exists(path):
+                break
+            sess.pump(0.3)
+        check(os.path.exists(path), "scrobbling: a switch writes scrobble.json at once")
+        if os.path.exists(path):
+            data = json.load(open(path, encoding="utf-8"))
+            check(data.get("listenbrainz", {}).get("enabled") is False, "scrobbling: ListenBrainz scrobbling is off in the file")
+            if os.name != "nt":
+                check((os.stat(path).st_mode & 0o077) == 0, "scrobbling: scrobble.json is readable by its owner only")
+        # Last.fm without an API key: says so, sends nothing
+        for _ in range(3):   # (from the Scrobble row of ListenBrainz up to LAST.FM)
+            sess.send(b"\x1b[A", 0.2)
+        sess.send(b"\r", 0.8)
+        if "built in" not in sess.text():
+            check("no Last.fm API key" in sess.text(), "scrobbling: Last.fm without an API key says so")
+        # an own API key: key, then secret; masked on the screen, kept in the file
+        sess.send(b"\x1b[A", 0.3)   # (up from LAST.FM wraps to the last row: LAST.FM API KEY)
+        sess.send(b"\r", 0.6)
+        sess.send(b"\x1b[200~" + key.encode() + b"\x1b[201~", 0.5)
+        sess.send(b"\r", 0.6)
+        check("shared secret" in sess.text(), "scrobbling: after the API key it asks for the shared secret")
+        sess.send(b"\x1b[200~" + secret.encode() + b"\x1b[201~", 0.5)
+        sess.send(b"\r", 1.0)
+        t = sess.text()
+        check(key not in t and secret not in t and "your own" in t, "scrobbling: the own API key is shown masked")
+        data = json.load(open(path, encoding="utf-8"))
+        check(data.get("lastfm", {}).get("api_key") == key and data.get("lastfm", {}).get("api_secret") == secret, "scrobbling: the own key is in scrobble.json")
+        conf = open(os.path.join(cfg, "config.txt"), encoding="utf-8").read() if os.path.exists(os.path.join(cfg, "config.txt")) else ""
+        check(key not in conf and secret not in conf, "scrobbling: nothing of it is in config.txt")
+        # DEL asks first; n keeps it, y deletes it
+        sess.send(b"\x1b[3~", 0.6)
+        check("[y] yes" in sess.text(), "scrobbling: DEL asks before deleting the key")
+        sess.send("n", 0.6)
+        check(json.load(open(path, encoding="utf-8")).get("lastfm", {}).get("api_key") == key, "scrobbling: n keeps the key")
+        sess.send(b"\x1b[3~", 0.6)
+        sess.send("y", 1.0)
+        data = json.load(open(path, encoding="utf-8"))
+        check(not data.get("lastfm", {}).get("api_key") and not data.get("lastfm", {}).get("api_secret"), "scrobbling: y deletes the key from the file")
+        sess.send(b"\x1b", 0.8)
+        check("SCROBBLING" not in sess.text().split("Preview:")[0] or "LISTENBRAINZ" not in sess.text(), "scrobbling: ESC closes the overlay")
+        check("saved at once" in sess.text(), "scrobbling: the status line says the changes are saved at once")
+        sess.send(b"\x1b", 1.0)
+        check(sess.alive(), "scrobbling: the player is alive")
+    finally:
+        sess.kill()
+
+
 def run_scenario(name, binary, root, scripts):
     home = os.path.join(root, "home")
     if name == "main":
@@ -8690,7 +8800,7 @@ def run_scenario(name, binary, root, scripts):
 
 
 SCENARIOS = ["cover_look_keys", "cover_options_flow", "milkdrop_menu_flow", "video_settings_menu", "meta_style_overlay", "meta_editor_flow", "playlist_editor_flow", "sleep_timer_overlay", "equalizer_presets", "narrow80", "narrow100", "main", "read_lyrics_play", "karaoke_timing", "book_speed_and_devices", "paging_and_translit_row",
-             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "queue_search_colors", "queue_marquee", "info_row", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "chladni_views", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "ctrl_up_down_edges", "video_full_lyrics_stops", "index_width_big_library", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch"]
+             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "queue_search_colors", "queue_marquee", "info_row", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "chladni_views", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "ctrl_up_down_edges", "video_full_lyrics_stops", "index_width_big_library", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch", "scrobbling_overlay"]
 
 
 def main():

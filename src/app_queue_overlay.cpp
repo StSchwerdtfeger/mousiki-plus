@@ -58,7 +58,7 @@
 #include <mach-o/dyld.h>
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 
 // ---------------------------------------------------------------------
@@ -71,8 +71,28 @@ bool App::queue_overlay_active() const {
     if (!qst_.overlay_open) return false;
     if (mode_ == Mode::AudioDevice) return !adev_->from_settings;
     switch (mode_) {
-        case Mode::Browse: case Mode::Search: case Mode::BulkAdd:
-        case Mode::RetryLyrics: case Mode::ClearQueue: case Mode::UpdateNotice: case Mode::QueueToPlaylist: case Mode::OsciMenu: case Mode::SpectroMenu: case Mode::ChladniMenu: case Mode::NormMenu: case Mode::MilkdropMenu: case Mode::BarsMenu: case Mode::Equalizer: case Mode::SleepTimer: case Mode::MenuIndex: case Mode::Creator: case Mode::LyricsEdit: case Mode::BookOverlay: case Mode::VideoMenu: case Mode::VideoLink: case Mode::VideoSearch: return true;
+        case Mode::Browse:
+        case Mode::Search:
+        case Mode::BulkAdd:
+        case Mode::RetryLyrics:
+        case Mode::ClearQueue:
+        case Mode::UpdateNotice:
+        case Mode::QueueToPlaylist:
+        case Mode::OsciMenu:
+        case Mode::SpectroMenu:
+        case Mode::ChladniMenu:
+        case Mode::NormMenu:
+        case Mode::MilkdropMenu:
+        case Mode::BarsMenu:
+        case Mode::Equalizer:
+        case Mode::SleepTimer:
+        case Mode::MenuIndex:
+        case Mode::Creator:
+        case Mode::LyricsEdit:
+        case Mode::BookOverlay:
+        case Mode::VideoMenu:
+        case Mode::VideoLink:
+        case Mode::VideoSearch: return true;
         default: return false;
     }
 }
@@ -156,7 +176,8 @@ void App::queue_all_tags_resolve() {
 
 int App::queue_find_count() const {
     int n = 0;
-    for (size_t i = 0; i < queue_.size(); ++i) if (queue_find_match(qst_.find, i)) ++n;
+    for (size_t i = 0; i < queue_.size(); ++i)
+        if (queue_find_match(qst_.find, i)) ++n;
     return n;
 }
 
@@ -183,9 +204,22 @@ void App::queue_find_jump(int dir) {
 // (the matches stay marked), ESC clears the search.
 void App::queue_find_key(int key) {
     const bool arrow = last_key_was_arrow();
-    if (key == 27) { qst_.find.clear(); qst_.find_edit = false; text_disengage(); edit_caret_ = edit_anchor_ = 0; return; }
-    if (key == '\r' || key == '\n') { qst_.find_edit = false; text_disengage(); return; }
-    if (arrow && (key == 'A' || key == 'B')) { queue_find_jump(key == 'A' ? -1 : 1); return; }
+    if (key == 27) {
+        qst_.find.clear();
+        qst_.find_edit = false;
+        text_disengage();
+        edit_caret_ = edit_anchor_ = 0;
+        return;
+    }
+    if (key == '\r' || key == '\n') {
+        qst_.find_edit = false;
+        text_disengage();
+        return;
+    }
+    if (arrow && (key == 'A' || key == 'B')) {
+        queue_find_jump(key == 'A' ? -1 : 1);
+        return;
+    }
     edit_focus("queue-find", qst_.find);
     text_engage("queue-find");
     if (edit_text_key(qst_.find, edit_caret_, edit_anchor_, key, 120, &status_line_)) {
@@ -255,7 +289,8 @@ std::vector<std::string> App::build_queue_overlay_panel(int panel_w, int queue_r
             std::string content;
             int cols = display_width(prefix);
             if (qst_.find_edit) {
-                EditPaint p = paint_edit_field(qst_.find, edit_caret_, edit_anchor_, field_w, qst_.find.empty() ? search_idle_sgr(settings_) : search_sgr(settings_), true);
+                EditPaint p = paint_edit_field(qst_.find, edit_caret_, edit_anchor_, field_w,
+                                               qst_.find.empty() ? search_idle_sgr(settings_) : search_sgr(settings_), true);
                 content = search_idle_sgr(settings_) + prefix + search_run(settings_, p.s, !qst_.find.empty()) + "\x1b[0m";
                 cols += p.cols;
             } else {
@@ -264,7 +299,10 @@ std::vector<std::string> App::build_queue_overlay_panel(int panel_w, int queue_r
                 cols += display_width(plain);
             }
             std::string hits;
-            if (!qst_.find.empty()) { const int n = queue_find_count(); hits = std::to_string(n) + (n == 1 ? " match" : " matches"); }
+            if (!qst_.find.empty()) {
+                const int n = queue_find_count();
+                hits = std::to_string(n) + (n == 1 ? " match" : " matches");
+            }
             const int gap = std::max(0, inner - cols - display_width(hits));
             out.push_back(bar + " " + content + ansi_for(settings_.list_color, false) + std::string(static_cast<size_t>(gap), ' ') + hits + "\x1b[0m " + bar);
             out.push_back(box_bottom(panel_w, "", ansi_for(settings_.border_color_bottom, false)));
@@ -287,28 +325,30 @@ std::vector<std::string> App::build_queue_overlay_panel(int panel_w, int queue_r
 // clamp_output_rows()): its own border rows fade from the top to the bottom border colour, top row to bottom row.
 std::vector<std::string> App::panel_gradient(const std::vector<std::string>& lines) const {
     if (!settings_.border_smooth || lines.size() < 2) return lines;
-    static const std::vector<std::string> kGlyphs = {"\u2502", "\u2500", "\u256d", "\u256e", "\u2570", "\u256f", "\u251c", "\u2524", "\u252c", "\u2534", "\u253c", "\u250c", "\u2514"};
+    static const std::vector<std::string> kGlyphs = {"\u2502", "\u2500", "\u256d", "\u256e", "\u2570", "\u256f", "\u251c",
+                                                     "\u2524", "\u252c", "\u2534", "\u253c", "\u250c", "\u2514"};
     std::vector<std::string> glyphs = kGlyphs;
-    for (const std::string* g : {&settings_.box_upper_left, &settings_.box_upper_right, &settings_.box_lower_left,
-                                 &settings_.box_lower_right, &settings_.box_vertical, &settings_.box_horizontal})
+    for (const std::string* g : {&settings_.box_upper_left, &settings_.box_upper_right, &settings_.box_lower_left, &settings_.box_lower_right,
+                                 &settings_.box_vertical, &settings_.box_horizontal})
         if (!g->empty()) glyphs.push_back(*g);
     const std::string top = ansi_for(settings_.border_color, false), bottom = ansi_for(settings_.border_color_bottom, false);
-    return border_gradient::apply(lines, top, bottom, glyphs, [&](float t) {
-        return gradient_ansi(settings_.border_color, settings_.border_color_bottom, t, false);
-    });
+    return border_gradient::apply(lines, top, bottom, glyphs,
+                                  [&](float t) { return gradient_ansi(settings_.border_color, settings_.border_color_bottom, t, false); });
 }
 
-void App::draw_floating_panel(std::ostringstream& frame, const std::vector<std::string>& lines_in, int panel_w, int W, int fixed_col, bool exact_center, int fixed_row) const {
+void App::draw_floating_panel(std::ostringstream& frame, const std::vector<std::string>& lines_in, int panel_w, int W, int fixed_col, bool exact_center,
+                              int fixed_row) const {
     const std::vector<std::string> lines = panel_gradient(lines_in);
     int panel_h = static_cast<int>(lines.size());
     int start_col = fixed_col > 0 ? fixed_col : 1 + std::max(0, (W - panel_w) / 2);
     int start_row = 1 + std::max(0, (term_rows_ - panel_h) / 2 - (exact_center ? 0 : kFloatingPanelUpShift));
     if (fixed_row > 0) start_row = fixed_row;
     start_row = std::clamp(start_row, 1, std::max(1, term_rows_ - panel_h));
-    float_rect_[0] = start_col - 1; float_rect_[1] = start_row - 1; float_rect_[2] = panel_w; float_rect_[3] = panel_h;   // 0-based, for the scope image
-    for (int i = 0; i < panel_h; ++i) {
-        frame << "\x1b[" << (start_row + i) << ";" << start_col << "H" << lines[i];
-    }
+    float_rect_[0] = start_col - 1;
+    float_rect_[1] = start_row - 1;
+    float_rect_[2] = panel_w;
+    float_rect_[3] = panel_h;   // 0-based, for the scope image
+    for (int i = 0; i < panel_h; ++i) { frame << "\x1b[" << (start_row + i) << ";" << start_col << "H" << lines[i]; }
 }
 
 std::vector<std::string> App::build_bulk_add_panel() const {
@@ -352,7 +392,10 @@ std::vector<std::string> App::build_bulk_add_panel() const {
     const int title_w = 27, chan_w = 15;
 
     for (int r = 0; r < kBulkAddVisibleRows; ++r) {
-        if (r >= show) { lines.push_back(wrap(box_line("", inner_w, border))); continue; }
+        if (r >= show) {
+            lines.push_back(wrap(box_line("", inner_w, border)));
+            continue;
+        }
         int idx = scroll + r;
         const auto& it = items[idx];
         bool starred = idx < static_cast<int>(bulk_->add_selected.size()) && bulk_->add_selected[idx];
@@ -412,7 +455,8 @@ std::vector<std::string> App::build_bulk_add_panel() const {
 
     // The two options (CTRL+s / CTRL+o), one row under the results box: the panel keeps one fixed height in both phases.
     {
-        const std::string opts = " [CTRL+s] Save: " + std::string(settings_.bulk_save ? "ON " : "OFF") + "    [CTRL+o] Video: " + (settings_.bulk_video ? "ON" : "OFF");
+        const std::string opts =
+            " [CTRL+s] Save: " + std::string(settings_.bulk_save ? "ON " : "OFF") + "    [CTRL+o] Video: " + (settings_.bulk_video ? "ON" : "OFF");
         lines.push_back(wrap(box_line(opts, inner_w, border)));
     }
 
@@ -421,4 +465,4 @@ std::vector<std::string> App::build_bulk_add_panel() const {
     return lines;
 }
 
-} // namespace muisc
+} // namespace mousiki

@@ -16,7 +16,7 @@
 #include <thread>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 class ParPool {
 public:
@@ -51,4 +51,4 @@ private:
     bool stop_ = false;
 };
 
-}   // namespace muisc
+}   // namespace mousiki

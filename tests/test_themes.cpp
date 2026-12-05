@@ -7,7 +7,10 @@
 #include <set>
 
 namespace {
-std::string lower(std::string s) { for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c))); return s; }
+std::string lower(std::string s) {
+    for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
 }
 
 TEST(themes_built_in_set) {
@@ -25,8 +28,7 @@ TEST(themes_built_in_set) {
         CHECK(t.get("ColorBorderBottom", false) != nullptr);
         CHECK(t.get("ColorHeader", false) != nullptr);
     }
-    for (const char* n : {"Catppuccin Mocha", "Tokyo Night", "Rose Pine", "Everforest", "Kanagawa", "Vaporwave", "Outrun",
-                          "Ember", "Glacier", "Lavender Haze"})
+    for (const char* n : {"Catppuccin Mocha", "Tokyo Night", "Rose Pine", "Everforest", "Kanagawa", "Vaporwave", "Outrun", "Ember", "Glacier", "Lavender Haze"})
         CHECK(themes::find_name(all, n) >= 0);
 }
 

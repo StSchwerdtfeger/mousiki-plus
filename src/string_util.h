@@ -7,13 +7,11 @@
 #include <optional>
 #include <string>
 
-namespace muisc {
+namespace mousiki {
 
 // True for the ASCII whitespace characters: space, tab, LF, VT, FF, CR. Written out instead of std::isspace, whose answer
 // depends on the C locale (some Windows code pages report bytes above 127 as spaces).
-inline bool is_ascii_space(char c) {
-    return c == ' ' || c == '\t' || c == '\n' || c == '\v' || c == '\f' || c == '\r';
-}
+inline bool is_ascii_space(char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\v' || c == '\f' || c == '\r'; }
 
 // Strips leading and trailing whitespace (see is_ascii_space). Returns an empty string for blank input.
 inline std::string trim_ws(const std::string& s) {
@@ -30,7 +28,10 @@ inline int atoi_safe(const char* s) {
     if (!s) return 0;
     while (is_ascii_space(*s)) ++s;
     bool neg = false;
-    if (*s == '+' || *s == '-') { neg = *s == '-'; ++s; }
+    if (*s == '+' || *s == '-') {
+        neg = *s == '-';
+        ++s;
+    }
     long long v = 0;
     for (; *s >= '0' && *s <= '9'; ++s) {
         v = v * 10 + (*s - '0');
@@ -45,10 +46,14 @@ inline int atoi_safe(const std::string& s) { return atoi_safe(s.c_str()); }
 // ignored), and an empty answer where std::stoi / std::stod would throw (no number at all, or one outside the range of the type).
 // Settings readers use them so that a bad value leaves the setting as it was.
 inline std::optional<int> parse_int(const std::string& s) {
-    try { return std::stoi(s); } catch (const std::exception&) { return std::nullopt; }
+    try {
+        return std::stoi(s);
+    } catch (const std::exception&) { return std::nullopt; }
 }
 inline std::optional<double> parse_double(const std::string& s) {
-    try { return std::stod(s); } catch (const std::exception&) { return std::nullopt; }
+    try {
+        return std::stod(s);
+    } catch (const std::exception&) { return std::nullopt; }
 }
 
-} // namespace muisc
+} // namespace mousiki

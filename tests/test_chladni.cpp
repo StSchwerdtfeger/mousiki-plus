@@ -5,7 +5,7 @@
 #include <cmath>
 #include <sstream>
 
-using namespace muisc;
+using namespace mousiki;
 
 namespace {
 std::vector<float> sine(double hz, int n, int rate, double amp = 0.5) {
@@ -24,7 +24,8 @@ TEST(chladni_modes_follow_the_pitch) {
     const auto& modes = chladni_modes();
     CHECK(!modes.empty());
     for (const ChladniMode& m : modes) CHECK(m.m >= 1 && m.m < m.n && m.n <= 24);
-    for (size_t i = 1; i < modes.size(); ++i) CHECK(modes[i - 1].m * modes[i - 1].m + modes[i - 1].n * modes[i - 1].n <= modes[i].m * modes[i].m + modes[i].n * modes[i].n);
+    for (size_t i = 1; i < modes.size(); ++i)
+        CHECK(modes[i - 1].m * modes[i - 1].m + modes[i - 1].n * modes[i - 1].n <= modes[i].m * modes[i].m + modes[i].n * modes[i].n);
 }
 
 TEST(chladni_plate_is_zero_on_the_diagonals_and_symmetric) {
@@ -48,7 +49,8 @@ TEST(chladni_sand_collects_on_the_nodal_lines) {
     CHECK_EQ(hue.size(), level.size());
     CHECK(e.sand_nodal_ratio() < 0.35);   // a uniform spread gives about 0.8
     int lit = 0;
-    for (const uint8_t v : level) if (v > 40) ++lit;
+    for (const uint8_t v : level)
+        if (v > 40) ++lit;
     CHECK(lit > 200);
 }
 
@@ -79,7 +81,11 @@ TEST(chladni_braille_cells_have_dots) {
     for (int i = 0; i < 60; ++i) cells = e.render(40, 12, s, 1.0 / 30.0);
     CHECK_EQ(cells.size(), static_cast<size_t>(12));
     int dots = 0;
-    for (const auto& row : cells) { CHECK_EQ(row.size(), static_cast<size_t>(40)); for (const auto& c : row) if (c.braille) ++dots; }
+    for (const auto& row : cells) {
+        CHECK_EQ(row.size(), static_cast<size_t>(40));
+        for (const auto& c : row)
+            if (c.braille) ++dots;
+    }
     CHECK(dots > 10);
 }
 
@@ -102,7 +108,8 @@ TEST(chladni_rows_take_every_option_they_list) {
     chladni_reset(t);
     CHECK_EQ(t.grains, ChladniSettings().grains);
     // the rows that only mean something for one figure
-    ChladniSettings sand; sand.style = 1;
+    ChladniSettings sand;
+    sand.style = 1;
     CHECK(chladni_row_visible(sand, kChGrains));
     CHECK(chladni_row_visible(sand, kChLineWidth));   // (the sand lies tighter or looser on the lines)
     CHECK(!chladni_row_visible(sand, kChThreshold));   // braille only
@@ -114,8 +121,25 @@ TEST(chladni_rows_take_every_option_they_list) {
 
 TEST(chladni_config_round_trip) {
     ChladniSettings s;
-    s.style = 0; s.shape = 0; s.grains = 35000; s.voices = 6; s.morph = 77; s.agitation = 12; s.line_width = 66; s.glow = 5; s.persist = 90;
-    s.min_freq = 80; s.max_freq = 5000; s.complexity = 20; s.layout = 1; s.palette = 3; s.frame_rate = 90; s.threshold = 44; s.fx = 5; s.fx_on = false; s.dither = 2;
+    s.style = 0;
+    s.shape = 0;
+    s.grains = 35000;
+    s.voices = 6;
+    s.morph = 77;
+    s.agitation = 12;
+    s.line_width = 66;
+    s.glow = 5;
+    s.persist = 90;
+    s.min_freq = 80;
+    s.max_freq = 5000;
+    s.complexity = 20;
+    s.layout = 1;
+    s.palette = 3;
+    s.frame_rate = 90;
+    s.threshold = 44;
+    s.fx = 5;
+    s.fx_on = false;
+    s.dither = 2;
     std::ostringstream o;
     chladni_config_write(o, s, "#");
     ChladniSettings r;
@@ -174,14 +198,33 @@ TEST(chladni_braille_and_image_keep_their_own_values) {
 TEST(chladni_shifting_shapes_change_the_figure_and_classic_does_not) {
     const int rate = 48000;
     const auto tone = sine(330.0, 8192, rate, 0.4);
-    auto sample = [](const ChladniEngine& e) { std::vector<double> v; for (double x : {-0.7, -0.35, 0.15, 0.55}) for (double y : {-0.6, -0.1, 0.3, 0.8}) v.push_back(e.field_at(x, y)); return v; };
-    auto diff = [](const std::vector<double>& a, const std::vector<double>& b) { double d = 0, n = 1e-9; for (size_t i = 0; i < a.size(); ++i) { d += std::fabs(a[i] - b[i]); n += std::fabs(a[i]) + std::fabs(b[i]); } return d / n; };
+    auto sample = [](const ChladniEngine& e) {
+        std::vector<double> v;
+        for (double x : {-0.7, -0.35, 0.15, 0.55})
+            for (double y : {-0.6, -0.1, 0.3, 0.8}) v.push_back(e.field_at(x, y));
+        return v;
+    };
+    auto diff = [](const std::vector<double>& a, const std::vector<double>& b) {
+        double d = 0, n = 1e-9;
+        for (size_t i = 0; i < a.size(); ++i) {
+            d += std::fabs(a[i] - b[i]);
+            n += std::fabs(a[i]) + std::fabs(b[i]);
+        }
+        return d / n;
+    };
     ChladniSettings shifting, classic;
-    shifting.shape = 1; classic.shape = 0;
+    shifting.shape = 1;
+    classic.shape = 0;
     ChladniEngine a, b;
-    for (int i = 0; i < 20; ++i) { a.analyse(tone.data(), tone.size(), rate, shifting, 1.0 / 30.0); b.analyse(tone.data(), tone.size(), rate, classic, 1.0 / 30.0); }
+    for (int i = 0; i < 20; ++i) {
+        a.analyse(tone.data(), tone.size(), rate, shifting, 1.0 / 30.0);
+        b.analyse(tone.data(), tone.size(), rate, classic, 1.0 / 30.0);
+    }
     const auto a0 = sample(a), b0 = sample(b);
-    for (int i = 0; i < 600; ++i) { a.analyse(tone.data(), tone.size(), rate, shifting, 1.0 / 30.0); b.analyse(tone.data(), tone.size(), rate, classic, 1.0 / 30.0); }   // 20 s of the same note
+    for (int i = 0; i < 600; ++i) {
+        a.analyse(tone.data(), tone.size(), rate, shifting, 1.0 / 30.0);
+        b.analyse(tone.data(), tone.size(), rate, classic, 1.0 / 30.0);
+    }   // 20 s of the same note
     CHECK(diff(a0, sample(a)) > 0.3);    // the shifting figure has become another shape
     CHECK(diff(b0, sample(b)) < 0.05);   // the classic one is the same figure
     CHECK_EQ(chladni_row_value(shifting, kChShape), std::string("shifting"));

@@ -3,7 +3,7 @@
 #pragma once
 #include "app.h"
 
-namespace muisc {
+namespace mousiki {
 
 struct App::DeviceState {
     std::thread worker_thread;
@@ -36,4 +36,4 @@ struct App::DeviceState {
     void stop_device_worker();       // called once, from run()'s shutdown, before joining device_.worker_thread
 };
 
-} // namespace muisc
+} // namespace mousiki

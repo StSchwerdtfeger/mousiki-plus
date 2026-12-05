@@ -4,9 +4,11 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
-struct ExtInf { std::string artist, title; };
+struct ExtInf {
+    std::string artist, title;
+};
 
 // Reads one extended-M3U / plain M3U(8) file: the optional "#PLAYLIST:" name and the track paths. Relative paths are resolved against the
 // file's own folder; stream URLs are skipped (a playlist here is local files only), "file://" URLs are unwrapped. Returns false if the file
@@ -14,4 +16,4 @@ struct ExtInf { std::string artist, title; };
 bool import_parse_m3u(const std::filesystem::path& file, std::string* name_out, std::vector<std::filesystem::path>* tracks_out, int* skipped_urls,
                       std::vector<ExtInf>* extinf_out = nullptr);
 
-} // namespace muisc
+} // namespace mousiki

@@ -4,7 +4,7 @@
 #include "app.h"
 #include "library_check.h"
 
-namespace muisc {
+namespace mousiki {
 
 struct App::LcState {
     // The check runs in the background (sizes, hashes, tags, lengths); the overlay shows the progress and adopts the result when it is done.
@@ -35,4 +35,4 @@ struct App::LcState {
     mutable std::chrono::steady_clock::time_point marq_since[2];
 };
 
-} // namespace muisc
+} // namespace mousiki

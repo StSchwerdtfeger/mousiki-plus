@@ -10,7 +10,7 @@
 #include "path_utf8.h"
 #include "utf8_util.h"
 
-namespace muisc {
+namespace mousiki {
 
 inline int pick_relocated_track(const std::filesystem::path& missing, const std::vector<std::filesystem::path>& candidates) {
     if (candidates.empty()) return -1;
@@ -25,4 +25,4 @@ inline int pick_relocated_track(const std::filesystem::path& missing, const std:
     return candidates.size() == 1 ? 0 : -1;
 }
 
-}  // namespace muisc
+}  // namespace mousiki

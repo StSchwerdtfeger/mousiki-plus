@@ -11,7 +11,10 @@ void RadioApp::stov_add_commit() {
     while (!url.empty() && (url.back() == ' ' || url.back() == '\t')) url.pop_back();
     while (!url.empty() && (url.front() == ' ' || url.front() == '\t')) url.erase(url.begin());
     const bool http = url.rfind("http://", 0) == 0 || url.rfind("https://", 0) == 0;
-    if (!http && url.rfind("lavfi:", 0) != 0) { so.add_error = "Not a stream address: it has to start with http:// or https://"; return; }
+    if (!http && url.rfind("lavfi:", 0) != 0) {
+        so.add_error = "Not a stream address: it has to start with http:// or https://";
+        return;
+    }
     for (size_t i = 0; i < ui.stations.size(); ++i)
         if (same_stream_url(ui.stations[i].url, url)) {
             so.add_error = "Already in your list as \"" + ui.stations[i].name + "\" (no. " + std::to_string(i + 1) + ")";
@@ -33,10 +36,14 @@ void RadioApp::stov_add_commit() {
     ui.stations.push_back(st);   // appended to the end, so every preset slot (a station INDEX) stays valid
     std::string where, err;
     const bool saved = append_station_to_file(st, ui.stations, &where, &err);
-    ui.refilter(); ui.refilter_menu(); ui.refilter_lists_stations();
-    so.flash = "Added \"" + st.name + "\" as no. " + std::to_string(ui.stations.size())
-             + (saved ? "  (saved to " + where + ")" : "  -- NOT saved: " + err + " (it stays in the list until you quit)");
-    so.add_open = false; so.add_error.clear(); set_text_entry(false);
+    ui.refilter();
+    ui.refilter_menu();
+    ui.refilter_lists_stations();
+    so.flash = "Added \"" + st.name + "\" as no. " + std::to_string(ui.stations.size()) +
+        (saved ? "  (saved to " + where + ")" : "  -- NOT saved: " + err + " (it stays in the list until you quit)");
+    so.add_open = false;
+    so.add_error.clear();
+    set_text_entry(false);
 }
 
 void RadioApp::stov_snapshot(const std::string& what) {
@@ -51,12 +58,21 @@ void RadioApp::stov_resync_tuned() {
     const RadioStatus rs = engine.status();
     if (rs.tuned_url.empty()) return;
     int found = -1;
-    for (size_t i = 0; i < ui.stations.size(); ++i) if (same_stream_url(ui.stations[i].url, rs.tuned_url)) { found = static_cast<int>(i); break; }
+    for (size_t i = 0; i < ui.stations.size(); ++i)
+        if (same_stream_url(ui.stations[i].url, rs.tuned_url)) {
+            found = static_cast<int>(i);
+            break;
+        }
     if (found != rs.tuned_index) engine.set_tuned_index(found);
 }
 
 void RadioApp::stov_refresh() {
-    ui.refilter(); ui.refilter_menu(); ui.refilter_presets(); ui.refilter_lists_stations(); ui.refilter_saved_lists(); ui.refilter_main_lists();
+    ui.refilter();
+    ui.refilter_menu();
+    ui.refilter_presets();
+    ui.refilter_lists_stations();
+    ui.refilter_saved_lists();
+    ui.refilter_main_lists();
     UiModel& um = ui.model;
     um.cursor = std::clamp(um.cursor, 0, std::max(0, static_cast<int>(um.visible.size()) - 1));
 }
@@ -74,16 +90,24 @@ std::string RadioApp::stov_persist_all() {
 void RadioApp::stov_delete(int idx) {
     StationsOverlay& so = ui.model.stov;
     if (idx < 0 || idx >= static_cast<int>(ui.stations.size())) return;
-    if (ui.stations.size() <= 1) { so.flash = "the last station cannot be deleted"; return; }
+    if (ui.stations.size() <= 1) {
+        so.flash = "the last station cannot be deleted";
+        return;
+    }
     stov_snapshot("delete");
     const std::string nm = ui.stations[static_cast<size_t>(idx)].name;
     ui.stations.erase(ui.stations.begin() + idx);
-    auto fix_slot = [&](int& v) { if (v == idx) v = -1; else if (v > idx) --v; };
-    for (auto& b : ui.model.banks) for (int& v : b.slots) fix_slot(v);
+    auto fix_slot = [&](int& v) {
+        if (v == idx) v = -1;
+        else if (v > idx) --v;
+    };
+    for (auto& b : ui.model.banks)
+        for (int& v : b.slots) fix_slot(v);
     for (int& v : ui.model.presets) fix_slot(v);
     auto fix_items = [&](std::vector<int>& items) {
         items.erase(std::remove(items.begin(), items.end(), idx), items.end());
-        for (int& v : items) if (v > idx) --v;
+        for (int& v : items)
+            if (v > idx) --v;
     };
     for (auto& l : ui.model.lists) fix_items(l.items);
     fix_items(history);
@@ -96,7 +120,10 @@ void RadioApp::stov_delete(int idx) {
 
 void RadioApp::stov_undo_do() {
     StationsOverlay& so = ui.model.stov;
-    if (stov_undo.empty()) { so.flash = "nothing to undo"; return; }
+    if (stov_undo.empty()) {
+        so.flash = "nothing to undo";
+        return;
+    }
     StationUndo u = std::move(stov_undo.back());
     stov_undo.pop_back();
     so.undo_count = static_cast<int>(stov_undo.size());
@@ -116,47 +143,90 @@ void RadioApp::stov_undo_do() {
 void RadioApp::stov_edit_open(int idx) {
     StationsOverlay& so = ui.model.stov;
     const Station& st0 = ui.stations[static_cast<size_t>(idx)];
-    so.edit_open = true; so.edit_idx = idx; so.edit_field = 0; so.edit_error.clear(); so.flash.clear();
-    const std::string v[StationsOverlay::kEditFields] = {st0.name, st0.preset_name, st0.url, st0.genre, st0.country, st0.codec_hint, st0.bitrate_hint > 0 ? std::to_string(st0.bitrate_hint) : std::string("0")};
-    for (int f = 0; f < StationsOverlay::kEditFields; ++f) { so.edit_text[f] = v[f]; so.edit_ed[f].to_end(v[f]); }
+    so.edit_open = true;
+    so.edit_idx = idx;
+    so.edit_field = 0;
+    so.edit_error.clear();
+    so.flash.clear();
+    const std::string v[StationsOverlay::kEditFields] = {
+        st0.name, st0.preset_name, st0.url, st0.genre, st0.country, st0.codec_hint, st0.bitrate_hint > 0 ? std::to_string(st0.bitrate_hint) : std::string("0")};
+    for (int f = 0; f < StationsOverlay::kEditFields; ++f) {
+        so.edit_text[f] = v[f];
+        so.edit_ed[f].to_end(v[f]);
+    }
     set_text_entry(true);
 }
 
 void RadioApp::stov_edit_commit() {
     StationsOverlay& so = ui.model.stov;
-    if (so.edit_idx < 0 || so.edit_idx >= static_cast<int>(ui.stations.size())) { so.edit_open = false; set_text_entry(false); return; }
+    if (so.edit_idx < 0 || so.edit_idx >= static_cast<int>(ui.stations.size())) {
+        so.edit_open = false;
+        set_text_entry(false);
+        return;
+    }
     auto trim = [](std::string t) {
         while (!t.empty() && (t.back() == ' ' || t.back() == '\t')) t.pop_back();
-        size_t b = 0; while (b < t.size() && (t[b] == ' ' || t[b] == '\t')) ++b;
+        size_t b = 0;
+        while (b < t.size() && (t[b] == ' ' || t[b] == '\t')) ++b;
         t.erase(0, b);
-        for (auto& c : t) if (c == '|') c = '/'; else if (static_cast<unsigned char>(c) < 32) c = ' ';
+        for (auto& c : t)
+            if (c == '|') c = '/';
+            else if (static_cast<unsigned char>(c) < 32) c = ' ';
         return t;
     };
     const std::string name = trim(so.edit_text[0]), pre = trim(so.edit_text[1]), url = trim(so.edit_text[2]);
     const std::string genre = trim(so.edit_text[3]), country = trim(so.edit_text[4]), codec = trim(so.edit_text[5]), kbps_s = trim(so.edit_text[6]);
-    if (name.empty()) { so.edit_error = "The name cannot be empty"; so.edit_field = 0; return; }
-    if (url.rfind("http://", 0) != 0 && url.rfind("https://", 0) != 0 && url.rfind("lavfi:", 0) != 0) { so.edit_error = "Not a stream address: it has to start with http:// or https://"; so.edit_field = 2; return; }
+    if (name.empty()) {
+        so.edit_error = "The name cannot be empty";
+        so.edit_field = 0;
+        return;
+    }
+    if (url.rfind("http://", 0) != 0 && url.rfind("https://", 0) != 0 && url.rfind("lavfi:", 0) != 0) {
+        so.edit_error = "Not a stream address: it has to start with http:// or https://";
+        so.edit_field = 2;
+        return;
+    }
     for (size_t i = 0; i < ui.stations.size(); ++i)
         if (static_cast<int>(i) != so.edit_idx && same_stream_url(ui.stations[i].url, url)) {
-            so.edit_error = "That address is already station no. " + std::to_string(i + 1) + ": \"" + ui.stations[i].name + "\""; so.edit_field = 2; return;
+            so.edit_error = "That address is already station no. " + std::to_string(i + 1) + ": \"" + ui.stations[i].name + "\"";
+            so.edit_field = 2;
+            return;
         }
     int kbps = 0;
     if (!kbps_s.empty()) {
-        for (char c : kbps_s) if (c < '0' || c > '9') { so.edit_error = "KBPS is a number (0 = unknown)"; so.edit_field = 6; return; }
-        kbps = std::min(99999, muisc::atoi_safe(kbps_s.c_str()));
+        for (char c : kbps_s)
+            if (c < '0' || c > '9') {
+                so.edit_error = "KBPS is a number (0 = unknown)";
+                so.edit_field = 6;
+                return;
+            }
+        kbps = std::min(99999, mousiki::atoi_safe(kbps_s.c_str()));
     }
     Station& st0 = ui.stations[static_cast<size_t>(so.edit_idx)];
-    if (st0.name == name && st0.preset_name == pre && st0.url == url && st0.genre == genre && st0.country == country && st0.codec_hint == codec && st0.bitrate_hint == kbps) {
-        so.edit_open = false; so.edit_error.clear(); set_text_entry(false); so.flash = "nothing changed"; return;
+    if (st0.name == name && st0.preset_name == pre && st0.url == url && st0.genre == genre && st0.country == country && st0.codec_hint == codec &&
+        st0.bitrate_hint == kbps) {
+        so.edit_open = false;
+        so.edit_error.clear();
+        set_text_entry(false);
+        so.flash = "nothing changed";
+        return;
     }
     stov_snapshot("edit of \"" + st0.name + "\"");
     if (st0.dial_mhz == dial_for_name(st0.name)) st0.dial_mhz = dial_for_name(name);
-    st0.name = name; st0.preset_name = pre; st0.url = url; st0.genre = genre; st0.country = country; st0.codec_hint = codec; st0.bitrate_hint = kbps;
+    st0.name = name;
+    st0.preset_name = pre;
+    st0.url = url;
+    st0.genre = genre;
+    st0.country = country;
+    st0.codec_hint = codec;
+    st0.bitrate_hint = kbps;
     stov_resync_tuned();
     stov_refresh();
     const std::string bad = stov_persist_all();
     so.flash = "Saved \"" + name + "\"  (SHIFT+u undoes it)" + (bad.empty() ? "" : "  -- NOT saved: " + bad);
-    so.edit_open = false; so.edit_error.clear(); set_text_entry(false);
+    so.edit_open = false;
+    so.edit_error.clear();
+    set_text_entry(false);
 }
 
 void RadioApp::browse_focus(BrowseFocus f) {
@@ -168,19 +238,26 @@ void RadioApp::browse_focus(BrowseFocus f) {
 
 void RadioApp::browse_open() {
     BrowseModel& bm = ui.model.browse;
-    bm.open = true; bm.flash.clear();
+    bm.open = true;
+    bm.flash.clear();
     browse_focus(BrowseFocus::Name);
 }
 
 void RadioApp::browse_close() {
-    ui.model.browse.open = false; set_text_entry(false); ui.model.browse.flash.clear();
+    ui.model.browse.open = false;
+    set_text_entry(false);
+    ui.model.browse.flash.clear();
 }
 
 void RadioApp::browse_search() {
     BrowseModel& bm = ui.model.browse;
     BrowseQuery q;
-    q.name = bm.text[0]; q.tags = bm.text[1]; q.country = bm.text[2];
-    q.state = bm.text[3]; q.language = bm.text[4]; q.bitrate = bm.text[5];
+    q.name = bm.text[0];
+    q.tags = bm.text[1];
+    q.country = bm.text[2];
+    q.state = bm.text[3];
+    q.language = bm.text[4];
+    q.bitrate = bm.text[5];
     bm.flash.clear();
     bm.cursor = 0;
     browse_jump_to_results = true;
@@ -193,13 +270,17 @@ void RadioApp::browse_add(const BrowseStation& b) {
     BrowseModel& bm = ui.model.browse;
     Station st = browse_to_station(b);
     for (size_t i = 0; i < ui.stations.size(); ++i)
-        if (same_stream_url(ui.stations[i].url, st.url)) { bm.flash = "\"" + ui.stations[i].name + "\" is already in your list (no. " + std::to_string(i + 1) + ")"; return; }
+        if (same_stream_url(ui.stations[i].url, st.url)) {
+            bm.flash = "\"" + ui.stations[i].name + "\" is already in your list (no. " + std::to_string(i + 1) + ")";
+            return;
+        }
     ui.stations.push_back(st);
     std::string where, err;
     const bool saved = append_station_to_file(st, ui.stations, &where, &err);
-    ui.refilter(); ui.refilter_menu();
-    bm.flash = "Added \"" + st.name + "\" as no. " + std::to_string(ui.stations.size())
-             + (saved ? "  (saved to " + where + ")" : "  -- NOT saved: " + err + " (it stays in the list until you quit)");
+    ui.refilter();
+    ui.refilter_menu();
+    bm.flash = "Added \"" + st.name + "\" as no. " + std::to_string(ui.stations.size()) +
+        (saved ? "  (saved to " + where + ")" : "  -- NOT saved: " + err + " (it stays in the list until you quit)");
 }
 
 // ENTER in RESULTS: tune it. A stream that is already in the list tunes the list entry (so the list, the band and
@@ -207,17 +288,20 @@ void RadioApp::browse_add(const BrowseStation& b) {
 void RadioApp::browse_tune(const BrowseStation& b) {
     const Station st = browse_to_station(b);
     int idx = -1;
-    for (size_t i = 0; i < ui.stations.size(); ++i) if (same_stream_url(ui.stations[i].url, st.url)) { idx = static_cast<int>(i); break; }
-    if (idx >= 0) tune_to(idx); else engine.tune(st, -1);
+    for (size_t i = 0; i < ui.stations.size(); ++i)
+        if (same_stream_url(ui.stations[i].url, st.url)) {
+            idx = static_cast<int>(i);
+            break;
+        }
+    if (idx >= 0) tune_to(idx);
+    else engine.tune(st, -1);
     browser.count_click(b.uuid);   // Radio Browser asks for one click per started stream
     ui.model.browse.flash = "Tuning \"" + st.name + "\"";
 }
 
 // ---- STATION LISTS menu (Shift+K) -- behaves like the player's playlist editor ----------------------
 // Tab tells which text field (if any) owns the keyboard; the terminal's text-entry mode follows it.
-std::string RadioApp::n_stations(size_t n) {
-    return std::to_string(n) + (n == 1 ? " station" : " stations");
-}
+std::string RadioApp::n_stations(size_t n) { return std::to_string(n) + (n == 1 ? " station" : " stations"); }
 
 bool RadioApp::lm_in_text() {
     const ListMenuModel& lm = ui.model.lmenu;
@@ -226,20 +310,31 @@ bool RadioApp::lm_in_text() {
     return lm.mfocus == ListManageFocus::Search;
 }
 
-void RadioApp::lm_sync_entry() {
-    set_text_entry(lm_in_text());
-}
+void RadioApp::lm_sync_entry() { set_text_entry(lm_in_text()); }
 
 void RadioApp::lm_open() {
     ListMenuModel& lm = ui.model.lmenu;
     // Like the player: opening always starts a fresh, empty list on tab 1 with the name field focused
     // (an existing list comes back only explicitly, tab 2 -> ENTER; ESC asks before dropping unsaved work).
-    lm.open = true; lm.tab = 0; lm.focus = ListFocus::Name; lm.typing = false;
-    lm.name.clear(); lm.name_edit.reset();
-    lm.items.clear(); lm.item_cursor = 0;
-    lm.search.clear(); lm.search_edit.reset(); lm.cursor = 0;
-    lm.msearch.clear(); lm.msearch_edit.reset(); lm.mcursor = 0; lm.mfocus = ListManageFocus::List;
-    lm.dirty = false; lm.confirm_exit = false; lm.confirm_delete = false; lm.flash.clear();
+    lm.open = true;
+    lm.tab = 0;
+    lm.focus = ListFocus::Name;
+    lm.typing = false;
+    lm.name.clear();
+    lm.name_edit.reset();
+    lm.items.clear();
+    lm.item_cursor = 0;
+    lm.search.clear();
+    lm.search_edit.reset();
+    lm.cursor = 0;
+    lm.msearch.clear();
+    lm.msearch_edit.reset();
+    lm.mcursor = 0;
+    lm.mfocus = ListManageFocus::List;
+    lm.dirty = false;
+    lm.confirm_exit = false;
+    lm.confirm_delete = false;
+    lm.flash.clear();
     ui.refilter_lists_stations();
     ui.refilter_saved_lists();
     lm_sync_entry();
@@ -247,9 +342,13 @@ void RadioApp::lm_open() {
 
 void RadioApp::lm_close() {
     ListMenuModel& lm = ui.model.lmenu;
-    lm.open = false; lm.confirm_exit = false; lm.confirm_delete = false; lm.flash.clear();
+    lm.open = false;
+    lm.confirm_exit = false;
+    lm.confirm_delete = false;
+    lm.flash.clear();
     set_text_entry(false);
-    ui.refilter(); ui.refilter_main_lists();   // a list shown in the STATIONS pane may have changed or be gone
+    ui.refilter();
+    ui.refilter_main_lists();   // a list shown in the STATIONS pane may have changed or be gone
 }
 
 void RadioApp::lm_focus(ListFocus f) {
@@ -281,12 +380,20 @@ void RadioApp::lm_save(bool leave) {
         return;
     }
     StationList sl;
-    sl.name = nm; sl.items = lm.items;
+    sl.name = nm;
+    sl.items = lm.items;
     bool replaced = false;
     for (auto& l : ui.model.lists)
-        if (ascii_lower_str(l.name) == ascii_lower_str(nm)) { l = sl; replaced = true; break; }   // same name: overwritten, like the player's playlists
+        if (ascii_lower_str(l.name) == ascii_lower_str(nm)) {
+            l = sl;
+            replaced = true;
+            break;
+        }   // same name: overwritten, like the player's playlists
     if (!replaced) ui.model.lists.push_back(sl);
-    if (lm.name != nm) { lm.name = nm; lm.name_edit.to_end(lm.name); }
+    if (lm.name != nm) {
+        lm.name = nm;
+        lm.name_edit.to_end(lm.name);
+    }
     ui.refilter_saved_lists();
     if (!save_station_lists(ui.stations, ui.model.lists)) {
         lm.flash = "save failed: cannot write " + station_lists_path();
@@ -302,8 +409,10 @@ void RadioApp::lm_load() {
     ListMenuModel& lm = ui.model.lmenu;
     if (lm.mcursor < 0 || lm.mcursor >= static_cast<int>(lm.mvisible.size())) return;
     const StationList& l = ui.model.lists[static_cast<size_t>(lm.mvisible[static_cast<size_t>(lm.mcursor)])];
-    lm.name = l.name; lm.name_edit.to_end(lm.name);
-    lm.items = l.items; lm.item_cursor = 0;
+    lm.name = l.name;
+    lm.name_edit.to_end(lm.name);
+    lm.items = l.items;
+    lm.item_cursor = 0;
     lm.dirty = false;    // freshly loaded from disk: nothing to lose yet
     lm.tab = 0;
     lm.flash = "editing \"" + l.name + "\" (" + n_stations(l.items.size()) + ")";
@@ -318,7 +427,7 @@ void RadioApp::lm_delete() {
     ui.model.lists.erase(ui.model.lists.begin() + static_cast<std::ptrdiff_t>(li));
     ui.refilter_saved_lists();
     lm.flash = save_station_lists(ui.stations, ui.model.lists) ? "deleted list \"" + nm + "\""
-                                                                : "deleted \"" + nm + "\" -- but could not write " + station_lists_path();
+                                                               : "deleted \"" + nm + "\" -- but could not write " + station_lists_path();
 }
 
 // ENTER in SEARCH / STATIONS: the hovered station goes to the end of the list (a station sits in a list once).
@@ -327,7 +436,10 @@ void RadioApp::lm_add() {
     if (lm.cursor < 0 || lm.cursor >= static_cast<int>(lm.visible.size())) return;
     const int idx = lm.visible[static_cast<size_t>(lm.cursor)];
     const std::string& nm = ui.stations[static_cast<size_t>(idx)].name;
-    if (std::find(lm.items.begin(), lm.items.end(), idx) != lm.items.end()) { lm.flash = "\"" + nm + "\" is already in this list"; return; }
+    if (std::find(lm.items.begin(), lm.items.end(), idx) != lm.items.end()) {
+        lm.flash = "\"" + nm + "\" is already in this list";
+        return;
+    }
     lm.items.push_back(idx);
     lm.dirty = true;
     lm.flash = "added \"" + nm + "\" (" + n_stations(lm.items.size()) + ")";

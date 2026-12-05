@@ -3,7 +3,7 @@
 #include "book_embedded.h"
 #include <cmath>
 
-using namespace muisc;
+using namespace mousiki;
 
 namespace {
 std::string one(const char* start, const char* end, const char* title) {
@@ -14,7 +14,8 @@ std::string one(const char* start, const char* end, const char* title) {
 }
 
 TEST(embedded_chapters_are_read_in_time_order_and_close_gaps) {
-    const std::string j = "{\"chapters\":[" + one("600.000000", "1200.000000", "Two") + "," + one("0.000000", "590.000000", "One") + "," + one("1200.000000", "1500.5", "Three") + "]}";
+    const std::string j = "{\"chapters\":[" + one("600.000000", "1200.000000", "Two") + "," + one("0.000000", "590.000000", "One") + "," +
+        one("1200.000000", "1500.5", "Three") + "]}";
     const auto c = parse_embedded_chapters(j, 1800.0);
     CHECK_EQ(c.size(), static_cast<size_t>(3));
     CHECK_EQ(c[0].title, std::string("One"));
@@ -41,7 +42,8 @@ TEST(embedded_chapters_too_short_ones_are_absorbed_and_title_case_does_not_matte
     CHECK_EQ(c.size(), static_cast<size_t>(2));         // the 0.4 s one is gone, A takes its time
     CHECK(std::fabs(c[0].end - 50.4) < 1e-6);
     CHECK_EQ(c[1].title, std::string("B"));
-    j = "{\"chapters\":[{\"start_time\":\"0\",\"end_time\":\"10\",\"tags\":{\"TITLE\":\"Upper\"}},{\"start_time\":\"10\",\"end_time\":\"20\",\"tags\":{\"title\":\"  Lower  \"}}]}";
+    j = "{\"chapters\":[{\"start_time\":\"0\",\"end_time\":\"10\",\"tags\":{\"TITLE\":\"Upper\"}},{\"start_time\":\"10\",\"end_time\":\"20\",\"tags\":{"
+        "\"title\":\"  Lower  \"}}]}";
     c = parse_embedded_chapters(j, 20.0);
     CHECK_EQ(c.size(), static_cast<size_t>(2));
     CHECK_EQ(c[0].title, std::string("Upper"));

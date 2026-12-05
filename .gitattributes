@@ -1,0 +1,18 @@
+# Files whose bytes must never be changed by Git (line endings): the Gradle wrapper jar is checked against Gradle's published checksum
+# (.github/workflows/remote-app.yml), and the other binaries would break.
+*.jar binary
+*.apk binary
+*.png binary
+*.jpg binary
+*.ico binary
+*.pdf binary
+*.mp3 binary
+*.mp4 binary
+*.wav binary
+*.flac binary
+*.ttf binary
+*.otf binary
+*.zip binary
+# the Unix shell scripts keep LF (gradlew runs on the Linux runner)
+gradlew text eol=lf
+*.sh text eol=lf

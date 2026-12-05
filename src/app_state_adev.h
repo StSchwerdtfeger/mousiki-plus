@@ -3,7 +3,7 @@
 #pragma once
 #include "app.h"
 
-namespace muisc {
+namespace mousiki {
 
 struct App::AdevState {
     bool from_settings = false;
@@ -13,4 +13,4 @@ struct App::AdevState {
     std::string applied;
 };
 
-} // namespace muisc
+} // namespace mousiki

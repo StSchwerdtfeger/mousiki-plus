@@ -12,7 +12,7 @@
 #include <chrono>
 #include <cstdlib>
 
-using namespace muisc;
+using namespace mousiki;
 namespace fs = std::filesystem;
 
 namespace {
@@ -169,7 +169,8 @@ TEST(cover_choices_are_kept_and_deleting_removes_them) {
 }
 
 TEST(cover_fetch_answer_line_is_parsed) {
-    const CoverFetchResult ok = parse_cover_fetch_line("{\"ok\": true, \"file\": \"/m/fetched_covers/A.jpg\", \"release\": \"A\", \"artist\": \"B\", \"match\": 0.93}");
+    const CoverFetchResult ok =
+        parse_cover_fetch_line("{\"ok\": true, \"file\": \"/m/fetched_covers/A.jpg\", \"release\": \"A\", \"artist\": \"B\", \"match\": 0.93}");
     CHECK(ok.ok);
     CHECK_EQ(ok.file, std::string("/m/fetched_covers/A.jpg"));
     CHECK(ok.match > 0.9);
@@ -302,17 +303,33 @@ TEST(milkdrop_track_keep_and_effect_are_kept_and_old_records_read) {
 TEST(milkdrop_track_menu_options_are_kept_per_track) {
     mt::TempHome home;
     MilkdropTrackOpts m;
-    m.dur = 40; m.shuf = 0; m.favs = 1; m.cuts = 0; m.hcs = 35; m.trans = 5; m.fxon = 0; m.name = 1;
+    m.dur = 40;
+    m.shuf = 0;
+    m.favs = 1;
+    m.cuts = 0;
+    m.hcs = 35;
+    m.trans = 5;
+    m.fxon = 0;
+    m.name = 1;
     set_cover_track_milkdrop("/music/d.mp3", m);
     const MilkdropTrackOpts r = cover_track_milkdrop("/music/d.mp3");
-    CHECK_EQ(r.dur, 40); CHECK_EQ(r.shuf, 0); CHECK_EQ(r.favs, 1); CHECK_EQ(r.cuts, 0);
-    CHECK_EQ(r.hcs, 35); CHECK_EQ(r.trans, 5); CHECK_EQ(r.fxon, 0); CHECK_EQ(r.name, 1);
+    CHECK_EQ(r.dur, 40);
+    CHECK_EQ(r.shuf, 0);
+    CHECK_EQ(r.favs, 1);
+    CHECK_EQ(r.cuts, 0);
+    CHECK_EQ(r.hcs, 35);
+    CHECK_EQ(r.trans, 5);
+    CHECK_EQ(r.fxon, 0);
+    CHECK_EQ(r.name, 1);
     CHECK_EQ(r.keep, -1);
     MilkdropTrackOpts one;
     one.trans = 2;
     set_cover_track_milkdrop("/music/e.mp3", one);
     const MilkdropTrackOpts q = cover_track_milkdrop("/music/e.mp3");
-    CHECK_EQ(q.trans, 2); CHECK_EQ(q.dur, -1); CHECK_EQ(q.fxon, -1); CHECK_EQ(q.name, -1);
+    CHECK_EQ(q.trans, 2);
+    CHECK_EQ(q.dur, -1);
+    CHECK_EQ(q.fxon, -1);
+    CHECK_EQ(q.name, -1);
 }
 
 TEST(video_track_dither_pattern_is_kept_per_track_and_old_entries_read_as_settings) {
@@ -327,7 +344,8 @@ TEST(video_track_dither_pattern_is_kept_per_track_and_old_entries_read_as_settin
     o.dither = 5;
     set_cover_track_video_opts("/music/a.mp3", o);
     CHECK_EQ(cover_track_video_opts("/music/a.mp3").dither, 5);
-    o.dither = -1; o.gsat = 35;                                         // a gradient saturation of its own
+    o.dither = -1;
+    o.gsat = 35;                                         // a gradient saturation of its own
     set_cover_track_video_opts("/music/a.mp3", o);
     CHECK_EQ(cover_track_video_opts("/music/a.mp3").gsat, 35);
     o.gsat = -1;
@@ -367,7 +385,8 @@ TEST(video_track_effect_contrast_is_kept_per_track) {
     o.fxc = 9;                                                          // nonsense in the file: as in Settings
     set_cover_track_video_opts("/music/a.mp3", o);
     CHECK_EQ(cover_track_video_opts("/music/a.mp3").fxc, -1);
-    o.fxc = -1; o.dither = -1;
+    o.fxc = -1;
+    o.dither = -1;
     set_cover_track_video_opts("/music/a.mp3", o);                      // all default: the entry is gone
     CHECK_EQ(cover_track_video_opts("/music/a.mp3").fxc, -1);
 }
@@ -384,7 +403,9 @@ TEST(video_track_base_layer_is_kept_per_track) {
     o.base = 0;                                                         // "scanlines" chosen for this track is not "as in Settings"
     set_cover_track_video_opts("/music/a.mp3", o);
     CHECK_EQ(cover_track_video_opts("/music/a.mp3").base, 0);
-    o.base = -1; o.gsat = -1; o.chroma = 1;                             // another option set, no base: it reads as Settings, not as garbage
+    o.base = -1;
+    o.gsat = -1;
+    o.chroma = 1;                             // another option set, no base: it reads as Settings, not as garbage
     set_cover_track_video_opts("/music/a.mp3", o);
     CHECK_EQ(cover_track_video_opts("/music/a.mp3").base, -1);
     set_cover_track_video_opts("/music/a.mp3", VideoTrackOpts{});
@@ -392,7 +413,10 @@ TEST(video_track_base_layer_is_kept_per_track) {
 
 TEST(cover_scaled_keeps_several_sizes) {
     CoverImage c;
-    c.key = "test-cover"; c.w = 64; c.h = 32; c.ok = true;
+    c.key = "test-cover";
+    c.w = 64;
+    c.h = 32;
+    c.ok = true;
     c.level.assign(static_cast<size_t>(c.w) * c.h, 128);
     c.alpha.assign(c.level.size(), 255);
     c.rgb.assign(c.level.size() * 3, 100);
@@ -407,7 +431,10 @@ TEST(cover_scaled_keeps_several_sizes) {
 namespace {
 // The pictures of these tests are made and read with ffmpeg: where there is none (a CI machine), the test does nothing, like the video tests.
 bool have_ffmpeg() {
-    static const bool ok = [] { const ProcResult r = run_capture({"ffmpeg", "-version"}); return r.exit_code == 0; }();
+    static const bool ok = [] {
+        const ProcResult r = run_capture({"ffmpeg", "-version"});
+        return r.exit_code == 0;
+    }();
     return ok;
 }
 void make_png(const fs::path& p, const char* colour) {
@@ -416,7 +443,8 @@ void make_png(const fs::path& p, const char* colour) {
 }
 const CoverImage* wait_cover(const CoverRequest& rq) {
     for (int i = 0; i < 400; ++i) {
-        if (const CoverImage* c = track_cover(rq)) if (c->key.find(std::to_string(rq.store_rev)) != std::string::npos) return c;
+        if (const CoverImage* c = track_cover(rq))
+            if (c->key.find(std::to_string(rq.store_rev)) != std::string::npos) return c;
         std::this_thread::sleep_for(std::chrono::milliseconds(25));
     }
     return track_cover(rq);
@@ -433,7 +461,9 @@ TEST(cover_track_choice_changes_the_picture_and_same_path_edit_is_seen) {
     make_png(d / "b.png", "blue");
     CoverRequest rq;
     rq.path = path_utf8(d / "song.mp3");
-    rq.title = "song"; rq.album = "Nine"; rq.search = 0;
+    rq.title = "song";
+    rq.album = "Nine";
+    rq.search = 0;
     set_cover_track_choice(rq.path, path_utf8(d / "a.png"));
     rq.store_rev = cover_store_revision();
     const CoverImage* c1 = wait_cover(rq);
@@ -452,18 +482,28 @@ TEST(cover_track_choice_changes_the_picture_and_same_path_edit_is_seen) {
     CHECK(c3 != nullptr);
     CHECK(c3 && c3->rgb[1] > c3->rgb[2]);
     const CoverImage* p1 = preview_cover(path_utf8(d / "b.png"), false);
-    for (int i = 0; i < 200 && !p1; ++i) { std::this_thread::sleep_for(std::chrono::milliseconds(25)); p1 = preview_cover(path_utf8(d / "b.png"), false); }
+    for (int i = 0; i < 200 && !p1; ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(25));
+        p1 = preview_cover(path_utf8(d / "b.png"), false);
+    }
     CHECK(p1 != nullptr);
     // the chosen file edited in place with no new choice: the cover of the track is read again (within a second or two)
     std::this_thread::sleep_for(std::chrono::milliseconds(1200));
     make_png(d / "b.png", "blue");
     bool seen_blue = false;
-    for (int i = 0; i < 200 && !seen_blue; ++i) { const CoverImage* c = track_cover(rq); seen_blue = c && c->rgb[2] > c->rgb[1]; if (!seen_blue) std::this_thread::sleep_for(std::chrono::milliseconds(25)); }
+    for (int i = 0; i < 200 && !seen_blue; ++i) {
+        const CoverImage* c = track_cover(rq);
+        seen_blue = c && c->rgb[2] > c->rgb[1];
+        if (!seen_blue) std::this_thread::sleep_for(std::chrono::milliseconds(25));
+    }
     CHECK(seen_blue);
     std::this_thread::sleep_for(std::chrono::milliseconds(1200));
     make_png(d / "b.png", "red");
     const CoverImage* p2 = nullptr;
-    for (int i = 0; i < 200 && !p2; ++i) { p2 = preview_cover(path_utf8(d / "b.png"), false); if (!p2) std::this_thread::sleep_for(std::chrono::milliseconds(25)); }
+    for (int i = 0; i < 200 && !p2; ++i) {
+        p2 = preview_cover(path_utf8(d / "b.png"), false);
+        if (!p2) std::this_thread::sleep_for(std::chrono::milliseconds(25));
+    }
     CHECK(p2 && p2->rgb[0] > p2->rgb[1]);   // the preview shows the edited file
 }
 
@@ -477,11 +517,17 @@ TEST(thumbnail_fallback_uses_the_cover_first_and_the_video_frame_only_without_on
     if (std::system(("ffmpeg -loglevel quiet -y -f lavfi -i color=c=green:s=64x64:d=1:r=10 -pix_fmt yuv420p \"" + vid + "\"").c_str()) != 0) {}
     CoverRequest rq;
     rq.path = path_utf8(d / "song.mp3");
-    rq.title = "song"; rq.album = "Ten"; rq.search = 0;
-    rq.snapshot_video = vid; rq.thumb_fallback = true;
+    rq.title = "song";
+    rq.album = "Ten";
+    rq.search = 0;
+    rq.snapshot_video = vid;
+    rq.thumb_fallback = true;
     rq.store_rev = cover_store_revision();
     const CoverImage* none = nullptr;
-    for (int i = 0; i < 400 && !none; ++i) { none = track_cover(rq); if (!none) std::this_thread::sleep_for(std::chrono::milliseconds(25)); }
+    for (int i = 0; i < 400 && !none; ++i) {
+        none = track_cover(rq);
+        if (!none) std::this_thread::sleep_for(std::chrono::milliseconds(25));
+    }
     CHECK(none != nullptr);                                            // no cover: a frame of the video (green)
     CHECK(none && none->rgb[1] > none->rgb[0] && none->rgb[1] > none->rgb[2]);
     make_png(d / "cover.png", "red");
@@ -489,10 +535,15 @@ TEST(thumbnail_fallback_uses_the_cover_first_and_the_video_frame_only_without_on
     rq.store_rev = cover_store_revision();
     // (until the new picture is read, the one of the same album stays on screen: wait for the red one)
     const CoverImage* c = nullptr;
-    for (int i = 0; i < 400; ++i) { c = track_cover(rq); if (c && c->rgb[0] > c->rgb[1]) break; std::this_thread::sleep_for(std::chrono::milliseconds(25)); }
+    for (int i = 0; i < 400; ++i) {
+        c = track_cover(rq);
+        if (c && c->rgb[0] > c->rgb[1]) break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(25));
+    }
     CHECK(c && c->rgb[0] > c->rgb[1]);                                 // a cover: the cover, not the frame
     set_cover_track_choice(rq.path, kCoverNone);                       // "no cover" on purpose: the disk (the fallback must not use the frame there)
-    rq.thumb_fallback = false; rq.snapshot_video.clear();
+    rq.thumb_fallback = false;
+    rq.snapshot_video.clear();
     rq.store_rev = cover_store_revision();
     CHECK(cover_track_choice(rq.path) == kCoverNone);
 }
@@ -519,7 +570,10 @@ TEST(a_picture_that_could_not_be_read_is_tried_again_later) {
     const fs::path good = d / "good.png", pic = d / "pic.png";
     make_png(good, "red");
     const auto size = fs::file_size(good);
-    { std::ofstream o(pic, std::ios::binary); o << std::string(size, 'x'); }   // not a picture, but of the size of one
+    {
+        std::ofstream o(pic, std::ios::binary);
+        o << std::string(size, 'x');
+    }   // not a picture, but of the size of one
     const auto when = fs::last_write_time(pic);
     const std::string f = path_utf8(pic);
     const CoverImage* p = nullptr;
@@ -529,7 +583,10 @@ TEST(a_picture_that_could_not_be_read_is_tried_again_later) {
     fs::copy_file(good, pic, fs::copy_options::overwrite_existing);
     fs::last_write_time(pic, when);                         // (the same size and time: only the retry can show it)
     std::this_thread::sleep_for(std::chrono::milliseconds(5500));
-    for (int i = 0; i < 100 && !p; ++i) { p = preview_cover(f, false); if (!p) std::this_thread::sleep_for(std::chrono::milliseconds(50)); }
+    for (int i = 0; i < 100 && !p; ++i) {
+        p = preview_cover(f, false);
+        if (!p) std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
     CHECK(p != nullptr);
 }
 
@@ -576,7 +633,9 @@ TEST(a_video_uses_the_choices_and_covers_of_the_song_it_is_paired_with) {
     touch(songs / "pic.jpg");
     CoverRequest rq;
     rq.path = path_utf8(vids / "Tune.mp4");
-    rq.title = "Tune"; rq.album = "Tune Album"; rq.search = 0;
+    rq.title = "Tune";
+    rq.album = "Tune Album";
+    rq.search = 0;
     rq.store_rev = cover_store_revision();
     CHECK(resolve_cover_source(rq).none);                                   // not paired: nothing near the video
     rq.pair_path = path_utf8(songs / "Tune.mp3");
@@ -606,8 +665,16 @@ TEST(a_preview_slot_and_the_playing_slot_do_not_throw_each_other_out) {
     make_png(a / "cover.png", "red");
     make_png(b / "cover.png", "blue");
     CoverRequest ra, rb;
-    ra.path = path_utf8(a / "song.mp3"); ra.title = "song"; ra.album = "A"; ra.search = 0; ra.store_rev = cover_store_revision();
-    rb.path = path_utf8(b / "song.mp3"); rb.title = "song"; rb.album = "B"; rb.search = 0; rb.store_rev = cover_store_revision();
+    ra.path = path_utf8(a / "song.mp3");
+    ra.title = "song";
+    ra.album = "A";
+    ra.search = 0;
+    ra.store_rev = cover_store_revision();
+    rb.path = path_utf8(b / "song.mp3");
+    rb.title = "song";
+    rb.album = "B";
+    rb.search = 0;
+    rb.store_rev = cover_store_revision();
     // both are read, then asked in turn like the main screen (the playing track) and the Style Option preview (another track) do every frame
     bool got_a = false, got_b = false;
     for (int i = 0; i < 400 && !(got_a && got_b); ++i) {
@@ -672,14 +739,18 @@ TEST(cover_picture_id_is_the_pixels_not_the_request) {
     make_png(d / "red2.png", "red");
     make_png(d / "blue.png", "blue");
     CoverRequest a;
-    a.path = path_utf8(d / "one.mp3"); a.title = "one"; a.album = "X"; a.search = 0;
+    a.path = path_utf8(d / "one.mp3");
+    a.title = "one";
+    a.album = "X";
+    a.search = 0;
     set_cover_track_choice(a.path, path_utf8(d / "red.png"));
     a.store_rev = cover_store_revision();
     const CoverImage* c1 = wait_cover(a);
     CHECK(c1 != nullptr);
     const std::string id1 = c1 ? c1->id() : "", key1 = c1 ? c1->key : "";   // (the slot is reused: copies)
     CoverRequest b = a;
-    b.path = path_utf8(d / "two.mp3"); b.title = "two";
+    b.path = path_utf8(d / "two.mp3");
+    b.title = "two";
     set_cover_track_choice(b.path, path_utf8(d / "red2.png"));   // another file, the same picture
     b.store_rev = cover_store_revision();
     const CoverImage* c2 = wait_cover(b);

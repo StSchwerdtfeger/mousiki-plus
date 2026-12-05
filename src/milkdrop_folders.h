@@ -10,7 +10,7 @@
 #include <vector>
 #include "path_utf8.h"
 
-namespace muisc {
+namespace mousiki {
 namespace mdf {
 
 inline std::filesystem::path dir_of(const std::filesystem::path& config_dir) { return config_dir / "milkdrop_folders"; }
@@ -19,14 +19,19 @@ inline std::filesystem::path dir_of(const std::filesystem::path& config_dir) { r
 inline std::string clean_name(const std::string& in) {
     std::string n;
     for (char c : in) {
-        if (c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|' || static_cast<unsigned char>(c) < 32) continue;
+        if (c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|' || static_cast<unsigned char>(c) < 32)
+            continue;
         n += c;
     }
     while (!n.empty() && (n.back() == ' ' || n.back() == '.')) n.pop_back();
     size_t b = 0;
     while (b < n.size() && (n[b] == ' ' || n[b] == '.')) ++b;
     n.erase(0, b);
-    if (n.size() > 40) { n.resize(40); while (!n.empty() && (static_cast<unsigned char>(n.back()) & 0xC0) == 0x80) n.pop_back(); if (!n.empty() && static_cast<unsigned char>(n.back()) >= 0xC0) n.pop_back(); }
+    if (n.size() > 40) {
+        n.resize(40);
+        while (!n.empty() && (static_cast<unsigned char>(n.back()) & 0xC0) == 0x80) n.pop_back();
+        if (!n.empty() && static_cast<unsigned char>(n.back()) >= 0xC0) n.pop_back();
+    }
     std::string l;
     for (char c : n) l += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     if (l == "favourites" || l == "favorites" || l == "recommended") return std::string();
@@ -104,4 +109,4 @@ inline bool remove_folder(const std::filesystem::path& config_dir, const std::st
 }
 
 }  // namespace mdf
-}  // namespace muisc
+}  // namespace mousiki

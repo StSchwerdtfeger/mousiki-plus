@@ -26,7 +26,7 @@
 #include <cstdio>
 #include <sstream>
 
-namespace muisc {
+namespace mousiki {
 
 using cli::Origin;
 
@@ -73,13 +73,19 @@ std::string App::cli_run(const std::string& raw, Origin origin, const std::strin
     const std::string line = cli::trim(raw);
     if (line.empty()) return "";
     if (origin == Origin::Typed) {
-        cli_up_ = 0; console_cli_up_ = 0;
+        cli_up_ = 0;
+        console_cli_up_ = 0;
         cli_out_.push_back("> " + line);
         if (cli_hist_.empty() || cli_hist_.back() != line) cli_hist_.push_back(line);
         if (cli_hist_.size() > 100) cli_hist_.pop_front();
         cli_hist_pos_ = -1;
     }
-    log_event(std::string("CLI") + (origin == Origin::Typed ? "" : origin == Origin::Script ? " (script)" : origin == Origin::Network ? " (network)" : " (remote)") + ": " + line);
+    log_event(std::string("CLI") +
+              (origin == Origin::Typed         ? ""
+                   : origin == Origin::Script  ? " (script)"
+                   : origin == Origin::Network ? " (network)"
+                                               : " (remote)") +
+              ": " + line);
     cli::Job job;
     job.origin = origin;
     job.reply_id = reply_id;
@@ -100,7 +106,12 @@ void App::cli_finish(cli::Job& job) {
 void App::cli_step(cli::Job& job) {
     job.waiting = false;
     while (!job.lines.empty()) {
-        if (++job.executed > 1000) { job.failed = true; job.lines.clear(); job.out.push_back("error: more than 1000 lines in one run (a script that calls itself?)"); break; }
+        if (++job.executed > 1000) {
+            job.failed = true;
+            job.lines.clear();
+            job.out.push_back("error: more than 1000 lines in one run (a script that calls itself?)");
+            break;
+        }
         bool soft = false;
         const std::string line = cli::script_line(job.lines.front(), soft);
         job.lines.pop_front();
@@ -141,7 +152,11 @@ void App::cli_step(cli::Job& job) {
             for (std::string l; std::getline(in, l);) cliov_->out.push_back("  " + l);
             while (cliov_->out.size() > 100) cliov_->out.erase(cliov_->out.begin());
         }
-        if (!ok && !soft) { job.failed = true; job.lines.clear(); break; }
+        if (!ok && !soft) {
+            job.failed = true;
+            job.lines.clear();
+            break;
+        }
         if (job.waiting) break;
     }
 }
@@ -161,21 +176,30 @@ void App::cli_tick() {
             for (const std::string& l : lines) job.lines.push_back(l);
             log_event("CLI: running startup.cli (" + std::to_string(lines.size()) + " lines)");
             cli_step(job);
-            if (job.lines.empty() && !job.waiting) cli_finish(job); else cli_jobs_.push_back(std::move(job));
+            if (job.lines.empty() && !job.waiting) cli_finish(job);
+            else cli_jobs_.push_back(std::move(job));
         }
     }
     for (size_t i = 0; i < cli_timers_.size();) {
-        if (cli_timers_[i].at > now) { ++i; continue; }
+        if (cli_timers_[i].at > now) {
+            ++i;
+            continue;
+        }
         const cli::Timer t = cli_timers_[i];
         cli_timers_.erase(cli_timers_.begin() + static_cast<long>(i));
         cli_run(t.line, t.origin == Origin::Typed ? Origin::Script : t.origin);   // (a timer was set by a person, but nobody is there to confirm)
     }
     for (size_t i = 0; i < cli_jobs_.size();) {
         cli::Job& j = cli_jobs_[i];
-        if (j.waiting && j.wait_until > now) { ++i; continue; }
+        if (j.waiting && j.wait_until > now) {
+            ++i;
+            continue;
+        }
         cli_step(j);
-        if (j.lines.empty() && !j.waiting) { cli_finish(j); cli_jobs_.erase(cli_jobs_.begin() + static_cast<long>(i)); }
-        else ++i;
+        if (j.lines.empty() && !j.waiting) {
+            cli_finish(j);
+            cli_jobs_.erase(cli_jobs_.begin() + static_cast<long>(i));
+        } else ++i;
     }
     cli_hooks_tick();
 }
@@ -195,8 +219,10 @@ void App::cli_hooks_tick() {
         const CliHookSnap& o = cli_hook_snap_;
         std::vector<std::string> ev;
         const auto t = std::chrono::steady_clock::now();
-        if (now.has && (!o.has || o.key != now.key)) { cli_hook_track_pending_ = true; cli_hook_track_at_ = t; }
-        else if (now.has && o.has && now.paused != o.paused) {
+        if (now.has && (!o.has || o.key != now.key)) {
+            cli_hook_track_pending_ = true;
+            cli_hook_track_at_ = t;
+        } else if (now.has && o.has && now.paused != o.paused) {
             if (t - cli_hook_track_at_ > std::chrono::milliseconds(800)) ev.push_back(now.paused ? "pause" : "resume");
         }
         if (o.has && !now.has) ev.push_back("idle");
@@ -217,19 +243,28 @@ void App::cli_fire_hook(const std::string& event) {
     if (!cli::read_script("hooks", lines, err)) return;
     const std::vector<cli::Hook> hooks = cli::parse_hooks(lines);
     std::vector<std::string> run;
-    for (const cli::Hook& h : hooks) if (h.event == event) run.push_back(h.chain);
+    for (const cli::Hook& h : hooks)
+        if (h.event == event) run.push_back(h.chain);
     if (run.empty()) return;
     if (!cli_hook_limit_.allow(std::chrono::steady_clock::now())) {
-        if (!cli_hook_warned_) { cli_hook_warned_ = true; log_event("CLI: hooks paused: more than 8 runs in 10 s (does a hook cause its own event?)"); }
+        if (!cli_hook_warned_) {
+            cli_hook_warned_ = true;
+            log_event("CLI: hooks paused: more than 8 runs in 10 s (does a hook cause its own event?)");
+        }
         return;
     }
     cli_hook_warned_ = false;
     const TrackMetadata md = has_track_ ? display_metadata() : TrackMetadata{};
-    const std::map<std::string, std::string> vals = {
-        {"title", has_track_ ? md.name : std::string()}, {"artist", has_track_ && md.artist != "-" ? md.artist : std::string()},
-        {"album", has_track_ && md.album != "-" ? md.album : std::string()},
-        {"state", !has_track_ ? "stopped" : player_.is_paused() ? "paused" : "playing"}, {"volume", std::to_string(player_.volume())},
-        {"queue", std::to_string(queue_.size())}, {"position", std::to_string(static_cast<int>(has_track_ ? player_.poll_elapsed() : 0.0))}};
+    const std::map<std::string, std::string> vals = {{"title", has_track_ ? md.name : std::string()},
+                                                     {"artist", has_track_ && md.artist != "-" ? md.artist : std::string()},
+                                                     {"album", has_track_ && md.album != "-" ? md.album : std::string()},
+                                                     {"state",
+                                                      !has_track_               ? "stopped"
+                                                          : player_.is_paused() ? "paused"
+                                                                                : "playing"},
+                                                     {"volume", std::to_string(player_.volume())},
+                                                     {"queue", std::to_string(queue_.size())},
+                                                     {"position", std::to_string(static_cast<int>(has_track_ ? player_.poll_elapsed() : 0.0))}};
     for (const std::string& chain : run) {
         cli::Job job;
         job.origin = Origin::Script;
@@ -237,13 +272,17 @@ void App::cli_fire_hook(const std::string& event) {
         job.lines.push_back(cli::expand_hook(chain, vals));
         log_event("CLI hook " + event + ": " + job.lines.front());
         cli_step(job);
-        if (job.lines.empty() && !job.waiting) cli_finish(job); else cli_jobs_.push_back(std::move(job));
+        if (job.lines.empty() && !job.waiting) cli_finish(job);
+        else cli_jobs_.push_back(std::move(job));
     }
 }
 
 std::string App::cli_exec(const std::string& line_in, cli::Job& job, bool& ok, bool forced) {
     std::string line = cli::trim(line_in);
-    auto fail = [&](const std::string& m) { ok = false; return m; };
+    auto fail = [&](const std::string& m) {
+        ok = false;
+        return m;
+    };
     // "Title - Artist  01:23/03:45  vol 60%": what the playback commands answer with (the user sees what happened, not just "ok")
     auto track_line = [this]() { return cli_track_line(); };
 
@@ -261,7 +300,9 @@ std::string App::cli_exec(const std::string& line_in, cli::Job& job, bool& ok, b
         const bool late = load_in_progress_.load();   // (still loading after the longest wait: the answer says so)
         job.load_waits = 0;
         const std::string cmd = job.settle_cmd, text = job.settle_text, was = job.settle_was;
-        job.settle_cmd.clear(); job.settle_text.clear(); job.settle_was.clear();
+        job.settle_cmd.clear();
+        job.settle_text.clear();
+        job.settle_was.clear();
         if (late) return cmd + ": the title is still loading (it plays when it is there)";
         if (!text.empty()) return text;
         const std::string now = has_track_ ? display_metadata().name : std::string();
@@ -279,7 +320,10 @@ std::string App::cli_exec(const std::string& line_in, cli::Job& job, bool& ok, b
         if (const std::string why = cli::network_refusal(name, arg); !why.empty()) return fail(why);
     }
     // the aliases of the user (aliases.cli): a name that is none of the commands
-    if (!cli_aliases_loaded_) { cli_aliases_ = cli::load_aliases(); cli_aliases_loaded_ = true; }
+    if (!cli_aliases_loaded_) {
+        cli_aliases_ = cli::load_aliases();
+        cli_aliases_loaded_ = true;
+    }
     if (!find_cmd(name)) {
         const auto it = cli_aliases_.find(name);
         if (it != cli_aliases_.end()) {
@@ -303,14 +347,19 @@ std::string App::cli_exec(const std::string& line_in, cli::Job& job, bool& ok, b
 
     // A command that starts a title waits while another title is still loading (the app would refuse it -- "still loading the previous track" --
     // and the answer would claim that it worked); `track n` says at once when the list has no title n.
-    const bool starts_title = !audiobook_ && (name == "next" || name == "prev" || name == "shuffle" || name == "track" ||
-                                              (name == "play" && !arg.empty() && !numeric_arg(arg)));
+    const bool starts_title =
+        !audiobook_ && (name == "next" || name == "prev" || name == "shuffle" || name == "track" || (name == "play" && !arg.empty() && !numeric_arg(arg)));
     if (name == "track" && !audiobook_) {
         const int k = static_cast<int>(remote::number(arg, 0));
-        if (k < 1 || k > static_cast<int>(local_view_.size())) return fail("track " + arg + ": no such title (the list has " + std::to_string(local_view_.size()) + ")");
+        if (k < 1 || k > static_cast<int>(local_view_.size()))
+            return fail("track " + arg + ": no such title (the list has " + std::to_string(local_view_.size()) + ")");
     }
     if (starts_title) {
-        if (load_in_progress_.load() && job.load_waits < cli::kMaxLoadWaits) { ++job.load_waits; job.retry = true; return std::string(); }
+        if (load_in_progress_.load() && job.load_waits < cli::kMaxLoadWaits) {
+            ++job.load_waits;
+            job.retry = true;
+            return std::string();
+        }
         if (load_in_progress_.load()) return fail(name + ": the previous title is still loading (try again in a moment)");
         job.load_waits = 0;
     }
@@ -318,7 +367,8 @@ std::string App::cli_exec(const std::string& line_in, cli::Job& job, bool& ok, b
 
     // the command itself: its handler (the commands with an answer of their own), else a command of the player (cli_player_command)
     CliCall call{name, arg, job, ok, forced};
-    for (const auto& [n, h] : cli_handlers()) if (name == n) return (this->*h)(call);
+    for (const auto& [n, h] : cli_handlers())
+        if (name == n) return (this->*h)(call);
     return cli_player_command(call);
 }
 
@@ -393,9 +443,8 @@ const std::vector<std::pair<const char*, App::CliAnswer>>& App::cli_answers() {
 std::string App::cli_track_line() const {
     if (!has_track_) return std::string();
     const TrackMetadata md = display_metadata();
-    return md.name + (md.artist != "-" && !md.artist.empty() ? " - " + md.artist : std::string())
-           + "  " + clock_text(player_.poll_elapsed()) + "/" + clock_text(static_cast<double>(total_sec_))
-           + "  vol " + std::to_string(player_.volume()) + "%" + (muted_ ? " (muted)" : "");
+    return md.name + (md.artist != "-" && !md.artist.empty() ? " - " + md.artist : std::string()) + "  " + clock_text(player_.poll_elapsed()) + "/" +
+        clock_text(static_cast<double>(total_sec_)) + "  vol " + std::to_string(player_.volume()) + "%" + (muted_ ? " (muted)" : "");
 }
 
 std::string App::cli_state_word() const { return !has_track_ ? "stopped" : player_.is_paused() ? "paused" : "playing"; }
@@ -403,7 +452,9 @@ std::string App::cli_state_word() const { return !has_track_ ? "stopped" : playe
 // The command has started a title (it loads in the background): the answer waits for it (see Job::settle_cmd). false: nothing is loading.
 bool App::cli_settle(cli::Job& job, const std::string& cmd, const std::string& text, const std::string& was) {
     if (!load_in_progress_.load()) return false;
-    job.settle_cmd = cmd; job.settle_text = text; job.settle_was = was;
+    job.settle_cmd = cmd;
+    job.settle_text = text;
+    job.settle_was = was;
     job.load_waits = 0;
     job.lines.push_front(cli::kSettleLine);
     job.silent = true;
@@ -425,9 +476,11 @@ std::string App::cli_player_command(CliCall& call) {
     was.mode = settings_.play_mode;
     remote_apply({name, arg, "", false});
     if (name == "quit") return "bye";
-    if ((name == "next" || name == "prev" || name == "shuffle" || name == "track") && !audiobook_ && cli_settle(call.job, name, "", was.title)) return std::string();
+    if ((name == "next" || name == "prev" || name == "shuffle" || name == "track") && !audiobook_ && cli_settle(call.job, name, "", was.title))
+        return std::string();
     const std::string tl = cli_track_line();
-    for (const auto& [n, h] : cli_answers()) if (name == n) return (this->*h)(call, was, tl);
+    for (const auto& [n, h] : cli_answers())
+        if (name == n) return (this->*h)(call, was, tl);
     return "ok: " + name + (arg.empty() ? std::string() : " " + arg);
 }
 
@@ -513,7 +566,9 @@ std::string App::cli_cmd_hooks(CliCall& /*call*/) {
     std::string err;
     std::string evs;
     for (const std::string& e : cli::hook_events()) evs += (evs.empty() ? "" : " ") + e;
-    if (!cli::read_script("hooks", hl, err)) return "no hooks yet. Write them with `edit hooks`, one per line:  on <event> = <commands>   (events: " + evs + ";  {title} {artist} {album} {state} {volume} {queue} {position} are filled in)";
+    if (!cli::read_script("hooks", hl, err))
+        return "no hooks yet. Write them with `edit hooks`, one per line:  on <event> = <commands>   (events: " + evs +
+            ";  {title} {artist} {album} {state} {volume} {queue} {position} are filled in)";
     const std::vector<cli::Hook> hs = cli::parse_hooks(hl);
     if (hs.empty()) return "hooks.cli has no usable line. Format:  on <event> = <commands>   (events: " + evs + ")";
     std::string r = std::to_string(hs.size()) + (hs.size() == 1 ? " hook:" : " hooks:");
@@ -525,16 +580,26 @@ std::string App::cli_cmd_timers(CliCall& /*call*/) {
     if (cli_timers_.empty()) return "no timers";
     std::string r;
     const auto now = std::chrono::steady_clock::now();
-    for (const cli::Timer& t : cli_timers_) r += (r.empty() ? "" : "\n") + std::string("timer ") + std::to_string(t.id) + ": in " + cli::duration_text(std::max(0.0, std::chrono::duration<double>(t.at - now).count())) + " -- " + t.line;
+    for (const cli::Timer& t : cli_timers_)
+        r += (r.empty() ? "" : "\n") + std::string("timer ") + std::to_string(t.id) + ": in " +
+            cli::duration_text(std::max(0.0, std::chrono::duration<double>(t.at - now).count())) + " -- " + t.line;
     return r;
 }
 
 std::string App::cli_cmd_cancel(CliCall& call) {
     const std::string& arg = call.arg;
     auto fail = [&call](const std::string& m) { return call.fail(m); };
-    if (arg.empty() || ascii_lower_str(arg) == "all") { const size_t n = cli_timers_.size(); cli_timers_.clear(); return "cancelled " + std::to_string(n) + (n == 1 ? " timer" : " timers"); }
-    const int id = muisc::atoi_safe(arg.c_str());
-    for (size_t i = 0; i < cli_timers_.size(); ++i) if (cli_timers_[i].id == id) { cli_timers_.erase(cli_timers_.begin() + static_cast<long>(i)); return "cancelled timer " + std::to_string(id); }
+    if (arg.empty() || ascii_lower_str(arg) == "all") {
+        const size_t n = cli_timers_.size();
+        cli_timers_.clear();
+        return "cancelled " + std::to_string(n) + (n == 1 ? " timer" : " timers");
+    }
+    const int id = mousiki::atoi_safe(arg.c_str());
+    for (size_t i = 0; i < cli_timers_.size(); ++i)
+        if (cli_timers_[i].id == id) {
+            cli_timers_.erase(cli_timers_.begin() + static_cast<long>(i));
+            return "cancelled timer " + std::to_string(id);
+        }
     return fail("no timer " + arg);
 }
 
@@ -551,8 +616,15 @@ std::string App::cli_cmd_if(CliCall& call) {
         std::string probe = cond.empty() ? w[k] : cond + " " + w[k];
         bool cok = false;
         cli::eval_condition(probe, cli_state(), cok);
-        if (cok) { cond = probe; ++k; break; }
-        if (lw == "not" || lw == "!") { cond = cond.empty() ? "!" : cond + " !"; continue; }
+        if (cok) {
+            cond = probe;
+            ++k;
+            break;
+        }
+        if (lw == "not" || lw == "!") {
+            cond = cond.empty() ? "!" : cond + " !";
+            continue;
+        }
         return fail("if: not a condition: " + probe + " (playing paused stopped muted unmuted queue-empty queue-nonempty volume>50 ...)");
     }
     if (k >= w.size()) return fail("if <condition> <command>");
@@ -666,9 +738,16 @@ std::string App::cli_cmd_open(CliCall& call) {
     const std::string w = ascii_lower_str(arg);
     if (mode_ != Mode::Browse && mode_ != Mode::Search && mode_ != Mode::Console) return fail("close the open screen first (ESC)");
     if (w == "console") mode_ = Mode::Console;
-    else if (w == "settings") { settings_open(); mode_ = Mode::Settings; settings_tab_ = 0; settings_row_ = 0; settings_col_ = 0; }
-    else if (w == "cheatsheet" || w == "keys") { mode_ = Mode::Cheatsheet; cheat_->searching = false; }
-    else if (w == "wizard") wizard_open();
+    else if (w == "settings") {
+        settings_open();
+        mode_ = Mode::Settings;
+        settings_tab_ = 0;
+        settings_row_ = 0;
+        settings_col_ = 0;
+    } else if (w == "cheatsheet" || w == "keys") {
+        mode_ = Mode::Cheatsheet;
+        cheat_->searching = false;
+    } else if (w == "wizard") wizard_open();
     else if (w == "history") history_open();
     else if (w == "queue") queue_overlay_open();
     else if (w == "folders") folder_overlay_open();
@@ -688,7 +767,12 @@ std::string App::cli_cmd_window(CliCall& call) {
     const std::string& which = w[0];
     const std::string how = w.size() > 1 ? w[1] : "toggle";
     if (how != "on" && how != "off" && how != "toggle" && how != "open" && how != "close") return fail("window " + which + " on | off | toggle");
-    struct W { const char* name; const char* alt; bool (*running)(); void (App::*toggle)(); };
+    struct W {
+        const char* name;
+        const char* alt;
+        bool (*running)();
+        void (App::*toggle)();
+    };
     static const W kWins[] = {
         {"scope", "oscilloscope", &scope_window_running, &App::scope_window_toggle},
         {"spectro", "spectrogram", &spectro_window_running, &App::spectro_window_toggle},
@@ -698,13 +782,19 @@ std::string App::cli_cmd_window(CliCall& call) {
     };
     const bool all = which == "all";
     const W* one = nullptr;
-    for (const W& x : kWins) if (which == x.name || (x.alt[0] && which == x.alt)) one = &x;
+    for (const W& x : kWins)
+        if (which == x.name || (x.alt[0] && which == x.alt)) one = &x;
     if (!all && !one) return fail("window: scope | spectro | milkdrop | chladni | video | all");
     bool want_on;
     if (how == "on" || how == "open") want_on = true;
     else if (how == "off" || how == "close") want_on = false;
-    else if (all) { bool any = false; for (const W& x : kWins) any = any || x.running(); want_on = !any; }   // (toggle all: all closed -> open them; any open -> close them)
-    else want_on = !one->running();
+    else if (all) {
+        bool any = false;
+        for (const W& x : kWins) any = any || x.running();
+        want_on = !any;
+    }   // (toggle all: all closed -> open them; any open -> close them)
+    else
+        want_on = !one->running();
     std::string done;
     for (const W& x : kWins) {
         if (!all && &x != one) continue;
@@ -764,7 +854,8 @@ std::string App::cli_cmd_play(CliCall& call) {
         if (hits.empty()) return fail("no local title matches \"" + arg + "\"");
         const std::string was = has_track_ ? display_metadata().name : std::string();
         start_local_track(hits.front());
-        const std::string text = "playing " + hits.front().title + with_artist(hits.front().folder_artist) + (hits.size() > 1 ? "  (+" + std::to_string(hits.size() - 1) + " more matches)" : std::string());
+        const std::string text = "playing " + hits.front().title + with_artist(hits.front().folder_artist) +
+            (hits.size() > 1 ? "  (+" + std::to_string(hits.size() - 1) + " more matches)" : std::string());
         if (settle("play", text, was)) return std::string();   // (the answer comes when the title has loaded: `play x; seek 30` seeks in x)
         return text;
     }
@@ -781,10 +872,14 @@ std::string App::cli_cmd_queue(CliCall& call) {
     const bool forced = call.forced;
     auto fail = [&call](const std::string& m) { return call.fail(m); };
     std::string sub = arg, rest;
-    if (const size_t sp = arg.find_first_of(" \t"); sp != std::string::npos) { sub = arg.substr(0, sp); rest = cli::unquote(cli::trim(arg.substr(sp + 1))); }
+    if (const size_t sp = arg.find_first_of(" \t"); sp != std::string::npos) {
+        sub = arg.substr(0, sp);
+        rest = cli::unquote(cli::trim(arg.substr(sp + 1)));
+    }
     const std::string ls = ascii_lower_str(sub);
     if (arg.empty() || ls == "list") {
-        std::string r = "queue: " + std::to_string(queue_.size()) + (queue_.size() == 1 ? " title" : " titles") + " (file names are shown for local files; SHIFT+↑↓ scrolls the output)";
+        std::string r = "queue: " + std::to_string(queue_.size()) + (queue_.size() == 1 ? " title" : " titles") +
+            " (file names are shown for local files; SHIFT+↑↓ scrolls the output)";
         for (size_t i = 0; i < queue_.size() && i < 100; ++i) {
             const QueueItem& q = queue_[i];
             const std::string name = q.is_local && !q.local_path.empty() ? path_utf8(q.local_path.filename()) : q.title;
@@ -795,14 +890,22 @@ std::string App::cli_cmd_queue(CliCall& call) {
     }
     if (ls == "clear") {
         if (!forced && job.origin != Origin::Typed) return fail("queue clear needs `force queue clear` in a script or from outside");
-        if (!forced) { cli_confirm_.line = "queue clear"; cli_confirm_.until = std::chrono::steady_clock::now() + std::chrono::seconds(20); return fail("queue clear cannot be undone here: type yes (within 20 s), or force queue clear"); }
+        if (!forced) {
+            cli_confirm_.line = "queue clear";
+            cli_confirm_.until = std::chrono::steady_clock::now() + std::chrono::seconds(20);
+            return fail("queue clear cannot be undone here: type yes (within 20 s), or force queue clear");
+        }
         const size_t n = queue_.size();
         remote_apply({"clear-queue", "1", "", false});
         return "queue cleared (" + std::to_string(n) + ")";
     }
-    if (ls == "shuffle") { if (queue_.size() < 2) return fail("nothing to shuffle"); queue_shuffle_order(); return "queue shuffled"; }
+    if (ls == "shuffle") {
+        if (queue_.size() < 2) return fail("nothing to shuffle");
+        queue_shuffle_order();
+        return "queue shuffled";
+    }
     if (ls == "remove") {
-        const int n = muisc::atoi_safe(rest.c_str());
+        const int n = mousiki::atoi_safe(rest.c_str());
         if (n < 1 || n > static_cast<int>(queue_.size())) return fail("queue remove <1.." + std::to_string(queue_.size()) + ">");
         const std::string t = queue_[static_cast<size_t>(n - 1)].title;
         queue_.erase(queue_.begin() + (n - 1));
@@ -817,12 +920,19 @@ std::string App::cli_cmd_queue(CliCall& call) {
     if (hits.empty()) return fail("no local title matches \"" + q + "\"");
     const LocalTrack& t = hits.front();
     QueueItem item{true, t.title, t.folder_artist, t.path, "", false, ""};
-    { std::string note; if (!queue_pair_filter(item, &note)) return fail(note); }
+    {
+        std::string note;
+        if (!queue_pair_filter(item, &note)) return fail(note);
+    }
     const std::string item_title_for_reply = item.title, item_artist_for_reply = item.artist;
-    if (next) { const int pos = std::clamp(qst_.next_run, 0, static_cast<int>(queue_.size())); queue_.insert(queue_.begin() + pos, std::move(item)); ++qst_.next_run; }
-    else queue_.push_back(std::move(item));
+    if (next) {
+        const int pos = std::clamp(qst_.next_run, 0, static_cast<int>(queue_.size()));
+        queue_.insert(queue_.begin() + pos, std::move(item));
+        ++qst_.next_run;
+    } else queue_.push_back(std::move(item));
     clamp_queue_selected();
-    return std::string(next ? "queued next: " : "queued ") + item_title_for_reply + with_artist(item_artist_for_reply) + "  (queue " + std::to_string(queue_.size()) + ")";
+    return std::string(next ? "queued next: " : "queued ") + item_title_for_reply + with_artist(item_artist_for_reply) + "  (queue " +
+        std::to_string(queue_.size()) + ")";
 }
 
 std::string App::cli_cmd_filter(CliCall& call) {
@@ -878,7 +988,8 @@ std::string App::cli_ans_next(CliCall& call, const CliWas& was, const std::strin
     if (!has_track_) return std::string(name == "next" ? "no next title" : "no previous title") + (was_queue ? "" : " (queue empty)");
     // (a title that was started is answered by the settle line above; getting here with the same title means nothing was started)
     if (!was_title.empty() && was_title == display_metadata().name)
-        return std::string("no ") + (name == "next" ? "next" : "previous") + " title: " + (name == "next" ? "the list ends here" : "this is the first title") + " (playback mode " + play_mode_name(settings_.play_mode) + ")  " + tl;
+        return std::string("no ") + (name == "next" ? "next" : "previous") + " title: " + (name == "next" ? "the list ends here" : "this is the first title") +
+            " (playback mode " + play_mode_name(settings_.play_mode) + ")  " + tl;
     return std::string(name == "next" ? "next: " : "previous: ") + tl + (was_title.empty() ? "" : "  (was: " + was_title + ")");
 }
 
@@ -907,13 +1018,13 @@ std::string App::cli_ans_volume(CliCall& /*call*/, const CliWas& was, const std:
 
 std::string App::cli_ans_mute(CliCall& /*call*/, const CliWas& was, const std::string& /*track*/) {
     const auto& was_muted = was.muted;
-    
+
     return std::string(muted_ ? "muted" : "sound on") + (was_muted == muted_ ? " (was already)" : "") + "  volume " + std::to_string(player_.volume()) + "%";
 }
 
 std::string App::cli_ans_playback_mode(CliCall& /*call*/, const CliWas& was, const std::string& /*track*/) {
     const auto& was_mode = was.mode;
-    
+
     return std::string("playback mode: ") + play_mode_name(was_mode) + " -> " + play_mode_name(settings_.play_mode);
 }
 
@@ -955,32 +1066,61 @@ std::string App::cli_complete(const std::string& line_in) {
     size_t lead = 0;
     while (lead < line_in.size() && line_in[lead] == ' ') ++lead;
     const std::string line = line_in.substr(lead);
-    if (!cli_aliases_loaded_) { cli_aliases_ = cli::load_aliases(); cli_aliases_loaded_ = true; }
+    if (!cli_aliases_loaded_) {
+        cli_aliases_ = cli::load_aliases();
+        cli_aliases_loaded_ = true;
+    }
     auto complete_from = [&](const std::string& w, const std::vector<std::string>& pool, std::string& out) {
         const std::string lw = ascii_lower_str(w);
         std::vector<std::string> hit;
-        for (const std::string& k : pool) if (ascii_lower_str(k).rfind(lw, 0) == 0) hit.push_back(k);
-        if (hit.empty()) { cli_reply_ = "nothing starts with \"" + w + "\""; return false; }
+        for (const std::string& k : pool)
+            if (ascii_lower_str(k).rfind(lw, 0) == 0) hit.push_back(k);
+        if (hit.empty()) {
+            cli_reply_ = "nothing starts with \"" + w + "\"";
+            return false;
+        }
         std::string common = hit.front();
-        for (const std::string& h : hit) { size_t n = 0; while (n < common.size() && n < h.size() && ascii_lower_str(common.substr(n, 1)) == ascii_lower_str(h.substr(n, 1))) ++n; common.resize(n); }
+        for (const std::string& h : hit) {
+            size_t n = 0;
+            while (n < common.size() && n < h.size() && ascii_lower_str(common.substr(n, 1)) == ascii_lower_str(h.substr(n, 1))) ++n;
+            common.resize(n);
+        }
         out = common + (hit.size() == 1 ? " " : "");
-        if (hit.size() > 1) { for (size_t i = 0; i < hit.size() && i < 8; ++i) cli_reply_ += (i ? "  " : "") + hit[i]; if (hit.size() > 8) cli_reply_ += " ..."; }
+        if (hit.size() > 1) {
+            for (size_t i = 0; i < hit.size() && i < 8; ++i) cli_reply_ += (i ? "  " : "") + hit[i];
+            if (hit.size() > 8) cli_reply_ += " ...";
+        }
         return true;
     };
     std::vector<std::string> words;
     for (const Cmd& c : cli::commands()) words.push_back(c.name);
-    for (const auto& [k, v] : cli_aliases_) { (void)v; words.push_back(k); }
+    for (const auto& [k, v] : cli_aliases_) {
+        (void)v;
+        words.push_back(k);
+    }
     const size_t sp = line.find(' ');
     std::string out;
     if (sp == std::string::npos) {
         if (line.empty() || !complete_from(line, words, out)) return "";
-        if (out == line) { for (const std::string& k : words) if (ascii_lower_str(line) == ascii_lower_str(k)) return line + " "; return ""; }   // (already the whole word: the space after it)
+        if (out == line) {
+            for (const std::string& k : words)
+                if (ascii_lower_str(line) == ascii_lower_str(k)) return line + " ";
+            return "";
+        }   // (already the whole word: the space after it)
         return out;
     }
     const std::string cmd = ascii_lower_str(line.substr(0, sp));
     const std::string arg = cli::trim(line.substr(sp + 1));
-    if (cmd == "help") { std::vector<std::string> p; for (const Cmd& c : cli::commands()) p.push_back(c.name); if (arg.empty() || !complete_from(arg, p, out)) return ""; return "help " + out; }
-    if (cmd == "run" || cmd == "edit") { if (arg.empty() || !complete_from(arg, cli::script_names(), out)) return ""; return cmd + " " + out; }
+    if (cmd == "help") {
+        std::vector<std::string> p;
+        for (const Cmd& c : cli::commands()) p.push_back(c.name);
+        if (arg.empty() || !complete_from(arg, p, out)) return "";
+        return "help " + out;
+    }
+    if (cmd == "run" || cmd == "edit") {
+        if (arg.empty() || !complete_from(arg, cli::script_names(), out)) return "";
+        return cmd + " " + out;
+    }
     if (cmd == "set" || cmd == "get") {
         if (arg.find(' ') != std::string::npos || arg.empty()) return "";
         if (!complete_from(arg, cli_setting_names(), out)) return "";
@@ -988,7 +1128,10 @@ std::string App::cli_complete(const std::string& line_in) {
     }
     if ((cmd == "play" || cmd == "queue" || cmd == "q" || cmd == "search" || cmd == "s") && !arg.empty() && !audiobook_) {
         const std::vector<LocalTrack> hits = filter_and_rank_local_view(arg);
-        if (hits.empty()) { cli_reply_ = "no local title matches \"" + arg + "\""; return ""; }
+        if (hits.empty()) {
+            cli_reply_ = "no local title matches \"" + arg + "\"";
+            return "";
+        }
         cli_reply_ = hits.size() > 1 ? std::to_string(hits.size()) + " matches" : std::string();
         return cmd + " " + hits.front().title;
     }
@@ -1000,58 +1143,91 @@ std::string App::cli_complete(const std::string& line_in) {
 //   filter save <name> <query>    permanent         filter remove <name>          (either kind)
 //   filter use <name>             the library pane shows it now          filter off      back to the folder order
 std::string App::cli_filter(const std::string& arg_in, cli::Origin, bool& ok) {
-    auto fail = [&ok](const std::string& m) { ok = false; return m; };
+    auto fail = [&ok](const std::string& m) {
+        ok = false;
+        return m;
+    };
     lib_filters_sync();
     std::string rest = cli::trim(arg_in), sub;
-    if (const size_t sp = rest.find_first_of(" \t"); sp != std::string::npos) { sub = rest.substr(0, sp); rest = cli::trim(rest.substr(sp + 1)); }
-    else { sub = rest; rest.clear(); }
+    if (const size_t sp = rest.find_first_of(" \t"); sp != std::string::npos) {
+        sub = rest.substr(0, sp);
+        rest = cli::trim(rest.substr(sp + 1));
+    } else {
+        sub = rest;
+        rest.clear();
+    }
     sub = ascii_lower_str(sub);
     const char* const kHow = "words, \"a phrase\", -excluded, artist: title: album: year:1990-1999 folder: file: type:flac path:";
     if (sub.empty() || sub == "list") {
-        if (lib_filters_.empty()) return std::string("no filters.  filter add <name> <query>  (this session)  or  filter save <name> <query>  (permanent); query: ") + kHow;
+        if (lib_filters_.empty())
+            return std::string("no filters.  filter add <name> <query>  (this session)  or  filter save <name> <query>  (permanent); query: ") + kHow;
         std::string r;
-        for (const auto& e : lib_filters_) r += (r.empty() ? "" : "\n") + std::string(ascii_lower_str(e.name) == ascii_lower_str(lib_filter_active_) && local_sort_mode_ == kSortFilter ? "* " : "  ")
-                                                + e.name + " = " + e.query + "   (" + (e.permanent ? "permanent" : "this session") + ")";
+        for (const auto& e : lib_filters_)
+            r += (r.empty() ? "" : "\n") +
+                std::string(ascii_lower_str(e.name) == ascii_lower_str(lib_filter_active_) && local_sort_mode_ == kSortFilter ? "* " : "  ") + e.name + " = " +
+                e.query + "   (" + (e.permanent ? "permanent" : "this session") + ")";
         return r;
     }
     if (sub == "add" || sub == "save" || sub == "temp" || sub == "temporary" || sub == "permanent") {
         const bool permanent = sub == "save" || sub == "permanent";
         std::string nm, q;
-        if (const size_t eq = rest.find('='); eq != std::string::npos) { nm = cli::trim(rest.substr(0, eq)); q = cli::trim(rest.substr(eq + 1)); }
-        else if (const size_t sp = rest.find_first_of(" \t"); sp != std::string::npos) { nm = rest.substr(0, sp); q = cli::trim(rest.substr(sp + 1)); }
-        else nm = rest;
+        if (const size_t eq = rest.find('='); eq != std::string::npos) {
+            nm = cli::trim(rest.substr(0, eq));
+            q = cli::trim(rest.substr(eq + 1));
+        } else if (const size_t sp = rest.find_first_of(" \t"); sp != std::string::npos) {
+            nm = rest.substr(0, sp);
+            q = cli::trim(rest.substr(sp + 1));
+        } else nm = rest;
         if (!valid_lib_filter_name(nm)) return fail("filter " + sub + " <name> <query>: a name has 1..32 letters, digits, - _ . (or <name> = <query>)");
         std::vector<LibFilterTerm> terms;
         std::string err;
         if (!parse_lib_filter(q, terms, &err)) return fail(err + "  (query: " + kHow + ")");
         const LibFilterEntry* old = lib_filter_find(nm);
-        if (old && old->permanent && !permanent) return fail("\"" + old->name + "\" is a permanent filter already (filter remove " + old->name + " first, or filter save to change it)");
+        if (old && old->permanent && !permanent)
+            return fail("\"" + old->name + "\" is a permanent filter already (filter remove " + old->name + " first, or filter save to change it)");
         LibFilterEntry e;
-        e.name = old ? old->name : nm; e.query = q; e.permanent = permanent; e.needs_genre = lib_filter_needs_genre(terms); e.terms = std::move(terms);
+        e.name = old ? old->name : nm;
+        e.query = q;
+        e.permanent = permanent;
+        e.needs_genre = lib_filter_needs_genre(terms);
+        e.terms = std::move(terms);
         const std::string key = ascii_lower_str(e.name);
-        lib_filters_.erase(std::remove_if(lib_filters_.begin(), lib_filters_.end(), [&](const LibFilterEntry& x) { return ascii_lower_str(x.name) == key; }), lib_filters_.end());
+        lib_filters_.erase(std::remove_if(lib_filters_.begin(), lib_filters_.end(), [&](const LibFilterEntry& x) { return ascii_lower_str(x.name) == key; }),
+                           lib_filters_.end());
         lib_filters_.push_back(e);
         if (permanent) {
             std::vector<LibFilterDef> defs;
-            for (const auto& x : lib_filters_) if (x.permanent) defs.push_back({x.name, x.query});
+            for (const auto& x : lib_filters_)
+                if (x.permanent) defs.push_back({x.name, x.query});
             if (!save_lib_filters(defs)) return fail("could not save " + path_utf8(cli::dir() / "filters.txt"));
         }
         if (local_sort_mode_ == kSortFilter && ascii_lower_str(lib_filter_active_) == key) refresh_local_view();
-        return "filter " + e.name + " = " + e.query + (permanent ? "  saved (permanent)" : "  added for this session") + "  -- SHIFT+t in the library pane and in the playlist editor, or  filter use " + e.name;
+        return "filter " + e.name + " = " + e.query + (permanent ? "  saved (permanent)" : "  added for this session") +
+            "  -- SHIFT+t in the library pane and in the playlist editor, or  filter use " + e.name;
     }
     if (sub == "remove" || sub == "delete" || sub == "rm") {
         const LibFilterEntry* f = lib_filter_find(rest);
         if (!f) return fail("no filter \"" + rest + "\"");
         const std::string key = ascii_lower_str(f->name), nm = f->name;
         const bool was_permanent = f->permanent;
-        lib_filters_.erase(std::remove_if(lib_filters_.begin(), lib_filters_.end(), [&](const LibFilterEntry& x) { return ascii_lower_str(x.name) == key; }), lib_filters_.end());
+        lib_filters_.erase(std::remove_if(lib_filters_.begin(), lib_filters_.end(), [&](const LibFilterEntry& x) { return ascii_lower_str(x.name) == key; }),
+                           lib_filters_.end());
         if (was_permanent) {
             std::vector<LibFilterDef> defs;
-            for (const auto& x : lib_filters_) if (x.permanent) defs.push_back({x.name, x.query});
+            for (const auto& x : lib_filters_)
+                if (x.permanent) defs.push_back({x.name, x.query});
             if (!save_lib_filters(defs)) return fail("could not save " + path_utf8(cli::dir() / "filters.txt"));
         }
-        if (local_sort_mode_ == kSortFilter && ascii_lower_str(lib_filter_active_) == key) { local_sort_mode_ = 0; lib_filter_active_.clear(); refresh_local_view(); }
-        if (playlist_->edit_sort == 6 && ascii_lower_str(playlist_->edit_filter) == key) { playlist_->edit_sort = 0; playlist_->edit_filter.clear(); if (mode_ == Mode::Playlist) playlist_refresh_lib_view(); }
+        if (local_sort_mode_ == kSortFilter && ascii_lower_str(lib_filter_active_) == key) {
+            local_sort_mode_ = 0;
+            lib_filter_active_.clear();
+            refresh_local_view();
+        }
+        if (playlist_->edit_sort == 6 && ascii_lower_str(playlist_->edit_filter) == key) {
+            playlist_->edit_sort = 0;
+            playlist_->edit_filter.clear();
+            if (mode_ == Mode::Playlist) playlist_refresh_lib_view();
+        }
         return "removed filter " + nm + (was_permanent ? " (permanent)" : "");
     }
     if (sub == "use" || sub == "on") {
@@ -1074,4 +1250,4 @@ std::string App::cli_filter(const std::string& arg_in, cli::Origin, bool& ok) {
     return fail("filter [list | add <name> <query> | save <name> <query> | remove <name> | use <name> | off]");
 }
 
-}  // namespace muisc
+}  // namespace mousiki

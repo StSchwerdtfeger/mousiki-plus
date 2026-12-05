@@ -5,7 +5,7 @@
 
 #include "settings.h"
 
-namespace muisc {
+namespace mousiki {
 
 CoverValues cover_values(const CoverStyle& own, const Settings& s) {
     auto pick = [](int v, int global) { return v >= 0 ? v : global; };
@@ -48,4 +48,4 @@ void book_look_set(Settings& s, int look) {
     if (look != 0) s.book_cover_wave = look == 1;
 }
 
-}  // namespace muisc
+}  // namespace mousiki

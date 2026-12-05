@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 struct ScopeMetrics {
     // YT picture
@@ -63,7 +63,8 @@ inline void scope_metric_step(ScopeMetrics& m, int row, int dir) {
     auto step_div = [&](int& v, int r) {
         const std::vector<int>& c = scope_div_choices(r);
         int i = 0;
-        for (size_t k = 0; k < c.size(); ++k) if (c[k] == v) i = static_cast<int>(k);
+        for (size_t k = 0; k < c.size(); ++k)
+            if (c[k] == v) i = static_cast<int>(k);
         i = std::clamp(i + (dir > 0 ? 1 : -1), 0, static_cast<int>(c.size()) - 1);
         v = c[static_cast<size_t>(i)];
     };
@@ -90,13 +91,20 @@ inline bool scope_metric_parse(ScopeMetrics& m, const std::string& key, const st
     for (char& c : l) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     auto pick = [&](int& v, std::initializer_list<const char*> names) {   // by name or by index
         int i = 0;
-        for (const char* n : names) { if (l == n) { v = i; return; } ++i; }
-        const int idx = muisc::atoi_safe(l.c_str());
+        for (const char* n : names) {
+            if (l == n) {
+                v = i;
+                return;
+            }
+            ++i;
+        }
+        const int idx = mousiki::atoi_safe(l.c_str());
         if (!l.empty() && l[0] >= '0' && l[0] <= '9' && idx >= 0 && idx < i) v = idx;
     };
     auto div = [&](int& v, int row) {
-        const int d = muisc::atoi_safe(l.c_str());
-        for (int c : scope_div_choices(row)) if (c == d) v = d;
+        const int d = mousiki::atoi_safe(l.c_str());
+        for (int c : scope_div_choices(row))
+            if (c == d) v = d;
     };
     if (key == "ScopeYtTimeUnit") pick(m.yt_time_unit, {"ms", "samples", "div"});
     else if (key == "ScopeYtTimeDiv") div(m.yt_time_div, 1);
@@ -104,8 +112,8 @@ inline bool scope_metric_parse(ScopeMetrics& m, const std::string& key, const st
     else if (key == "ScopeYtInfo") pick(m.yt_info, {"off", "rms", "peak", "both"});
     else if (key == "ScopeXyDiv") div(m.xy_div, 4);
     else if (key == "ScopeXyInfo") pick(m.xy_info, {"off", "corr", "balance", "both"});
-    else if (key == "ScopeYtValueUnit" || key == "ScopeXyValueUnit") { /* retired */ }
-    else return false;
+    else if (key == "ScopeYtValueUnit" || key == "ScopeXyValueUnit") { /* retired */ } else
+        return false;
     return true;
 }
 
@@ -125,7 +133,8 @@ inline std::string scope_metric_config_value(const ScopeMetrics& m, const std::s
 inline void scope_metric_config_write(std::ostream& out, const ScopeMetrics& m, const char* comment_prefix) {
     out << comment_prefix << " Grid metrics of the big oscilloscope overlay (SHIFT+p in it), per picture. The axis values are always percent of the picture\n"
         << comment_prefix << " (100% = the loudest part with the automatic size, full scale in Osci music mode). YT: ScopeYtTimeUnit ms|samples|div,\n"
-        << comment_prefix << " ScopeYtTimeDiv 4|8|10|16, ScopeYtValueDiv 2|4|8|10, ScopeYtInfo off|rms|peak|both (RMS level / peak hold in dB, a steady readout).\n"
+        << comment_prefix
+        << " ScopeYtTimeDiv 4|8|10|16, ScopeYtValueDiv 2|4|8|10, ScopeYtInfo off|rms|peak|both (RMS level / peak hold in dB, a steady readout).\n"
         << comment_prefix << " XY: ScopeXyDiv 2|4|8|10, ScopeXyInfo off|corr|balance|both (L/R correlation -1..+1, L/R level balance in dB)\n";
     for (const std::string& k : scope_metric_keys()) out << k << "=" << scope_metric_config_value(m, k) << "\n";
 }
@@ -140,7 +149,10 @@ inline std::string scope_metric_config_text(const ScopeMetrics& m, const char* c
 // marked ("> ") and flagged true so the caller can highlight it.
 inline std::vector<std::pair<std::string, bool>> scope_metric_panel_rows(const ScopeMetrics& m, int sel, int inner) {
     std::vector<std::pair<std::string, bool>> out;
-    auto pad = [](std::string t, int w) { if (static_cast<int>(t.size()) < w) t.append(static_cast<size_t>(w - static_cast<int>(t.size())), ' '); return t; };
+    auto pad = [](std::string t, int w) {
+        if (static_cast<int>(t.size()) < w) t.append(static_cast<size_t>(w - static_cast<int>(t.size())), ' ');
+        return t;
+    };
     for (int r = 0; r < kScopeMetricRows; ++r) {
         if (r == 0) out.emplace_back("YT picture (amplitude over time)", false);
         if (r == 4) out.emplace_back("XY picture (left horizontal, right vertical)", false);
@@ -174,4 +186,4 @@ inline std::string scope_db_text(double db) {
     return b;
 }
 
-} // namespace muisc
+} // namespace mousiki

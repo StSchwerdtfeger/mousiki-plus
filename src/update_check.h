@@ -7,7 +7,7 @@
 #include <filesystem>
 #include <string>
 
-namespace muisc::update_check {
+namespace mousiki::update_check {
 
 // Starts the check (a detached thread; returns at once). `script` is scripts/check_update.py. Does nothing when the check is
 // switched off, or when it has already been started.
@@ -44,10 +44,13 @@ bool take_check_result(CheckResult& out);
 // ---- helpers (exposed for the tests) ------------------------------------------------------------------------------------
 // True when `latest` ("v5.1.0", "5.1.0") is a higher version than `current` ("5.1.0"). Unreadable versions: false.
 bool is_newer(const std::string& latest, const std::string& current);
-struct State { long long checked = 0; std::string latest, url, notified; };
+struct State {
+    long long checked = 0;
+    std::string latest, url, notified;
+};
 std::string state_to_text(const State& s);
 State state_from_text(const std::string& text);
 // The wording of the notice.
 std::string notice_text(const std::string& latest, const std::string& current, const std::string& url);
 
-} // namespace muisc::update_check
+} // namespace mousiki::update_check

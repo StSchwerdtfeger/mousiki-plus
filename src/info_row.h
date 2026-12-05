@@ -8,24 +8,25 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 // What the row is about since it last changed (InfoRowInput::ms_since_change counts from that moment).
 enum class InfoKind { Hover, Lock, Play, Search };
 
 struct InfoRowInput {
     bool enabled = true;                // the InfoBar setting
-    int legend_mode = 1;                // the InfoLegend setting: 0 off, 1 on (temp.): 5 s after the other texts, 2 on (perm.): whenever no other text is shown
-    InfoKind kind = InfoKind::Hover;    // what changed last: another track highlighted (Hover), the queue lock (Lock), a track started (Play), the search box (Search)
-    bool queue_locked = true;           // the queue is locked (the default)
-    std::string lock_key;               // the bound key of the queue lock, e.g. "!"
-    bool is_track = false;              // false: a folder or playlist row, or an empty list
-    std::string title, artist, year, genre, format;   // the highlighted track ("" = not known: left out)
-    double duration_sec = -1.0;         // <= 0: unknown
-    std::string play_text;              // what a track that has just started shows (play_info_text()); "" = nothing
-    std::string legend;                 // the legend of the basic commands (default_legend())
-    int64_t ms_since_change = 0;        // since what the row is about last changed
-    bool scroll = true;                 // the Marquee setting: a text that is too wide scrolls (off: it is cut with "...")
+    int legend_mode = 1; // the InfoLegend setting: 0 off, 1 on (temp.): 5 s after the other texts, 2 on (perm.): whenever no other text is shown
+    InfoKind kind =
+        InfoKind::Hover; // what changed last: another track highlighted (Hover), the queue lock (Lock), a track started (Play), the search box (Search)
+    bool queue_locked = true; // the queue is locked (the default)
+    std::string lock_key; // the bound key of the queue lock, e.g. "!"
+    bool is_track = false; // false: a folder or playlist row, or an empty list
+    std::string title, artist, year, genre, format; // the highlighted track ("" = not known: left out)
+    double duration_sec = -1.0; // <= 0: unknown
+    std::string play_text; // what a track that has just started shows (play_info_text()); "" = nothing
+    std::string legend; // the legend of the basic commands (default_legend())
+    int64_t ms_since_change = 0; // since what the row is about last changed
+    bool scroll = true; // the Marquee setting: a text that is too wide scrolls (off: it is cut with "...")
 };
 
 // The plain text of the row, at most `width` columns (never wraps). "" = a blank row.
@@ -57,4 +58,4 @@ bool space_toggles_play(int key, bool arrow, const std::string& bound_action);
 // The legend of the basic commands, each key resolved through key_of(action, fallback).
 std::string default_legend(const std::function<std::string(const std::string&, const std::string&)>& key_of);
 
-}  // namespace muisc
+} // namespace mousiki

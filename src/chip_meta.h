@@ -14,7 +14,7 @@
 #include <filesystem>
 #include <string>
 
-namespace muisc {
+namespace mousiki {
 namespace chipmeta {
 
 namespace fs = std::filesystem;
@@ -41,4 +41,4 @@ bool save_tags(const fs::path& media, const MetaEditEntry& e, std::string* err);
 void rename_entry(const fs::path& folder, const std::string& old_name, const std::string& new_name);
 
 } // namespace chipmeta
-} // namespace muisc
+} // namespace mousiki

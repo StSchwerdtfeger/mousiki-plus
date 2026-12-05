@@ -34,20 +34,23 @@
 #include "disk_art.h"      // the help wizard's welcome page
 #include "wizard.h"        // its text, shared with the music player
 
-namespace muisc::radio::detail {
+namespace mousiki::radio::detail {
 
 
 constexpr const char* kReset = "\x1b[0m";
 
-struct Seg { std::string ansi; std::string text; };
+struct Seg {
+    std::string ansi;
+    std::string text;
+};
 
 // Look of the screen, resolved once per frame from the radio's own RadioSettings.
 // Role names say what they colour:  header = captions / empty-pane messages / the sign while off air,
 // legend = key command hints, error lines and cheatsheet titles (see radio_settings.h).
 struct Style {
     const RadioSettings& c;
-    std::string border, border_bottom, legend, legend_cmd, header, focus, key, val, list, list_playing, list_cursor,
-                preset_inactive, preset_key, vol_current, vol_possible, freq_line, freq_mhz, search, search_idle;
+    std::string border, border_bottom, legend, legend_cmd, header, focus, key, val, list, list_playing, list_cursor, preset_inactive, preset_key, vol_current,
+        vol_possible, freq_line, freq_mhz, search, search_idle;
     explicit Style(const RadioSettings& cfg) : c(cfg) {
         border = ansi_fg(c.border_top);
         border_bottom = ansi_fg(c.border_bottom);
@@ -60,8 +63,8 @@ struct Style {
         list = ansi_fg(c.list_fg) + ansi_bg(c.list_bg);
         // Search bar input: its own TEXT / BG cells, an empty one follows LIST INACTIVE.
         search = ansi_fg(c.search_fg.empty() ? c.list_fg : c.search_fg) + ansi_bg(c.search_bg.empty() ? c.list_bg : c.search_bg);
-        search_idle = ansi_fg(c.search_inactive_fg.empty() ? c.list_fg : c.search_inactive_fg)
-                    + ansi_bg(c.search_inactive_bg);   // no BG inherited: only the typed query is highlighted
+        search_idle = ansi_fg(c.search_inactive_fg.empty() ? c.list_fg : c.search_inactive_fg) +
+            ansi_bg(c.search_inactive_bg);   // no BG inherited: only the typed query is highlighted
         list_playing = ansi_fg(c.list_playing_fg) + ansi_bg(c.list_playing_bg);
         list_cursor = ansi_fg(c.list_cursor_fg) + ansi_bg(c.list_cursor_bg);
         if (list_cursor.empty()) list_cursor = "\x1b[7m"; // never let the cursor row be invisible
@@ -73,12 +76,14 @@ struct Style {
         freq_mhz = ansi_fg(c.freq_mhz);
     }
     // ON AIR sign: upper left -> bottom right (t = 0 .. 1).
-    std::string onair_at(float t) const { return muisc::vivid_sgr(gradient_fg(c.on_air_upper_left, c.on_air_bottom_right, t), c.on_air_vivid); }
+    std::string onair_at(float t) const { return mousiki::vivid_sgr(gradient_fg(c.on_air_upper_left, c.on_air_bottom_right, t), c.on_air_vivid); }
     // FFT spectrum under the station info (3-stop if a centre colour is set).
-    std::string viz_at(float t) const { return muisc::vivid_sgr(gradient3_fg(c.viz_left, c.viz_center, c.viz_right, t), c.bars_vivid); }
+    std::string viz_at(float t) const { return mousiki::vivid_sgr(gradient3_fg(c.viz_left, c.viz_center, c.viz_right, t), c.bars_vivid); }
     // Oscilloscope.
     std::string osci_at(float t) const { return gradient_fg(c.osci_left, c.osci_right, t); }
-    std::string osci_vivid_at(float t) const { return muisc::vivid_sgr(osci_at(t), c.scope_vivid); }   // (Osci Gradient Vivid.: the gradient palette of the scope)
+    std::string osci_vivid_at(float t) const {
+        return mousiki::vivid_sgr(osci_at(t), c.scope_vivid);
+    }   // (Osci Gradient Vivid.: the gradient palette of the scope)
 };
 
 // Cell canvas for the tuner band: per-cell text + colour, flattened into runs.
@@ -89,7 +94,8 @@ struct Canvas {
     int width() const { return static_cast<int>(ch.size()); }
     void put(int x, const std::string& g, const std::string& ansi) {
         if (x < 0 || x >= width()) return;
-        ch[static_cast<size_t>(x)] = g; col[static_cast<size_t>(x)] = ansi;
+        ch[static_cast<size_t>(x)] = g;
+        col[static_cast<size_t>(x)] = ansi;
     }
     void text(int x, const std::string& t, const std::string& ansi) {
         // ASCII only (labels, numbers, station names go through utf8_take first)
@@ -98,7 +104,11 @@ struct Canvas {
     std::string flatten() const {
         std::string o, cur;
         for (size_t i = 0; i < ch.size(); ++i) {
-            if (col[i] != cur) { if (!cur.empty()) o += kReset; cur = col[i]; o += cur; }
+            if (col[i] != cur) {
+                if (!cur.empty()) o += kReset;
+                cur = col[i];
+                o += cur;
+            }
             o += ch[i];
         }
         if (!cur.empty()) o += kReset;
@@ -130,15 +140,15 @@ struct CircleRing {
     float s0, s1;        // layer scale in percent at t0 / t1
     float visible_from;  // layer in-point
     float stroke_px;     // stroke width in comp pixels at 100 % scale
-    bool  linear;        // Background4 uses a linear ramp, the others the eased one
+    bool linear;        // Background4 uses a linear ramp, the others the eased one
 };
 
 // Comp 3840x2160, ring path diameter 217.094 * 7.8 = 1693.3 px (radius 846.7 px) at 100 %.
 constexpr CircleRing kCircleRings[4] = {
-    { 0.0f, 17.0f, 270.0f,   0.0f,  0.0f,  7.8f, true  },   // Background4: shrinks
-    { 5.0f, 20.0f,   0.0f, 270.0f,  5.0f,  7.8f, false },   // Background3: grows
-    {14.0f, 29.0f,   0.0f, 270.0f, 14.0f,  7.8f, false },   // Background6: grows
-    {12.0f, 27.0f,   0.0f, 310.0f, 12.0f, 218.4f, false },  // Background5: grows, thick stroke
+    {0.0f, 17.0f, 270.0f, 0.0f, 0.0f, 7.8f, true},   // Background4: shrinks
+    {5.0f, 20.0f, 0.0f, 270.0f, 5.0f, 7.8f, false},   // Background3: grows
+    {14.0f, 29.0f, 0.0f, 270.0f, 14.0f, 7.8f, false},   // Background6: grows
+    {12.0f, 27.0f, 0.0f, 310.0f, 12.0f, 218.4f, false},  // Background5: grows, thick stroke
 };
 inline const void* scroll_id(int n) { return reinterpret_cast<const void*>(static_cast<std::uintptr_t>(n)); }
 
@@ -157,17 +167,28 @@ constexpr int kNameOverlayW = 44;
 // ===========================================================================================
 // RADIO BROWSER menu (Shift+S): six input panes (3 rows x 2), RESULTS | STATION INFO underneath.
 // ===========================================================================================
-const char* const kBrowseTitles[kBrowseFields] = {
-    "NAME", "TAGS (comma separated, all must match)", "COUNTRY (name or code, e.g. DE)",
-    "STATE / REGION", "LANGUAGE (e.g. german)", "BITRATE (kbps: e.g. 128 or range via 64-192)"};
+const char* const kBrowseTitles[kBrowseFields] = {"NAME",
+                                                  "TAGS (comma separated, all must match)",
+                                                  "COUNTRY (name or code, e.g. DE)",
+                                                  "STATE / REGION",
+                                                  "LANGUAGE (e.g. german)",
+                                                  "BITRATE (kbps: e.g. 128 or range via 64-192)"};
 
-struct CheatRow { const char* header; const char* key; const char* desc; };
+struct CheatRow {
+    const char* header;
+    const char* key;
+    const char* desc;
+};
 const CheatRow kCheatRows[] = {
     // --- System ---
-    {"SYSTEM (MAIN UI)", "@SWITCHKEY", "Switch to the next mode (music player, radio, audio books: the order and the modes that are on are set in Settings -> GENERAL -> MODES; the radio is closed completely first)"},
+    {"SYSTEM (MAIN UI)", "@SWITCHKEY",
+     "Switch to the next mode (music player, radio, audio books: the order and the modes that are on are set in Settings -> GENERAL -> MODES; the radio is "
+     "closed completely first)"},
     {nullptr, "@SWITCHBACK", "Switch to the previous mode"},
     {nullptr, "?", "This cheatsheet (toggle)"},
-    {nullptr, "<", "The MENUS index: all menus and overlays as an organigram (Main, categories, menus) with their keys (LEFT/RIGHT move between boxes, DOWN goes in, UP goes back, ENTER opens, SHIFT+T switches to the classic view and back, ESC closes). SHIFT+, on an English keyboard"},
+    {nullptr, "<",
+     "The MENUS index: all menus and overlays as an organigram (Main, categories, menus) with their keys (LEFT/RIGHT move between boxes, DOWN goes in, UP goes "
+     "back, ENTER opens, SHIFT+T switches to the classic view and back, ESC closes). SHIFT+, on an English keyboard"},
     {nullptr, "q / CTRL+C", "Quit (CTRL+C copies instead while you type in a text field)"},
     {nullptr, "ESC", "Close cheatsheet / overlay / menu; clear and leave the search box"},
     {nullptr, "ENTER", "Confirm / select (tunes the hovered station; on a station list or preset it opens it and tunes in)"},
@@ -188,18 +209,37 @@ const CheatRow kCheatRows[] = {
     {nullptr, "</>/UP/DOWN", "Equalizer: select band (LEFT / RIGHT) / gain +1 / -1 dB"},
     {nullptr, ",/./TAB/0/R", "Equalizer: previous / next preset / zero the band / reset to Flat (SPACE on/off)"},
     {nullptr, "S/DEL/X", "Equalizer: save the curve as a custom preset (ENTER saves, ESC cancels) / delete the selected one (press twice)"},
-    {"VISUALIZATIONS (MAIN UI)", ". / ,", "Cycle the scope block: oscilloscope / sphere / spectrogram, like . in the player (rebindable; what is off on the GENERAL tab is skipped)"},
-    {nullptr, "g / h", "The next / previous effect of the MilkDrop visuals while they show in the scope block (otherwise g is the preset slot 16 as ever); [e] in the preset overlay turns the effect on / off"},
-    {nullptr, "SHIFT+i", "Spectrogram options overlay (view: spectrogram / waterfall, style, motion, scale, frequencies, gain, range, window, colors, channels, time span, the waterfall's graphs; R = Audacity's defaults)"},
-    {nullptr, "SHIFT+b", "Spectrum bars overlay (under the upper pane, scrolls on a low terminal): style, Hi-Fi resolution / channels / gap / height / adapt / frequency scale / gain / range / colour, bar motion (toggle; R = defaults)"},
+    {"VISUALIZATIONS (MAIN UI)", ". / ,",
+     "Cycle the scope block: oscilloscope / sphere / spectrogram, like . in the player (rebindable; what is off on the GENERAL tab is skipped)"},
+    {nullptr, "g / h",
+     "The next / previous effect of the MilkDrop visuals while they show in the scope block (otherwise g is the preset slot 16 as ever); [e] in the preset "
+     "overlay turns the effect on / off"},
+    {nullptr, "SHIFT+i",
+     "Spectrogram options overlay (view: spectrogram / waterfall, style, motion, scale, frequencies, gain, range, window, colors, channels, time span, the "
+     "waterfall's graphs; R = Audacity's defaults)"},
+    {nullptr, "SHIFT+b",
+     "Spectrum bars overlay (under the upper pane, scrolls on a low terminal): style, Hi-Fi resolution / channels / gap / height / adapt / frequency scale / "
+     "gain / range / colour, bar motion (toggle; R = defaults)"},
     {nullptr, "SHIFT+u", "Spectrogram full screen with frequency labels and time ruler (toggle; ESC closes)"},
-    {nullptr, "SHIFT+0", "Oscilloscope full screen: YT mode left, XY mode right, values in the border (toggle; ESC closes; the SHIFT+o options open on top of it). The key is the character = (SHIFT+0 on a German keyboard)"},
-    {nullptr, "SHIFT+a / v / c / p", "Oscilloscope full screen: axes / grid on or off   axis values on or off   grid colour (small window: type 0-255, empty = colour of inactive list elements)   grid metrics (small window: time unit, grid divisions, steady readouts in the picture names: RMS level, peak hold, L/R correlation, L/R balance)"},
-    {nullptr, "SHIFT+o", "Oscilloscope overlay (osci music mode, style, frame rate up to 165 -- all per style --, image protocol, image resolution, afterglow, dot threshold, tail, Line/Vec. Interpol., Z-Axis, Z depth / source, trace length, rotation, mono phase portrait; R resets)"},
-    {nullptr, ")", "Scope window: the oscilloscope in its own window, drawn by the graphics card, braille or image style as set in the SHIFT+o overlay (toggle; needs SDL2). In it: F / F11 / double-click fullscreen, T always on top, ESC closes"},
-    {nullptr, "(", "Spectrogram window: the spectrogram in its own window, scrolling smoothly at the monitor's refresh rate (toggle; needs SDL2; same keys inside it)"},
+    {nullptr, "SHIFT+0",
+     "Oscilloscope full screen: YT mode left, XY mode right, values in the border (toggle; ESC closes; the SHIFT+o options open on top of it). The key is the "
+     "character = (SHIFT+0 on a German keyboard)"},
+    {nullptr, "SHIFT+a / v / c / p",
+     "Oscilloscope full screen: axes / grid on or off   axis values on or off   grid colour (small window: type 0-255, empty = colour of inactive list "
+     "elements)   grid metrics (small window: time unit, grid divisions, steady readouts in the picture names: RMS level, peak hold, L/R correlation, L/R "
+     "balance)"},
+    {nullptr, "SHIFT+o",
+     "Oscilloscope overlay (osci music mode, style, frame rate up to 165 -- all per style --, image protocol, image resolution, afterglow, dot threshold, "
+     "tail, Line/Vec. Interpol., Z-Axis, Z depth / source, trace length, rotation, mono phase portrait; R resets)"},
+    {nullptr, ")",
+     "Scope window: the oscilloscope in its own window, drawn by the graphics card, braille or image style as set in the SHIFT+o overlay (toggle; needs SDL2). "
+     "In it: F / F11 / double-click fullscreen, T always on top, ESC closes"},
+    {nullptr, "(",
+     "Spectrogram window: the spectrogram in its own window, scrolling smoothly at the monitor's refresh rate (toggle; needs SDL2; same keys inside it)"},
     {"RECORD AND SLEEP TIMER (MAIN UI)", "SHIFT+z", "Sleep timer: 15 / 30 / 60 / 90 / 120 min, stops the stream (optionally with a fade-out of the volume)"},
-    {nullptr, "y", "Record: opens the RECORD overlay (from now on = the moment y was pressed, the last 1 / 5 / 10 / 15 / 30 min, everything buffered); y again stops and saves the MP3"},
+    {nullptr, "y",
+     "Record: opens the RECORD overlay (from now on = the moment y was pressed, the last 1 / 5 / 10 / 15 / 30 min, everything buffered); y again stops and "
+     "saves the MP3"},
     {nullptr, "UP/DOWN/ENTER", "Record overlay: choose the start / start recording (y does the same; ESC cancels)"},
     {"OVERLAYS AND MENUS (MAIN UI)", "SHIFT+h", "Open the LISTENING HISTORY: HISTORY / TOP CHANNELS / HABITS"},
     {nullptr, "SHIFT+l", "Open the big STATIONS overlay (the STATIONS pane with the whole screen)"},
@@ -216,7 +256,9 @@ const CheatRow kCheatRows[] = {
     {nullptr, "SHIFT+UP/DOWN  PgUp/PgDn", "Lists: a page up / down"},
     {nullptr, "CTRL+UP/DOWN  HOME/END", "Lists and menus: the first / last row (HOME / END only while no text field has the keyboard)"},
     {nullptr, "SHIFT+t", "Toggle the STATIONS sort: list order <-> name A-Z (also for the search results)"},
-    {nullptr, "\"", "Latin letters on / off: Japanese kana, Korean and Chinese station names and titles shown in Latin letters (the same switch as in the music player; SHIFT+' on a US keyboard)"},
+    {nullptr, "\"",
+     "Latin letters on / off: Japanese kana, Korean and Chinese station names and titles shown in Latin letters (the same switch as in the music player; "
+     "SHIFT+' on a US keyboard)"},
     // --- Presets ---
     {"PRESETS (MAIN UI)", "1 2 3 4 5 6 7 8 9 0", "Tune slot 1-10 of the active preset"},
     {nullptr, "E R T D F G", "Tune slot 11-16 of the active preset (lowercase)"},
@@ -249,7 +291,7 @@ const CheatRow kCheatRows[] = {
     {nullptr, "?", "This cheatsheet (not while typing in the search box)"},
     {nullptr, "CTRL+C", "Quit (in the search box it copies instead)"},
     {"STATION LISTS MENU (SHIFT+k)", "LEFT/RIGHT", "Switch tab: CREATE / EDIT <-> SAVED STATION LISTS; in a name / search box after typing: move the caret"},
-    {nullptr, MUISC_ALT_NAME_UC "+LEFT/RIGHT", "Switch tab from every pane, also while typing"},
+    {nullptr, MOUSIKI_ALT_NAME_UC "+LEFT/RIGHT", "Switch tab from every pane, also while typing"},
     {nullptr, "TAB", "Cycle focus. Tab 1: name, search, STATIONS, LIST CONTENTS. Tab 2: search, list"},
     {nullptr, "ENTER", "Name: on to the search / search, STATIONS: add hovered station / LIST CONTENTS: tune it"},
     {nullptr, "ENTER", "Tab 2: search -> the list / STATION LISTS: load the hovered list into tab 1"},
@@ -259,12 +301,16 @@ const CheatRow kCheatRows[] = {
     {nullptr, "4 / 5", "LIST CONTENTS: move the hovered station up / down"},
     {nullptr, "DEL", "Tab 2, STATION LISTS: delete the hovered list (asks first)"},
     {nullptr, "/", "Back to the search box of the tab (not while typing)"},
-    {nullptr, "ESC", "Leave the box you typed in (LEFT/RIGHT switch tabs again). Then: a search with text is cleared, else the menu closes (unsaved changes: asks Y / N / ESC)"},
+    {nullptr, "ESC",
+     "Leave the box you typed in (LEFT/RIGHT switch tabs again). Then: a search with text is cleared, else the menu closes (unsaved changes: asks Y / N / "
+     "ESC)"},
     {nullptr, "J / K", "Move the cursor down / up in a list pane"},
-    {"BIG STATIONS OVERLAY (SHIFT+l)", "/", "Search like in the main screen (typo tolerant; p: searches the station lists, ENTER opens one and tunes its first station, s: back to stations)"},
+    {"BIG STATIONS OVERLAY (SHIFT+l)", "/",
+     "Search like in the main screen (typo tolerant; p: searches the station lists, ENTER opens one and tunes its first station, s: back to stations)"},
     {nullptr, "UP / DOWN", "Move the cursor; ENTER tunes the hovered station; n / b / # / p / x / + / - work as in the main screen"},
     {nullptr, "A", "Add a station by its stream URL (TAB: URL <-> NAME; an empty NAME becomes the host name); saved to stations.txt"},
-    {nullptr, "SHIFT+c", "Edit entry: name, PRESET NAME (a shorter second name for the PRESETS pane), URL, genre, country, codec, kbps (TAB / UP / DOWN: field, ENTER saves)"},
+    {nullptr, "SHIFT+c",
+     "Edit entry: name, PRESET NAME (a shorter second name for the PRESETS pane), URL, genre, country, codec, kbps (TAB / UP / DOWN: field, ENTER saves)"},
     {nullptr, "DEL", "Delete the hovered station (a warning asks Y / N first); it leaves stations.txt, the presets and the station lists"},
     {nullptr, "SHIFT+u", "Undo the last deletion or edit of a station (up to 20 steps)"},
     {nullptr, "SHIFT+t", "Sort: list order <-> name A-Z"},
@@ -301,8 +347,10 @@ const CheatRow kCheatRows[] = {
     {nullptr, "ENTER / ESC", "Name box: confirm / cancel"},
     {"RADIO SETTINGS (s)", "TAB", "Next tab: COLORS / GENERAL / ANIMA/VIZ / PATHS / REFERENCE / ABOUT APP"},
     {nullptr, "UP / DOWN", "Move through the rows (LEFT / RIGHT or ENTER change a switch; ENTER edits a colour, a folder or a key)"},
-    {nullptr, "LEFT / RIGHT (editing)", "Move the caret in the colour, folder or key being edited; TAB and the arrows stay in the field until ENTER (apply) or ESC (cancel)"},
-    {nullptr, "ENTER (THEME row)", "COLORS tab: ENTER opens CHOOSE THEME (scrollable, ENTER applies, SHIFT+d deletes a theme of your own); the CREATE THEME button builds your own theme"},
+    {nullptr, "LEFT / RIGHT (editing)",
+     "Move the caret in the colour, folder or key being edited; TAB and the arrows stay in the field until ENTER (apply) or ESC (cancel)"},
+    {nullptr, "ENTER (THEME row)",
+     "COLORS tab: ENTER opens CHOOSE THEME (scrollable, ENTER applies, SHIFT+d deletes a theme of your own); the CREATE THEME button builds your own theme"},
     {nullptr, "e", "COLORS tab: edit the theme in use in the theme creator (a theme of your own can be overwritten, a built-in one needs a new name)"},
     {nullptr, "SHIFT+e / SHIFT+i", "COLORS tab: export the current colors as a theme file / import theme files from a folder"},
     {nullptr, "s", "Save radio_config.txt and close (ESC / q close without saving; with unsaved changes it asks first)"},
@@ -347,9 +395,11 @@ constexpr int kBarsOverlayW = 52;
 // The MilkDrop visuals (radio_milkdrop.cpp): the scope block's rows when it shows them (false: they cannot run, the caller draws the
 // oscilloscope), and the visuals overlay (":", overlay 11).
 constexpr int kMdOverlayW = 62;
-bool build_milkdrop_block(const Style& s, const UiModel& m, int scope_w, std::vector<std::string>& rows, int prows = kPanelH);   // (prows: the rows of the block; the preset overlay's preview is taller)
+bool build_milkdrop_block(const Style& s, const UiModel& m, int scope_w, std::vector<std::string>& rows,
+                          int prows = kPanelH);   // (prows: the rows of the block; the preset overlay's preview is taller)
 std::vector<std::string> build_md_overlay(const Style& s, const UiModel& m);
-std::vector<std::string> build_mdb_screen(const Style& s, const UiModel& m, int W, int rows_total);   // overlay 12: the preset overlay (the whole screen: the list and a live preview)
+std::vector<std::string> build_mdb_screen(const Style& s, const UiModel& m, int W,
+                                          int rows_total);   // overlay 12: the preset overlay (the whole screen: the list and a live preview)
 
 // The Chladni figures (radio_chladni.cpp): the scope block's rows (a picture where the terminal has one, else coloured braille), and the pieces the
 // full screen, the overlay's preview and the extra window use.
@@ -358,8 +408,9 @@ bool build_chladni_block(const Style& s, const UiModel& m, RadioEngine& engine, 
 std::vector<std::string> radio_chladni_braille(const Style& s, RadioEngine& engine, int cols, int rows);
 void radio_chladni_picture(const Style& s, RadioEngine& engine, int w, int h, std::vector<uint8_t>& rgb, double* dt_out);
 VideoLook radio_chladni_look(const RadioSettings& c);
-muisc::ChladniEngine& radio_chladni_engine();
-bool build_chladni_preview(const Style& s, const UiModel& m, int w, int h, std::vector<std::string>& rows);   // the Settings screen's live figure (needs the engine of the frame being drawn)
+mousiki::ChladniEngine& radio_chladni_engine();
+bool build_chladni_preview(const Style& s, const UiModel& m, int w, int h,
+                           std::vector<std::string>& rows);   // the Settings screen's live figure (needs the engine of the frame being drawn)
 void radio_chladni_set_engine(RadioEngine* e);
 std::vector<std::string> build_chladni_overlay(const Style& s, const UiModel& m);   // overlay 13
 std::vector<std::string> build_chladni_full(const Style& s, const UiModel& m, const RadioStatus& st, RadioEngine& engine, int W, int rows_total);
@@ -382,14 +433,14 @@ std::vector<Seg> legend_segs(const std::string& key, const std::string& cmd, con
 std::string seg_line(const std::vector<Seg>& segs, int width);
 std::string spaces(int n);
 std::string repeat(const std::string& s, int n);
-std::vector<Seg> volume_fill_segs(const Style& s, int hashes, int total = muisc::kVolBarCells);
+std::vector<Seg> volume_fill_segs(const Style& s, int hashes, int total = mousiki::kVolBarCells);
 std::string box_edge(const Style& s, bool top, int w, const std::vector<Seg>& label, const std::string& ansi);
-std::string box_top(const Style& s, int w, const std::string& label, const std::string& ansi, bool bold_ok = true);   // (Thick Borders: the title in bold; false for a label that is not a title)
+std::string box_top(const Style& s, int w, const std::string& label, const std::string& ansi,
+                    bool bold_ok = true);   // (Thick Borders: the title in bold; false for a label that is not a title)
 std::string box_bottom(const Style& s, int w, const std::string& label, const std::string& ansi);
 std::string box_line(const Style& s, const std::string& content, const std::string& ansi);
-std::string field_row(const std::string& base, const std::string& prefix, const std::string& text, const EditState& e,
-                      bool focused, int inner, const std::string& tail, const std::string& tail_ansi, bool required,
-                      const std::string& query_ansi = "");
+std::string field_row(const std::string& base, const std::string& prefix, const std::string& text, const EditState& e, bool focused, int inner,
+                      const std::string& tail, const std::string& tail_ansi, bool required, const std::string& query_ansi = "");
 std::string dim_ansi(const std::string& ansi, float k);
 std::string fmt_hms(double sec);
 std::string fmt_mhz(double f);
@@ -407,7 +458,8 @@ std::string rgb_seq(int r, int g, int b, float k);
 std::string utf8_cp(int cp);
 RadioScope::Params scope_params(const RadioSettings& c, double dt, int style = -1);
 bool build_scope_image(const Style& s, const UiModel& m, RadioEngine& engine, int scope_w);
-std::vector<std::string> build_scope(const Style& s, const UiModel& m, RadioEngine& engine, bool idle, int scope_w, bool image_ok = true);   // (image_ok false: always braille)
+std::vector<std::string> build_scope(const Style& s, const UiModel& m, RadioEngine& engine, bool idle, int scope_w,
+                                     bool image_ok = true);   // (image_ok false: always braille)
 std::vector<std::string> build_satellite(const Style& s, double t_sec, int w);
 std::vector<std::string> build_sphere(const Style& s, const std::vector<int>& bars, double dt, int w);
 int dial_x(double mhz, int w);
@@ -422,13 +474,12 @@ std::string splice_line(const std::string& base, int x, const std::string& panel
 std::vector<std::string> build_name_overlay(const Style& s, const NameOverlay& n);
 void push_legend(std::vector<std::string>& out, const Style& s, const std::vector<LegendGroup>& groups, int W, int max_rows = 0);
 std::vector<std::string> build_menu(const Style& s, const UiModel& m, const RadioStatus& st, int W, int rows);
-std::vector<std::string> menu_tab_strip(const Style& s, int W, const std::string& title, const std::vector<std::string>& labels,
-                                        int cur, const std::string& top_ansi, const std::string& bot_ansi,
-                                        int min_inner = 0, const std::vector<Seg>& line2 = {}, int line2_cols = 0);
-std::vector<std::string> lists_station_pane(const Style& s, const UiModel& m, const RadioStatus& st, int w, int L,
-                                            const std::string& title, const std::vector<int>& rows, int cursor,
-                                            bool hover, bool numbers, const std::vector<int>* marks,
-                                            int& mq_row, double& mq_since, const std::string& empty_msg);
+std::vector<std::string> menu_tab_strip(const Style& s, int W, const std::string& title, const std::vector<std::string>& labels, int cur,
+                                        const std::string& top_ansi, const std::string& bot_ansi, int min_inner = 0, const std::vector<Seg>& line2 = {},
+                                        int line2_cols = 0);
+std::vector<std::string> lists_station_pane(const Style& s, const UiModel& m, const RadioStatus& st, int w, int L, const std::string& title,
+                                            const std::vector<int>& rows, int cursor, bool hover, bool numbers, const std::vector<int>* marks, int& mq_row,
+                                            double& mq_since, const std::string& empty_msg);
 std::vector<std::string> build_lists_menu(const Style& s, const UiModel& m, const RadioStatus& st, int W, int rows);
 std::vector<std::string> build_browse(const Style& s, const UiModel& m, const RadioStatus& st, int W, int rows);
 std::string pretty_key(const std::string& k, const ModeKeys& mk);   // (mk: the keys of the mode switch, for @SWITCHKEY / @SWITCHBACK)
@@ -453,7 +504,8 @@ std::vector<std::string> build_settings(const RadioSettings& c, const SettingsMo
 std::string settings_row_description(int id);   // the DESCRIPTION text of a GENERAL / ANIMA/VIZ row ("" = none; radio_settings_preview.cpp)
 std::vector<SetHit> settings_search_index(const RadioSettings& c, const ModeKeys& mk);   // every option of every tab (radio_settings_search.cpp)
 void settings_search_refilter(SettingsSearch& S);                    // the hits of S.query (all options when the query is empty: none)
-void build_settings_preview(const Style& s, const UiModel& m, const RadioSettings& c, std::vector<std::string>& out);   // the preview box beside the rows of GENERAL / ANIMA/VIZ (radio_settings_preview.cpp)
+void build_settings_preview(const Style& s, const UiModel& m, const RadioSettings& c,
+                            std::vector<std::string>& out);   // the preview box beside the rows of GENERAL / ANIMA/VIZ (radio_settings_preview.cpp)
 void settings_preview_end();   // the settings close: the MilkDrop preset of the preview is put back
 std::string fmt_loudness(double v);
 std::string menus_key_label(const RadioSettings& c, const char* id);
@@ -462,4 +514,4 @@ void push_legend_block(const Style& s, std::vector<std::string>& lines, int W, c
 std::vector<std::string> build_update_overlay(const Style& s, const UiModel& m);
 std::vector<std::string> build_overlay(const Style& s, const UiModel& m, const RadioStatus& st);
 
-} // namespace muisc::radio::detail
+} // namespace mousiki::radio::detail

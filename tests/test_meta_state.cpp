@@ -4,7 +4,7 @@
 #include "path_utf8.h"
 #include "test_framework.h"
 
-using namespace muisc;
+using namespace mousiki;
 namespace fs = std::filesystem;
 
 namespace {
@@ -69,14 +69,17 @@ TEST(meta_state_fetch_answers_join_the_session) {
     only_album[kAlbum] = true;
     m.fetch_want["f1"] = only_album;
     MetaFetchResult r1;
-    r1.path = "f1"; r1.ok = true;
+    r1.path = "f1";
+    r1.ok = true;
     r1.set[kArtist] = r1.set[kAlbum] = true;
-    r1.value[kArtist] = "Someone"; r1.value[kAlbum] = "First";
+    r1.value[kArtist] = "Someone";
+    r1.value[kAlbum] = "First";
     r1.choices[kAlbum] = {"First", "Second"};
     r1.choice_aux[kAlbum] = {"1999", "2004"};
     r1.note = "MusicBrainz not reachable";
     MetaFetchResult r2;
-    r2.path = "f2"; r2.ok = false;
+    r2.path = "f2";
+    r2.ok = false;
     CHECK_EQ(m.take_fetch_results({r1, r2}), 1);
     const MetaEditEntry* e = m.entry("f1");
     CHECK(e && !e->edited[kArtist]);          // not wanted: ignored
@@ -86,9 +89,13 @@ TEST(meta_state_fetch_answers_join_the_session) {
     CHECK(m.drop_fetched_from_list());
     CHECK_EQ(m.fetch_list.size(), size_t(2));   // f1 got an answer; f2 and f3 still need a try
     MetaFetchOutcome out;
-    out.ok_count = 1; out.fail_count = 1; out.error = "no match";
+    out.ok_count = 1;
+    out.fail_count = 1;
+    out.error = "no match";
     m.fetch_skipped = 1;
-    CHECK_EQ(m.fetch_done_message(out), std::string("AcoustID: 1 ok, 1 failed (no match), 1 skipped (nothing missing) [MusicBrainz not reachable] -- 1 field needs a choice (ENTER on the tag)"));
+    CHECK_EQ(m.fetch_done_message(out),
+             std::string(
+                 "AcoustID: 1 ok, 1 failed (no match), 1 skipped (nothing missing) [MusicBrainz not reachable] -- 1 field needs a choice (ENTER on the tag)"));
     CHECK(m.fetch_note.empty() && m.fetch_skipped == 0 && m.fetch_want.empty());
 }
 

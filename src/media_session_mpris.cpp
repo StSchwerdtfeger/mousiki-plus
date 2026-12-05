@@ -18,23 +18,30 @@
 #include <thread>
 #include <vector>
 
-namespace muisc::media::detail {
+namespace mousiki::media::detail {
 
 namespace {
 
 // ---- the few libdbus declarations needed (the ABI of libdbus-1.so.3 is stable) ----------------------------------------
 struct DBusConnection;
 struct DBusMessage;
-struct DBusError { alignas(8) char pad[64]; };
-struct DBusMessageIter { alignas(8) char pad[128]; };
+struct DBusError {
+    alignas(8) char pad[64];
+};
+struct DBusMessageIter {
+    alignas(8) char pad[128];
+};
 using dbus_bool_t = unsigned int;
 struct DBusObjectPathVTable {
     void (*unregister_function)(DBusConnection*, void*);
     unsigned int (*message_function)(DBusConnection*, DBusMessage*, void*);
-    void (*pad1)(void*); void (*pad2)(void*); void (*pad3)(void*); void (*pad4)(void*);
+    void (*pad1)(void*);
+    void (*pad2)(void*);
+    void (*pad3)(void*);
+    void (*pad4)(void*);
 };
-constexpr int kTypeBool = 'b', kTypeInt64 = 'x', kTypeDouble = 'd', kTypeString = 's',
-              kTypePath = 'o', kTypeArray = 'a', kTypeVariant = 'v', kTypeDictEntry = 'e';
+constexpr int kTypeBool = 'b', kTypeInt64 = 'x', kTypeDouble = 'd', kTypeString = 's', kTypePath = 'o', kTypeArray = 'a', kTypeVariant = 'v',
+              kTypeDictEntry = 'e';
 constexpr unsigned kHandled = 0, kNotYetHandled = 1;
 constexpr int kNameDoNotQueue = 4;
 
@@ -73,8 +80,7 @@ struct Api {
 };
 Api g_api;
 
-template <class T>
-bool load(T& fn, const char* name) {
+template <class T> bool load(T& fn, const char* name) {
     fn = reinterpret_cast<T>(dlsym(g_api.lib, name));
     return fn != nullptr;
 }
@@ -86,23 +92,25 @@ bool load_api() {
     if (!g_api.lib) return false;
     Api& a = g_api;
     const bool ok = load(a.threads_init_default, "dbus_threads_init_default") && load(a.error_init, "dbus_error_init") &&
-        load(a.error_free, "dbus_error_free") && load(a.error_is_set, "dbus_error_is_set") &&
-        load(a.connection_open_private, "dbus_connection_open_private") && load(a.bus_register, "dbus_bus_register") &&
-        load(a.bus_request_name, "dbus_bus_request_name") &&
+        load(a.error_free, "dbus_error_free") && load(a.error_is_set, "dbus_error_is_set") && load(a.connection_open_private, "dbus_connection_open_private") &&
+        load(a.bus_register, "dbus_bus_register") && load(a.bus_request_name, "dbus_bus_request_name") &&
         load(a.connection_set_exit_on_disconnect, "dbus_connection_set_exit_on_disconnect") &&
         load(a.connection_register_object_path, "dbus_connection_register_object_path") &&
-        load(a.connection_read_write_dispatch, "dbus_connection_read_write_dispatch") &&
-        load(a.connection_send, "dbus_connection_send") && load(a.connection_flush, "dbus_connection_flush") &&
-        load(a.connection_close, "dbus_connection_close") && load(a.connection_unref, "dbus_connection_unref") &&
-        load(a.message_new_method_return, "dbus_message_new_method_return") && load(a.message_new_error, "dbus_message_new_error") &&
-        load(a.message_new_signal, "dbus_message_new_signal") && load(a.message_is_method_call, "dbus_message_is_method_call") &&
-        load(a.message_get_interface, "dbus_message_get_interface") && load(a.message_get_member, "dbus_message_get_member") &&
-        load(a.message_unref, "dbus_message_unref") && load(a.iter_init, "dbus_message_iter_init") &&
+        load(a.connection_read_write_dispatch, "dbus_connection_read_write_dispatch") && load(a.connection_send, "dbus_connection_send") &&
+        load(a.connection_flush, "dbus_connection_flush") && load(a.connection_close, "dbus_connection_close") &&
+        load(a.connection_unref, "dbus_connection_unref") && load(a.message_new_method_return, "dbus_message_new_method_return") &&
+        load(a.message_new_error, "dbus_message_new_error") && load(a.message_new_signal, "dbus_message_new_signal") &&
+        load(a.message_is_method_call, "dbus_message_is_method_call") && load(a.message_get_interface, "dbus_message_get_interface") &&
+        load(a.message_get_member, "dbus_message_get_member") && load(a.message_unref, "dbus_message_unref") && load(a.iter_init, "dbus_message_iter_init") &&
         load(a.iter_init_append, "dbus_message_iter_init_append") && load(a.iter_get_arg_type, "dbus_message_iter_get_arg_type") &&
         load(a.iter_get_basic, "dbus_message_iter_get_basic") && load(a.iter_next, "dbus_message_iter_next") &&
         load(a.iter_recurse, "dbus_message_iter_recurse") && load(a.iter_append_basic, "dbus_message_iter_append_basic") &&
         load(a.iter_open_container, "dbus_message_iter_open_container") && load(a.iter_close_container, "dbus_message_iter_close_container");
-    if (!ok) { dlclose(g_api.lib); g_api = Api{}; return false; }
+    if (!ok) {
+        dlclose(g_api.lib);
+        g_api = Api{};
+        return false;
+    }
     return true;
 }
 
@@ -123,32 +131,64 @@ std::atomic<bool> g_stop{false};
 // the destructor, so a program (or a test) that never called shutdown() still ends cleanly.
 struct ThreadHolder {
     std::thread t;
-    ~ThreadHolder() { g_stop = true; if (t.joinable()) t.join(); }
+    ~ThreadHolder() {
+        g_stop = true;
+        if (t.joinable()) t.join();
+    }
 };
 ThreadHolder g_th;
 DBusConnection* g_conn = nullptr;
 
 double position_now_locked() {
     double p = g_info.position;
-    if (g_info.state == "playing")
-        p += std::chrono::duration<double>(std::chrono::steady_clock::now() - g_info_at).count();
+    if (g_info.state == "playing") p += std::chrono::duration<double>(std::chrono::steady_clock::now() - g_info_at).count();
     if (g_info.duration > 0.0) p = std::min(p, g_info.duration);
     return std::max(0.0, p);
 }
 
 // ---- writing values -------------------------------------------------------------------------------------------------------
-void put_string(DBusMessageIter* it, int type, const std::string& s) { const char* c = s.c_str(); g_api.iter_append_basic(it, type, &c); }
+void put_string(DBusMessageIter* it, int type, const std::string& s) {
+    const char* c = s.c_str();
+    g_api.iter_append_basic(it, type, &c);
+}
 
 void open_variant(DBusMessageIter* parent, const char* sig, DBusMessageIter* v) { g_api.iter_open_container(parent, kTypeVariant, sig, v); }
-void var_bool(DBusMessageIter* p, bool b) { DBusMessageIter v; open_variant(p, "b", &v); dbus_bool_t x = b; g_api.iter_append_basic(&v, kTypeBool, &x); g_api.iter_close_container(p, &v); }
-void var_string(DBusMessageIter* p, const std::string& s) { DBusMessageIter v; open_variant(p, "s", &v); put_string(&v, kTypeString, s); g_api.iter_close_container(p, &v); }
-void var_double(DBusMessageIter* p, double d) { DBusMessageIter v; open_variant(p, "d", &v); g_api.iter_append_basic(&v, kTypeDouble, &d); g_api.iter_close_container(p, &v); }
-void var_int64(DBusMessageIter* p, long long x) { DBusMessageIter v; open_variant(p, "x", &v); const int64_t y = x; g_api.iter_append_basic(&v, kTypeInt64, &y); g_api.iter_close_container(p, &v); }
-void var_empty_strings(DBusMessageIter* p) { DBusMessageIter v, a; open_variant(p, "as", &v); g_api.iter_open_container(&v, kTypeArray, "s", &a); g_api.iter_close_container(&v, &a); g_api.iter_close_container(p, &v); }
+void var_bool(DBusMessageIter* p, bool b) {
+    DBusMessageIter v;
+    open_variant(p, "b", &v);
+    dbus_bool_t x = b;
+    g_api.iter_append_basic(&v, kTypeBool, &x);
+    g_api.iter_close_container(p, &v);
+}
+void var_string(DBusMessageIter* p, const std::string& s) {
+    DBusMessageIter v;
+    open_variant(p, "s", &v);
+    put_string(&v, kTypeString, s);
+    g_api.iter_close_container(p, &v);
+}
+void var_double(DBusMessageIter* p, double d) {
+    DBusMessageIter v;
+    open_variant(p, "d", &v);
+    g_api.iter_append_basic(&v, kTypeDouble, &d);
+    g_api.iter_close_container(p, &v);
+}
+void var_int64(DBusMessageIter* p, long long x) {
+    DBusMessageIter v;
+    open_variant(p, "x", &v);
+    const int64_t y = x;
+    g_api.iter_append_basic(&v, kTypeInt64, &y);
+    g_api.iter_close_container(p, &v);
+}
+void var_empty_strings(DBusMessageIter* p) {
+    DBusMessageIter v, a;
+    open_variant(p, "as", &v);
+    g_api.iter_open_container(&v, kTypeArray, "s", &a);
+    g_api.iter_close_container(&v, &a);
+    g_api.iter_close_container(p, &v);
+}
 
 // one {sv} entry of a dictionary: the key, then the variant `fn` writes
-template <class F>
-void dict_entry(DBusMessageIter* dict, const char* key, F&& fn) {
+template <class F> void dict_entry(DBusMessageIter* dict, const char* key, F&& fn) {
     DBusMessageIter e;
     g_api.iter_open_container(dict, kTypeDictEntry, nullptr, &e);
     put_string(&e, kTypeString, key);
@@ -161,14 +201,30 @@ void var_metadata(DBusMessageIter* p, const Info& in, unsigned serial) {
     open_variant(p, "a{sv}", &v);
     g_api.iter_open_container(&v, kTypeArray, "{sv}", &d);
     if (in.state == "stopped") {
-        dict_entry(&d, "mpris:trackid", [](DBusMessageIter* e) { DBusMessageIter x; open_variant(e, "o", &x); put_string(&x, kTypePath, "/org/mpris/MediaPlayer2/TrackList/NoTrack"); g_api.iter_close_container(e, &x); });
+        dict_entry(&d, "mpris:trackid", [](DBusMessageIter* e) {
+            DBusMessageIter x;
+            open_variant(e, "o", &x);
+            put_string(&x, kTypePath, "/org/mpris/MediaPlayer2/TrackList/NoTrack");
+            g_api.iter_close_container(e, &x);
+        });
     } else {
-        dict_entry(&d, "mpris:trackid", [&](DBusMessageIter* e) { DBusMessageIter x; open_variant(e, "o", &x); put_string(&x, kTypePath, "/org/mousiki/track/" + std::to_string(serial)); g_api.iter_close_container(e, &x); });
+        dict_entry(&d, "mpris:trackid", [&](DBusMessageIter* e) {
+            DBusMessageIter x;
+            open_variant(e, "o", &x);
+            put_string(&x, kTypePath, "/org/mousiki/track/" + std::to_string(serial));
+            g_api.iter_close_container(e, &x);
+        });
         if (in.duration > 0.0) dict_entry(&d, "mpris:length", [&](DBusMessageIter* e) { var_int64(e, std::llround(in.duration * 1e6)); });
         if (!in.title.empty()) dict_entry(&d, "xesam:title", [&](DBusMessageIter* e) { var_string(e, in.title); });
-        if (!in.artist.empty()) dict_entry(&d, "xesam:artist", [&](DBusMessageIter* e) {
-            DBusMessageIter x, a; open_variant(e, "as", &x); g_api.iter_open_container(&x, kTypeArray, "s", &a);
-            put_string(&a, kTypeString, in.artist); g_api.iter_close_container(&x, &a); g_api.iter_close_container(e, &x); });
+        if (!in.artist.empty())
+            dict_entry(&d, "xesam:artist", [&](DBusMessageIter* e) {
+                DBusMessageIter x, a;
+                open_variant(e, "as", &x);
+                g_api.iter_open_container(&x, kTypeArray, "s", &a);
+                put_string(&a, kTypeString, in.artist);
+                g_api.iter_close_container(&x, &a);
+                g_api.iter_close_container(e, &x);
+            });
         if (!in.album.empty()) dict_entry(&d, "xesam:album", [&](DBusMessageIter* e) { var_string(e, in.album); });
     }
     g_api.iter_close_container(&v, &d);
@@ -178,13 +234,20 @@ void var_metadata(DBusMessageIter* p, const Info& in, unsigned serial) {
 const char* status_name(const Info& in) { return in.state == "playing" ? "Playing" : in.state == "paused" ? "Paused" : "Stopped"; }
 
 const char* const kRootProps[] = {"CanQuit", "CanRaise", "HasTrackList", "Identity", "SupportedUriSchemes", "SupportedMimeTypes"};
-const char* const kPlayerProps[] = {"PlaybackStatus", "LoopStatus", "Rate", "Shuffle", "Metadata", "Volume", "Position", "MinimumRate",
-                                    "MaximumRate", "CanGoNext", "CanGoPrevious", "CanPlay", "CanPause", "CanSeek", "CanControl"};
+const char* const kPlayerProps[] = {"PlaybackStatus", "LoopStatus", "Rate",          "Shuffle", "Metadata", "Volume",  "Position",  "MinimumRate",
+                                    "MaximumRate",    "CanGoNext",  "CanGoPrevious", "CanPlay", "CanPause", "CanSeek", "CanControl"};
 
 // Writes the variant of one property into `parent` (a dict entry or a Get reply); false when there is no such property.
 bool put_property(DBusMessageIter* parent, const std::string& iface, const std::string& name) {
-    Info in; unsigned serial; double pos;
-    { std::lock_guard<std::mutex> lk(g_mu); in = g_info; serial = g_track_serial; pos = position_now_locked(); }
+    Info in;
+    unsigned serial;
+    double pos;
+    {
+        std::lock_guard<std::mutex> lk(g_mu);
+        in = g_info;
+        serial = g_track_serial;
+        pos = position_now_locked();
+    }
     if (iface == kIfaceRoot) {
         if (name == "CanQuit" || name == "CanRaise" || name == "HasTrackList") var_bool(parent, false);
         else if (name == "Identity") var_string(parent, "Mousiki Plus");
@@ -206,7 +269,11 @@ bool put_property(DBusMessageIter* parent, const std::string& iface, const std::
     return true;
 }
 
-void send_and_free(DBusMessage* m) { if (!m) return; g_api.connection_send(g_conn, m, nullptr); g_api.message_unref(m); }
+void send_and_free(DBusMessage* m) {
+    if (!m) return;
+    g_api.connection_send(g_conn, m, nullptr);
+    g_api.message_unref(m);
+}
 void reply_error(DBusMessage* msg, const char* name, const char* text) { send_and_free(g_api.message_new_error(msg, name, text)); }
 
 const char* kIntrospection =
@@ -253,7 +320,11 @@ bool next_string(DBusMessageIter* it, std::string& out) {
 
 void queue_command(const std::string& method, long long value) {
     Info now;
-    { std::lock_guard<std::mutex> lk(g_mu); now = g_info; now.position = position_now_locked(); }
+    {
+        std::lock_guard<std::mutex> lk(g_mu);
+        now = g_info;
+        now.position = position_now_locked();
+    }
     const remote::Command c = command_for(method, value, now);
     if (c.name.empty()) return;
     std::lock_guard<std::mutex> lk(g_mu);
@@ -269,8 +340,10 @@ unsigned on_message(DBusConnection*, DBusMessage* msg, void*) {
 
     if (iface == kIfaceIntro && member == "Introspect") {
         DBusMessage* r = g_api.message_new_method_return(msg);
-        DBusMessageIter ri; g_api.iter_init_append(r, &ri);
-        const char* x = kIntrospection; g_api.iter_append_basic(&ri, kTypeString, &x);
+        DBusMessageIter ri;
+        g_api.iter_init_append(r, &ri);
+        const char* x = kIntrospection;
+        g_api.iter_append_basic(&ri, kTypeString, &x);
         send_and_free(r);
         return kHandled;
     }
@@ -278,32 +351,49 @@ unsigned on_message(DBusConnection*, DBusMessage* msg, void*) {
         bool have = g_api.iter_init(msg, &it);
         std::string a, b;
         if (member == "Get") {
-            if (!have || !next_string(&it, a) || !next_string(&it, b)) { reply_error(msg, "org.freedesktop.DBus.Error.InvalidArgs", "Get(ss)"); return kHandled; }
+            if (!have || !next_string(&it, a) || !next_string(&it, b)) {
+                reply_error(msg, "org.freedesktop.DBus.Error.InvalidArgs", "Get(ss)");
+                return kHandled;
+            }
             DBusMessage* r = g_api.message_new_method_return(msg);
-            DBusMessageIter ri; g_api.iter_init_append(r, &ri);
-            if (!put_property(&ri, a, b)) { g_api.message_unref(r); reply_error(msg, "org.freedesktop.DBus.Error.UnknownProperty", "no such property"); return kHandled; }
+            DBusMessageIter ri;
+            g_api.iter_init_append(r, &ri);
+            if (!put_property(&ri, a, b)) {
+                g_api.message_unref(r);
+                reply_error(msg, "org.freedesktop.DBus.Error.UnknownProperty", "no such property");
+                return kHandled;
+            }
             send_and_free(r);
             return kHandled;
         }
         if (member == "GetAll") {
-            if (!have || !next_string(&it, a)) { reply_error(msg, "org.freedesktop.DBus.Error.InvalidArgs", "GetAll(s)"); return kHandled; }
+            if (!have || !next_string(&it, a)) {
+                reply_error(msg, "org.freedesktop.DBus.Error.InvalidArgs", "GetAll(s)");
+                return kHandled;
+            }
             DBusMessage* r = g_api.message_new_method_return(msg);
-            DBusMessageIter ri, d; g_api.iter_init_append(r, &ri);
+            DBusMessageIter ri, d;
+            g_api.iter_init_append(r, &ri);
             g_api.iter_open_container(&ri, kTypeArray, "{sv}", &d);
-            if (a == kIfaceRoot) for (const char* n : kRootProps) dict_entry(&d, n, [&](DBusMessageIter* e) { put_property(e, a, n); });
-            else if (a == kIfacePlayer) for (const char* n : kPlayerProps) dict_entry(&d, n, [&](DBusMessageIter* e) { put_property(e, a, n); });
+            if (a == kIfaceRoot)
+                for (const char* n : kRootProps) dict_entry(&d, n, [&](DBusMessageIter* e) { put_property(e, a, n); });
+            else if (a == kIfacePlayer)
+                for (const char* n : kPlayerProps) dict_entry(&d, n, [&](DBusMessageIter* e) { put_property(e, a, n); });
             g_api.iter_close_container(&ri, &d);
             send_and_free(r);
             return kHandled;
         }
         if (member == "Set") {
             if (!have || !next_string(&it, a) || !next_string(&it, b) || g_api.iter_get_arg_type(&it) != kTypeVariant) {
-                reply_error(msg, "org.freedesktop.DBus.Error.InvalidArgs", "Set(ssv)"); return kHandled;
+                reply_error(msg, "org.freedesktop.DBus.Error.InvalidArgs", "Set(ssv)");
+                return kHandled;
             }
             if (a == kIfacePlayer && b == "Volume") {
-                DBusMessageIter v; g_api.iter_recurse(&it, &v);
+                DBusMessageIter v;
+                g_api.iter_recurse(&it, &v);
                 if (g_api.iter_get_arg_type(&v) == kTypeDouble) {
-                    double d = 0; g_api.iter_get_basic(&v, &d);
+                    double d = 0;
+                    g_api.iter_get_basic(&v, &d);
                     queue_command("SetVolume", std::llround(std::min(1.0, std::max(0.0, d)) * 1e6));
                     send_and_free(g_api.message_new_method_return(msg));
                     return kHandled;
@@ -315,7 +405,10 @@ unsigned on_message(DBusConnection*, DBusMessage* msg, void*) {
         return kNotYetHandled;
     }
     if (iface == kIfaceRoot) {
-        if (member == "Raise" || member == "Quit") { send_and_free(g_api.message_new_method_return(msg)); return kHandled; }   // (CanRaise / CanQuit are false)
+        if (member == "Raise" || member == "Quit") {
+            send_and_free(g_api.message_new_method_return(msg));
+            return kHandled;
+        }   // (CanRaise / CanQuit are false)
         return kNotYetHandled;
     }
     if (iface == kIfacePlayer) {
@@ -326,7 +419,11 @@ unsigned on_message(DBusConnection*, DBusMessage* msg, void*) {
         }
         if (member == "Seek") {
             long long off = 0;
-            if (g_api.iter_init(msg, &it) && g_api.iter_get_arg_type(&it) == kTypeInt64) { int64_t x = 0; g_api.iter_get_basic(&it, &x); off = x; }
+            if (g_api.iter_init(msg, &it) && g_api.iter_get_arg_type(&it) == kTypeInt64) {
+                int64_t x = 0;
+                g_api.iter_get_basic(&it, &x);
+                off = x;
+            }
             queue_command("Seek", off);
             send_and_free(g_api.message_new_method_return(msg));
             return kHandled;
@@ -334,24 +431,42 @@ unsigned on_message(DBusConnection*, DBusMessage* msg, void*) {
         if (member == "SetPosition") {
             std::string track;
             if (g_api.iter_init(msg, &it) && next_string(&it, track) && g_api.iter_get_arg_type(&it) == kTypeInt64) {
-                int64_t x = 0; g_api.iter_get_basic(&it, &x);
+                int64_t x = 0;
+                g_api.iter_get_basic(&it, &x);
                 queue_command("SetPosition", x);
             }
             send_and_free(g_api.message_new_method_return(msg));
             return kHandled;
         }
-        if (member == "OpenUri") { send_and_free(g_api.message_new_method_return(msg)); return kHandled; }   // not supported: ignored
+        if (member == "OpenUri") {
+            send_and_free(g_api.message_new_method_return(msg));
+            return kHandled;
+        }   // not supported: ignored
         return kNotYetHandled;
     }
     return kNotYetHandled;
 }
 
 // ---- the signals --------------------------------------------------------------------------------------------------------------
-struct Sent { std::string status; unsigned serial = 0; int volume = -2; bool can_seek = false; double expected = 0.0; bool valid = false; };
+struct Sent {
+    std::string status;
+    unsigned serial = 0;
+    int volume = -2;
+    bool can_seek = false;
+    double expected = 0.0;
+    bool valid = false;
+};
 
 void send_changes(Sent& sent) {
-    Info in; unsigned serial; double pos;
-    { std::lock_guard<std::mutex> lk(g_mu); in = g_info; serial = g_track_serial; pos = position_now_locked(); }
+    Info in;
+    unsigned serial;
+    double pos;
+    {
+        std::lock_guard<std::mutex> lk(g_mu);
+        in = g_info;
+        serial = g_track_serial;
+        pos = position_now_locked();
+    }
     const std::string status = status_name(in);
     const bool can_seek = in.duration > 0.0;
     const bool st = !sent.valid || status != sent.status;
@@ -360,7 +475,13 @@ void send_changes(Sent& sent) {
     const bool cs = !sent.valid || can_seek != sent.can_seek;
     if (sent.valid && !st && !md && !vol && !cs && sent.status == "Playing" && std::fabs(pos - sent.expected) > 1.5) {
         DBusMessage* m = g_api.message_new_signal(kPath, kIfacePlayer, "Seeked");   // the position jumped: a seek
-        if (m) { DBusMessageIter i; g_api.iter_init_append(m, &i); const int64_t x = std::llround(pos * 1e6); g_api.iter_append_basic(&i, kTypeInt64, &x); send_and_free(m); }
+        if (m) {
+            DBusMessageIter i;
+            g_api.iter_init_append(m, &i);
+            const int64_t x = std::llround(pos * 1e6);
+            g_api.iter_append_basic(&i, kTypeInt64, &x);
+            send_and_free(m);
+        }
     }
     sent.expected = pos;
     if (sent.valid && (st || md || vol || cs)) {
@@ -380,7 +501,11 @@ void send_changes(Sent& sent) {
             send_and_free(m);
         }
     }
-    sent.status = status; sent.serial = serial; sent.volume = in.volume; sent.can_seek = can_seek; sent.valid = true;
+    sent.status = status;
+    sent.serial = serial;
+    sent.volume = in.volume;
+    sent.can_seek = can_seek;
+    sent.valid = true;
 }
 
 void loop() {
@@ -393,7 +518,8 @@ void loop() {
 }
 
 std::string session_bus_address() {
-    if (const char* a = std::getenv("DBUS_SESSION_BUS_ADDRESS")) if (*a) return a;
+    if (const char* a = std::getenv("DBUS_SESSION_BUS_ADDRESS"))
+        if (*a) return a;
     const std::string p = "/run/user/" + std::to_string(static_cast<long>(getuid())) + "/bus";   // the systemd default
     std::error_code ec;
     if (std::filesystem::exists(p, ec)) return "unix:path=" + p;
@@ -406,20 +532,42 @@ bool backend_start() {
     const std::string addr = session_bus_address();
     if (addr.empty() || !load_api()) return false;
     g_api.threads_init_default();
-    DBusError err; g_api.error_init(&err);
+    DBusError err;
+    g_api.error_init(&err);
     DBusConnection* c = g_api.connection_open_private(addr.c_str(), &err);
-    if (!c || g_api.error_is_set(&err)) { g_api.error_free(&err); return false; }
+    if (!c || g_api.error_is_set(&err)) {
+        g_api.error_free(&err);
+        return false;
+    }
     g_api.connection_set_exit_on_disconnect(c, 0);
-    if (!g_api.bus_register(c, &err)) { g_api.error_free(&err); g_api.connection_close(c); g_api.connection_unref(c); return false; }
+    if (!g_api.bus_register(c, &err)) {
+        g_api.error_free(&err);
+        g_api.connection_close(c);
+        g_api.connection_unref(c);
+        return false;
+    }
     int r = g_api.bus_request_name(c, "org.mpris.MediaPlayer2.mousiki", kNameDoNotQueue, &err);
-    if (g_api.error_is_set(&err)) { g_api.error_free(&err); g_api.error_init(&err); r = 0; }
+    if (g_api.error_is_set(&err)) {
+        g_api.error_free(&err);
+        g_api.error_init(&err);
+        r = 0;
+    }
     if (r != 1 && r != 4) {   // not the primary owner (a second Mousiki): its own name
         r = g_api.bus_request_name(c, ("org.mpris.MediaPlayer2.mousiki.instance" + std::to_string(static_cast<long>(getpid()))).c_str(), kNameDoNotQueue, &err);
-        if (g_api.error_is_set(&err) || (r != 1 && r != 4)) { g_api.error_free(&err); g_api.connection_close(c); g_api.connection_unref(c); return false; }
+        if (g_api.error_is_set(&err) || (r != 1 && r != 4)) {
+            g_api.error_free(&err);
+            g_api.connection_close(c);
+            g_api.connection_unref(c);
+            return false;
+        }
     }
     g_api.error_free(&err);
     static const DBusObjectPathVTable vt = {nullptr, on_message, nullptr, nullptr, nullptr, nullptr};
-    if (!g_api.connection_register_object_path(c, kPath, &vt, nullptr)) { g_api.connection_close(c); g_api.connection_unref(c); return false; }
+    if (!g_api.connection_register_object_path(c, kPath, &vt, nullptr)) {
+        g_api.connection_close(c);
+        g_api.connection_unref(c);
+        return false;
+    }
     g_conn = c;
     g_stop = false;
     g_th.t = std::thread(loop);
@@ -450,6 +598,6 @@ std::vector<remote::Command> backend_poll(const Info&) {
     return out;
 }
 
-} // namespace muisc::media::detail
+} // namespace mousiki::media::detail
 
 #endif

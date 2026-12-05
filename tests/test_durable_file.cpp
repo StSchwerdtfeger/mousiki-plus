@@ -8,7 +8,7 @@
 #include "settings.h"
 #include "test_framework.h"
 
-using namespace muisc;
+using namespace mousiki;
 namespace fs = std::filesystem;
 
 namespace {
@@ -42,7 +42,7 @@ TEST(durable_rename_replaces_and_creates) {
     CHECK(!flush_file_to_disk(dir / "missing.txt"));
     flush_folder_to_disk(dir);   // (no result: it must simply not fail)
     // the config files' writer goes through it
-    CHECK(write_text_atomic(dir / "c.txt", "Volume=50\n"));
+    CHECK(write_text_atomic(dir / "c.txt", "Volume=50\n", /*binary=*/true));   // (text mode writes \r\n on Windows)
     CHECK_EQ(read_all(dir / "c.txt"), std::string("Volume=50\n"));
     CHECK(!fs::exists(dir / "c.txt.tmp"));
     fs::remove_all(dir);

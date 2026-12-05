@@ -7,7 +7,7 @@
 #include <chrono>
 #include <thread>
 
-using namespace muisc;
+using namespace mousiki;
 
 namespace {
 int client(std::initializer_list<const char*> args) {
@@ -17,7 +17,9 @@ int client(std::initializer_list<const char*> args) {
     for (auto& s : store) argv.push_back(s.data());
     return remote::client_main(static_cast<int>(argv.size()), argv.data());
 }
-void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(300)); }   // poll() reads the folder at most every 250 ms; waiting longer keeps a slow machine from landing on either side of that
+void settle() {
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+}   // poll() reads the folder at most every 250 ms; waiting longer keeps a slow machine from landing on either side of that
 }
 
 TEST(remote_command_reaches_the_program) {
@@ -68,7 +70,10 @@ TEST(remote_not_running) {
 TEST(remote_stale_and_flooded_commands) {
     mt::TempHome home;
     std::filesystem::create_directories(remote::dir());
-    { std::ofstream f(remote::dir() / "0000000000001-00000001.cmd"); f << "quit\n"; }   // left over from an earlier run
+    {
+        std::ofstream f(remote::dir() / "0000000000001-00000001.cmd");
+        f << "quit\n";
+    }   // left over from an earlier run
     remote::start("player");
     settle();
     CHECK(remote::poll().empty());                               // must not fire now

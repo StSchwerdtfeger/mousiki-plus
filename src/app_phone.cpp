@@ -16,7 +16,7 @@
 #include "terminal_ui.h"
 #include "waveform.h"
 
-namespace muisc {
+namespace mousiki {
 
 namespace {
 
@@ -60,12 +60,14 @@ const char* mode_label(int play_mode) {
 void App::phone_publish() {
     int cols = 0, rows = 0;
     const auto now = std::chrono::steady_clock::now();
-    if (!remote::net::screen_wanted(cols, rows)) { phone_->last = {}; return; }
+    if (!remote::net::screen_wanted(cols, rows)) {
+        phone_->last = {};
+        return;
+    }
     // the disk turns at 0.10 while something plays (frozen when paused, like the disk on the main screen)
     if (phone_->last != std::chrono::steady_clock::time_point{}) {
         const double dt = std::min(0.25, std::chrono::duration<double>(now - phone_->last).count());
-        if (has_track_ && !player_.is_paused())
-            phone_->angle = std::fmod(phone_->angle + kAngularVelocity * 0.10 * dt, 2.0 * 3.14159265358979323846);
+        if (has_track_ && !player_.is_paused()) phone_->angle = std::fmod(phone_->angle + kAngularVelocity * 0.10 * dt, 2.0 * 3.14159265358979323846);
     }
     phone_->last = now;
     if (now - phone_->built < std::chrono::milliseconds(70)) return;   // at most ~14 screens a second
@@ -115,7 +117,9 @@ std::vector<std::string> App::build_phone_screen(int W, int H, std::vector<remot
         out.push_back(s + "┤" + kR);
     };
     // ---- a row of three boxes: [title] label, each a tap zone ----
-    struct Btn { std::string key, label, cmd, arg; };
+    struct Btn {
+        std::string key, label, cmd, arg;
+    };
     auto boxes = [&](const std::vector<Btn>& b) {
         const int n = static_cast<int>(b.size());
         const int bw = std::max(10, (W - 2) / n);
@@ -157,7 +161,7 @@ std::vector<std::string> App::build_phone_screen(int W, int H, std::vector<remot
         out.push_back(box_top("LIBRARY", W, B));
         zones.push_back({0, 0, W, 1, "@menu", ""});
         row(phone_->note.empty() ? legend + truncate_str("tap a folder or a chapter (plays)", inner) + kR
-                                : "\x1b[38;5;246m" + truncate_str(phone_->note, inner) + kR);
+                                 : "\x1b[38;5;246m" + truncate_str(phone_->note, inner) + kR);
         {
             const std::string label = "▶ AUDIO BOOKS (" + std::to_string(nr) + ")  " + std::to_string(page + 1) + "/" + std::to_string(pages);
             const std::string lab = truncate_str(label, W - 8);
@@ -168,13 +172,17 @@ std::vector<std::string> App::build_phone_screen(int W, int H, std::vector<remot
         }
         for (int i = 0; i < per; ++i) {
             const int k = page * per + i;
-            if (k >= nr) { row(i == 0 && nr == 0 ? legend + truncate_str("no books (AUDIO BOOK PATH in the settings)", inner) + kR : ""); continue; }
+            if (k >= nr) {
+                row(i == 0 && nr == 0 ? legend + truncate_str("no books (AUDIO BOOK PATH in the settings)", inner) + kR : "");
+                continue;
+            }
             const FoRow& r = rows[static_cast<size_t>(k)];
             const bool now = !r.is_dir && has_track_ && current_.is_local && path_utf8(current_.path) == r.path;
             const std::string indent = blanks(std::min(r.depth, 6) * 2);
             std::string head_txt = r.is_dir ? (r.expanded ? "▾ " : "▸ ") : (now ? "▶ " : "  ");
             const std::string cnt = r.is_dir ? " (" + std::to_string(r.count) + ")" : std::string();
-            const std::string name = truncate_str(apply_font_map(r.label, settings_.font_map), std::max(4, inner - display_width(indent) - 2 - display_width(cnt)));
+            const std::string name =
+                truncate_str(apply_font_map(r.label, settings_.font_map), std::max(4, inner - display_width(indent) - 2 - display_width(cnt)));
             const std::string text = indent + head_txt + name + cnt;
             if (now) row(now_col + pad_right(text, inner) + kR);
             else if (r.is_dir) row(k_col + text + kR);
@@ -185,7 +193,8 @@ std::vector<std::string> App::build_phone_screen(int W, int H, std::vector<remot
         while (static_cast<int>(out.size()) < H - 3) out.push_back(blanks(W));
         boxes({{"", "▲ UP", "remote-scroll", "-1"}, {"", "BACK", "remote-view", "0"}, {"", "DOWN ▼", "remote-scroll", "+1"}});
         if (static_cast<int>(out.size()) > H) out.resize(static_cast<size_t>(H));
-        for (auto& z : zones) if (z.y + z.h > H) z.h = std::max(0, H - z.y);
+        for (auto& z : zones)
+            if (z.y + z.h > H) z.h = std::max(0, H - z.y);
         zones.erase(std::remove_if(zones.begin(), zones.end(), [](const remote::net::Zone& z) { return z.h <= 0; }), zones.end());
         return panel_gradient(out);
     }
@@ -204,8 +213,9 @@ std::vector<std::string> App::build_phone_screen(int W, int H, std::vector<remot
 
         out.push_back(box_top("LISTS", W, B));
         zones.push_back({0, 0, W, 1, "@menu", ""});
-        row(phone_->note.empty() ? legend + truncate_str("queue: " + q_n + (queue_.size() == 1 ? " title" : " titles") + "  |  tap a list to page it", inner) + kR
-                                : "\x1b[38;5;246m" + truncate_str(phone_->note, inner) + kR);
+        row(phone_->note.empty()
+                ? legend + truncate_str("queue: " + q_n + (queue_.size() == 1 ? " title" : " titles") + "  |  tap a list to page it", inner) + kR
+                : "\x1b[38;5;246m" + truncate_str(phone_->note, inner) + kR);
         // a pane header "├─ ▶ NAME (n)  1/3 ───┤": the focus marker and colour of the tab strips; tapping it gives the focus
         auto header = [&](const std::string& name, int count, int pg, int pgs, bool focus, int which) {
             const std::string label = (focus ? "▶ " : "  ") + name + " (" + std::to_string(count) + ")  " + std::to_string(pg + 1) + "/" + std::to_string(pgs);
@@ -221,7 +231,10 @@ std::vector<std::string> App::build_phone_screen(int W, int H, std::vector<remot
         const int list_y = static_cast<int>(out.size());
         for (int i = 0; i < per; ++i) {
             const int k = page * per + i;
-            if (k >= nt) { row(i == 0 && nt == 0 ? legend + truncate_str("no local titles (PATHS in the settings)", inner) + kR : ""); continue; }
+            if (k >= nt) {
+                row(i == 0 && nt == 0 ? legend + truncate_str("no local titles (PATHS in the settings)", inner) + kR : "");
+                continue;
+            }
             const LocalTrack& lt = local_view_[static_cast<size_t>(k)];
             const bool now = has_track_ && current_.is_local && lt.path == current_.path;
             const std::string num = pad_right(std::to_string(k + 1), 5);
@@ -236,7 +249,10 @@ std::vector<std::string> App::build_phone_screen(int W, int H, std::vector<remot
         const int pl_y = static_cast<int>(out.size());
         for (int i = 0; i < per2; ++i) {
             const int k = page2 * per2 + i;
-            if (k >= np) { row(i == 0 && np == 0 ? legend + truncate_str("no saved playlists yet (SHIFT+p on the computer)", inner) + kR : ""); continue; }
+            if (k >= np) {
+                row(i == 0 && np == 0 ? legend + truncate_str("no saved playlists yet (SHIFT+p on the computer)", inner) + kR : "");
+                continue;
+            }
             const PlaylistSummary& ps = pls[static_cast<size_t>(k)];
             const std::string count = std::to_string(ps.track_count);
             const std::string num = pad_right(std::to_string(k + 1), 5);
@@ -250,11 +266,12 @@ std::vector<std::string> App::build_phone_screen(int W, int H, std::vector<remot
         boxes({{"", "▲ UP", "remote-scroll", "-1"}, {"", "BACK", "remote-view", "0"}, {"", "DOWN ▼", "remote-scroll", "+1"}});
         {
             const bool armed = phone_->clear_armed != std::chrono::steady_clock::time_point{} &&
-                               std::chrono::steady_clock::now() - phone_->clear_armed < std::chrono::seconds(5);
+                std::chrono::steady_clock::now() - phone_->clear_armed < std::chrono::seconds(5);
             boxes({{"", armed ? "TAP AGAIN TO CLEAR " + q_n : "CLEAR QUEUE (" + q_n + ")", "clear-queue", armed ? "1" : "0"}});
         }
         if (static_cast<int>(out.size()) > H) out.resize(static_cast<size_t>(H));
-        for (auto& z : zones) if (z.y + z.h > H) z.h = std::max(0, H - z.y);
+        for (auto& z : zones)
+            if (z.y + z.h > H) z.h = std::max(0, H - z.y);
         zones.erase(std::remove_if(zones.begin(), zones.end(), [](const remote::net::Zone& z) { return z.h <= 0; }), zones.end());
         return panel_gradient(out);
     }
@@ -271,9 +288,13 @@ std::vector<std::string> App::build_phone_screen(int W, int H, std::vector<remot
         static const char* const kNames[3] = {"PLAYER", "RADIO", "BOOKS"};
         const int me = audiobook_ ? 2 : 0;
         int mypos = 0;
-        for (int i = 0; i < 3; ++i) if (settings_.mode_order[i] == me) mypos = i;
+        for (int i = 0; i < 3; ++i)
+            if (settings_.mode_order[i] == me) mypos = i;
         std::string tabs;
-        struct Tab { int x, w; const char* arg; };
+        struct Tab {
+            int x, w;
+            const char* arg;
+        };
         std::vector<Tab> hits;
         for (int i = 0; i < 3; ++i) {
             const int m = settings_.mode_order[i];
@@ -286,7 +307,8 @@ std::vector<std::string> App::build_phone_screen(int W, int H, std::vector<remot
         const std::string hint = legend + "Switch >>" + kR;   // a tap target: the computer's key (SHIFT and +) means nothing on a phone
         row(tabs + blanks(inner - vis(tabs) - vis(hint)) + hint);
         const int ty = static_cast<int>(out.size()) - 1;
-        for (const Tab& t : hits) if (*t.arg) zones.push_back({2 + t.x, ty, t.w, 1, "switch-mode", t.arg});
+        for (const Tab& t : hits)
+            if (*t.arg) zones.push_back({2 + t.x, ty, t.w, 1, "switch-mode", t.arg});
         zones.push_back({2 + inner - vis(hint), ty, vis(hint), 1, "switch-mode", ""});
     }
 
@@ -303,16 +325,16 @@ std::vector<std::string> App::build_phone_screen(int W, int H, std::vector<remot
                 for (int i = 0; i < disk_h; ++i) row("");
                 zones.push_back({2, static_cast<int>(out.size()) - disk_h, inner, disk_h, "play-pause", ""});
             } else {
-            int pw = 0, ph = 0;
-            std::vector<std::string> pic = book_phone_picture(pw, ph);
-            if (pic.empty()) pic.assign(static_cast<size_t>(std::max(1, ph)), std::string());   // the cover is being read
-            const int left = std::max(0, (inner - pw) / 2);
-            const int top = static_cast<int>(out.size());
-            for (int i = 0; i < disk_h; ++i) {
-                const int ai = i - (disk_h - static_cast<int>(pic.size())) / 2;
-                row(ai >= 0 && ai < static_cast<int>(pic.size()) ? blanks(left) + pic[static_cast<size_t>(ai)] : std::string());
-            }
-            zones.push_back({2 + left, top, std::max(1, pw), disk_h, "play-pause", ""});
+                int pw = 0, ph = 0;
+                std::vector<std::string> pic = book_phone_picture(pw, ph);
+                if (pic.empty()) pic.assign(static_cast<size_t>(std::max(1, ph)), std::string());   // the cover is being read
+                const int left = std::max(0, (inner - pw) / 2);
+                const int top = static_cast<int>(out.size());
+                for (int i = 0; i < disk_h; ++i) {
+                    const int ai = i - (disk_h - static_cast<int>(pic.size())) / 2;
+                    row(ai >= 0 && ai < static_cast<int>(pic.size()) ? blanks(left) + pic[static_cast<size_t>(ai)] : std::string());
+                }
+                zones.push_back({2 + left, top, std::max(1, pw), disk_h, "play-pause", ""});
             }
         } else if (const std::string* cpng = [&]() -> const std::string* {   // the album cover takes the disk's place (as on the computer)
                        std::string ck;
@@ -326,15 +348,15 @@ std::vector<std::string> App::build_phone_screen(int W, int H, std::vector<remot
             zones.push_back({2, static_cast<int>(out.size()) - disk_h, inner, disk_h, "play-pause", ""});
             (void)cpng;
         } else {
-        std::vector<std::string> frame = disk_.frame(phone_->angle);
-        const int dw = disk_.width();
-        const int left = std::max(0, (inner - dw) / 2);
-        for (size_t r = 0; r < frame.size(); ++r) {
-            const float t = frame.size() > 1 ? static_cast<float>(r) / static_cast<float>(frame.size() - 1) : 0.0f;
-            row(blanks(left) + gradient_ansi(settings_.disk_color, settings_.disk_color_end, t) + frame[r] + kR);
-        }
-        const int disk_top = static_cast<int>(out.size()) - static_cast<int>(frame.size());
-        zones.push_back({2 + left, disk_top, dw, static_cast<int>(frame.size()), "play-pause", ""});   // the disk itself: play / pause
+            std::vector<std::string> frame = disk_.frame(phone_->angle);
+            const int dw = disk_.width();
+            const int left = std::max(0, (inner - dw) / 2);
+            for (size_t r = 0; r < frame.size(); ++r) {
+                const float t = frame.size() > 1 ? static_cast<float>(r) / static_cast<float>(frame.size() - 1) : 0.0f;
+                row(blanks(left) + gradient_ansi(settings_.disk_color, settings_.disk_color_end, t) + frame[r] + kR);
+            }
+            const int disk_top = static_cast<int>(out.size()) - static_cast<int>(frame.size());
+            zones.push_back({2 + left, disk_top, dw, static_cast<int>(frame.size()), "play-pause", ""});   // the disk itself: play / pause
         }
     }
     for (int i = 0; i < disk_pad; ++i) row("");
@@ -363,7 +385,9 @@ std::vector<std::string> App::build_phone_screen(int W, int H, std::vector<remot
         const int top_blank = has_track_ ? 0 : (meta_rows - 1) / 2;
         for (int i = 0; i < meta_rows; ++i) {
             if (!has_track_) {
-                const std::string msg = i == top_blank ? (audiobook_ ? "No Narrative Loaded" : "No Track Loaded") : (i == top_blank + 1 && !audiobook_) ? "Hit [" + hotkey_text("HKeyPlayNextSong", "n") + "] to proceed" : std::string();
+                const std::string msg = i == top_blank    ? (audiobook_ ? "No Narrative Loaded" : "No Track Loaded")
+                    : (i == top_blank + 1 && !audiobook_) ? "Hit [" + hotkey_text("HKeyPlayNextSong", "n") + "] to proceed"
+                                                          : std::string();
                 row(!msg.empty() ? blanks((inner - display_width(msg)) / 2) + ansi_for(settings_.list_color) + msg + kR : std::string());
             } else row(i < static_cast<int>(lines.size()) ? lines[static_cast<size_t>(i)] : std::string());
         }
@@ -378,18 +402,26 @@ std::vector<std::string> App::build_phone_screen(int W, int H, std::vector<remot
         const int first_row = static_cast<int>(out.size());
         if (settings_.element_waveform) {
             std::vector<int> levels = !waveform_.envelope.empty() && waveform_.ready ? WaveformQuantizer::resample_for_ui(waveform_.envelope, wave_w)
-                                                                                      : std::vector<int>(static_cast<size_t>(wave_w), 0);
+                                                                                     : std::vector<int>(static_cast<size_t>(wave_w), 0);
             std::string top, mid, bot;
             for (int i = 0; i < wave_w; ++i) {
                 const BrailleColumn c = WaveformQuantizer::get_column(i < static_cast<int>(levels.size()) ? levels[static_cast<size_t>(i)] : 0);
-                if (i == 0 || i == active) { const std::string& a = i < active ? played : pending; top += a; mid += a; bot += a; }
-                top += c.top; mid += c.mid; bot += c.bot;
+                if (i == 0 || i == active) {
+                    const std::string& a = i < active ? played : pending;
+                    top += a;
+                    mid += a;
+                    bot += a;
+                }
+                top += c.top;
+                mid += c.mid;
+                bot += c.bot;
             }
             row(top + kR);
             row(mid + kR);
             row(bot + kR);
         } else {
-            const int bw = std::max(0, inner - 2), filled = total_sec_ > 0 ? std::clamp(static_cast<int>(elapsed / static_cast<double>(total_sec_) * bw), 0, bw) : 0;
+            const int bw = std::max(0, inner - 2),
+                      filled = total_sec_ > 0 ? std::clamp(static_cast<int>(elapsed / static_cast<double>(total_sec_) * bw), 0, bw) : 0;
             row("");
             row("[" + played + std::string(static_cast<size_t>(filled), '#') + kR + pending + std::string(static_cast<size_t>(bw - filled), '-') + kR + "]");
             row("");
@@ -421,7 +453,7 @@ std::vector<std::string> App::build_phone_screen(int W, int H, std::vector<remot
         const int vol = muted_ ? 0 : player_.volume();
         const int hashes = std::clamp(vol * 20 / 100, 0, 20);
         const std::string v = B + "VOLUME BAR:[" + kR + played + std::string(static_cast<size_t>(hashes), '#') + kR + pending +
-                              std::string(static_cast<size_t>(20 - hashes), '-') + kR + B + "]" + kR + " " + (muted_ ? std::string("muted") : std::to_string(vol) + "%");
+            std::string(static_cast<size_t>(20 - hashes), '-') + kR + B + "]" + kR + " " + (muted_ ? std::string("muted") : std::to_string(vol) + "%");
         const int left = std::max(0, (W - vis(v)) / 2);
         out.push_back(blanks(left) + v + blanks(W - left - vis(v)));
         zones.push_back({left, static_cast<int>(out.size()) - 1, vis(v), 1, "toggle-mute", ""});
@@ -441,8 +473,8 @@ std::vector<std::string> App::build_phone_screen(int W, int H, std::vector<remot
     while (static_cast<int>(out.size()) < H) out.push_back(blanks(W));
     if (static_cast<int>(out.size()) > H) out.resize(static_cast<size_t>(H));
     // a screen too short for everything: what was cut off cannot be tapped either
-    zones.erase(std::remove_if(zones.begin(), zones.end(), [&](const muisc::remote::net::Zone& z) { return z.y + z.h > H || z.x + z.w > W; }), zones.end());
+    zones.erase(std::remove_if(zones.begin(), zones.end(), [&](const mousiki::remote::net::Zone& z) { return z.y + z.h > H || z.x + z.w > W; }), zones.end());
     return panel_gradient(out);   // BorderGradient=smooth: the border lines fade from the top to the bottom colour
 }
 
-} // namespace muisc
+} // namespace mousiki

@@ -26,8 +26,8 @@
 // limit the size of one string literal).
 #include "wizard_text.inc"
 
-using muisc::ascii_lower_str;
-using muisc::trim_ws;
+using mousiki::ascii_lower_str;
+using mousiki::trim_ws;
 
 namespace wizard {
 namespace {
@@ -36,22 +36,25 @@ namespace {
 // small helpers
 // ---------------------------------------------------------------------------------------------------
 
-using muisc::utf8_chars;   // one UTF-8 character per element (a wide character gets a second, empty cell in parse_cells(): a cell is a column)
+using mousiki::utf8_chars;   // one UTF-8 character per element (a wide character gets a second, empty cell in parse_cells(): a cell is a column)
 
 // Is this UTF-8 character two columns wide (Chinese / Japanese / Korean letters, full-width forms)?
 bool wide_char(const std::string& ch) {
     if (ch.size() < 3) return false;
     const unsigned char c0 = static_cast<unsigned char>(ch[0]);
     char32_t cp = 0;
-    if (c0 >= 0xF0 && ch.size() >= 4) cp = ((c0 & 0x07) << 18) | ((static_cast<unsigned char>(ch[1]) & 0x3F) << 12) | ((static_cast<unsigned char>(ch[2]) & 0x3F) << 6) | (static_cast<unsigned char>(ch[3]) & 0x3F);
+    if (c0 >= 0xF0 && ch.size() >= 4)
+        cp = ((c0 & 0x07) << 18) | ((static_cast<unsigned char>(ch[1]) & 0x3F) << 12) | ((static_cast<unsigned char>(ch[2]) & 0x3F) << 6) |
+            (static_cast<unsigned char>(ch[3]) & 0x3F);
     else if (c0 >= 0xE0) cp = ((c0 & 0x0F) << 12) | ((static_cast<unsigned char>(ch[1]) & 0x3F) << 6) | (static_cast<unsigned char>(ch[2]) & 0x3F);
-    return (cp >= 0x1100 && cp <= 0x115F) || (cp >= 0x2E80 && cp <= 0xA4CF) || (cp >= 0xAC00 && cp <= 0xD7A3) || (cp >= 0xF900 && cp <= 0xFAFF)
-        || (cp >= 0xFE30 && cp <= 0xFE6F) || (cp >= 0xFF00 && cp <= 0xFF60) || (cp >= 0xFFE0 && cp <= 0xFFE6) || (cp >= 0x20000 && cp <= 0x3FFFD);
+    return (cp >= 0x1100 && cp <= 0x115F) || (cp >= 0x2E80 && cp <= 0xA4CF) || (cp >= 0xAC00 && cp <= 0xD7A3) || (cp >= 0xF900 && cp <= 0xFAFF) ||
+        (cp >= 0xFE30 && cp <= 0xFE6F) || (cp >= 0xFF00 && cp <= 0xFF60) || (cp >= 0xFFE0 && cp <= 0xFFE6) || (cp >= 0x20000 && cp <= 0x3FFFD);
 }
 
 int cp_len(const std::string& s) {
     int n = 0;
-    for (unsigned char c : s) if ((c & 0xC0) != 0x80) ++n;
+    for (unsigned char c : s)
+        if ((c & 0xC0) != 0x80) ++n;
     return n;
 }
 
@@ -137,8 +140,12 @@ void apply_marker(std::vector<Cell>& cells, size_t seg_start, Role role, bool to
         const char c0 = cells[begin].ch.size() == 1 ? cells[begin].ch[0] : '\0';
         const bool title_case = c0 >= 'A' && c0 <= 'Z';
         bool take = false, stop_after = false;
-        if (first) { take = !has_lower || title_case; stop_after = has_lower; }   // "WIZARD !!!" or a single "Settings"
-        else take = !has_lower && (has_alnum || (end - begin == 1 && (cells[begin].ch == "/" || cells[begin].ch == "&" || cells[begin].ch == "+")));   // "AUDIO"
+        if (first) {
+            take = !has_lower || title_case;
+            stop_after = has_lower;
+        }   // "WIZARD !!!" or a single "Settings"
+        else
+            take = !has_lower && (has_alnum || (end - begin == 1 && (cells[begin].ch == "/" || cells[begin].ch == "&" || cells[begin].ch == "+"))); // "AUDIO"
         if (!take) break;
         for (size_t k = begin; k < end; ++k) cells[k].role = role;
         end = begin;
@@ -153,11 +160,11 @@ std::vector<Cell> parse_cells(const std::string& line_in, bool toc_page) {
     size_t seg_start = 0;
     const std::string lead = trim_ws(line);
     const bool whole_kind = starts_with(lead, "=>") || starts_with(lead, "NOTE:");
-    bool header_line = false;                      // [[Header_line]] somewhere in the line: all of it in the header colour
+    bool header_line = false; // [[Header_line]] somewhere in the line: all of it in the header colour
     auto push = [&](const std::string& text, Role r) {
         for (const std::string& ch : utf8_chars(text)) {
             cells.push_back({ch, r});
-            if (wide_char(ch)) cells.push_back({"", r});   // (a wide letter takes two columns: one cell for each)
+            if (wide_char(ch)) cells.push_back({"", r}); // (a wide letter takes two columns: one cell for each)
         }
     };
     for (size_t i = 0; i < line.size();) {
@@ -173,7 +180,7 @@ std::vector<Cell> parse_cells(const std::string& line_in, bool toc_page) {
                     apply_marker(cells, seg_start, name == "header" ? Role::Header : Role::Legend, toc_page, whole_kind && at_end);
                     seg_start = cells.size();
                 } else if (name != "new page") {
-                    push(name_raw, Role::Header);        // an unknown [[WORD]] is shown as a header-coloured word
+                    push(name_raw, Role::Header); // an unknown [[WORD]] is shown as a header-coloured word
                 }
                 i = e + 2;
                 continue;
@@ -198,21 +205,24 @@ std::vector<Cell> parse_cells(const std::string& line_in, bool toc_page) {
         if (line[i] == '[') {
             const size_t e = line.find(']', i + 1);
             if (e != std::string::npos && line.find('[', i + 1) > e) {
-                push(line.substr(i, e - i + 1), Role::Legend);   // [KEY]
+                push(line.substr(i, e - i + 1), Role::Legend); // [KEY]
                 i = e + 1;
                 continue;
             }
         }
         size_t n = 1;
         const unsigned char c = static_cast<unsigned char>(line[i]);
-        if (c >= 0xF0) n = 4; else if (c >= 0xE0) n = 3; else if (c >= 0xC0) n = 2;
+        if (c >= 0xF0) n = 4;
+        else if (c >= 0xE0) n = 3;
+        else if (c >= 0xC0) n = 2;
         n = std::min(n, line.size() - i);
         cells.push_back({line.substr(i, n), Role::Text});
         if (wide_char(line.substr(i, n))) cells.push_back({"", Role::Text});
         i += n;
     }
     while (!cells.empty() && cells.back().ch == " ") cells.pop_back();
-    if (header_line) for (Cell& c : cells) c.role = Role::Header;
+    if (header_line)
+        for (Cell& c : cells) c.role = Role::Header;
     return cells;
 }
 
@@ -222,13 +232,20 @@ std::string plain_text(const std::string& line) {
     for (size_t i = 0; i < line.size();) {
         if (line.compare(i, 2, "[[") == 0) {
             const size_t e = line.find("]]", i + 2);
-            if (e != std::string::npos) { i = e + 2; continue; }
+            if (e != std::string::npos) {
+                i = e + 2;
+                continue;
+            }
         }
-        if (line[i] == '[' && line.compare(i, 2, "[[") != 0) {   // [Text][[Legend]]: the frame is not shown
+        if (line[i] == '[' && line.compare(i, 2, "[[") != 0) { // [Text][[Legend]]: the frame is not shown
             const size_t e = line.find(']', i + 1);
             if (e != std::string::npos && e > i + 1 && line.compare(e + 1, 2, "[[") == 0) {
                 const size_t me = line.find("]]", e + 3);
-                if (me != std::string::npos) { out += line.substr(i + 1, e - i - 1); i = me + 2; continue; }
+                if (me != std::string::npos) {
+                    out += line.substr(i + 1, e - i - 1);
+                    i = me + 2;
+                    continue;
+                }
             }
         }
         out += line[i++];
@@ -241,13 +258,15 @@ bool is_number_token(const std::string& t) {
     std::string s = t;
     if (s.back() == '.') s.pop_back();
     if (s.empty() || !std::isdigit(static_cast<unsigned char>(s[0])) || !std::isdigit(static_cast<unsigned char>(s.back()))) return false;
-    for (char c : s) if (!std::isdigit(static_cast<unsigned char>(c)) && c != '.') return false;
+    for (char c : s)
+        if (!std::isdigit(static_cast<unsigned char>(c)) && c != '.') return false;
     return true;
 }
 
 bool is_roman_token(const std::string& t) {
     if (t.empty() || t.size() > 5) return false;
-    for (char c : t) if (c != 'I' && c != 'V' && c != 'X') return false;
+    for (char c : t)
+        if (c != 'I' && c != 'V' && c != 'X') return false;
     return true;
 }
 
@@ -268,17 +287,24 @@ bool split_number(const std::string& text, std::string& number, std::string& res
     if (r.empty()) return false;
     if (is_number_token(tok)) {
         if (tok.back() == '.') tok.pop_back();
-        number = tok; rest = r;
-        roman = number.find('.') == std::string::npos;     // "2 MUSIC PLAYER MODE": a part; "2.1 Main UI": a chapter; "2.1.1 ...": a page
+        number = tok;
+        rest = r;
+        roman = number.find('.') == std::string::npos; // "2 MUSIC PLAYER MODE": a part; "2.1 Main UI": a chapter; "2.1.1 ...": a page
         return true;
     }
-    if (is_roman_token(tok)) { number = tok; rest = r; roman = true; return true; }
+    if (is_roman_token(tok)) {
+        number = tok;
+        rest = r;
+        roman = true;
+        return true;
+    }
     return false;
 }
 
 std::string normalise(const std::string& s) {
     std::string out;
-    for (char c : s) if (std::isalnum(static_cast<unsigned char>(c))) out += static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    for (char c : s)
+        if (std::isalnum(static_cast<unsigned char>(c))) out += static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
     return out;
 }
 
@@ -301,14 +327,17 @@ void build_doc(Doc& d, const std::string& text) {
         while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) line.pop_back();
         line = replace_all(line, "\t", "    ");
         const std::string t = trim_ws(line);
-        if (starts_with(t, "=>>>")) continue;                                 // a note to the author
+        if (starts_with(t, "=>>>")) continue; // a note to the author
         if (ascii_lower_str(t) == "[[new page]]") {
             if (in_page) finish_page(d, cur);
             in_page = true;
             continue;
         }
         if (!in_page) continue;
-        if (ascii_lower_str(t) == "[[first start]]") { cur.first_start = true; continue; }
+        if (ascii_lower_str(t) == "[[first start]]") {
+            cur.first_start = true;
+            continue;
+        }
         cur.raw.push_back(rtrim(line));
     }
     if (in_page) finish_page(d, cur);
@@ -320,8 +349,10 @@ void build_doc(Doc& d, const std::string& text) {
         p.toc = starts_with(upper(first), "TABLE OF CONTENT");
         std::string num, rest;
         bool roman = false;
-        if (!p.toc && split_number(first, num, rest, roman) && !roman) { p.number = num; p.norm_title = normalise(rest); }
-        else p.norm_title = normalise(first);
+        if (!p.toc && split_number(first, num, rest, roman) && !roman) {
+            p.number = num;
+            p.norm_title = normalise(rest);
+        } else p.norm_title = normalise(first);
     }
 
     // contents entries
@@ -374,10 +405,16 @@ void build_doc(Doc& d, const std::string& text) {
         if (!p.number.empty()) {
             const std::string main_key = chapter_key(p.number);
             for (size_t k = 0; k < d.entries.size(); ++k)
-                if (!d.entries[k].roman && d.entries[k].key == main_key) { main_entry = static_cast<int>(k); break; }
+                if (!d.entries[k].roman && d.entries[k].key == main_key) {
+                    main_entry = static_cast<int>(k);
+                    break;
+                }
         } else {
             for (size_t k = 0; k < d.entries.size(); ++k)
-                if (d.entries[k].roman && d.entries[k].target == static_cast<int>(pi)) { main_entry = static_cast<int>(k); break; }
+                if (d.entries[k].roman && d.entries[k].target == static_cast<int>(pi)) {
+                    main_entry = static_cast<int>(k);
+                    break;
+                }
         }
         if (main_entry < 0) continue;
         const Entry& m = d.entries[static_cast<size_t>(main_entry)];
@@ -392,18 +429,20 @@ void build_doc(Doc& d, const std::string& text) {
 
     // the welcome pages, and the main chapter of every page (the arrows never leave it)
     int last_toc = -1;
-    for (size_t pi = 0; pi < d.pages.size(); ++pi) if (d.pages[pi].toc) last_toc = static_cast<int>(pi);
+    for (size_t pi = 0; pi < d.pages.size(); ++pi)
+        if (d.pages[pi].toc) last_toc = static_cast<int>(pi);
     std::string prev_group;
     for (size_t pi = 0; pi < d.pages.size(); ++pi) {
         Page& p = d.pages[pi];
         p.welcome = pi < 2 && !p.toc;
         if (p.toc || static_cast<int>(pi) <= last_toc) p.group = "0";
-        else if (!p.number.empty()) p.group = std::count(p.number.begin(), p.number.end(), '.') == 1 ? p.number.substr(0, p.number.find('.')) : chapter_key(p.number);   // ("1.2": a page of part 1)
+        else if (!p.number.empty())
+            p.group = std::count(p.number.begin(), p.number.end(), '.') == 1 ? p.number.substr(0, p.number.find('.'))
+                                                                             : chapter_key(p.number); // ("1.2": a page of part 1)
         else if (!p.border_main.empty()) p.group = p.border_main.substr(0, p.border_main.find(' '));
         else p.group = (prev_group.empty() || prev_group == "0") ? "p" + std::to_string(pi) : prev_group;
         prev_group = p.group;
     }
-
 }
 
 // The cells of a page (one per column: the character and its colour role) are made when the page is drawn, and the last few pages looked at are
@@ -415,7 +454,7 @@ std::vector<std::vector<Cell>> parse_page(const Page& p) {
     return v;
 }
 
-std::list<std::pair<const Page*, std::vector<std::vector<Cell>>>> g_cells;   // the newest first
+std::list<std::pair<const Page*, std::vector<std::vector<Cell>>>> g_cells; // the newest first
 constexpr size_t kCellPagesKept = 3;
 
 const std::vector<std::vector<Cell>>& cells_of(const Page& p) {
@@ -438,7 +477,7 @@ std::string read_file(const std::string& path) {
 }
 
 std::mutex g_doc_mu;
-std::unique_ptr<Doc> g_doc;   // made when the wizard is first needed, given back by release_memory()
+std::unique_ptr<Doc> g_doc; // made when the wizard is first needed, given back by release_memory()
 
 std::unique_ptr<Doc> make_doc() {
     auto up = std::make_unique<Doc>();
@@ -473,7 +512,8 @@ int last_page() { return static_cast<int>(doc().pages.size()) - 1; }
 // first contents page, or -1
 int first_toc_page() {
     const Doc& d = doc();
-    for (size_t i = 0; i < d.pages.size(); ++i) if (d.pages[i].toc) return static_cast<int>(i);
+    for (size_t i = 0; i < d.pages.size(); ++i)
+        if (d.pages[i].toc) return static_cast<int>(i);
     return -1;
 }
 
@@ -491,7 +531,8 @@ int entry_for_page(int page) {
 
 int first_entry_on_page(int page) {
     const Doc& d = doc();
-    for (size_t k = 0; k < d.entries.size(); ++k) if (d.entries[k].page == page && !d.entries[k].header) return static_cast<int>(k);
+    for (size_t k = 0; k < d.entries.size(); ++k)
+        if (d.entries[k].page == page && !d.entries[k].header) return static_cast<int>(k);
     return -1;
 }
 
@@ -511,7 +552,8 @@ int step_entry(int from, int dir, int steps) {
 
 int page_with_first_start() {
     const Doc& d = doc();
-    for (size_t i = 0; i < d.pages.size(); ++i) if (d.pages[i].first_start) return static_cast<int>(i);
+    for (size_t i = 0; i < d.pages.size(); ++i)
+        if (d.pages[i].first_start) return static_cast<int>(i);
     return -1;
 }
 
@@ -523,7 +565,8 @@ void go_to_page(State& st, int page) {
     const Doc& d = doc();
     if (d.pages[static_cast<size_t>(page)].toc) {
         // keep the selection when it is on this page, else take the first entry written on it
-        if (st.toc < 0 || st.toc >= static_cast<int>(d.entries.size()) || d.entries[static_cast<size_t>(st.toc)].page != page || d.entries[static_cast<size_t>(st.toc)].header) {
+        if (st.toc < 0 || st.toc >= static_cast<int>(d.entries.size()) || d.entries[static_cast<size_t>(st.toc)].page != page ||
+            d.entries[static_cast<size_t>(st.toc)].header) {
             const int e = first_entry_on_page(page);
             if (e >= 0) st.toc = e;
         }
@@ -540,7 +583,11 @@ void go_to_page(State& st, int page) {
 Row to_row(const std::vector<Cell>& cells) {
     Row row;
     for (const Cell& c : cells) {
-        if (row.empty() || row.back().role != c.role) { Span s; s.role = c.role; row.push_back(s); }
+        if (row.empty() || row.back().role != c.role) {
+            Span s;
+            s.role = c.role;
+            row.push_back(s);
+        }
         row.back().text += c.ch;
     }
     return row;
@@ -550,7 +597,8 @@ int row_width(const Row& r) {
     int w = 0;
     for (const Span& s : r) {
         w += cp_len(s.text);
-        for (const std::string& ch : utf8_chars(s.text)) if (wide_char(ch)) ++w;   // (a wide letter is two columns)
+        for (const std::string& ch : utf8_chars(s.text))
+            if (wide_char(ch)) ++w; // (a wide letter is two columns)
     }
     return w;
 }
@@ -567,7 +615,7 @@ std::vector<std::vector<Cell>> wrap_cells(std::vector<Cell> cells, int width, in
         size_t cut = static_cast<size_t>(width);
         size_t sp = cut;
         while (sp > indent + 1 && cells[sp].ch != " ") --sp;
-        if (sp <= indent + 1) sp = cut;                       // no blank to break at: hard cut
+        if (sp <= indent + 1) sp = cut; // no blank to break at: hard cut
         std::vector<Cell> head(cells.begin(), cells.begin() + static_cast<std::ptrdiff_t>(sp));
         while (!head.empty() && head.back().ch == " ") head.pop_back();
         out.push_back(std::move(head));
@@ -584,22 +632,22 @@ std::vector<std::vector<Cell>> wrap_cells(std::vector<Cell> cells, int width, in
 }
 
 struct Laid {
-    std::vector<int> line_row;      // the first row of each text line of the page (a normal page; the scroll target for a search hit)
-    std::vector<Row> rows;          // without margins
-    int selected_row = -1;          // the cursor row of a contents page
+    std::vector<int> line_row; // the first row of each text line of the page (a normal page; the scroll target for a search hit)
+    std::vector<Row> rows; // without margins
+    int selected_row = -1; // the cursor row of a contents page
     int wrapped = 0;
 };
 
 // The widest line and the most lines of the contents pages: they are centred as one block, so that every one of them
 // keeps its place when the selection moves from one to the next.
-int g_toc_bw = -1, g_toc_bh = 0;   // (set once from the contents pages; reset by release_memory())
+int g_toc_bw = -1, g_toc_bh = 0; // (set once from the contents pages; reset by release_memory())
 void toc_extent(int& w, int& h) {
     if (g_toc_bw < 0) {
         g_toc_bw = 0;
         g_toc_bh = 0;
         for (const Page& p : doc().pages) {
             if (!p.toc) continue;
-            const auto cells = parse_page(p);   // (not kept: only the sizes are wanted)
+            const auto cells = parse_page(p); // (not kept: only the sizes are wanted)
             g_toc_bh = std::max(g_toc_bh, static_cast<int>(cells.size()));
             for (const auto& l : cells) g_toc_bw = std::max(g_toc_bw, static_cast<int>(l.size()));
         }
@@ -616,12 +664,12 @@ Laid layout(const Page& p, int inner, int margin, const State& st, const std::ve
         int disk_w = 0;
         for (const std::string& l : disk) disk_w = std::max(disk_w, cp_len(l));
         const int disk_h = static_cast<int>(disk.size());
-        int left = std::max(margin, kWelcomeLeft);        // columns in front of the disk
+        int left = std::max(margin, kWelcomeLeft); // columns in front of the disk
         int text_w = kWelcomeTextWidth;
         bool room = disk_h > 0;
         if (room) {
             const int need = left + disk_w + kDiskGap + text_w + 1;
-            if (need > inner) left = std::max(margin, left - (need - inner));     // a narrow frame: the disk moves left first
+            if (need > inner) left = std::max(margin, left - (need - inner)); // a narrow frame: the disk moves left first
             text_w = std::min(kWelcomeTextWidth, inner - left - disk_w - kDiskGap - 1);
             room = text_w >= 40;
         }
@@ -650,7 +698,8 @@ Laid layout(const Page& p, int inner, int margin, const State& st, const std::ve
                 }
                 r.push_back({Role::Text, spaces(kDiskGap), 0.0f});
             }
-            if (i < static_cast<int>(text.size())) for (const Span& s : text[static_cast<size_t>(i)]) r.push_back(s);
+            if (i < static_cast<int>(text.size()))
+                for (const Span& s : text[static_cast<size_t>(i)]) r.push_back(s);
             out.rows.push_back(std::move(r));
         }
         return out;
@@ -658,7 +707,7 @@ Laid layout(const Page& p, int inner, int margin, const State& st, const std::ve
     int toc_w = 0, toc_h = 0;
     if (p.toc) toc_extent(toc_w, toc_h);
     const int block_w = std::min(cw, toc_w);
-    const int off = p.toc ? std::max(0, (cw - block_w) / 2) : 0;       // a contents page is centred as a block
+    const int off = p.toc ? std::max(0, (cw - block_w) / 2) : 0; // a contents page is centred as a block
     const std::vector<std::vector<Cell>>& lines = cells_of(p);
     for (size_t li = 0; li < lines.size(); ++li) {
         out.line_row.push_back(static_cast<int>(out.rows.size()));
@@ -702,11 +751,11 @@ std::pair<int, int> chapter_range(int page) {
 
 struct PageText {
     int page = 0;
-    std::string title;                  // the first line of the page ("3.1 MUSIC FILE PATHS")
-    std::vector<std::string> lines;     // plain text of each line (the markers removed); blank lines stay, so the index is the page line
+    std::string title; // the first line of the page ("3.1 MUSIC FILE PATHS")
+    std::vector<std::string> lines; // plain text of each line (the markers removed); blank lines stay, so the index is the page line
 };
 
-std::unique_ptr<std::vector<PageText>> g_index;   // made by the first search, given back by release_memory()
+std::unique_ptr<std::vector<PageText>> g_index; // made by the first search, given back by release_memory()
 
 const std::vector<PageText>& search_index() {
     if (!g_index) {
@@ -714,7 +763,7 @@ const std::vector<PageText>& search_index() {
         const Doc& d = doc();
         for (size_t i = 0; i < d.pages.size(); ++i) {
             const Page& p = d.pages[i];
-            if (p.toc || p.welcome) continue;     // the greeting and the contents lead nowhere new
+            if (p.toc || p.welcome) continue; // the greeting and the contents lead nowhere new
             PageText t;
             t.page = static_cast<int>(i);
             for (const std::string& r : p.raw) t.lines.push_back(plain_text(r));
@@ -726,21 +775,28 @@ const std::vector<PageText>& search_index() {
     return *g_index;
 }
 
-int popcount32(unsigned v) { int n = 0; for (; v; v >>= 1) n += static_cast<int>(v & 1u); return n; }
+int popcount32(unsigned v) {
+    int n = 0;
+    for (; v; v >>= 1) n += static_cast<int>(v & 1u);
+    return n;
+}
 
 std::vector<std::string> query_words(const State& st) {
-    std::vector<std::string> w = muisc::helpsearch::split_words(st.query);
+    std::vector<std::string> w = mousiki::helpsearch::split_words(st.query);
     if (w.size() > 8) w.resize(8);
     return w;
 }
 
 // The lines of a page that matched, best first.
-struct LineHit { int line = 0; muisc::helpsearch::Hit hit; };
+struct LineHit {
+    int line = 0;
+    mousiki::helpsearch::Hit hit;
+};
 std::vector<LineHit> matching_lines(const PageText& pt, const std::vector<std::string>& words) {
     std::vector<LineHit> out;
-    for (size_t li = 1; li < pt.lines.size(); ++li) {      // line 0 is the title, shown on its own
+    for (size_t li = 1; li < pt.lines.size(); ++li) { // line 0 is the title, shown on its own
         if (pt.lines[li].empty()) continue;
-        muisc::helpsearch::Hit h = muisc::helpsearch::match(words, pt.lines[li]);
+        mousiki::helpsearch::Hit h = mousiki::helpsearch::match(words, pt.lines[li]);
         if (h.matched > 0) out.push_back({static_cast<int>(li), std::move(h)});
     }
     std::stable_sort(out.begin(), out.end(), [](const LineHit& a, const LineHit& b) {
@@ -757,19 +813,23 @@ void compute_results(State& st) {
     st.results.clear();
     const std::vector<std::string> words = query_words(st);
     if (words.empty()) return;
-    struct R { int page, line; bool full; int matched, score; };
+    struct R {
+        int page, line;
+        bool full;
+        int matched, score;
+    };
     std::vector<R> rs;
     const unsigned all = (words.size() >= 31) ? ~0u : ((1u << words.size()) - 1u);
     for (const PageText& pt : search_index()) {
         unsigned mask = 0;
         int score = 0;
-        const muisc::helpsearch::Hit th = muisc::helpsearch::match(words, pt.title);
+        const mousiki::helpsearch::Hit th = mousiki::helpsearch::match(words, pt.title);
         mask |= th.mask;
         score += th.score * 2;
         const std::vector<LineHit> lh = matching_lines(pt, words);
         for (const LineHit& l : lh) mask |= l.hit.mask;
         for (size_t i = 0; i < lh.size() && i < 3; ++i) score += lh[i].hit.score;
-        if (!lh.empty()) score += lh[0].hit.matched * 25;      // several words in one line: a better fragment
+        if (!lh.empty()) score += lh[0].hit.matched * 25; // several words in one line: a better fragment
         const int matched = popcount32(mask);
         if (matched == 0 || matched * 2 < static_cast<int>(words.size())) continue;
         rs.push_back({pt.page, lh.empty() ? 0 : lh[0].line, mask == all, matched, score});
@@ -794,7 +854,7 @@ size_t cp_advance(const std::string& s, size_t pos, int n) {
 }
 
 // One line of a result as spans: the part around the first match, the matches in Role::Match, cut with ... at both ends.
-void excerpt(const std::string& line, const std::vector<muisc::helpsearch::Range>& rg, int width, Row& out) {
+void excerpt(const std::string& line, const std::vector<mousiki::helpsearch::Range>& rg, int width, Row& out) {
     const std::string ell = "\xE2\x80\xA6";
     size_t start = 0;
     if (!rg.empty() && cp_len(line.substr(0, rg.front().from)) > width / 2) {
@@ -831,13 +891,13 @@ void excerpt(const std::string& line, const std::vector<muisc::helpsearch::Range
 std::vector<Row> search_rows(State& st, int cw, int body_rows) {
     std::vector<Row> rows;
     rows.push_back(Row());
-    {   // the query, with the caret (or the marked range) in the cursor colour
+    { // the query, with the caret (or the marked range) in the cursor colour
         Row r;
         r.push_back({Role::Header, "Search: ", 0.0f});
         std::string q = st.query;
         size_t caret = std::min(st.qcaret, q.size()), anchor = std::min(st.qanchor, q.size());
         const int room = std::max(8, cw - 8 - 1);
-        while (cp_len(q) > room && caret > 0) {      // a very long query: the front is cut off
+        while (cp_len(q) > room && caret > 0) { // a very long query: the front is cut off
             const size_t n = cp_advance(q, 0, 1);
             q.erase(0, n);
             caret = caret >= n ? caret - n : 0;
@@ -884,7 +944,7 @@ std::vector<Row> search_rows(State& st, int cw, int body_rows) {
     };
     auto block_height = [&](int res) { return 1 + static_cast<int>(std::max<size_t>(1, fragments_of(res).size())) + 1; };
     if (st.sel < st.first) st.first = st.sel;
-    for (;;) {   // scroll until the selected result is fully in view
+    for (;;) { // scroll until the selected result is fully in view
         int h = 0;
         for (int i = st.first; i <= st.sel && i < n; ++i) h += block_height(i);
         if (h <= room || st.first >= st.sel) break;
@@ -893,14 +953,21 @@ std::vector<Row> search_rows(State& st, int cw, int body_rows) {
     for (int i = st.first; i < n && static_cast<int>(rows.size()) < body_rows; ++i) {
         const int pg = st.results[static_cast<size_t>(i)].first;
         const PageText* pt = nullptr;
-        for (const PageText& x : search_index()) if (x.page == pg) { pt = &x; break; }
+        for (const PageText& x : search_index())
+            if (x.page == pg) {
+                pt = &x;
+                break;
+            }
         if (!pt) continue;
         Row head;
         head.push_back({i == st.sel ? Role::Cursor : Role::Text, i == st.sel ? "\xE2\x96\xB6 " : "  ", 0.0f});
-        const muisc::helpsearch::Hit th = muisc::helpsearch::match(words, pt->title);
+        const mousiki::helpsearch::Hit th = mousiki::helpsearch::match(words, pt->title);
         Row titlespans;
         excerpt(pt->title, th.ranges, std::max(10, cw - 4), titlespans);
-        for (Span sp : titlespans) { if (sp.role == Role::Text) sp.role = Role::Header; head.push_back(sp); }
+        for (Span sp : titlespans) {
+            if (sp.role == Role::Text) sp.role = Role::Header;
+            head.push_back(sp);
+        }
         rows.push_back(std::move(head));
         const auto lh = fragments_of(i);
         for (const LineHit& l : lh) {
@@ -951,23 +1018,36 @@ void open(State& st, bool first_launch) {
 
 bool handle_key(State& st, Key key) {
     const Doc& d = doc();
-    if (st.first_flow && st.page != 0 && st.page != page_with_first_start()) st.first_flow = false;   // left the first-start way
+    if (st.first_flow && st.page != 0 && st.page != page_with_first_start()) st.first_flow = false; // left the first-start way
     switch (key) {
         case Key::Close: {
             // the very first start: the first ESC shows chapter 1.1 (the first basics) instead of closing; the next one closes
             const int gs = page_with_first_start();
-            if (st.first_flow && st.page == 0 && gs >= 0) { go_to_page(st, gs); return false; }
+            if (st.first_flow && st.page == 0 && gs >= 0) {
+                go_to_page(st, gs);
+                return false;
+            }
             return true;
         }
         case Key::Left:
         case Key::Right: {
             // only inside the main chapter of the page: the table of content is the way to another one
             const bool right = key == Key::Right;
-            if (st.first_flow) {   // the first start: greeting -> GETTING STARTED -> contents
+            if (st.first_flow) { // the first start: greeting -> GETTING STARTED -> contents
                 const int gs = page_with_first_start();
-                if (st.page == 0 && right && gs >= 0) { go_to_page(st, gs); break; }
-                if (st.page == gs && right) { st.first_flow = false; go_to_page(st, first_toc_page()); break; }
-                if (st.page == gs && !right) { go_to_page(st, 0); break; }
+                if (st.page == 0 && right && gs >= 0) {
+                    go_to_page(st, gs);
+                    break;
+                }
+                if (st.page == gs && right) {
+                    st.first_flow = false;
+                    go_to_page(st, first_toc_page());
+                    break;
+                }
+                if (st.page == gs && !right) {
+                    go_to_page(st, 0);
+                    break;
+                }
             }
             const auto range = chapter_range(st.page);
             const int to = st.page + (right ? 1 : -1);
@@ -981,7 +1061,10 @@ bool handle_key(State& st, Key key) {
             if (p.toc && !d.entries.empty()) {
                 st.toc = step_entry(st.toc, key == Key::Down ? 1 : -1, 1);
                 const int pg = d.entries[static_cast<size_t>(st.toc)].page;
-                if (pg != st.page) { st.page = pg; st.scroll = 0; }
+                if (pg != st.page) {
+                    st.page = pg;
+                    st.scroll = 0;
+                }
             } else {
                 st.scroll = std::clamp(st.scroll + (key == Key::Down ? 1 : -1), 0, std::max(0, st.max_scroll));
             }
@@ -994,20 +1077,26 @@ bool handle_key(State& st, Key key) {
             if (p.toc && !d.entries.empty()) {
                 st.toc = step_entry(st.toc, dir, 5);
                 const int pg = d.entries[static_cast<size_t>(st.toc)].page;
-                if (pg != st.page) { st.page = pg; st.scroll = 0; }
+                if (pg != st.page) {
+                    st.page = pg;
+                    st.scroll = 0;
+                }
             } else {
                 st.scroll = std::clamp(st.scroll + dir * std::max(1, st.view_rows - 1), 0, std::max(0, st.max_scroll));
             }
             break;
         }
-        case Key::Top:       // CTRL+Up / Down: the first / last entry of the contents, the start / end of a page
+        case Key::Top: // CTRL+Up / Down: the first / last entry of the contents, the start / end of a page
         case Key::Bottom: {
             const Page& p = d.pages[static_cast<size_t>(st.page)];
             const int dir = key == Key::Bottom ? 1 : -1;
             if (p.toc && !d.entries.empty()) {
                 st.toc = step_entry(st.toc, dir, 1000000);
                 const int pg = d.entries[static_cast<size_t>(st.toc)].page;
-                if (pg != st.page) { st.page = pg; st.scroll = 0; }
+                if (pg != st.page) {
+                    st.page = pg;
+                    st.scroll = 0;
+                }
             } else {
                 st.scroll = dir > 0 ? std::max(0, st.max_scroll) : 0;
             }
@@ -1020,7 +1109,10 @@ bool handle_key(State& st, Key key) {
                     go_to_page(st, d.entries[static_cast<size_t>(st.toc)].target);
             } else if (p.welcome || (st.first_flow && p.first_start)) {
                 const int gs = page_with_first_start();
-                if (st.first_flow && st.page == 0 && gs >= 0) { go_to_page(st, gs); break; }
+                if (st.first_flow && st.page == 0 && gs >= 0) {
+                    go_to_page(st, gs);
+                    break;
+                }
                 st.first_flow = false;
                 const int t = first_toc_page();
                 if (t >= 0) go_to_page(st, t);
@@ -1044,7 +1136,7 @@ bool handle_key(State& st, Key key) {
             st.query.clear();
             st.qcaret = st.qanchor = 0;
             st.sel = st.first = 0;
-            st.cache_query = "\x01";      // not a query: forces the first computation
+            st.cache_query = "\x01"; // not a query: forces the first computation
             st.results.clear();
             break;
         }
@@ -1057,9 +1149,12 @@ void search_key(State& st, int key, bool arrow, bool shifted) {
     if (!st.searching) return;
     compute_results(st);
     const int n = static_cast<int>(st.results.size());
-    if (!arrow && key == 27) {          // ESC: first the query goes, then the search view
-        if (!st.query.empty()) { st.query.clear(); st.qcaret = st.qanchor = 0; st.sel = st.first = 0; }
-        else st.searching = false;
+    if (!arrow && key == 27) { // ESC: first the query goes, then the search view
+        if (!st.query.empty()) {
+            st.query.clear();
+            st.qcaret = st.qanchor = 0;
+            st.sel = st.first = 0;
+        } else st.searching = false;
         return;
     }
     if (arrow && (key == 'A' || key == 'B')) {
@@ -1076,7 +1171,10 @@ void search_key(State& st, int key, bool arrow, bool shifted) {
         }
         return;
     }
-    if (muisc::edit_text_key(st.query, st.qcaret, st.qanchor, key, 80, nullptr)) { st.sel = 0; st.first = 0; }
+    if (mousiki::edit_text_key(st.query, st.qcaret, st.qanchor, key, 80, nullptr)) {
+        st.sel = 0;
+        st.first = 0;
+    }
 }
 
 View render(State& st, int cols, int body_rows, const std::vector<std::string>& disk) {
@@ -1090,7 +1188,7 @@ View render(State& st, int cols, int body_rows, const std::vector<std::string>& 
     if (st.page < st.min_page) st.page = st.min_page;
     const Page& p = d.pages[static_cast<size_t>(st.page)];
 
-    if (st.searching) {     // the search key: the search view replaces the page
+    if (st.searching) { // the search key: the search view replaces the page
         compute_results(st);
         v.title = "MOUSIKI PLUS HELP WIZARD \xE2\x94\x80 SEARCH";
         const std::vector<Row> body = search_rows(st, inner - 2 * margin - 1, body_rows);
@@ -1117,7 +1215,7 @@ View render(State& st, int cols, int body_rows, const std::vector<std::string>& 
     // top border title
     {
         const std::string base = "MOUSIKI PLUS HELP WIZARD";
-        const std::string sep = " \xE2\x94\x80 ";                        // " ─ "
+        const std::string sep = " \xE2\x94\x80 "; // " ─ "
         const int room = v.box_w - 8;
         std::string t = base;
         if (!p.border_main.empty()) {
@@ -1146,20 +1244,19 @@ View render(State& st, int cols, int body_rows, const std::vector<std::string>& 
     laid.rows.insert(laid.rows.begin(), Row());
     laid.rows.push_back(Row());
     if (laid.selected_row >= 0) ++laid.selected_row;
-    if (st.jump_line >= 0) {          // a search result was opened: show its line, with one line of context above
-        if (!p.toc && st.jump_line < static_cast<int>(laid.line_row.size()))
-            st.scroll = std::max(0, laid.line_row[static_cast<size_t>(st.jump_line)] + 1 - 2);
+    if (st.jump_line >= 0) { // a search result was opened: show its line, with one line of context above
+        if (!p.toc && st.jump_line < static_cast<int>(laid.line_row.size())) st.scroll = std::max(0, laid.line_row[static_cast<size_t>(st.jump_line)] + 1 - 2);
         st.jump_line = -1;
     }
     const int total = static_cast<int>(laid.rows.size());
     const int avail = std::max(1, body_rows);
     st.view_rows = avail;
     st.max_scroll = std::max(0, total - avail);
-    if (p.toc && laid.selected_row >= 0) {          // the page follows the selection
+    if (p.toc && laid.selected_row >= 0) { // the page follows the selection
         // one row of margin on both sides, so the empty line at the top / bottom of the page shows at its ends
         if (laid.selected_row < st.scroll + 1) st.scroll = laid.selected_row - 1;
         if (laid.selected_row >= st.scroll + avail - 1) st.scroll = laid.selected_row - avail + 2;
-        if (laid.selected_row <= avail - 2) st.scroll = 0;       // the top of the page (its title) fits above the selection: show it
+        if (laid.selected_row <= avail - 2) st.scroll = 0; // the top of the page (its title) fits above the selection: show it
     }
     st.scroll = std::clamp(st.scroll, 0, st.max_scroll);
     v.scrollable = total > avail;
@@ -1176,7 +1273,7 @@ View render(State& st, int cols, int body_rows, const std::vector<std::string>& 
         if (v.scrollable) {
             if (w < inner - 1) out.push_back({Role::Text, spaces(inner - 1 - w), 0.0f});
             const bool on = line >= thumb_at && line < thumb_at + thumb;
-            out.push_back({Role::Scroll, on ? "\xE2\x96\x88" : "\xE2\x96\x91",      // full block / light shade
+            out.push_back({Role::Scroll, on ? "\xE2\x96\x88" : "\xE2\x96\x91", // full block / light shade
                            body_rows > 1 ? static_cast<float>(line) / static_cast<float>(body_rows - 1) : 0.0f});
         } else if (w < inner) {
             out.push_back({Role::Text, spaces(inner - w), 0.0f});
@@ -1220,7 +1317,7 @@ int page_title_width(int page) {
 }
 
 const std::string& problems() {
-    static std::string copy;   // (a copy: the document itself is given back by release_memory())
+    static std::string copy; // (a copy: the document itself is given back by release_memory())
     copy = doc().problems;
     return copy;
 }
@@ -1233,7 +1330,7 @@ void release_memory() {
     g_toc_bw = -1;
     g_toc_bh = 0;
 #if defined(__GLIBC__)
-    malloc_trim(0);   // (the freed text would otherwise stay in the process: a heap does not shrink by itself)
+    malloc_trim(0); // (the freed text would otherwise stay in the process: a heap does not shrink by itself)
 #endif
 }
 

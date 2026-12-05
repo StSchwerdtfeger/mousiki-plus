@@ -1,7 +1,7 @@
 # Fuzzing
 
 The parsers that read input from outside -- lyrics (`.lrc` and plain text), JSON from the web services, playlists (the program's own and
-imported M3U / M3U8), the `.cue` file of an audio book, the requests to the remote app's web server and the ID3 writer -- are fuzzed with
+imported M3U / M3U8), the `.cue` file of an audio book, the requests to the remote app's web server, the ID3 writer and the answers and files of scrobbling -- are fuzzed with
 [libFuzzer](https://llvm.org/docs/LibFuzzer.html) under AddressSanitizer and UndefinedBehaviorSanitizer.
 
 | Target | Entry point (see `fuzz_cases.h`) |
@@ -13,13 +13,14 @@ imported M3U / M3U8), the `.cue` file of an audio book, the requests to the remo
 | `mousiki_fuzz_tags` | the tag and length readers of the audio files: `probe_duration_native`, `probe_id3v2_native`, `probe_flac_native`, `probe_ogg_native`, `probe_mp4_native`, `probe_wav_native`, `read_sid_header` (first byte of the input = kind of file) |
 | `mousiki_fuzz_decoder` | miniaudio's own MP3 / FLAC / WAV decoders (`ma_decoder_init_memory`, read, seek), as `waveform.cpp` uses them (first byte = where the seeks go) |
 | `mousiki_fuzz_cue` | `BookCue::load` / `get` / `set` / `save`, `parse_bookmark` |
+| `mousiki_fuzz_scrobble` | the answers of Last.fm and ListenBrainz (`lastfm_reply`, `listenbrainz_submit_reply`, `listenbrainz_validate_reply`; first byte = HTTP status), what curl printed (`curl_result`), `scrobble.json` / `scrobble_queue.json` (`accounts_from_json`, `queue_from_json`), a request body in the curl config (`curl_config`: it must stay one quoted value) and the SCROBBLING overlay's paste and keys; aborts when a server text is not printable or a kept key / token fails its check |
 | `mousiki_fuzz_id3` | the ID3 writer on an MP3 (any bytes): `id3_edit_text_frames` (the frame walk of the tag that is there, a new tag, the ID3v1 tag at the end), `id3v1_with_edits`; the edits follow the first byte |
 
 ## Run it (Clang needed)
 
 ```sh
 cmake -S . -B build-fuzz -DCMAKE_BUILD_TYPE=Debug -DMOUSIKI_FUZZ=ON -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
-cmake --build build-fuzz --target mousiki_fuzz_lyrics mousiki_fuzz_json mousiki_fuzz_remote mousiki_fuzz_playlist mousiki_fuzz_cue mousiki_fuzz_tags mousiki_fuzz_decoder mousiki_fuzz_id3
+cmake --build build-fuzz --target mousiki_fuzz_lyrics mousiki_fuzz_json mousiki_fuzz_remote mousiki_fuzz_playlist mousiki_fuzz_cue mousiki_fuzz_tags mousiki_fuzz_decoder mousiki_fuzz_id3 mousiki_fuzz_scrobble
 mkdir -p work/lyrics
 build-fuzz/mousiki_fuzz_lyrics -max_total_time=300 work/lyrics fuzz/corpus/lyrics
 ```

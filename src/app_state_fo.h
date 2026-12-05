@@ -3,7 +3,7 @@
 #pragma once
 #include "app.h"
 
-namespace muisc {
+namespace mousiki {
 
 struct App::FoState {
     bool search = false;                 // the search field has the keyboard
@@ -21,4 +21,4 @@ struct App::FoState {
     void folder_overlay_rebuild_view();
 };
 
-} // namespace muisc
+} // namespace mousiki

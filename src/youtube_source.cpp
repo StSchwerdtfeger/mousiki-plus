@@ -6,7 +6,7 @@
 #include "process_util.h"
 #include <sstream>
 
-namespace muisc {
+namespace mousiki {
 
 bool valid_video_id(const std::string& id) {
     if (id.size() < 6 || id.size() > 32) return false;   // (YouTube's are 11 characters)
@@ -17,7 +17,8 @@ bool valid_video_id(const std::string& id) {
 
 bool valid_track_url(const std::string& url) {
     if (url.size() > 2048 || (url.compare(0, 7, "http://") != 0 && url.compare(0, 8, "https://") != 0)) return false;
-    for (unsigned char c : url) if (c <= 32 || c == 127) return false;   // no spaces / control characters
+    for (unsigned char c : url)
+        if (c <= 32 || c == 127) return false;   // no spaces / control characters
     return true;
 }
 
@@ -33,22 +34,20 @@ static ProcResult yt_dlp_download(const std::vector<std::string>& options, const
 // yt-dlp --print "%(title)s\t%(artist,uploader)s" "ytsearch1:QUERY"
 // gives us a title before we commit to a deterministic cache filename.
 static bool probe_title(const std::string& query, std::string& id, std::string& title, std::string& artist) {
-    ProcResult r = run_capture({"yt-dlp", "-4", "--no-warnings",
-                                "--extractor-args", "youtube:player_client=android;player_skip=webpage,configs,js",
-                                "--match-filters", "categories *= 'Music' & duration >= 90",
-                                "--flat-playlist", "--print", "%(id)s\t%(title)s\t%(uploader)s",
-                                "ytsearch10:" + query});
+    ProcResult r =
+        run_capture({"yt-dlp", "-4", "--no-warnings", "--extractor-args", "youtube:player_client=android;player_skip=webpage,configs,js", "--match-filters",
+                     "categories *= 'Music' & duration >= 90", "--flat-playlist", "--print", "%(id)s\t%(title)s\t%(uploader)s", "ytsearch10:" + query});
     if (!r.ok() || r.out.empty()) return false;
 
     // First line only (in case yt-dlp prints extra diagnostics).
     std::istringstream stream(r.out);
     std::string line;
     std::getline(stream, line);
-    
+
     auto t1 = line.find('\t');
     if (t1 == std::string::npos) return false;
     auto t2 = line.find('\t', t1 + 1);
-    
+
     id = line.substr(0, t1);
     if (t2 == std::string::npos) {
         title = line.substr(t1 + 1);
@@ -57,7 +56,7 @@ static bool probe_title(const std::string& query, std::string& id, std::string& 
         title = line.substr(t1 + 1, t2 - t1 - 1);
         artist = line.substr(t2 + 1);
     }
-    
+
     if (!id.empty() && id.back() == '\r') id.pop_back();
     if (!title.empty() && title.back() == '\r') title.pop_back();
     if (!artist.empty() && artist.back() == '\r') artist.pop_back();
@@ -83,9 +82,10 @@ std::optional<SongResult> YoutubeSource::resolve(const std::string& query, std::
         return std::nullopt;
     }
     const std::string url = "https://www.youtube.com/watch?v=" + id;
-    ProcResult r = yt_dlp_download({"-4", "--no-warnings", "--extractor-args", "youtube:player_client=android;player_skip=webpage,configs,js",
-                                    "-x", "-f", "bestaudio/best", "--audio-format", "opus", "--audio-quality", "0",
-                                    "-o", ytdlp_template_literal(path_utf8(cached.parent_path() / cached.stem())) + ".%(ext)s"}, url);
+    ProcResult r = yt_dlp_download({"-4", "--no-warnings", "--extractor-args", "youtube:player_client=android;player_skip=webpage,configs,js", "-x", "-f",
+                                    "bestaudio/best", "--audio-format", "opus", "--audio-quality", "0", "-o",
+                                    ytdlp_template_literal(path_utf8(cached.parent_path() / cached.stem())) + ".%(ext)s"},
+                                   url);
 
     if (!cache_.is_cached(key, "opus")) {
         if (error_out) *error_out = "yt-dlp download failed:\n" + r.out;
@@ -104,8 +104,8 @@ static void tag_downloaded_file(const fs::path& file, const std::string& video_i
     if (!valid_video_id(video_id)) return;
     const fs::path tmp = file.parent_path() / (path_utf8(file.stem()) + ".tagging" + path_utf8(file.extension()));
     std::error_code ec;
-    const ProcResult r = run_capture({"ffmpeg", "-v", "error", "-y", "-i", path_utf8(file), "-map", "0", "-c", "copy",
-                                      "-metadata", "MOUSIKI_ID=" + video_id, path_utf8(tmp)});
+    const ProcResult r =
+        run_capture({"ffmpeg", "-v", "error", "-y", "-i", path_utf8(file), "-map", "0", "-c", "copy", "-metadata", "MOUSIKI_ID=" + video_id, path_utf8(tmp)});
     if (r.exit_code == 0 && fs::exists(tmp, ec) && fs::file_size(tmp, ec) > 0) {
         fs::rename(tmp, file, ec);
         if (!ec) return;
@@ -113,8 +113,8 @@ static void tag_downloaded_file(const fs::path& file, const std::string& video_i
     fs::remove(tmp, ec);
 }
 
-std::optional<SongResult> YoutubeSource::resolve_by_id(const std::string& video_id, const std::string& title,
-                                                         const std::string& artist, std::string* error_out) {
+std::optional<SongResult> YoutubeSource::resolve_by_id(const std::string& video_id, const std::string& title, const std::string& artist,
+                                                       std::string* error_out) {
     if (video_id.find("://") != std::string::npos) {
         if (!valid_track_url(video_id)) {   // (http / https only, no spaces: never something yt-dlp could read as an option)
             if (error_out) *error_out = "not a track address";
@@ -124,13 +124,14 @@ std::optional<SongResult> YoutubeSource::resolve_by_id(const std::string& video_
         // AAC ...) -- no second lossy conversion -- so the cached file has whatever extension that is.
         static const char* const kExts[] = {"opus", "mp3", "m4a", "aac", "ogg", "flac", "wav", "webm"};
         auto find_cached = [&]() -> std::optional<fs::path> {
-            for (const char* e : kExts) if (cache_.is_cached(title, e)) return cache_.path_for(title, e);
+            for (const char* e : kExts)
+                if (cache_.is_cached(title, e)) return cache_.path_for(title, e);
             return std::nullopt;
         };
         if (auto hit = find_cached()) return SongResult{title, artist, *hit, true};
         const fs::path stem = cache_.path_for(title, "opus");
-        ProcResult r = yt_dlp_download({"--no-warnings", "-x", "-f", "bestaudio/best",
-                                       "-o", ytdlp_template_literal(path_utf8(stem.parent_path() / stem.stem())) + ".%(ext)s"}, video_id);
+        ProcResult r = yt_dlp_download(
+            {"--no-warnings", "-x", "-f", "bestaudio/best", "-o", ytdlp_template_literal(path_utf8(stem.parent_path() / stem.stem())) + ".%(ext)s"}, video_id);
         if (auto got = find_cached()) return SongResult{title, artist, *got, false};
         if (error_out) *error_out = "yt-dlp download failed:\n" + r.out;
         return std::nullopt;
@@ -159,20 +160,21 @@ std::optional<SongResult> YoutubeSource::resolve_by_id(const std::string& video_
         }
     }
     const std::string url = "https://www.youtube.com/watch?v=" + video_id;
-    ProcResult r = yt_dlp_download({"-4", "--no-warnings", "--extractor-args", "youtube:player_client=android;player_skip=webpage,configs,js",
-                                    "-x", "-f", "bestaudio/best", "--audio-format", "opus", "--audio-quality", "0",
-                                    "-o", ytdlp_template_literal(path_utf8(cached.parent_path() / cached.stem())) + ".%(ext)s"}, url);
+    ProcResult r = yt_dlp_download({"-4", "--no-warnings", "--extractor-args", "youtube:player_client=android;player_skip=webpage,configs,js", "-x", "-f",
+                                    "bestaudio/best", "--audio-format", "opus", "--audio-quality", "0", "-o",
+                                    ytdlp_template_literal(path_utf8(cached.parent_path() / cached.stem())) + ".%(ext)s"},
+                                   url);
 
     if (!cache_.is_cached(key, "opus")) {
         if (error_out) *error_out = "yt-dlp download failed:\n" + r.out;
         return std::nullopt;
     }
 
-    tag_downloaded_file(cached, video_id);   // the id goes into the file: it is found again by it, whatever it is called later
+    tag_downloaded_file(cached, video_id); // the id goes into the file: it is found again by it, whatever it is called later
     cache_.record_audio_download(key, video_id);
-    cache_.record_download("youtube", video_id);   // shared with yt-dlp runs outside Mousiki (history/downloaded_history.txt)
+    cache_.record_download("youtube", video_id); // shared with yt-dlp runs outside Mousiki (history/downloaded_history.txt)
     SongResult result{title, artist, cached, false};
     return result;
 }
 
-} // namespace muisc
+} // namespace mousiki

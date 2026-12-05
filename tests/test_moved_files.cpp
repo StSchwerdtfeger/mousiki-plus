@@ -9,7 +9,7 @@
 #include "path_utf8.h"
 #include "test_framework.h"
 
-using namespace muisc;
+using namespace mousiki;
 namespace fs = std::filesystem;
 
 namespace {
@@ -63,7 +63,10 @@ TEST(history_follows_a_moved_or_renamed_file) {
     listen(h, moved, 4000);                                                         // played from the new place already
     CHECK_EQ(h.mend_ids({moved}), 1);
     int on_new = 0, on_old = 0;
-    for (const auto& p : h.plays()) { if (p.id == moved) ++on_new; if (p.id == old_path) ++on_old; }
+    for (const auto& p : h.plays()) {
+        if (p.id == moved) ++on_new;
+        if (p.id == old_path) ++on_old;
+    }
     CHECK_EQ(on_new, 3);                                                            // the two old plays and the new one add up
     CHECK_EQ(on_old, 0);
     CHECK_EQ(h.plays()[1].id, std::string("yt:abc"));                               // a stream is never touched
@@ -145,15 +148,23 @@ TEST(file_prints_forget_files_missing_for_long_but_never_a_disconnected_drive) {
     const std::string gone = path_utf8(dir / "lib" / "gone.mp3");        // its folder is there, the file is not
     const std::string off = path_utf8(dir / "unplugged" / "deep" / "x.mp3");   // the first folder above it that exists is an empty mount point
     fs::create_directories(dir / "unplugged");
-    fp.set(here, 1, 1000); fp.set(gone, 2, 2000); fp.set(off, 3, 3000);
+    fp.set(here, 1, 1000);
+    fp.set(gone, 2, 2000);
+    fp.set(off, 3, 3000);
     fp.save_if_dirty();
     CHECK_EQ(fp.forget_missing(60), 0);   // (all seen today: nothing is old enough)
     // an old file that has no day (written by the version before): it gets today, and 60 days to be found
-    { std::ofstream f(dir / "prints.tsv", std::ios::binary); f << gone << "\t2\t2000\n" << here << "\t1\t1000\t1\n" << off << "\t3\t3000\t1\n"; }
+    {
+        std::ofstream f(dir / "prints.tsv", std::ios::binary);
+        f << gone << "\t2\t2000\n" << here << "\t1\t1000\t1\n" << off << "\t3\t3000\t1\n";
+    }
     fp.use_file(dir / "prints.tsv");
     CHECK(fp.find(gone).known());
     CHECK_EQ(fp.forget_missing(60), 0);   // (gone has today; here exists; off is an unmounted point)
-    { std::ofstream f(dir / "prints.tsv", std::ios::binary); f << gone << "\t2\t2000\t1\n" << here << "\t1\t1000\t1\n" << off << "\t3\t3000\t1\n"; }
+    {
+        std::ofstream f(dir / "prints.tsv", std::ios::binary);
+        f << gone << "\t2\t2000\t1\n" << here << "\t1\t1000\t1\n" << off << "\t3\t3000\t1\n";
+    }
     fp.use_file(dir / "prints.tsv");
     CHECK_EQ(fp.forget_missing(60), 1);   // (only gone: old, its folder is there, the file is not)
     CHECK(!fp.find(gone).known() && fp.find(here).known() && fp.find(off).known());

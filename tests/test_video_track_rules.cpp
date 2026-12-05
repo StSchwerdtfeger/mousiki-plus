@@ -3,17 +3,23 @@
 #include "test_framework.h"
 #include "video_track_rules.h"
 
-using namespace muisc;
+using namespace mousiki;
 
 TEST(video_track_values_own_else_settings) {
     Settings s;
-    s.video_size = 2; s.video_lyrics = true; s.video_round = false; s.video_res = 1;
+    s.video_size = 2;
+    s.video_lyrics = true;
+    s.video_round = false;
+    s.video_res = 1;
     VideoTrackOpts o;
     CHECK_EQ(video_size_of(o, s), 2);
     CHECK(video_lyrics_of(o, s));
     CHECK(!video_round_of(o, s));
     CHECK_EQ(video_res_of(o, s), 1);
-    o.size = 0; o.lyrics = 0; o.round = 1; o.res = 2;
+    o.size = 0;
+    o.lyrics = 0;
+    o.round = 1;
+    o.res = 2;
     CHECK_EQ(video_size_of(o, s), 0);
     CHECK(!video_lyrics_of(o, s));
     CHECK(video_round_of(o, s));
@@ -24,22 +30,30 @@ TEST(video_track_values_own_else_settings) {
 
 TEST(video_track_effect_and_look) {
     Settings s;
-    s.video_fx = 3; s.video_fx_on = false;
-    s.video_contrast = 10; s.video_brightness = 60; s.video_colors = 80; s.video_chroma = 1;
+    s.video_fx = 3;
+    s.video_fx_on = false;
+    s.video_contrast = 10;
+    s.video_brightness = 60;
+    s.video_colors = 80;
+    s.video_chroma = 1;
     VideoTrackOpts o;
     CHECK_EQ(video_fx_of(o, s), 0);   // Effect Toggle off: none
     o.fx = 3;
     CHECK_EQ(video_fx_of(o, s), video_fx_canon(3));   // the track's own effect is always in force
     s.video_fx_on = true;
     CHECK_EQ(video_fx_of(VideoTrackOpts(), s), video_fx_canon(3));
-    o.contrast = 0; o.colors = 100;
+    o.contrast = 0;
+    o.colors = 100;
     const VideoLook l = video_look_of(o, s);
     CHECK(l.fx == video_fx_canon(3) && l.contrast == 0 && l.brightness == 60 && l.colors == 100 && l.chroma == 1);
 }
 
 TEST(milkdrop_and_chladni_looks) {
     Settings s;
-    s.milkdrop_fx = 2; s.milkdrop_bright = 150; s.milkdrop_sat = 40; s.milkdrop_contrast = 30;
+    s.milkdrop_fx = 2;
+    s.milkdrop_bright = 150;
+    s.milkdrop_sat = 40;
+    s.milkdrop_contrast = 30;
     VideoLook l = milkdrop_look_of(s, true, -1);
     CHECK(l.fx == video_fx_canon(2) && l.brightness == 100 && l.colors == 40 && l.contrast == 30 && l.black == 14);
     CHECK_EQ(milkdrop_look_of(s, true, 5).fx, video_fx_canon(5));   // the track's own effect

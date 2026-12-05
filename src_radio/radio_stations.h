@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc::radio {
+namespace mousiki::radio {
 
 struct Station {
     std::string name;
@@ -24,7 +24,12 @@ struct Station {
     // An http:// or https:// address (any case). Stations from Radio Browser must be one (anyone can add a station there: no
     // file: paths, no devices, no ffmpeg options); for such a station ffmpeg / ffprobe only get the web protocols.
     static bool web_url(const std::string& u) {
-        auto starts = [&](const char* p) { size_t i = 0; for (; p[i]; ++i) if (i >= u.size() || (u[i] | 0x20) != p[i]) return false; return true; };
+        auto starts = [&](const char* p) {
+            size_t i = 0;
+            for (; p[i]; ++i)
+                if (i >= u.size() || (u[i] | 0x20) != p[i]) return false;
+            return true;
+        };
         return starts("http://") || starts("https://");
     }
 };
@@ -139,4 +144,4 @@ PresetStore load_presets(const std::vector<Station>& stations);
 // Writes presets.txt (creating the folder). Returns false if it could not be written.
 bool save_presets(const std::vector<Station>& stations, const PresetStore& store);
 
-} // namespace muisc::radio
+} // namespace mousiki::radio

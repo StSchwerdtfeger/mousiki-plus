@@ -19,7 +19,7 @@
 #include "win_compat.h"
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 using namespace tinyjson;
 
@@ -52,12 +52,14 @@ const char* meta_field_label(int i) {
 }
 
 bool MetaEditEntry::any_edited() const {
-    for (bool e : edited) if (e) return true;
+    for (bool e : edited)
+        if (e) return true;
     return false;
 }
 
 bool MetaEditEntry::any_needs_choice() const {
-    for (int i = 0; i < kMetaFieldCount; ++i) if (needs_choice(i)) return true;
+    for (int i = 0; i < kMetaFieldCount; ++i)
+        if (needs_choice(i)) return true;
     return false;
 }
 
@@ -113,11 +115,10 @@ fs::path meta_session_path() {
     // Windows, so go through path_from_utf8 rather than fs::path(std::string)).
     const char* home = std::getenv("HOME");
     fs::path base = home ? path_from_utf8(home) : fs::path(".");
-    return muisc::app_dirs::cache() / "meta_session" / "session.json";
+    return mousiki::app_dirs::cache() / "meta_session" / "session.json";
 }
 
-bool load_meta_session(std::vector<MetaEditEntry>& entries, std::vector<std::string>& fetch_list,
-                       unsigned& fetch_opts) {
+bool load_meta_session(std::vector<MetaEditEntry>& entries, std::vector<std::string>& fetch_list, unsigned& fetch_opts) {
     fs::path p = meta_session_path();
     std::error_code ec;
     if (!fs::exists(p, ec)) return false;
@@ -192,9 +193,7 @@ bool load_meta_session(std::vector<MetaEditEntry>& entries, std::vector<std::str
     return !entries.empty() || !fetch_list.empty();
 }
 
-void save_meta_session(const std::vector<MetaEditEntry>& entries,
-                       const std::vector<std::string>& fetch_list,
-                       unsigned fetch_opts) {
+void save_meta_session(const std::vector<MetaEditEntry>& entries, const std::vector<std::string>& fetch_list, unsigned fetch_opts) {
     fs::path p = meta_session_path();
     std::error_code ec;
     fs::create_directories(p.parent_path(), ec);
@@ -271,8 +270,7 @@ namespace {
 bool ascii_iequal(const std::string& a, const std::string& b) {
     if (a.size() != b.size()) return false;
     for (size_t i = 0; i < a.size(); ++i) {
-        if (std::tolower(static_cast<unsigned char>(a[i])) !=
-            std::tolower(static_cast<unsigned char>(b[i]))) return false;
+        if (std::tolower(static_cast<unsigned char>(a[i])) != std::tolower(static_cast<unsigned char>(b[i]))) return false;
     }
     return true;
 }
@@ -289,18 +287,14 @@ std::string normalize_file_name(std::string name, const std::string& ext) {
 
     for (char& c : name) {
         unsigned char u = static_cast<unsigned char>(c);
-        if (c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' ||
-            c == '"' || c == '<' || c == '>' || c == '|' || u < 32) {
-            c = '_';
-        }
+        if (c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|' || u < 32) { c = '_'; }
     }
     while (!name.empty() && (name.back() == ' ' || name.back() == '.')) name.pop_back();
     if (name.empty()) return std::string();
     name = avoid_windows_device_name(name);   // ("nul.mp3" -> "nul_.mp3": a device name is no file name on Windows)
 
     if (!ext.empty()) {
-        bool has_ext = name.size() >= ext.size() &&
-                       ascii_iequal(name.substr(name.size() - ext.size()), ext);
+        bool has_ext = name.size() >= ext.size() && ascii_iequal(name.substr(name.size() - ext.size()), ext);
         if (!has_ext) name += ext;
     }
     return name;
@@ -314,8 +308,14 @@ bool is_mp3_name(const std::string& ext) {
 
 Id3EditResult edit_mp3_tag(const fs::path& path, const MetaEditEntry& e, std::string* err) {
     std::vector<std::pair<std::string, std::string>> edits;
-    auto add = [&](MetaField f, const char* frame) { if (e.edited[static_cast<int>(f)]) edits.emplace_back(frame, e.value[static_cast<int>(f)]); };
-    add(MetaField::Title, "TIT2"); add(MetaField::Artist, "TPE1"); add(MetaField::Album, "TALB"); add(MetaField::Year, "YEAR"); add(MetaField::Genre, "TCON");
+    auto add = [&](MetaField f, const char* frame) {
+        if (e.edited[static_cast<int>(f)]) edits.emplace_back(frame, e.value[static_cast<int>(f)]);
+    };
+    add(MetaField::Title, "TIT2");
+    add(MetaField::Artist, "TPE1");
+    add(MetaField::Album, "TALB");
+    add(MetaField::Year, "YEAR");
+    add(MetaField::Genre, "TCON");
     return id3_edit_text_frames(path, edits, err);
 }
 
@@ -349,11 +349,8 @@ bool apply_meta_entry(const MetaEditEntry& e, std::string* err, std::string* new
     // if anything failed midway.
     std::string id3_error;
     Id3EditResult id3_result = Id3EditResult::NotApplicable;
-    bool want_tags = e.edited[static_cast<int>(MetaField::Artist)] ||
-                     e.edited[static_cast<int>(MetaField::Title)] ||
-                     e.edited[static_cast<int>(MetaField::Album)] ||
-                     e.edited[static_cast<int>(MetaField::Year)] ||
-                     e.edited[static_cast<int>(MetaField::Genre)];
+    bool want_tags = e.edited[static_cast<int>(MetaField::Artist)] || e.edited[static_cast<int>(MetaField::Title)] ||
+        e.edited[static_cast<int>(MetaField::Album)] || e.edited[static_cast<int>(MetaField::Year)] || e.edited[static_cast<int>(MetaField::Genre)];
     if (want_tags && chipmeta::applies(old_path)) {
         // Tracker modules and chiptunes: ffmpeg cannot write them. The fields the file can hold go into its header, the
         // others into the side file next to it (see chip_meta.h).
@@ -364,13 +361,15 @@ bool apply_meta_entry(const MetaEditEntry& e, std::string* err, std::string* new
         // custom text) and the tag keeps its version. ffmpeg would drop what it has no tag name for and turn a v2.3 tag into v2.4.
         if (id3_result == Id3EditResult::Failed) return fail(id3_error);
     } else if (want_tags) {
-        fs::path tmp = old_path.parent_path() /
-                       (path_utf8(old_path.stem()) + ".mousiki-tmp" + ext);
+        fs::path tmp = old_path.parent_path() / (path_utf8(old_path.stem()) + ".mousiki-tmp" + ext);
         // -map 0 keeps every stream (including embedded cover art); explicit
         // -map_metadata 0 copies the existing tags so only the keys passed
         // below are replaced -- an edit to ARTIST can't wipe the album.
         Args cmd = {"ffmpeg", "-y", "-v", "error", "-i", path_utf8(old_path), "-map", "0", "-map_metadata", "0", "-c", "copy"};
-        if (is_mp3_name(ext)) { cmd.push_back("-id3v2_version"); cmd.push_back("3"); }   // (an MP3 this code does not edit itself: the common tag version, like the converter)
+        if (is_mp3_name(ext)) {
+            cmd.push_back("-id3v2_version");
+            cmd.push_back("3");
+        }   // (an MP3 this code does not edit itself: the common tag version, like the converter)
         auto add_meta = [&](int field, const char* key) {
             if (!e.edited[field]) return;
             cmd.push_back("-metadata");
@@ -398,15 +397,15 @@ bool apply_meta_entry(const MetaEditEntry& e, std::string* err, std::string* new
             if (empty || (before > 0 && after > 0 && (after + 2 < before || before + 2 < after))) {
                 std::error_code ignore;
                 fs::remove(tmp, ignore);
-                return fail("the rewritten file is not as long as the original (" + std::to_string(after) + " s, was " + std::to_string(before) + " s): nothing was changed");
+                return fail("the rewritten file is not as long as the original (" + std::to_string(after) + " s, was " + std::to_string(before) +
+                            " s): nothing was changed");
             }
         }
         durable_rename(tmp, old_path, ec);
         if (ec) {
             std::error_code ignore;
             fs::remove(tmp, ignore);
-            return fail("could not replace the file: " + ec.message() +
-                        " (is it playing right now?)");
+            return fail("could not replace the file: " + ec.message() + " (is it playing right now?)");
         }
     }
 
@@ -446,10 +445,8 @@ void MetaFetchCancel::attach(ChildProcess* child) {
     if (child_ && requested_.load()) child_->kill();
 }
 
-MetaFetchOutcome run_acoustid_fetch(const std::vector<MetaFetchRequest>& reqs,
-                                    const fs::path& script,
-                                    const std::function<void(const MetaFetchResult&)>& on_result,
-                                    MetaFetchCancel* cancel) {
+MetaFetchOutcome run_acoustid_fetch(const std::vector<MetaFetchRequest>& reqs, const fs::path& script,
+                                    const std::function<void(const MetaFetchResult&)>& on_result, MetaFetchCancel* cancel) {
     MetaFetchOutcome out;
     if (reqs.empty()) {
         out.error = "nothing to fetch";
@@ -587,4 +584,4 @@ MetaFetchOutcome run_acoustid_fetch(const std::vector<MetaFetchRequest>& reqs,
     return out;
 }
 
-} // namespace muisc
+} // namespace mousiki

@@ -25,7 +25,7 @@
 using ssize_t = SSIZE_T;
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 // ---------------------------------------------------------------------------
 // Console
@@ -186,6 +186,6 @@ int win_codepoint_width(uint32_t cp);
 // MinGW-w64's localtime_r is only visible under certain feature-test macros.
 std::tm win_localtime(std::time_t t);
 
-} // namespace muisc
+} // namespace mousiki
 
 #endif // _WIN32

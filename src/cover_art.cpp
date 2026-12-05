@@ -21,17 +21,18 @@
 #include <memory>
 #include <sstream>
 
-namespace muisc {
+namespace mousiki {
 
 // ---- scaling ---------------------------------------------------------------------------------------------------------------
-void quantize_colours(const std::vector<unsigned char>& rgb, const std::vector<unsigned char>& alpha, int n,
-                      std::array<std::array<uint8_t, 3>, 256>& pal, std::vector<unsigned char>& hue) {
+void quantize_colours(const std::vector<unsigned char>& rgb, const std::vector<unsigned char>& alpha, int n, std::array<std::array<uint8_t, 3>, 256>& pal,
+                      std::vector<unsigned char>& hue) {
     const size_t px = alpha.size();
     std::vector<unsigned int> hist(32768, 0);
     for (size_t i = 0; i < px; ++i)
         if (alpha[i] >= 3) ++hist[(static_cast<size_t>(rgb[i * 3] >> 3) << 10) | (static_cast<size_t>(rgb[i * 3 + 1] >> 3) << 5) | (rgb[i * 3 + 2] >> 3)];
     std::vector<int> bins;
-    for (int b = 0; b < 32768; ++b) if (hist[static_cast<size_t>(b)]) bins.push_back(b);
+    for (int b = 0; b < 32768; ++b)
+        if (hist[static_cast<size_t>(b)]) bins.push_back(b);
     auto chan = [](int b, int c) { return c == 0 ? (b >> 10) & 31 : c == 1 ? (b >> 5) & 31 : b & 31; };
     std::vector<std::vector<int>> boxes;
     if (!bins.empty()) boxes.push_back(bins);
@@ -41,8 +42,15 @@ void quantize_colours(const std::vector<unsigned char>& rgb, const std::vector<u
             if (boxes[k].size() < 2) continue;
             for (int c = 0; c < 3; ++c) {
                 int lo = 31, hi = 0;
-                for (int b : boxes[k]) { lo = std::min(lo, chan(b, c)); hi = std::max(hi, chan(b, c)); }
-                if (hi - lo > best_range) { best_range = hi - lo; best = static_cast<int>(k); best_c = c; }
+                for (int b : boxes[k]) {
+                    lo = std::min(lo, chan(b, c));
+                    hi = std::max(hi, chan(b, c));
+                }
+                if (hi - lo > best_range) {
+                    best_range = hi - lo;
+                    best = static_cast<int>(k);
+                    best_c = c;
+                }
             }
         }
         if (best < 0) break;
@@ -51,7 +59,11 @@ void quantize_colours(const std::vector<unsigned char>& rgb, const std::vector<u
         unsigned long long total = 0, acc = 0;
         for (int b : v) total += hist[static_cast<size_t>(b)];
         size_t cut = 1;
-        for (size_t i = 0; i + 1 < v.size(); ++i) { acc += hist[static_cast<size_t>(v[i])]; cut = i + 1; if (acc * 2 >= total) break; }
+        for (size_t i = 0; i + 1 < v.size(); ++i) {
+            acc += hist[static_cast<size_t>(v[i])];
+            cut = i + 1;
+            if (acc * 2 >= total) break;
+        }
         boxes[static_cast<size_t>(best)] = std::vector<int>(v.begin(), v.begin() + static_cast<long>(cut));
         boxes.emplace_back(v.begin() + static_cast<long>(cut), v.end());
     }
@@ -68,7 +80,8 @@ void quantize_colours(const std::vector<unsigned char>& rgb, const std::vector<u
     }
     hue.assign(px, 0);
     for (size_t i = 0; i < px; ++i)
-        if (alpha[i] >= 3) hue[i] = of_bin[(static_cast<size_t>(rgb[i * 3] >> 3) << 10) | (static_cast<size_t>(rgb[i * 3 + 1] >> 3) << 5) | (rgb[i * 3 + 2] >> 3)];
+        if (alpha[i] >= 3)
+            hue[i] = of_bin[(static_cast<size_t>(rgb[i * 3] >> 3) << 10) | (static_cast<size_t>(rgb[i * 3 + 1] >> 3) << 5) | (rgb[i * 3 + 2] >> 3)];
 }
 
 
@@ -80,11 +93,13 @@ static void chroma_planes(std::vector<unsigned char>& red, std::vector<unsigned 
     const std::vector<unsigned char> r0 = red, b0 = blue;
     const float cx = (w - 1) * 0.5f, cy = (h - 1) * 0.5f;
     auto bil = [&](const std::vector<unsigned char>& p, float x, float y) {
-        x = std::clamp(x, 0.0f, static_cast<float>(w - 1)); y = std::clamp(y, 0.0f, static_cast<float>(h - 1));
+        x = std::clamp(x, 0.0f, static_cast<float>(w - 1));
+        y = std::clamp(y, 0.0f, static_cast<float>(h - 1));
         const int x0 = static_cast<int>(x), y0 = static_cast<int>(y), x1 = std::min(w - 1, x0 + 1), y1 = std::min(h - 1, y0 + 1);
         const float tx = x - static_cast<float>(x0), ty = y - static_cast<float>(y0);
         auto v = [&](int xx, int yy) { return static_cast<float>(p[static_cast<size_t>(yy) * w + xx]); };
-        return static_cast<unsigned char>(std::clamp((v(x0, y0) * (1 - tx) + v(x1, y0) * tx) * (1 - ty) + (v(x0, y1) * (1 - tx) + v(x1, y1) * tx) * ty + 0.5f, 0.0f, 255.0f));
+        return static_cast<unsigned char>(
+            std::clamp((v(x0, y0) * (1 - tx) + v(x1, y0) * tx) * (1 - ty) + (v(x0, y1) * (1 - tx) + v(x1, y1) * tx) * ty + 0.5f, 0.0f, 255.0f));
     };
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
@@ -106,7 +121,8 @@ static unsigned char contrast_curve(int v, double factor) {
 const CoverScaled& cover_scaled(const CoverImage& c, int max_w, int max_h, bool colour, int contrast, int chroma) {
     static SizeCache<CoverScaled, 4> cache;
     contrast = std::clamp(contrast, 0, 200);
-    const std::string key = c.id() + "|" + std::to_string(max_w) + "x" + std::to_string(max_h) + (colour ? "c" : "g") + std::to_string(contrast) + (colour && chroma > 0 ? "x" + std::to_string(chroma) : std::string());
+    const std::string key = c.id() + "|" + std::to_string(max_w) + "x" + std::to_string(max_h) + (colour ? "c" : "g") + std::to_string(contrast) +
+        (colour && chroma > 0 ? "x" + std::to_string(chroma) : std::string());
     // more contrast: values move away from the middle (0 % = unchanged, 100 % = 2.5 times the distance from the middle grey, 200 % = 4 times)
     const double factor = 1.0 + contrast / 100.0 * 1.5;
     auto punch = [&](unsigned char v) { return contrast_curve(v, factor); };
@@ -118,7 +134,8 @@ const CoverScaled& cover_scaled(const CoverImage& c, int max_w, int max_h, bool 
         int aw = 0, ah = 0;
         cs.alpha = BookArt::scale_grey(c.alpha, c.w, c.h, max_w, max_h, aw, ah);
         if (contrast > 0)
-            for (unsigned char& v : cs.grey) if (v) v = std::max<unsigned char>(1, punch(v));
+            for (unsigned char& v : cs.grey)
+                if (v) v = std::max<unsigned char>(1, punch(v));
         return cs;
     }
     const size_t n = static_cast<size_t>(c.w) * c.h;
@@ -129,11 +146,13 @@ const CoverScaled& cover_scaled(const CoverImage& c, int max_w, int max_h, bool 
         for (size_t i = 0; i < n; ++i) plane[i] = k < 3 ? c.rgb[i * 3 + static_cast<size_t>(k)] : c.alpha[i];
         chn[k] = BookArt::scale_grey(plane, c.w, c.h, max_w, max_h, ow, oh);
     }
-    cs.w = ow; cs.h = oh;
+    cs.w = ow;
+    cs.h = oh;
     chroma_planes(chn[0], chn[2], ow, oh, chroma);
     const size_t m = static_cast<size_t>(ow) * oh;
     std::vector<unsigned char> rgb(m * 3);
-    for (size_t i = 0; i < m; ++i) for (int k = 0; k < 3; ++k) rgb[i * 3 + static_cast<size_t>(k)] = contrast > 0 ? punch(chn[k][i]) : chn[k][i];
+    for (size_t i = 0; i < m; ++i)
+        for (int k = 0; k < 3; ++k) rgb[i * 3 + static_cast<size_t>(k)] = contrast > 0 ? punch(chn[k][i]) : chn[k][i];
     cs.level = chn[3];
     quantize_colours(rgb, cs.level, 240, cs.pal, cs.hue);
     return cs;
@@ -142,7 +161,8 @@ const CoverScaled& cover_scaled(const CoverImage& c, int max_w, int max_h, bool 
 const CoverRgb& cover_scaled_rgb(const CoverImage& c, int max_w, int max_h, int contrast, int chroma) {
     static SizeCache<CoverRgb, 3> cache;
     contrast = std::clamp(contrast, 0, 200);
-    const std::string key = c.id() + "|" + std::to_string(max_w) + "x" + std::to_string(max_h) + "|" + std::to_string(contrast) + (chroma > 0 ? "x" + std::to_string(chroma) : std::string());
+    const std::string key = c.id() + "|" + std::to_string(max_w) + "x" + std::to_string(max_h) + "|" + std::to_string(contrast) +
+        (chroma > 0 ? "x" + std::to_string(chroma) : std::string());
     if (const CoverRgb* hit = cache.find(key)) return *hit;
     const double factor = 1.0 + contrast / 100.0 * 1.5;
     CoverRgb& cs = cache.fresh();
@@ -156,7 +176,8 @@ const CoverRgb& cover_scaled_rgb(const CoverImage& c, int max_w, int max_h, int 
         chn[k] = BookArt::scale_grey(plane, c.w, c.h, max_w, max_h, ow, oh);
     }
     cs.alpha = BookArt::scale_grey(c.alpha, c.w, c.h, max_w, max_h, ow, oh);
-    cs.w = ow; cs.h = oh;
+    cs.w = ow;
+    cs.h = oh;
     chroma_planes(chn[0], chn[2], ow, oh, chroma);
     const size_t m = static_cast<size_t>(ow) * oh;
     cs.rgb.resize(m * 3);
@@ -175,8 +196,8 @@ std::vector<CoverStep> cover_steps(int search) {
         case 1: return {CoverStep::FolderClose, CoverStep::FolderGeneric, CoverStep::Embedded, CoverStep::FolderAny};     // Folder First
         case 2: return {CoverStep::Embedded, CoverStep::FolderClose, CoverStep::FolderAny};                                // Within File First
         case 3: return {CoverStep::FolderClose, CoverStep::FolderGeneric, CoverStep::FolderAny};                           // Image in Folder Only
-        case 4: return {CoverStep::Embedded};                                                                                       // Within File Only (never looks at the folder)
-        default: return {CoverStep::Embedded, CoverStep::FolderClose, CoverStep::FolderGeneric, CoverStep::FolderAny};     // Default
+        case 4: return {CoverStep::Embedded}; // Within File Only (never looks at the folder)
+        default: return {CoverStep::Embedded, CoverStep::FolderClose, CoverStep::FolderGeneric, CoverStep::FolderAny}; // Default
     }
 }
 
@@ -188,9 +209,16 @@ std::string normalise(const std::string& s) {
     std::string o;
     bool space = true;
     for (unsigned char c : s) {
-        if (c >= 0x80) { o += static_cast<char>(c); space = false; }
-        else if (std::isalnum(c)) { o += static_cast<char>(std::tolower(c)); space = false; }
-        else if (!space) { o += ' '; space = true; }
+        if (c >= 0x80) {
+            o += static_cast<char>(c);
+            space = false;
+        } else if (std::isalnum(c)) {
+            o += static_cast<char>(std::tolower(c));
+            space = false;
+        } else if (!space) {
+            o += ' ';
+            space = true;
+        }
     }
     while (!o.empty() && o.back() == ' ') o.pop_back();
     return o;
@@ -203,8 +231,7 @@ double lev_ratio(const std::string& a, const std::string& b) {
     for (size_t j = 0; j <= lb; ++j) prev[j] = static_cast<int>(j);
     for (size_t i = 1; i <= la; ++i) {
         cur[0] = static_cast<int>(i);
-        for (size_t j = 1; j <= lb; ++j)
-            cur[j] = std::min({prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1)});
+        for (size_t j = 1; j <= lb; ++j) cur[j] = std::min({prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1)});
         std::swap(prev, cur);
     }
     return 1.0 - static_cast<double>(prev[lb]) / static_cast<double>(std::max(la, lb));
@@ -245,9 +272,15 @@ double name_closeness(const std::string& a, const std::string& b) {
                 const std::string& sh = x.size() <= wb[j].size() ? x : wb[j];
                 const std::string& lg = x.size() <= wb[j].size() ? wb[j] : x;
                 if (sh.size() >= 3 && lg.compare(0, sh.size(), sh) == 0) r = std::max(r, 0.85);
-                if (r >= pr) { pr = r; pick = static_cast<int>(j); }
+                if (r >= pr) {
+                    pr = r;
+                    pick = static_cast<int>(j);
+                }
             }
-            if (pick >= 0) { used[static_cast<size_t>(pick)] = true; ++matched; }
+            if (pick >= 0) {
+                used[static_cast<size_t>(pick)] = true;
+                ++matched;
+            }
         }
         best = std::max(best, 0.95 * 2.0 * matched / static_cast<double>(wa.size() + wb.size()));
     }
@@ -264,33 +297,44 @@ std::string lower_ext(const fs::path& f) {
 
 bool is_picture_file(const fs::path& f) {
     const std::string e = lower_ext(f);
-    for (const char* x : kCoverPictureExtensions) if (e == x) return true;
+    for (const char* x : kCoverPictureExtensions)
+        if (e == x) return true;
     return false;
 }
 
 } // namespace
 
-thread_local bool g_cover_may_wait = false;   // (the background reader of a cover may wait for the library's index; the screen never does)
+thread_local bool g_cover_may_wait = false; // (the background reader of a cover may wait for the library's index; the screen never does)
 
 fs::path pick_folder_picture(const fs::path& dir, const std::vector<std::string>& names, bool generic, bool any, bool fetched) {
     std::error_code ec;
     std::vector<fs::path> pics;
-    std::set<fs::path> from_fetched;   // pictures of fetched_covers: they belong to ONE album each, so only the album's name may pick them
+    std::set<fs::path> from_fetched; // pictures of fetched_covers: they belong to ONE album each, so only the album's name may pick them
     for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
         if (it->is_regular_file(ec) && is_picture_file(it->path())) pics.push_back(it->path());
-    if (fetched && !generic && !any) {   // the covers fetched for this folder (named like their album)
+    if (fetched && !generic && !any) { // the covers fetched for this folder (named like their album)
         ec.clear();
         for (fs::directory_iterator it(dir / kFetchedCoversDir, ec), end; !ec && it != end; it.increment(ec))
-            if (it->is_regular_file(ec) && is_picture_file(it->path())) { pics.push_back(it->path()); from_fetched.insert(it->path()); }
-        const fs::path home = shared_covers_home(dir);   // a video in video_down: the covers fetched for the songs of the download folder too
+            if (it->is_regular_file(ec) && is_picture_file(it->path())) {
+                pics.push_back(it->path());
+                from_fetched.insert(it->path());
+            }
+        const fs::path home = shared_covers_home(dir); // a video in video_down: the covers fetched for the songs of the download folder too
         if (!home.empty()) {
             ec.clear();
             for (fs::directory_iterator it(home / kFetchedCoversDir, ec), end; !ec && it != end; it.increment(ec))
-                if (it->is_regular_file(ec) && is_picture_file(it->path())) { pics.push_back(it->path()); from_fetched.insert(it->path()); }
+                if (it->is_regular_file(ec) && is_picture_file(it->path())) {
+                    pics.push_back(it->path());
+                    from_fetched.insert(it->path());
+                }
         }
-        if (!names.empty() && !names[0].empty() && cover_outside_library(dir)) {   // no folder of its own (video_down, a cache folder): the fetched covers of the library, by the album's name
+        if (!names.empty() && !names[0].empty() &&
+            cover_outside_library(dir)) { // no folder of its own (video_down, a cache folder): the fetched covers of the library, by the album's name
             const fs::path lib = fetched_cover_in_library(names[0], g_cover_may_wait);
-            if (!lib.empty()) { pics.push_back(lib); from_fetched.insert(lib); }
+            if (!lib.empty()) {
+                pics.push_back(lib);
+                from_fetched.insert(lib);
+            }
         }
     }
     if (pics.empty()) return {};
@@ -313,13 +357,17 @@ fs::path pick_folder_picture(const fs::path& dir, const std::vector<std::string>
         const bool fetched_pic = from_fetched.count(f) > 0;
         for (size_t ni = 0; ni < names.size(); ++ni) {
             const std::string& n = names[ni];
-            if (n.empty() || (fetched_pic && ni != 0)) continue;   // (names[0] is the album; a track title must not pick another album's fetched cover)
+            if (n.empty() || (fetched_pic && ni != 0)) continue; // (names[0] is the album; a track title must not pick another album's fetched cover)
             const double sc = name_closeness(stem, n);
-            if (sc > best_score) { best_score = sc; best = f; }
+            if (sc > best_score) {
+                best_score = sc;
+                best = f;
+            }
         }
     }
-    ConsoleLog::instance().log_basic("album cover: closest picture in " + path_utf8(dir) + " is " + (best.empty() ? std::string("(none)") : path_utf8(best.filename())) +
-                                     " (match " + std::to_string(static_cast<int>(best_score * 100)) + "%, needs " + std::to_string(static_cast<int>(kCoverCloseness * 100)) + "%)");
+    ConsoleLog::instance().log_basic(
+        "album cover: closest picture in " + path_utf8(dir) + " is " + (best.empty() ? std::string("(none)") : path_utf8(best.filename())) + " (match " +
+        std::to_string(static_cast<int>(best_score * 100)) + "%, needs " + std::to_string(static_cast<int>(kCoverCloseness * 100)) + "%)");
     return best_score >= kCoverCloseness ? best : fs::path();
 }
 
@@ -339,7 +387,12 @@ static void note_unreadable_picture(const fs::path& file, bool embedded, double 
         if (!told.insert(key).second) return;
     }
     Args cmd = {"ffmpeg", "-v", "error", "-nostdin"};
-    if (seek > 0.0) { char b[32]; std::snprintf(b, sizeof b, "%.2f", seek); cmd.push_back("-ss"); cmd.push_back(b); }
+    if (seek > 0.0) {
+        char b[32];
+        std::snprintf(b, sizeof b, "%.2f", seek);
+        cmd.push_back("-ss");
+        cmd.push_back(b);
+    }
     cmd.insert(cmd.end(), {"-i", key});
     if (embedded) cmd.push_back("-an");
     cmd.insert(cmd.end(), {"-frames:v", "1", "-f", "null", "-"});
@@ -347,18 +400,28 @@ static void note_unreadable_picture(const fs::path& file, bool embedded, double 
     std::string msg = r.out;
     while (!msg.empty() && (msg.back() == '\n' || msg.back() == '\r')) msg.pop_back();
     const size_t nl = msg.find('\n');
-    if (msg.find("does not contain any stream") != std::string::npos) msg = "the file has no picture or video stream (nothing to show)";   // (an audio file without a cover: ffmpeg's own words are cryptic)
-    ConsoleLog::instance().log_basic("picture: ffmpeg gave no picture for " + key + " (exit " + std::to_string(r.exit_code) + "): " + (msg.empty() ? std::string("no message (no video stream?)") : (nl == std::string::npos ? msg : msg.substr(0, nl)).substr(0, 300)));
+    if (msg.find("does not contain any stream") != std::string::npos)
+        msg = "the file has no picture or video stream (nothing to show)"; // (an audio file without a cover: ffmpeg's own words are cryptic)
+    ConsoleLog::instance().log_basic(
+        "picture: ffmpeg gave no picture for " + key + " (exit " + std::to_string(r.exit_code) +
+        "): " + (msg.empty() ? std::string("no message (no video stream?)") : (nl == std::string::npos ? msg : msg.substr(0, nl)).substr(0, 300)));
 }
 
 bool decode_cover_file(const fs::path& file, bool embedded, CoverImage& d, double seek) {
     Args cmd = {"ffmpeg", "-v", "error"};
-    if (seek > 0.0) { char b[32]; std::snprintf(b, sizeof b, "%.2f", seek); cmd.push_back("-ss"); cmd.push_back(b); }
-    cmd.push_back("-i"); cmd.push_back(path_utf8(file));
+    if (seek > 0.0) {
+        char b[32];
+        std::snprintf(b, sizeof b, "%.2f", seek);
+        cmd.push_back("-ss");
+        cmd.push_back(b);
+    }
+    cmd.push_back("-i");
+    cmd.push_back(path_utf8(file));
     if (embedded) cmd.push_back("-an");
-    cmd.insert(cmd.end(), {"-vf", "scale=w=640:h=640:force_original_aspect_ratio=decrease", "-frames:v", "1",
-                           "-f", "image2pipe", "-vcodec", "pam", "-pix_fmt", "rgba", "-"});
-    std::string o;   // (read straight from the process: run_capture would write the picture's bytes into the console log)
+    cmd.insert(
+        cmd.end(),
+        {"-vf", "scale=w=640:h=640:force_original_aspect_ratio=decrease", "-frames:v", "1", "-f", "image2pipe", "-vcodec", "pam", "-pix_fmt", "rgba", "-"});
+    std::string o; // (read straight from the process: run_capture would write the picture's bytes into the console log)
     if (std::unique_ptr<ChildProcess> child = spawn_capture(cmd, false)) {
         std::vector<char> buf(1 << 16);
         std::ptrdiff_t n;
@@ -382,7 +445,8 @@ bool decode_cover_file(const fs::path& file, bool embedded, CoverImage& d, doubl
     }
     const size_t at = hdr + 7;
     if (w < 2 || h < 2 || o.size() < at + static_cast<size_t>(w) * h * 4) return false;
-    d.w = w; d.h = h;
+    d.w = w;
+    d.h = h;
     d.level.assign(static_cast<size_t>(w) * h, 0);
     d.rgb.assign(static_cast<size_t>(w) * h * 3, 0);
     d.alpha.assign(static_cast<size_t>(w) * h, 0);
@@ -390,7 +454,10 @@ bool decode_cover_file(const fs::path& file, bool embedded, CoverImage& d, doubl
         const unsigned char* p = reinterpret_cast<const unsigned char*>(o.data()) + at + i * 4;
         const double lum = (0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]) / 255.0;
         const double v = (0.15 + 0.85 * lum) * (p[3] / 255.0) * 255.0;
-        d.rgb[i * 3] = p[0]; d.rgb[i * 3 + 1] = p[1]; d.rgb[i * 3 + 2] = p[2]; d.alpha[i] = p[3];
+        d.rgb[i * 3] = p[0];
+        d.rgb[i * 3 + 1] = p[1];
+        d.rgb[i * 3 + 2] = p[2];
+        d.alpha[i] = p[3];
         d.level[i] = p[3] ? static_cast<unsigned char>(std::clamp(static_cast<int>(std::lround(v)), 1, 255)) : 0;
     }
     d.ok = true;
@@ -410,11 +477,15 @@ std::vector<std::string> cover_search_names(const CoverRequest& rq, const fs::pa
     return names;
 }
 bool decode_picture(const fs::path& file, bool embedded, CoverImage& d) { return decode_cover_file(file, embedded, d); }
-}  // namespace
+} // namespace
 bool decode_video_snapshot(const fs::path& video, CoverImage& d) {
     double dur = 0.0;
     const ProcResult r = run_capture({"ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path_utf8(video)});
-    if (r.ok()) { try { dur = std::stod(r.out); } catch (...) { dur = 0.0; } }
+    if (r.ok()) {
+        try {
+            dur = std::stod(r.out);
+        } catch (...) { dur = 0.0; }
+    }
     const double at = dur > 2.0 ? std::min(30.0, dur * 0.1) : 0.0;
     if (decode_cover_file(video, false, d, at)) return true;
     return at > 0.0 && decode_cover_file(video, false, d, 0.0);
@@ -424,7 +495,10 @@ namespace {
 CoverImage load_track_cover(CoverRequest rq, std::string key) {
     g_cover_may_wait = true;
     CoverImage d;
-    if (bg_stopping().load()) { d.key = key; return d; }   // (the program ends: nothing is read)
+    if (bg_stopping().load()) {
+        d.key = key;
+        return d;
+    } // (the program ends: nothing is read)
     d.key = key;
     const fs::path file = path_from_utf8(rq.path);
     const fs::path dir = file.parent_path();
@@ -440,7 +514,8 @@ CoverImage load_track_cover(CoverRequest rq, std::string key) {
         t.key = key;
         if (decode_video_snapshot(path_from_utf8(rq.snapshot_video), t)) {
             d = std::move(t);
-            d.dir = path_utf8(dir); d.album = rq.album;
+            d.dir = path_utf8(dir);
+            d.album = rq.album;
             d.source = path_utf8(path_from_utf8(rq.snapshot_video).filename()) + " (video snapshot)";
             ConsoleLog::instance().log_basic("album cover: using a frame of " + rq.snapshot_video);
             return d;
@@ -450,11 +525,11 @@ CoverImage load_track_cover(CoverRequest rq, std::string key) {
     // What the user chose beats the search (except with "Within File Only", which looks at the files alone): first the picture chosen
     // for this track, then the one chosen for its album name.
     if (rq.search != 4) {
-        for (int pass = 0; pass < 3; ++pass) {   // the track's own choice, the choice of the song it is paired with (a video), the album's choice
+        for (int pass = 0; pass < 3; ++pass) { // the track's own choice, the choice of the song it is paired with (a video), the album's choice
             if (pass == 1 && rq.pair_path.empty()) continue;
             const std::string choice = pass == 0 ? cover_track_choice(rq.path) : pass == 1 ? cover_track_choice(rq.pair_path) : cover_album_choice(rq.album);
             if (choice.empty()) continue;
-            if (choice == kCoverNone) {   // "no cover": the disk
+            if (choice == kCoverNone) { // "no cover": the disk
                 d.per_track = pass <= 1;
                 d.note = "no cover chosen for this " + std::string(pass <= 1 ? "track" : "album");
                 ConsoleLog::instance().log_basic("album cover: none (chosen) for " + rq.path);
@@ -466,10 +541,12 @@ CoverImage load_track_cover(CoverRequest rq, std::string key) {
             const fs::path pic = emb ? (pass == 1 ? path_from_utf8(rq.pair_path) : file) : path_from_utf8(choice);
             if (decode_picture(pic, emb, t)) {
                 d = std::move(t);
-                d.dir = path_utf8(dir); d.album = rq.album;
+                d.dir = path_utf8(dir);
+                d.album = rq.album;
                 d.per_track = pass <= 1;
                 d.source = emb ? path_utf8(file.filename()) + " (inside the file)" : path_utf8(pic.filename());
-                ConsoleLog::instance().log_basic("album cover: using the chosen " + std::string(emb ? "picture inside " : "") + rq.path + (emb ? "" : " -> " + path_utf8(pic)));
+                ConsoleLog::instance().log_basic("album cover: using the chosen " + std::string(emb ? "picture inside " : "") + rq.path +
+                                                 (emb ? "" : " -> " + path_utf8(pic)));
                 return d;
             }
             tried += "the chosen picture could not be read; ";
@@ -481,38 +558,50 @@ CoverImage load_track_cover(CoverRequest rq, std::string key) {
         if (step == CoverStep::Embedded) {
             if (decode_picture(file, true, t)) {
                 d = std::move(t);
-                d.dir = path_utf8(dir); d.album = rq.album;
+                d.dir = path_utf8(dir);
+                d.album = rq.album;
                 d.source = path_utf8(file.filename()) + " (inside the file)";
                 ConsoleLog::instance().log_basic("album cover: using the picture inside " + rq.path);
                 return d;
             }
             tried += "no picture inside the file";
         } else {
-            const fs::path pic = pick_folder_picture(dir, names, step == CoverStep::FolderGeneric, step == CoverStep::FolderAny, step == CoverStep::FolderClose);
+            const fs::path pic =
+                pick_folder_picture(dir, names, step == CoverStep::FolderGeneric, step == CoverStep::FolderAny, step == CoverStep::FolderClose);
             if (!pic.empty() && decode_picture(pic, false, t)) {
                 d = std::move(t);
-                d.dir = path_utf8(dir); d.album = rq.album;
+                d.dir = path_utf8(dir);
+                d.album = rq.album;
                 d.source = path_utf8(pic.filename());
                 ConsoleLog::instance().log_basic("album cover: using " + path_utf8(pic));
                 return d;
             }
-            tried += pic.empty() ? (step == CoverStep::FolderClose ? "no closely named picture in the folder" : step == CoverStep::FolderAny ? "no picture in the folder" : "no cover.jpg / folder.jpg in the folder")
+            tried += pic.empty() ? (step == CoverStep::FolderClose     ? "no closely named picture in the folder"
+                                        : step == CoverStep::FolderAny ? "no picture in the folder"
+                                                                       : "no cover.jpg / folder.jpg in the folder")
                                  : "ffmpeg could not read " + path_utf8(pic.filename());
         }
         tried += "; ";
     }
-    if (!rq.pair_path.empty()) {   // a video: what the song it is paired with would get (its folder, its fetched covers, the picture inside it)
+    if (!rq.pair_path.empty()) { // a video: what the song it is paired with would get (its folder, its fetched covers, the picture inside it)
         CoverRequest r2 = rq;
-        r2.path = rq.pair_path; r2.pair_path.clear(); r2.snapshot_video.clear(); r2.thumb_fallback = false;
+        r2.path = rq.pair_path;
+        r2.pair_path.clear();
+        r2.snapshot_video.clear();
+        r2.thumb_fallback = false;
         CoverImage d2 = load_track_cover(r2, key);
-        if (d2.ok) { d2.per_track = false; return d2; }
+        if (d2.ok) {
+            d2.per_track = false;
+            return d2;
+        }
     }
-    if (rq.thumb_fallback && !rq.snapshot_video.empty()) {   // no cover anywhere: a frame of the track's video
+    if (rq.thumb_fallback && !rq.snapshot_video.empty()) { // no cover anywhere: a frame of the track's video
         CoverImage t;
         t.key = key;
         if (decode_video_snapshot(path_from_utf8(rq.snapshot_video), t)) {
             d = std::move(t);
-            d.dir = path_utf8(dir); d.album = rq.album;
+            d.dir = path_utf8(dir);
+            d.album = rq.album;
             d.source = path_utf8(path_from_utf8(rq.snapshot_video).filename()) + " (video snapshot)";
             ConsoleLog::instance().log_basic("album cover: no cover, using a frame of " + rq.snapshot_video);
             return d;
@@ -528,7 +617,10 @@ CoverImage load_track_cover(CoverRequest rq, std::string key) {
 // "size:mtime" of a picture file, read at most once a second per file: a picture that was edited in place (same name) is a new picture.
 std::string file_stamp(const std::string& file) {
     if (file.empty()) return std::string();
-    struct Hit { std::chrono::steady_clock::time_point at; std::string stamp; };
+    struct Hit {
+        std::chrono::steady_clock::time_point at;
+        std::string stamp;
+    };
     static std::mutex mu;
     static std::map<std::string, Hit> memo;
     const auto now = std::chrono::steady_clock::now();
@@ -539,20 +631,22 @@ std::string file_stamp(const std::string& file) {
     const fs::path p = path_from_utf8(file);
     const auto sz = fs::file_size(p, ec);
     const auto mt = ec ? fs::file_time_type() : fs::last_write_time(p, ec);
-    std::string st = ec ? std::string("-") : std::to_string(static_cast<unsigned long long>(sz)) + ":" + std::to_string(static_cast<long long>(mt.time_since_epoch().count()));
+    std::string st = ec ? std::string("-")
+                        : std::to_string(static_cast<unsigned long long>(sz)) + ":" + std::to_string(static_cast<long long>(mt.time_since_epoch().count()));
     if (memo.size() > 256) memo.clear();
     memo[file] = {now, st};
     return st;
 }
 
 std::string request_key(const CoverRequest& rq) {
-    std::string pic;   // the chosen picture file (track, else album): edited in place = a new request
+    std::string pic; // the chosen picture file (track, else album): edited in place = a new request
     if (rq.search != 4) {
         std::string c = cover_track_choice(rq.path);
         if (c.empty()) c = cover_album_choice(rq.album);
         if (!c.empty() && c != kCoverNone && c != kCoverEmbedded) pic = file_stamp(c);
     }
-    return pic + "\n" + rq.path + "\n" + rq.title + "\n" + rq.album + "\n" + std::to_string(rq.search) + "\n" + std::to_string(rq.store_rev) + "\n" + rq.snapshot_video + (rq.thumb_fallback ? "\nfb" : "") + "\n" + rq.pair_path;
+    return pic + "\n" + rq.path + "\n" + rq.title + "\n" + rq.album + "\n" + std::to_string(rq.search) + "\n" + std::to_string(rq.store_rev) + "\n" +
+        rq.snapshot_video + (rq.thumb_fallback ? "\nfb" : "") + "\n" + rq.pair_path;
 }
 
 // the single slot: the cover that is ready, and the one being read
@@ -561,19 +655,26 @@ struct TrackCoverState {
     std::shared_future<CoverImage> pending;
     std::string pending_key;
     std::chrono::steady_clock::time_point pending_at{};
-    std::vector<CoverImage> older;   // the covers shown before (the last 4): a track that comes back (previous, or two albums taking turns) needs no read
+    std::vector<CoverImage> older; // the covers shown before (the last 4): a track that comes back (previous, or two albums taking turns) needs no read
 };
 // FNV-1a over the pixels: the picture's identity (see CoverImage::id())
 void stamp_pic_id(CoverImage& c) {
     if (!c.ok) return;
     unsigned long long h = 1469598103934665603ULL;
-    auto eat = [&](const std::vector<unsigned char>& v) { for (unsigned char b : v) { h ^= b; h *= 1099511628211ULL; } };
+    auto eat = [&](const std::vector<unsigned char>& v) {
+        for (unsigned char b : v) {
+            h ^= b;
+            h *= 1099511628211ULL;
+        }
+    };
     h ^= static_cast<unsigned long long>(c.w) * 65599ULL + static_cast<unsigned long long>(c.h);
-    eat(c.level); eat(c.rgb); eat(c.alpha);
+    eat(c.level);
+    eat(c.rgb);
+    eat(c.alpha);
     c.pic = "p" + std::to_string(h) + "-" + std::to_string(c.w) + "x" + std::to_string(c.h);
 }
 TrackCoverState& state(bool preview = false) {
-    static TrackCoverState playing, shown;   // (the preview of an overlay has a slot of its own, see track_cover())
+    static TrackCoverState playing, shown; // (the preview of an overlay has a slot of its own, see track_cover())
     return preview ? shown : playing;
 }
 
@@ -594,7 +695,7 @@ const CoverImage* track_cover(const CoverRequest& rq, bool preview) {
         s.have = std::move(fresh);
     }
     if (s.have.key == key) return s.have.ok ? &s.have : nullptr;
-    if (!preview) {   // shown a moment ago: no read
+    if (!preview) { // shown a moment ago: no read
         for (size_t i = 0; i < s.older.size(); ++i) {
             if (s.older[i].key != key) continue;
             std::swap(s.have, s.older[i]);
@@ -604,11 +705,16 @@ const CoverImage* track_cover(const CoverRequest& rq, bool preview) {
     if (!s.pending.valid()) {
         s.pending_key = key;
         s.pending_at = std::chrono::steady_clock::now();
-        s.pending = bg_async([rq, key]() { CoverImage c = load_track_cover(rq, key); stamp_pic_id(c); return c; });
+        s.pending = bg_async([rq, key]() {
+            CoverImage c = load_track_cover(rq, key);
+            stamp_pic_id(c);
+            return c;
+        });
     }
     // a read that is on its way (a few tens of milliseconds): the cover that is on screen stays for up to 350 ms instead of the disk showing
     // for a moment (cover -> disk -> cover was the flicker at every track change); a slow read (a search) falls back to the disk
-    if (!preview && rq.hold_previous && s.have.ok && s.pending.valid() && std::chrono::steady_clock::now() - s.pending_at < std::chrono::milliseconds(350)) return &s.have;
+    if (!preview && rq.hold_previous && s.have.ok && s.pending.valid() && std::chrono::steady_clock::now() - s.pending_at < std::chrono::milliseconds(350))
+        return &s.have;
     // the next track of the same album (in the same folder) is being read: the cover on screen is the one it will get
     const std::string dir = path_utf8(path_from_utf8(rq.path).parent_path());
     if (s.have.ok && !s.have.per_track && !rq.album.empty() && s.have.album == rq.album && s.have.dir == dir) return &s.have;
@@ -632,31 +738,56 @@ CoverSource resolve_cover_source(const CoverRequest& rq) {
     const fs::path file = path_from_utf8(rq.path);
     const fs::path dir = file.parent_path();
     if (rq.search != 4) {
-        for (int pass = 0; pass < 3; ++pass) {   // the track's own choice, the choice of the song it is paired with (a video), the album's choice
+        for (int pass = 0; pass < 3; ++pass) { // the track's own choice, the choice of the song it is paired with (a video), the album's choice
             if (pass == 1 && rq.pair_path.empty()) continue;
             const std::string choice = pass == 0 ? (rq.ignore_track_choice ? std::string() : cover_track_choice(rq.path))
-                                     : pass == 1 ? (rq.ignore_track_choice ? std::string() : cover_track_choice(rq.pair_path)) : cover_album_choice(rq.album);
+                : pass == 1                      ? (rq.ignore_track_choice ? std::string() : cover_track_choice(rq.pair_path))
+                                                 : cover_album_choice(rq.album);
             if (choice.empty()) continue;
             out.chosen = true;
-            if (choice == kCoverNone) { out.none = true; out.label = "no cover chosen"; return out; }
+            if (choice == kCoverNone) {
+                out.none = true;
+                out.label = "no cover chosen";
+                return out;
+            }
             std::error_code ec;
-            if (choice == kCoverEmbedded) { out.file = pass == 1 ? rq.pair_path : rq.path; out.embedded = true; out.label = "inside the file (chosen)"; return out; }
-            if (fs::exists(path_from_utf8(choice), ec)) { out.file = choice; out.label = path_utf8(path_from_utf8(choice).filename()) + " (chosen)"; return out; }
+            if (choice == kCoverEmbedded) {
+                out.file = pass == 1 ? rq.pair_path : rq.path;
+                out.embedded = true;
+                out.label = "inside the file (chosen)";
+                return out;
+            }
+            if (fs::exists(path_from_utf8(choice), ec)) {
+                out.file = choice;
+                out.label = path_utf8(path_from_utf8(choice).filename()) + " (chosen)";
+                return out;
+            }
             out.chosen = false;
         }
     }
     const std::vector<std::string> names = cover_search_names(rq, file);
     for (CoverStep step : cover_steps(rq.search)) {
         if (step == CoverStep::Embedded) {
-            if (has_embedded_picture(file)) { out.file = rq.path; out.embedded = true; out.label = "inside the file"; return out; }
+            if (has_embedded_picture(file)) {
+                out.file = rq.path;
+                out.embedded = true;
+                out.label = "inside the file";
+                return out;
+            }
         } else {
-            const fs::path pic = pick_folder_picture(dir, names, step == CoverStep::FolderGeneric, step == CoverStep::FolderAny, step == CoverStep::FolderClose);
-            if (!pic.empty()) { out.file = path_utf8(pic); out.label = path_utf8(pic.filename()); return out; }
+            const fs::path pic =
+                pick_folder_picture(dir, names, step == CoverStep::FolderGeneric, step == CoverStep::FolderAny, step == CoverStep::FolderClose);
+            if (!pic.empty()) {
+                out.file = path_utf8(pic);
+                out.label = path_utf8(pic.filename());
+                return out;
+            }
         }
     }
-    if (!rq.pair_path.empty()) {   // a video: what the song it is paired with would get
+    if (!rq.pair_path.empty()) { // a video: what the song it is paired with would get
         CoverRequest r2 = rq;
-        r2.path = rq.pair_path; r2.pair_path.clear();
+        r2.path = rq.pair_path;
+        r2.pair_path.clear();
         const CoverSource s2 = resolve_cover_source(r2);
         if (!s2.none && !s2.file.empty()) return s2;
     }
@@ -670,7 +801,8 @@ namespace {
 
 struct Preview {
     std::shared_future<CoverImage> fut;
-    std::shared_ptr<std::atomic<bool>> dropped = std::make_shared<std::atomic<bool>>(false);   // set when the slot is thrown away: the read is not started (or not finished) any more
+    std::shared_ptr<std::atomic<bool>> dropped =
+        std::make_shared<std::atomic<bool>>(false); // set when the slot is thrown away: the read is not started (or not finished) any more
     std::chrono::steady_clock::time_point born = std::chrono::steady_clock::now();
 };
 std::map<std::string, Preview>& previews() {
@@ -700,17 +832,20 @@ Preview& preview_slot(const std::string& file, bool embedded, bool video = false
     auto& order = preview_order();
     if (order.size() >= 32) {
         auto old = m.find(order.front());
-        if (old != m.end()) { old->second.dropped->store(true); m.erase(old); }
+        if (old != m.end()) {
+            old->second.dropped->store(true);
+            m.erase(old);
+        }
         order.erase(order.begin());
-    }   // (a running read keeps its own state alive)
+    } // (a running read keeps its own state alive)
     order.push_back(key);
     Preview p;
     p.fut = bg_async([file, embedded, video, key, dropped = p.dropped]() {
         CoverImage d;
         d.key = key;
-        BgSlot slot;   // (at most three ffmpeg runs at a time; scrolling through the list does not start thirty)
-        if (!slot.ok() || dropped->load() || bg_stopping().load()) return d;   // thrown away or the program ends: nothing to read
-        if (video) decode_video_snapshot(path_from_utf8(file), d);   // a frame of the video (a tenth into it)
+        BgSlot slot; // (at most three ffmpeg runs at a time; scrolling through the list does not start thirty)
+        if (!slot.ok() || dropped->load() || bg_stopping().load()) return d; // thrown away or the program ends: nothing to read
+        if (video) decode_video_snapshot(path_from_utf8(file), d); // a frame of the video (a tenth into it)
         else decode_cover_file(path_from_utf8(file), embedded, d);
         return d;
     });
@@ -743,4 +878,4 @@ bool preview_cover_loading(const std::string& file, bool embedded) {
     return p.fut.wait_for(std::chrono::seconds(0)) != std::future_status::ready;
 }
 
-} // namespace muisc
+} // namespace mousiki

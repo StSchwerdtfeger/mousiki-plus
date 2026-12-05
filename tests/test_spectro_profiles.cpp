@@ -4,7 +4,7 @@
 
 #include <sstream>
 
-using namespace muisc;
+using namespace mousiki;
 
 TEST(spectro_profiles_keep_their_own_values) {
     VizPrefs v;

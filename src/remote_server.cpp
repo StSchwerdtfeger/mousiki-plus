@@ -48,7 +48,7 @@ using sock_t = int;
 
 #include "version.h"
 
-namespace muisc::remote::net {
+namespace mousiki::remote::net {
 
 namespace {
 
@@ -83,7 +83,11 @@ std::string g_status_json = "{}";
 
 // Wrong PINs are counted per address that sends them: 10 in a row lock THAT address out for a minute, so another device on the
 // network cannot lock the phone out by guessing. At most kMaxGuards addresses are remembered (the oldest quiet one goes).
-struct PinGuard { int bad = 0; Clock::time_point locked_until{}; Clock::time_point last{}; };
+struct PinGuard {
+    int bad = 0;
+    Clock::time_point locked_until{};
+    Clock::time_point last{};
+};
 std::map<std::string, PinGuard> g_guards;
 constexpr size_t kMaxGuards = 256;
 PinGuard& guard_for(const std::string& peer, Clock::time_point now) {
@@ -116,7 +120,10 @@ std::map<std::string, Clock::time_point> g_trusted;   // address -> when it last
 constexpr size_t kMaxTrusted = 64;
 bool global_locked(Clock::time_point now) { return now < g_global_locked_until; }
 void global_count_bad(Clock::time_point now) {
-    if (g_global_bad == 0 || now - g_global_since > kGlobalWindow) { g_global_bad = 0; g_global_since = now; }
+    if (g_global_bad == 0 || now - g_global_since > kGlobalWindow) {
+        g_global_bad = 0;
+        g_global_since = now;
+    }
     if (++g_global_bad < kGlobalBad) return;
     if (g_global_strikes > 0 && now - g_global_last_strike > std::chrono::hours(24)) g_global_strikes = 0;
     ++g_global_strikes;
@@ -128,7 +135,8 @@ void trust(const std::string& peer, Clock::time_point now) {
     if (g_trusted.find(peer) == g_trusted.end()) g_global_strikes = 0;   // a new device showed the right PIN: it was no guesser
     if (g_trusted.find(peer) == g_trusted.end() && g_trusted.size() >= kMaxTrusted) {
         auto oldest = g_trusted.begin();
-        for (auto i = g_trusted.begin(); i != g_trusted.end(); ++i) if (i->second < oldest->second) oldest = i;
+        for (auto i = g_trusted.begin(); i != g_trusted.end(); ++i)
+            if (i->second < oldest->second) oldest = i;
         g_trusted.erase(oldest);
     }
     g_trusted[peer] = now;
@@ -160,18 +168,25 @@ std::string url_decode(const std::string& s) {
 }
 
 std::string get(const std::vector<std::pair<std::string, std::string>>& q, const char* key) {
-    for (const auto& [k, v] : q) if (k == key) return v;
+    for (const auto& [k, v] : q)
+        if (k == key) return v;
     return std::string();
 }
 
 std::string reply(int code, const char* type, const std::string& body, const char* extra_headers = "") {
-    const char* text = code == 200 ? "OK" : code == 400 ? "Bad Request" : code == 403 ? "Forbidden" : code == 404 ? "Not Found"
-                     : code == 429 ? "Too Many Requests" : code == 503 ? "Service Unavailable" : "Error";
+    const char* text = code == 200 ? "OK"
+        : code == 400              ? "Bad Request"
+        : code == 403              ? "Forbidden"
+        : code == 404              ? "Not Found"
+        : code == 429              ? "Too Many Requests"
+        : code == 503              ? "Service Unavailable"
+                                   : "Error";
     std::string r = "HTTP/1.1 " + std::to_string(code) + " " + text + "\r\n";
     r += std::string("Content-Type: ") + type + "\r\n";
     r += "Content-Length: " + std::to_string(body.size()) + "\r\n";
     r += "Cache-Control: no-store\r\n";
-    r += "X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\n";   // (no other page may frame the remote or guess its types)
+    r +=
+        "X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\n"; // (no other page may frame the remote or guess its types)
     r += extra_headers;
     // (no Access-Control-Allow-Origin: the page and the API come from the same address, and no other web page may read the answers)
     r += "Connection: close\r\n\r\n";
@@ -193,7 +208,7 @@ bool pin_equal(const std::string& a, const std::string& b) {
 
 std::string json_reply(int code, const std::string& body) { return reply(code, "application/json; charset=utf-8", body); }
 
-std::atomic<int> g_active{0};   // connections being answered right now
+std::atomic<int> g_active{0}; // connections being answered right now
 
 } // namespace
 
@@ -227,19 +242,19 @@ ParsedRequest parse_request(const std::string& req) {
 bool lan_peer(const std::string& ip, bool shared_range) {
     unsigned a = 0, b = 0, c = 0, d = 0;
     if (std::sscanf(ip.c_str(), "%u.%u.%u.%u", &a, &b, &c, &d) != 4 || a > 255 || b > 255) return false;
-    if (a == 127) return true;                              // this computer
-    if (a == 10) return true;                               // private networks (RFC 1918)
+    if (a == 127) return true; // this computer
+    if (a == 10) return true; // private networks (RFC 1918)
     if (a == 172 && b >= 16 && b <= 31) return true;
     if (a == 192 && b == 168) return true;
-    if (a == 169 && b == 254) return true;                  // link-local (a direct cable, no router)
-    if (a == 100 && b >= 64 && b <= 127) return shared_range;   // shared address space: Tailscale, phone hotspots -- and carrier-grade NAT
+    if (a == 169 && b == 254) return true; // link-local (a direct cable, no router)
+    if (a == 100 && b >= 64 && b <= 127) return shared_range; // shared address space: Tailscale, phone hotspots -- and carrier-grade NAT
     return false;
 }
 
 namespace {
 std::mutex g_refused_mu;
 std::string g_refused_shared;
-}  // namespace
+} // namespace
 
 std::string refused_shared_peer() {
     std::lock_guard<std::mutex> lk(g_refused_mu);
@@ -260,7 +275,10 @@ void serve_one(sock_t c, std::string ip) {
     setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, &to, sizeof to);
     setsockopt(c, SOL_SOCKET, SO_SNDTIMEO, &to, sizeof to);
 #if defined(SO_NOSIGPIPE)
-    { int one = 1; setsockopt(c, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one); }   // macOS/BSD: no MSG_NOSIGNAL there
+    {
+        int one = 1;
+        setsockopt(c, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
+    }   // macOS/BSD: no MSG_NOSIGNAL there
 #endif
 #endif
     std::string req;
@@ -277,13 +295,17 @@ void serve_one(sock_t c, std::string ip) {
     if (!req.empty()) {
         std::string out;
         const ParsedRequest pr = parse_request(req);
-        try { out = handle_request(pr.line, ip, pr.host, pr.hdr); }
-        catch (...) { out = reply(500, "text/plain; charset=utf-8", "internal error"); }   // (an exception out of this thread would end the player)
-        if (req.compare(0, 5, "HEAD ") == 0) { const size_t hend = out.find("\r\n\r\n"); if (hend != std::string::npos) out.resize(hend + 4); }   // HEAD: the head of the answer, no body
+        try {
+            out = handle_request(pr.line, ip, pr.host, pr.hdr);
+        } catch (...) { out = reply(500, "text/plain; charset=utf-8", "internal error"); } // (an exception out of this thread would end the player)
+        if (req.compare(0, 5, "HEAD ") == 0) {
+            const size_t hend = out.find("\r\n\r\n");
+            if (hend != std::string::npos) out.resize(hend + 4);
+        } // HEAD: the head of the answer, no body
         size_t sent = 0;
         while (sent < out.size()) {
 #if defined(MSG_NOSIGNAL)
-            const int send_flags = MSG_NOSIGNAL;   // a phone that goes away mid-answer must not kill the player with SIGPIPE
+            const int send_flags = MSG_NOSIGNAL; // a phone that goes away mid-answer must not kill the player with SIGPIPE
 #else
             const int send_flags = 0;              // (macOS: SO_NOSIGPIPE is set on the socket in serve_one; Windows has no SIGPIPE)
 #endif
@@ -299,7 +321,7 @@ void serve_one(sock_t c, std::string ip) {
 // The threads that answer one connection each (at most 24 at a time, each done within its 3 s): owned, so the end of the program
 // joins them (shutdown()).
 TaskOwner& connections() {
-    static TaskOwner* owner = new TaskOwner();   // (never destroyed: a connection may still be answered while the program ends)
+    static TaskOwner* owner = new TaskOwner(); // (never destroyed: a connection may still be answered while the program ends)
     return *owner;
 }
 
@@ -322,19 +344,29 @@ void serve_loop(sock_t listener) {
 #if !defined(_WIN32)
         fcntl(c, F_SETFD, FD_CLOEXEC);
 #endif
-        if (g_active.load() >= 24) { mousiki_close_sock(c); continue; }   // a flood: drop it
+        if (g_active.load() >= 24) {
+            mousiki_close_sock(c);
+            continue;
+        } // a flood: drop it
         char ip[64] = "?";
         inet_ntop(AF_INET, &peer.sin_addr, ip, sizeof ip);
-        if (!lan_peer(ip, g_shared_range.load())) {   // only the home network (and this computer) may talk to it
-            if (lan_peer(ip, true)) { std::lock_guard<std::mutex> lk(g_refused_mu); g_refused_shared = ip; }   // (100.64.0.0/10: the overlay says how to let it in)
+        if (!lan_peer(ip, g_shared_range.load())) { // only the home network (and this computer) may talk to it
+            if (lan_peer(ip, true)) {
+                std::lock_guard<std::mutex> lk(g_refused_mu);
+                g_refused_shared = ip;
+            } // (100.64.0.0/10: the overlay says how to let it in)
             mousiki_close_sock(c);
             continue;
         }
         ++g_active;
         bool started = false;
-        try { started = connections().spawn("a remote app connection", [c, peer = std::string(ip)]() { serve_one(c, peer); }); }
-        catch (...) {}
-        if (!started) { --g_active; mousiki_close_sock(c); }
+        try {
+            started = connections().spawn("a remote app connection", [c, peer = std::string(ip)]() { serve_one(c, peer); });
+        } catch (...) {}
+        if (!started) {
+            --g_active;
+            mousiki_close_sock(c);
+        }
     }
     mousiki_close_sock(listener);
     // the answers still on their way (each ends within its 2 s timeouts)
@@ -345,8 +377,8 @@ void serve_loop(sock_t listener) {
 void stop_locked() {
     if (g_thread.joinable()) {
         g_stop = true;
-        { std::lock_guard<std::mutex> rl(g_reply_mu); }   // (so that a /api/cli that is about to wait sees the stop)
-        g_reply_cv.notify_all();                          // ... and one that waits for its answer (up to 30 s) ends now
+        { std::lock_guard<std::mutex> rl(g_reply_mu); } // (so that a /api/cli that is about to wait sees the stop)
+        g_reply_cv.notify_all(); // ... and one that waits for its answer (up to 30 s) ends now
         g_thread.join();
     }
     g_stop = false;
@@ -411,12 +443,13 @@ bool host_ok(const std::string& host_in, const std::string& extra) {
     std::string h = host_in;
     while (!h.empty() && (h.front() == ' ' || h.front() == '\t')) h.erase(h.begin());
     while (!h.empty() && (h.back() == ' ' || h.back() == '\t' || h.back() == '\r')) h.pop_back();
-    if (h.empty()) return true;                                  // no Host header at all (HTTP/1.0)
+    if (h.empty()) return true; // no Host header at all (HTTP/1.0)
     std::string name;
-    if (h.front() == '[') {                                      // [::1]:4747 -- an IPv6 literal is an address
+    if (h.front() == '[') { // [::1]:4747 -- an IPv6 literal is an address
         const size_t e = h.find(']');
         if (e == std::string::npos) return false;
-        for (size_t i = 1; i < e; ++i) if (!(std::isxdigit(static_cast<unsigned char>(h[i])) || h[i] == ':' || h[i] == '.')) return false;
+        for (size_t i = 1; i < e; ++i)
+            if (!(std::isxdigit(static_cast<unsigned char>(h[i])) || h[i] == ':' || h[i] == '.')) return false;
         return true;
     }
     name = h.substr(0, h.find(':'));
@@ -426,10 +459,10 @@ bool host_ok(const std::string& host_in, const std::string& extra) {
     if (std::all_of(name.begin(), name.end(), [](char c) { return (c >= '0' && c <= '9') || c == '.'; })) {
         int dots = 0;
         for (char c : name) dots += c == '.';
-        return dots == 3;                                        // a.b.c.d (the range of each part does not matter here)
+        return dots == 3; // a.b.c.d (the range of each part does not matter here)
     }
     size_t b = 0;
-    while (b <= extra.size()) {                                  // the names the owner allowed
+    while (b <= extra.size()) { // the names the owner allowed
         size_t e = extra.find(',', b);
         if (e == std::string::npos) e = extra.size();
         std::string n = extra.substr(b, e - b);
@@ -446,9 +479,10 @@ std::string handle_request(const std::string& request_line, const std::string& p
     std::string path;
     std::vector<std::pair<std::string, std::string>> q;
     if (!parse_request_line(request_line, path, q)) return json_reply(400, "{\"error\":\"bad request\"}");
-    {   // the Host check (DNS rebinding): needs g_cfg, so under the lock
+    { // the Host check (DNS rebinding): needs g_cfg, so under the lock
         std::lock_guard<std::mutex> lk(g_mu);
-        if (!host_ok(host, g_cfg.hosts)) return json_reply(400, "{\"error\":\"bad Host: use the computer's address (an IP address), or a name listed in RemoteAppHosts\"}");
+        if (!host_ok(host, g_cfg.hosts))
+            return json_reply(400, "{\"error\":\"bad Host: use the computer's address (an IP address), or a name listed in RemoteAppHosts\"}");
     }
     // A web page the owner happens to visit can make the browser send requests to this address (a blind carrier). The browser says
     // so: Sec-Fetch-Site is cross-site / same-site for such a request (the remote's own page sends same-origin, curl and the phone
@@ -464,21 +498,26 @@ std::string handle_request(const std::string& request_line, const std::string& p
     if (path == "/favicon.ico") return reply(404, "text/plain", "");
     if (path.compare(0, 5, "/api/") != 0) return json_reply(404, "{\"error\":\"not found\"}");
 
-    std::unique_lock<std::mutex> lk(g_mu);   // (unique: /api/cli lets go of it while it waits for the answer)
+    std::unique_lock<std::mutex> lk(g_mu); // (unique: /api/cli lets go of it while it waits for the answer)
     const auto now = Clock::now();
     // "is this Mousiki?" -- the phone app's network scan asks with no PIN (pin=0). The answer (version, mode) is no secret and
     // does not count as a wrong PIN: the scan must not lock the phone itself out. Only that no-PIN form ("pin=0" or no pin at all;
     // a real PIN is 4 to 8 digits, so it can never be either) passes uncounted -- any other wrong PIN goes through the lock-out below,
     // or this answer ("pin":false or not) would let a guesser try every PIN without ever being locked.
     if (path == "/api/hello" && hdr.pin.empty() && (get(q, "pin").empty() || get(q, "pin") == "0"))
-        return json_reply(200, "{\"ok\":true,\"pin\":false}");   // (the phone's network scan only needs to know that this is Mousiki; version and mode come with the PIN)
+        return json_reply(
+            200, "{\"ok\":true,\"pin\":false}"); // (the phone's network scan only needs to know that this is Mousiki; version and mode come with the PIN)
     PinGuard& guard = guard_for(peer, now);
     if (now < guard.locked_until) return json_reply(429, "{\"error\":\"too many wrong PINs, wait a minute\"}");
     const bool known = g_trusted.count(peer) > 0;
-    if (!known && global_locked(now)) return json_reply(429, "{\"error\":\"too many wrong PINs from other devices: wait (a new PIN set at the computer ends it)\"}");
-    const std::string given = !hdr.pin.empty() ? hdr.pin : get(q, "pin");   // the header (X-Mousiki-Pin) keeps the PIN out of logs and history
+    if (!known && global_locked(now))
+        return json_reply(429, "{\"error\":\"too many wrong PINs from other devices: wait (a new PIN set at the computer ends it)\"}");
+    const std::string given = !hdr.pin.empty() ? hdr.pin : get(q, "pin"); // the header (X-Mousiki-Pin) keeps the PIN out of logs and history
     if (g_cfg.pin.empty() || !pin_equal(given, g_cfg.pin)) {
-        if (++guard.bad >= 10) { guard.bad = 0; guard.locked_until = now + std::chrono::seconds(60); }
+        if (++guard.bad >= 10) {
+            guard.bad = 0;
+            guard.locked_until = now + std::chrono::seconds(60);
+        }
         if (!known) global_count_bad(now);
         return json_reply(403, "{\"error\":\"wrong PIN\"}");
     }
@@ -486,10 +525,14 @@ std::string handle_request(const std::string& request_line, const std::string& p
     trust(peer, now);
 
     if (path == "/api/hello")
-        return json_reply(200, std::string("{\"ok\":true,\"version\":\"") + tinyjson::escape(MOUSIKI_VERSION) + "\",\"mode\":\"" + tinyjson::escape(g_mode) + "\"}");
+        return json_reply(200,
+                          std::string("{\"ok\":true,\"version\":\"") + tinyjson::escape(MOUSIKI_VERSION) + "\",\"mode\":\"" + tinyjson::escape(g_mode) + "\"}");
     if (path == "/api/status") return json_reply(200, g_status_json);
     if (path == "/api/screen") {
-        auto small = [](const std::string& v) { const long n = std::strtol(v.c_str(), nullptr, 10); return static_cast<int>(std::clamp(n, 0L, 1000L)); };   // (atoi of a huge number: undefined)
+        auto small = [](const std::string& v) {
+            const long n = std::strtol(v.c_str(), nullptr, 10);
+            return static_cast<int>(std::clamp(n, 0L, 1000L));
+        }; // (atoi of a huge number: undefined)
         const int cols = small(get(q, "cols")), rows = small(get(q, "rows"));
         if (cols > 0) g_want_cols = std::clamp(cols, 36, 80);
         if (rows > 0) g_want_rows = std::clamp(rows, 20, 80);
@@ -508,21 +551,24 @@ std::string handle_request(const std::string& request_line, const std::string& p
         c.name = get(q, "name");
         c.arg = get(q, "arg");
         bool ok = false;
-        for (const std::string& k : known_commands()) if (k == c.name) ok = true;
+        for (const std::string& k : known_commands())
+            if (k == c.name) ok = true;
         if (!ok) return json_reply(400, "{\"error\":\"unknown command\"}");
-        if (c.name == "quit" && get(q, "force") != "1")   // as /api/cli: a stray request must not end the program
+        if (c.name == "quit" && get(q, "force") != "1") // as /api/cli: a stray request must not end the program
             return json_reply(403, "{\"error\":\"quit needs force=1\"}");
-        if (c.arg.size() > 12 || !std::all_of(c.arg.begin(), c.arg.end(), [](char ch) { return (ch >= '0' && ch <= '9') || ch == '+' || ch == '-' || ch == '.'; }))
+        if (c.arg.size() > 12 ||
+            !std::all_of(c.arg.begin(), c.arg.end(), [](char ch) { return (ch >= '0' && ch <= '9') || ch == '+' || ch == '-' || ch == '.'; }))
             return json_reply(400, "{\"error\":\"bad value\"}");
         if (g_commands.size() < 32) g_commands.push_back(c);
-        g_screen_asked = now;   // the answer to a tap is the next screen: keep it coming
+        g_screen_asked = now; // the answer to a tap is the next screen: keep it coming
         return json_reply(200, "{\"ok\":true}");
     }
     if (path == "/api/cli") {
         if (!g_cfg.cli) return json_reply(403, "{\"ok\":false,\"error\":\"the command endpoint is off: set RemoteAppCli=true in config.txt\"}");
         const std::string line = get(q, "line");
         if (line.empty() || line.size() > 400) return json_reply(400, "{\"ok\":false,\"error\":\"line= needs 1 to 400 characters\"}");
-        if (std::any_of(line.begin(), line.end(), [](unsigned char ch) { return ch < 32 || ch == 127; })) return json_reply(400, "{\"ok\":false,\"error\":\"no control characters\"}");
+        if (std::any_of(line.begin(), line.end(), [](unsigned char ch) { return ch < 32 || ch == 127; }))
+            return json_reply(400, "{\"ok\":false,\"error\":\"no control characters\"}");
         if (g_commands.size() >= 32) return json_reply(503, "{\"ok\":false,\"error\":\"busy\"}");
         long wait_s = std::strtol(get(q, "wait").c_str(), nullptr, 10);
         wait_s = std::clamp(wait_s <= 0 ? 4L : wait_s, 1L, 30L);
@@ -537,7 +583,8 @@ std::string handle_request(const std::string& request_line, const std::string& p
         lk.unlock();
         std::unique_lock<std::mutex> rl(g_reply_mu);
         const bool got = g_reply_cv.wait_for(rl, std::chrono::seconds(wait_s), [&] { return g_replies.count(c.id) > 0 || g_stop.load(); });
-        if (g_stop.load() && g_replies.count(c.id) == 0) return json_reply(503, "{\"ok\":false,\"error\":\"the program is closing\"}");   // (the stop does not wait for a long answer)
+        if (g_stop.load() && g_replies.count(c.id) == 0)
+            return json_reply(503, "{\"ok\":false,\"error\":\"the program is closing\"}"); // (the stop does not wait for a long answer)
         if (!got) return json_reply(504, "{\"ok\":false,\"error\":\"no answer (the program is busy or the line waits: wait=<s> up to 30)\"}");
         const auto it = g_replies.find(c.id);
         const bool ok = it->second.first;
@@ -560,7 +607,7 @@ std::string handle_request(const std::string& request_line, const std::string& p
 void deliver_reply(const std::string& id, bool ok, const std::string& text) {
     {
         std::lock_guard<std::mutex> lk(g_reply_mu);
-        if (g_replies.size() > 64) g_replies.clear();   // (answers nobody waits for any more)
+        if (g_replies.size() > 64) g_replies.clear(); // (answers nobody waits for any more)
         g_replies[id] = {ok, text};
     }
     g_reply_cv.notify_all();
@@ -568,31 +615,53 @@ void deliver_reply(const std::string& id, bool ok, const std::string& text) {
 
 void configure(const Config& c) {
     std::lock_guard<std::mutex> lk(g_mu);
-    if (c.pin != g_cfg.pin) { g_guards.clear(); g_trusted.clear(); g_global_bad = 0; g_global_strikes = 0; g_global_locked_until = {}; }   // a new PIN (set at the computer) ends every lock-out
+    if (c.pin != g_cfg.pin) {
+        g_guards.clear();
+        g_trusted.clear();
+        g_global_bad = 0;
+        g_global_strikes = 0;
+        g_global_locked_until = {};
+    } // a new PIN (set at the computer) ends every lock-out
     g_shared_range = c.shared_range;
     const bool same = c.enabled == g_cfg.enabled && c.port == g_cfg.port && c.pin == g_cfg.pin && c.cli == g_cfg.cli && c.hosts == g_cfg.hosts &&
-                      c.shared_range == g_cfg.shared_range;
+        c.shared_range == g_cfg.shared_range;
     if (same && (g_running.load() || !c.enabled || !g_error.empty())) return;
     // the PIN can change while it runs; a new port or on/off needs a new listener
-    if (c.enabled && g_running.load() && c.port == g_cfg.port) { g_cfg = c; return; }
+    if (c.enabled && g_running.load() && c.port == g_cfg.port) {
+        g_cfg = c;
+        return;
+    }
     stop_locked();
     g_cfg = c;
     g_error.clear();
     if (!c.enabled) return;
-    if (!pin_ok(c.pin)) { g_error = "the PIN must be 4 to 8 digits"; return; }
+    if (!pin_ok(c.pin)) {
+        g_error = "the PIN must be 4 to 8 digits";
+        return;
+    }
 #if defined(_WIN32)
     static bool wsa = false;
-    if (!wsa) { WSADATA d; if (WSAStartup(MAKEWORD(2, 2), &d) != 0) { g_error = "WSAStartup failed"; return; } wsa = true; }
+    if (!wsa) {
+        WSADATA d;
+        if (WSAStartup(MAKEWORD(2, 2), &d) != 0) {
+            g_error = "WSAStartup failed";
+            return;
+        }
+        wsa = true;
+    }
 #endif
 #if defined(SOCK_CLOEXEC)
-    sock_t s = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);   // a child (ffmpeg, yt-dlp) must not inherit the listener and keep the port busy
+    sock_t s = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0); // a child (ffmpeg, yt-dlp) must not inherit the listener and keep the port busy
 #else
     sock_t s = socket(AF_INET, SOCK_STREAM, 0);
 #if !defined(_WIN32)
     if (s != MOUSIKI_BAD_SOCK) fcntl(s, F_SETFD, FD_CLOEXEC);
 #endif
 #endif
-    if (s == MOUSIKI_BAD_SOCK) { g_error = "cannot open a network socket"; return; }
+    if (s == MOUSIKI_BAD_SOCK) {
+        g_error = "cannot open a network socket";
+        return;
+    }
     int yes = 1;
     setsockopt(s, SOL_SOCKET, SO_REUSEADDR, reinterpret_cast<const char*>(&yes), sizeof yes);
     sockaddr_in a{};
@@ -614,7 +683,7 @@ void shutdown() {
         stop_locked();
         g_cfg.enabled = false;
     }
-    (void)connections().join_for(1500);   // the answers still on their way (outside g_mu: an answer may need it); a stuck one ends with the process
+    (void)connections().join_for(1500); // the answers still on their way (outside g_mu: an answer may need it); a stuck one ends with the process
 }
 
 bool running() { return g_running.load(); }
@@ -634,7 +703,7 @@ std::string default_route_address() {
     sockaddr_in a{};
     a.sin_family = AF_INET;
     a.sin_port = htons(53);
-    inet_pton(AF_INET, "192.0.2.1", &a.sin_addr);   // TEST-NET-1: never reached
+    inet_pton(AF_INET, "192.0.2.1", &a.sin_addr); // TEST-NET-1: never reached
     std::string out;
     if (connect(s, reinterpret_cast<sockaddr*>(&a), sizeof a) == 0) {
         sockaddr_in me{};
@@ -660,19 +729,18 @@ bool contains_ci(const std::string& hay, const char* needle) {
 }
 
 bool vpn_like(const std::string& name) {
-    for (const char* k : {"vpn", "tap", "tun", "wireguard", "wintun", "wg", "utun", "ppp", "ipsec", "openvpn", "nord", "proton",
-                          "mullvad", "tailscale", "zerotier", "cisco", "fortinet", "anyconnect", "pangp", "hamachi"})
+    for (const char* k : {"vpn",  "tap",    "tun",     "wireguard", "wintun",   "wg",    "utun",     "ppp",        "ipsec", "openvpn",
+                          "nord", "proton", "mullvad", "tailscale", "zerotier", "cisco", "fortinet", "anyconnect", "pangp", "hamachi"})
         if (contains_ci(name, k)) return true;
     return false;
 }
 bool virtual_like(const std::string& name) {
-    for (const char* k : {"virtual", "vmware", "virtualbox", "vbox", "hyper-v", "vethernet", "wsl", "docker", "br-", "veth", "virbr",
-                          "loopback", "bluetooth"})
+    for (const char* k : {"virtual", "vmware", "virtualbox", "vbox", "hyper-v", "vethernet", "wsl", "docker", "br-", "veth", "virbr", "loopback", "bluetooth"})
         if (contains_ci(name, k)) return true;
     return false;
 }
 
-int private_rank(const std::string& ip) {   // 0 best: 192.168.x.x, 10.x.x.x, 172.16-31.x.x; 9: not a home network address
+int private_rank(const std::string& ip) { // 0 best: 192.168.x.x, 10.x.x.x, 172.16-31.x.x; 9: not a home network address
     unsigned a = 0, b = 0;
     if (std::sscanf(ip.c_str(), "%u.%u", &a, &b) != 2) return 9;
     if (a == 192 && b == 168) return 0;
@@ -686,7 +754,10 @@ int private_rank(const std::string& ip) {   // 0 best: 192.168.x.x, 10.x.x.x, 17
 std::vector<Interface> lan_interfaces() {
 #if defined(_WIN32)
     static bool wsa = false;
-    if (!wsa) { WSADATA d; if (WSAStartup(MAKEWORD(2, 2), &d) == 0) wsa = true; }
+    if (!wsa) {
+        WSADATA d;
+        if (WSAStartup(MAKEWORD(2, 2), &d) == 0) wsa = true;
+    }
 #endif
     std::vector<Interface> out;
 #if defined(_WIN32)
@@ -748,7 +819,8 @@ std::string lan_address() {
 }
 
 bool vpn_active() {
-    for (const Interface& f : lan_interfaces()) if (f.vpn) return true;
+    for (const Interface& f : lan_interfaces())
+        if (f.vpn) return true;
     return false;
 }
 
@@ -765,9 +837,8 @@ std::string open_windows_firewall(int port) {
     const std::wstring netsh = L"\"" + sys_dir + L"\\netsh.exe\"";
     const std::wstring cmd = sys_dir + L"\\cmd.exe";
     // (the whole command in one more pair of quotes: cmd /c drops the first and the last quote of a line that starts with one)
-    const std::wstring args = L"/c \"" + netsh + L" advfirewall firewall delete rule name=\"Mousiki Remote\" >nul 2>&1 & " +
-                              netsh + L" advfirewall firewall add rule name=\"Mousiki Remote\" dir=in action=allow protocol=TCP localport=" +
-                              std::to_wstring(port) + L" profile=any\"";
+    const std::wstring args = L"/c \"" + netsh + L" advfirewall firewall delete rule name=\"Mousiki Remote\" >nul 2>&1 & " + netsh +
+        L" advfirewall firewall add rule name=\"Mousiki Remote\" dir=in action=allow protocol=TCP localport=" + std::to_wstring(port) + L" profile=any\"";
     const auto r = reinterpret_cast<intptr_t>(ShellExecuteW(nullptr, L"runas", cmd.c_str(), args.c_str(), sys_dir.c_str(), SW_HIDE));
     if (r <= 32) return "the firewall rule was not added (administrator rights refused?)";
     return "firewall: port " + std::to_string(port) + " allowed for incoming connections (rule \"Mousiki Remote\")";
@@ -804,33 +875,35 @@ bool screen_wanted(int& cols, int& rows) {
     return true;
 }
 
-void set_screen(const char* mode, int cols, int rows, const std::vector<std::string>& lines, const std::vector<Zone>& zones,
-                const std::string& text_color) {
+void set_screen(const char* mode, int cols, int rows, const std::vector<std::string>& lines, const std::vector<Zone>& zones, const std::string& text_color) {
     std::string j = "{\"rev\":";
     std::lock_guard<std::mutex> lk(g_mu);
     g_mode = mode;
-    j += std::to_string(++g_rev) + ",\"text\":\"" + tinyjson::escape(text_color) + "\",\"mode\":\"" + tinyjson::escape(mode) + "\",\"cols\":" + std::to_string(cols) + ",\"rows\":" + std::to_string(rows) + ",\"lines\":[";
+    j += std::to_string(++g_rev) + ",\"text\":\"" + tinyjson::escape(text_color) + "\",\"mode\":\"" + tinyjson::escape(mode) +
+        "\",\"cols\":" + std::to_string(cols) + ",\"rows\":" + std::to_string(rows) + ",\"lines\":[";
     for (size_t i = 0; i < lines.size(); ++i) j += (i ? ",\"" : "\"") + tinyjson::escape(lines[i]) + "\"";
     j += "],\"zones\":[";
     for (size_t i = 0; i < zones.size(); ++i) {
         const Zone& z = zones[i];
         j += (i ? "," : "") + std::string("{\"x\":") + std::to_string(z.x) + ",\"y\":" + std::to_string(z.y) + ",\"w\":" + std::to_string(z.w) +
-             ",\"h\":" + std::to_string(z.h) + ",\"cmd\":\"" + tinyjson::escape(z.cmd) + "\",\"arg\":\"" + tinyjson::escape(z.arg) + "\"}";
+            ",\"h\":" + std::to_string(z.h) + ",\"cmd\":\"" + tinyjson::escape(z.cmd) + "\",\"arg\":\"" + tinyjson::escape(z.arg) + "\"}";
     }
     j += "]" + g_pic_json + "}";
-    g_pic_json.clear();   // (one screen only: the next one names its picture again)
+    g_pic_json.clear(); // (one screen only: the next one names its picture again)
     g_screen_json.swap(j);
 }
 
 bool picture_has(const std::string& key) {
     std::lock_guard<std::mutex> lk(g_mu);
-    for (const auto& p : g_pics) if (p.first == key && !p.second.empty()) return true;
+    for (const auto& p : g_pics)
+        if (p.first == key && !p.second.empty()) return true;
     return false;
 }
 
 void picture_store(const std::string& key, const std::string& png) {
     std::lock_guard<std::mutex> lk(g_mu);
-    for (const auto& p : g_pics) if (p.first == key) return;
+    for (const auto& p : g_pics)
+        if (p.first == key) return;
     g_pics.emplace_back(key, png);
     while (g_pics.size() > 10) g_pics.pop_front();
 }
@@ -838,7 +911,7 @@ void picture_store(const std::string& key, const std::string& png) {
 void set_picture(bool active, int x, int y, int w, int h, const std::string& key) {
     std::lock_guard<std::mutex> lk(g_mu);
     g_pic_json = active ? ",\"image\":{\"x\":" + std::to_string(x) + ",\"y\":" + std::to_string(y) + ",\"w\":" + std::to_string(w) +
-                              ",\"h\":" + std::to_string(h) + ",\"key\":\"" + tinyjson::escape(key) + "\"}"
+            ",\"h\":" + std::to_string(h) + ",\"key\":\"" + tinyjson::escape(key) + "\"}"
                         : std::string();
 }
 
@@ -850,4 +923,4 @@ void set_status(const std::vector<std::pair<std::string, std::string>>& kv) {
     g_status_json.swap(j);
 }
 
-} // namespace muisc::remote::net
+} // namespace mousiki::remote::net

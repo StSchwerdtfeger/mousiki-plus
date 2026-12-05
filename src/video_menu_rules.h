@@ -9,7 +9,7 @@
 #include "cover_store.h"     // VideoTrackOpts
 #include "overlay_rows.h"    // the row ids kVm...
 
-namespace muisc {
+namespace mousiki {
 
 struct Settings;
 
@@ -38,11 +38,12 @@ void video_make_default(const VideoTrackOpts& L, Settings& s);    // the track's
 struct VmSnap {
     VideoTrackOpts tmp, base;
     bool tmp_on = false;
-    int lyrics = 0, size = 0, fx = 0, base_l = 0, fxc = 0, contrast = 0, brightness = 0, colors = 0, chroma = 0, dither = 0, gsat = 0, gvivid = 0, res = 0, fps = 0, buffer = 0, clap = 0, cover_sat = 0;
+    int lyrics = 0, size = 0, fx = 0, base_l = 0, fxc = 0, contrast = 0, brightness = 0, colors = 0, chroma = 0, dither = 0, gsat = 0, gvivid = 0, res = 0,
+        fps = 0, buffer = 0, clap = 0, cover_sat = 0;
     bool round = false;
 };
 void vm_take_settings(VmSnap& v, const Settings& s);
 void vm_restore_settings(const VmSnap& v, Settings& s);
 bool vm_same(const VmSnap& a, const VmSnap& b);
 
-}  // namespace muisc
+}  // namespace mousiki

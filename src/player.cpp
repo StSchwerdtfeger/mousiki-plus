@@ -14,7 +14,7 @@
 #include <cstring>
 #include <thread>
 
-namespace muisc {
+namespace mousiki {
 
 namespace {
 
@@ -67,7 +67,10 @@ long long eff_end(const FadeSnap& f, StreamingPcm& p) {
 void analyse_trim(StreamingPcm& p, const FadeSnap& f) {
     if (!f.on || !f.trim) return;
     if (p.trim_thr_db.load(std::memory_order_acquire) == f.thr_db && p.trim_start.load() >= 0 && p.trim_end.load() >= 0) return;
-    if (p.trim_thr_db.load(std::memory_order_acquire) != f.thr_db) { p.trim_start.store(-1); p.trim_end.store(-1); }
+    if (p.trim_thr_db.load(std::memory_order_acquire) != f.thr_db) {
+        p.trim_start.store(-1);
+        p.trim_end.store(-1);
+    }
     const int ch = p.channels >= 2 ? 2 : 1, rate = std::max(1, p.sample_rate);
     const size_t cap = static_cast<size_t>(fade::kMaxTrimSeconds * rate);
     if (p.windowed) {
@@ -88,7 +91,7 @@ void analyse_trim(StreamingPcm& p, const FadeSnap& f) {
         }
         if (p.trim_end.load() < 0 && p.analysis_done.load(std::memory_order_acquire)) {
             const size_t total = p.total_frames.load(std::memory_order_acquire) > 0 ? p.total_frames.load(std::memory_order_acquire)
-                                                                                      : p.env_peak.size() * StreamingPcm::kEnvGran;
+                                                                                    : p.env_peak.size() * StreamingPcm::kEnvGran;
             const long long t = fade::scan_tail_peaks(p.env_peak.data(), p.env_peak.size(), StreamingPcm::kEnvGran, total, rate, f.thr);
             long long e = fade::trimmed_end(t, total, rate);
             const long long s0 = std::max<long long>(0, p.trim_start.load());
@@ -116,7 +119,10 @@ void analyse_trim(StreamingPcm& p, const FadeSnap& f) {
 }
 
 // A crossfade from `A` (ends at endA) into `B`: where it starts, how long it is and where `B` starts. on = false: no crossfade.
-struct XfPlan { bool on = false; long long t0 = 0, len = 0, sB = 0; };
+struct XfPlan {
+    bool on = false;
+    long long t0 = 0, len = 0, sB = 0;
+};
 XfPlan plan_xf(const FadeSnap& f, StreamingPcm& A, long long startA, long long endA, StreamingPcm* B) {
     XfPlan x;
     if (!f.on || !f.cross || !B || endA < 0) return x;
@@ -124,7 +130,10 @@ XfPlan plan_xf(const FadeSnap& f, StreamingPcm& A, long long startA, long long e
     long long len = std::min<long long>(f.len, (endA - startA) / 2);
     if (endB >= 0) len = std::min<long long>(len, (endB - sB) / 2);
     if (len < std::max(1, A.sample_rate) / 20) return x;   // (less than 50 ms: no crossfade)
-    x.on = true; x.len = len; x.t0 = endA - len; x.sB = sB;
+    x.on = true;
+    x.len = len;
+    x.t0 = endA - len;
+    x.sB = sB;
     return x;
 }
 } // namespace
@@ -146,13 +155,18 @@ struct AudioTap {
     void write(const float* out, ma_uint32 n) {
         if (!pcm) return;
         std::fwrite(out, sizeof(float), 2 * static_cast<size_t>(n), pcm);
-        if (times) std::fprintf(times, "%lld %u\n", static_cast<long long>(std::chrono::duration_cast<std::chrono::microseconds>(
-                                                       std::chrono::steady_clock::now().time_since_epoch()).count()), n);
+        if (times)
+            std::fprintf(
+                times, "%lld %u\n",
+                static_cast<long long>(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count()), n);
         std::fflush(pcm);
         if (times) std::fflush(times);
     }
 };
-AudioTap& audio_tap() { static AudioTap t; return t; }
+AudioTap& audio_tap() {
+    static AudioTap t;
+    return t;
+}
 } // namespace
 
 void Player::data_callback(ma_device* device, void* output, const void* input, ma_uint32 frame_count) {
@@ -404,8 +418,11 @@ void Player::render(Player* self, StreamingPcm* pcm_ptr, float* out, ma_uint32 f
             l *= g;
             r *= g;
         }
-        if (norm_on || norm_cur > 1.001f || eq_run || mixing) { l = soft_limit(l); r = soft_limit(r); }
-        out[2 * i]     = l;
+        if (norm_on || norm_cur > 1.001f || eq_run || mixing) {
+            l = soft_limit(l);
+            r = soft_limit(r);
+        }
+        out[2 * i] = l;
         out[2 * i + 1] = r;
         if (mono_out) mono_out[i] = 0.5f * (l + r);
     }
@@ -448,20 +465,20 @@ void Player::render(Player* self, StreamingPcm* pcm_ptr, float* out, ma_uint32 f
     // Only truly "finished" once decode is done AND playback has caught
     // all the way up to everything it ever produced — not just the
     // current available count, which may still be growing while we play.
-    if (pcm.decode_done.load() &&
-        new_cur >= 0 && static_cast<size_t>(new_cur) >= pcm.available.load(std::memory_order_acquire)) {
-        if (may_finish) self->finished_.store(true);
-    } else if (fade_trim_end && new_cur >= fE && may_finish) {
-        self->finished_.store(true);   // (the silence at the end is cut: the track is over where the audible part ends)
-    }
+        if (pcm.decode_done.load() && new_cur >= 0 && static_cast<size_t>(new_cur) >= pcm.available.load(std::memory_order_acquire)) {
+            if (may_finish) self->finished_.store(true);
+        } else if (fade_trim_end && new_cur >= fE && may_finish) {
+            self->finished_.store(true);   // (the silence at the end is cut: the track is over where the audible part ends)
+        }
     // a seek (seek_relative) while this block was being made wins over the position this block reached
     self->ts_last_cur_ = new_cur;
     if (self->cursor_frames_.compare_exchange_strong(cur, new_cur))
-        self->clock_stamp_ns_.store(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(), std::memory_order_relaxed);
+        self->clock_stamp_ns_.store(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(),
+                                    std::memory_order_relaxed);
 }
 
-bool Player::play(std::shared_ptr<StreamingPcm> pcm, double start_sec, int volume_pct,
-                   FftVisualizer* fft_sink, OscilloscopeVisualizer* scope_sink, bool start_paused) {
+bool Player::play(std::shared_ptr<StreamingPcm> pcm, double start_sec, int volume_pct, FftVisualizer* fft_sink, OscilloscopeVisualizer* scope_sink,
+                  bool start_paused) {
     // Give the loudness measurement a moment to exist so the track starts at
     // its final level instead of gliding into it. Decoding runs far faster
     // than real time, so this normally returns immediately; capped so a slow
@@ -470,9 +487,7 @@ bool Player::play(std::shared_ptr<StreamingPcm> pcm, double start_sec, int volum
     if (pcm && norm_enabled_.load()) {
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(700);
         while (std::isnan(pcm->loudness_lufs.load(std::memory_order_relaxed)) && std::isnan(pcm->loudness_tag_lufs.load(std::memory_order_relaxed)) &&
-               !pcm->loudness_final.load(std::memory_order_acquire) &&
-               !pcm->decode_failed.load() &&
-               std::chrono::steady_clock::now() < deadline) {
+               !pcm->loudness_final.load(std::memory_order_acquire) && !pcm->decode_failed.load() && std::chrono::steady_clock::now() < deadline) {
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
         }
     }
@@ -484,10 +499,9 @@ bool Player::play(std::shared_ptr<StreamingPcm> pcm, double start_sec, int volum
     if (!context_ready_) {
         const char* use_null = std::getenv("MOUSIKI_NULL_AUDIO");   // headless runs (tests, CI): a silent device
         if (use_null && *use_null == '1') {
-            ma_backend nb[] = { ma_backend_null };
+            ma_backend nb[] = {ma_backend_null};
             context_ready_ = ma_context_init(nb, 1, nullptr, &context_) == MA_SUCCESS;
-        } else
-        context_ready_ = init_platform_audio_context(context_);
+        } else context_ready_ = init_platform_audio_context(context_);
         // Not fatal if this fails — ma_device_init(nullptr, ...) below
         // falls back to miniaudio's own default backend selection.
     }
@@ -515,7 +529,11 @@ bool Player::play(std::shared_ptr<StreamingPcm> pcm, double start_sec, int volum
     if (pcm_->windowed) pcm_->play_pos.store(cursor_frames_.load(), std::memory_order_relaxed);
     active_.store(pcm_.get(), std::memory_order_release);   // (the device is not running yet)
 
-    if (!open_device_locked()) { active_.store(nullptr); pcm_.reset(); return false; }
+    if (!open_device_locked()) {
+        active_.store(nullptr);
+        pcm_.reset();
+        return false;
+    }
     return true;
 }
 
@@ -546,7 +564,10 @@ int Player::clear_next() {
     if (!lk.owns_lock()) return 0;
     if (switch_unreported_) return -1;
     if (!next_pcm_) return 1;
-    if (next_.exchange(nullptr, std::memory_order_acq_rel)) { next_pcm_.reset(); return 1; }   // taken back before the callback got it
+    if (next_.exchange(nullptr, std::memory_order_acq_rel)) {
+        next_pcm_.reset();
+        return 1;
+    }   // taken back before the callback got it
     commit_switch_locked();
     return -1;   // the callback took it: a switch (take_switch() reports it)
 }
@@ -588,32 +609,36 @@ bool Player::open_device_locked() {
         }
 #endif
         if (const char* e = std::getenv("MOUSIKI_AUDIO_BUFFER_MS")) period_ms = std::clamp(std::atoi(e), 0, 500);
-        if (period_ms > 0) { cfg.periodSizeInMilliseconds = static_cast<ma_uint32>(period_ms); cfg.periods = 4; }
+        if (period_ms > 0) {
+            cfg.periodSizeInMilliseconds = static_cast<ma_uint32>(period_ms);
+            cfg.periods = 4;
+        }
     }
 
     ma_context* ctx = context_ready_ ? &context_ : nullptr;
     ma_device_id chosen{};
     std::string want;
-    { std::lock_guard<std::mutex> dk(device_name_mutex_); want = device_name_; }
+    {
+        std::lock_guard<std::mutex> dk(device_name_mutex_);
+        want = device_name_;
+    }
     if (ctx && find_output_device(*ctx, want, chosen)) cfg.playback.pDeviceID = &chosen;
     else if (!want.empty()) ConsoleLog::instance().log_basic("audio: the device \"" + want + "\" is not there -- the default device plays");
     ma_result init_res = ma_device_init(ctx, &cfg, &device_);
     if (init_res != MA_SUCCESS) {
-        ConsoleLog::instance().log_verbose(
-            std::string("audio: ma_device_init failed: ") + ma_result_description(init_res));
+        ConsoleLog::instance().log_verbose(std::string("audio: ma_device_init failed: ") + ma_result_description(init_res));
         return false;
     }
     ma_result start_res = ma_device_start(&device_);
     if (start_res != MA_SUCCESS) {
         ma_device_uninit(&device_);
-        ConsoleLog::instance().log_verbose(
-            std::string("audio: ma_device_start failed: ") + ma_result_description(start_res));
+        ConsoleLog::instance().log_verbose(std::string("audio: ma_device_start failed: ") + ma_result_description(start_res));
         return false;
     }
     ConsoleLog::instance().log_basic(
         std::string("audio: device \"") + device_.playback.name + "\" started, backend=" + ma_get_backend_name(device_.pContext->backend) +
-        ", track rate=" + std::to_string(sample_rate_.load()) + " Hz, device rate=" + std::to_string(device_.playback.internalSampleRate) + " Hz, buffer=" +
-        std::to_string(device_.playback.internalPeriods) + " x " + std::to_string(device_.playback.internalPeriodSizeInFrames) + " frames" +
+        ", track rate=" + std::to_string(sample_rate_.load()) + " Hz, device rate=" + std::to_string(device_.playback.internalSampleRate) +
+        " Hz, buffer=" + std::to_string(device_.playback.internalPeriods) + " x " + std::to_string(device_.playback.internalPeriodSizeInFrames) + " frames" +
         (device_.playback.internalSampleRate != static_cast<ma_uint32>(sample_rate_.load()) ? " (converted)" : ""));
 
     {
@@ -630,7 +655,10 @@ bool Player::reopen_device() {
     ma_device_uninit(&device_);                 // blocks until the callback has stopped; position, pause and pcm_ stay
     device_ready_ = false;
     if (open_device_locked()) return true;
-    { std::lock_guard<std::mutex> dk(device_name_mutex_); device_name_.clear(); }   // the chosen one failed: back to the default
+    {
+        std::lock_guard<std::mutex> dk(device_name_mutex_);
+        device_name_.clear();
+    }   // the chosen one failed: back to the default
     return open_device_locked();
 }
 
@@ -679,7 +707,10 @@ void Player::set_normalization(bool enabled, float target_lufs, float max_boost_
 }
 
 void Player::set_fade_options(const FadeOptions& o) {
-    fo_in_.store(o.in); fo_out_.store(o.out); fo_cross_.store(o.cross); fo_trim_.store(o.trim);
+    fo_in_.store(o.in);
+    fo_out_.store(o.out);
+    fo_cross_.store(o.cross);
+    fo_trim_.store(o.trim);
     fo_len_ms_.store(std::clamp(o.len_ms, 500, 20000));
     fo_curve_.store(std::clamp(o.curve, 0, fade::kCurveCount - 1));
     fo_thr_db_.store(std::clamp(o.thr_db, -90, -20));
@@ -688,7 +719,10 @@ void Player::set_fade_options(const FadeOptions& o) {
 
 FadeSnap Player::fade_snap(int sr) const {
     FadeSnap f;
-    f.in = fo_in_.load(); f.out = fo_out_.load(); f.cross = fo_cross_.load(); f.trim = fo_trim_.load();
+    f.in = fo_in_.load();
+    f.out = fo_out_.load();
+    f.cross = fo_cross_.load();
+    f.trim = fo_trim_.load();
     f.on = fo_enabled_.load() && (f.in || f.out || f.cross || f.trim);
     f.curve = fo_curve_.load();
     f.thr_db = fo_thr_db_.load();
@@ -713,15 +747,15 @@ void Player::service_trim() {
     {
         std::unique_lock<std::mutex> lk(mutex_, std::try_to_lock);
         if (!lk.owns_lock()) return;
-        a = pcm_; b = next_pcm_;
+        a = pcm_;
+        b = next_pcm_;
     }
     if (a) analyse_trim(*a, f);
     if (b) analyse_trim(*b, f);
 }
 
 void Player::set_equalizer(bool enabled, const EqGains& gains_db) {
-    for (int b = 0; b < kEqBands; ++b)
-        eq_gains_[b].store(std::clamp(gains_db[b], kEqMinDb, kEqMaxDb), std::memory_order_relaxed);
+    for (int b = 0; b < kEqBands; ++b) eq_gains_[b].store(std::clamp(gains_db[b], kEqMinDb, kEqMaxDb), std::memory_order_relaxed);
     eq_gen_.fetch_add(1, std::memory_order_release); // publish AFTER the gains are stored
     eq_enabled_.store(enabled);
 }
@@ -769,4 +803,4 @@ void Player::stop_locked() {
     scope_sink_ = nullptr;
 }
 
-} // namespace muisc
+} // namespace mousiki

@@ -20,7 +20,7 @@
 #include "win_compat.h"
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 namespace {
 // Only plain option words are passed on (no shell is used any more; this is a second line of defence): letters, digits, "-", "_", "," and ".".
@@ -48,8 +48,10 @@ int selftest_fetch_main(int argc, char** argv) {
         std::fprintf(stderr, "mousiki --selftest-fetch: Python 3 was not found on PATH (the lyrics and metadata helpers need it)\n");
         return 2;
     }
-    if (python == "py -3") { args.push_back("py"); args.push_back("-3"); }
-    else args.push_back("\"" + python + "\"");   // _spawnvp does not quote: a path with spaces needs its own quotes
+    if (python == "py -3") {
+        args.push_back("py");
+        args.push_back("-3");
+    } else args.push_back("\"" + python + "\"");   // _spawnvp does not quote: a path with spaces needs its own quotes
     args.push_back("\"" + path_utf8(script) + "\"");
 #else
     args.push_back("python3");
@@ -87,4 +89,4 @@ int selftest_fetch_main(int argc, char** argv) {
 #endif
 }
 
-}  // namespace muisc
+}  // namespace mousiki

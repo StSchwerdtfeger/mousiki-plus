@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 struct BookNote {
     std::string file;                 // the chapter's file name (with its ending)
@@ -19,7 +19,9 @@ struct BookNote {
     std::vector<std::string> text;    // lines
     long long set = 0;                // when it was written (seconds since 1970; 0 = unknown: an older note)
     long long changed = 0;            // when it was last changed
-    bool operator==(const BookNote& o) const { return file == o.file && static_cast<long long>(sec) == static_cast<long long>(o.sec) && title == o.title && text == o.text; }
+    bool operator==(const BookNote& o) const {
+        return file == o.file && static_cast<long long>(sec) == static_cast<long long>(o.sec) && title == o.title && text == o.text;
+    }
 };
 
 namespace book_notes {
@@ -34,4 +36,4 @@ std::string time_text(double sec);                   // h:mm:ss
 bool parse_time(const std::string& s, double& sec);  // h:mm:ss, m:ss or plain seconds (a decimal part is allowed)
 } // namespace book_notes
 
-} // namespace muisc
+} // namespace mousiki

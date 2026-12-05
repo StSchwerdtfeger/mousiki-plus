@@ -10,7 +10,7 @@
 #include "terminal_ui.h"
 #include "string_util.h"
 
-namespace muisc::remote_ui {
+namespace mousiki::remote_ui {
 
 namespace {
 
@@ -29,7 +29,11 @@ int vis(const std::string& s) {
     return display_width(plain);
 }
 std::string blanks(int n) { return std::string(static_cast<size_t>(std::max(0, n)), ' '); }
-std::string rep(const std::string& g, int n) { std::string o; for (int i = 0; i < n; ++i) o += g; return o; }
+std::string rep(const std::string& g, int n) {
+    std::string o;
+    for (int i = 0; i < n; ++i) o += g;
+    return o;
+}
 
 } // namespace
 
@@ -49,8 +53,11 @@ std::vector<std::string> build(const State& st, const Values& val, const Style& 
     const int qr_w = qr.empty() ? 0 : vis(qr[0]);
     const int text_w = 34;   // the widest line of the help text below
     int inner = std::max(58, qr_w + 3 + text_w);
-    const bool fits = inner + 4 <= max_w && static_cast<int>(std::max(qr.size(), size_t{12})) + 10 <= max_h;   // top, blank, 5 rows, blank, ..., status, bottom
-    if (!fits) { qr.clear(); inner = std::min(std::max(40, max_w - 4), 62); }
+    const bool fits = inner + 4 <= max_w && static_cast<int>(std::max(qr.size(), size_t{12})) + 10 <= max_h; // top, blank, 5 rows, blank, ..., status, bottom
+    if (!fits) {
+        qr.clear();
+        inner = std::min(std::max(40, max_w - 4), 62);
+    }
     width = inner + 4;
 
     std::vector<std::string> out;
@@ -70,9 +77,10 @@ std::vector<std::string> build(const State& st, const Values& val, const Style& 
     };
     row(0, "REMOTE APP", val.enabled ? "< ON >" : "< OFF >", val.enabled ? "a phone can control Mousiki" : "off: nothing listens");
     row(1, "PORT", std::to_string(val.port), "1024 - 65535 (default 4747)");
-    row(2, "PIN", val.pin.empty() ? "-" : val.pin, val.pin.size() > 0 && val.pin.size() < 6 ? "short: 6+ digits is safer, [n] makes one" : "[n] a new random PIN");
+    row(2, "PIN", val.pin.empty() ? "-" : val.pin,
+        val.pin.size() > 0 && val.pin.size() < 6 ? "short: 6+ digits is safer, [n] makes one" : "[n] a new random PIN");
     line(s.header + pad_right("ADDRESS", 13) + kR + ": " + s.text + address + kR);
-    {   // the computer's other addresses (a VPN, a second adapter): the phone may need one of them instead
+    { // the computer's other addresses (a VPN, a second adapter): the phone may need one of them instead
         std::string others;
         for (const auto& f : remote::net::lan_interfaces()) {
             if (f.ip == ip) continue;
@@ -112,7 +120,7 @@ std::vector<std::string> build(const State& st, const Values& val, const Style& 
         vpn ? "\x1b[38;5;203m" + std::string("or switch the VPN off; s saves the") + kR : std::string(),
         vpn ? "\x1b[38;5;203m" + std::string("settings.") + kR : std::string(),
     };
-    {   // a device of 100.64.0.0/10 (Tailscale, a phone hotspot) was turned away: say how to let it in
+    { // a device of 100.64.0.0/10 (Tailscale, a phone hotspot) was turned away: say how to let it in
         const std::string refused = remote::net::refused_shared_peer();
         if (!refused.empty()) {
             help.push_back("\x1b[38;5;203m" + truncate_str("Turned away: " + refused, 34) + kR);
@@ -129,9 +137,16 @@ std::vector<std::string> build(const State& st, const Values& val, const Style& 
             line(left + "   " + right);
         }
     } else {
-        if (!val.enabled) { line(s.legend + "Switch REMOTE APP on: the QR code to scan appears here." + kR); line(""); }
-        else if (!running) { line(s.legend + "The QR code appears once the server runs." + kR); line(""); }
-        else { line(s.legend + truncate_str("(the window is too small for the QR code: " + address + "/#pin=" + val.pin + ")", inner) + kR); line(""); }
+        if (!val.enabled) {
+            line(s.legend + "Switch REMOTE APP on: the QR code to scan appears here." + kR);
+            line("");
+        } else if (!running) {
+            line(s.legend + "The QR code appears once the server runs." + kR);
+            line("");
+        } else {
+            line(s.legend + truncate_str("(the window is too small for the QR code: " + address + "/#pin=" + val.pin + ")", inner) + kR);
+            line("");
+        }
         for (const auto& h : help) line(h);
     }
     line(st.status.empty() ? std::string() : "\x1b[38;5;246m" + truncate_str(st.status, inner) + kR);
@@ -145,7 +160,7 @@ std::vector<std::string> build(const State& st, const Values& val, const Style& 
         const std::string lg = truncate_str(legend, inner - 1);
         out.push_back("\x02" + s.ll + s.h + kR + s.legend + lg + kR + "\x02" + rep(s.h, inner + 1 - vis(lg)) + s.lr + kR);
     }
-    if (static_cast<int>(out.size()) > max_h && max_h > 3) {   // a very small window: keep the top and the bottom line
+    if (static_cast<int>(out.size()) > max_h && max_h > 3) { // a very small window: keep the top and the bottom line
         const std::string last = out.back();
         out.resize(static_cast<size_t>(max_h - 1));
         out.push_back(last);
@@ -170,19 +185,32 @@ bool key(State& st, Values& val, int k, bool arrow, bool& close) {
             if (st.buffer.size() < (st.row == 1 ? 5u : 8u)) st.buffer += static_cast<char>(k);
             return false;
         }
-        if (k == 8 || k == 127) { if (!st.buffer.empty()) st.buffer.pop_back(); return false; }
-        if (k == 27) { st.editing = false; st.status = "not changed"; return false; }
+        if (k == 8 || k == 127) {
+            if (!st.buffer.empty()) st.buffer.pop_back();
+            return false;
+        }
+        if (k == 27) {
+            st.editing = false;
+            st.status = "not changed";
+            return false;
+        }
         if (k == '\r' || k == '\n') {
             if (st.row == 1) {
-                const int p = muisc::atoi_safe(st.buffer.c_str());
-                if (p < 1024 || p > 65535) { st.status = "the port must be 1024 - 65535"; return false; }
+                const int p = mousiki::atoi_safe(st.buffer.c_str());
+                if (p < 1024 || p > 65535) {
+                    st.status = "the port must be 1024 - 65535";
+                    return false;
+                }
                 st.editing = false;
                 if (p == val.port) return false;
                 val.port = p;
                 st.status = "port " + std::to_string(p) + " (the phone needs the new address)";
                 return true;
             }
-            if (!remote::net::pin_ok(st.buffer)) { st.status = "the PIN must be 4 to 8 digits"; return false; }
+            if (!remote::net::pin_ok(st.buffer)) {
+                st.status = "the PIN must be 4 to 8 digits";
+                return false;
+            }
             st.editing = false;
             if (st.buffer == val.pin) return false;
             val.pin = st.buffer;
@@ -191,10 +219,21 @@ bool key(State& st, Values& val, int k, bool arrow, bool& close) {
         }
         return false;
     }
-    if (k == 27 || (!arrow && (k == 'q' || k == 'Q'))) { close = true; return false; }
-    if (arrow && k == 'A') { st.row = (st.row + 2) % 3; st.status.clear(); return false; }
-    if (arrow && k == 'B') { st.row = (st.row + 1) % 3; st.status.clear(); return false; }
-    if (!arrow && (k == 'f' || k == 'F')) {   // Windows: allow the port in the firewall (asks for administrator rights)
+    if (k == 27 || (!arrow && (k == 'q' || k == 'Q'))) {
+        close = true;
+        return false;
+    }
+    if (arrow && k == 'A') {
+        st.row = (st.row + 2) % 3;
+        st.status.clear();
+        return false;
+    }
+    if (arrow && k == 'B') {
+        st.row = (st.row + 1) % 3;
+        st.status.clear();
+        return false;
+    }
+    if (!arrow && (k == 'f' || k == 'F')) { // Windows: allow the port in the firewall (asks for administrator rights)
         st.status = remote::net::open_windows_firewall(val.port);
         return false;
     }
@@ -211,11 +250,11 @@ bool key(State& st, Values& val, int k, bool arrow, bool& close) {
         st.status = val.enabled ? "remote app on" : "remote app off";
         return true;
     }
-    if (arrow) return false;   // port / PIN: ENTER types a new value
+    if (arrow) return false; // port / PIN: ENTER types a new value
     st.editing = true;
     st.buffer = st.row == 1 ? std::to_string(val.port) : val.pin;
     st.status.clear();
     return false;
 }
 
-} // namespace muisc::remote_ui
+} // namespace mousiki::remote_ui

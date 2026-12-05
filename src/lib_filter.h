@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 struct LibFilterTerm {
     enum Field { Any, Artist, Title, Album, Year, Folder, File, Type, Path, Genre };
@@ -40,9 +40,11 @@ bool parse_lib_filter(const std::string& query, std::vector<LibFilterTerm>& out,
 bool lib_filter_matches(const std::vector<LibFilterTerm>& terms, const LibFilterRow& row);
 
 // "name = query" lines (# comments), <config folder>/cli/filters.txt. A name has letters, digits, space, - _ . (1..32 characters).
-struct LibFilterDef { std::string name, query; };
+struct LibFilterDef {
+    std::string name, query;
+};
 bool valid_lib_filter_name(const std::string& name);
 std::vector<LibFilterDef> load_lib_filters();
 bool save_lib_filters(const std::vector<LibFilterDef>& defs);
 
-} // namespace muisc
+} // namespace mousiki

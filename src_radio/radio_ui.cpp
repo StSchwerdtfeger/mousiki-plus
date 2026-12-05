@@ -34,10 +34,9 @@
 #include "pane_style.h"
 #include "string_util.h"
 
-namespace muisc::radio {
+namespace mousiki::radio {
 
 namespace detail {
-
 
 
 // The bound key of an action as it reads on the keyboard: SHIFT+x for a capital, the symbol keys by layout.
@@ -46,7 +45,7 @@ std::string menus_key_label(const RadioSettings& c, const char* id) {
     if (code >= 'A' && code <= 'Z') return std::string("SHIFT+") + static_cast<char>(code + 32);
     if (code == ' ') return "SPACE";
     if (code <= 0) return "-";
-    return muisc::symbol_key_label(std::string(1, static_cast<char>(code)));
+    return mousiki::symbol_key_label(std::string(1, static_cast<char>(code)));
 }
 
 
@@ -55,7 +54,8 @@ std::string box_bottom_centred(const Style& s, int w, const std::string& text, c
     const std::string t = truncate_str(text, w - 8);
     const int dashes = std::max(0, w - 2 - display_width(t) - 2);
     const int left = dashes / 2, right = dashes - left;
-    return ansi + s.c.box_lower_left + repeat(s.c.box_horizontal, left) + " " + t + " " + ansi + repeat(s.c.box_horizontal, right) + s.c.box_lower_right + kReset;
+    return ansi + s.c.box_lower_left + repeat(s.c.box_horizontal, left) + " " + t + " " + ansi + repeat(s.c.box_horizontal, right) + s.c.box_lower_right +
+        kReset;
 }
 
 // The legend of a floating option panel: all rows in the bottom border colour; with several rows the middle one sits ON the bottom
@@ -68,11 +68,9 @@ void push_legend_block(const Style& s, std::vector<std::string>& lines, int W, c
         const int left = std::max(0, (inner - display_width(t)) / 2);
         return spaces(left) + t + spaces(std::max(0, inner - display_width(t) - left));
     };
-    for (size_t i = 0; i < before; ++i)
-        lines.push_back(box_line(s, s.border_bottom + centred(rows[i]) + kReset, s.border));
+    for (size_t i = 0; i < before; ++i) lines.push_back(box_line(s, s.border_bottom + centred(rows[i]) + kReset, s.border));
     lines.push_back(box_bottom_centred(s, W, rows[before], s.border_bottom));
-    for (size_t i = before + 1; i < rows.size(); ++i)
-        lines.push_back(" " + s.border_bottom + " " + centred(rows[i]) + " " + kReset + " ");
+    for (size_t i = before + 1; i < rows.size(); ++i) lines.push_back(" " + s.border_bottom + " " + centred(rows[i]) + " " + kReset + " ");
 }
 
 // overlay 8: "a newer version is out" -- [ESC] closes it, [o] opens the release page (radio_main.cpp)
@@ -145,9 +143,13 @@ std::vector<std::string> build_overlay(const Style& s, const UiModel& m, const R
         for (int i = 0; i < n; ++i) {
             const int b = kRecordBack[i];
             std::string label, note;
-            if (b == 0) { label = "From now on"; note = "(when this opened)"; }
-            else if (b < 0) { label = "Everything buffered"; note = clock(m.rec_avail_sec); }
-            else {
+            if (b == 0) {
+                label = "From now on";
+                note = "(when this opened)";
+            } else if (b < 0) {
+                label = "Everything buffered";
+                note = clock(m.rec_avail_sec);
+            } else {
                 label = "The last " + std::to_string(b / 60) + (b == 60 ? " minute" : " minutes");
                 if (m.rec_avail_sec + 0.5 < b) note = "only " + clock(m.rec_avail_sec);
             }
@@ -172,24 +174,39 @@ std::vector<std::string> build_overlay(const Style& s, const UiModel& m, const R
         const bool on = c.eq_enabled;
         const int preset = eq_current_preset(c, u);
         char pre[24];
-        { const float pa = eq_auto_preamp_db(g); std::snprintf(pre, sizeof pre, pa > -0.05f ? "0.0 dB" : "%+.1f dB", static_cast<double>(pa)); }
+        {
+            const float pa = eq_auto_preamp_db(g);
+            std::snprintf(pre, sizeof pre, pa > -0.05f ? "0.0 dB" : "%+.1f dB", static_cast<double>(pa));
+        }
         lines.push_back(box_top(s, W, "Equalizer", s.border));
-        lines.push_back(row(std::string("Preset: ") + (preset >= 0 ? eq_preset_name(c, preset) : std::string("Custom")) + "   EQ: " + (on ? "ON" : "OFF") + "   Preamp: " + pre, false));
+        lines.push_back(row(std::string("Preset: ") + (preset >= 0 ? eq_preset_name(c, preset) : std::string("Custom")) + "   EQ: " + (on ? "ON" : "OFF") +
+                                "   Preamp: " + pre,
+                            false));
         const int step = 2, half_rows = 12 / step;
         const std::string full = "\u2588\u2588\u2588", low = "\u2584\u2584\u2584", up = "\u2580\u2580\u2580";
         for (int i = -half_rows; i <= half_rows; ++i) {
             const int L = -i * step;
             std::string content;
-            if (L == 0 || L == 12 || L == -12 || L == 6 || L == -6) { char a[8]; std::snprintf(a, sizeof a, "%+d", L); content = pad_left(a, 3) + " "; }
-            else content = "    ";
+            if (L == 0 || L == 12 || L == -12 || L == 6 || L == -6) {
+                char a[8];
+                std::snprintf(a, sizeof a, "%+d", L);
+                content = pad_left(a, 3) + " ";
+            } else content = "    ";
             for (int b = 0; b < kEqBands; ++b) {
                 const float v = g[static_cast<size_t>(b)];
                 const bool sel = b == u.band;
                 const std::string colour = sel ? s.header : (on ? std::string() : s.border);
                 std::string glyph;
-                if (L == 0) { content += (sel ? s.header : s.border) + "\u2500\u2500\u2500\u2500\u2500" + R; continue; }
-                else if (L > 0) { if (v >= static_cast<float>(L)) glyph = full; else if (v > static_cast<float>(L - step)) glyph = low; }
-                else { if (v <= static_cast<float>(L)) glyph = full; else if (v < static_cast<float>(L + step) && v < 0) glyph = up; }
+                if (L == 0) {
+                    content += (sel ? s.header : s.border) + "\u2500\u2500\u2500\u2500\u2500" + R;
+                    continue;
+                } else if (L > 0) {
+                    if (v >= static_cast<float>(L)) glyph = full;
+                    else if (v > static_cast<float>(L - step)) glyph = low;
+                } else {
+                    if (v <= static_cast<float>(L)) glyph = full;
+                    else if (v < static_cast<float>(L + step) && v < 0) glyph = up;
+                }
                 if (glyph.empty()) content += "     ";
                 else content += " " + colour + glyph + (colour.empty() ? "" : R) + " ";
             }
@@ -210,10 +227,14 @@ std::vector<std::string> build_overlay(const Style& s, const UiModel& m, const R
             const std::string prefix = "Save as: ";
             const EditPaint p = paint_edit_field(u.name, u.name_edit, std::max(1, inner - display_width(prefix) - 1), "", true);
             lines.push_back(framed(prefix + p.s + std::string(static_cast<size_t>(std::max(0, inner - display_width(prefix) - p.cols)), ' ')));
-            push_legend_block(s, lines, W, {"Type a name (max " + std::to_string(kEqNameMaxBytes) + " characters)", "An existing custom name is replaced", "[ENTER] save  [ESC] cancel"});
+            push_legend_block(
+                s, lines, W,
+                {"Type a name (max " + std::to_string(kEqNameMaxBytes) + " characters)", "An existing custom name is replaced", "[ENTER] save  [ESC] cancel"});
         } else {
             lines.push_back(row(u.status, false));
-            push_legend_block(s, lines, W, {"[</>] band  [↑↓] gain  [,/.] preset  [0] zero", "[S] save preset  [DEL/X] delete preset", "[SPACE] on/off  [R] flat  [SHIFT+e / ESC] close"});
+            push_legend_block(
+                s, lines, W,
+                {"[</>] band  [↑↓] gain  [,/.] preset  [0] zero", "[S] save preset  [DEL/X] delete preset", "[SPACE] on/off  [R] flat  [SHIFT+e / ESC] close"});
         }
     } else if (sleep) {
         auto clock = [](double sec) {
@@ -232,7 +253,8 @@ std::vector<std::string> build_overlay(const Style& s, const UiModel& m, const R
             const bool running = m.sleep_running == kSleepMinutes[i];
             const double fade = std::clamp(kSleepMinutes[i] * 6.0, 30.0, 600.0);
             lines.push_back(row(two(i == m.overlay_row, std::to_string(kSleepMinutes[i]) + " minutes",
-                                    running ? clock(m.sleep_left) + " left" : (c.sleep_fade ? "fade " + clock(fade) : "")), i == m.overlay_row));
+                                    running ? clock(m.sleep_left) + " left" : (c.sleep_fade ? "fade " + clock(fade) : "")),
+                                i == m.overlay_row));
         }
         lines.push_back(row(two(m.overlay_row == 5, "Fade out", c.sleep_fade ? "on" : "off"), m.overlay_row == 5));
         lines.push_back(row(two(m.overlay_row == 6, "Off", m.sleep_running == 0 ? "(no timer)" : ""), m.overlay_row == 6));
@@ -244,8 +266,9 @@ std::vector<std::string> build_overlay(const Style& s, const UiModel& m, const R
         const std::vector<int> ids = osci_visible_rows(c);
         for (int i = 0; i < static_cast<int>(ids.size()); ++i) {
             const bool on = i == m.overlay_row;
-            lines.push_back(row(std::string(on ? "> " : "  ") + pad_right(osci_row_label(ids[static_cast<size_t>(i)]), 22)
-                                + pad_left(osci_row_value(c, ids[static_cast<size_t>(i)]), 18), on));
+            lines.push_back(row(std::string(on ? "> " : "  ") + pad_right(osci_row_label(ids[static_cast<size_t>(i)]), 22) +
+                                    pad_left(osci_row_value(c, ids[static_cast<size_t>(i)]), 18),
+                                on));
         }
         if (c.scope_mode == 2) {
             lines.push_back(row("The scope is switched off (ANIMA/VIZ tab: Osci/sphere)", false, "\x1b[90m"));
@@ -258,8 +281,13 @@ std::vector<std::string> build_overlay(const Style& s, const UiModel& m, const R
         char num[64];
         if (st.state == StreamState::Idle) live = "No station tuned";
         else if (std::isnan(st.lufs)) live = "Stream: measuring loudness...";
-        else if (!c.normalize) { std::snprintf(num, sizeof num, "Stream %.1f LUFS   normalization is off", static_cast<double>(st.lufs)); live = num; }
-        else { std::snprintf(num, sizeof num, "Stream %.1f LUFS   applied gain %+.1f dB", static_cast<double>(st.lufs), static_cast<double>(st.norm_gain_db)); live = num; }
+        else if (!c.normalize) {
+            std::snprintf(num, sizeof num, "Stream %.1f LUFS   normalization is off", static_cast<double>(st.lufs));
+            live = num;
+        } else {
+            std::snprintf(num, sizeof num, "Stream %.1f LUFS   applied gain %+.1f dB", static_cast<double>(st.lufs), static_cast<double>(st.norm_gain_db));
+            live = num;
+        }
         lines.push_back(box_top(s, W, "Loudness normalization", s.border));
         for (int i = 0; i < 3; ++i) {
             const bool on = i == m.overlay_row;
@@ -275,11 +303,13 @@ std::vector<std::string> build_overlay(const Style& s, const UiModel& m, const R
 using namespace detail;
 
 
-int menus_move(int sel, int dir, bool classic) { return classic ? muisc::org::move_classic(muisc::org::radio_tree(), sel, dir) : muisc::org::move(muisc::org::radio_tree(), sel, dir); }
-int menus_classic_sel(int sel) { return muisc::org::classic_sel(muisc::org::radio_tree(), sel); }
-const muisc::org::Node& menus_node(int sel) {
-    const muisc::org::Tree t = muisc::org::radio_tree();
-    return t.n[muisc::org::clamp_sel(t, sel)];
+int menus_move(int sel, int dir, bool classic) {
+    return classic ? mousiki::org::move_classic(mousiki::org::radio_tree(), sel, dir) : mousiki::org::move(mousiki::org::radio_tree(), sel, dir);
+}
+int menus_classic_sel(int sel) { return mousiki::org::classic_sel(mousiki::org::radio_tree(), sel); }
+const mousiki::org::Node& menus_node(int sel) {
+    const mousiki::org::Tree t = mousiki::org::radio_tree();
+    return t.n[mousiki::org::clamp_sel(t, sel)];
 }
 
 std::string active_preset_name(const UiModel& m) {
@@ -288,7 +318,8 @@ std::string active_preset_name(const UiModel& m) {
 }
 
 int preset_slot_of(const std::vector<int>& presets, int station_index) {
-    for (size_t i = 0; i < presets.size(); ++i) if (presets[i] == station_index) return static_cast<int>(i);
+    for (size_t i = 0; i < presets.size(); ++i)
+        if (presets[i] == station_index) return static_cast<int>(i);
     return -1;
 }
 
@@ -299,10 +330,16 @@ void spectro_gradient_from(const Style& s) {
     palette_rgb(s, 0, 1.0f, r1, g1, b1);
     {   // Spectro. Gradient Vivid.: the two ends made fuller and brighter
         const float v = static_cast<float>(std::clamp(s.c.spectro_vivid, 0, 150)) / 100.0f;
-        float a[3] = {static_cast<float>(r0), static_cast<float>(g0), static_cast<float>(b0)}, b[3] = {static_cast<float>(r1), static_cast<float>(g1), static_cast<float>(b1)};
-        muisc::vivid_boost(a, v); muisc::vivid_boost(b, v);
-        r0 = static_cast<int>(a[0] + 0.5f); g0 = static_cast<int>(a[1] + 0.5f); b0 = static_cast<int>(a[2] + 0.5f);
-        r1 = static_cast<int>(b[0] + 0.5f); g1 = static_cast<int>(b[1] + 0.5f); b1 = static_cast<int>(b[2] + 0.5f);
+        float a[3] = {static_cast<float>(r0), static_cast<float>(g0), static_cast<float>(b0)},
+              b[3] = {static_cast<float>(r1), static_cast<float>(g1), static_cast<float>(b1)};
+        mousiki::vivid_boost(a, v);
+        mousiki::vivid_boost(b, v);
+        r0 = static_cast<int>(a[0] + 0.5f);
+        g0 = static_cast<int>(a[1] + 0.5f);
+        b0 = static_cast<int>(a[2] + 0.5f);
+        r1 = static_cast<int>(b[0] + 0.5f);
+        g1 = static_cast<int>(b[1] + 0.5f);
+        b1 = static_cast<int>(b[2] + 0.5f);
     }
     auto c8 = [](int v) { return static_cast<uint8_t>(std::clamp(v, 0, 255)); };
     spectro_set_gradient({c8(r0), c8(g0), c8(b0)}, {c8(r1), c8(g1), c8(b1)});
@@ -332,7 +369,8 @@ std::vector<std::string> build_spectro_full(const Style& s, const UiModel& m, co
     if (!name.empty()) title += " - " + shown_text(name);
     if (!st.info.title.empty()) title += ": " + shown_text(st.info.artist.empty() ? st.info.title : st.info.artist + " - " + st.info.title);
     // the scale and range sit at the upper left, in front of the title, so the bottom line is free for the keys
-    title = spectro_row_value(sp, kSrScale) + " " + std::to_string(sp.min_freq) + "-" + std::to_string(std::min(sp.max_freq, a.rate() / 2)) + " Hz  |  " + title;
+    title =
+        spectro_row_value(sp, kSrScale) + " " + std::to_string(sp.min_freq) + "-" + std::to_string(std::min(sp.max_freq, a.rate() / 2)) + " Hz  |  " + title;
     const std::string bar = s.border + c.box_vertical + kReset;
     std::vector<std::string> out;
     out.push_back(box_top(s, W, truncate_str(title, W - 6), s.border, false));
@@ -342,7 +380,8 @@ std::vector<std::string> build_spectro_full(const Style& s, const UiModel& m, co
         if (image) cwp = std::max(1, m.cell_w);
         if (sp.labels)
             for (const auto& l : spectro_axis_x(sp, a.rate(), cols * (image ? cwp : 2), image ? cwp : 2))
-                for (size_t k = 0; k < l.second.size() && static_cast<size_t>(l.first) + k < ruler.size(); ++k) ruler[static_cast<size_t>(l.first) + k] = l.second[k];
+                for (size_t k = 0; k < l.second.size() && static_cast<size_t>(l.first) + k < ruler.size(); ++k)
+                    ruler[static_cast<size_t>(l.first) + k] = l.second[k];
         out.push_back(bar + s.legend + spaces(label_w + 1) + ruler + kReset + bar);
     } else {
         std::string ruler(static_cast<size_t>(cols), ' ');
@@ -350,14 +389,22 @@ std::vector<std::string> build_spectro_full(const Style& s, const UiModel& m, co
         for (int t = 0; t <= sp.span; t += step) {
             const int x = static_cast<int>(static_cast<long long>(t) * (cols - 1) / std::max(1, sp.span));
             const std::string txt = sp.motion == 1 ? (t == sp.span ? "now" : "-" + std::to_string(sp.span - t) + "s") : std::to_string(t) + "s";
-            const int x0 = std::clamp(x - (t == 0 ? 0 : t == sp.span ? static_cast<int>(txt.size()) - 1 : static_cast<int>(txt.size()) / 2), 0, std::max(0, cols - static_cast<int>(txt.size())));
+            const int x0 = std::clamp(x -
+                                          (t == 0             ? 0
+                                               : t == sp.span ? static_cast<int>(txt.size()) - 1
+                                                              : static_cast<int>(txt.size()) / 2),
+                                      0, std::max(0, cols - static_cast<int>(txt.size())));
             for (size_t k = 0; k < txt.size() && x0 + static_cast<int>(k) < cols; ++k) ruler[static_cast<size_t>(x0) + k] = txt[k];
         }
         out.push_back(bar + s.legend + spaces(label_w + 1) + ruler + kReset + bar);
     }
     std::vector<std::string> body;
-    if (image) { m.spectro_area[0] = 2; m.spectro_area[1] = 1 + label_w + 1; m.spectro_area[2] = cols; m.spectro_area[3] = rows; }
-    else body = a.braille(sp, cols, rows);
+    if (image) {
+        m.spectro_area[0] = 2;
+        m.spectro_area[1] = 1 + label_w + 1;
+        m.spectro_area[2] = cols;
+        m.spectro_area[3] = rows;
+    } else body = a.braille(sp, cols, rows);
     for (int r = 0; r < rows; ++r) {
         const std::string l = sp.labels ? lab[static_cast<size_t>(r)] : std::string();
         std::string line = bar + s.legend + spaces(std::max(0, label_w - display_width(l))) + l + kReset + " ";
@@ -367,7 +414,8 @@ std::vector<std::string> build_spectro_full(const Style& s, const UiModel& m, co
     {
         const std::string keys = "[SHIFT+i] Options  [SHIFT+u / ESC] Close";
         const std::string foot = scope_pick_head({"[←→] Image / Braille  [↑↓] Spectrogram / Waterfall  " + keys,
-                                                  "[\u2190\u2192] Image / Braille  [\u2191\u2193] Spectro / Waterfall  " + keys, keys}, W - 6);
+                                                  "[\u2190\u2192] Image / Braille  [\u2191\u2193] Spectro / Waterfall  " + keys, keys},
+                                                 W - 6);
         out.push_back(box_bottom_centred(s, W, foot, s.border_bottom));
     }
     if (m.overlay == 6) {
@@ -377,14 +425,20 @@ std::vector<std::string> build_spectro_full(const Style& s, const UiModel& m, co
         const int y = std::clamp((static_cast<int>(out.size()) - ph) / 2, 0, std::max(0, static_cast<int>(out.size()) - ph));
         for (int i = 0; i < ph && y + i < static_cast<int>(out.size()); ++i)
             out[static_cast<size_t>(y + i)] = splice_line(out[static_cast<size_t>(y + i)], x, panel[static_cast<size_t>(i)], kSpectroOverlayW);
-        m.spectro_skip[0] = y; m.spectro_skip[1] = x; m.spectro_skip[2] = ph; m.spectro_skip[3] = kSpectroOverlayW;
+        m.spectro_skip[0] = y;
+        m.spectro_skip[1] = x;
+        m.spectro_skip[2] = ph;
+        m.spectro_skip[3] = kSpectroOverlayW;
     }
     return out;
 }
 
 // SHIFT+0: the oscilloscope over the whole screen, YT on the left and XY on the right, each in its own phosphor buffer (fed from the
 // engine's scope), with an optional grid (SHIFT+a) in an adjustable colour (SHIFT+c). The options overlay can sit on top of it.
-RadioScope& big_scope(int i) { static RadioScope sc[2]; return sc[i & 1]; }
+RadioScope& big_scope(int i) {
+    static RadioScope sc[2];
+    return sc[i & 1];
+}
 
 constexpr int kScopeColorW = 48;
 constexpr int kScopeMetricsW = 52;
@@ -422,7 +476,7 @@ std::vector<std::string> build_scope_color_panel(const Style& s, const UiModel& 
         return bar + " " + x + spaces(inner - display_width(x)) + " " + bar;
     };
     const std::string shown = m.scope_big_color_buf.empty() ? (c.scope_grid_color.empty() ? c.list_fg : c.scope_grid_color)
-                                                            : std::to_string(std::clamp(muisc::atoi_safe(m.scope_big_color_buf.c_str()), 0, 255));
+                                                            : std::to_string(std::clamp(mousiki::atoi_safe(m.scope_big_color_buf.c_str()), 0, 255));
     std::vector<std::string> lines;
     lines.push_back(box_top(s, W, "Grid color", s.border));
     lines.push_back(row("Color (0-255): " + m.scope_big_color_buf + "█"));
@@ -476,8 +530,16 @@ std::vector<std::string> build_scope_big(const Style& s, const UiModel& m, const
             GfxFrame& F = k == 0 ? m.gfx : m.gfx2;
             RadioScope& sc = k == 0 ? yt : xy;
             const RadioScope::Params& pp = k == 0 ? py : px;
-            F.id = k; F.scale = scale; F.out_cw = cw0; F.out_ch = ch0; F.crop = 0; F.cut_w = 0;
-            F.cols = g.cols; F.rows = g.rows; F.w = g.cols * cws; F.h = g.rows * chs;
+            F.id = k;
+            F.scale = scale;
+            F.out_cw = cw0;
+            F.out_ch = ch0;
+            F.crop = 0;
+            F.cut_w = 0;
+            F.cols = g.cols;
+            F.rows = g.rows;
+            F.w = g.cols * cws;
+            F.h = g.rows * chs;
             F.row = 1 + g.top + 1;
             F.col = 1 + g.margin + g.lab + (k == 0 ? 0 : g.cols + g.gap + g.lab);
             sc.render_image(F.w, F.h, pp, F.level, F.hue);
@@ -490,8 +552,9 @@ std::vector<std::string> build_scope_big(const Style& s, const UiModel& m, const
                 palette_rgb(s, pal, static_cast<float>(h2) / 255.0f, r, g3, b);
                 F.pal[static_cast<size_t>(h2)] = {static_cast<uint8_t>(r), static_cast<uint8_t>(g3), static_cast<uint8_t>(b)};
             }
-            if (grid) F.grid = k == 0 ? scope_grid_pixels(F.w, F.h, g.cols, g.rows, 1, sm.yt_time_div, sm.yt_value_div)
-                                      : scope_grid_pixels(F.w, F.h, g.cols, g.rows, 0, sm.xy_div, sm.xy_div);
+            if (grid)
+                F.grid = k == 0 ? scope_grid_pixels(F.w, F.h, g.cols, g.rows, 1, sm.yt_time_div, sm.yt_value_div)
+                                : scope_grid_pixels(F.w, F.h, g.cols, g.rows, 0, sm.xy_div, sm.xy_div);
             else F.grid.clear();
             F.grid_rgb = {static_cast<uint8_t>(gr), static_cast<uint8_t>(gg2), static_cast<uint8_t>(gb)};
             F.active = true;
@@ -529,21 +592,28 @@ std::vector<std::string> build_scope_big(const Style& s, const UiModel& m, const
     {   // the key legend: two centred lines -- what changes the picture in the last row, the rest in the bottom border
         const std::string l1 = scope_pick_head({"[←→] Image / Braille   [↑↓] Osci music mode on / off   [SHIFT+a] Grid   [SHIFT+v] Values",
                                                 "[←→] Image / Braille   [↑↓] Osci music on / off   [SHIFT+a] Grid   [SHIFT+v] Values",
-                                                "[\u2190\u2192] Image / Braille  [\u2191\u2193] Osci music  [SHIFT+a/v] Grid / Values"}, inner);
+                                                "[\u2190\u2192] Image / Braille  [\u2191\u2193] Osci music  [SHIFT+a/v] Grid / Values"},
+                                               inner);
         const int w1 = display_width(l1), left1 = std::max(0, (inner - w1) / 2);
-        out.push_back(bar + s.legend + std::string(static_cast<size_t>(left1), ' ') + l1 + kReset + std::string(static_cast<size_t>(std::max(0, inner - left1 - w1)), ' ') + bar);
+        out.push_back(bar + s.legend + std::string(static_cast<size_t>(left1), ' ') + l1 + kReset +
+                      std::string(static_cast<size_t>(std::max(0, inner - left1 - w1)), ' ') + bar);
     }
-    const std::string foot_head = "[SHIFT+o] Options  [" + muisc::symbol_key_label("=") + " / ESC] Close  ";
-    const std::string foot = scope_pick_head({foot_head + "[SHIFT+c] Grid color  [SHIFT+p] Grid metrics",
-                                              foot_head + "[SHIFT+c/p] Color / Metrics",
-                                              "[" + muisc::symbol_key_label("=") + " / ESC] Close"}, W - 6);
+    const std::string foot_head = "[SHIFT+o] Options  [" + mousiki::symbol_key_label("=") + " / ESC] Close  ";
+    const std::string foot = scope_pick_head({foot_head + "[SHIFT+c] Grid color  [SHIFT+p] Grid metrics", foot_head + "[SHIFT+c/p] Color / Metrics",
+                                              "[" + mousiki::symbol_key_label("=") + " / ESC] Close"},
+                                             W - 6);
     out.push_back(box_bottom_centred(s, W, foot, s.border_bottom));
     std::vector<std::string> panel;
     int panel_w = kOsciOverlayW;
     int panel_rect[4] = {0, 0, 0, 0};   // x, y, w, h in cells, 0-based
     if (m.overlay == 1) panel = build_overlay(s, m, st);   // the oscilloscope options on top of it
-    else if (m.scope_big_color_edit) { panel = build_scope_color_panel(s, m); panel_w = kScopeColorW; }
-    else if (m.scope_metrics_open) { panel = build_scope_metrics_panel(s, m); panel_w = kScopeMetricsW; }
+    else if (m.scope_big_color_edit) {
+        panel = build_scope_color_panel(s, m);
+        panel_w = kScopeColorW;
+    } else if (m.scope_metrics_open) {
+        panel = build_scope_metrics_panel(s, m);
+        panel_w = kScopeMetricsW;
+    }
     if (!panel.empty()) {
         const int ph = static_cast<int>(panel.size());
         const int x = std::max(0, (W - panel_w) / 2);
@@ -552,8 +622,14 @@ std::vector<std::string> build_scope_big(const Style& s, const UiModel& m, const
                                      : std::clamp((static_cast<int>(out.size()) - ph) / 2, 0, std::max(0, static_cast<int>(out.size()) - ph));
         for (int i = 0; i < ph && y + i < static_cast<int>(out.size()); ++i)
             out[static_cast<size_t>(y + i)] = splice_line(out[static_cast<size_t>(y + i)], x, panel[static_cast<size_t>(i)], panel_w);
-        m.spectro_skip[0] = y; m.spectro_skip[1] = x; m.spectro_skip[2] = ph; m.spectro_skip[3] = panel_w;
-        panel_rect[0] = x; panel_rect[1] = y; panel_rect[2] = panel_w; panel_rect[3] = ph;
+        m.spectro_skip[0] = y;
+        m.spectro_skip[1] = x;
+        m.spectro_skip[2] = ph;
+        m.spectro_skip[3] = panel_w;
+        panel_rect[0] = x;
+        panel_rect[1] = y;
+        panel_rect[2] = panel_w;
+        panel_rect[3] = ph;
     }
     // image style: a panel cuts a hole into the pictures it covers (pixels cleared; Sixel keeps those cells too), and a
     // changed hole means new pictures
@@ -563,10 +639,18 @@ std::vector<std::string> build_scope_big(const Style& s, const UiModel& m, const
         if (panel_rect[2] > 0 && panel_rect[3] > 0) {
             const int c0 = std::max(panel_rect[0], F.col), c1 = std::min(panel_rect[0] + panel_rect[2], F.col + F.cols);
             const int r0 = std::max(panel_rect[1], F.row), r1 = std::min(panel_rect[1] + panel_rect[3], F.row + F.rows);
-            if (c0 < c1 && r0 < r1) { cut[0] = c0 - F.col; cut[1] = r0 - F.row; cut[2] = c1 - c0; cut[3] = r1 - r0; }
+            if (c0 < c1 && r0 < r1) {
+                cut[0] = c0 - F.col;
+                cut[1] = r0 - F.row;
+                cut[2] = c1 - c0;
+                cut[3] = r1 - r0;
+            }
         }
         if (cut[2] > 0) {
-            F.cut_c = cut[0]; F.cut_r = cut[1]; F.cut_w = cut[2]; F.cut_h = cut[3];
+            F.cut_c = cut[0];
+            F.cut_r = cut[1];
+            F.cut_w = cut[2];
+            F.cut_h = cut[3];
             const int xa = F.cut_c * F.w / F.cols, xb = (F.cut_c + F.cut_w) * F.w / F.cols;
             const int ya = F.cut_r * F.h / F.rows, yb = (F.cut_r + F.cut_h) * F.h / F.rows;
             for (int y2 = ya; y2 < yb && y2 < F.h; ++y2)
@@ -596,7 +680,8 @@ std::vector<std::string> render_radio_frame_inner(const UiModel& m, const RadioS
     if (m.cliov.open) return build_cliov(s, m, std::clamp(m.cols, kUiCols, kMaxCols), std::max(m.rows, kUiRows));
     if (m.con.open) return build_console(s, m, std::clamp(m.cols, kUiCols, kMaxCols), std::max(m.rows, kUiRows));
     if (m.hmenu.open) return build_history_menu(s, m, std::clamp(m.cols, kUiCols, kMaxCols), std::max(m.rows, kUiRows));
-    if (m.overlay == 12 && m.mdb.from_settings && !peek) return build_mdb_screen(s, m, std::clamp(m.cols, kUiCols, kMaxCols), std::max(m.rows, kUiRows));   // (the preset overlay opened from the settings)
+    if (m.overlay == 12 && m.mdb.from_settings && !peek)
+        return build_mdb_screen(s, m, std::clamp(m.cols, kUiCols, kMaxCols), std::max(m.rows, kUiRows));   // (the preset overlay opened from the settings)
     if (m.settings.open && !peek) {
         std::vector<std::string> frame = build_settings(cfg, m.settings, std::clamp(m.cols, kUiCols, kMaxCols), std::max(m.rows, kUiRows));
         build_settings_preview(s, m, cfg, frame);
@@ -668,14 +753,25 @@ std::vector<std::string> render_radio_frame_inner(const UiModel& m, const RadioS
     std::vector<std::string> hifi_lines;
     if (cfg.element_visualizer && cfg.bars_style == 1) {   // the Hi-Fi style: stereo braille columns at the frame rate
         HifiView hv;
-        hv.cells = bar_w; hv.rows = std::clamp(kPanelH - 11, 2, 4);
-        hv.resolution = cfg.hifi_resolution; hv.channels = cfg.hifi_channels; hv.color = cfg.hifi_color; hv.scale = cfg.hifi_scale; hv.adapt = cfg.hifi_adapt; hv.split = cfg.hifi_split;
-        hv.fluidity = cfg.hifi_fluidity; hv.degradation = cfg.hifi_degradation;
-        hv.viscosity = cfg.hifi_viscosity; hv.dt = m.dt;
-        hv.fscale = cfg.hifi_fscale; hv.gain = cfg.hifi_gain; hv.range = cfg.hifi_range;
+        hv.cells = bar_w;
+        hv.rows = std::clamp(kPanelH - 11, 2, 4);
+        hv.resolution = cfg.hifi_resolution;
+        hv.channels = cfg.hifi_channels;
+        hv.color = cfg.hifi_color;
+        hv.scale = cfg.hifi_scale;
+        hv.adapt = cfg.hifi_adapt;
+        hv.split = cfg.hifi_split;
+        hv.fluidity = cfg.hifi_fluidity;
+        hv.degradation = cfg.hifi_degradation;
+        hv.viscosity = cfg.hifi_viscosity;
+        hv.dt = m.dt;
+        hv.fscale = cfg.hifi_fscale;
+        hv.gain = cfg.hifi_gain;
+        hv.range = cfg.hifi_range;
         spectro_gradient_from(s);
         const auto& pal = spectro_palette(cfg.spectro.scheme);
-        hifi_lines = hifi_rows(hifi(), hv, [&](float t) { return s.viz_at(t); },
+        hifi_lines = hifi_rows(
+            hifi(), hv, [&](float t) { return s.viz_at(t); },
             [&](float f) {
                 const auto& c = pal[static_cast<size_t>(std::clamp(48 + static_cast<int>(f * 207.0f), 0, 255))];
                 return "\x1b[38;2;" + std::to_string(c[0]) + ";" + std::to_string(c[1]) + ";" + std::to_string(c[2]) + "m";
@@ -691,7 +787,8 @@ std::vector<std::string> render_radio_frame_inner(const UiModel& m, const RadioS
     int eff_mode = cfg.scope_mode;
     int w0 = scope_w;            // the width of the first pane
     if (cfg.multiviz && show_scope && !off_air) {
-        for (const int pk : {cfg.mv_2, cfg.mv_3}) if (pk >= 1 && pk <= 6 && pk != 4) mv_picks.push_back(pk);
+        for (const int pk : {cfg.mv_2, cfg.mv_3})
+            if (pk >= 1 && pk <= 6 && pk != 4) mv_picks.push_back(pk);
         while (!mv_picks.empty() && scope_w < (static_cast<int>(mv_picks.size()) + 1) * kMvPaneMin + static_cast<int>(mv_picks.size())) mv_picks.pop_back();
         if (!mv_picks.empty()) {
             const int n = static_cast<int>(mv_picks.size()) + 1;
@@ -723,14 +820,12 @@ std::vector<std::string> render_radio_frame_inner(const UiModel& m, const RadioS
         // the MilkDrop visuals (a picture, or half blocks); when they cannot run here the oscilloscope shows instead (below)
         used |= 1 << 5;
     } else if (show_scope && !off_air && eff_mode == 5 && build_chladni_block(s, m, engine, w0, scope)) {
-        used |= 1 << 6;   // the Chladni figures (a picture or braille)
+        used |= 1 << 6; // the Chladni figures (a picture or braille)
     } else if (show_scope) {
-        scope = off_air ? build_satellite(s, m.t_sec, w0)
-              : eff_mode == 1 ? build_sphere(s, bars, m.dt, w0)
-                              : build_scope(s, m, engine, false, w0);
+        scope = off_air ? build_satellite(s, m.t_sec, w0) : eff_mode == 1 ? build_sphere(s, bars, m.dt, w0) : build_scope(s, m, engine, false, w0);
         if (!off_air) used |= eff_mode == 1 ? 1 << 1 : 1 << 2;
     }
-    if (show_scope && !m.scope_notice.empty() && !scope.empty()) {   // timeshift jumps: a note at the bottom of the scope block
+    if (show_scope && !m.scope_notice.empty() && !scope.empty()) { // timeshift jumps: a note at the bottom of the scope block
         const std::string t = truncate_str(m.scope_notice, std::max(1, w0 - 2));
         const int tw = display_width(t);
         const int l = std::max(0, (w0 - tw) / 2);
@@ -745,11 +840,13 @@ std::vector<std::string> render_radio_frame_inner(const UiModel& m, const RadioS
         const int pane_w = (scope_w - static_cast<int>(mv_picks.size())) / (static_cast<int>(mv_picks.size()) + 1);
         const int dx = w0 + 1 + static_cast<int>(pi) * (pane_w + 1);
         const int pw = last ? scope_w - dx : pane_w;
-        const int cand[4] = {mv_picks[pi], 2, 3, 1};   // (the wanted visual, then the ones that can be drawn as text instead)
+        const int cand[4] = {mv_picks[pi], 2, 3, 1}; // (the wanted visual, then the ones that can be drawn as text instead)
         std::vector<std::string> rows;
         bool done = false;
         for (const int c : cand) {
-            if (used & (1 << c) || (c == 5 && !radio_milkdrop_usable(cfg)) || (c == 1 && !cfg.use_sphere) || (c == 2 && !cfg.use_osci) || (c == 3 && !cfg.use_spectro)) continue;
+            if (used & (1 << c) || (c == 5 && !radio_milkdrop_usable(cfg)) || (c == 1 && !cfg.use_sphere) || (c == 2 && !cfg.use_osci) ||
+                (c == 3 && !cfg.use_spectro))
+                continue;
             const bool pic_before = m.gfx.active;
             if (c == 1) rows = build_sphere(s, bars, m.dt, pw);
             else if (c == 2) rows = build_scope(s, m, engine, false, pw, !m.gfx.active);
@@ -757,22 +854,34 @@ std::vector<std::string> render_radio_frame_inner(const UiModel& m, const RadioS
                 m.spectro_used = true;
                 spectro_gradient_from(s);
                 spectro().update(cfg.spectro);
-                const int trail = last && pw > 8 ? 1 : 0;   // (a blank column before the right border)
-                if (cfg.spectro.style == 1 && m.gfx_proto != GfxProto::None && !spectro_img) { sp2_img = true; sp_dx = dx; sp_pw = pw; sp2_trail = trail; rows.assign(kPanelH, gfx_hole(pw)); }
-                else { rows = spectro().braille(cfg.spectro, pw - trail, kPanelH); for (std::string& r : rows) r += spaces(trail); }
-            } else if (c == 6) {   // the Chladni figures: a picture needs the slot m.gfx as well
+                const int trail = last && pw > 8 ? 1 : 0; // (a blank column before the right border)
+                if (cfg.spectro.style == 1 && m.gfx_proto != GfxProto::None && !spectro_img) {
+                    sp2_img = true;
+                    sp_dx = dx;
+                    sp_pw = pw;
+                    sp2_trail = trail;
+                    rows.assign(kPanelH, gfx_hole(pw));
+                } else {
+                    rows = spectro().braille(cfg.spectro, pw - trail, kPanelH);
+                    for (std::string& r : rows) r += spaces(trail);
+                }
+            } else if (c == 6) { // the Chladni figures: a picture needs the slot m.gfx as well
                 if ((m.gfx.active && m.gfx_proto != GfxProto::None && cfg.chladni.style == 1) || !build_chladni_block(s, m, engine, pw, rows)) continue;
-            } else {   // MilkDrop: its picture needs the slot m.gfx; when that is taken only the text version (no graphics terminal) can be drawn
+            } else { // MilkDrop: its picture needs the slot m.gfx; when that is taken only the text version (no graphics terminal) can be drawn
                 if ((m.gfx.active && m.gfx_proto != GfxProto::None) || !build_milkdrop_block(s, m, pw, rows)) continue;
             }
-            if (c == 3 && !sp2_img && spectro_img) continue;   // (the first pane has the spectrogram's picture: not twice)
-            if (!pic_before && m.gfx.active) { gfx_dx = dx; gfx_pw = pw; }
+            if (c == 3 && !sp2_img && spectro_img) continue; // (the first pane has the spectrogram's picture: not twice)
+            if (!pic_before && m.gfx.active) {
+                gfx_dx = dx;
+                gfx_pw = pw;
+            }
             used |= 1 << c;
             for (size_t r = 0; r < scope.size(); ++r) scope[r] += " " + (r < rows.size() ? rows[r] : spaces(pw));
             done = true;
             break;
         }
-        if (!done) for (std::string& r : scope) r += " " + spaces(pw);
+        if (!done)
+            for (std::string& r : scope) r += " " + spaces(pw);
     }
     for (int i = 0; i < kPanelH; ++i) {
         const size_t r = static_cast<size_t>(i);
@@ -799,52 +908,73 @@ std::vector<std::string> render_radio_frame_inner(const UiModel& m, const RadioS
     for (auto& l : build_search(s, m, st, W)) out.push_back(l);
     for (auto& l : build_lists(s, m, st, W, list_rows)) out.push_back(l);
     // The image sits on the scope block: its cell position (row 1 = under the top border) ...
-    int scope_x = 0;   // (where the picture of the first pane / of the pane that has it lies; scope_pw is its width)
+    int scope_x = 0; // (where the picture of the first pane / of the pane that has it lies; scope_pw is its width)
     int scope_pw = w0;
-    const int block_x = 1 + (show_sign ? kLeftW + ex_first + kSepW : 0) + kMetaW + (show_sign ? ex_second : 0) + wall_w + (show_sign ? 0 : std::max(0, (rest_w - scope_w) / 2));
+    const int block_x =
+        1 + (show_sign ? kLeftW + ex_first + kSepW : 0) + kMetaW + (show_sign ? ex_second : 0) + wall_w + (show_sign ? 0 : std::max(0, (rest_w - scope_w) / 2));
     if (spectro_img || sp2_img) {
         m.spectro_area[0] = 1;
         m.spectro_area[1] = block_x + (spectro_img ? sp0_lead : sp_dx);
         m.spectro_area[2] = spectro_img ? w0 - sp0_lead - sp0_trail : sp_pw - sp2_trail;
-        m.spectro_area[3] = kPanelH - (m.scope_notice.empty() || !spectro_img ? 0 : 1);   // the timeshift note keeps its row
+        m.spectro_area[3] = kPanelH - (m.scope_notice.empty() || !spectro_img ? 0 : 1); // the timeshift note keeps its row
     }
     if (m.gfx.active && show_scope) {
         scope_x = block_x + gfx_dx;
         scope_pw = gfx_pw;
-        m.gfx.col = scope_x; m.gfx.row = 1; m.gfx.crop = 0;
+        m.gfx.col = scope_x;
+        m.gfx.row = 1;
+        m.gfx.crop = 0;
     }
-    if (m.overlay == 7 && !s.c.menu_classic) {   // the MENUS index (<): the organigram over the whole screen
-        const muisc::org::Tree tree = muisc::org::radio_tree();
-        const int sel = muisc::org::clamp_sel(tree, m.overlay_row);
-        muisc::org::Theme th;
-        th.line = s.border; th.path = s.header; th.key = s.legend; th.pending = s.vol_possible;   // (the boxes and branches off the path: the "remaining" colour, as the player takes its progress bar's)
-        th.key_text = [&](const muisc::org::Node& n) { return n.action ? menus_key_label(s.c, n.action) : std::string(); };
-        const muisc::org::Node& nd = tree.n[sel];
+    if (m.overlay == 7 && !s.c.menu_classic) { // the MENUS index (<): the organigram over the whole screen
+        const mousiki::org::Tree tree = mousiki::org::radio_tree();
+        const int sel = mousiki::org::clamp_sel(tree, m.overlay_row);
+        mousiki::org::Theme th;
+        th.line = s.border;
+        th.path = s.header;
+        th.key = s.legend;
+        th.pending = s.vol_possible; // (the boxes and branches off the path: the "remaining" colour, as the player takes its progress bar's)
+        th.key_text = [&](const mousiki::org::Node& n) { return n.action ? menus_key_label(s.c, n.action) : std::string(); };
+        const mousiki::org::Node& nd = tree.n[sel];
         std::string info = nd.title;
         if (nd.action) info += "   [" + menus_key_label(s.c, nd.action) + "]";
-        info += !nd.action ? "   -   ENTER or DOWN goes in" : muisc::org::children_of(tree, sel).empty() ? "   -   ENTER opens it" : "   -   ENTER opens it, DOWN goes to its menus";
+        info += !nd.action                                 ? "   -   ENTER or DOWN goes in"
+            : mousiki::org::children_of(tree, sel).empty() ? "   -   ENTER opens it"
+                                                           : "   -   ENTER opens it, DOWN goes to its menus";
         const int H = static_cast<int>(out.size());
-        const auto body = muisc::org::render(tree, sel, W - 4, H - 2, m.t_sec, th, info);
+        const auto body = mousiki::org::render(tree, sel, W - 4, H - 2, m.t_sec, th, info);
         std::vector<std::string> panel;
         panel.push_back(box_top(s, W, "MENUS & OVERLAYS", s.border));
         for (const auto& r : body) panel.push_back(box_line(s, r, s.border));
-        panel.push_back(box_bottom(s, W, std::string("[\u2190\u2192] Neighbours  [\u2191] Back  [\u2193] In  [ENTER] Open  [SHIFT+T] Classic  ") + "[ESC / " + menus_key_label(s.c, "Menus") + "] Close", s.border_bottom));
+        panel.push_back(box_bottom(s, W,
+                                   std::string("[\u2190\u2192] Neighbours  [\u2191] Back  [\u2193] In  [ENTER] Open  [SHIFT+T] Classic  ") + "[ESC / " +
+                                       menus_key_label(s.c, "Menus") + "] Close",
+                                   s.border_bottom));
         for (size_t i = 0; i < panel.size() && i < out.size(); ++i) out[i] = panel[i];
-        m.spectro_skip[0] = 0; m.spectro_skip[1] = 0; m.spectro_skip[2] = static_cast<int>(out.size()); m.spectro_skip[3] = W;
-        if (m.gfx.active) m.gfx.crop = scope_pw;   // (the whole screen is the organigram: no picture under it)
-    } else
-    if (m.overlay != 0) {   // SHIFT+o / SHIFT+v overlay, centred over the finished screen
+        m.spectro_skip[0] = 0;
+        m.spectro_skip[1] = 0;
+        m.spectro_skip[2] = static_cast<int>(out.size());
+        m.spectro_skip[3] = W;
+        if (m.gfx.active) m.gfx.crop = scope_pw; // (the whole screen is the organigram: no picture under it)
+    } else if (m.overlay != 0) { // SHIFT+o / SHIFT+v overlay, centred over the finished screen
         std::vector<std::string> panel;
         int pw = 0;
-        if (m.overlay == 7) {   // the MENUS index, classic view: a regular overlay as big as its two columns need
-            const muisc::org::Tree tree = muisc::org::radio_tree();
-            muisc::org::Theme th;
-            th.line = s.border; th.path = s.header; th.key = s.legend; th.pending = s.vol_possible;   // (the boxes and branches off the path: the "remaining" colour, as the player takes its progress bar's)
-            th.key_text = [&](const muisc::org::Node& n) { return n.action ? menus_key_label(s.c, n.action) : std::string(); };
-            const std::string legend = std::string("[\u2191\u2193] Entry  [\u2190\u2192] Column  [ENTER] Open  [SHIFT+T] Tree  [ESC / ") + menus_key_label(s.c, "Menus") + "] Close";
-            const auto pnl = muisc::org::render_classic(tree, m.overlay_row, th, std::max(8, rows - 2), std::max(24, W - 6));
+        if (m.overlay == 7) { // the MENUS index, classic view: a regular overlay as big as its two columns need
+            const mousiki::org::Tree tree = mousiki::org::radio_tree();
+            mousiki::org::Theme th;
+            th.line = s.border;
+            th.path = s.header;
+            th.key = s.legend;
+            th.pending = s.vol_possible; // (the boxes and branches off the path: the "remaining" colour, as the player takes its progress bar's)
+            th.key_text = [&](const mousiki::org::Node& n) { return n.action ? menus_key_label(s.c, n.action) : std::string(); };
+            const std::string legend =
+                std::string("[\u2191\u2193] Entry  [\u2190\u2192] Column  [ENTER] Open  [SHIFT+T] Tree  [ESC / ") + menus_key_label(s.c, "Menus") + "] Close";
+            const auto pnl = mousiki::org::render_classic(tree, m.overlay_row, th, std::max(8, rows - 2), std::max(24, W - 6));
             int legend_w = 0;
-            for (size_t i = 0; i < legend.size();) { const unsigned char ch = static_cast<unsigned char>(legend[i]); i += ch < 0x80 ? 1 : ch >= 0xF0 ? 4 : ch >= 0xE0 ? 3 : 2; ++legend_w; }
+            for (size_t i = 0; i < legend.size();) {
+                const unsigned char ch = static_cast<unsigned char>(legend[i]);
+                i += ch < 0x80 ? 1 : ch >= 0xF0 ? 4 : ch >= 0xE0 ? 3 : 2;
+                ++legend_w;
+            }
             const int inner = std::max(pnl.inner_w, std::min(W - 4, legend_w + 2));
             pw = inner + 4;
             panel.push_back(box_top(s, pw, "MENUS & OVERLAYS", s.border));
@@ -852,19 +982,31 @@ std::vector<std::string> render_radio_frame_inner(const UiModel& m, const RadioS
             panel.push_back(box_bottom(s, pw, legend, s.border_bottom));
         } else {
             panel = build_overlay(s, m, st);
-        pw = m.overlay == 13 ? kChladniOverlayW : m.overlay == 11 ? kMdOverlayW : m.overlay == 10 ? kBarsOverlayW : m.overlay == 9 ? kAdevOverlayW : m.overlay == 8 ? kUpdateOverlayW : m.overlay == 6 ? kSpectroOverlayW : m.overlay == 5 ? kRecordOverlayW : m.overlay == 4 ? kEqOverlayW : m.overlay == 3 ? kSleepOverlayW : m.overlay == 1 ? kOsciOverlayW : kNormOverlayW;
+            pw = m.overlay == 13  ? kChladniOverlayW
+                : m.overlay == 11 ? kMdOverlayW
+                : m.overlay == 10 ? kBarsOverlayW
+                : m.overlay == 9  ? kAdevOverlayW
+                : m.overlay == 8  ? kUpdateOverlayW
+                : m.overlay == 6  ? kSpectroOverlayW
+                : m.overlay == 5  ? kRecordOverlayW
+                : m.overlay == 4  ? kEqOverlayW
+                : m.overlay == 3  ? kSleepOverlayW
+                : m.overlay == 1  ? kOsciOverlayW
+                                  : kNormOverlayW;
         }
         const int ph = static_cast<int>(panel.size());
         const int x = std::max(0, (W - pw) / 2);
-        const int y = m.overlay == 10 ? std::clamp(kPanelH + 2, 0, std::max(0, rows - ph))   // the spectrum bars overlay: under the upper pane, so the bars stay in view
-                    : m.overlay == 1 ? std::clamp(1, 0, std::max(0, rows - ph))   // oscilloscope options: second row, only grows downwards
-                                     : std::clamp((rows - ph) / 2 - (m.overlay == 7 ? 0 : 2), 0, std::max(0, rows - ph));
-        for (int i = 0; i < ph; ++i)
-            out[static_cast<size_t>(y + i)] = splice_line(out[static_cast<size_t>(y + i)], x, panel[static_cast<size_t>(i)], pw);
-        m.spectro_skip[0] = y; m.spectro_skip[1] = x; m.spectro_skip[2] = ph; m.spectro_skip[3] = pw;
+        const int y = m.overlay == 10
+            ? std::clamp(kPanelH + 2, 0, std::max(0, rows - ph)) // the spectrum bars overlay: under the upper pane, so the bars stay in view
+            : m.overlay == 1 ? std::clamp(1, 0, std::max(0, rows - ph)) // oscilloscope options: second row, only grows downwards
+                             : std::clamp((rows - ph) / 2 - (m.overlay == 7 ? 0 : 2), 0, std::max(0, rows - ph));
+        for (int i = 0; i < ph; ++i) out[static_cast<size_t>(y + i)] = splice_line(out[static_cast<size_t>(y + i)], x, panel[static_cast<size_t>(i)], pw);
+        m.spectro_skip[0] = y;
+        m.spectro_skip[1] = x;
+        m.spectro_skip[2] = ph;
+        m.spectro_skip[3] = pw;
         // ... and the columns an overlay covers stay free (an image is not covered by text drawn over it)
-        if (m.gfx.active && y < 1 + kPanelH && y + ph > 1 && x < scope_x + scope_pw && x + pw > scope_x)
-            m.gfx.crop = std::clamp(x + pw - scope_x, 0, scope_pw);
+        if (m.gfx.active && y < 1 + kPanelH && y + ph > 1 && x < scope_x + scope_pw && x + pw > scope_x) m.gfx.crop = std::clamp(x + pw - scope_x, 0, scope_pw);
     }
     if (m.gfx.active && m.gfx.crop != m.gfx_last_crop) { m.gfx.fresh = true; }
     m.gfx_last_crop = m.gfx.active ? m.gfx.crop : -1;
@@ -876,12 +1018,15 @@ std::vector<std::string> render_radio_frame_inner(const UiModel& m, const RadioS
 static std::vector<std::string> render_radio_frame_core(const UiModel& m, const RadioStatus& st, RadioEngine& engine, const RadioSettings& cfg_in);
 std::vector<std::string> render_radio_frame(const UiModel& m, const RadioStatus& st, RadioEngine& engine, const RadioSettings& cfg_in) {
     std::vector<std::string> v = render_radio_frame_core(m, st, engine, cfg_in);
-    if (cfg_in.sharp_corners)   // (sharp corners everywhere; the Settings screen is drawn sharp, so with the option on it gets the round ones)
-        for (std::string& row : v) { if (m.settings.open) muisc::roundify_corners(row); else muisc::sharpen_corners(row); }
-    muisc::terminal_font::use_corner_font(cfg_in.thick_borders > 0);
-    if (cfg_in.thick_borders > 0) {   // (thick round only when its small font could be put in place, else thick)
-        const int tb = muisc::terminal_font::corner_font_ready() ? 2 : 1;
-        for (std::string& row : v) muisc::thicken_borders(row, tb);
+    if (cfg_in.sharp_corners) // (sharp corners everywhere; the Settings screen is drawn sharp, so with the option on it gets the round ones)
+        for (std::string& row : v) {
+            if (m.settings.open) mousiki::roundify_corners(row);
+            else mousiki::sharpen_corners(row);
+        }
+    mousiki::terminal_font::use_corner_font(cfg_in.thick_borders > 0);
+    if (cfg_in.thick_borders > 0) { // (thick round only when its small font could be put in place, else thick)
+        const int tb = mousiki::terminal_font::corner_font_ready() ? 2 : 1;
+        for (std::string& row : v) mousiki::thicken_borders(row, tb);
     }
     return v;
 }
@@ -890,21 +1035,29 @@ static std::vector<std::string> render_radio_frame_core(const UiModel& m, const 
     // SHIFT+p in the theme picker: the normal main screen, drawn with the highlighted theme and kept still (the first frame
     // is stored and handed out again until the preview closes, the theme changes or the window is resized)
     const SettingsModel& sm0 = m.settings;
-    const bool peek = sm0.open && sm0.theme_peek && (sm0.theme_ui == 1 || sm0.theme_ui == 3) && sm0.theme_sel >= 0 &&
-                      sm0.theme_sel < static_cast<int>(sm0.theme_list.size());
+    const bool peek =
+        sm0.open && sm0.theme_peek && (sm0.theme_ui == 1 || sm0.theme_ui == 3) && sm0.theme_sel >= 0 && sm0.theme_sel < static_cast<int>(sm0.theme_list.size());
     static std::vector<std::string> peek_cache;
     static int peek_key = -1, peek_cols = 0, peek_rows = 0;
     if (peek && !peek_cache.empty() && peek_key == sm0.theme_sel && peek_cols == m.cols && peek_rows == m.rows) return peek_cache;
     if (!peek) peek_cache.clear();
     RadioSettings themed;
-    if (peek) { themed = cfg_in; theme_apply(themed, sm0.theme_list[static_cast<size_t>(sm0.theme_sel)]); }
+    if (peek) {
+        themed = cfg_in;
+        theme_apply(themed, sm0.theme_list[static_cast<size_t>(sm0.theme_sel)]);
+    }
     const RadioSettings& cfg = peek ? themed : cfg_in;
     std::vector<std::string> out = render_radio_frame_inner(m, st, engine, cfg, peek);
     auto keep = [&](std::vector<std::string> v) {
-        if (peek) { peek_cache = v; peek_key = sm0.theme_sel; peek_cols = m.cols; peek_rows = m.rows; }
+        if (peek) {
+            peek_cache = v;
+            peek_key = sm0.theme_sel;
+            peek_cols = m.cols;
+            peek_rows = m.rows;
+        }
         return v;
     };
-    if (!cfg.border_smooth || (m.settings.open && !peek)) return keep(std::move(out));   // the settings screen paints its own gradient
+    if (!cfg.border_smooth || (m.settings.open && !peek)) return keep(std::move(out)); // the settings screen paints its own gradient
     std::vector<std::string> glyphs = {"│", "─", "╭", "╮", "╰", "╯", "├", "┤", "┬", "┴", "┼", "┌", "└"};
     for (const std::string* g : {&cfg.box_upper_left, &cfg.box_upper_right, &cfg.box_lower_left, &cfg.box_lower_right, &cfg.box_vertical, &cfg.box_horizontal})
         if (!g->empty()) glyphs.push_back(*g);
@@ -915,7 +1068,7 @@ static std::vector<std::string> render_radio_frame_core(const UiModel& m, const 
 // The scope window (SHIFT+9): the values and colours of the style in use (braille or image), and "station: artist - title" as its title.
 void fill_scope_window_config(const RadioSettings& cfg, const RadioStatus& st, ScopeWinConfig& c) {
     const Style s(cfg);
-    const bool braille = cfg.osci_style == 0;   // the style set in the SHIFT+o overlay: braille = the terminal's dot grid, scaled up
+    const bool braille = cfg.osci_style == 0; // the style set in the SHIFT+o overlay: braille = the terminal's dot grid, scaled up
     const OsciSet& o = cfg.osci_set[braille ? 0 : 1];
     c.braille = braille ? 1 : 0;
     c.mode = static_cast<uint8_t>(std::clamp(cfg.osci_mode, 0, 4));
@@ -954,8 +1107,9 @@ void fill_spectro_window_config(const RadioSettings& cfg, const RadioStatus& st,
     spectro_win_pack(cfg.spectro, c);
     spectro_gradient_from(Style(cfg));
     const auto& pal = spectro_palette(cfg.spectro.scheme);
-    for (int h = 0; h < 256; ++h) for (int k = 0; k < 3; ++k) c.pal[h][k] = pal[static_cast<size_t>(h)][static_cast<size_t>(k)];
-    ScopeWinConfig sc;   // the title as the scope window has it
+    for (int h = 0; h < 256; ++h)
+        for (int k = 0; k < 3; ++k) c.pal[h][k] = pal[static_cast<size_t>(h)][static_cast<size_t>(k)];
+    ScopeWinConfig sc; // the title as the scope window has it
     fill_scope_window_config(cfg, st, sc);
     std::memcpy(c.title, sc.title, sizeof c.title);
 }
@@ -965,7 +1119,7 @@ void fill_spectro_window_config(const RadioSettings& cfg, const RadioStatus& st,
 // THE REMOTE APP'S PHONE SCREEN (src/remote_server.h): narrow and tall, built from the radio's own pieces.
 // ===========================================================================================
 std::vector<std::string> build_phone_screen(const UiModel& m, const RadioStatus& st, const RadioSettings& cfg, int W, int H,
-                                            std::vector<muisc::remote::net::Zone>& zones) {
+                                            std::vector<mousiki::remote::net::Zone>& zones) {
     const Style s(cfg);
     W = std::max(W, 40);
     const int inner = W - 4;
@@ -992,14 +1146,14 @@ std::vector<std::string> build_phone_screen(const UiModel& m, const RadioStatus&
     const int top_pad = std::max(0, H - need()) / 2;
 
     std::vector<std::string> out;
-    auto row = [&](const std::string& content) {
-        out.push_back(box_line(s, content + spaces(inner - vis(content)) + kReset, s.border));
-    };
+    auto row = [&](const std::string& content) { out.push_back(box_line(s, content + spaces(inner - vis(content)) + kReset, s.border)); };
     auto sep = [&](const std::string& label) {
         const std::string head = "├" + s.c.box_horizontal + " " + label + " ";
         out.push_back(s.border + head + s.border + repeat(s.c.box_horizontal, std::max(0, W - 1 - display_width(head))) + "┤" + kReset);
     };
-    struct Btn { std::string key, label, cmd, arg; };
+    struct Btn {
+        std::string key, label, cmd, arg;
+    };
     auto boxes = [&](const std::vector<Btn>& b) {
         const int n = static_cast<int>(b.size());
         const int bw = std::max(10, (W - 2) / n);
@@ -1021,8 +1175,10 @@ std::vector<std::string> build_phone_screen(const UiModel& m, const RadioStatus&
     };
     auto gradient = [&](std::vector<std::string> v) {
         if (!cfg.border_smooth) return v;
-        std::vector<std::string> glyphs = {"\u2502", "\u2500", "\u256d", "\u256e", "\u2570", "\u256f", "\u251c", "\u2524", "\u252c", "\u2534", "\u253c", "\u250c", "\u2514"};
-        for (const std::string* g : {&cfg.box_upper_left, &cfg.box_upper_right, &cfg.box_lower_left, &cfg.box_lower_right, &cfg.box_vertical, &cfg.box_horizontal})
+        std::vector<std::string> glyphs = {"\u2502", "\u2500", "\u256d", "\u256e", "\u2570", "\u256f", "\u251c",
+                                           "\u2524", "\u252c", "\u2534", "\u253c", "\u250c", "\u2514"};
+        for (const std::string* g :
+             {&cfg.box_upper_left, &cfg.box_upper_right, &cfg.box_lower_left, &cfg.box_lower_right, &cfg.box_vertical, &cfg.box_horizontal})
             if (!g->empty()) glyphs.push_back(*g);
         return border_gradient::apply(v, ansi_fg(cfg.border_top), ansi_fg(cfg.border_bottom), glyphs,
                                       [&](float t) { return gradient_fg(cfg.border_top, cfg.border_bottom, t); });
@@ -1033,7 +1189,7 @@ std::vector<std::string> build_phone_screen(const UiModel& m, const RadioStatus&
         const std::vector<Station> none;
         const std::vector<Station>& all = m.stations ? *m.stations : none;
         const int n = static_cast<int>(all.size());
-        const int per = muisc::remote::net::phone_list_rows(H);
+        const int per = mousiki::remote::net::phone_list_rows(H);
         const int pages = std::max(1, (n + per - 1) / per);
         const int page = std::clamp(m.phone_page, 0, pages - 1);
         out.push_back(box_top(s, W, "STATIONS (" + std::to_string(n) + ")  page " + std::to_string(page + 1) + "/" + std::to_string(pages), s.border));
@@ -1042,11 +1198,16 @@ std::vector<std::string> build_phone_screen(const UiModel& m, const RadioStatus&
         row("");
         for (int i = 0; i < per; ++i) {
             const int k = page * per + i;
-            if (k >= n) { row(""); row(""); continue; }
+            if (k >= n) {
+                row("");
+                row("");
+                continue;
+            }
             const Station& stn = all[static_cast<size_t>(k)];
             const bool on = k == st.tuned_index && tuned;
             const std::string name_col = on ? s.list_playing : s.val;
-            row(s.key + pad_right(std::to_string(k + 1), 4) + kReset + name_col + truncate_str((on ? "\u25b6 " : "") + shown_text(stn.name), inner - 4) + kReset);
+            row(s.key + pad_right(std::to_string(k + 1), 4) + kReset + name_col + truncate_str((on ? "\u25b6 " : "") + shown_text(stn.name), inner - 4) +
+                kReset);
             std::string info = stn.genre;
             const std::string codec = (stn.bitrate_hint > 0 ? std::to_string(stn.bitrate_hint) + "k " : std::string()) + stn.codec_hint;
             if (!codec.empty()) info += (info.empty() ? "" : "  |  ") + codec;
@@ -1069,11 +1230,15 @@ std::vector<std::string> build_phone_screen(const UiModel& m, const RadioStatus&
     {
         // the modes that are on, in the order of the mode key; the one in use in brackets; a tap on another one goes to it
         static const char* const kNames[3] = {"PLAYER", "RADIO", "BOOKS"};
-        const muisc::ModeConfig mc = muisc::read_mode_config();
+        const mousiki::ModeConfig mc = mousiki::read_mode_config();
         int mypos = 0;
-        for (int i = 0; i < 3; ++i) if (mc.order[i] == 1) mypos = i;
+        for (int i = 0; i < 3; ++i)
+            if (mc.order[i] == 1) mypos = i;
         std::string tabs;
-        struct Tab { int x, w; const char* arg; };
+        struct Tab {
+            int x, w;
+            const char* arg;
+        };
         std::vector<Tab> hits;
         for (int i = 0; i < 3; ++i) {
             const int m = mc.order[i];
@@ -1086,7 +1251,8 @@ std::vector<std::string> build_phone_screen(const UiModel& m, const RadioStatus&
         const std::string hint = s.legend + "Switch >>" + kReset;
         row(tabs + spaces(inner - vis(tabs) - vis(hint)) + hint);
         const int ty = static_cast<int>(out.size()) - 1;
-        for (const Tab& t : hits) if (*t.arg) zones.push_back({2 + t.x, ty, t.w, 1, "switch-mode", t.arg});
+        for (const Tab& t : hits)
+            if (*t.arg) zones.push_back({2 + t.x, ty, t.w, 1, "switch-mode", t.arg});
         zones.push_back({2 + inner - vis(hint), ty, vis(hint), 1, "switch-mode", ""});
     }
 
@@ -1096,7 +1262,7 @@ std::vector<std::string> build_phone_screen(const UiModel& m, const RadioStatus&
         const int left = std::max(0, (inner - kLeftW) / 2);
         const int y0 = static_cast<int>(out.size());
         for (const std::string& r : sign) row(spaces(left) + r);
-        zones.push_back({2 + left, y0, kLeftW, kPanelH, "play-pause", ""});   // the sign: pause / resume
+        zones.push_back({2 + left, y0, kLeftW, kPanelH, "play-pause", ""}); // the sign: pause / resume
     }
 
     // station info
@@ -1131,12 +1297,12 @@ std::vector<std::string> build_phone_screen(const UiModel& m, const RadioStatus&
     {
         std::string state;
         switch (st.state) {
-            case StreamState::Live:         state = st.timeshift_paused ? "PAUSED" : st.timeshift_shifted ? "TIMESHIFT" : "LIVE"; break;
-            case StreamState::Connecting:   state = "CONNECTING"; break;
-            case StreamState::Buffering:    state = "BUFFERING"; break;
+            case StreamState::Live: state = st.timeshift_paused ? "PAUSED" : st.timeshift_shifted ? "TIMESHIFT" : "LIVE"; break;
+            case StreamState::Connecting: state = "CONNECTING"; break;
+            case StreamState::Buffering: state = "BUFFERING"; break;
             case StreamState::Reconnecting: state = "RECONNECTING"; break;
-            case StreamState::Failed:       state = "OFFLINE"; break;
-            default:                        state = "IDLE"; break;
+            case StreamState::Failed: state = "OFFLINE"; break;
+            default: state = "IDLE"; break;
         }
         std::vector<Seg> foot = {{s.border, "[ " + state + " ]"}};
         if (st.timeshift_shifted && st.behind_sec >= 1.0) {
@@ -1146,7 +1312,10 @@ std::vector<std::string> build_phone_screen(const UiModel& m, const RadioStatus&
             foot.push_back({"", s.c.box_horizontal});
             foot.push_back({s.border, t});
         }
-        if (st.muted) { foot.push_back({"", s.c.box_horizontal}); foot.push_back({s.border, "[ MUTED ]"}); }
+        if (st.muted) {
+            foot.push_back({"", s.c.box_horizontal});
+            foot.push_back({s.border, "[ MUTED ]"});
+        }
         out.push_back(box_edge(s, false, W, foot, s.border_bottom));
     }
 
@@ -1157,9 +1326,8 @@ std::vector<std::string> build_phone_screen(const UiModel& m, const RadioStatus&
         const int bars = 20, hashes = std::clamp(st.volume * bars / 100, 0, bars);
         std::string fill;
         for (const Seg& g : volume_fill_segs(s, hashes)) fill += g.ansi + g.text + kReset;
-        const std::string v = s.border + "VOLUME BAR:[" + kReset + fill +
-                              s.vol_possible + std::string(static_cast<size_t>(bars - hashes), '-') + kReset + s.border + "]" + kReset + " " +
-                              (st.muted ? std::string("muted") : std::to_string(st.volume) + "%");
+        const std::string v = s.border + "VOLUME BAR:[" + kReset + fill + s.vol_possible + std::string(static_cast<size_t>(bars - hashes), '-') + kReset +
+            s.border + "]" + kReset + " " + (st.muted ? std::string("muted") : std::to_string(st.volume) + "%");
         const int left = std::max(0, (W - vis(v)) / 2);
         out.push_back(spaces(left) + v + spaces(W - left - vis(v)));
         zones.push_back({left, static_cast<int>(out.size()) - 1, vis(v), 1, "toggle-mute", ""});
@@ -1167,13 +1335,12 @@ std::vector<std::string> build_phone_screen(const UiModel& m, const RadioStatus&
     for (int i = 0; i < gap; ++i) out.push_back(spaces(W));
     boxes({{"#", "RANDOM", "shuffle", ""}, {"p", st.muted ? "UNMUTE" : "MUTE", "toggle-mute", ""}, {"x", "STOP", "stop", ""}});
     boxes({{"-", "VOL -", "volume-down", ""}, {"}", "LIVE", "live", ""}, {"+", "VOL +", "volume-up", ""}});
-    boxes({{"m", m.shuffle ? "MODE: S" : "MODE: L", "playback-mode", ""}, {"SHIFT+l", "STATIONS", "remote-view", "1"},
-           {"", "MANUAL", "@manual", ""}});
+    boxes({{"m", m.shuffle ? "MODE: S" : "MODE: L", "playback-mode", ""}, {"SHIFT+l", "STATIONS", "remote-view", "1"}, {"", "MANUAL", "@manual", ""}});
 
     while (static_cast<int>(out.size()) < H) out.push_back(spaces(W));
     if (static_cast<int>(out.size()) > H) out.resize(static_cast<size_t>(H));
     // a screen too short for everything: what was cut off cannot be tapped either
-    zones.erase(std::remove_if(zones.begin(), zones.end(), [&](const muisc::remote::net::Zone& z) { return z.y + z.h > H || z.x + z.w > W; }), zones.end());
+    zones.erase(std::remove_if(zones.begin(), zones.end(), [&](const mousiki::remote::net::Zone& z) { return z.y + z.h > H || z.x + z.w > W; }), zones.end());
     if (!cfg.border_smooth) return out;
     std::vector<std::string> glyphs = {"│", "─", "╭", "╮", "╰", "╯", "├", "┤", "┬", "┴", "┼", "┌", "└"};
     for (const std::string* g : {&cfg.box_upper_left, &cfg.box_upper_right, &cfg.box_lower_left, &cfg.box_lower_right, &cfg.box_vertical, &cfg.box_horizontal})
@@ -1182,4 +1349,4 @@ std::vector<std::string> build_phone_screen(const UiModel& m, const RadioStatus&
                                   [&](float t) { return gradient_fg(cfg.border_top, cfg.border_bottom, t); });
 }
 
-} // namespace muisc::radio
+} // namespace mousiki::radio

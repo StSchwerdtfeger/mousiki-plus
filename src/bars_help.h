@@ -3,14 +3,15 @@
 #pragma once
 #include <string>
 
-namespace muisc {
+namespace mousiki {
 
 inline std::string bars_help(const std::string& key) {
     if (key == "onoff") return "The bars under the meta data / station info: on or off.";
     if (key == "style") return "Classic: the block bars, two rows high. Hi-Fi: a finer picture, four rows high, with the options below.";
     if (key == "hifires") return "Fine: every column of the bars is one band. Rough: two columns share one band (calmer, wider bars).";
     if (key == "hifichan") return "Stereo: the left channel above, the right below the middle line. Mono: both channels together.";
-    if (key == "hificolor") return "Gradient: the colours of the bars' gradient from left to right. Corresponding: each bar takes the colour of its loudness, as the spectrogram.";
+    if (key == "hificolor")
+        return "Gradient: the colours of the bars' gradient from left to right. Corresponding: each bar takes the colour of its loudness, as the spectrogram.";
     if (key == "hifiscale") return "How tall the bars may grow: full height down to very low. Lower bars leave more room under the meta data.";
     if (key == "hifiadapt") return "On: the height follows the loudness of the track, so quiet music is as tall as loud music.";
     if (key == "hifisplit") return "Add: a gap between the left and the right channel. Remove: they touch at the middle line.";
@@ -24,4 +25,4 @@ inline std::string bars_help(const std::string& key) {
     return std::string();
 }
 
-}  // namespace muisc
+}  // namespace mousiki

@@ -5,7 +5,7 @@
 #include "console_log.h"
 #include "utf8_util.h"
 
-namespace muisc::radio::detail {
+namespace mousiki::radio::detail {
 
 namespace {
 
@@ -23,7 +23,10 @@ std::string first_command(const std::string& text) {
     return std::string();
 }
 
-struct OutLine { int kind; std::string text; };   // 0 reply, 1 typed line, 2 error
+struct OutLine {
+    int kind;
+    std::string text;
+};   // 0 reply, 1 typed line, 2 error
 
 // The typed lines and their replies, wrapped to `w` columns, the newest last.
 std::vector<OutLine> wrapped_out(const std::vector<std::string>& out, int w) {
@@ -52,9 +55,12 @@ std::vector<std::string> cli_pane_rows(const Style& s, const UiModel& m, int inn
         for (size_t k = 0; k < o.shown.size() && static_cast<int>(v.size()) < rows; ++k) {
             const size_t i = static_cast<size_t>(o.shown[k]);
             const std::string cmd = i < o.texts.size() ? first_command(o.texts[i]) : std::string();
-            v.push_back(seg_line({{s.list, pad_right(truncate_str(o.names[i], nw), nw) + "  "}, {s.header, pad_right(truncate_str(cmd, std::max(1, inner - nw - 2)), std::max(1, inner - nw - 2))}}, inner));
+            v.push_back(seg_line({{s.list, pad_right(truncate_str(o.names[i], nw), nw) + "  "},
+                                  {s.header, pad_right(truncate_str(cmd, std::max(1, inner - nw - 2)), std::max(1, inner - nw - 2))}},
+                                 inner));
         }
-        if (o.shown.empty() && rows > 0) v.push_back(seg_line({{s.header, o.names.empty() ? "no scripts yet: ENTER opens the script overlay, [n] makes one" : "no script matches"}}, inner));
+        if (o.shown.empty() && rows > 0)
+            v.push_back(seg_line({{s.header, o.names.empty() ? "no scripts yet: ENTER opens the script overlay, [n] makes one" : "no script matches"}}, inner));
         while (static_cast<int>(v.size()) < rows) v.push_back(blank());
         foot = std::to_string(o.shown.size()) + (o.shown.size() == 1 ? " script" : " scripts") + "   ENTER: open";
         return v;
@@ -86,11 +92,18 @@ std::vector<std::string> build_console(const Style& s, const UiModel& m, int W, 
     int log_rows = 3, status_rows = 0, cli_rows = 0;
     {
         const int avail3 = rows - 6;
-        if (avail3 - kCliRows - 3 >= 2) { cli_rows = kCliRows; status_rows = std::clamp(avail3 - kCliRows - 3, 2, 8); log_rows = avail3 - kCliRows - status_rows; }
-        else if (rows - 4 - kCliRows >= 3) { cli_rows = kCliRows; log_rows = rows - 4 - kCliRows; }
-        else log_rows = std::max(1, rows - 2);
+        if (avail3 - kCliRows - 3 >= 2) {
+            cli_rows = kCliRows;
+            status_rows = std::clamp(avail3 - kCliRows - 3, 2, 8);
+            log_rows = avail3 - kCliRows - status_rows;
+        } else if (rows - 4 - kCliRows >= 3) {
+            cli_rows = kCliRows;
+            log_rows = rows - 4 - kCliRows;
+        } else log_rows = std::max(1, rows - 2);
     }
-    c.has[0] = true; c.has[1] = status_rows >= 2; c.has[2] = cli_rows > 0;
+    c.has[0] = true;
+    c.has[1] = status_rows >= 2;
+    c.has[2] = cli_rows > 0;
     const int fpane = c.has[c.pane] ? c.pane : 0;   // (the box that has the keys, when the window has no room for it: the log)
     const bool two = status_rows >= 2 || cli_rows > 0;   // (more than one box: the focus mark shows)
     std::vector<std::string> out;
@@ -102,12 +115,15 @@ std::vector<std::string> build_console(const Style& s, const UiModel& m, int W, 
         out.push_back(box_top(s, W, title + (focus ? " \xE2\x97\x80" : ""), s.border));
         for (int r = 0; r < n_rows; ++r) {
             const int i = n - n_rows - up + r;
-            out.push_back(box_line(s, i >= 0 && i < n ? seg_line({{s.list, pad_right(truncate_str(lines[static_cast<size_t>(i)], inner), inner)}}, inner) : spaces(inner), s.border));
+            out.push_back(
+                box_line(s, i >= 0 && i < n ? seg_line({{s.list, pad_right(truncate_str(lines[static_cast<size_t>(i)], inner), inner)}}, inner) : spaces(inner),
+                         s.border));
         }
         out.push_back(box_bottom(s, W, up > 0 ? "scrolled up " + std::to_string(up) + (foot.empty() ? std::string() : " | " + foot) : foot, s.border_bottom));
     };
     const std::string tab_hint = "[TAB] other box | [↑↓] scroll | [HOME/END] | [v] verbose log | [ESC] close";
-    pane(std::string("CONSOLE / LOGS") + (verbose ? " (verbose)" : ""), ConsoleLog::instance().lines(), log_rows, 0, !two ? "[↑↓] scroll | [v] verbose log | [ESC] close" : std::string());
+    pane(std::string("CONSOLE / LOGS") + (verbose ? " (verbose)" : ""), ConsoleLog::instance().lines(), log_rows, 0,
+         !two ? "[↑↓] scroll | [v] verbose log | [ESC] close" : std::string());
     if (status_rows >= 2) pane("STATUS MESSAGES", c.status, status_rows, 1, cli_rows == 0 ? tab_hint : std::string());
     if (cli_rows > 0) {
         const bool focus = fpane == 2;
@@ -120,7 +136,8 @@ std::vector<std::string> build_console(const Style& s, const UiModel& m, int W, 
             out.push_back(box_line(s, i >= 0 && i < n ? out_row(s, lines[static_cast<size_t>(i)], inner) : spaces(inner), s.border));
         }
         out.push_back(box_line(s, field_row(s.search_idle, "> ", c.buf, c.edit, focus, inner, c.note, s.legend, false, s.search), s.border));
-        out.push_back(box_bottom(s, W, focus ? "[ENTER] run | [↑↓] history | [CTRL+RIGHT] complete | [TAB] next box | [ESC] clear, then close" : tab_hint, s.border_bottom));
+        out.push_back(box_bottom(s, W, focus ? "[ENTER] run | [↑↓] history | [CTRL+RIGHT] complete | [TAB] next box | [ESC] clear, then close" : tab_hint,
+                                 s.border_bottom));
     }
     while (static_cast<int>(out.size()) < rows) out.push_back(spaces(W));
     return out;
@@ -139,10 +156,12 @@ std::vector<std::string> build_cliov(const Style& s, const UiModel& m, int W, in
 
     std::vector<std::string> L, R;
     L.push_back(box_top(s, lw, "SCRIPTS (" + std::to_string(o.shown.size()) + ")" + (o.focus == 0 ? " \xE2\x97\x80" : ""), s.border));
-    if (o.prompt == 1 || o.prompt == 2) L.push_back(box_line(s, field_row(s.search_idle, "name: ", o.name_buf, o.nedit, true, linner, "", s.legend, false, s.search), s.border));
+    if (o.prompt == 1 || o.prompt == 2)
+        L.push_back(box_line(s, field_row(s.search_idle, "name: ", o.name_buf, o.nedit, true, linner, "", s.legend, false, s.search), s.border));
     else if (o.filtering) L.push_back(box_line(s, field_row(s.search_idle, "/ ", o.filter, o.fedit, true, linner, "", s.legend, false, s.search), s.border));
     else {
-        const std::string t = o.filter.empty() ? (o.note.empty() ? std::string("[/] search names and text") : o.note) : "/ " + o.filter + (o.note.empty() ? std::string() : "  " + o.note);
+        const std::string t = o.filter.empty() ? (o.note.empty() ? std::string("[/] search names and text") : o.note)
+                                               : "/ " + o.filter + (o.note.empty() ? std::string() : "  " + o.note);
         L.push_back(box_line(s, seg_line({{s.header, pad_right(truncate_str(t, linner), linner)}}, linner), s.border));
     }
     const int list_rows = inner_rows - 1;
@@ -154,7 +173,10 @@ std::vector<std::string> build_cliov(const Style& s, const UiModel& m, int W, in
     o.scroll = scroll;
     for (int r = 0; r < list_rows; ++r) {
         const int i = scroll + r;
-        if (i >= total) { L.push_back(box_line(s, spaces(linner), s.border)); continue; }
+        if (i >= total) {
+            L.push_back(box_line(s, spaces(linner), s.border));
+            continue;
+        }
         const std::string& nm = o.names[static_cast<size_t>(o.shown[static_cast<size_t>(i)])];
         std::string label = nm;
         if (nm == "startup") label += "  (runs at the start)";
@@ -163,7 +185,8 @@ std::vector<std::string> build_cliov(const Style& s, const UiModel& m, int W, in
         const std::string text = std::string(i == sel ? (o.focus == 0 ? "> " : "- ") : "  ") + truncate_str(label, linner - 2);
         L.push_back(box_line(s, seg_line({{i == sel && o.focus == 0 ? s.list_cursor : s.list, pad_right(text, linner)}}, linner), s.border));
     }
-    auto legend_text = [](const std::vector<std::string>& items, const std::string& sep, int cols) {   // as many commands as fit, in the order of their importance
+    auto legend_text = [](const std::vector<std::string>& items, const std::string& sep,
+                          int cols) {   // as many commands as fit, in the order of their importance
         std::string t;
         for (const std::string& it : items) {
             const std::string add = t.empty() ? it : sep + it;
@@ -175,13 +198,21 @@ std::vector<std::string> build_cliov(const Style& s, const UiModel& m, int W, in
     std::string lib_leg = "[TAB] library";
     if (o.focus == 0) {
         lib_leg = legend_text({"[n]ew", "[m] rename", "[x] del", "[r]un", "[h]elp", "[ENTER] load", "[/] search", "[TAB] editor"}, " ", lw - 5);
-        for (const char* v : {"[n]ew [m] rename [x] del [r]un [h]elp", "[n]ew [m]ren [x]del [r]un [h]elp", "[n]ew [m]ren [x]del [r]un [h]", "[n]ew [m]ren [x]del [h]elp", "[n] [m] [x] [r] [h]"})
-            if (display_width(v) <= lw - 5) { lib_leg = v; break; }
+        for (const char* v : {"[n]ew [m] rename [x] del [r]un [h]elp", "[n]ew [m]ren [x]del [r]un [h]elp", "[n]ew [m]ren [x]del [r]un [h]",
+                              "[n]ew [m]ren [x]del [h]elp", "[n] [m] [x] [r] [h]"})
+            if (display_width(v) <= lw - 5) {
+                lib_leg = v;
+                break;
+            }
     }
     L.push_back(box_bottom(s, lw, lib_leg, s.border_bottom));
 
     const std::vector<std::string> cmds = o.help_open ? radio_command_list() : std::vector<std::string>();
-    R.push_back(box_top(s, rw, o.help_open ? "COMMANDS (" + std::to_string(cmds.size()) + ")  \xE2\x97\x80" : std::string("EDITOR  ") + (o.cur.empty() ? "(no script: [n] in the library)" : o.cur + ".cli") + (o.dirty ? " *" : "") + (o.focus == 1 ? " \xE2\x97\x80" : ""), s.border));
+    R.push_back(box_top(s, rw,
+                        o.help_open ? "COMMANDS (" + std::to_string(cmds.size()) + ")  \xE2\x97\x80"
+                                    : std::string("EDITOR  ") + (o.cur.empty() ? "(no script: [n] in the library)" : o.cur + ".cli") + (o.dirty ? " *" : "") +
+                                (o.focus == 1 ? " \xE2\x97\x80" : ""),
+                        s.border));
     const int total_lines = static_cast<int>(o.lines.size());
     int top = std::clamp(o.top, 0, std::max(0, total_lines - ed_rows));
     if (o.cy < top) top = o.cy;
@@ -199,7 +230,10 @@ std::vector<std::string> build_cliov(const Style& s, const UiModel& m, int W, in
         const int ucol = std::min<int>(uw, std::max(10, rinner * 2 / 5));
         for (int r = 0; r < ed_rows; ++r) {
             const int i = htop + r;
-            if (i >= total) { R.push_back(box_line(s, spaces(rinner), s.border)); continue; }
+            if (i >= total) {
+                R.push_back(box_line(s, spaces(rinner), s.border));
+                continue;
+            }
             const std::string& c = cmds[static_cast<size_t>(i)];
             const size_t tab = c.find('\t');
             std::string use = truncate_str(c.substr(0, tab), ucol);
@@ -208,21 +242,30 @@ std::vector<std::string> build_cliov(const Style& s, const UiModel& m, int W, in
             R.push_back(box_line(s, seg_line({{i == o.help_sel ? s.list_cursor : s.list, pad_right(truncate_str(row, rinner), rinner)}}, rinner), s.border));
         }
     } else
-    for (int r = 0; r < ed_rows; ++r) {
-        const int i = top + r;
-        if (i >= total_lines) { R.push_back(box_line(s, spaces(rinner), s.border)); continue; }
-        char num[16];
-        std::snprintf(num, sizeof num, "%3d ", i + 1);
-        if (o.focus == 1 && o.mark >= 0 && i >= std::min(o.mark, o.cy) && i <= std::max(o.mark, o.cy)) {   // a marked line
-            R.push_back(box_line(s, s.header + num + kReset + seg_line({{s.list_cursor, pad_right(truncate_str(o.lines[static_cast<size_t>(i)], text_w), text_w)}}, text_w), s.border));
-        } else if (i == o.cy && o.focus == 1) {
-            EditState e; e.caret = o.cx; e.anchor = o.anchor;
-            const EditPaint p = paint_edit_field(o.lines[static_cast<size_t>(i)], e, text_w, std::string(), true);
-            R.push_back(box_line(s, s.header + num + kReset + p.s + spaces(std::max(0, text_w - p.cols)), s.border));
-        } else {
-            R.push_back(box_line(s, s.header + num + kReset + seg_line({{s.list, pad_right(truncate_str(o.lines[static_cast<size_t>(i)], text_w), text_w)}}, text_w), s.border));
+        for (int r = 0; r < ed_rows; ++r) {
+            const int i = top + r;
+            if (i >= total_lines) {
+                R.push_back(box_line(s, spaces(rinner), s.border));
+                continue;
+            }
+            char num[16];
+            std::snprintf(num, sizeof num, "%3d ", i + 1);
+            if (o.focus == 1 && o.mark >= 0 && i >= std::min(o.mark, o.cy) && i <= std::max(o.mark, o.cy)) {   // a marked line
+                R.push_back(box_line(
+                    s, s.header + num + kReset + seg_line({{s.list_cursor, pad_right(truncate_str(o.lines[static_cast<size_t>(i)], text_w), text_w)}}, text_w),
+                    s.border));
+            } else if (i == o.cy && o.focus == 1) {
+                EditState e;
+                e.caret = o.cx;
+                e.anchor = o.anchor;
+                const EditPaint p = paint_edit_field(o.lines[static_cast<size_t>(i)], e, text_w, std::string(), true);
+                R.push_back(box_line(s, s.header + num + kReset + p.s + spaces(std::max(0, text_w - p.cols)), s.border));
+            } else {
+                R.push_back(box_line(
+                    s, s.header + num + kReset + seg_line({{s.list, pad_right(truncate_str(o.lines[static_cast<size_t>(i)], text_w), text_w)}}, text_w),
+                    s.border));
+            }
         }
-    }
     {
         std::string sep = "\xE2\x94\x80\xE2\x94\x80 OUTPUT ";
         const int fill = std::max(0, rinner - 10);
@@ -231,14 +274,17 @@ std::vector<std::string> build_cliov(const Style& s, const UiModel& m, int W, in
         const int n = static_cast<int>(o.out.size());
         for (int r = 0; r < out_rows; ++r) {
             const int i = n - out_rows + r;
-            R.push_back(box_line(s, seg_line({{s.list, pad_right(truncate_str(i >= 0 && i < n ? o.out[static_cast<size_t>(i)] : std::string(), rinner), rinner)}}, rinner), s.border));
+            R.push_back(box_line(
+                s, seg_line({{s.list, pad_right(truncate_str(i >= 0 && i < n ? o.out[static_cast<size_t>(i)] : std::string(), rinner), rinner)}}, rinner),
+                s.border));
         }
     }
     std::vector<std::string> items = {"[CTRL+S] save", "[CTRL+R] run", "[SHIFT+↑↓] mark lines", "[TAB] library", "[ESC] close"};
     if (o.focus == 1 && o.mark >= 0) items = {"[CTRL+C] copy", "[CTRL+X] cut", "[DEL] delete", "[CTRL+V] replace", "[ESC] unmark"};
     if (o.help_open) items = {"[↑↓] scroll", "[PgUp/PgDn] page", "[HOME/END]", "[ESC] back"};
     const std::string leg = legend_text(items, " | ", rw - 4);
-    R.push_back(box_bottom(s, rw, o.focus == 1 && o.mark < 0 && !o.help_open && !o.note.empty() && o.prompt == 0 ? truncate_str(o.note, rw - 6) : leg, s.border_bottom));
+    R.push_back(box_bottom(s, rw, o.focus == 1 && o.mark < 0 && !o.help_open && !o.note.empty() && o.prompt == 0 ? truncate_str(o.note, rw - 6) : leg,
+                           s.border_bottom));
 
     std::vector<std::string> out;
     for (size_t i = 0; i < L.size() && i < R.size(); ++i) out.push_back(L[i] + R[i]);
@@ -246,4 +292,4 @@ std::vector<std::string> build_cliov(const Style& s, const UiModel& m, int W, in
     return out;
 }
 
-}  // namespace muisc::radio::detail
+}  // namespace mousiki::radio::detail

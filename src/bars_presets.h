@@ -2,9 +2,12 @@
 // their own three values and use the same presets. Shared by the player and the radio.
 #pragma once
 
-namespace muisc {
+namespace mousiki {
 
-struct BarsPreset { const char* name; int fluidity, degradation, viscosity; };
+struct BarsPreset {
+    const char* name;
+    int fluidity, degradation, viscosity;
+};
 inline constexpr BarsPreset kBarsPresets[4] = {
     {"lively", 2, 9, 1},     // snappy rise, quick fall, bars independent
     {"default", 10, 8, 3},   // what the bars did before presets existed
@@ -20,4 +23,4 @@ inline int bars_preset_of(int fluidity, int degradation, int viscosity) {
 }
 inline const char* bars_preset_name(int i) { return i >= 0 && i < 4 ? kBarsPresets[i].name : "custom"; }
 
-}  // namespace muisc
+}  // namespace mousiki

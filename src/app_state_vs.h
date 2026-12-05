@@ -3,7 +3,7 @@
 #pragma once
 #include "app.h"
 
-namespace muisc {
+namespace mousiki {
 
 struct App::VsState {
     // SEARCH YT
@@ -19,4 +19,4 @@ struct App::VsState {
     void video_search_start();
 };
 
-} // namespace muisc
+} // namespace mousiki

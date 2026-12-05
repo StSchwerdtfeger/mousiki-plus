@@ -3,14 +3,16 @@
 #include "lib_filter.h"
 #include "text_edit.h"
 
-using namespace muisc;
+using namespace mousiki;
 
 namespace {
-LibFilterRow row(const std::string& artist, const std::string& title, const std::string& album, const std::string& year,
-                 const std::string& path) {
+LibFilterRow row(const std::string& artist, const std::string& title, const std::string& album, const std::string& year, const std::string& path) {
     LibFilterRow r;
-    r.artist = normalize_for_search(artist); r.title = normalize_for_search(title); r.album = normalize_for_search(album);
-    r.year = year; r.path = normalize_for_search(path);
+    r.artist = normalize_for_search(artist);
+    r.title = normalize_for_search(title);
+    r.album = normalize_for_search(album);
+    r.year = year;
+    r.path = normalize_for_search(path);
     const size_t slash = path.rfind('/'), dot = path.rfind('.');
     r.file = normalize_for_search(path.substr(slash + 1, dot - slash - 1));
     const size_t prev = path.rfind('/', slash - 1);
@@ -95,8 +97,16 @@ TEST(lib_filter_permanent_filters_are_kept_in_a_file) {
 TEST(lib_filter_genre_and_several_words_with_commas) {
     LibFilterRow r = row("John Coltrane", "Blue Train", "Blue Train", "1958", "/music/Jazz/Coltrane/01 Blue Train.flac");
     r.genre = normalize_for_search("Hard Bop");
-    CHECK(lib_filter_needs_genre([&] { std::vector<LibFilterTerm> t; parse_lib_filter("genre:jazz", t); return t; }()));
-    CHECK(!lib_filter_needs_genre([&] { std::vector<LibFilterTerm> t; parse_lib_filter("jazz", t); return t; }()));
+    CHECK(lib_filter_needs_genre([&] {
+        std::vector<LibFilterTerm> t;
+        parse_lib_filter("genre:jazz", t);
+        return t;
+    }()));
+    CHECK(!lib_filter_needs_genre([&] {
+        std::vector<LibFilterTerm> t;
+        parse_lib_filter("jazz", t);
+        return t;
+    }()));
     CHECK(match("genre:bop", r));
     CHECK(match("genre:rock,jazz,bop", r));              // any of the words
     CHECK(!match("genre:rock,jazz", r));

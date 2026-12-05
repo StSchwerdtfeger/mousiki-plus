@@ -6,7 +6,7 @@
 #include "cover_store.h"
 #include "video_fx.h"
 
-namespace muisc {
+namespace mousiki {
 
 struct Settings;
 
@@ -32,11 +32,15 @@ int video_pic_width_of(int res, bool sixel, int source_w, int sixel_pct);
 
 // The pictures of the big video overlay. kind 0: the video (or MilkDrop, main_md) with the oscilloscope / spectrogram beside it as
 // has_o / has_s say; 1: the quartet (video, MilkDrop, oscilloscope, spectrogram); 2: MilkDrop and the video side by side.
-struct VideoFullLayout { int kind = 0; bool main_md = false, source_md = false, has_o = false, has_s = false, md_ok = false; int video_l = 0; };
+struct VideoFullLayout {
+    int kind = 0;
+    bool main_md = false, source_md = false, has_o = false, has_s = false, md_ok = false;
+    int video_l = 0;
+};
 inline bool video_layout_has_osci(int layout) { return layout == 1 || layout == 3; }
 inline bool video_layout_has_spectro(int layout) { return layout == 2 || layout == 3; }
 // `video_layout`: Video Layout (0..4, 4 the quartet); `milkdrop_layout`: MilkDrop Layout (0..4); `md_ok`: MilkDrop can be shown;
 // `wants_md`: the overlay shows MilkDrop (the m key, or "MilkDrop When No Video").
 VideoFullLayout video_full_layout(int video_layout, int milkdrop_layout, bool md_ok, bool wants_md);
 
-}  // namespace muisc
+}  // namespace mousiki

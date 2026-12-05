@@ -19,7 +19,7 @@
 #include <cstdio>
 #include <sstream>
 
-namespace muisc {
+namespace mousiki {
 
 namespace {
 constexpr int kFxPickCols = 2;
@@ -36,18 +36,24 @@ void App::fxpick_open(int target) {
     fxpick_ = FxPick{};
     fxpick_.target = target;
     int cur = settings_.video_fx;
-    if (target == 2 && video_ind_active()) { const int own = video_own(path_utf8(current_.path)).fx; if (own >= 0) cur = own; }   // (the same list as VIDEO SETTINGS: the look in force)
+    if (target == 2 && video_ind_active()) {
+        const int own = video_own(path_utf8(current_.path)).fx;
+        if (own >= 0) cur = own;
+    }   // (the same list as VIDEO SETTINGS: the look in force)
     fxpick_.current = cur < 0 ? -1 : video_fx_canon(cur);
     const std::vector<int> e = fxpick_entries();
     fxpick_.cursor = 0;
-    for (size_t i = 0; i < e.size(); ++i) if (e[i] == fxpick_.current) fxpick_.cursor = static_cast<int>(i);
+    for (size_t i = 0; i < e.size(); ++i)
+        if (e[i] == fxpick_.current) fxpick_.cursor = static_cast<int>(i);
     fxpick_.open = true;
     fxpick_pic_ = 0;
     fxpick_pic_key_.clear();
     // the video behind the list stands still on the frame it shows now (its decoder is free for the preview)
     fxpick_freeze_ = VideoFrame{};
     fxpick_freeze_scaled_ = VideoFrame{};
-    if (video_.has_video()) if (const VideoFrame* f = video_.current_frame()) if (f->w >= 4 && f->h >= 4) fxpick_freeze_ = *f;
+    if (video_.has_video())
+        if (const VideoFrame* f = video_.current_frame())
+            if (f->w >= 4 && f->h >= 4) fxpick_freeze_ = *f;
     video_pic_key_.clear();   // (the picture behind is made again: still, with the highlighted effect)
     force_redraw_ = true;
 }
@@ -59,8 +65,7 @@ VideoLook App::fxpick_bg_look(const fs::path& track, const VideoLook& own) const
     const int cur = e[static_cast<size_t>(std::clamp(fxpick_.cursor, 0, static_cast<int>(e.size()) - 1))];
     const std::string tp = path_utf8(track);
     // the highlighted effect is shown behind the list where choosing it would change this picture: the track's own effect (VIDEO OPTIONS), or the effect of Settings / the VIDEO overlay for a track that has no effect of its own
-    const bool applies = (fxpick_.target == 2 && tp == path_utf8(current_.path)) ||
-                         ((fxpick_.target == 0 || fxpick_.target == 1) && video_own(tp).fx < 0);
+    const bool applies = (fxpick_.target == 2 && tp == path_utf8(current_.path)) || ((fxpick_.target == 0 || fxpick_.target == 1) && video_own(tp).fx < 0);
     if (!applies) return own;
     VideoLook l = own;
     l.fx = video_fx_canon(std::clamp(cur < 0 ? settings_.video_fx : cur, 0, kVideoFxCount - 1));
@@ -68,7 +73,10 @@ VideoLook App::fxpick_bg_look(const fs::path& track, const VideoLook& own) const
         l.grad = video_fx_gradient(settings_);
         const int gs = video_own(tp).gsat;
         if (gs >= 0) l.grad.sat = gs;
-        { const int gv = video_own(tp).gvivid; if (gv >= 0) l.grad.vivid = gv; }
+        {
+            const int gv = video_own(tp).gvivid;
+            if (gv >= 0) l.grad.vivid = gv;
+        }
     }
     return l;
 }
@@ -79,7 +87,7 @@ const VideoFrame* App::fxpick_source(int w, int h, double& t, double* aspect) co
     const bool playing_trk = has_track_ && !trk.empty() && path_utf8(trk) == path_utf8(current_.path);
     const std::string own = trk.empty() ? std::string() : video_shown_for(trk);
     fxpick_src_main_ = false;
-    if (playing_trk && !own.empty()) {   // the playing track's video: the screen's own decoder
+    if (playing_trk && !own.empty()) { // the playing track's video: the screen's own decoder
         video_ensure_source();
         if (video_.has_video()) {
             fxpick_src_main_ = true;
@@ -87,7 +95,7 @@ const VideoFrame* App::fxpick_source(int w, int h, double& t, double* aspect) co
             const double d = video_.duration();
             if (d > 1.0 && t >= d) t = std::fmod(t, d);
             if (aspect) *aspect = video_.aspect();
-            if (w <= 0 || h <= 0) return nullptr;   // (only which video and its shape)
+            if (w <= 0 || h <= 0) return nullptr; // (only which video and its shape)
             video_.set_buffer_mb(settings_.video_buffer);
             video_.set_sharp(video_res_for() > 0);
             video_.set_rate_mode(settings_.video_fps);
@@ -96,15 +104,23 @@ const VideoFrame* App::fxpick_source(int w, int h, double& t, double* aspect) co
         }
     }
     std::string vsrc = own;
-    if (vsrc.empty()) { const fs::path s = find_preview_video(); if (!s.empty()) vsrc = path_utf8(s); }   // no video here: the cat of the Settings preview
-    if (vsrc != fxpick_video_src_) { fxpick_video_.set_source(vsrc); fxpick_video_src_ = vsrc; fxpick_video_t0_ = now; fxpick_pic_key_.clear(); }
+    if (vsrc.empty()) {
+        const fs::path s = find_preview_video();
+        if (!s.empty()) vsrc = path_utf8(s);
+    } // no video here: the cat of the Settings preview
+    if (vsrc != fxpick_video_src_) {
+        fxpick_video_.set_source(vsrc);
+        fxpick_video_src_ = vsrc;
+        fxpick_video_t0_ = now;
+        fxpick_pic_key_.clear();
+    }
     fxpick_video_seen_ = now;
     t = std::chrono::duration<double>(now - fxpick_video_t0_).count();
     if (vsrc.empty() || !fxpick_video_.has_video()) return nullptr;
     if (aspect) *aspect = fxpick_video_.aspect();
     if (w <= 0 || h <= 0) return nullptr;
     const double d = fxpick_video_.duration();
-    if (d > 1.0 && t >= d) t = std::fmod(t, d);   // (it plays round and round)
+    if (d > 1.0 && t >= d) t = std::fmod(t, d); // (it plays round and round)
     fxpick_video_.set_buffer_mb(settings_.video_buffer);
     fxpick_video_.set_sharp(video_res_for() > 0);
     fxpick_video_.set_rate_mode(settings_.video_fps);
@@ -114,12 +130,13 @@ const VideoFrame* App::fxpick_source(int w, int h, double& t, double* aspect) co
 
 void App::fxpick_apply(int fx) {
     const int target = fxpick_.target;
-    if (target == 0) {   // Settings: the same route as a value typed into the row
+    if (target == 0) { // Settings: the same route as a value typed into the row
         color_edit_buffer_ = video_fx_name(fx);
         edit_caret_ = edit_anchor_ = color_edit_buffer_.size();
         settings_commit_edit();
         status_line_ = std::string("video effect: ") + video_fx_name(settings_.video_fx);
-    } else if (target == 1 || target == 2) {   // the effect row of VIDEO SETTINGS / VIDEO OPTIONS: the temporary layer with individual settings, else the general effect
+    } else if (target == 1 ||
+               target == 2) { // the effect row of VIDEO SETTINGS / VIDEO OPTIONS: the temporary layer with individual settings, else the general effect
         video_menu_fx(fx);
     }
     force_redraw_ = true;
@@ -134,11 +151,18 @@ bool App::fxpick_key(int key, bool arrow) {
     int& c = fxpick_.cursor;
     c = std::clamp(c, 0, n - 1);
     if (arrow) {
-        if (key == 'A') c = (c + n - 1) % n;                                     // up: the entry above; from the top of a column to the bottom of the one before
+        if (key == 'A') c = (c + n - 1) % n; // up: the entry above; from the top of a column to the bottom of the one before
         else if (key == 'B') c = (c + 1) % n;
-        else if (key == 'C') { const int t = c + rows; c = t < n ? t : c % rows; }   // right: the next column (the same row), round to the first
-        else if (key == 'D') { const int t = c - rows; c = t >= 0 ? t : std::min(n - 1, c + rows * (kFxPickCols - 1)); }   // left: the column before, round to the last
-        else if (key == kKeyHome) c = 0;
+        else if (key == 'C') {
+            const int t = c + rows;
+            c = t < n ? t : c % rows;
+        } // right: the next column (the same row), round to the first
+        else if (key == 'D') {
+            const int t = c - rows;
+            c = t >= 0 ? t : std::min(n - 1, c + rows * (kFxPickCols - 1));
+        } // left: the column before, round to the last
+        else if (key == kKeyHome)
+            c = 0;
         else if (key == kKeyEnd) c = n - 1;
     } else if (key == kKeyHome) c = 0;
     else if (key == kKeyEnd) c = n - 1;
@@ -146,16 +170,20 @@ bool App::fxpick_key(int key, bool arrow) {
         const int fx = e[static_cast<size_t>(c)];
         fxpick_.open = false;
         fxpick_prev_key_.clear();
-        fxpick_pic_ = 0; fxpick_pic_key_.clear();
-        fxpick_freeze_ = VideoFrame{}; fxpick_freeze_scaled_ = VideoFrame{};   // (the video behind plays on)
+        fxpick_pic_ = 0;
+        fxpick_pic_key_.clear();
+        fxpick_freeze_ = VideoFrame{};
+        fxpick_freeze_scaled_ = VideoFrame{}; // (the video behind plays on)
         video_pic_key_.clear();
         fxpick_apply(fx);
     } else if (key == 27 || key == 'q' || key == 'Q') {
         fxpick_.open = false;
         fxpick_prev_key_.clear();
-        fxpick_pic_ = 0; fxpick_pic_key_.clear();
-        fxpick_freeze_ = VideoFrame{}; fxpick_freeze_scaled_ = VideoFrame{};   // (the video behind plays on)
-        video_pic_key_.clear();   // (a picture that was cut for the panel is sent whole again)
+        fxpick_pic_ = 0;
+        fxpick_pic_key_.clear();
+        fxpick_freeze_ = VideoFrame{};
+        fxpick_freeze_scaled_ = VideoFrame{}; // (the video behind plays on)
+        video_pic_key_.clear(); // (a picture that was cut for the panel is sent whole again)
     }
     force_redraw_ = true;
     return true;
@@ -171,7 +199,10 @@ VideoLook App::fxpick_look(int fx) const {
         l.grad = video_fx_gradient(settings_);
         const int own = track.empty() ? -1 : video_own(path_utf8(track)).gsat;
         if (own >= 0) l.grad.sat = own;
-        { const int gv = track.empty() ? -1 : video_own(path_utf8(track)).gvivid; if (gv >= 0) l.grad.vivid = gv; }
+        {
+            const int gv = track.empty() ? -1 : video_own(path_utf8(track)).gvivid;
+            if (gv >= 0) l.grad.vivid = gv;
+        }
     }
     return l;
 }
@@ -182,7 +213,9 @@ VideoLook App::fxpick_look(int fx) const {
 std::vector<std::string> App::fxpick_preview(int fx, int cols, int rows) const {
     const double t = has_track_ ? player_.poll_elapsed() : std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
     const long tick = static_cast<long>(std::max(0.0, t) * 25.0);
-    const std::string key = std::to_string(fx) + "|" + std::to_string(cols) + "x" + std::to_string(rows) + "|" + std::to_string(tick) + "|" + std::to_string(fxpick_.target) + "|" + std::to_string(settings_.video_base) + "," + std::to_string(settings_.video_fxc) + "|" + std::to_string(settings_.video_contrast) + "," + std::to_string(settings_.video_colors) + "," + std::to_string(settings_.video_brightness);
+    const std::string key = std::to_string(fx) + "|" + std::to_string(cols) + "x" + std::to_string(rows) + "|" + std::to_string(tick) + "|" +
+        std::to_string(fxpick_.target) + "|" + std::to_string(settings_.video_base) + "," + std::to_string(settings_.video_fxc) + "|" +
+        std::to_string(settings_.video_contrast) + "," + std::to_string(settings_.video_colors) + "," + std::to_string(settings_.video_brightness);
     if (key == fxpick_prev_key_ && static_cast<int>(fxpick_prev_.size()) == rows) return fxpick_prev_;
     const int pw = cols, ph = rows * 2;
     // The look is made at a size where it has its structure (cells, dots, characters ...): about 300 pixels across, then shrunk to the preview's pixels.
@@ -190,11 +223,12 @@ std::vector<std::string> App::fxpick_preview(int fx, int cols, int rows) const {
     const int vw = pw * K, vh = ph * K;
     VideoFrame work;
     double st = t;
-    const VideoFrame* cf = fxpick_source(vw, vh, st);   // (the track's video, else the cat)
+    const VideoFrame* cf = fxpick_source(vw, vh, st); // (the track's video, else the cat)
     if (cf && cf->w >= 4 && cf->h >= 4 && cf->rgb.size() >= static_cast<size_t>(cf->w) * cf->h * 3) {
         const double ta = static_cast<double>(pw) / ph, sa = static_cast<double>(cf->w) / cf->h;
         int cw = cf->w, ch = cf->h;
-        if (sa > ta) cw = std::max(2, static_cast<int>(cf->h * ta)); else ch = std::max(2, static_cast<int>(cf->w / ta));
+        if (sa > ta) cw = std::max(2, static_cast<int>(cf->h * ta));
+        else ch = std::max(2, static_cast<int>(cf->w / ta));
         work = VideoPlayer::downscale(VideoPlayer::crop(*cf, (cf->w - cw) / 2, (cf->h - ch) / 2, cw, ch), vw, vh);
     } else work = VideoPlayer::test_card(vw, vh);
     const VideoLook look = fxpick_look(fx);
@@ -202,13 +236,20 @@ std::vector<std::string> App::fxpick_preview(int fx, int cols, int rows) const {
     if (work.w == vw && work.h == vh && K > 1) work = VideoPlayer::downscale(work, pw, ph);
     std::vector<std::string> out;
     out.reserve(static_cast<size_t>(rows));
-    auto px = [&](int x, int y, int c) { return static_cast<int>(work.rgb[(static_cast<size_t>(std::clamp(y, 0, work.h - 1)) * work.w + static_cast<size_t>(std::clamp(x, 0, work.w - 1))) * 3 + static_cast<size_t>(c)]); };
+    auto px = [&](int x, int y, int c) {
+        return static_cast<int>(work.rgb[(static_cast<size_t>(std::clamp(y, 0, work.h - 1)) * work.w + static_cast<size_t>(std::clamp(x, 0, work.w - 1))) * 3 +
+                                         static_cast<size_t>(c)]);
+    };
     for (int r = 0; r < rows; ++r) {
         std::string line, last;
         for (int x = 0; x < pw; ++x) {
             char col[64];
-            std::snprintf(col, sizeof col, "\x1b[38;2;%d;%d;%d;48;2;%d;%d;%dm", px(x, 2 * r, 0), px(x, 2 * r, 1), px(x, 2 * r, 2), px(x, 2 * r + 1, 0), px(x, 2 * r + 1, 1), px(x, 2 * r + 1, 2));
-            if (last != col) { line += col; last = col; }
+            std::snprintf(col, sizeof col, "\x1b[38;2;%d;%d;%d;48;2;%d;%d;%dm", px(x, 2 * r, 0), px(x, 2 * r, 1), px(x, 2 * r, 2), px(x, 2 * r + 1, 0),
+                          px(x, 2 * r + 1, 1), px(x, 2 * r + 1, 2));
+            if (last != col) {
+                line += col;
+                last = col;
+            }
             line += "\u2580";
         }
         out.push_back(line + "\x1b[0m");
@@ -219,11 +260,14 @@ std::vector<std::string> App::fxpick_preview(int fx, int cols, int rows) const {
 }
 
 namespace {
-constexpr int kFxPrevMin = 18;                            // the preview column: at least this many columns (below that it is left out) ...
-constexpr int kFxPrevMaxText = 72, kFxPrevMaxPic = 100;   // ... and at most this many where the window has the room: three times the area it had (36 columns of half blocks, 56 columns of picture)
-constexpr int kFxPrevPad = 2;                             // the room around the preview: two columns between the names and it, two before the border
-constexpr int kFxFrame = 3 + 2 * kFxPrevPad;              // everything but the names and the preview itself: the borders (2), a space in front of the names, the two paddings
-constexpr int kFxMargin = 1;                              // columns / rows of the window left free around the panel
+constexpr int kFxPrevMin = 18; // the preview column: at least this many columns (below that it is left out) ...
+constexpr int kFxPrevMaxText = 72,
+              kFxPrevMaxPic =
+                  100; // ... and at most this many where the window has the room: three times the area it had (36 columns of half blocks, 56 columns of picture)
+constexpr int kFxPrevPad = 2; // the room around the preview: two columns between the names and it, two before the border
+constexpr int kFxFrame =
+    3 + 2 * kFxPrevPad; // everything but the names and the preview itself: the borders (2), a space in front of the names, the two paddings
+constexpr int kFxMargin = 1; // columns / rows of the window left free around the panel
 }
 
 // A real picture for the preview needs a picture terminal and a menu that has a picture behind it, or room for one: the VIDEO OPTIONS panel of the big
@@ -235,7 +279,7 @@ bool App::fxpick_picture_possible() const {
     if (!fxpick_.open || gfxs_.proto == GfxProto::None) return false;
     if (fxpick_.target == 1) return mode_ == Mode::VideoMenu;
     if (fxpick_.target == 2) return video_opts_open_ && gfx_.active;
-    return mode_ == Mode::Settings || mode_ == Mode::ColorEdit;   // Settings: nothing behind the list takes a picture slot
+    return mode_ == Mode::Settings || mode_ == Mode::ColorEdit; // Settings: nothing behind the list takes a picture slot
 }
 
 // The preview as a picture: the video of the track (the whole frame, in its own proportions; decoded for the preview, see below), or a test picture,
@@ -243,71 +287,96 @@ bool App::fxpick_picture_possible() const {
 bool App::fxpick_picture(int fx, int cols, int rows, int abs_col, int abs_row, std::vector<std::string>& out) const {
     out.assign(static_cast<size_t>(std::max(0, rows)), std::string(static_cast<size_t>(std::max(0, cols)), ' '));
     if (!fxpick_picture_possible() || cols < 6 || rows < 3 || abs_col < 0 || abs_row < 0) return false;
-    const int slot = !gfx_.active ? 0 : !gfx2_.active ? 1 : 2;   // (the screen's own pictures keep their slots: the first free one, else the third)
+    const int slot = !gfx_.active ? 0 : !gfx2_.active ? 1 : 2; // (the screen's own pictures keep their slots: the first free one, else the third)
     GfxFrame& g = slot == 0 ? gfx_ : slot == 1 ? gfx2_ : gfx3_;
     int cw0 = 10, ch0 = 20;
     gfx_cell_pixels(settings_.cell_pixels, cw0, ch0);
-    cw0 = std::max(4, cw0); ch0 = std::max(8, ch0);
+    cw0 = std::max(4, cw0);
+    ch0 = std::max(8, ch0);
     // The video: decoded for this preview by a decoder of its own (fxpick_video_), at the resolution the video has everywhere else (Settings -> Video
     // Resolution, or the track's own: 640 / 1280 / 1920 pixels across on Kitty, 480 / 720 / 960 on Sixel) and the size the preview is shown in. (It
     // used the frame of the video behind the list, which is decoded for another size -- the small field of the main screen -- and was then cut to 480
     // pixels: a blurred picture.) The playing track's video runs with the sound.
     double t = 0.0, asp = 0.0;
-    fxpick_source(0, 0, t, &asp);   // (which video, its time and its shape; the frame is asked for below, at the size it is shown in)
+    fxpick_source(0, 0, t, &asp); // (which video, its time and its shape; the frame is asked for below, at the size it is shown in)
     const long tick = static_cast<long>(std::max(0.0, t) * 25.0);
     const double sa = asp > 0.1 ? asp : 16.0 / 9.0;
     // the whole frame, fitted into the box of cols x rows cells
     const double bw = static_cast<double>(cols) * cw0, bh = static_cast<double>(rows) * ch0;
     double fw = bw, fh = bw / sa;
-    if (fh > bh) { fh = bh; fw = bh * sa; }
+    if (fh > bh) {
+        fh = bh;
+        fw = bh * sa;
+    }
     const int vcols = std::clamp(static_cast<int>((fw + cw0 / 2.0) / cw0), 1, cols), vrows = std::clamp(static_cast<int>((fh + ch0 / 2.0) / ch0), 1, rows);
     const int maxw = std::max(64, video_pic_width());
     const double f = std::min(1.0, static_cast<double>(maxw) / (vcols * cw0));
     const int dw = std::max(2, static_cast<int>(vcols * cw0 * f) & ~1), dh = std::max(2, static_cast<int>(vrows * ch0 * f) & ~1);
     const int lead = (cols - vcols) / 2, top = (rows - vrows) / 2;
     double t2 = t;
-    const VideoFrame* cf = asp > 0.1 ? fxpick_source(dw, dh, t2) : nullptr;   // (the decoder is starting: nothing yet, the test picture meanwhile)
+    const VideoFrame* cf = asp > 0.1 ? fxpick_source(dw, dh, t2) : nullptr; // (the decoder is starting: nothing yet, the test picture meanwhile)
     if (cf && !(cf->w >= 4 && cf->h >= 4 && cf->rgb.size() >= static_cast<size_t>(cf->w) * cf->h * 3)) cf = nullptr;
-    const bool tc = gfxs_.proto == GfxProto::Kitty && video_res_for() > 0;   // true colour (high / full resolution on Kitty)
+    const bool tc = gfxs_.proto == GfxProto::Kitty && video_res_for() > 0; // true colour (high / full resolution on Kitty)
     const VideoLook look = fxpick_look(fx);
-    const std::string key = std::to_string(dw) + "x" + std::to_string(dh) + "|" + std::to_string(vcols) + "x" + std::to_string(vrows) + "|" + std::to_string(tick) + "|" + look.sig() + "|" +
-                            std::to_string(tc ? 1 : 0) + "|" + std::to_string(slot + 1) + "|" + (cf ? "v" : "c");
+    const std::string key = std::to_string(dw) + "x" + std::to_string(dh) + "|" + std::to_string(vcols) + "x" + std::to_string(vrows) + "|" +
+        std::to_string(tick) + "|" + look.sig() + "|" + std::to_string(tc ? 1 : 0) + "|" + std::to_string(slot + 1) + "|" + (cf ? "v" : "c");
     const bool geom_change = g.w != dw || g.h != dh || g.level.size() != static_cast<size_t>(dw) * dh;
     // Only the film moved on (the next frame) while the terminal is still taking the picture before: no new picture now -- it would wait anyway,
     // and one made every pass starves the sending (a fresh picture is held back again and again). The first pass after the terminal is done makes
     // the newest. (Another effect, size or place is made at once.)
-    const auto tick_free = [](const std::string& k) { const size_t a = k.find('|', k.find('|') + 1), b = k.find('|', a + 1); return a == std::string::npos || b == std::string::npos ? k : k.substr(0, a) + k.substr(b); };
+    const auto tick_free = [](const std::string& k) {
+        const size_t a = k.find('|', k.find('|') + 1), b = k.find('|', a + 1);
+        return a == std::string::npos || b == std::string::npos ? k : k.substr(0, a) + k.substr(b);
+    };
     const bool only_frame = !geom_change && key != fxpick_pic_key_ && tick_free(key) == tick_free(fxpick_pic_key_);
     const bool remake = (key != fxpick_pic_key_ || geom_change) && !(only_frame && write_frame_async_allowed() && write_frame_picture_busy());
     if (remake) {
         VideoFrame work = cf ? VideoPlayer::resample(*cf, dw, dh) : VideoPlayer::test_card(dw, dh);
         VideoFrame prev_shown;
         const VideoFrame* prevp = nullptr;
-        if (look.fx == 17 && cf) {   // (the interlace look combs against the frame before)
-            if (const VideoFrame* pf = fxpick_src_main_ ? video_.previous_frame() : fxpick_video_.previous_frame()) { prev_shown = VideoPlayer::resample(*pf, dw, dh); prevp = &prev_shown; }
+        if (look.fx == 17 && cf) { // (the interlace look combs against the frame before)
+            if (const VideoFrame* pf = fxpick_src_main_ ? video_.previous_frame() : fxpick_video_.previous_frame()) {
+                prev_shown = VideoPlayer::resample(*pf, dw, dh);
+                prevp = &prev_shown;
+            }
         }
         if (look.active() && work.w == dw && work.h == dh) VideoPlayer::apply_look(work, look, t, false, prevp);
-        if (tc) { g.rgb = work.rgb; g.level.assign(static_cast<size_t>(dw) * dh, 255); g.hue.clear(); }
-        else {
+        if (tc) {
+            g.rgb = work.rgb;
+            g.level.assign(static_cast<size_t>(dw) * dh, 255);
+            g.hue.clear();
+        } else {
             VideoPlayer::quantize(work, g.hue, g.level, look.dither);
             const auto& pal = VideoPlayer::palette();
             for (size_t i = 0; i < pal.size() && i < g.pal.size(); ++i) g.pal[i] = pal[i];
         }
         fxpick_pic_key_ = key;
     }
-    g.plain = true; g.direct = true; g.scale = 1; g.truecolor = tc;
-    g.out_cw = cw0; g.out_ch = ch0;
-    g.cols = vcols; g.rows = vrows; g.w = dw; g.h = dh;
-    g.col = abs_col + lead; g.row = abs_row + top;
-    g.id = slot; g.grid.clear(); g.crop = 0;
-    g.cut_c = g.cut_r = g.cut_w = g.cut_h = 0; g.cut2_w = 0;
+    g.plain = true;
+    g.direct = true;
+    g.scale = 1;
+    g.truecolor = tc;
+    g.out_cw = cw0;
+    g.out_ch = ch0;
+    g.cols = vcols;
+    g.rows = vrows;
+    g.w = dw;
+    g.h = dh;
+    g.col = abs_col + lead;
+    g.row = abs_row + top;
+    g.id = slot;
+    g.grid.clear();
+    g.crop = 0;
+    g.cut_c = g.cut_r = g.cut_w = g.cut_h = 0;
+    g.cut2_w = 0;
     g.opaque = settings_.black_background;
     g.erase = !settings_.black_background;
     g.active = true;
     g.fresh = remake;
     fxpick_pic_ = slot + 1;
     for (int r = top; r < top + vrows; ++r)
-        out[static_cast<size_t>(r)] = std::string(static_cast<size_t>(lead), ' ') + gfx_hole(vcols) + std::string(static_cast<size_t>(cols - lead - vcols), ' ');
+        out[static_cast<size_t>(r)] =
+            std::string(static_cast<size_t>(lead), ' ') + gfx_hole(vcols) + std::string(static_cast<size_t>(cols - lead - vcols), ' ');
     return true;
 }
 
@@ -327,19 +396,34 @@ std::vector<std::string> App::build_fxpick_panel(int W, int& panel_w, int abs_co
     // pixels; half blocks are one pixel wide and two high), and no higher than the window leaves; with less than kFxPrevMin columns it is left out and the
     // names are squeezed to fit
     const bool pic = fxpick_picture_possible();
-    double cell_ratio = 0.5;   // width / height of a cell
-    if (pic) { int cw0 = 10, ch0 = 20; gfx_cell_pixels(settings_.cell_pixels, cw0, ch0); cell_ratio = static_cast<double>(std::max(4, cw0)) / std::max(8, ch0); }
+    double cell_ratio = 0.5; // width / height of a cell
+    if (pic) {
+        int cw0 = 10, ch0 = 20;
+        gfx_cell_pixels(settings_.cell_pixels, cw0, ch0);
+        cell_ratio = static_cast<double>(std::max(4, cw0)) / std::max(8, ch0);
+    }
     const double rows_per_col = cell_ratio * 9.0 / 16.0;
-    const int vis = std::min(rows, std::max(5, term_rows_ - 4));   // (a short window shows only the rows of names that fit)
-    const int room_h = std::max(2, term_rows_ - 2 * kFxMargin - 4);   // the picture's rows: the window less its margins, the two borders and the two caption lines
+    const int vis = std::min(rows, std::max(5, term_rows_ - 4)); // (a short window shows only the rows of names that fit)
+    const int room_h =
+        std::max(2, term_rows_ - 2 * kFxMargin - 4); // the picture's rows: the window less its margins, the two borders and the two caption lines
     int prev_w = std::min(W - 2 * kFxMargin - names_w - kFxFrame, pic ? kFxPrevMaxPic : kFxPrevMaxText);
     int prow = 0;
     if (prev_w >= kFxPrevMin) {
         prow = std::max(2, static_cast<int>(std::lround(prev_w * rows_per_col)));
-        if (prow > room_h) { prow = room_h; prev_w = std::min(prev_w, std::max(1, static_cast<int>(std::lround(prow / rows_per_col)))); }
-        if (prev_w < kFxPrevMin) { prev_w = 0; prow = 0; }
+        if (prow > room_h) {
+            prow = room_h;
+            prev_w = std::min(prev_w, std::max(1, static_cast<int>(std::lround(prow / rows_per_col))));
+        }
+        if (prev_w < kFxPrevMin) {
+            prev_w = 0;
+            prow = 0;
+        }
     } else prev_w = 0;
-    if (!prev_w && names_w + 3 > W) { const int each = std::max(8, (W - 3) / kFxPickCols); for (int k = 0; k < kFxPickCols; ++k) cw[k] = std::min(cw[k], each); names_w = cw[0] + cw[1]; }
+    if (!prev_w && names_w + 3 > W) {
+        const int each = std::max(8, (W - 3) / kFxPickCols);
+        for (int k = 0; k < kFxPickCols; ++k) cw[k] = std::min(cw[k], each);
+        names_w = cw[0] + cw[1];
+    }
     panel_w = std::min(W, 2 + 1 + names_w + (prev_w ? kFxPrevPad + prev_w + kFxPrevPad : 1));
     const int inner = panel_w - 2;
     const std::string border = ansi_for(settings_.border_color, false);
@@ -360,7 +444,8 @@ std::vector<std::string> App::build_fxpick_panel(int W, int& panel_w, int abs_co
         auto centred = [&](const std::string& t0, const std::string& sgr) {
             const std::string t = truncate_str(t0, prev_w);
             const int l = std::max(0, (prev_w - display_width(t)) / 2);
-            return std::string(static_cast<size_t>(l), ' ') + sgr + t + (sgr.empty() ? "" : "\x1b[0m") + std::string(static_cast<size_t>(std::max(0, prev_w - l - display_width(t))), ' ');
+            return std::string(static_cast<size_t>(l), ' ') + sgr + t + (sgr.empty() ? "" : "\x1b[0m") +
+                std::string(static_cast<size_t>(std::max(0, prev_w - l - display_width(t))), ' ');
         };
         std::string nm = name_of(cur_fx);
         if (cur_fx < 0) nm += " (" + std::string(video_fx_name(settings_.video_fx)) + ")";
@@ -395,7 +480,10 @@ std::vector<std::string> App::build_fxpick_panel(int W, int& panel_w, int abs_co
         row += std::string(static_cast<size_t>(std::max(0, inner - used)), ' ');
         lines.push_back(bar + row + bar);
     }
-    lines.push_back(box_bottom(panel_w, std::string(rows > vis ? "[\u2191\u2193\u2190\u2192] move (more rows: scroll)  [ENTER] [ESC]" : "[\u2191\u2193\u2190\u2192] move  [ENTER] choose  [ESC] back"), settings_.border_color_bottom.empty() ? border : ansi_for(settings_.border_color_bottom, false)));
+    lines.push_back(box_bottom(panel_w,
+                               std::string(rows > vis ? "[\u2191\u2193\u2190\u2192] move (more rows: scroll)  [ENTER] [ESC]"
+                                                      : "[\u2191\u2193\u2190\u2192] move  [ENTER] choose  [ESC] back"),
+                               settings_.border_color_bottom.empty() ? border : ansi_for(settings_.border_color_bottom, false)));
     return lines;
 }
 
@@ -404,12 +492,12 @@ std::vector<std::string> App::build_fxpick_panel(int W, int& panel_w, int abs_co
 // exactly its size.
 void App::draw_fxpick(std::ostringstream& frame, int W) const {
     int pw = 0;
-    fxpick_pic_ = 0;   // (set again below where the preview is a picture)
+    fxpick_pic_ = 0; // (set again below where the preview is a picture)
     const int ph = static_cast<int>(build_fxpick_panel(W, pw, -1, -1, true).size());
-    const int col0 = std::max(0, (W - pw) / 2);   // 0-based, as draw_floating_panel puts it
+    const int col0 = std::max(0, (W - pw) / 2); // 0-based, as draw_floating_panel puts it
     const int row1 = std::clamp(1 + std::max(0, (term_rows_ - ph) / 2), 1, std::max(1, term_rows_ - ph));
     const std::vector<std::string> lines = build_fxpick_panel(W, pw, col0, row1 - 1, false);
     draw_floating_panel(frame, lines, pw, W, 0, true);
 }
 
-}  // namespace muisc
+} // namespace mousiki

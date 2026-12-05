@@ -3,7 +3,7 @@
 #pragma once
 #include "app.h"
 
-namespace muisc {
+namespace mousiki {
 
 struct App::RlState {
     std::string title, artist, ft;
@@ -26,4 +26,4 @@ struct App::RlState {
     void rl_fix_scroll();                      // keeps the highlighted row inside the 3 visible ones
 };
 
-} // namespace muisc
+} // namespace mousiki

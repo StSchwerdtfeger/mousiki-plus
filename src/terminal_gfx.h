@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 enum class GfxProto { None, Kitty, Sixel };
 
@@ -73,4 +73,4 @@ void gfx_fill_holes(std::string& s, bool skip);
 // The most pictures per second sent to the terminal (Kitty 60; Sixel 30 at full resolution, 60 at half / third).
 int gfx_picture_cap(GfxProto proto, int scale);   // Kitty pictures are always zlib-compressed (miniz): cheap enough to send every frame
 
-} // namespace muisc
+} // namespace mousiki

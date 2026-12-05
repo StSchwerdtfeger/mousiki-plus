@@ -8,11 +8,18 @@
 #include <filesystem>
 #include <fstream>
 
-using namespace muisc;
+using namespace mousiki;
 namespace fs = std::filesystem;
 
-static LcFile mk(const std::string& path, long long size, long long dur, const std::string& artist = "", const std::string& title = "", const std::string& vid = "") {
-    LcFile f; f.path = path; f.size = size; f.dur_ms = dur; f.artist = artist; f.title = title; f.vid = vid;
+static LcFile mk(const std::string& path, long long size, long long dur, const std::string& artist = "", const std::string& title = "",
+                 const std::string& vid = "") {
+    LcFile f;
+    f.path = path;
+    f.size = size;
+    f.dur_ms = dur;
+    f.artist = artist;
+    f.title = title;
+    f.vid = vid;
     return f;
 }
 
@@ -77,7 +84,9 @@ TEST(library_check_name_keys_ignore_copy_marks_and_numbers) {
 TEST(moved_files_use_size_and_length_when_names_are_not_enough) {
     const fs::path dir = fs::temp_directory_path() / "mousiki_prints_test";
     fs::remove_all(dir);
-    fs::create_directories(dir / "a"); fs::create_directories(dir / "b"); fs::create_directories(dir / "c");
+    fs::create_directories(dir / "a");
+    fs::create_directories(dir / "b");
+    fs::create_directories(dir / "c");
     auto write = [&](const fs::path& p, size_t n) { std::ofstream(p, std::ios::binary) << std::string(n, 'x'); };
     write(dir / "a" / "Intro.mp3", 100);
     write(dir / "b" / "Intro.mp3", 200);        // two files of one name: the print decides
@@ -98,7 +107,8 @@ TEST(moved_files_use_size_and_length_when_names_are_not_enough) {
     // a second file of the same size and length: a rename is not certain any more
     FilePrints::get().set(gone_named, 300, 180000);
     write(dir / "a" / "Other.mp3", 300);
-    auto existing2 = existing; existing2.push_back(path_utf8(dir / "a" / "Other.mp3"));
+    auto existing2 = existing;
+    existing2.push_back(path_utf8(dir / "a" / "Other.mp3"));
     moves = find_moved({gone_named}, existing2);
     CHECK(moves.empty());
     FilePrints::get().use_file(fs::path());
@@ -108,12 +118,22 @@ TEST(moved_files_use_size_and_length_when_names_are_not_enough) {
 
 TEST(id3_tag_of_a_download_carries_the_video_id) {
     const fs::path f = fs::temp_directory_path() / "mousiki_id3_vid_test.mp3";
-    auto ss = [](size_t n) { std::string s(4, '\0'); s[0] = static_cast<char>((n >> 21) & 0x7F); s[1] = static_cast<char>((n >> 14) & 0x7F); s[2] = static_cast<char>((n >> 7) & 0x7F); s[3] = static_cast<char>(n & 0x7F); return s; };
+    auto ss = [](size_t n) {
+        std::string s(4, '\0');
+        s[0] = static_cast<char>((n >> 21) & 0x7F);
+        s[1] = static_cast<char>((n >> 14) & 0x7F);
+        s[2] = static_cast<char>((n >> 7) & 0x7F);
+        s[3] = static_cast<char>(n & 0x7F);
+        return s;
+    };
     auto frame = [&](const char* id, const std::string& payload) { return std::string(id) + ss(payload.size()) + std::string(2, '\0') + payload; };
     std::string body = frame("TIT2", std::string("\x03", 1) + "Song") + frame("TPE1", std::string("\x03", 1) + "Ann") +
-                       frame("TXXX", std::string("\x03", 1) + std::string("MOUSIKI_ID\0abcdefghijk", 22));
+        frame("TXXX", std::string("\x03", 1) + std::string("MOUSIKI_ID\0abcdefghijk", 22));
     std::string tag = "ID3" + std::string("\x04\x00\x00", 3) + ss(body.size()) + body;
-    { std::ofstream o(f, std::ios::binary); o << tag << std::string(400, '\0'); }
+    {
+        std::ofstream o(f, std::ios::binary);
+        o << tag << std::string(400, '\0');
+    }
     const NativeId3Tags t = probe_id3v2_native(f);
     CHECK(t.resolved);
     CHECK_EQ(t.title, std::string("Song"));
@@ -129,7 +149,10 @@ TEST(library_check_quick_hash_reads_only_files_that_agree_at_the_start) {
     files[3].size = files[4].size = 1000;   // not longer than the quick part: the quick hash is the whole file
     std::atomic<int> full_reads{0};
     auto quick = [](const std::string& p) -> uint64_t { return p == "/c/z.mp3" ? 2u : (p == "/d/small1.mp3" || p == "/e/small2.mp3") ? 8u : 1u; };
-    auto full = [&](const std::string& p) -> uint64_t { ++full_reads; return p == "/c/z.mp3" ? 3u : 4u; };
+    auto full = [&](const std::string& p) -> uint64_t {
+        ++full_reads;
+        return p == "/c/z.mp3" ? 3u : 4u;
+    };
     LcProgress prog;
     const LcResult r = lc_find_duplicates(files, {}, full, &prog, 3, quick, 4096);
     CHECK_EQ(r.groups.size(), static_cast<size_t>(2));   // x = y, small1 = small2

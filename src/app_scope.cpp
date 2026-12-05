@@ -58,7 +58,7 @@
 #include <mach-o/dyld.h>
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 
 // ---- Scope window (SHIFT+9) -------------------------------------------------------------------------------------
@@ -121,7 +121,10 @@ void App::scope_window_sync(bool check_alive) {
         c.pal[h][2] = static_cast<uint8_t>(std::clamp(b, 0, 255));
     }
     std::string title;
-    if (has_track_) { const TrackMetadata dm = display_metadata(); title = dm.artist.empty() ? dm.name : dm.artist + " - " + dm.name; }
+    if (has_track_) {
+        const TrackMetadata dm = display_metadata();
+        title = dm.artist.empty() ? dm.name : dm.artist + " - " + dm.name;
+    }
     std::snprintf(c.title, sizeof c.title, "%s", title.c_str());
     scope_window_set_config(c);
 }
@@ -158,10 +161,15 @@ void App::spectro_window_sync(bool check_alive) {
     SpectroWinConfig c;
     spectro_win_pack(settings_.spectro, c);
     spectro_gradient_from(settings_);
-    const auto& pal = spectro_palette_view(settings_.spectro);   // (the waterfall has black for its background / outline, and its own steps in the high resolution)
-    for (int h = 0; h < 256; ++h) for (int k = 0; k < 3; ++k) c.pal[h][k] = pal[static_cast<size_t>(h)][static_cast<size_t>(k)];
+    const auto& pal =
+        spectro_palette_view(settings_.spectro);   // (the waterfall has black for its background / outline, and its own steps in the high resolution)
+    for (int h = 0; h < 256; ++h)
+        for (int k = 0; k < 3; ++k) c.pal[h][k] = pal[static_cast<size_t>(h)][static_cast<size_t>(k)];
     std::string title;
-    if (has_track_) { const TrackMetadata dm = display_metadata(); title = dm.artist.empty() ? dm.name : dm.artist + " - " + dm.name; }
+    if (has_track_) {
+        const TrackMetadata dm = display_metadata();
+        title = dm.artist.empty() ? dm.name : dm.artist + " - " + dm.name;
+    }
     std::snprintf(c.title, sizeof c.title, "%s", title.c_str());
     spectro_window_set_config(c);
 }
@@ -176,7 +184,10 @@ void App::milkdrop_window_toggle() {
         return;
     }
     std::string err;
-    if (!Milkdrop::instance().available(&err)) { status_line_ = err.empty() ? "MilkDrop is not available here" : err; return; }
+    if (!Milkdrop::instance().available(&err)) {
+        status_line_ = err.empty() ? "MilkDrop is not available here" : err;
+        return;
+    }
     milkdrop_win_on_ = true;
     milkdrop_window_sync(false);   // the size and title are there before the first picture
     if (!milkdrop_window_open(&err)) {
@@ -201,10 +212,14 @@ void App::milkdrop_window_sync(bool check_alive) {
     }
     milkdrop_apply_settings();   // the engine's options (preset time, GPU, mesh ...) are the same as for the terminal
     const int w = std::clamp(settings_.milkdrop_win_res, 320, 1920) & ~1;
-    milkdrop_window_set_size(w, milkdrop_window_height(w, settings_.milkdrop_aspect, settings_.milkdrop_ratio));   // (Aspect Correction / Aspect Ratio: the window's shape)
+    milkdrop_window_set_size(
+        w, milkdrop_window_height(w, settings_.milkdrop_aspect, settings_.milkdrop_ratio));   // (Aspect Correction / Aspect Ratio: the window's shape)
     MilkWinConfig c;
     std::string title;
-    if (has_track_) { const TrackMetadata dm = display_metadata(); title = dm.artist.empty() ? dm.name : dm.artist + " - " + dm.name; }
+    if (has_track_) {
+        const TrackMetadata dm = display_metadata();
+        title = dm.artist.empty() ? dm.name : dm.artist + " - " + dm.name;
+    }
     if (settings_.milkdrop_show_name) {   // Show Preset Name: the window has no box for it, the title says which preset is on
         const std::string pn = Milkdrop::instance().preset_name();
         if (!pn.empty()) title += (title.empty() ? "" : "  |  ") + pn;
@@ -234,17 +249,35 @@ std::string App::enforce_visual_switches(int changed) {
     auto def_view = [&]() { return s.viz_default == 7 ? 6 : s.viz_default; };
     const bool def_is_visual = (s.viz_default <= 2 || s.viz_default == 3 || s.viz_default == 7);
     // 1. explicit picks
-    if (changed == kSidLyricViz && def_is_visual && !s.viz_usable(def_view())) { set_use(def_view(), true); add(std::string(use_rows[def_view()]) + " turned on"); }
-    if (changed == kSidNoLyricsViz && is_visual(s.nolyrics_viz) && !s.viz_usable(s.nolyrics_viz)) { set_use(s.nolyrics_viz, true); add(std::string(use_rows[s.nolyrics_viz]) + " turned on"); }
-    if (changed == kSidNoVideoViz && is_visual(s.novideo_viz) && !s.viz_usable(s.novideo_viz)) { set_use(s.novideo_viz, true); add(std::string(use_rows[s.novideo_viz]) + " turned on"); }
+    if (changed == kSidLyricViz && def_is_visual && !s.viz_usable(def_view())) {
+        set_use(def_view(), true);
+        add(std::string(use_rows[def_view()]) + " turned on");
+    }
+    if (changed == kSidNoLyricsViz && is_visual(s.nolyrics_viz) && !s.viz_usable(s.nolyrics_viz)) {
+        set_use(s.nolyrics_viz, true);
+        add(std::string(use_rows[s.nolyrics_viz]) + " turned on");
+    }
+    if (changed == kSidNoVideoViz && is_visual(s.novideo_viz) && !s.viz_usable(s.novideo_viz)) {
+        set_use(s.novideo_viz, true);
+        add(std::string(use_rows[s.novideo_viz]) + " turned on");
+    }
     // 2. what a switch that is off takes with it
-    if (!s.use_lyrics && s.element_lyrics) { s.element_lyrics = false; add("the field no longer shows the lyrics"); }
+    if (!s.use_lyrics && s.element_lyrics) {
+        s.element_lyrics = false;
+        add("the field no longer shows the lyrics");
+    }
     if (def_is_visual && s.viz_default != 3 && !s.viz_usable(def_view())) {
         const int n = s.viz_step(def_view(), 1, false);
-        if (n != def_view()) { s.viz_default = n == 6 ? 7 : n; add(std::string("Lyrics/Viz Default -> ") + names[n]); }
+        if (n != def_view()) {
+            s.viz_default = n == 6 ? 7 : n;
+            add(std::string("Lyrics/Viz Default -> ") + names[n]);
+        }
     } else if (s.viz_default == 3 && !s.viz_usable(3)) {
         const int n = s.viz_step(3, 1, false);
-        if (n != 3) { s.viz_default = n == 6 ? 7 : n; add(std::string("Lyrics/Viz Default -> ") + names[n]); }
+        if (n != 3) {
+            s.viz_default = n == 6 ? 7 : n;
+            add(std::string("Lyrics/Viz Default -> ") + names[n]);
+        }
     }
     if (is_visual(s.nolyrics_viz) && !s.viz_usable(s.nolyrics_viz)) {
         const int n = s.viz_step(s.nolyrics_viz, 1, true);
@@ -257,8 +290,13 @@ std::string App::enforce_visual_switches(int changed) {
     }
     if (is_visual(s.lyric_viz) && !s.viz_usable(s.lyric_viz)) {
         const int n = s.viz_step(s.lyric_viz, 1, true);
-        if (n != s.lyric_viz) { s.lyric_viz = n; add(std::string("Lyrics/Viz -> ") + names[n]); }
-        else if (s.use_lyrics && !s.element_lyrics) { s.element_lyrics = true; add("Lyrics Engine turned on (no visual is left)"); }
+        if (n != s.lyric_viz) {
+            s.lyric_viz = n;
+            add(std::string("Lyrics/Viz -> ") + names[n]);
+        } else if (s.use_lyrics && !s.element_lyrics) {
+            s.element_lyrics = true;
+            add("Lyrics Engine turned on (no visual is left)");
+        }
     }
     return note;
 }
@@ -316,10 +354,14 @@ std::vector<std::string> App::build_spectro_menu_panel() const {
     auto leg_in = [&](const std::string& plain) {
         const std::string tx = truncate_str(plain, inner);
         const int left = std::max(0, (inner - display_width(tx)) / 2);
-        return bar + " " + border_bottom + std::string(static_cast<size_t>(left), ' ') + tx + std::string(static_cast<size_t>(std::max(0, inner - left - display_width(tx))), ' ') + "\x1b[0m" + " " + bar;
+        return bar + " " + border_bottom + std::string(static_cast<size_t>(left), ' ') + tx +
+            std::string(static_cast<size_t>(std::max(0, inner - left - display_width(tx))), ' ') + "\x1b[0m" + " " + bar;
     };
     auto leg_bot = [&](const std::string& tx) { return centred_bottom(settings_, W, tx, border_bottom); };
-    push_legend_block(lines, W, border_bottom, {"[↑↓] select  [←→] change", "[R] Audacity defaults  [" + hotkey_text("HKeySpectroFull", "U") + "] full screen", "[" + hotkey_text("HKeySpectroMenu", "I") + " / ESC] close"}, leg_in, leg_bot);
+    push_legend_block(lines, W, border_bottom,
+                      {"[↑↓] select  [←→] change", "[R] Audacity defaults  [" + hotkey_text("HKeySpectroFull", "U") + "] full screen",
+                       "[" + hotkey_text("HKeySpectroMenu", "I") + " / ESC] close"},
+                      leg_in, leg_bot);
     return lines;
 }
 
@@ -347,11 +389,16 @@ std::string App::build_spectro_full(int W, const char* clear_prefix) const {
     const bool wf = sp.view == 1;
     const auto labels = wf ? std::vector<std::pair<int, std::string>>() : spectro_axis(sp, a.rate(), rows * unit, unit);
     std::vector<std::string> lab(static_cast<size_t>(rows));
-    for (const auto& l : labels) if (l.first >= 0 && l.first < rows) lab[static_cast<size_t>(l.first)] = l.second;
+    for (const auto& l : labels)
+        if (l.first >= 0 && l.first < rows) lab[static_cast<size_t>(l.first)] = l.second;
     // the scale (logarithmic / linear / ... and the range) sits at the upper left, in front of the title, so the bottom line is free for the keys
-    const std::string scale_txt = spectro_row_value(sp, kSrScale) + " " + std::to_string(sp.min_freq) + "-" + std::to_string(std::min(sp.max_freq, a.rate() / 2)) + " Hz";
+    const std::string scale_txt =
+        spectro_row_value(sp, kSrScale) + " " + std::to_string(sp.min_freq) + "-" + std::to_string(std::min(sp.max_freq, a.rate() / 2)) + " Hz";
     std::string title = wf ? "WATERFALL" : "SPECTROGRAM";
-    if (has_track_) { const TrackMetadata dm = display_metadata(); title += " - " + (dm.artist.empty() || dm.artist == "-" ? dm.name : dm.artist + " - " + dm.name); }
+    if (has_track_) {
+        const TrackMetadata dm = display_metadata();
+        title += " - " + (dm.artist.empty() || dm.artist == "-" ? dm.name : dm.artist + " - " + dm.name);
+    }
     title = scale_txt + "  |  " + title;
     std::ostringstream f;
     f << clear_prefix << "\x1b[?25l";
@@ -360,7 +407,8 @@ std::string App::build_spectro_full(int W, const char* clear_prefix) const {
         std::string ruler(static_cast<size_t>(cols), ' ');
         if (sp.labels)
             for (const auto& l : spectro_axis_x(sp, a.rate(), cols * (image ? cw : 2), image ? cw : 2))
-                for (size_t k = 0; k < l.second.size() && static_cast<size_t>(l.first) + k < ruler.size(); ++k) ruler[static_cast<size_t>(l.first) + k] = l.second[k];
+                for (size_t k = 0; k < l.second.size() && static_cast<size_t>(l.first) + k < ruler.size(); ++k)
+                    ruler[static_cast<size_t>(l.first) + k] = l.second[k];
         f << bar << legend << std::string(static_cast<size_t>(label_w + 1), ' ') << ruler << R << bar << "\n";
     } else {   // time ruler: seconds of the page (sweep) or seconds before now (scroll)
         std::string ruler(static_cast<size_t>(cols), ' ');
@@ -368,7 +416,11 @@ std::string App::build_spectro_full(int W, const char* clear_prefix) const {
         for (int t = 0; t <= sp.span; t += step) {
             const int x = static_cast<int>(static_cast<long long>(t) * (cols - 1) / std::max(1, sp.span));
             const std::string txt = sp.motion == 1 ? (t == sp.span ? "now" : "-" + std::to_string(sp.span - t) + "s") : std::to_string(t) + "s";
-            const int x0 = std::clamp(x - (t == 0 ? 0 : t == sp.span ? static_cast<int>(txt.size()) - 1 : static_cast<int>(txt.size()) / 2), 0, std::max(0, cols - static_cast<int>(txt.size())));
+            const int x0 = std::clamp(x -
+                                          (t == 0             ? 0
+                                               : t == sp.span ? static_cast<int>(txt.size()) - 1
+                                                              : static_cast<int>(txt.size()) / 2),
+                                      0, std::max(0, cols - static_cast<int>(txt.size())));
             for (size_t k = 0; k < txt.size() && x0 + static_cast<int>(k) < cols; ++k) ruler[static_cast<size_t>(x0) + k] = txt[k];
         }
         f << bar << legend << std::string(static_cast<size_t>(label_w + 1), ' ') << ruler << R << bar << "\n";
@@ -390,7 +442,8 @@ std::string App::build_spectro_full(int W, const char* clear_prefix) const {
     {
         const std::string keys = "[" + hotkey_text("HKeySpectroMenu", "I") + "] Options  [" + hotkey_text("HKeySpectroFull", "U") + " / ESC] Close";
         const std::string foot = scope_pick_head({"[←→] Image / Braille  [↑↓] Spectrogram / Waterfall  " + keys,
-                                                  "[\u2190\u2192] Image / Braille  [\u2191\u2193] Spectro / Waterfall  " + keys, keys}, W - 6);
+                                                  "[\u2190\u2192] Image / Braille  [\u2191\u2193] Spectro / Waterfall  " + keys, keys},
+                                                 W - 6);
         f << centred_bottom(settings_, W, foot, border_bottom) << "\n";
     }
     return clamp_output_rows(f.str(), term_rows_);
@@ -402,11 +455,13 @@ bool App::scope_big_key(int key) {
     const bool arrow = last_key_was_arrow();
     if (scope_big_color_edit_) {
         if (arrow) return true;
-        if (key == 27) { scope_big_color_edit_ = false; status_line_ = ""; }
-        else if (key == '\r' || key == '\n') {
+        if (key == 27) {
+            scope_big_color_edit_ = false;
+            status_line_ = "";
+        } else if (key == '\r' || key == '\n') {
             scope_big_color_edit_ = false;
             if (scope_big_color_buf_.empty()) settings_.scope_grid_color.clear();   // empty = the colour of inactive list elements
-            else settings_.scope_grid_color = std::to_string(std::clamp(muisc::atoi_safe(scope_big_color_buf_.c_str()), 0, 255));
+            else settings_.scope_grid_color = std::to_string(std::clamp(mousiki::atoi_safe(scope_big_color_buf_.c_str()), 0, 255));
             save_settings(settings_);
         } else if ((key == 127 || key == 8) && !scope_big_color_buf_.empty()) scope_big_color_buf_.pop_back();
         else if (key >= '0' && key <= '9' && scope_big_color_buf_.size() < 3) scope_big_color_buf_.push_back(static_cast<char>(key));
@@ -416,16 +471,24 @@ bool App::scope_big_key(int key) {
         if (arrow) {
             if (key == 'A') scope_metrics_row_ = (scope_metrics_row_ + kScopeMetricRows - 1) % kScopeMetricRows;
             else if (key == 'B') scope_metrics_row_ = (scope_metrics_row_ + 1) % kScopeMetricRows;
-            else if (key == 'C' || key == 'D') { scope_metric_step(settings_.scope_metrics, scope_metrics_row_, key == 'C' ? 1 : -1); save_settings(settings_); }
+            else if (key == 'C' || key == 'D') {
+                scope_metric_step(settings_.scope_metrics, scope_metrics_row_, key == 'C' ? 1 : -1);
+                save_settings(settings_);
+            }
         } else if (key == 27 || key == 'P') scope_metrics_open_ = false;
-        else if (key == 'r' || key == 'R') { settings_.scope_metrics = ScopeMetrics(); save_settings(settings_); }
+        else if (key == 'r' || key == 'R') {
+            settings_.scope_metrics = ScopeMetrics();
+            save_settings(settings_);
+        }
         return true;
     }
     if (arrow) {
         if (key == 'C' || key == 'D') {   // LEFT / RIGHT: image <-> braille
             osci_adjust(settings_, kOrStyle, key == 'C' ? 1 : -1);
-            status_line_ = settings_.osci_style == 1 ? (gfxs_.proto == GfxProto::None ? "oscilloscope style: image (this terminal has neither Kitty graphics nor Sixel: braille is drawn)" : "oscilloscope style: image")
-                                                     : "oscilloscope style: braille";
+            status_line_ = settings_.osci_style == 1
+                ? (gfxs_.proto == GfxProto::None ? "oscilloscope style: image (this terminal has neither Kitty graphics nor Sixel: braille is drawn)"
+                                                 : "oscilloscope style: image")
+                : "oscilloscope style: braille";
             save_settings(settings_);
             return true;
         }
@@ -437,10 +500,25 @@ bool App::scope_big_key(int key) {
         }
         return false;
     }
-    if (key == 27) { scope_big_ = false; force_redraw_ = true; return true; }
-    if (key == 'P') { scope_metrics_open_ = true; return true; }                                               // SHIFT+p: grid metrics
-    if (key == 'A') { settings_.scope_grid = !settings_.scope_grid; save_settings(settings_); return true; }   // SHIFT+a: axes / grid
-    if (key == 'V') { settings_.scope_values = !settings_.scope_values; save_settings(settings_); return true; }   // SHIFT+v: axis values
+    if (key == 27) {
+        scope_big_ = false;
+        force_redraw_ = true;
+        return true;
+    }
+    if (key == 'P') {
+        scope_metrics_open_ = true;
+        return true;
+    }                                               // SHIFT+p: grid metrics
+    if (key == 'A') {
+        settings_.scope_grid = !settings_.scope_grid;
+        save_settings(settings_);
+        return true;
+    }   // SHIFT+a: axes / grid
+    if (key == 'V') {
+        settings_.scope_values = !settings_.scope_values;
+        save_settings(settings_);
+        return true;
+    }   // SHIFT+v: axis values
     if (key == 'C') {                                                                                          // SHIFT+c: grid colour
         scope_big_color_edit_ = true;
         scope_big_color_buf_.clear();
@@ -475,7 +553,8 @@ std::string App::build_scope_big(int W, const char* clear_prefix) const {
     auto color_of = [&](int tx, int cols, uint8_t hue, float k) {
         if (pal == 0) {
             const float t = cols > 1 ? static_cast<float>(tx) / static_cast<float>(cols - 1) : 0.0f;
-            return osci_dim_ansi(vivid_gradient_ansi(settings_.visualizer_color, settings_.visualizer_color_end, t, settings_.vivid_of(settings_.scope_vivid)), k);
+            return osci_dim_ansi(vivid_gradient_ansi(settings_.visualizer_color, settings_.visualizer_color_end, t, settings_.vivid_of(settings_.scope_vivid)),
+                                 k);
         }
         int r = 255, gg = 255, b = 255;
         osci_palette_rgb(settings_, pal, hue / 255.0f, r, gg, b);
@@ -500,8 +579,16 @@ std::string App::build_scope_big(int W, const char* clear_prefix) const {
             GfxFrame& F = k == 0 ? gfx_ : gfx2_;
             OscilloscopeVisualizer& sc = k == 0 ? scope_big_yt_ : scope_big_xy_;
             const OscilloscopeVisualizer::Params& pp = k == 0 ? py : px;
-            F.id = k; F.scale = scale; F.out_cw = cw0; F.out_ch = ch0; F.crop = 0; F.cut_w = 0;
-            F.cols = g.cols; F.rows = g.rows; F.w = g.cols * cws; F.h = g.rows * chs;
+            F.id = k;
+            F.scale = scale;
+            F.out_cw = cw0;
+            F.out_ch = ch0;
+            F.crop = 0;
+            F.cut_w = 0;
+            F.cols = g.cols;
+            F.rows = g.rows;
+            F.w = g.cols * cws;
+            F.h = g.rows * chs;
             F.row = 1 + g.top + 1;   // below the top border and the picture names
             F.col = 1 + g.margin + g.lab + (k == 0 ? 0 : g.cols + g.gap + g.lab);
             sc.render_image(F.w, F.h, pp, F.level, F.hue);
@@ -514,8 +601,9 @@ std::string App::build_scope_big(int W, const char* clear_prefix) const {
                 osci_palette_rgb(settings_, pal, static_cast<float>(h2) / 255.0f, r, g3, b);
                 F.pal[static_cast<size_t>(h2)] = {static_cast<uint8_t>(r), static_cast<uint8_t>(g3), static_cast<uint8_t>(b)};
             }
-            if (grid) F.grid = k == 0 ? scope_grid_pixels(F.w, F.h, g.cols, g.rows, 1, sm.yt_time_div, sm.yt_value_div)
-                                      : scope_grid_pixels(F.w, F.h, g.cols, g.rows, 0, sm.xy_div, sm.xy_div);
+            if (grid)
+                F.grid = k == 0 ? scope_grid_pixels(F.w, F.h, g.cols, g.rows, 1, sm.yt_time_div, sm.yt_value_div)
+                                : scope_grid_pixels(F.w, F.h, g.cols, g.rows, 0, sm.xy_div, sm.xy_div);
             else F.grid.clear();
             F.grid_rgb = {static_cast<uint8_t>(gr), static_cast<uint8_t>(gg2), static_cast<uint8_t>(gb)};
             F.active = true;
@@ -544,12 +632,16 @@ std::string App::build_scope_big(int W, const char* clear_prefix) const {
     }
     std::vector<std::string> body = scope_big_compose(g, inner, avail, left, right, legend, grid_ansi, info);
     std::string title = "OSCILLOSCOPE";
-    if (has_track_) { const TrackMetadata dm = display_metadata(); title += " - " + (dm.artist.empty() || dm.artist == "-" ? dm.name : dm.artist + " - " + dm.name); }
+    if (has_track_) {
+        const TrackMetadata dm = display_metadata();
+        title += " - " + (dm.artist.empty() || dm.artist == "-" ? dm.name : dm.artist + " - " + dm.name);
+    }
     // the key legend: two centred lines -- the keys that change the picture in the last row of the body, the rest in the bottom border
     {
         const std::string l1 = scope_pick_head({"[←→] Image / Braille   [↑↓] Osci music mode on / off   [SHIFT+a] Grid   [SHIFT+v] Values",
                                                 "[←→] Image / Braille   [↑↓] Osci music on / off   [SHIFT+a] Grid   [SHIFT+v] Values",
-                                                "[\u2190\u2192] Image / Braille  [\u2191\u2193] Osci music  [SHIFT+a/v] Grid / Values"}, inner);
+                                                "[\u2190\u2192] Image / Braille  [\u2191\u2193] Osci music  [SHIFT+a/v] Grid / Values"},
+                                               inner);
         const int w1 = display_width(l1), left1 = std::max(0, (inner - w1) / 2);
         body.push_back(legend + std::string(static_cast<size_t>(left1), ' ') + l1 + R + std::string(static_cast<size_t>(std::max(0, inner - left1 - w1)), ' '));
     }
@@ -558,9 +650,9 @@ std::string App::build_scope_big(int W, const char* clear_prefix) const {
     f << box_top(truncate_str(title, W - 6), W, border) << "\n";
     for (const std::string& line : body) f << bar << line << bar << "\n";
     const std::string foot_head = "[" + hotkey_text("HKeyOscMenu", "O") + "] Options  [" + hotkey_text("HKeyScopeBig", "=") + " / ESC] Close  ";
-    const std::string foot = scope_pick_head({foot_head + "[SHIFT+c] Grid color  [SHIFT+p] Grid metrics",
-                                              foot_head + "[SHIFT+c/p] Color / Metrics",
-                                              "[" + hotkey_text("HKeyScopeBig", "=") + " / ESC] Close"}, W - 6);
+    const std::string foot = scope_pick_head({foot_head + "[SHIFT+c] Grid color  [SHIFT+p] Grid metrics", foot_head + "[SHIFT+c/p] Color / Metrics",
+                                              "[" + hotkey_text("HKeyScopeBig", "=") + " / ESC] Close"},
+                                             W - 6);
     f << centred_bottom(settings_, W, foot, border_bottom) << "\n";
     return clamp_output_rows(f.str(), term_rows_);
 }
@@ -601,17 +693,22 @@ std::vector<std::string> App::build_scope_color_panel() const {
     const std::string bar = border + settings_.box_vertical + R;
     auto row = [&](const std::string& plain) { return bar + " " + pad_right(truncate_str(plain, inner), inner) + " " + bar; };
     const std::string shown = scope_big_color_buf_.empty() ? (settings_.scope_grid_color.empty() ? settings_.list_color : settings_.scope_grid_color)
-                                                           : std::to_string(std::clamp(muisc::atoi_safe(scope_big_color_buf_.c_str()), 0, 255));
+                                                           : std::to_string(std::clamp(mousiki::atoi_safe(scope_big_color_buf_.c_str()), 0, 255));
     std::vector<std::string> lines;
     lines.push_back(box_top("Grid color", W, border));
     lines.push_back(row("Color (0-255): " + scope_big_color_buf_ + "█"));
     const std::string label = "Preview: ";
     const int blocks = 8;
-    lines.push_back(bar + " " + label + ansi_for(shown, false) + [&] { std::string b; for (int i = 0; i < blocks; ++i) b += "█"; return b; }() + R +
-                    std::string(static_cast<size_t>(std::max(0, inner - static_cast<int>(label.size()) - blocks)), ' ') + " " + bar);
+    lines.push_back(bar + " " + label + ansi_for(shown, false) +
+                    [&] {
+                        std::string b;
+                        for (int i = 0; i < blocks; ++i) b += "█";
+                        return b;
+                    }() +
+                    R + std::string(static_cast<size_t>(std::max(0, inner - static_cast<int>(label.size()) - blocks)), ' ') + " " + bar);
     lines.push_back(row("Empty = color of inactive list elements"));
     lines.push_back(box_bottom(W, "[ENTER] ok  [ESC] cancel", border_bottom));
     return lines;
 }
 
-} // namespace muisc
+} // namespace mousiki

@@ -16,7 +16,7 @@
 #include <sstream>
 #include <thread>
 
-namespace muisc {
+namespace mousiki {
 namespace {
 
 constexpr size_t kQueueMin = 6;   // decoded frames kept ahead at the least (a wide picture in a small buffer)
@@ -30,7 +30,11 @@ std::string fmt_seconds(double t) {
 }
 
 inline uint32_t fx_hash(uint32_t x) {
-    x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16;
+    x ^= x >> 16;
+    x *= 0x7feb352dU;
+    x ^= x >> 15;
+    x *= 0x846ca68bU;
+    x ^= x >> 16;
     return x;
 }
 inline float fx_rand(uint32_t a, uint32_t b = 0) { return static_cast<float>(fx_hash(a * 0x9E3779B1U ^ fx_hash(b + 0x85EBCA6BU)) & 0xFFFFFF) / 16777216.0f; }
@@ -47,20 +51,31 @@ void fx_shift_row(const uint8_t* src, uint8_t* dst, int w, int dx, int split) {
 }
 
 
-inline float fx_smooth(float a, float b, float x) { const float t = std::clamp((x - a) / (b - a), 0.0f, 1.0f); return t * t * (3.0f - 2.0f * t); }
+inline float fx_smooth(float a, float b, float x) {
+    const float t = std::clamp((x - a) / (b - a), 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
 inline float fx_luma(const uint8_t* p) { return 0.299f * p[0] + 0.587f * p[1] + 0.114f * p[2]; }
 inline float fx_wave_y(const float* c) { return std::sqrt(0.299f * c[0] * c[0] + 0.587f * c[1] * c[1] + 0.114f * c[2] * c[2]); }
 // The wave's colour made equally bright along the whole wave (the dimmest of the three gradient colours sets the level), so a light
 // colour such as the purple does not light the picture up into bars: the wave changes the hue only, the picture's brightness stays.
 inline float fx_wave_lo(const VideoFxGradient& g) {   // (the dimmest of the three gradient colours: the same for every pixel of a frame)
     float lo = 255.0f;
-    for (int i = 0; i < 3; ++i) { const float v[3] = {static_cast<float>(g.c[i][0]), static_cast<float>(g.c[i][1]), static_cast<float>(g.c[i][2])}; lo = std::min(lo, fx_wave_y(v)); }
-    const float vv = static_cast<float>(std::clamp(g.vivid, 0, 100)) / 100.0f;   // Gradient Vividness lifts the level (100: no evening, the full brightness of the vivid colour)
+    for (int i = 0; i < 3; ++i) {
+        const float v[3] = {static_cast<float>(g.c[i][0]), static_cast<float>(g.c[i][1]), static_cast<float>(g.c[i][2])};
+        lo = std::min(lo, fx_wave_y(v));
+    }
+    const float vv = static_cast<float>(std::clamp(g.vivid, 0, 100)) /
+        100.0f;   // Gradient Vividness lifts the level (100: no evening, the full brightness of the vivid colour)
     return lo + vv * (255.0f - lo);
 }
 inline void fx_even_wave_lo(float lo, float* c) {
     const float y = fx_wave_y(c);
-    if (y > lo && y > 1.0f) { const float k = std::max(lo, 80.0f) / y; if (k < 1.0f) for (int i = 0; i < 3; ++i) c[i] *= k; }
+    if (y > lo && y > 1.0f) {
+        const float k = std::max(lo, 80.0f) / y;
+        if (k < 1.0f)
+            for (int i = 0; i < 3; ++i) c[i] *= k;
+    }
 }
 // The colour between two stops of the gradient (stop i0 -> i0 + 1, fr 0 .. 1) as 0 .. 255 floats. With a saturation below 100 (Video Gradient Saturation)
 // the blended colour is moved towards the grey of the same brightness (luma) -- 0 = grey, the hue and the brightness of the wave stay -- from a table made
@@ -83,7 +98,10 @@ struct GradLut {
             }
     }
     void at(const VideoFxGradient& g, int i0, float fr, float* o) const {
-        if (!on) { for (int k = 0; k < 3; ++k) o[k] = g.c[i0][k] * (1.0f - fr) + g.c[i0 + 1][k] * fr; return; }
+        if (!on) {
+            for (int k = 0; k < 3; ++k) o[k] = g.c[i0][k] * (1.0f - fr) + g.c[i0 + 1][k] * fr;
+            return;
+        }
         const float f = std::clamp(fr, 0.0f, 1.0f) * 128.0f;
         const int k0 = std::min(127, static_cast<int>(f));
         const float a = f - static_cast<float>(k0);
@@ -96,11 +114,12 @@ struct FxSmall {
     int w = 0, h = 0, c = 1, f = 1;
     std::vector<float> v;
 };
-template <class F>
-FxSmall fx_small(int w, int h, int f, int c, F&& fn) {
+template <class F> FxSmall fx_small(int w, int h, int f, int c, F&& fn) {
     FxSmall s;
-    s.f = std::max(1, f); s.c = c;
-    s.w = (w + s.f - 1) / s.f; s.h = (h + s.f - 1) / s.f;
+    s.f = std::max(1, f);
+    s.c = c;
+    s.w = (w + s.f - 1) / s.f;
+    s.h = (h + s.f - 1) / s.f;
     s.v.assign(static_cast<size_t>(s.w) * s.h * c, 0.0f);
     float o[3] = {0, 0, 0};
     for (int y = 0; y < h; ++y) {
@@ -110,7 +129,10 @@ FxSmall fx_small(int w, int h, int f, int c, F&& fn) {
             fn(x, y, o);
             float* dst = row + static_cast<size_t>(bx) * c;
             for (int k = 0; k < c; ++k) dst[k] += o[k];
-            if (++in == s.f) { in = 0; ++bx; }
+            if (++in == s.f) {
+                in = 0;
+                ++bx;
+            }
         }
     }
     for (int by = 0; by < s.h; ++by) {
@@ -150,25 +172,36 @@ void fx_blur(FxSmall& s, int r, int passes) {
 // the rows are shared between a few threads. A small picture (or a one-core machine) just runs in the calling thread.
 std::atomic<int> g_fx_threads{0};   // VideoPlayer::set_fx_threads()
 
-template <class F>
-void par_rows(int h, F&& fn) {
+template <class F> void par_rows(int h, F&& fn) {
     // threads for the looks: half of the cores, at most 4 (the decoder, the audio and the screen need some too); MOUSIKI_FX_THREADS=1 turns it off
     static const int automatic = [] {
-        if (const char* e = std::getenv("MOUSIKI_FX_THREADS")) { const int v = muisc::atoi_safe(e); if (v >= 1) return std::min(v, 16); }
+        if (const char* e = std::getenv("MOUSIKI_FX_THREADS")) {
+            const int v = mousiki::atoi_safe(e);
+            if (v >= 1) return std::min(v, 16);
+        }
         return std::clamp(static_cast<int>(std::max(1u, std::thread::hardware_concurrency())) / 2, 1, 4);
     }();
     const int forced = g_fx_threads.load(std::memory_order_relaxed);
     const int threads = forced > 0 ? forced : automatic;
     const int n = std::min(threads, h / 32);
     video_timing().threads = std::max(1, n);
-    if (n <= 1) { fn(0, h); return; }
+    if (n <= 1) {
+        fn(0, h);
+        return;
+    }
     // The rows are shared out in n parts (part i: rows h*i/n up to h*(i+1)/n) among the threads of a pool that lives as long as the program (par_pool.h):
     // the calling thread takes part too (it takes any part the workers have not taken yet). (The parts are the same as when every call started its own threads.)
-    struct Ctx { F* fn; int h, n; } c{&fn, h, n};
-    ParPool::instance().run(n, [](void* p, int i) {
-        const Ctx& cc = *static_cast<const Ctx*>(p);
-        (*cc.fn)(cc.h * i / cc.n, i == cc.n - 1 ? cc.h : cc.h * (i + 1) / cc.n);
-    }, &c);
+    struct Ctx {
+        F* fn;
+        int h, n;
+    } c{&fn, h, n};
+    ParPool::instance().run(
+        n,
+        [](void* p, int i) {
+            const Ctx& cc = *static_cast<const Ctx*>(p);
+            (*cc.fn)(cc.h* i / cc.n, i == cc.n - 1 ? cc.h : cc.h * (i + 1) / cc.n);
+        },
+        &c);
 }
 
 // The value of channel k at the full-resolution pixel (x, y), smoothly (bilinear between the blocks).
@@ -195,24 +228,27 @@ inline void fx_sample3(const FxSmall& s, int x, int y, float* o) {
 // fx_sample3() for a whole picture: the positions repeat for every row / column, so they are worked out once (the same results).
 struct FxUp {
     const FxSmall& s;
-    std::vector<int> xa, xb, ya, yb;       // offsets (in floats) of the left / right block, the upper / lower row of blocks
+    std::vector<int> xa, xb, ya, yb; // offsets (in floats) of the left / right block, the upper / lower row of blocks
     std::vector<float> tx, ty;
-    FxUp(const FxSmall& sm, int w, int h) : s(sm), xa(static_cast<size_t>(w)), xb(static_cast<size_t>(w)), ya(static_cast<size_t>(h)), yb(static_cast<size_t>(h)),
-                                             tx(static_cast<size_t>(w)), ty(static_cast<size_t>(h)) {
+    FxUp(const FxSmall& sm, int w, int h)
+        : s(sm), xa(static_cast<size_t>(w)), xb(static_cast<size_t>(w)), ya(static_cast<size_t>(h)), yb(static_cast<size_t>(h)), tx(static_cast<size_t>(w)),
+          ty(static_cast<size_t>(h)) {
         for (int x = 0; x < w; ++x) {
             const float fx = (static_cast<float>(x) + 0.5f) / s.f - 0.5f;
             const int x0 = std::clamp(static_cast<int>(std::floor(fx)), 0, s.w - 1), x1 = std::min(s.w - 1, x0 + 1);
-            xa[static_cast<size_t>(x)] = x0 * s.c; xb[static_cast<size_t>(x)] = x1 * s.c;
+            xa[static_cast<size_t>(x)] = x0 * s.c;
+            xb[static_cast<size_t>(x)] = x1 * s.c;
             tx[static_cast<size_t>(x)] = std::clamp(fx - static_cast<float>(x0), 0.0f, 1.0f);
         }
         for (int y = 0; y < h; ++y) {
             const float fy = (static_cast<float>(y) + 0.5f) / s.f - 0.5f;
             const int y0 = std::clamp(static_cast<int>(std::floor(fy)), 0, s.h - 1), y1 = std::min(s.h - 1, y0 + 1);
-            ya[static_cast<size_t>(y)] = y0 * s.w * s.c; yb[static_cast<size_t>(y)] = y1 * s.w * s.c;
+            ya[static_cast<size_t>(y)] = y0 * s.w * s.c;
+            yb[static_cast<size_t>(y)] = y1 * s.w * s.c;
             ty[static_cast<size_t>(y)] = std::clamp(fy - static_cast<float>(y0), 0.0f, 1.0f);
         }
     }
-    float sample1(int x, int y) const {   // (one channel, the first)
+    float sample1(int x, int y) const { // (one channel, the first)
         const size_t X = static_cast<size_t>(x), Y = static_cast<size_t>(y);
         const float* r0 = s.v.data() + ya[Y];
         const float* r1 = s.v.data() + yb[Y];
@@ -224,14 +260,19 @@ struct FxUp {
         const float* r0 = s.v.data() + ya[Y];
         const float* r1 = s.v.data() + yb[Y];
         const float u = tx[X], v = ty[Y];
-        const float* a = r0 + xa[X]; const float* b = r0 + xb[X]; const float* c = r1 + xa[X]; const float* d = r1 + xb[X];
+        const float* a = r0 + xa[X];
+        const float* b = r0 + xb[X];
+        const float* c = r1 + xa[X];
+        const float* d = r1 + xb[X];
         for (int k = 0; k < 3; ++k) o[k] = (a[k] * (1 - u) + b[k] * u) * (1 - v) + (c[k] * (1 - u) + d[k] * u) * v;
     }
 };
 // x^e for x = luma / 255, as a table over the integer 299 r + 587 g + 114 b (what the luma is made of): a pow() per pixel costs more than the rest of the look.
 struct LumaPow {
     std::vector<float> t;
-    explicit LumaPow(float e) : t(255001) { for (size_t i = 0; i < t.size(); ++i) t[i] = std::pow(static_cast<float>(i) / 255000.0f, e); }
+    explicit LumaPow(float e) : t(255001) {
+        for (size_t i = 0; i < t.size(); ++i) t[i] = std::pow(static_cast<float>(i) / 255000.0f, e);
+    }
     float at(const uint8_t* p) const { return t[static_cast<size_t>(299 * p[0] + 587 * p[1] + 114 * p[2])]; }
 };
 // 8 x 8 Bayer threshold (0..63) built from the 4 x 4 one
@@ -249,9 +290,13 @@ inline int fx_blue32(int x, int y) {
         std::array<bool, N * N> used{};
         std::array<float, (2 * R + 1) * (2 * R + 1)> kern{};
         for (int dy = -R; dy <= R; ++dy)
-            for (int dx = -R; dx <= R; ++dx) kern[static_cast<size_t>((dy + R) * (2 * R + 1) + dx + R)] = std::exp(-static_cast<float>(dx * dx + dy * dy) / (2.0f * 1.5f * 1.5f));
-        uint32_t seed = 2463534242u;   // (a tiny jitter breaks the ties of the first ranks, so they do not fall on a lattice; the table is the same on every run)
-        for (float& e : energy) { seed = seed * 1664525u + 1013904223u; e = static_cast<float>(seed >> 8) * (1.0f / 16777216.0f) * 1e-4f; }
+            for (int dx = -R; dx <= R; ++dx)
+                kern[static_cast<size_t>((dy + R) * (2 * R + 1) + dx + R)] = std::exp(-static_cast<float>(dx * dx + dy * dy) / (2.0f * 1.5f * 1.5f));
+        uint32_t seed = 2463534242u; // (a tiny jitter breaks the ties of the first ranks, so they do not fall on a lattice; the table is the same on every run)
+        for (float& e : energy) {
+            seed = seed * 1664525u + 1013904223u;
+            e = static_cast<float>(seed >> 8) * (1.0f / 16777216.0f) * 1e-4f;
+        }
         std::array<uint16_t, N * N> out{};
         for (int r = 0; r < N * N; ++r) {
             int best = -1;
@@ -272,51 +317,57 @@ inline int fx_blue32(int x, int y) {
 // (so the callers compare against one table). The patterns depend on the position only: a still picture stays still.
 inline int fx_dither_rank(int pat, int x, int y) {
     switch (pat) {
-        case 2: { static const uint8_t k[4] = {0, 2, 3, 1}; return k[(y & 1) * 2 + (x & 1)] * 256 + 128; }   // bayer 2x2 (the coarsest raster: only five tones per 2x2)
-        case 3: return static_cast<int>(kBayer4[y & 3][x & 3]) * 64 + 32;                                   // bayer 4x4 (the regular raster)
-        case 4: return fx_bayer8(x, y) * 16 + 8;                                                              // bayer 8x8
-        case 5: {   // interleaved gradient noise (Jimenez): an organic, slightly diagonal grain
+        case 2: {
+            static const uint8_t k[4] = {0, 2, 3, 1};
+            return k[(y & 1) * 2 + (x & 1)] * 256 + 128;
+        } // bayer 2x2 (the coarsest raster: only five tones per 2x2)
+        case 3: return static_cast<int>(kBayer4[y & 3][x & 3]) * 64 + 32; // bayer 4x4 (the regular raster)
+        case 4: return fx_bayer8(x, y) * 16 + 8; // bayer 8x8
+        case 5: { // interleaved gradient noise (Jimenez): an organic, slightly diagonal grain
             float a = 0.06711056f * static_cast<float>(x) + 0.00583715f * static_cast<float>(y);
             a -= std::floor(a);
             float v = 52.9829189f * a;
             v -= std::floor(v);
             return std::min(1023, static_cast<int>(v * 1024.0f));
         }
-        case 6: {   // golden ratio (the R2 sequence, Roberts): a low-discrepancy scatter, even like blue noise but with a fine diagonal weave
+        case 6: { // golden ratio (the R2 sequence, Roberts): a low-discrepancy scatter, even like blue noise but with a fine diagonal weave
             float v = 0.75487766f * static_cast<float>(x) + 0.56984029f * static_cast<float>(y);
             v -= std::floor(v);
             return std::min(1023, static_cast<int>(v * 1024.0f));
         }
-        default: return fx_blue32(x, y);                                                                       // blue noise
+        default: return fx_blue32(x, y); // blue noise
     }
 }
-inline int fx_pat(int pat, int dflt) { return pat > 0 && pat < kDitherPatterns ? pat : dflt; }   // 0 = auto: the look's own choice
-const uint8_t kEga[16][3] = {{0, 0, 0},     {0, 0, 170},   {0, 170, 0},   {0, 170, 170}, {170, 0, 0},   {170, 0, 170}, {170, 85, 0}, {170, 170, 170},
-                             {85, 85, 85},  {85, 85, 255}, {85, 255, 85}, {85, 255, 255}, {255, 85, 85}, {255, 85, 255}, {255, 255, 85}, {255, 255, 255}};
-constexpr int kCgaSteps = 8;   // CGA: mixing ratios 1/8 .. 7/8 between two palette colours
-const uint8_t kCga[4][3] = {{0, 0, 0}, {85, 255, 255}, {255, 85, 255}, {255, 255, 255}};   // CGA palette 1, high intensity: black, cyan, magenta, white
+inline int fx_pat(int pat, int dflt) { return pat > 0 && pat < kDitherPatterns ? pat : dflt; } // 0 = auto: the look's own choice
+const uint8_t kEga[16][3] = {{0, 0, 0},    {0, 0, 170},   {0, 170, 0},   {0, 170, 170},  {170, 0, 0},   {170, 0, 170},  {170, 85, 0},   {170, 170, 170},
+                             {85, 85, 85}, {85, 85, 255}, {85, 255, 85}, {85, 255, 255}, {255, 85, 85}, {255, 85, 255}, {255, 255, 85}, {255, 255, 255}};
+constexpr int kCgaSteps = 8; // CGA: mixing ratios 1/8 .. 7/8 between two palette colours
+const uint8_t kCga[4][3] = {{0, 0, 0}, {85, 255, 255}, {255, 85, 255}, {255, 255, 255}}; // CGA palette 1, high intensity: black, cyan, magenta, white
 // The C64's 16 colours (the "Pepto" measurement of a PAL VIC-II)
-const uint8_t kC64[16][3] = {{0, 0, 0}, {255, 255, 255}, {104, 55, 43}, {112, 164, 178}, {111, 61, 134}, {88, 141, 67}, {53, 40, 121}, {184, 199, 111},
-                             {111, 79, 37}, {67, 57, 0}, {154, 103, 89}, {68, 68, 68}, {108, 108, 108}, {154, 210, 132}, {108, 94, 181}, {149, 149, 149}};
+const uint8_t kC64[16][3] = {{0, 0, 0},       {255, 255, 255}, {104, 55, 43},  {112, 164, 178}, {111, 61, 134}, {88, 141, 67},
+                             {53, 40, 121},   {184, 199, 111}, {111, 79, 37},  {67, 57, 0},     {154, 103, 89}, {68, 68, 68},
+                             {108, 108, 108}, {154, 210, 132}, {108, 94, 181}, {149, 149, 149}};
 
 // The base layer of the tube looks: a small tile of per-channel multipliers (the screen's structure) repeated over the picture. The tile's
 // average is brought to about 0.9 so the picture keeps its brightness. kind: 1 aperture grille, 2 shadow mask, 3 slot mask.
 // `strength` 0..1 (VHS and the glitch use a lighter structure than the tube looks). Only for pictures that have the pixels to show it.
 struct BaseTile {
     int tw = 1, th = 1;
-    std::vector<float> m;   // th * tw * 3
+    std::vector<float> m; // th * tw * 3
 };
 BaseTile fx_base_tile(int kind, int mx, float strength) {
     BaseTile t;
-    const float dim = 1.0f - 0.58f * strength;   // what an unlit stripe / the gap lets through
+    const float dim = 1.0f - 0.58f * strength; // what an unlit stripe / the gap lets through
     auto at = [&](int x, int y, int c) -> float& { return t.m[(static_cast<size_t>(y) * t.tw + static_cast<size_t>(x)) * 3 + static_cast<size_t>(c)]; };
-    if (kind == 1) {   // aperture grille: vertical stripes, red green blue
-        t.tw = 3 * mx; t.th = 1;
+    if (kind == 1) { // aperture grille: vertical stripes, red green blue
+        t.tw = 3 * mx;
+        t.th = 1;
         t.m.assign(static_cast<size_t>(t.tw) * 3, dim);
         for (int x = 0; x < t.tw; ++x) at(x, 0, (x / mx) % 3) = 1.0f;
-    } else if (kind == 2) {   // shadow mask: round dots in a delta pattern (every second row is shifted by half a triad)
+    } else if (kind == 2) { // shadow mask: round dots in a delta pattern (every second row is shifted by half a triad)
         const int cw = 3 * mx, rh = std::max(2, 2 * mx);
-        t.tw = cw; t.th = 2 * rh;
+        t.tw = cw;
+        t.th = 2 * rh;
         t.m.assign(static_cast<size_t>(t.tw) * t.th * 3, 0.0f);
         const float rad = 0.5f * static_cast<float>(mx) + 0.55f;
         for (int y = 0; y < t.th; ++y)
@@ -330,9 +381,10 @@ BaseTile fx_base_tile(int kind, int mx, float strength) {
                     const float lit = std::clamp(1.35f - std::sqrt(dx * dx + dy * dy) / rad, 0.0f, 1.0f);
                     at(x, y, c) = dim * 0.55f + (1.0f - dim * 0.55f) * lit;
                 }
-    } else {   // slot mask (kind 3): stripes with slots, the slots of neighbouring triads are staggered
+    } else { // slot mask (kind 3): stripes with slots, the slots of neighbouring triads are staggered
         const int sh = 3 * mx, gap = mx;
-        t.tw = 6 * mx; t.th = sh + gap;
+        t.tw = 6 * mx;
+        t.th = sh + gap;
         t.m.assign(static_cast<size_t>(t.tw) * t.th * 3, dim);
         for (int y = 0; y < t.th; ++y)
             for (int x = 0; x < t.tw; ++x) {
@@ -350,8 +402,9 @@ BaseTile fx_base_tile(int kind, int mx, float strength) {
     return t;
 }
 void fx_apply_base(uint8_t* px, int w, int h, int kind, float strength) {
-    if (kind < 1 || kind > 3 || w < 160) return;   // (a small picture has no pixels for a mask)
-    const int mx = std::clamp((w + 480) / 720, 1, 3);   // (the cell of the structure: 1 pixel per sub-pixel up to about 1000 pixels wide, fine on a big picture too)
+    if (kind < 1 || kind > 3 || w < 160) return; // (a small picture has no pixels for a mask)
+    const int mx =
+        std::clamp((w + 480) / 720, 1, 3); // (the cell of the structure: 1 pixel per sub-pixel up to about 1000 pixels wide, fine on a big picture too)
     const BaseTile tile = fx_base_tile(kind, mx, strength);
     par_rows(h, [&](int ry0, int ry1) {
         for (int y = ry0; y < ry1; ++y) {
@@ -369,37 +422,50 @@ void fx_apply_base(uint8_t* px, int w, int h, int kind, float strength) {
     });
 }
 
-const uint8_t kGameBoy[8][3] = {{8, 32, 12}, {48, 98, 48}, {139, 172, 15}, {155, 188, 15}, {0, 0, 0}, {85, 85, 85}, {170, 170, 170}, {255, 255, 255}};   // 0..3 the greens, 4..7 the black and white version   // (the darkest green is darker than the handheld's: dark areas stay dark)
+const uint8_t kGameBoy[8][3] = {
+    {8, 32, 12},  {48, 98, 48},    {139, 172, 15}, {155, 188, 15}, {0, 0, 0},
+    {85, 85, 85}, {170, 170, 170}, {255, 255, 255}}; // 0..3 the greens, 4..7 the black and white version   // (the darkest green is darker than the handheld's: dark areas stay dark)
 
 #include "video_fx_retro.inc"
 #include "video_fx_machines.inc"
 #include "video_fx_looks.inc"
 
-}  // namespace
+} // namespace
 
-void VideoPlayer::apply_fx(VideoFrame& f, int fx, double t, bool braille, const VideoFxGradient* grad, const VideoFrame* prev, int dither, int base, int contrast) {
+void VideoPlayer::apply_fx(VideoFrame& f, int fx, double t, bool braille, const VideoFxGradient* grad, const VideoFrame* prev, int dither, int base,
+                           int contrast) {
     const int w = f.w, h = f.h;
-    fx = video_fx_canon(fx);   // (an effect that is no longer offered, e.g. Blueprint, does nothing)
+    fx = video_fx_canon(fx); // (an effect that is no longer offered, e.g. Blueprint, does nothing)
     if (fx <= 0 || w < 4 || h < 4 || f.rgb.size() < static_cast<size_t>(w) * h * 3) return;
     const size_t stride = static_cast<size_t>(w) * 3;
     uint8_t* px = f.rgb.data();
-    const std::vector<uint8_t> src(f.rgb.begin(), f.rgb.begin() + static_cast<long>(stride * h));   // the untouched frame
-    const uint32_t tick = static_cast<uint32_t>(std::max(0.0, t) * 25.0);   // one step per video frame
+    const std::vector<uint8_t> src(f.rgb.begin(), f.rgb.begin() + static_cast<long>(stride * h)); // the untouched frame
+    const uint32_t tick = static_cast<uint32_t>(std::max(0.0, t) * 25.0); // one step per video frame
     // A scanline gap every `period` rows. A tall picture gets 3 rows per line, a small one 2 (braille: 4 dots per cell row -> 2). A very tall one
     // (a full screen picture on a big monitor: 900 pixels and more) 4 or 5, so the lines stay about the same number (about 250) and do not turn
     // into a fine hatching.
     const int period = braille || h < 300 ? 2 : h < 900 ? 3 : h < 1260 ? 4 : 5;
     // The Video Base Layer replaces the scanlines (and the CRT's RGB stripes) of the tube looks: with another layer than 0 they draw no lines.
     const bool own_lines = base == 0 || !video_fx_uses_base(fx);
-    auto beam = [&](int y, float depth) {   // 1 on the bright row(s) of a line, 1 - depth in the gap, a soft ramp between (a raised cosine)
+    auto beam = [&](int y, float depth) { // 1 on the bright row(s) of a line, 1 - depth in the gap, a soft ramp between (a raised cosine)
         if (!own_lines) return 1.0f;
         const float ph = static_cast<float>(y % period) / static_cast<float>(period);
         return 1.0f - depth * (0.5f - 0.5f * std::cos(ph * 6.2831853f));
     };
     FxCtx ctx;
-    ctx.w = w; ctx.h = h; ctx.stride = stride; ctx.src = src.data(); ctx.px = px; ctx.t = t; ctx.tick = tick; ctx.braille = braille;
-    ctx.dither = dither; ctx.prev = prev; ctx.period = period; ctx.own_lines = own_lines;
-    if (fx == 1) {   // scanlines: a beam that is narrower on bright lines, a glow around bright spots, a slow refresh bar, a faint flicker
+    ctx.w = w;
+    ctx.h = h;
+    ctx.stride = stride;
+    ctx.src = src.data();
+    ctx.px = px;
+    ctx.t = t;
+    ctx.tick = tick;
+    ctx.braille = braille;
+    ctx.dither = dither;
+    ctx.prev = prev;
+    ctx.period = period;
+    ctx.own_lines = own_lines;
+    if (fx == 1) { // scanlines: a beam that is narrower on bright lines, a glow around bright spots, a slow refresh bar, a faint flicker
         const float depth = braille ? 0.34f : 0.50f;
         // the bright pass of the picture, softened sideways: the glow (bloom) that bleeds into the dark gaps
         std::vector<float> glow(static_cast<size_t>(w) * h), lumv(static_cast<size_t>(w) * h);
@@ -407,7 +473,8 @@ void VideoPlayer::apply_fx(VideoFrame& f, int fx, double t, bool braille, const 
             for (int y = ry0; y < ry1; ++y) {
                 const uint8_t* r = &src[static_cast<size_t>(y) * stride];
                 float* lv = &lumv[static_cast<size_t>(y) * w];
-                for (int x = 0; x < w; ++x) lv[x] = 0.299f * r[3 * x] + 0.587f * r[3 * x + 1] + 0.114f * r[3 * x + 2];   // (the luma of every pixel once, not five times)
+                for (int x = 0; x < w; ++x)
+                    lv[x] = 0.299f * r[3 * x] + 0.587f * r[3 * x + 1] + 0.114f * r[3 * x + 2]; // (the luma of every pixel once, not five times)
                 float* gl = &glow[static_cast<size_t>(y) * w];
                 for (int x = 0; x < w; ++x) {
                     float acc = 0.0f;
@@ -419,20 +486,20 @@ void VideoPlayer::apply_fx(VideoFrame& f, int fx, double t, bool braille, const 
                 }
             }
         });
-        const float bar_y = (1.0f - std::fmod(static_cast<float>(t) * 0.07f, 1.0f)) * h;   // the refresh bar climbs the picture
+        const float bar_y = (1.0f - std::fmod(static_cast<float>(t) * 0.07f, 1.0f)) * h; // the refresh bar climbs the picture
         const float bar_h = std::max(4.0f, h * 0.22f);
         const float flick = 1.0f + 0.010f * std::sin(static_cast<float>(t) * 31.0f);
         par_rows(h, [&](int ry0, int ry1) {
             for (int y = ry0; y < ry1; ++y) {
                 const float ph = static_cast<float>(y % period) / static_cast<float>(period);
-                const float gap = 0.5f - 0.5f * std::cos(ph * 6.2831853f);   // 0 on the beam row, 1 in the middle of the gap
+                const float gap = 0.5f - 0.5f * std::cos(ph * 6.2831853f); // 0 on the beam row, 1 in the middle of the gap
                 const float bd = std::fabs(static_cast<float>(y) - bar_y);
                 const float bar = bd < bar_h ? 1.0f - 0.16f * (0.5f + 0.5f * std::cos(bd / bar_h * 3.14159265f)) : 1.0f;
                 for (int x = 0; x < w; ++x) {
                     const uint8_t* q = &src[static_cast<size_t>(y) * stride + 3 * static_cast<size_t>(x)];
                     const float lum = (0.299f * q[0] + 0.587f * q[1] + 0.114f * q[2]) / 255.0f;
-                    const float d = depth * gap * (1.0f - 0.55f * lum);   // a bright line has a wider beam: its gap is less dark
-                    const float g = glow[static_cast<size_t>(y) * w + x] * (0.55f + 0.45f * gap);   // the glow shows most in the gaps
+                    const float d = depth * gap * (1.0f - 0.55f * lum); // a bright line has a wider beam: its gap is less dark
+                    const float g = glow[static_cast<size_t>(y) * w + x] * (0.55f + 0.45f * gap); // the glow shows most in the gaps
                     for (int c = 0; c < 3; ++c) {
                         const float v = (q[c] * (1.0f - d) * (1.0f + depth * 0.22f * (1.0f - gap)) + g * (c == 2 ? 0.9f : 1.0f)) * bar * flick;
                         px[static_cast<size_t>(y) * stride + 3 * static_cast<size_t>(x) + static_cast<size_t>(c)] = fx_clamp(v);
@@ -440,17 +507,17 @@ void VideoPlayer::apply_fx(VideoFrame& f, int fx, double t, bool braille, const 
                 }
             }
         });
-    } else if (fx == 2) {   // crt (video_fx_retro.inc)
+    } else if (fx == 2) { // crt (video_fx_retro.inc)
         fx_crt(ctx);
-    } else if (fx == 3) {   // vhs
+    } else if (fx == 3) { // vhs
         fx_vhs(ctx);
-    } else if (fx == 5) {   // pixel
+    } else if (fx == 5) { // pixel
         fx_pixel(ctx);
-    } else if (fx == 6) {   // gradient: a slow diagonal wave in the gradient colours, from the upper left to the lower right
+    } else if (fx == 6) { // gradient: a slow diagonal wave in the gradient colours, from the upper left to the lower right
         const VideoFxGradient g = grad ? *grad : VideoFxGradient();
         const GradLut gl(g);
         const float shift = static_cast<float>(t) * 0.10f;
-        const float wave_lo = fx_wave_lo(g);   // (the same for every pixel of the frame)
+        const float wave_lo = fx_wave_lo(g); // (the same for every pixel of the frame)
         // The shade curve follows the Effect Contrast: the old hard curve (gamma 1.15, no floor) at "full", softer ones above it: lighter shadows and a
         // floor, so the dark parts keep a dim tint of the wave instead of falling to black. (One table per gamma, built the first time it is used.)
         const FxTone tone = video_fx_tone(6, contrast);
@@ -463,10 +530,11 @@ void VideoPlayer::apply_fx(VideoFrame& f, int fx, double t, bool braille, const 
         par_rows(h, [&](int ry0, int ry1) {
             for (int y = ry0; y < ry1; ++y)
                 for (int x = 0; x < w; ++x) {
-                    const float p = (static_cast<float>(x) / w + static_cast<float>(y) / h) * 0.5f;   // 0 upper left .. 1 lower right
-                    float u = p * 1.25f - shift; u -= std::trunc(u);   // (the remainder of a division by 1: exact, and much cheaper than fmod)   // the wave travels towards the lower right
+                    const float p = (static_cast<float>(x) / w + static_cast<float>(y) / h) * 0.5f; // 0 upper left .. 1 lower right
+                    float u = p * 1.25f - shift;
+                    u -= std::trunc(u); // (the remainder of a division by 1: exact, and much cheaper than fmod)   // the wave travels towards the lower right
                     if (u < 0.0f) u += 1.0f;
-                    const float k = 1.0f - std::fabs(2.0f * u - 1.0f);   // there and back: left colour - centre - right colour - centre ...
+                    const float k = 1.0f - std::fabs(2.0f * u - 1.0f); // there and back: left colour - centre - right colour - centre ...
                     const float pos = k * 2.0f;
                     const int i0 = std::min(1, static_cast<int>(pos));
                     const float fr = pos - static_cast<float>(i0);
@@ -481,22 +549,27 @@ void VideoPlayer::apply_fx(VideoFrame& f, int fx, double t, bool braille, const 
                     for (int c = 0; c < 3; ++c) px[static_cast<size_t>(y) * stride + 3 * x + c] = fx_clamp(wcol[c] * shade);
                 }
         });
-    } else if (fx == 8 || fx == 9 || fx == 26) {   // phosphor: a monochrome tube (green or amber); 26 adds the glow of a long-persistence tube (halation, a longer tail)
+    } else if (fx == 8 || fx == 9 ||
+               fx == 26) { // phosphor: a monochrome tube (green or amber); 26 adds the glow of a long-persistence tube (halation, a longer tail)
         const bool amber = fx == 9, glowy = fx == 26;
         // the colour of the phosphor at full drive: P1 / P31 green, P3 amber (the blue of the glow is the tube's own, not white)
         const float tr = amber ? 255.0f : 51.0f, tg = amber ? 176.0f : 255.0f, tb = amber ? 0.0f : 51.0f;
         const int f = braille ? 1 : std::max(1, w / 200);
-        const int sc = std::max(1, w / 320);   // one "pixel" of a 320 wide picture, in pixels
-        FxSmall glow = fx_small(w, h, f, 1, [&](int x, int y, float* o) { o[0] = std::max(0.0f, fx_luma(&src[static_cast<size_t>(y) * stride + 3 * static_cast<size_t>(x)]) / 255.0f - 0.35f) / 0.65f; });
+        const int sc = std::max(1, w / 320); // one "pixel" of a 320 wide picture, in pixels
+        FxSmall glow = fx_small(w, h, f, 1, [&](int x, int y, float* o) {
+            o[0] = std::max(0.0f, fx_luma(&src[static_cast<size_t>(y) * stride + 3 * static_cast<size_t>(x)]) / 255.0f - 0.35f) / 0.65f;
+        });
         fx_blur(glow, braille ? 1 : 2, 2);
-        FxSmall halo;   // the glass and the phosphor layer scatter light far around bright parts (halation)
+        FxSmall halo; // the glass and the phosphor layer scatter light far around bright parts (halation)
         if (glowy && !braille) {
-            halo = fx_small(w, h, std::max(2, w / 80), 1, [&](int x, int y, float* o) { o[0] = std::max(0.0f, fx_luma(&src[static_cast<size_t>(y) * stride + 3 * static_cast<size_t>(x)]) / 255.0f - 0.22f) / 0.78f; });
+            halo = fx_small(w, h, std::max(2, w / 80), 1, [&](int x, int y, float* o) {
+                o[0] = std::max(0.0f, fx_luma(&src[static_cast<size_t>(y) * stride + 3 * static_cast<size_t>(x)]) / 255.0f - 0.22f) / 0.78f;
+            });
             fx_blur(halo, 2, 3);
         }
         const float flick = 1.0f + 0.010f * std::sin(static_cast<float>(t) * 53.0f) + 0.006f * (fx_rand(tick, 5) - 0.5f);
         const float vpow = glowy ? 2.2f : 2.4f, vgx = glowy ? 0.24f : 0.26f, vgy = glowy ? 0.20f : 0.22f;
-        std::vector<float> vx(static_cast<size_t>(w)), vy(static_cast<size_t>(h));   // the vignette's powers, per column / row
+        std::vector<float> vx(static_cast<size_t>(w)), vy(static_cast<size_t>(h)); // the vignette's powers, per column / row
         for (int x = 0; x < w; ++x) vx[static_cast<size_t>(x)] = std::pow(std::fabs((static_cast<float>(x) + 0.5f) / w * 2.0f - 1.0f), vpow);
         for (int y = 0; y < h; ++y) vy[static_cast<size_t>(y)] = std::pow(std::fabs((static_cast<float>(y) + 0.5f) / h * 2.0f - 1.0f), vpow);
         static const LumaPow kPhos(1.12f);
@@ -509,7 +582,7 @@ void VideoPlayer::apply_fx(VideoFrame& f, int fx, double t, bool braille, const 
             std::vector<float> lum(static_cast<size_t>(w));
             for (int y = ry0; y < ry1; ++y) {
                 const float ph = static_cast<float>(y % period) / static_cast<float>(period);
-                const float gap = own_lines ? 0.5f - 0.5f * std::cos(ph * 6.2831853f) : 0.0f;   // 0 on the beam row, 1 in the middle of the gap
+                const float gap = own_lines ? 0.5f - 0.5f * std::cos(ph * 6.2831853f) : 0.0f; // 0 on the beam row, 1 in the middle of the gap
                 float run = 0.0f;
                 for (int x = 0; x < w; ++x) {
                     const float l0 = kPhos.at(&src[static_cast<size_t>(y) * stride + 3 * static_cast<size_t>(x)]);
@@ -522,8 +595,9 @@ void VideoPlayer::apply_fx(VideoFrame& f, int fx, double t, bool braille, const 
                     if (glowy && !braille) v += fx_sample(halo, 0, x, y) * 0.42f;
                     // the beam of a bright line is wider: its gap is less dark (as on a real tube), a dark line has a thin sharp beam
                     v *= (1.0f - depth * gap * (1.0f - 0.6f * std::min(1.0f, v))) * std::max(0.4f, vig) * flick;
-                    if (glowy && !braille) v += (fx_rand(tick * 7919U + static_cast<uint32_t>(x / sc), static_cast<uint32_t>(y / sc)) - 0.5f) * 0.035f;   // the raster's faint noise
-                    const float hot = std::min(1.0f, std::max(0.0f, v - 0.85f) * 1.6f);   // the hottest spots burn towards white
+                    if (glowy && !braille)
+                        v += (fx_rand(tick * 7919U + static_cast<uint32_t>(x / sc), static_cast<uint32_t>(y / sc)) - 0.5f) * 0.035f; // the raster's faint noise
+                    const float hot = std::min(1.0f, std::max(0.0f, v - 0.85f) * 1.6f); // the hottest spots burn towards white
                     uint8_t* q = &px[static_cast<size_t>(y) * stride + 3 * static_cast<size_t>(x)];
                     const float k = std::clamp(v, 0.0f, 1.0f);
                     // the black of a tube is not black: the raster glows very faintly in the phosphor's own colour
@@ -533,16 +607,19 @@ void VideoPlayer::apply_fx(VideoFrame& f, int fx, double t, bool braille, const 
                 }
             }
         });
-    } else if (fx == 10) {   // halftone: newsprint, ink dots on a 45 degree grid whose size follows the darkness
+    } else if (fx == 10) { // halftone: newsprint, ink dots on a 45 degree grid whose size follows the darkness
         const float cs = braille ? 3.0f : std::max(3.5f, static_cast<float>(h) / 64.0f);
         const float ca = 0.70710678f, sa = 0.70710678f, aa = 0.9f / cs;
-        auto sample = [&](int x, int y, float* o) {   // 3 x 3 average at a pixel
+        auto sample = [&](int x, int y, float* o) { // 3 x 3 average at a pixel
             float a[3] = {0, 0, 0};
             int n = 0;
             for (int yy = std::max(0, y - 1); yy <= std::min(h - 1, y + 1); ++yy)
                 for (int xx = std::max(0, x - 1); xx <= std::min(w - 1, x + 1); ++xx) {
                     const uint8_t* s = &src[static_cast<size_t>(yy) * stride + 3 * static_cast<size_t>(xx)];
-                    a[0] += s[0]; a[1] += s[1]; a[2] += s[2]; ++n;
+                    a[0] += s[0];
+                    a[1] += s[1];
+                    a[2] += s[2];
+                    ++n;
                 }
             for (int k = 0; k < 3; ++k) o[k] = a[k] / static_cast<float>(n);
         };
@@ -551,12 +628,15 @@ void VideoPlayer::apply_fx(VideoFrame& f, int fx, double t, bool braille, const 
                 // everything but the distance to the dot's centre belongs to the dot (its cell): worked out once per dot, not per pixel
                 float cu_last = 1e30f, cv_last = 1e30f, c[3] = {0, 0, 0}, r = 0.0f;
                 for (int x = 0; x < w; ++x) {
-                    const float u = (static_cast<float>(x) * ca + static_cast<float>(y) * sa) / cs, v = (-static_cast<float>(x) * sa + static_cast<float>(y) * ca) / cs;
+                    const float u = (static_cast<float>(x) * ca + static_cast<float>(y) * sa) / cs,
+                                v = (-static_cast<float>(x) * sa + static_cast<float>(y) * ca) / cs;
                     const float cu = std::floor(u) + 0.5f, cv = std::floor(v) + 0.5f;
                     const float du = u - cu, dv = v - cv, d = std::sqrt(du * du + dv * dv);
                     if (cu != cu_last || cv != cv_last) {
-                        cu_last = cu; cv_last = cv;
-                        const int xc = std::clamp(static_cast<int>((cu * ca - cv * sa) * cs), 0, w - 1), yc = std::clamp(static_cast<int>((cu * sa + cv * ca) * cs), 0, h - 1);
+                        cu_last = cu;
+                        cv_last = cv;
+                        const int xc = std::clamp(static_cast<int>((cu * ca - cv * sa) * cs), 0, w - 1),
+                                  yc = std::clamp(static_cast<int>((cu * sa + cv * ca) * cs), 0, h - 1);
                         sample(xc, yc, c);
                         const float lum = (0.299f * c[0] + 0.587f * c[1] + 0.114f * c[2]) / 255.0f;
                         const float cov = std::clamp(1.0f - std::pow(lum, 0.95f), 0.0f, 1.0f);
@@ -565,13 +645,15 @@ void VideoPlayer::apply_fx(VideoFrame& f, int fx, double t, bool braille, const 
                     const float ink = 1.0f - fx_smooth(r - aa, r + aa, d);
                     uint8_t* q = &px[static_cast<size_t>(y) * stride + 3 * static_cast<size_t>(x)];
                     for (int k = 0; k < 3; ++k) {
-                        const float paper = (k == 0 ? 243.0f : k == 1 ? 238.0f : 224.0f) * 0.84f + c[k] * 0.16f;   // warm paper with a hint of the picture
+                        const float paper = (k == 0 ? 243.0f : k == 1 ? 238.0f : 224.0f) * 0.84f + c[k] * 0.16f; // warm paper with a hint of the picture
                         q[k] = fx_clamp(paper * (1.0f - ink) + c[k] * 0.50f * ink);
                     }
                 }
             }
         });
-    } else if (fx == 21 || fx == 22) {   // dither: a one-bit picture, ordered (Bayer 8x8 unless another pattern is chosen) dots in two inks (21: plain black and white, 22: black and the gradient wave); 11 and 14 (Bloom) are no longer offered and do nothing
+    } else if (fx == 21 ||
+               fx ==
+                   22) { // dither: a one-bit picture, ordered (Bayer 8x8 unless another pattern is chosen) dots in two inks (21: plain black and white, 22: black and the gradient wave); 11 and 14 (Bloom) are no longer offered and do nothing
 
         const VideoFxGradient dg = grad ? *grad : VideoFxGradient();
         const GradLut dgl(dg);
@@ -579,7 +661,7 @@ void VideoPlayer::apply_fx(VideoFrame& f, int fx, double t, bool braille, const 
         // Local contrast: a detailed picture came out as a few big black and white areas, because one global curve decides every dot. The
         // difference to the brightness around the dot (a box of about 1/40 of the width) is pushed up, so fine detail survives in the
         // dark and in the light parts; where it is nearly black around, nothing is pushed (no noise in the black, dark areas stay dark).
-        std::vector<float> lm(static_cast<size_t>(w) * h);   // the mean brightness around every pixel (an integral image)
+        std::vector<float> lm(static_cast<size_t>(w) * h); // the mean brightness around every pixel (an integral image)
         {
             std::vector<double> ii(static_cast<size_t>(w + 1) * (h + 1), 0.0);
             for (int y = 0; y < h; ++y) {
@@ -594,17 +676,19 @@ void VideoPlayer::apply_fx(VideoFrame& f, int fx, double t, bool braille, const 
                 for (int y = ry0; y < ry1; ++y)
                     for (int x = 0; x < w; ++x) {
                         const int x0 = std::max(0, x - rad), x1 = std::min(w, x + rad + 1), y0 = std::max(0, y - rad), y1 = std::min(h, y + rad + 1);
-                        const double sum = ii[static_cast<size_t>(y1) * (w + 1) + x1] - ii[static_cast<size_t>(y0) * (w + 1) + x1] - ii[static_cast<size_t>(y1) * (w + 1) + x0] + ii[static_cast<size_t>(y0) * (w + 1) + x0];
+                        const double sum = ii[static_cast<size_t>(y1) * (w + 1) + x1] - ii[static_cast<size_t>(y0) * (w + 1) + x1] -
+                            ii[static_cast<size_t>(y1) * (w + 1) + x0] + ii[static_cast<size_t>(y0) * (w + 1) + x0];
                         lm[static_cast<size_t>(y) * w + x] = static_cast<float>(sum / (static_cast<double>(x1 - x0) * (y1 - y0)));
                     }
             });
         }
-        static const std::array<float, 1024> thr_on = [] {   // pow(v, 1.2) > thr  <=>  v > thr^(1/1.2): the power is taken of the 1024 thresholds, not of every pixel
-            std::array<float, 1024> t{};
-            for (int i = 0; i < 1024; ++i) t[static_cast<size_t>(i)] = std::pow((static_cast<float>(i) + 0.5f) / 1024.0f, 1.0f / 1.2f);
-            return t;
-        }();
-        const int pat = fx_pat(dither, 4);   // (auto: the ordered Bayer 8x8 dots this look always had)
+        static const std::array<float, 1024> thr_on =
+            [] { // pow(v, 1.2) > thr  <=>  v > thr^(1/1.2): the power is taken of the 1024 thresholds, not of every pixel
+                std::array<float, 1024> t{};
+                for (int i = 0; i < 1024; ++i) t[static_cast<size_t>(i)] = std::pow((static_cast<float>(i) + 0.5f) / 1024.0f, 1.0f / 1.2f);
+                return t;
+            }();
+        const int pat = fx_pat(dither, 4); // (auto: the ordered Bayer 8x8 dots this look always had)
         const float dwave_lo = fx_wave_lo(dg);
         par_rows(h, [&](int ry0, int ry1) {
             for (int y = ry0; y < ry1; ++y)
@@ -616,11 +700,12 @@ void VideoPlayer::apply_fx(VideoFrame& f, int fx, double t, bool braille, const 
                     l += 1.1f * (l - mean) * std::clamp(mean / 0.18f, 0.0f, 1.0f);
                     const bool on = std::clamp((l - 0.5f) * 1.12f + 0.5f, 0.0f, 1.0f) > thr_on[static_cast<size_t>(fx_dither_rank(pat, bx, by))];
                     uint8_t* q = &px[static_cast<size_t>(y) * stride + 3 * static_cast<size_t>(x)];
-                    if (fx == 22) {   // the light dots take the colour of the wave there, the dark ones stay black
+                    if (fx == 22) { // the light dots take the colour of the wave there, the dark ones stay black
                         float wc[3] = {0, 0, 0};
                         if (on) {
                             const float p = (static_cast<float>(sx) / w + static_cast<float>(sy) / h) * 0.5f;
-                            float u = p * 1.25f - static_cast<float>(t) * 0.10f; u -= std::trunc(u);   // (the remainder of a division by 1: exact, and much cheaper than fmod)
+                            float u = p * 1.25f - static_cast<float>(t) * 0.10f;
+                            u -= std::trunc(u); // (the remainder of a division by 1: exact, and much cheaper than fmod)
                             if (u < 0.0f) u += 1.0f;
                             const float pos = (1.0f - std::fabs(2.0f * u - 1.0f)) * 2.0f;
                             const int i0 = std::min(1, static_cast<int>(pos));
@@ -632,17 +717,20 @@ void VideoPlayer::apply_fx(VideoFrame& f, int fx, double t, bool braille, const 
                     } else q[0] = q[1] = q[2] = on ? 255 : 0;
                 }
         });
-    } else if (fx == 12 || fx == 18 || fx == 20 || fx == 23 || fx == 24 || fx == 25) {   // game boy (20, 25: the four shades are the gradient wave's colour in four brightnesses): four greens, in a coarse grid with a light dither (18, 24, 25: low-res, big blocks)
+    } else if (fx == 12 || fx == 18 || fx == 20 || fx == 23 || fx == 24 ||
+               fx ==
+                   25) { // game boy (20, 25: the four shades are the gradient wave's colour in four brightnesses): four greens, in a coarse grid with a light dither (18, 24, 25: low-res, big blocks)
         const bool low = fx == 18 || fx == 24 || fx == 25;
         const bool waved = fx == 20 || fx == 25;
-        const int pal0 = (fx == 23 || fx == 24) ? 4 : 0;   // (the black and white version: the shades 4 .. 7 of kGameBoy)
+        const int pal0 = (fx == 23 || fx == 24) ? 4 : 0; // (the black and white version: the shades 4 .. 7 of kGameBoy)
         const VideoFxGradient gg = grad ? *grad : VideoFxGradient();
         const GradLut ggl(gg);
         const float wave_lo = fx_wave_lo(gg);
-        static const float kShadeK[4] = {0.0f, 0.42f, 0.72f, 1.0f};   // (the darkest shade is black: the wave only runs through the light shades)
+        static const float kShadeK[4] = {0.0f, 0.42f, 0.72f, 1.0f}; // (the darkest shade is black: the wave only runs through the light shades)
         auto wave_at = [&](int x, int y, float* o) {
             const float p = (static_cast<float>(x) / w + static_cast<float>(y) / h) * 0.5f;
-            float u = p * 1.25f - static_cast<float>(t) * 0.10f; u -= std::trunc(u);   // (the remainder of a division by 1: exact, and much cheaper than fmod)
+            float u = p * 1.25f - static_cast<float>(t) * 0.10f;
+            u -= std::trunc(u); // (the remainder of a division by 1: exact, and much cheaper than fmod)
             if (u < 0.0f) u += 1.0f;
             const float pos = (1.0f - std::fabs(2.0f * u - 1.0f)) * 2.0f;
             const int i0 = std::min(1, static_cast<int>(pos));
@@ -650,11 +738,11 @@ void VideoPlayer::apply_fx(VideoFrame& f, int fx, double t, bool braille, const 
             ggl.at(gg, i0, fr, o);
             fx_even_wave_lo(wave_lo, o);
         };
-        const int bs = low ? (braille ? 2 : std::max(3, static_cast<int>(std::lround(w / 160.0))))
-                           : (braille ? 1 : std::max(2, static_cast<int>(std::lround(w / 320.0))));
+        const int bs =
+            low ? (braille ? 2 : std::max(3, static_cast<int>(std::lround(w / 160.0)))) : (braille ? 1 : std::max(2, static_cast<int>(std::lround(w / 320.0))));
         const int block_rows = (h + bs - 1) / bs;
         const int gpat = fx_pat(dither, 1);
-        par_rows(block_rows, [&](int br0, int br1) {   // (the blocks are independent: each reads the untouched copy and writes its own pixels)
+        par_rows(block_rows, [&](int br0, int br1) { // (the blocks are independent: each reads the untouched copy and writes its own pixels)
             for (int br = br0; br < br1; ++br) {
                 const int by = br * bs;
                 for (int bx = 0; bx < w; bx += bs) {
@@ -663,34 +751,51 @@ void VideoPlayer::apply_fx(VideoFrame& f, int fx, double t, bool braille, const 
                     for (int y = by; y < y1; ++y)
                         for (int x = bx; x < x1; ++x) sum += fx_luma(&src[static_cast<size_t>(y) * stride + 3 * static_cast<size_t>(x)]);
                     float l = sum / (static_cast<float>((x1 - bx) * (y1 - by)) * 255.0f);
-                    l = std::clamp((l - 0.5f) * 1.18f + 0.5f, 0.0f, 1.0f);   // a little more contrast: four shades are few
-                    l = std::pow(l, 1.35f);   // and the dark half goes to the dark shades: shadows are not made lighter
-                    const float d = ((static_cast<float>(fx_dither_rank(gpat, bx / bs, by / bs)) + 0.5f) / 1024.0f - 0.5f) * 0.22f;   // (auto = blue noise, not Bayer: no lattice of squares in flat areas)
+                    l = std::clamp((l - 0.5f) * 1.18f + 0.5f, 0.0f, 1.0f); // a little more contrast: four shades are few
+                    l = std::pow(l, 1.35f); // and the dark half goes to the dark shades: shadows are not made lighter
+                    const float d = ((static_cast<float>(fx_dither_rank(gpat, bx / bs, by / bs)) + 0.5f) / 1024.0f - 0.5f) *
+                        0.22f; // (auto = blue noise, not Bayer: no lattice of squares in flat areas)
                     const int idx = std::clamp(static_cast<int>(std::floor((l + d) * 4.0f)), 0, 3);
                     float wc[3] = {0, 0, 0};
                     if (waved) wave_at(std::min(w - 1, bx + bs / 2), std::min(h - 1, by + bs / 2), wc);
-                    uint8_t col[3];   // (the colour of the block: worked out once, not for every pixel of it)
+                    uint8_t col[3]; // (the colour of the block: worked out once, not for every pixel of it)
                     for (int k = 0; k < 3; ++k) col[k] = fx_clamp(waved ? wc[k] * kShadeK[idx] : kGameBoy[pal0 + idx][k]);
                     for (int y = by; y < y1; ++y) {
                         uint8_t* q = &px[static_cast<size_t>(y) * stride + 3 * static_cast<size_t>(bx)];
-                        for (int x = bx; x < x1; ++x, q += 3) { q[0] = col[0]; q[1] = col[1]; q[2] = col[2]; }
+                        for (int x = bx; x < x1; ++x, q += 3) {
+                            q[0] = col[0];
+                            q[1] = col[1];
+                            q[2] = col[2];
+                        }
                     }
                 }
             }
         });
-    } else if (fx == 27) {   // cga: four colours (cyan, magenta, white, black) -- every colour is MIXED from two of them in a pattern, as the games did
+    } else if (fx == 27) { // cga: four colours (cyan, magenta, white, black) -- every colour is MIXED from two of them in a pattern, as the games did
         // (the nearest of the four alone makes nearly everything magenta or cyan: a mix of two palette colours in a dither pattern gives every
         // brightness and most hues, and the picture stays a picture)
-        struct Mix { float c[3]; uint8_t a, b, k; };
+        struct Mix {
+            float c[3];
+            uint8_t a, b, k;
+        };
         static const std::vector<Mix> mixes = [] {
             std::vector<Mix> m;
-            for (int i = 0; i < 4; ++i) { Mix x; for (int c = 0; c < 3; ++c) x.c[c] = kCga[i][c]; x.a = x.b = static_cast<uint8_t>(i); x.k = 0; m.push_back(x); }
+            for (int i = 0; i < 4; ++i) {
+                Mix x;
+                for (int c = 0; c < 3; ++c) x.c[c] = kCga[i][c];
+                x.a = x.b = static_cast<uint8_t>(i);
+                x.k = 0;
+                m.push_back(x);
+            }
             for (int i = 0; i < 4; ++i)
                 for (int j = i + 1; j < 4; ++j)
                     for (int k = 1; k < kCgaSteps; ++k) {
                         Mix x;
-                        for (int c = 0; c < 3; ++c) x.c[c] = (kCga[i][c] * static_cast<float>(kCgaSteps - k) + kCga[j][c] * static_cast<float>(k)) / static_cast<float>(kCgaSteps);
-                        x.a = static_cast<uint8_t>(i); x.b = static_cast<uint8_t>(j); x.k = static_cast<uint8_t>(k);
+                        for (int c = 0; c < 3; ++c)
+                            x.c[c] = (kCga[i][c] * static_cast<float>(kCgaSteps - k) + kCga[j][c] * static_cast<float>(k)) / static_cast<float>(kCgaSteps);
+                        x.a = static_cast<uint8_t>(i);
+                        x.b = static_cast<uint8_t>(j);
+                        x.k = static_cast<uint8_t>(k);
                         m.push_back(x);
                     }
             return m;
@@ -699,22 +804,26 @@ void VideoPlayer::apply_fx(VideoFrame& f, int fx, double t, bool braille, const 
         static const std::vector<uint8_t> lut = [&] {
             std::vector<uint8_t> l(32768);
             for (int i = 0; i < 32768; ++i) {
-                const float r = static_cast<float>((i >> 10) * 8 + 4), g = static_cast<float>(((i >> 5) & 31) * 8 + 4), b = static_cast<float>((i & 31) * 8 + 4);
-                const float chroma = std::max({r, g, b}) - std::min({r, g, b});   // 0..255
+                const float r = static_cast<float>((i >> 10) * 8 + 4), g = static_cast<float>(((i >> 5) & 31) * 8 + 4),
+                            b = static_cast<float>((i & 31) * 8 + 4);
+                const float chroma = std::max({r, g, b}) - std::min({r, g, b}); // 0..255
                 size_t best = 0;
                 float bd = 1e30f;
                 for (size_t j = 0; j < mixes.size(); ++j) {
                     const float dr = r - mixes[j].c[0], dg = g - mixes[j].c[1], db = b - mixes[j].c[2];
                     float dd = 0.30f * dr * dr + 0.59f * dg * dg + 0.11f * db * db;
                     const float mc = std::max({mixes[j].c[0], mixes[j].c[1], mixes[j].c[2]}) - std::min({mixes[j].c[0], mixes[j].c[1], mixes[j].c[2]});
-                    if (mc < chroma) dd += 0.18f * (chroma - mc) * (chroma - mc);   // a grey candidate for a coloured picture: dearer
-                    if (dd < bd) { bd = dd; best = j; }
+                    if (mc < chroma) dd += 0.18f * (chroma - mc) * (chroma - mc); // a grey candidate for a coloured picture: dearer
+                    if (dd < bd) {
+                        bd = dd;
+                        best = j;
+                    }
                 }
                 l[static_cast<size_t>(i)] = static_cast<uint8_t>(best);
             }
             return l;
         }();
-        const int bs = braille ? 1 : std::clamp(h / 200, 1, 4);   // (a 320 x 200 screen)
+        const int bs = braille ? 1 : std::clamp(h / 200, 1, 4); // (a 320 x 200 screen)
         const int epat = fx_pat(dither, 4);
         const int bw = (w + bs - 1) / bs, bh = (h + bs - 1) / bs;
         par_rows(bh, [&](int r0, int r1) {
@@ -732,24 +841,29 @@ void VideoPlayer::apply_fx(VideoFrame& f, int fx, double t, bool braille, const 
                     // (the picture is first made punchier -- a CGA game was drawn with strong colours -- and the candidates that are mostly a
                     // grey (black and white, or cyan and magenta mixed to a lilac grey) lose against a colour when the picture has a colour)
                     const float lum = 0.30f * r + 0.59f * g + 0.11f * b;
-                    r = std::clamp(lum + (r - lum) * 1.3f, 0.0f, 255.0f); g = std::clamp(lum + (g - lum) * 1.3f, 0.0f, 255.0f); b = std::clamp(lum + (b - lum) * 1.3f, 0.0f, 255.0f);
-                    const size_t best = lut[(static_cast<size_t>(static_cast<int>(r) >> 3) << 10) | (static_cast<size_t>(static_cast<int>(g) >> 3) << 5) | static_cast<size_t>(static_cast<int>(b) >> 3)];
+                    r = std::clamp(lum + (r - lum) * 1.3f, 0.0f, 255.0f);
+                    g = std::clamp(lum + (g - lum) * 1.3f, 0.0f, 255.0f);
+                    b = std::clamp(lum + (b - lum) * 1.3f, 0.0f, 255.0f);
+                    const size_t best = lut[(static_cast<size_t>(static_cast<int>(r) >> 3) << 10) | (static_cast<size_t>(static_cast<int>(g) >> 3) << 5) |
+                                            static_cast<size_t>(static_cast<int>(b) >> 3)];
                     const Mix& m = mixes[best];
-                    const float rank = (static_cast<float>(fx_dither_rank(epat, bxb, byb)) + 0.5f) / 1024.0f;   // 0..1: where this cell sits in the pattern
+                    const float rank = (static_cast<float>(fx_dither_rank(epat, bxb, byb)) + 0.5f) / 1024.0f; // 0..1: where this cell sits in the pattern
                     const uint8_t pick = m.k == 0 || rank >= static_cast<float>(m.k) / static_cast<float>(kCgaSteps) ? m.a : m.b;
                     for (int y = by; y < y1; ++y)
                         for (int x = bx; x < x1; ++x) {
                             uint8_t* q = &px[static_cast<size_t>(y) * stride + 3 * static_cast<size_t>(x)];
-                            q[0] = kCga[pick][0]; q[1] = kCga[pick][1]; q[2] = kCga[pick][2];
+                            q[0] = kCga[pick][0];
+                            q[1] = kCga[pick][1];
+                            q[2] = kCga[pick][2];
                         }
                 }
             }
         });
-    } else if (fx == 13 || fx == 28) {   // ega 16: the 16 colours of the old PC graphics, ordered dither (28: the C64's 16)
-        const uint8_t (*pal)[3] = fx == 28 ? kC64 : kEga;
+    } else if (fx == 13 || fx == 28) { // ega 16: the 16 colours of the old PC graphics, ordered dither (28: the C64's 16)
+        const uint8_t(*pal)[3] = fx == 28 ? kC64 : kEga;
         const int pal_n = 16;
         const float pbias = 80.0f;
-        const int bs = fx == 28 ? (braille ? 1 : std::clamp(h / 160, 2, 5)) : (!braille && h >= 300) ? 2 : 1;   // (the C64's wide pixels: about 160 x 100 blocks)
+        const int bs = fx == 28 ? (braille ? 1 : std::clamp(h / 160, 2, 5)) : (!braille && h >= 300) ? 2 : 1; // (the C64's wide pixels: about 160 x 100 blocks)
         const int epat = fx_pat(dither, 4);
         for (int by = 0; by < h; by += bs)
             for (int bx = 0; bx < w; bx += bs) {
@@ -765,24 +879,31 @@ void VideoPlayer::apply_fx(VideoFrame& f, int fx, double t, bool braille, const 
                 float bd = 1e30f;
                 for (int i = 0; i < pal_n; ++i) {
                     const float dr = r - pal[i][0], dg = g - pal[i][1], db = b - pal[i][2];
-                    const float dd = 0.30f * dr * dr + 0.59f * dg * dg + 0.11f * db * db;   // (the eye is most sensitive to green)
-                    if (dd < bd) { bd = dd; best = i; }
+                    const float dd = 0.30f * dr * dr + 0.59f * dg * dg + 0.11f * db * db; // (the eye is most sensitive to green)
+                    if (dd < bd) {
+                        bd = dd;
+                        best = i;
+                    }
                 }
                 for (int y = by; y < y1; ++y)
                     for (int x = bx; x < x1; ++x) {
                         uint8_t* q = &px[static_cast<size_t>(y) * stride + 3 * static_cast<size_t>(x)];
-                        q[0] = pal[best][0]; q[1] = pal[best][1]; q[2] = pal[best][2];
+                        q[0] = pal[best][0];
+                        q[1] = pal[best][1];
+                        q[2] = pal[best][2];
                     }
             }
-    } else if (fx == 15 || fx == 33) {   // film, silent film
+    } else if (fx == 15 || fx == 33) { // film, silent film
         fx_film(ctx, fx == 33);
-    } else if (fx == 16 || fx == 19) {   // neon edge: only the outlines, in the picture's own colours, glowing on black (19: the grey picture, outlines in the gradient wave)
+    } else if (fx == 16 ||
+               fx == 19) { // neon edge: only the outlines, in the picture's own colours, glowing on black (19: the grey picture, outlines in the gradient wave)
         const bool wavy = fx == 19;
         const VideoFxGradient g = grad ? *grad : VideoFxGradient();
         const GradLut gl(g);
-        auto wave = [&](int x, int y, float* o) {   // the wave of the gradient look (6) at this point
+        auto wave = [&](int x, int y, float* o) { // the wave of the gradient look (6) at this point
             const float p = (static_cast<float>(x) / w + static_cast<float>(y) / h) * 0.5f;
-            float u = p * 1.25f - static_cast<float>(t) * 0.10f; u -= std::trunc(u);   // (the remainder of a division by 1: exact, and much cheaper than fmod)
+            float u = p * 1.25f - static_cast<float>(t) * 0.10f;
+            u -= std::trunc(u); // (the remainder of a division by 1: exact, and much cheaper than fmod)
             if (u < 0.0f) u += 1.0f;
             const float pos = (1.0f - std::fabs(2.0f * u - 1.0f)) * 2.0f;
             const int i0 = std::min(1, static_cast<int>(pos));
@@ -796,28 +917,31 @@ void VideoPlayer::apply_fx(VideoFrame& f, int fx, double t, bool braille, const 
                 for (int x = 0; x < w; ++x) lum[static_cast<size_t>(y) * w + x] = fx_luma(&src[static_cast<size_t>(y) * stride + 3 * static_cast<size_t>(x)]);
         });
         auto L = [&](int x, int y) { return lum[static_cast<size_t>(std::clamp(y, 0, h - 1)) * w + static_cast<size_t>(std::clamp(x, 0, w - 1))]; };
-        const int rr = (!braille && w >= 480) ? 2 : 1;   // the Sobel reach grows with the picture, so a wide picture gets lines of a similar look
+        const int rr = (!braille && w >= 480) ? 2 : 1; // the Sobel reach grows with the picture, so a wide picture gets lines of a similar look
         std::vector<float> edge(static_cast<size_t>(w) * h);
         par_rows(h, [&](int ry0, int ry1) {
             for (int y = ry0; y < ry1; ++y)
                 for (int x = 0; x < w; ++x) {
                     const float gx = (L(x + rr, y - rr) + 2 * L(x + rr, y) + L(x + rr, y + rr)) - (L(x - rr, y - rr) + 2 * L(x - rr, y) + L(x - rr, y + rr));
                     const float gy = (L(x - rr, y + rr) + 2 * L(x, y + rr) + L(x + rr, y + rr)) - (L(x - rr, y - rr) + 2 * L(x, y - rr) + L(x + rr, y - rr));
-                    {   // a floor under the noise and a steeper rise: clean lines on a deeper black (more contrast), not blown out
+                    { // a floor under the noise and a steeper rise: clean lines on a deeper black (more contrast), not blown out
                         const float m = std::sqrt(gx * gx + gy * gy) / (4.0f * 255.0f) * 3.2f;
                         edge[static_cast<size_t>(y) * w + x] = fx_smooth(0.10f, 0.85f, m);
                     }
                 }
         });
         const int f = braille ? 1 : std::max(1, w / 200);
-        auto edge_col = [&](int x, int y, float* o) {   // the colour of the outline: the picture's colour here, made vivid (19: the wave)
-            if (wavy) { wave(x, y, o); return; }
+        auto edge_col = [&](int x, int y, float* o) { // the colour of the outline: the picture's colour here, made vivid (19: the wave)
+            if (wavy) {
+                wave(x, y, o);
+                return;
+            }
             const uint8_t* s = &src[static_cast<size_t>(y) * stride + 3 * static_cast<size_t>(x)];
             const float mx = std::max({static_cast<float>(s[0]), static_cast<float>(s[1]), static_cast<float>(s[2]), 40.0f});
             const float mean = (s[0] + s[1] + s[2]) / 3.0f / mx;
             for (int k = 0; k < 3; ++k) o[k] = std::clamp((s[k] / mx - mean) * 1.3f + mean * 0.9f + 0.08f, 0.0f, 1.0f);
         };
-        std::vector<float> colv(static_cast<size_t>(w) * h * 3);   // the outline colour of every pixel, worked out once (it is used twice)
+        std::vector<float> colv(static_cast<size_t>(w) * h * 3); // the outline colour of every pixel, worked out once (it is used twice)
         par_rows(h, [&](int ry0, int ry1) {
             for (int y = ry0; y < ry1; ++y)
                 for (int x = 0; x < w; ++x) edge_col(x, y, &colv[(static_cast<size_t>(y) * w + x) * 3]);
@@ -837,34 +961,50 @@ void VideoPlayer::apply_fx(VideoFrame& f, int fx, double t, bool braille, const 
                     uint8_t* q = &px[static_cast<size_t>(y) * stride + 3 * static_cast<size_t>(x)];
                     float gs[3];
                     fx_sample3(glow, x, y, gs);
-                    if (wavy) {   // the picture in grey, tinted a little by the wave, under outlines that glow in the wave's colours
+                    if (wavy) { // the picture in grey, tinted a little by the wave, under outlines that glow in the wave's colours
                         const float lum = fx_luma(s) / 255.0f;
-                        for (int k = 0; k < 3; ++k) q[k] = fx_clamp(255.0f * (lum * (0.03f + 0.05f * c[k]) + c[k] * e * 1.0f + gs[k] * 0.75f));   // the grey areas take the wave's colour too
+                        for (int k = 0; k < 3; ++k)
+                            q[k] = fx_clamp(255.0f *
+                                            (lum * (0.03f + 0.05f * c[k]) + c[k] * e * 1.0f + gs[k] * 0.75f)); // the grey areas take the wave's colour too
                     } else {
-                        for (int k = 0; k < 3; ++k) q[k] = fx_clamp(s[k] * 0.03f + 255.0f * (c[k] * e * 1.0f + gs[k] * 0.7f) + (e > 0.85f ? 20.0f * (e - 0.85f) * 6.0f : 0.0f));
+                        for (int k = 0; k < 3; ++k)
+                            q[k] = fx_clamp(s[k] * 0.03f + 255.0f * (c[k] * e * 1.0f + gs[k] * 0.7f) + (e > 0.85f ? 20.0f * (e - 0.85f) * 6.0f : 0.0f));
                     }
                 }
         });
-    } else if (fx == 17) {   // interlace
+    } else if (fx == 17) { // interlace
         fx_interlace(ctx);
-    } else if (fx == 29) { fx_spectrum(ctx);
-    } else if (fx == 30) { fx_cpc(ctx);
-    } else if (fx == 31) { fx_teletext(ctx, false);
-    } else if (fx == 43) { fx_teletext(ctx, true);
-    } else if (fx == 32) { fx_ham(ctx);
-    } else if (fx == 34) { fx_technicolor(ctx);
-    } else if (fx == 35) { fx_vector(ctx);
-    } else if (fx == 37) { fx_ascii(ctx);
-    } else if (fx == 38) { fx_thermal(ctx);
-    } else if (fx == 39) { fx_riso(ctx);
-    } else if (fx == 40) { fx_laserdisc(ctx);
-    } else if (fx == 41) { fx_halftone_cmyk(ctx, false, video_fx_print_mix(contrast));
-    } else if (fx == 42) { fx_halftone_cmyk(ctx, true, video_fx_print_mix(contrast));
-    } else if (fx == 4 || fx == 7) {   // glitch (7: quiet -- few big hits, many small particles)
+    } else if (fx == 29) {
+        fx_spectrum(ctx);
+    } else if (fx == 30) {
+        fx_cpc(ctx);
+    } else if (fx == 31) {
+        fx_teletext(ctx, false);
+    } else if (fx == 43) {
+        fx_teletext(ctx, true);
+    } else if (fx == 32) {
+        fx_ham(ctx);
+    } else if (fx == 34) {
+        fx_technicolor(ctx);
+    } else if (fx == 35) {
+        fx_vector(ctx);
+    } else if (fx == 37) {
+        fx_ascii(ctx);
+    } else if (fx == 38) {
+        fx_thermal(ctx);
+    } else if (fx == 39) {
+        fx_riso(ctx);
+    } else if (fx == 40) {
+        fx_laserdisc(ctx);
+    } else if (fx == 41) {
+        fx_halftone_cmyk(ctx, false, video_fx_print_mix(contrast));
+    } else if (fx == 42) {
+        fx_halftone_cmyk(ctx, true, video_fx_print_mix(contrast));
+    } else if (fx == 4 || fx == 7) { // glitch (7: quiet -- few big hits, many small particles)
         const bool quiet = fx == 7;
-        const float flash = video_fx_tone(fx, contrast).flash;   // (the contrast of the inverted slices: 1 = a true negative)
-        const uint32_t slot = static_cast<uint32_t>(std::max(0.0, t) * 8.0);   // eighth of a second
-        const bool burst = fx_rand(slot / 3, 17) < (quiet ? 0.07f : 0.30f);   // groups of three slots (0.375 s) in about a third of the cases
+        const float flash = video_fx_tone(fx, contrast).flash; // (the contrast of the inverted slices: 1 = a true negative)
+        const uint32_t slot = static_cast<uint32_t>(std::max(0.0, t) * 8.0); // eighth of a second
+        const bool burst = fx_rand(slot / 3, 17) < (quiet ? 0.07f : 0.30f); // groups of three slots (0.375 s) in about a third of the cases
         for (int y = 0; y < h; ++y) {
             const float line = beam(y, braille ? 0.14f : 0.18f);
             for (int x = 0; x < w * 3; ++x) px[static_cast<size_t>(y) * stride + x] = fx_clamp(src[static_cast<size_t>(y) * stride + x] * line);
@@ -883,7 +1023,7 @@ void VideoPlayer::apply_fx(VideoFrame& f, int fx, double t, bool braille, const 
                     const float line = beam(y, 0.18f);
                     for (int x = 0; x < w * 3; ++x) {
                         float v = row[static_cast<size_t>(x)] * line;
-                        if (inv) v = 127.5f + (127.5f - v) * flash;   // (a negative: at flash 1 exactly 255 - v)
+                        if (inv) v = 127.5f + (127.5f - v) * flash; // (a negative: at flash 1 exactly 255 - v)
                         px[static_cast<size_t>(y) * stride + x] = fx_clamp(v);
                     }
                 }
@@ -894,8 +1034,9 @@ void VideoPlayer::apply_fx(VideoFrame& f, int fx, double t, bool braille, const 
         {
             const bool small_hit = burst || fx_rand(tick / 2, 61) < (quiet ? 0.85f : 0.45f);
             if (small_hit) {
-                const int blocks = burst ? 14 + static_cast<int>(fx_rand(tick, 62) * 14.0f) : (quiet ? 4 + static_cast<int>(fx_rand(tick, 63) * 7.0f) : 1 + static_cast<int>(fx_rand(tick, 63) * 3.0f));
-                const int unit = std::max(2, w / (quiet ? 96 : 64));   // the size of a particle follows the picture
+                const int blocks = burst ? 14 + static_cast<int>(fx_rand(tick, 62) * 14.0f)
+                                         : (quiet ? 4 + static_cast<int>(fx_rand(tick, 63) * 7.0f) : 1 + static_cast<int>(fx_rand(tick, 63) * 3.0f));
+                const int unit = std::max(2, w / (quiet ? 96 : 64)); // the size of a particle follows the picture
                 for (int k = 0; k < blocks; ++k) {
                     const uint32_t sd = tick * 131U + static_cast<uint32_t>(k);
                     const int bw = unit * (1 + static_cast<int>(fx_rand(sd, 1) * 5.0f));
@@ -904,17 +1045,26 @@ void VideoPlayer::apply_fx(VideoFrame& f, int fx, double t, bool braille, const 
                     const int y0 = static_cast<int>(fx_rand(sd, 4) * std::max(1, h - bh));
                     const int dx = static_cast<int>((fx_rand(sd, 5) - 0.5f) * unit * 10.0f);
                     const int split = 1 + static_cast<int>(fx_rand(sd, 6) * unit * 0.6f);
-                    const float tint = fx_rand(sd, 7);   // 0..0.2: a colour pop on the block, 0.2..: plain
+                    const float tint = fx_rand(sd, 7); // 0..0.2: a colour pop on the block, 0.2..: plain
                     for (int y = y0; y < std::min(h, y0 + bh); ++y)
                         for (int x = x0; x < std::min(w, x0 + bw); ++x) {
                             const int xr = std::clamp(x - dx - split, 0, w - 1), xg = std::clamp(x - dx, 0, w - 1), xb = std::clamp(x - dx + split, 0, w - 1);
                             float r = src[static_cast<size_t>(y) * stride + 3 * static_cast<size_t>(xr)];
                             float g = src[static_cast<size_t>(y) * stride + 3 * static_cast<size_t>(xg) + 1];
                             float b = src[static_cast<size_t>(y) * stride + 3 * static_cast<size_t>(xb) + 2];
-                            if (tint < 0.10f) { r = 255.0f - r * 0.4f; g *= 0.6f; }          // magenta pop
-                            else if (tint < 0.20f) { g = 255.0f - g * 0.4f; b = 255.0f - b * 0.4f; r *= 0.5f; }   // cyan pop
+                            if (tint < 0.10f) {
+                                r = 255.0f - r * 0.4f;
+                                g *= 0.6f;
+                            } // magenta pop
+                            else if (tint < 0.20f) {
+                                g = 255.0f - g * 0.4f;
+                                b = 255.0f - b * 0.4f;
+                                r *= 0.5f;
+                            } // cyan pop
                             uint8_t* q = &px[static_cast<size_t>(y) * stride + 3 * static_cast<size_t>(x)];
-                            q[0] = fx_clamp(r); q[1] = fx_clamp(g); q[2] = fx_clamp(b);
+                            q[0] = fx_clamp(r);
+                            q[1] = fx_clamp(g);
+                            q[2] = fx_clamp(b);
                         }
                 }
                 // hairline hits: single rows that slip a little
@@ -928,16 +1078,27 @@ void VideoPlayer::apply_fx(VideoFrame& f, int fx, double t, bool braille, const 
                     std::copy(row.begin(), row.end(), px + static_cast<size_t>(y) * stride);
                 }
                 // specks: coloured dots
-                const int specks = burst ? 40 + static_cast<int>(fx_rand(tick, 65) * 40.0f) : (quiet ? 12 + static_cast<int>(fx_rand(tick, 66) * 16.0f) : 3 + static_cast<int>(fx_rand(tick, 66) * 6.0f));
+                const int specks = burst ? 40 + static_cast<int>(fx_rand(tick, 65) * 40.0f)
+                                         : (quiet ? 12 + static_cast<int>(fx_rand(tick, 66) * 16.0f) : 3 + static_cast<int>(fx_rand(tick, 66) * 6.0f));
                 for (int k = 0; k < specks; ++k) {
                     const uint32_t sd = tick * 313U + static_cast<uint32_t>(k);
                     const int x = static_cast<int>(fx_rand(sd, 21) * w), y = static_cast<int>(fx_rand(sd, 22) * h);
                     const int sw = 1 + static_cast<int>(fx_rand(sd, 23) * std::max(1, unit));
                     const float hue = fx_rand(sd, 24);
-                    const uint8_t cr = hue < 0.33f ? 255 : hue < 0.66f ? 40 : 255, cg = hue < 0.33f ? 40 : hue < 0.66f ? 255 : 255, cb = hue < 0.33f ? 220 : hue < 0.66f ? 255 : 255;
+                    const uint8_t cr = hue < 0.33f ? 255
+                        : hue < 0.66f              ? 40
+                                                   : 255,
+                                  cg = hue < 0.33f ? 40
+                        : hue < 0.66f              ? 255
+                                                   : 255,
+                                  cb = hue < 0.33f ? 220
+                        : hue < 0.66f              ? 255
+                                                   : 255;
                     for (int xx = x; xx < std::min(w, x + sw); ++xx) {
                         uint8_t* q = &px[static_cast<size_t>(y) * stride + 3 * static_cast<size_t>(xx)];
-                        q[0] = cr; q[1] = cg; q[2] = cb;
+                        q[0] = cr;
+                        q[1] = cg;
+                        q[2] = cb;
                     }
                 }
             }
@@ -959,14 +1120,14 @@ void VideoPlayer::apply_grade(VideoFrame& f, int contrast, int colors, int chrom
     const size_t n = static_cast<size_t>(w) * h;
     if (contrast > 0 || colors < 100 || brightness != 50) {
         uint8_t lut[256];
-        const double factor = 1.0 + contrast / 100.0 * 1.5;   // the same as the cover's contrast
-        const double gamma = std::pow(2.0, -(brightness - 50) / 50.0);   // brightness 100 -> 0.5 (brighter), 0 -> 2 (darker); 0 and 255 stay
+        const double factor = 1.0 + contrast / 100.0 * 1.5; // the same as the cover's contrast
+        const double gamma = std::pow(2.0, -(brightness - 50) / 50.0); // brightness 100 -> 0.5 (brighter), 0 -> 2 (darker); 0 and 255 stay
         for (int i = 0; i < 256; ++i) {
             const double b = 255.0 * std::pow(i / 255.0, gamma);
             lut[i] = fx_clamp(static_cast<float>((b - 127.5) * factor + 127.5));
         }
         const float sat = static_cast<float>(colors) / 100.0f;
-        if (colors >= 100) {   // only the curve: a table lookup per byte
+        if (colors >= 100) { // only the curve: a table lookup per byte
             par_rows(h, [&](int ry0, int ry1) {
                 uint8_t* p = &f.rgb[static_cast<size_t>(ry0) * w * 3];
                 uint8_t* e = &f.rgb[static_cast<size_t>(ry1) * w * 3];
@@ -979,17 +1140,20 @@ void VideoPlayer::apply_grade(VideoFrame& f, int contrast, int colors, int chrom
                     float v[3] = {static_cast<float>(lut[p[0]]), static_cast<float>(lut[p[1]]), static_cast<float>(lut[p[2]])};
                     const float l = 0.299f * v[0] + 0.587f * v[1] + 0.114f * v[2];
                     for (float& c : v) c = l + (c - l) * sat;
-                    p[0] = fx_clamp(v[0]); p[1] = fx_clamp(v[1]); p[2] = fx_clamp(v[2]);
+                    p[0] = fx_clamp(v[0]);
+                    p[1] = fx_clamp(v[1]);
+                    p[2] = fx_clamp(v[2]);
                 }
             });
         }
     }
-    if (chroma > 0) {   // red is pushed outwards, blue inwards, more and more towards the corners (a lens that does not focus every colour alike)
+    if (chroma > 0) { // red is pushed outwards, blue inwards, more and more towards the corners (a lens that does not focus every colour alike)
         const float k = chroma == 1 ? 0.0045f : chroma == 2 ? 0.009f : 0.016f;
         const std::vector<uint8_t> src(f.rgb.begin(), f.rgb.begin() + static_cast<long>(n * 3));
         const float cx = (w - 1) * 0.5f, cy = (h - 1) * 0.5f;
         auto bil = [&](float x, float y, int c) {
-            x = std::clamp(x, 0.0f, static_cast<float>(w - 1)); y = std::clamp(y, 0.0f, static_cast<float>(h - 1));
+            x = std::clamp(x, 0.0f, static_cast<float>(w - 1));
+            y = std::clamp(y, 0.0f, static_cast<float>(h - 1));
             const int x0 = static_cast<int>(x), y0 = static_cast<int>(y), x1 = std::min(w - 1, x0 + 1), y1 = std::min(h - 1, y0 + 1);
             const float tx = x - static_cast<float>(x0), ty = y - static_cast<float>(y0);
             auto v = [&](int xx, int yy) { return static_cast<float>(src[(static_cast<size_t>(yy) * w + xx) * 3 + static_cast<size_t>(c)]); };
@@ -1034,7 +1198,7 @@ void VideoPlayer::apply_look(VideoFrame& f, const VideoLook& look, double t, boo
             });
         }
     }
-    if (look.black > 0) {   // the black point, last: an effect's own glow / lift must not leave the darkest parts grey
+    if (look.black > 0) { // the black point, last: an effect's own glow / lift must not leave the darkest parts grey
         const int kb = std::min(look.black, 60);
         uint8_t lut[256];
         for (int v = 0; v < 256; ++v) lut[v] = static_cast<uint8_t>(v <= kb ? 0 : (v - kb) * 255 / (255 - kb));
@@ -1106,8 +1270,9 @@ bool VideoPlayer::set_source(const std::string& path) {
     src_num_ = src_den_ = 0;
     // "width=1280", "height=720", "r_frame_rate=30000/1001", "DISPOSITION:attached_pic=0" (a picture glued into an audio file = 1) and the
     // duration of the container, one "key=value" a line
-    const ProcResult r = run_capture({"ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-                                      "stream=width,height,r_frame_rate:stream_disposition=attached_pic:format=duration", "-of", "default=noprint_wrappers=1", path});
+    const ProcResult r =
+        run_capture({"ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                     "stream=width,height,r_frame_rate:stream_disposition=attached_pic:format=duration", "-of", "default=noprint_wrappers=1", path});
     if (!r.ok()) return false;
     std::istringstream in(r.out);
     std::string line;
@@ -1122,7 +1287,10 @@ bool VideoPlayer::set_source(const std::string& path) {
         else if (key == "DISPOSITION:attached_pic") pic = std::atoi(val.c_str());
         else if (key == "r_frame_rate") {
             int a = 0, b = 1;
-            if (std::sscanf(val.c_str(), "%d/%d", &a, &b) >= 1 && a > 0 && b > 0) { src_num_ = a; src_den_ = b; }
+            if (std::sscanf(val.c_str(), "%d/%d", &a, &b) >= 1 && a > 0 && b > 0) {
+                src_num_ = a;
+                src_den_ = b;
+            }
         } else if (key == "duration") {
             char* end = nullptr;
             const double d = std::strtod(val.c_str(), &end);
@@ -1141,7 +1309,10 @@ void VideoPlayer::fit(int box_w, int box_h, double unit_aspect, int& out_w, int&
     box_w = std::max(2, box_w);
     box_h = std::max(2, box_h);
     double h = box_h, w = ar * h / ua;
-    if (w > box_w) { w = box_w; h = w * ua / ar; }
+    if (w > box_w) {
+        w = box_w;
+        h = w * ua / ar;
+    }
     out_w = std::max(2, static_cast<int>(w) & ~1);
     out_h = std::max(2, static_cast<int>(h) & ~1);
 }
@@ -1152,7 +1323,10 @@ void VideoPlayer::fit_cover(int box_w, int box_h, double unit_aspect, int& out_w
     box_w = std::max(2, box_w);
     box_h = std::max(2, box_h);
     double h = box_h, w = ar * h / ua;
-    if (w < box_w) { w = box_w; h = w * ua / ar; }
+    if (w < box_w) {
+        w = box_w;
+        h = w * ua / ar;
+    }
     out_w = std::max(box_w, static_cast<int>(std::ceil(w)) + 1) & ~1;
     out_h = std::max(box_h, static_cast<int>(std::ceil(h)) + 1) & ~1;
 }
@@ -1163,10 +1337,13 @@ VideoFrame VideoPlayer::crop(const VideoFrame& f, int x0, int y0, int w, int h) 
     y0 = std::clamp(y0, 0, std::max(0, f.h - 1));
     w = std::clamp(w, 1, f.w - x0);
     h = std::clamp(h, 1, f.h - y0);
-    o.w = w; o.h = h; o.pts = f.pts;
+    o.w = w;
+    o.h = h;
+    o.pts = f.pts;
     o.rgb.resize(static_cast<size_t>(w) * h * 3);
     for (int y = 0; y < h; ++y)
-        std::copy(f.rgb.begin() + (static_cast<size_t>(y0 + y) * f.w + x0) * 3, f.rgb.begin() + (static_cast<size_t>(y0 + y) * f.w + x0 + w) * 3, o.rgb.begin() + static_cast<size_t>(y) * w * 3);
+        std::copy(f.rgb.begin() + (static_cast<size_t>(y0 + y) * f.w + x0) * 3, f.rgb.begin() + (static_cast<size_t>(y0 + y) * f.w + x0 + w) * 3,
+                  o.rgb.begin() + static_cast<size_t>(y) * w * 3);
     return o;
 }
 
@@ -1201,17 +1378,21 @@ void VideoPlayer::set_buffer_mb(int mb) {
 }
 
 void VideoPlayer::decode_rate(int mode, int src_num, int src_den, int& num, int& den) {
-    num = kFps; den = 1;
+    num = kFps;
+    den = 1;
     if (mode < 60 || src_num <= 0 || src_den <= 0) return;
     const double r = static_cast<double>(src_num) / src_den;
-    if (r < 1.0) return;                          // (a slide show, or a broken rate: 25 as before)
-    if (r > 60.5) { num = 60; den = 1; return; }  // (120 fps footage: 60)
-    num = src_num; den = src_den;                 // (the video's own, exactly: 30000/1001 stays 29.97, no picture is doubled or dropped)
+    if (r < 1.0) return; // (a slide show, or a broken rate: 25 as before)
+    if (r > 60.5) {
+        num = 60;
+        den = 1;
+        return;
+    } // (120 fps footage: 60)
+    num = src_num;
+    den = src_den; // (the video's own, exactly: 30000/1001 stays 29.97, no picture is doubled or dropped)
 }
 
-int VideoPlayer::frames_per_second() const {
-    return static_cast<int>(std::lround(static_cast<double>(run_num_) / std::max(1, run_den_)));
-}
+int VideoPlayer::frames_per_second() const { return static_cast<int>(std::lround(static_cast<double>(run_num_) / std::max(1, run_den_))); }
 
 bool VideoPlayer::next_pts(double& pts) {
     std::lock_guard<std::mutex> lk(m_);
@@ -1225,12 +1406,20 @@ bool VideoPlayer::next_pts(double& pts) {
 // is only known to ffmpeg: "-hwaccel auto" silently falls back to the processor when no graphics device can be opened). Runs in its own short-lived thread.
 static void log_decode_path(std::string path, double from, bool hw, int threads) {
     std::vector<std::string> a = {"ffmpeg", "-v", "verbose", "-nostdin"};
-    if (hw) { a.push_back("-hwaccel"); a.push_back("auto"); }
-    if (threads > 0) { a.push_back("-threads"); a.push_back(std::to_string(threads)); }
-    a.push_back("-ss"); a.push_back(fmt_seconds(from));
-    a.push_back("-i"); a.push_back(path);
+    if (hw) {
+        a.push_back("-hwaccel");
+        a.push_back("auto");
+    }
+    if (threads > 0) {
+        a.push_back("-threads");
+        a.push_back(std::to_string(threads));
+    }
+    a.push_back("-ss");
+    a.push_back(fmt_seconds(from));
+    a.push_back("-i");
+    a.push_back(path);
     for (const char* t : {"-an", "-frames:v", "1", "-f", "null", "-"}) a.push_back(t);
-    std::string out;   // (read here, not with run_capture(): that would put ffmpeg's whole verbose text into the console log)
+    std::string out; // (read here, not with run_capture(): that would put ffmpeg's whole verbose text into the console log)
     if (std::unique_ptr<ChildProcess> child = spawn_capture(a, true)) {
         char b[4096];
         std::ptrdiff_t n;
@@ -1254,34 +1443,57 @@ static void log_decode_path(std::string path, double from, bool hw, int threads)
     else if (!used.empty()) {
         const size_t p = used.find("type ");
         how = "the graphics card (" + (p == std::string::npos ? used : used.substr(p + 5, used.find(' ', p + 5) - (p + 5))) + ")";
-    } else how = "the processor (software); hardware decoding was asked for but ffmpeg found no usable graphics device" + (why.empty() ? std::string() : " (" + why + ")");
+    } else
+        how = "the processor (software); hardware decoding was asked for but ffmpeg found no usable graphics device" +
+            (why.empty() ? std::string() : " (" + why + ")");
     const unsigned hc = std::max(1u, std::thread::hardware_concurrency());
     const int fx = g_fx_threads.load(std::memory_order_relaxed);
-    ConsoleLog::instance().log_basic("video: decoded by " + how + "; codec " + (codec.empty() ? std::string("?") : codec) +
-                                     "; decoder threads " + (threads > 0 ? std::to_string(threads) : std::string("auto (ffmpeg's choice)")) +
-                                     "; looks/screen threads " + (fx > 0 ? std::to_string(fx) : std::to_string(std::clamp(static_cast<int>(hc) / 2, 1, 4)) + " (auto)") +
-                                     "; " + std::to_string(hc) + " cores");
+    ConsoleLog::instance().log_basic("video: decoded by " + how + "; codec " + (codec.empty() ? std::string("?") : codec) + "; decoder threads " +
+                                     (threads > 0 ? std::to_string(threads) : std::string("auto (ffmpeg's choice)")) + "; looks/screen threads " +
+                                     (fx > 0 ? std::to_string(fx) : std::to_string(std::clamp(static_cast<int>(hc) / 2, 1, 4)) + " (auto)") + "; " +
+                                     std::to_string(hc) + " cores");
 }
 
 void VideoPlayer::run(uint64_t gen, double from, int w, int h) {
     const bool sharp = run_sharp_;
     const int rnum = run_num_, rden = run_den_;
     std::vector<std::string> args = {"ffmpeg", "-v", "error", "-nostdin"};
-    if (g_hw_decode.load(std::memory_order_relaxed)) { args.push_back("-hwaccel"); args.push_back("auto"); }   // (no hardware: ffmpeg falls back to the processor by itself)
-    if (const int th = g_decode_threads.load(std::memory_order_relaxed); th > 0) { args.push_back("-threads"); args.push_back(std::to_string(th)); }
-    const std::vector<std::string> rest = {"-ss", fmt_seconds(from), "-i", path_, "-an", "-sn", "-dn",
-                                           "-vf", "fps=" + std::to_string(rnum) + (rden != 1 ? "/" + std::to_string(rden) : std::string()) + ",scale=" + std::to_string(w) + ":" + std::to_string(h) + ":flags=" + (sharp ? "lanczos" : "bilinear"),
-                                           "-pix_fmt", "rgb24", "-f", "rawvideo", "-"};
+    if (g_hw_decode.load(std::memory_order_relaxed)) {
+        args.push_back("-hwaccel");
+        args.push_back("auto");
+    } // (no hardware: ffmpeg falls back to the processor by itself)
+    if (const int th = g_decode_threads.load(std::memory_order_relaxed); th > 0) {
+        args.push_back("-threads");
+        args.push_back(std::to_string(th));
+    }
+    const std::vector<std::string> rest = {"-ss",
+                                           fmt_seconds(from),
+                                           "-i",
+                                           path_,
+                                           "-an",
+                                           "-sn",
+                                           "-dn",
+                                           "-vf",
+                                           "fps=" + std::to_string(rnum) + (rden != 1 ? "/" + std::to_string(rden) : std::string()) +
+                                               ",scale=" + std::to_string(w) + ":" + std::to_string(h) + ":flags=" + (sharp ? "lanczos" : "bilinear"),
+                                           "-pix_fmt",
+                                           "rgb24",
+                                           "-f",
+                                           "rawvideo",
+                                           "-"};
     args.insert(args.end(), rest.begin(), rest.end());
     ConsoleLog::instance().log_basic("video: " + command_text(args));
     std::unique_ptr<ChildProcess> child = spawn_capture(args, false);
     if (!child) {
         ConsoleLog::instance().log_basic("video: ffmpeg could not be started (is it installed and on the PATH?)");
         std::lock_guard<std::mutex> lk(m_);
-        if (gen == gen_) { eof_ = true; note_ = "video: ffmpeg could not be started"; }
+        if (gen == gen_) {
+            eof_ = true;
+            note_ = "video: ffmpeg could not be started";
+        }
         return;
     }
-    child->lower_priority();   // (after every start the decoder runs flat out to fill its buffer: the picture being drawn goes first)
+    child->lower_priority(); // (after every start the decoder runs flat out to fill its buffer: the picture being drawn goes first)
     ChildProcess* raw = child.get();
     {
         std::lock_guard<std::mutex> lk(child_m_);
@@ -1289,7 +1501,11 @@ void VideoPlayer::run(uint64_t gen, double from, int w, int h) {
     }
     {
         std::lock_guard<std::mutex> lk(m_);
-        if (gen != gen_) { std::lock_guard<std::mutex> lk2(child_m_); if (child_) child_->kill(); return; }
+        if (gen != gen_) {
+            std::lock_guard<std::mutex> lk2(child_m_);
+            if (child_) child_->kill();
+            return;
+        }
     }
     const size_t frame_bytes = static_cast<size_t>(w) * h * 3;
     std::vector<uint8_t> buf(frame_bytes);
@@ -1301,9 +1517,10 @@ void VideoPlayer::run(uint64_t gen, double from, int w, int h) {
             if (r <= 0) break;
             got += static_cast<size_t>(r);
         }
-        if (got < frame_bytes) break;   // the end (or the process was killed)
+        if (got < frame_bytes) break; // the end (or the process was killed)
         VideoFrame f;
-        f.w = w; f.h = h;
+        f.w = w;
+        f.h = h;
         f.rgb.swap(buf);
         buf.resize(frame_bytes);
         f.pts = from + static_cast<double>(n) * rden / rnum;
@@ -1311,31 +1528,47 @@ void VideoPlayer::run(uint64_t gen, double from, int w, int h) {
         std::unique_lock<std::mutex> lk(m_);
         cv_.wait(lk, [&] { return gen != gen_ || q_.size() < queue_max(frame_bytes); });
         if (gen != gen_) return;
-        if (n == 1) { const bool hwf = g_hw_decode.load(std::memory_order_relaxed); const int thf = g_decode_threads.load(std::memory_order_relaxed); background_tasks().spawn("the video decode log", [p = path_, from, hwf, thf] { log_decode_path(p, from, hwf, thf); }); }
-        if (n == 1) ConsoleLog::instance().log_basic("video: first frame after " + std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started_at_).count()) + " ms (" + std::to_string(w) + "x" + std::to_string(h) + ")");
+        if (n == 1) {
+            const bool hwf = g_hw_decode.load(std::memory_order_relaxed);
+            const int thf = g_decode_threads.load(std::memory_order_relaxed);
+            background_tasks().spawn("the video decode log", [p = path_, from, hwf, thf] { log_decode_path(p, from, hwf, thf); });
+        }
+        if (n == 1)
+            ConsoleLog::instance().log_basic(
+                "video: first frame after " +
+                std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started_at_).count()) + " ms (" +
+                std::to_string(w) + "x" + std::to_string(h) + ")");
         q_.push_back(std::move(f));
         decoded_total_.fetch_add(1, std::memory_order_relaxed);
     }
     bool none = false;
     {
         std::lock_guard<std::mutex> lk(m_);
-        if (gen == gen_) { eof_ = true; none = n == 0; }
+        if (gen == gen_) {
+            eof_ = true;
+            none = n == 0;
+        }
     }
-    if (none) {   // not a single frame: ask ffmpeg again for its complaint (it was not part of the pipe) and show it
-        const ProcResult r = run_capture({"ffmpeg", "-v", "error", "-nostdin", "-ss", fmt_seconds(from), "-i", path_, "-an", "-frames:v", "1", "-f", "null", "-"}, true);
+    if (none) { // not a single frame: ask ffmpeg again for its complaint (it was not part of the pipe) and show it
+        const ProcResult r =
+            run_capture({"ffmpeg", "-v", "error", "-nostdin", "-ss", fmt_seconds(from), "-i", path_, "-an", "-frames:v", "1", "-f", "null", "-"}, true);
         std::string msg = r.out;
         while (!msg.empty() && (msg.back() == '\n' || msg.back() == '\r')) msg.pop_back();
         const size_t nl = msg.find('\n');
         const std::string first = nl == std::string::npos ? msg : msg.substr(0, nl);
-        ConsoleLog::instance().log_basic("video: no frame from ffmpeg (exit " + std::to_string(r.exit_code) + "): " + (msg.empty() ? std::string("no message") : msg.substr(0, 600)));
+        ConsoleLog::instance().log_basic("video: no frame from ffmpeg (exit " + std::to_string(r.exit_code) +
+                                         "): " + (msg.empty() ? std::string("no message") : msg.substr(0, 600)));
         std::lock_guard<std::mutex> lk(m_);
         if (gen == gen_) note_ = "video: ffmpeg gave no picture" + (first.empty() ? std::string() : ": " + first.substr(0, 80)) + " (see the console log)";
     }
 }
 
-size_t VideoPlayer::queued() { std::lock_guard<std::mutex> lk(m_); return q_.size(); }
+size_t VideoPlayer::queued() {
+    std::lock_guard<std::mutex> lk(m_);
+    return q_.size();
+}
 
-size_t VideoPlayer::queue_max(size_t frame_bytes) const {   // (m_ is held by the caller)
+size_t VideoPlayer::queue_max(size_t frame_bytes) const { // (m_ is held by the caller)
     return std::max(kQueueMin, buffer_bytes_ / std::max<size_t>(1, frame_bytes));
 }
 
@@ -1358,21 +1591,34 @@ double frame_diff(const VideoFrame& a, const VideoFrame& b) {
     for (size_t i = 0; i < small.rgb.size(); ++i) d += std::abs(static_cast<int>(small.rgb[i]) - static_cast<int>(other.rgb[i]));
     return static_cast<double>(d) / static_cast<double>(small.rgb.size());
 }
-}  // namespace
+} // namespace
 
 const VideoFrame* VideoPlayer::frame_for(double t, int w, int h, bool playing, bool* fresh) {
     if (fresh) *fresh = false;
     if (!has_video() || w < 2 || h < 2) return nullptr;
     const auto now = std::chrono::steady_clock::now();
     bool restart = !running_;
-    bool same_place = false;   // the restart only changes the size / filter (not the time): the new decoder starts at the picture on screen
-    if (running_ && sharp_ != run_sharp_) { restart = true; same_place = true; }   // another filter: the decoder starts again
-    if (running_ && rate_mode_ != run_rate_mode_) { restart = true; same_place = true; }   // another frame rate: the same
+    bool same_place = false; // the restart only changes the size / filter (not the time): the new decoder starts at the picture on screen
+    if (running_ && sharp_ != run_sharp_) {
+        restart = true;
+        same_place = true;
+    } // another filter: the decoder starts again
+    if (running_ && rate_mode_ != run_rate_mode_) {
+        restart = true;
+        same_place = true;
+    } // another frame rate: the same
     if (running_ && (w > run_w_ || h > run_h_)) {
         // a LARGER size (window, fullscreen, the big overlay, lyrics on / off): the decoder is restarted at the new size only once the
         // size has stayed the same for a moment -- while the window is being dragged the picture on screen is simply scaled
-        if (w != pend_w_ || h != pend_h_) { pend_w_ = w; pend_h_ = h; pend_since_ = now; }
-        if (now - pend_since_ >= std::chrono::milliseconds(250)) { restart = true; same_place = true; }
+        if (w != pend_w_ || h != pend_h_) {
+            pend_w_ = w;
+            pend_h_ = h;
+            pend_since_ = now;
+        }
+        if (now - pend_since_ >= std::chrono::milliseconds(250)) {
+            restart = true;
+            same_place = true;
+        }
     } else {
         pend_w_ = pend_h_ = 0;
     }
@@ -1381,7 +1627,10 @@ const VideoFrame* VideoPlayer::frame_for(double t, int w, int h, bool playing, b
     // that were asked for, for 30 s on end, it starts again at the size that is needed (less ffmpeg work, smaller frames).
     if (running_ && w <= run_w_ && h <= run_h_ && static_cast<int64_t>(w) * h * 10 < static_cast<int64_t>(run_w_) * run_h_ * 4) {
         if (oversize_since_ == std::chrono::steady_clock::time_point{}) oversize_since_ = now;
-        else if (now - oversize_since_ >= std::chrono::seconds(30)) { restart = true; same_place = true; }
+        else if (now - oversize_since_ >= std::chrono::seconds(30)) {
+            restart = true;
+            same_place = true;
+        }
     } else {
         oversize_since_ = std::chrono::steady_clock::time_point{};
     }
@@ -1394,17 +1643,21 @@ const VideoFrame* VideoPlayer::frame_for(double t, int w, int h, bool playing, b
         // says nothing about the new decoder (it starts at run_from_)
         last = !q_.empty() ? q_.back().pts : (cur_valid_ && !cur_stale_ ? cur_.pts : run_from_);
         const bool decoded = !q_.empty() || (cur_valid_ && !cur_stale_);
-        const bool settled = now - restarted_at_ >= std::chrono::milliseconds(400);   // (a seek burst makes one restart, not one per key repeat)
-        if (!restart && cur_valid_ && !cur_stale_ && t < cur_.pts - 0.5) restart = true;     // sought back
+        const bool settled = now - restarted_at_ >= std::chrono::milliseconds(400); // (a seek burst makes one restart, not one per key repeat)
+        if (!restart && cur_valid_ && !cur_stale_ && t < cur_.pts - 0.5) restart = true; // sought back
         // sought ahead: the decoder waits with a full queue far behind the clock (a slow decoder is not restarted: it catches up by
         // showing the newest frame, a restart would throw its work away); or the clock is very far ahead of anything decoded
-        if (!restart && !eof && decoded && settled && t > last + 2.0 && (q_.size() >= queue_max(static_cast<size_t>(run_w_) * run_h_ * 3) || t > last + 10.0)) restart = true;
+        if (!restart && !eof && decoded && settled && t > last + 2.0 && (q_.size() >= queue_max(static_cast<size_t>(run_w_) * run_h_ * 3) || t > last + 10.0))
+            restart = true;
         // the new decoder has not delivered anything yet and the clock has left its start behind (a second seek while it started)
         if (!restart && !decoded && !eof && settled && std::fabs(t - run_from_) > 3.0 && now - restarted_at_ >= std::chrono::milliseconds(1500)) restart = true;
-        if (!restart && !decoded && !eof && t > run_from_ + 20.0) restart = true;   // nothing at all for a very long time
+        if (!restart && !decoded && !eof && t > run_from_ + 20.0) restart = true; // nothing at all for a very long time
     }
     if (restart) {
-        run_w_ = w; run_h_ = h; run_sharp_ = sharp_; run_rate_mode_ = rate_mode_;
+        run_w_ = w;
+        run_h_ = h;
+        run_sharp_ = sharp_;
+        run_rate_mode_ = rate_mode_;
         decode_rate(run_rate_mode_, src_num_, src_den_, run_num_, run_den_);
         run_from_ = std::max(0.0, t);
         if (same_place) {
@@ -1417,7 +1670,11 @@ const VideoFrame* VideoPlayer::frame_for(double t, int w, int h, bool playing, b
                 // comparing them (the frame times of a decoder do not line up with the source's own frames, so the same time can be the
                 // next source frame). Only while paused: when playing, the clock decides anyway.
                 run_from_ = std::max(0.0, cur_.pts - (playing ? 0.0 : 2.0 * run_den_ / std::max(1, run_num_)));
-                if (!playing) { match_active_ = true; match_pts_ = cur_.pts; match_ref_ = cur_; }
+                if (!playing) {
+                    match_active_ = true;
+                    match_pts_ = cur_.pts;
+                    match_ref_ = cur_;
+                }
             }
         }
         oversize_since_ = std::chrono::steady_clock::time_point{};
@@ -1427,38 +1684,61 @@ const VideoFrame* VideoPlayer::frame_for(double t, int w, int h, bool playing, b
     }
     std::lock_guard<std::mutex> lk(m_);
     bool changed = false;
-    if (match_active_ && (!cur_stale_ || playing)) match_active_ = false;   // (nothing to match any more, or the clock decides)
+    if (match_active_ && (!cur_stale_ || playing)) match_active_ = false; // (nothing to match any more, or the clock decides)
     if ((!cur_valid_ || cur_stale_) && !q_.empty()) {
         if (match_active_ && q_.size() < 4 && !eof_ && now - restarted_at_ < std::chrono::milliseconds(1500)) {
             // wait for the first few frames of the new decoder (the old picture stays meanwhile)
         } else {
-            if (match_active_) {   // the frame among the first few that looks most like the one on screen; the earlier ones are dropped
+            if (match_active_) { // the frame among the first few that looks most like the one on screen; the earlier ones are dropped
                 size_t best = 0;
                 double best_d = -1.0;
                 const size_t n = std::min<size_t>(4, q_.size());
                 for (size_t i = 0; i < n; ++i) {
                     const double d = frame_diff(q_[i], match_ref_);
-                    if (best_d < 0.0 || d < best_d) { best_d = d; best = i; }
+                    if (best_d < 0.0 || d < best_d) {
+                        best_d = d;
+                        best = i;
+                    }
                 }
                 for (size_t i = 0; i < best; ++i) q_.pop_front();
-                q_.front().pts = match_pts_;   // (the picture keeps its time: nothing about the clock changes)
+                q_.front().pts = match_pts_; // (the picture keeps its time: nothing about the clock changes)
                 match_active_ = false;
                 match_ref_ = VideoFrame();
             }
-            prev_valid_ = false; cur_ = std::move(q_.front()); q_.pop_front(); cur_valid_ = true; cur_stale_ = false; changed = true;
+            prev_valid_ = false;
+            cur_ = std::move(q_.front());
+            q_.pop_front();
+            cur_valid_ = true;
+            cur_stale_ = false;
+            changed = true;
         }
     }
     if (playing) {
-        while (!q_.empty() && q_.front().pts <= t) { if (cur_valid_ && !cur_stale_) { prev_ = std::move(cur_); prev_valid_ = true; } cur_ = std::move(q_.front()); q_.pop_front(); cur_valid_ = true; changed = true; }
+        while (!q_.empty() && q_.front().pts <= t) {
+            if (cur_valid_ && !cur_stale_) {
+                prev_ = std::move(cur_);
+                prev_valid_ = true;
+            }
+            cur_ = std::move(q_.front());
+            q_.pop_front();
+            cur_valid_ = true;
+            changed = true;
+        }
         if (changed) cv_.notify_all();
     }
-    if (changed) { cur_returned_ = false; scaled_valid_ = false; }
+    if (changed) {
+        cur_returned_ = false;
+        scaled_valid_ = false;
+    }
     if (fresh) *fresh = changed || (cur_valid_ && !cur_returned_);
     if (cur_valid_) cur_returned_ = true;
     if (!cur_valid_) return nullptr;
     // the decoder runs at a larger size than asked for (see scaled_): the same frame, averaged down once per frame and size
     if (cur_.w >= w && cur_.h >= h && (cur_.w != w || cur_.h != h)) {
-        if (!scaled_valid_ || scaled_.w != w || scaled_.h != h) { scaled_ = downscale(cur_, w, h); scaled_valid_ = true; }
+        if (!scaled_valid_ || scaled_.w != w || scaled_.h != h) {
+            scaled_ = downscale(cur_, w, h);
+            scaled_valid_ = true;
+        }
         return &scaled_;
     }
     return &cur_;
@@ -1466,37 +1746,43 @@ const VideoFrame* VideoPlayer::frame_for(double t, int w, int h, bool playing, b
 
 VideoFrame VideoPlayer::test_card(int w, int h) {
     VideoFrame o;
-    w = std::max(2, w); h = std::max(2, h);
-    o.w = w; o.h = h;
+    w = std::max(2, w);
+    h = std::max(2, h);
+    o.w = w;
+    o.h = h;
     o.rgb.assign(static_cast<size_t>(w) * h * 3, 0);
     static const uint8_t bars[7][3] = {{235, 235, 235}, {235, 235, 16}, {16, 235, 235}, {16, 235, 16}, {235, 16, 235}, {235, 16, 16}, {16, 16, 235}};
     auto put = [&](int x, int y, float r, float g, float b) {
         uint8_t* q = &o.rgb[(static_cast<size_t>(y) * w + static_cast<size_t>(x)) * 3];
-        q[0] = fx_clamp(r); q[1] = fx_clamp(g); q[2] = fx_clamp(b);
+        q[0] = fx_clamp(r);
+        q[1] = fx_clamp(g);
+        q[2] = fx_clamp(b);
     };
-    const int y1 = h * 55 / 100, y2 = h * 70 / 100;   // bars | grey ramp | the three pictures below
+    const int y1 = h * 55 / 100, y2 = h * 70 / 100; // bars | grey ramp | the three pictures below
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             const float u = (static_cast<float>(x) + 0.5f) / static_cast<float>(w);
-            if (y < y1) {   // colour bars, a little shade towards the bottom
+            if (y < y1) { // colour bars, a little shade towards the bottom
                 const uint8_t* c = bars[std::min(6, static_cast<int>(u * 7.0f))];
                 const float k = 1.0f - 0.18f * static_cast<float>(y) / static_cast<float>(std::max(1, y1));
                 put(x, y, c[0] * k, c[1] * k, c[2] * k);
-            } else if (y < y2) {   // grey ramp
+            } else if (y < y2) { // grey ramp
                 const float v = 255.0f * u;
                 put(x, y, v, v, v);
             } else {
-                const float v = (static_cast<float>(y - y2) + 0.5f) / static_cast<float>(std::max(1, h - y2));   // 0..1 down the lower part
-                if (u < 1.0f / 3.0f) {   // a hue sweep, softer towards the bottom
+                const float v = (static_cast<float>(y - y2) + 0.5f) / static_cast<float>(std::max(1, h - y2)); // 0..1 down the lower part
+                if (u < 1.0f / 3.0f) { // a hue sweep, softer towards the bottom
                     const float hh = u * 3.0f * 6.0f;
-                    const float r = std::clamp(std::fabs(hh - 3.0f) - 1.0f, 0.0f, 1.0f), g = std::clamp(2.0f - std::fabs(hh - 2.0f), 0.0f, 1.0f), b = std::clamp(2.0f - std::fabs(hh - 4.0f), 0.0f, 1.0f);
+                    const float r = std::clamp(std::fabs(hh - 3.0f) - 1.0f, 0.0f, 1.0f), g = std::clamp(2.0f - std::fabs(hh - 2.0f), 0.0f, 1.0f),
+                                b = std::clamp(2.0f - std::fabs(hh - 4.0f), 0.0f, 1.0f);
                     const float m = 70.0f * v;
-                    put(x, y, 40.0f + m + 190.0f * r * (1.0f - 0.3f * v), 40.0f + m + 190.0f * g * (1.0f - 0.3f * v), 40.0f + m + 190.0f * b * (1.0f - 0.3f * v));
-                } else if (u < 2.0f / 3.0f) {   // a lit disc on a dark blue ground: the bright spot a glow grows from
+                    put(x, y, 40.0f + m + 190.0f * r * (1.0f - 0.3f * v), 40.0f + m + 190.0f * g * (1.0f - 0.3f * v),
+                        40.0f + m + 190.0f * b * (1.0f - 0.3f * v));
+                } else if (u < 2.0f / 3.0f) { // a lit disc on a dark blue ground: the bright spot a glow grows from
                     const float dx = (u - 0.5f) * static_cast<float>(w) / static_cast<float>(std::max(1, h - y2)), dy = v - 0.5f;
                     const float lit = 1.0f - std::clamp((std::sqrt(dx * dx + dy * dy) - 0.30f) / 0.12f, 0.0f, 1.0f);
                     put(x, y, 18.0f + 232.0f * lit, 26.0f + 220.0f * lit, 70.0f + 120.0f * lit);
-                } else {   // a ramp from black to white, top to bottom, with a warm tint on the left
+                } else { // a ramp from black to white, top to bottom, with a warm tint on the left
                     const float t = (u - 2.0f / 3.0f) * 3.0f;
                     const float g = 255.0f * v;
                     put(x, y, g * (0.85f + 0.15f * (1.0f - t)), g * (0.9f + 0.05f * (1.0f - t)), g * (1.0f - 0.2f * (1.0f - t)));
@@ -1507,10 +1793,18 @@ VideoFrame VideoPlayer::test_card(int w, int h) {
 }
 
 VideoFrame VideoPlayer::downscale(const VideoFrame& f, int w, int h) {
-    if (w <= 0 || h <= 0 || f.w <= 0 || f.h <= 0 || f.rgb.size() < static_cast<size_t>(f.w) * f.h * 3) { VideoFrame o; o.w = w; o.h = h; o.pts = f.pts; return o; }
+    if (w <= 0 || h <= 0 || f.w <= 0 || f.h <= 0 || f.rgb.size() < static_cast<size_t>(f.w) * f.h * 3) {
+        VideoFrame o;
+        o.w = w;
+        o.h = h;
+        o.pts = f.pts;
+        return o;
+    }
     if (w >= f.w || h >= f.h) return resample(f, w, h);
     VideoFrame o;
-    o.w = w; o.h = h; o.pts = f.pts;
+    o.w = w;
+    o.h = h;
+    o.pts = f.pts;
     o.rgb.resize(static_cast<size_t>(w) * h * 3);
     // the source columns / rows of every destination pixel: [a, b), at least one
     std::vector<int> xa(static_cast<size_t>(w)), xb(static_cast<size_t>(w));
@@ -1526,7 +1820,11 @@ VideoFrame VideoPlayer::downscale(const VideoFrame& f, int w, int h) {
             int r = 0, g = 0, b = 0;
             for (int sy = ya; sy < yb; ++sy) {
                 const uint8_t* p = f.rgb.data() + (static_cast<size_t>(sy) * f.w + x0) * 3;
-                for (int sx = x0; sx < x1; ++sx, p += 3) { r += p[0]; g += p[1]; b += p[2]; }
+                for (int sx = x0; sx < x1; ++sx, p += 3) {
+                    r += p[0];
+                    g += p[1];
+                    b += p[2];
+                }
             }
             const int n = (x1 - x0) * (yb - ya);
             const size_t di = (static_cast<size_t>(y) * w + x) * 3;
@@ -1540,16 +1838,20 @@ VideoFrame VideoPlayer::downscale(const VideoFrame& f, int w, int h) {
 
 VideoFrame VideoPlayer::resample(const VideoFrame& f, int w, int h) {
     VideoFrame o;
-    o.w = w; o.h = h; o.pts = f.pts;
+    o.w = w;
+    o.h = h;
+    o.pts = f.pts;
     if (w <= 0 || h <= 0 || f.w <= 0 || f.h <= 0 || f.rgb.size() < static_cast<size_t>(f.w) * f.h * 3) return o;
-    if (f.w * 2 >= w * 3 && f.h * 2 >= h * 3) return downscale(f, w, h);   // (1.5 times as large or more in both directions: average)
+    if (f.w * 2 >= w * 3 && f.h * 2 >= h * 3) return downscale(f, w, h); // (1.5 times as large or more in both directions: average)
     o.rgb.resize(static_cast<size_t>(w) * h * 3);
     for (int y = 0; y < h; ++y) {
         const int sy = std::min(f.h - 1, static_cast<int>((static_cast<int64_t>(y) * f.h) / h));
         for (int x = 0; x < w; ++x) {
             const int sx = std::min(f.w - 1, static_cast<int>((static_cast<int64_t>(x) * f.w) / w));
             const size_t si = (static_cast<size_t>(sy) * f.w + sx) * 3, di = (static_cast<size_t>(y) * w + x) * 3;
-            o.rgb[di] = f.rgb[si]; o.rgb[di + 1] = f.rgb[si + 1]; o.rgb[di + 2] = f.rgb[si + 2];
+            o.rgb[di] = f.rgb[si];
+            o.rgb[di + 1] = f.rgb[si + 1];
+            o.rgb[di + 2] = f.rgb[si + 2];
         }
     }
     return o;
@@ -1561,7 +1863,7 @@ namespace {
 // The six levels of every channel of the 6x6x6 colour cube. Not evenly spaced any more: more of them in the dark half, where a tinted
 // shadow (the gradient look!) used to fall between two far apart levels and came out grey or black.
 const uint8_t kCubeLevel[6] = {0, 40, 85, 135, 190, 255};
-}  // namespace
+} // namespace
 
 const std::vector<std::array<uint8_t, 3>>& VideoPlayer::palette() {
     static const std::vector<std::array<uint8_t, 3>> pal = [] {
@@ -1569,8 +1871,12 @@ const std::vector<std::array<uint8_t, 3>>& VideoPlayer::palette() {
         for (int r = 0; r < 6; ++r)
             for (int g = 0; g < 6; ++g)
                 for (int b = 0; b < 6; ++b) p.push_back({kCubeLevel[r], kCubeLevel[g], kCubeLevel[b]});
-        for (int i = 0; i < 24; ++i) { const uint8_t v = static_cast<uint8_t>(std::lround(i * 255.0 / 23.0)); p.push_back({v, v, v}); }
-        for (int i = 0; i < 8; ++i) p.push_back({kGameBoy[i][0], kGameBoy[i][1], kGameBoy[i][2]});   // 240 .. 247: the Game Boy greens and greys, so they are drawn flat
+        for (int i = 0; i < 24; ++i) {
+            const uint8_t v = static_cast<uint8_t>(std::lround(i * 255.0 / 23.0));
+            p.push_back({v, v, v});
+        }
+        for (int i = 0; i < 8; ++i)
+            p.push_back({kGameBoy[i][0], kGameBoy[i][1], kGameBoy[i][2]}); // 240 .. 247: the Game Boy greens and greys, so they are drawn flat
         return p;
     }();
     return pal;
@@ -1584,11 +1890,11 @@ void VideoPlayer::quantize(const VideoFrame& f, std::vector<uint8_t>& hue, std::
     // dither between the two nearest levels of a channel: the share of the way up to the next level against a blue-noise threshold
     auto cube_index = [](int v, float thr) {
         int i = 0;
-        while (i < 4 && v >= kCubeLevel[i + 1]) ++i;                                   // kCubeLevel[i] <= v < kCubeLevel[i + 1]  (v == 255 -> i = 4)
+        while (i < 4 && v >= kCubeLevel[i + 1]) ++i; // kCubeLevel[i] <= v < kCubeLevel[i + 1]  (v == 255 -> i = 4)
         const float fr = static_cast<float>(v - kCubeLevel[i]) / static_cast<float>(kCubeLevel[i + 1] - kCubeLevel[i]);
         return fr > thr ? i + 1 : i;
     };
-    const int qpat = fx_pat(dither, 1);   // (auto: blue noise)
+    const int qpat = fx_pat(dither, 1); // (auto: blue noise)
     par_rows(f.h, [&](int ry0, int ry1) {
         for (int y = ry0; y < ry1; ++y) {
             for (int x = 0; x < f.w; ++x) {
@@ -1597,22 +1903,29 @@ void VideoPlayer::quantize(const VideoFrame& f, std::vector<uint8_t>& hue, std::
                 const int mx = std::max({r, g, b});
                 // The dark floor: the effects (glow, flicker, gaps of the lines) leave the black parts of a picture a hair above black, and the
                 // dither turned that into a visible raster of little squares over every dark area. What is almost black stays black.
-                int flat = -1;   // exactly one of the Game Boy greens: flat, no dither
+                int flat = -1; // exactly one of the Game Boy greens: flat, no dither
                 for (int k = 0; k < 8; ++k) {
                     const int ex = r - kGameBoy[k][0], ey = g - kGameBoy[k][1], ez = b - kGameBoy[k][2];
                     if (ex * ex + ey * ey + ez * ez <= 12) flat = k;
                 }
-                if (flat >= 0) { hue[i] = static_cast<uint8_t>(240 + flat); continue; }
-                if (mx <= 30) { hue[i] = 216; continue; }   // (216 = the black of the grey ramp)
+                if (flat >= 0) {
+                    hue[i] = static_cast<uint8_t>(240 + flat);
+                    continue;
+                }
+                if (mx <= 30) {
+                    hue[i] = 216;
+                    continue;
+                } // (216 = the black of the grey ramp)
                 // (blue noise, not the 4 x 4 Bayer matrix: that one drew a regular lattice of little squares over every smooth area -- a gradient look in
                 // the 256 colours of a terminal's picture protocol; the mean tone is the same, but there is no repeating pattern to see)
                 const float thr = (static_cast<float>(fx_dither_rank(qpat, x, y)) + 0.5f) / 1024.0f;
                 // A colour with some saturation is dithered over the colour cube (a dim tint keeps being a tint and does not collapse into the grey
                 // ramp); only an almost grey one takes the finer ramp of 24 greys.
-                const bool use_cube = mx - std::min({r, g, b}) >= std::max(10, mx * 12 / 100);   // (a pale off-white is still "almost grey": relative to its brightness)
+                const bool use_cube =
+                    mx - std::min({r, g, b}) >= std::max(10, mx * 12 / 100); // (a pale off-white is still "almost grey": relative to its brightness)
                 if (use_cube) {
                     hue[i] = static_cast<uint8_t>(36 * cube_index(r, thr) + 6 * cube_index(g, thr) + cube_index(b, thr));
-                } else {   // the ramp of 24 greys, dithered the same way
+                } else { // the ramp of 24 greys, dithered the same way
                     const float gv = (r + g + b) / 3.0f * 23.0f / 255.0f;
                     const int gi0 = std::clamp(static_cast<int>(gv), 0, 22);
                     hue[i] = static_cast<uint8_t>(216 + ((gv - static_cast<float>(gi0)) > thr ? gi0 + 1 : gi0));
@@ -1622,15 +1935,15 @@ void VideoPlayer::quantize(const VideoFrame& f, std::vector<uint8_t>& hue, std::
     });
 }
 
-void VideoPlayer::quantize_adaptive(const VideoFrame& f, std::vector<uint8_t>& hue, std::vector<uint8_t>& level,
-                                    std::array<std::array<uint8_t, 3>, 256>& pal, int ncol) {
+void VideoPlayer::quantize_adaptive(const VideoFrame& f, std::vector<uint8_t>& hue, std::vector<uint8_t>& level, std::array<std::array<uint8_t, 3>, 256>& pal,
+                                    int ncol) {
     const size_t n = static_cast<size_t>(f.w) * f.h;
     hue.assign(n, 0);
     level.assign(n, 255);
     pal = {};
     if (f.rgb.size() < n * 3 || n == 0) return;
-    ncol = std::clamp(ncol, 2, 240) - 1;   // (one colour is kept for black: see below)
-    constexpr int kDark = 10;              // a pixel this dark is black: it does not pull the dark colours of the picture up, and it is drawn pure black
+    ncol = std::clamp(ncol, 2, 240) - 1; // (one colour is kept for black: see below)
+    constexpr int kDark = 10; // a pixel this dark is black: it does not pull the dark colours of the picture up, and it is drawn pure black
     // --- the histogram: 32 x 32 x 32 bins (every 2nd pixel of every 2nd row is plenty for the palette)
     static thread_local std::vector<uint32_t> hist;
     hist.assign(32768, 0);
@@ -1641,17 +1954,29 @@ void VideoPlayer::quantize_adaptive(const VideoFrame& f, std::vector<uint8_t>& h
             ++hist[(static_cast<size_t>(f.rgb[i] >> 3) << 10) | (static_cast<size_t>(f.rgb[i + 1] >> 3) << 5) | (f.rgb[i + 2] >> 3)];
         }
     // --- median cut over the occupied bins
-    struct Bin { uint16_t key; uint32_t cnt; };
+    struct Bin {
+        uint16_t key;
+        uint32_t cnt;
+    };
     static thread_local std::vector<Bin> bins;
     bins.clear();
-    for (uint32_t k = 0; k < 32768; ++k) if (hist[k]) bins.push_back({static_cast<uint16_t>(k), hist[k]});
+    for (uint32_t k = 0; k < 32768; ++k)
+        if (hist[k]) bins.push_back({static_cast<uint16_t>(k), hist[k]});
     auto ch = [](uint16_t key, int c) { return c == 0 ? (key >> 10) & 31 : c == 1 ? (key >> 5) & 31 : key & 31; };
-    struct Box { size_t a, b; uint64_t cnt; int axis, range; };
+    struct Box {
+        size_t a, b;
+        uint64_t cnt;
+        int axis, range;
+    };
     auto measure = [&](Box& bx) {
         int lo[3] = {31, 31, 31}, hi[3] = {0, 0, 0};
         bx.cnt = 0;
         for (size_t k = bx.a; k < bx.b; ++k) {
-            for (int c = 0; c < 3; ++c) { const int v = ch(bins[k].key, c); lo[c] = std::min(lo[c], v); hi[c] = std::max(hi[c], v); }
+            for (int c = 0; c < 3; ++c) {
+                const int v = ch(bins[k].key, c);
+                lo[c] = std::min(lo[c], v);
+                hi[c] = std::max(hi[c], v);
+            }
             bx.cnt += bins[k].cnt;
         }
         // (green counts a little more, blue less: the eye's weights)
@@ -1660,7 +1985,11 @@ void VideoPlayer::quantize_adaptive(const VideoFrame& f, std::vector<uint8_t>& h
         bx.range = std::max({rr, rg, rb});
     };
     std::vector<Box> boxes;
-    if (!bins.empty()) { Box b0{0, bins.size(), 0, 0, 0}; measure(b0); boxes.push_back(b0); }
+    if (!bins.empty()) {
+        Box b0{0, bins.size(), 0, 0, 0};
+        measure(b0);
+        boxes.push_back(b0);
+    }
     while (static_cast<int>(boxes.size()) < ncol) {
         // the box to split: the most pixels times its spread (a box of one bin cannot be split)
         int best = -1;
@@ -1668,7 +1997,10 @@ void VideoPlayer::quantize_adaptive(const VideoFrame& f, std::vector<uint8_t>& h
         for (size_t i = 0; i < boxes.size(); ++i) {
             if (boxes[i].b - boxes[i].a < 2 || boxes[i].range == 0) continue;
             const double v = static_cast<double>(boxes[i].cnt) * boxes[i].range;
-            if (v > bestv) { bestv = v; best = static_cast<int>(i); }
+            if (v > bestv) {
+                bestv = v;
+                best = static_cast<int>(i);
+            }
         }
         if (best < 0) break;
         Box bx = boxes[static_cast<size_t>(best)];
@@ -1680,19 +2012,21 @@ void VideoPlayer::quantize_adaptive(const VideoFrame& f, std::vector<uint8_t>& h
         while (m < bx.b - 1 && run + bins[m].cnt <= half) run += bins[m++].cnt;
         if (m == bx.a) m = bx.a + 1;
         Box l{bx.a, m, 0, 0, 0}, r{m, bx.b, 0, 0, 0};
-        measure(l); measure(r);
+        measure(l);
+        measure(r);
         boxes[static_cast<size_t>(best)] = l;
         boxes.push_back(r);
     }
     int np = static_cast<int>(boxes.size());
-    for (int i = 0; i < static_cast<int>(boxes.size()); ++i) {   // each colour: the mean of its box, weighted by the pixels
+    for (int i = 0; i < static_cast<int>(boxes.size()); ++i) { // each colour: the mean of its box, weighted by the pixels
         double s[3] = {0, 0, 0}, w = 0;
         for (size_t k = boxes[static_cast<size_t>(i)].a; k < boxes[static_cast<size_t>(i)].b; ++k)
             for (int c = 0; c < 3; ++c) s[c] += (ch(bins[k].key, c) * 8 + 4) * static_cast<double>(bins[k].cnt);
         for (size_t k = boxes[static_cast<size_t>(i)].a; k < boxes[static_cast<size_t>(i)].b; ++k) w += bins[k].cnt;
-        for (int c = 0; c < 3; ++c) pal[static_cast<size_t>(i)][static_cast<size_t>(c)] = static_cast<uint8_t>(std::clamp(std::lround(s[c] / std::max(1.0, w)), 0L, 255L));
+        for (int c = 0; c < 3; ++c)
+            pal[static_cast<size_t>(i)][static_cast<size_t>(c)] = static_cast<uint8_t>(std::clamp(std::lround(s[c] / std::max(1.0, w)), 0L, 255L));
     }
-    const int black = np;   // the last colour: pure black
+    const int black = np; // the last colour: pure black
     pal[static_cast<size_t>(black)] = {0, 0, 0};
     ++np;
     // --- every pixel: the nearest colour of the palette (looked up once per bin, shared by the threads)
@@ -1707,22 +2041,31 @@ void VideoPlayer::quantize_adaptive(const VideoFrame& f, std::vector<uint8_t>& h
         for (int i = 0; i < np; ++i) {
             const int dr = r - P[i][0], dg = g - P[i][1], db = b - P[i][2];
             const int d = dr * dr * 3 + dg * dg * 4 + db * db * 2;
-            if (d < bd) { bd = d; bi = i; }
+            if (d < bd) {
+                bd = d;
+                bi = i;
+            }
         }
         return bi;
     };
-    const int qpat = fx_pat(0, 1);   // (blue noise, like the fixed palette)
+    const int qpat = fx_pat(0, 1); // (blue noise, like the fixed palette)
     par_rows(f.h, [&](int ry0, int ry1) {
         for (int y = ry0; y < ry1; ++y)
             for (int x = 0; x < f.w; ++x) {
                 const size_t i = static_cast<size_t>(y) * f.w + x;
-                if (std::max({f.rgb[i * 3], f.rgb[i * 3 + 1], f.rgb[i * 3 + 2]}) <= kDark) { hue[i] = static_cast<uint8_t>(black); continue; }
+                if (std::max({f.rgb[i * 3], f.rgb[i * 3 + 1], f.rgb[i * 3 + 2]}) <= kDark) {
+                    hue[i] = static_cast<uint8_t>(black);
+                    continue;
+                }
                 // a nudge of up to half a bin either way, the same pattern every frame (calm to encode)
                 const int d = (fx_dither_rank(qpat, x, y) * 8) / 1024 - 4;
                 auto q = [&](int v) { return std::clamp(v + d, 0, 255) >> 3; };
                 const int key = (q(f.rgb[i * 3]) << 10) | (q(f.rgb[i * 3 + 1]) << 5) | q(f.rgb[i * 3 + 2]);
                 int c = L[key].load(std::memory_order_relaxed);
-                if (c < 0) { c = nearest(key); L[key].store(static_cast<int16_t>(c), std::memory_order_relaxed); }
+                if (c < 0) {
+                    c = nearest(key);
+                    L[key].store(static_cast<int16_t>(c), std::memory_order_relaxed);
+                }
                 hue[i] = static_cast<uint8_t>(c);
             }
     });
@@ -1730,7 +2073,7 @@ void VideoPlayer::quantize_adaptive(const VideoFrame& f, std::vector<uint8_t>& h
 
 std::vector<std::vector<VideoPlayer::Cell>> VideoPlayer::braille(const VideoFrame& f, int cols, int rows) {
     std::vector<std::vector<Cell>> out(static_cast<size_t>(std::max(0, rows)), std::vector<Cell>(static_cast<size_t>(std::max(0, cols))));
-    static const uint8_t bit[2][4] = {{1, 2, 4, 64}, {8, 16, 32, 128}};   // [dot column][dot row]
+    static const uint8_t bit[2][4] = {{1, 2, 4, 64}, {8, 16, 32, 128}}; // [dot column][dot row]
     auto luma = [&](int x, int y) -> int {
         if (x < 0 || y < 0 || x >= f.w || y >= f.h) return 0;
         const size_t i = (static_cast<size_t>(y) * f.w + x) * 3;
@@ -1744,7 +2087,7 @@ std::vector<std::vector<VideoPlayer::Cell>> VideoPlayer::braille(const VideoFram
                     const int x = cx * 2 + dx, y = cy * 4 + dy;
                     const int l = luma(x, y);
                     sum += l;
-                    const int thr = (static_cast<int>(kBayer4[y & 3][x & 3]) * 16 + 8);   // 8 .. 248
+                    const int thr = (static_cast<int>(kBayer4[y & 3][x & 3]) * 16 + 8); // 8 .. 248
                     if (l > thr) mask |= bit[dx][dy];
                 }
             Cell& c = out[static_cast<size_t>(cy)][static_cast<size_t>(cx)];
@@ -1754,4 +2097,4 @@ std::vector<std::vector<VideoPlayer::Cell>> VideoPlayer::braille(const VideoFram
     return out;
 }
 
-}  // namespace muisc
+} // namespace mousiki

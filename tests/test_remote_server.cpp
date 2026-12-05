@@ -23,19 +23,23 @@
 #include <unistd.h>
 #endif
 
-using namespace muisc;
-namespace net = muisc::remote::net;
+using namespace mousiki;
+namespace net = mousiki::remote::net;
 
 namespace {
 int code_of(const std::string& reply) { return reply.size() > 12 ? std::atoi(reply.c_str() + 9) : 0; }
-std::string body_of(const std::string& reply) { const size_t p = reply.find("\r\n\r\n"); return p == std::string::npos ? "" : reply.substr(p + 4); }
+std::string body_of(const std::string& reply) {
+    const size_t p = reply.find("\r\n\r\n");
+    return p == std::string::npos ? "" : reply.substr(p + 4);
+}
 std::string req(const std::string& target) { return net::handle_request("GET " + target + " HTTP/1.1", "test"); }
 void use_pin(const char* pin) { net::configure({false, 4747, pin, "", false}); }   // off: no socket, only the PIN is set
 
 // a plain HTTP GET over a socket (for the live server test)
 std::string http_get(int port, const std::string& target) {
 #if defined(_WIN32)
-    WSADATA d; WSAStartup(MAKEWORD(2, 2), &d);
+    WSADATA d;
+    WSAStartup(MAKEWORD(2, 2), &d);
     SOCKET s = socket(AF_INET, SOCK_STREAM, 0);
 #else
     int s = socket(AF_INET, SOCK_STREAM, 0);
@@ -80,9 +84,9 @@ TEST(remote_server_parses_request_lines) {
 }
 
 TEST(remote_server_json_escape) {
-    CHECK_EQ(muisc::tinyjson::escape("a\"b\\c\n"), std::string("a\\\"b\\\\c\\n"));
-    CHECK_EQ(muisc::tinyjson::escape("\x1b[0m"), std::string("\\u001b[0m"));      // colour escapes survive as \u001b
-    CHECK_EQ(muisc::tinyjson::escape("M\xc3\xbcsik"), std::string("M\xc3\xbcsik")); // UTF-8 passes unchanged
+    CHECK_EQ(mousiki::tinyjson::escape("a\"b\\c\n"), std::string("a\\\"b\\\\c\\n"));
+    CHECK_EQ(mousiki::tinyjson::escape("\x1b[0m"), std::string("\\u001b[0m"));      // colour escapes survive as \u001b
+    CHECK_EQ(mousiki::tinyjson::escape("M\xc3\xbcsik"), std::string("M\xc3\xbcsik")); // UTF-8 passes unchanged
 }
 
 TEST(remote_server_pin_rule) {
@@ -145,8 +149,8 @@ TEST(remote_server_lockout_is_per_device) {
 }
 
 TEST(remote_server_global_lockout_doubles) {
-    using std::chrono::minutes;
     using std::chrono::hours;
+    using std::chrono::minutes;
     CHECK(net::global_lockout_for(1) == minutes(10));
     CHECK(net::global_lockout_for(2) == minutes(20));
     CHECK(net::global_lockout_for(3) == minutes(40));
@@ -197,9 +201,9 @@ TEST(remote_server_hello_with_a_wrong_pin_is_counted_like_any_other) {
 }
 
 TEST(remote_server_reads_the_request_head) {
-    using namespace muisc::remote;
+    using namespace mousiki::remote;
     net::ParsedRequest r = net::parse_request("GET /api/status?pin=1 HTTP/1.1\r\nHOST: 192.168.1.2:4747\r\nx-mousiki-PIN:  123456 \r\n"
-                                               "Origin: http://a.example\r\nSec-Fetch-Site:\tsame-origin\r\nCookie: a=b\r\n\r\nbody: not a header?");
+                                              "Origin: http://a.example\r\nSec-Fetch-Site:\tsame-origin\r\nCookie: a=b\r\n\r\nbody: not a header?");
     CHECK_EQ(r.line, std::string("GET /api/status?pin=1 HTTP/1.1"));
     CHECK_EQ(r.host, std::string(" 192.168.1.2:4747\r"));   // (as sent: host_ok() trims it)
     CHECK_EQ(r.hdr.pin, std::string("123456"));
@@ -265,7 +269,11 @@ TEST(remote_server_hands_out_the_screen) {
 TEST(remote_server_live_socket) {
     const int port = 47000 + static_cast<int>(std::chrono::steady_clock::now().time_since_epoch().count() % 1000);
     net::configure({true, port, "778899", "", false});
-    if (!net::running()) { CHECK(!net::last_error().empty()); net::shutdown(); return; }   // (port taken: the error says so)
+    if (!net::running()) {
+        CHECK(!net::last_error().empty());
+        net::shutdown();
+        return;
+    }   // (port taken: the error says so)
     const std::string page = http_get(port, "/");
     CHECK_EQ(code_of(page), 200);
     CHECK(page.find("Content-Length:") != std::string::npos);
@@ -279,8 +287,8 @@ TEST(remote_server_live_socket) {
 
 TEST(remote_known_commands_cover_the_remote_app) {
     const auto k = remote::known_commands();
-    for (const char* c : {"play-pause", "next", "prev", "shuffle", "volume-up", "volume-down", "seek", "toggle-mute",
-                          "playback-mode", "wizard", "switch-mode", "live", "stop"})
+    for (const char* c :
+         {"play-pause", "next", "prev", "shuffle", "volume-up", "volume-down", "seek", "toggle-mute", "playback-mode", "wizard", "switch-mode", "live", "stop"})
         CHECK(std::find(k.begin(), k.end(), std::string(c)) != k.end());
 }
 
@@ -344,7 +352,8 @@ namespace {
 // a raw request over a socket, whatever bytes: what the server answers (may be nothing when it closes the connection)
 std::string raw_exchange(int port, const std::string& bytes, int hold_ms = 0) {
 #if defined(_WIN32)
-    WSADATA d; WSAStartup(MAKEWORD(2, 2), &d);
+    WSADATA d;
+    WSAStartup(MAKEWORD(2, 2), &d);
     SOCKET s = socket(AF_INET, SOCK_STREAM, 0);
 #else
     int s = socket(AF_INET, SOCK_STREAM, 0);
@@ -484,7 +493,10 @@ TEST(remote_server_refuses_what_a_web_page_in_the_browser_sends) {
 
 TEST(remote_server_survives_hostile_connections) {
     const int port = start_server("424246");
-    if (port == 0) { net::shutdown(); return; }                      // (no port free here)
+    if (port == 0) {
+        net::shutdown();
+        return;
+    }                      // (no port free here)
     const std::string ok_before = http_get(port, "/");
     CHECK_EQ(code_of(ok_before), 200);
 
@@ -515,7 +527,11 @@ TEST(remote_server_survives_hostile_connections) {
     // many requests at once
     std::atomic<int> good{0};
     std::vector<std::thread> many;
-    for (int i = 0; i < 12; ++i) many.emplace_back([&] { for (int k = 0; k < 5; ++k) if (code_of(http_get(port, "/")) == 200) ++good; });
+    for (int i = 0; i < 12; ++i)
+        many.emplace_back([&] {
+            for (int k = 0; k < 5; ++k)
+                if (code_of(http_get(port, "/")) == 200) ++good;
+        });
     for (auto& t : many) t.join();
     CHECK(good.load() >= 50);                                         // (a busy server may turn a few away with 503; most must pass)
 
@@ -524,14 +540,14 @@ TEST(remote_server_survives_hostile_connections) {
 }
 
 TEST(json_deep_nesting_is_refused_not_a_stack_overflow) {
-    using muisc::tinyjson::Value;
+    using mousiki::tinyjson::Value;
     Value v;
-    CHECK(!muisc::tinyjson::parse(std::string(200000, '['), v));
-    CHECK(!muisc::tinyjson::parse(std::string(200000, '{') , v));
+    CHECK(!mousiki::tinyjson::parse(std::string(200000, '['), v));
+    CHECK(!mousiki::tinyjson::parse(std::string(200000, '{'), v));
     std::string deep;
     for (int i = 0; i < 100000; ++i) deep += "{\"a\":[";
-    CHECK(!muisc::tinyjson::parse(deep, v));
+    CHECK(!mousiki::tinyjson::parse(deep, v));
     // an ordinary depth still parses
     std::string ok = std::string(50, '[') + "1" + std::string(50, ']');
-    CHECK(muisc::tinyjson::parse(ok, v));
+    CHECK(mousiki::tinyjson::parse(ok, v));
 }

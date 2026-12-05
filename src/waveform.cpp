@@ -17,7 +17,7 @@
 #include <thread>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 BrailleColumn WaveformQuantizer::get_column(int level) {
     switch (level) {
@@ -31,8 +31,7 @@ BrailleColumn WaveformQuantizer::get_column(int level) {
     }
 }
 
-std::vector<float> WaveformQuantizer::generate_high_res_envelope(const std::vector<float>& pcm_data,
-                                                                   int resolution, bool smooth, int channels) {
+std::vector<float> WaveformQuantizer::generate_high_res_envelope(const std::vector<float>& pcm_data, int resolution, bool smooth, int channels) {
     std::vector<float> high_res(resolution, 0.0f);
     if (pcm_data.empty() || resolution <= 0) return high_res;
 
@@ -56,9 +55,7 @@ std::vector<float> WaveformQuantizer::generate_high_res_envelope(const std::vect
         size_t count = end > start ? end - start : 0;
         if (count > 0) {
             if (ch == 1) {
-                for (size_t j = start; j < end; ++j) {
-                    sum_sq += pcm_data[j] * pcm_data[j];
-                }
+                for (size_t j = start; j < end; ++j) { sum_sq += pcm_data[j] * pcm_data[j]; }
             } else {
                 for (size_t j = start; j < end; ++j) {
                     const float m = 0.5f * (pcm_data[2 * j] + pcm_data[2 * j + 1]);
@@ -111,8 +108,7 @@ std::vector<float> WaveformQuantizer::finish_envelope(const std::vector<float>& 
     return high_res;
 }
 
-std::vector<float> WaveformQuantizer::envelope_from_bins(const std::vector<float>& sumsq, size_t gran, size_t total_frames,
-                                                          int resolution, bool smooth) {
+std::vector<float> WaveformQuantizer::envelope_from_bins(const std::vector<float>& sumsq, size_t gran, size_t total_frames, int resolution, bool smooth) {
     std::vector<float> raw_rms(static_cast<size_t>(std::max(0, resolution)), 0.0f);
     if (resolution <= 0 || sumsq.empty() || gran == 0) return std::vector<float>(static_cast<size_t>(std::max(0, resolution)), 0.0f);
     if (total_frames == 0) total_frames = sumsq.size() * gran;
@@ -174,8 +170,7 @@ std::vector<int> WaveformQuantizer::resample_for_ui(const std::vector<float>& hi
 // ma_decoder_read_pcm_frames() in a loop, chunk by chunk, which is what
 // lets it start producing frames almost immediately with no process-spawn
 // overhead at all.
-static bool stream_decode_miniaudio(const fs::path& file_path, StreamingPcm& pcm,
-                                     const std::function<void(const float*, size_t)>& on_chunk) {
+static bool stream_decode_miniaudio(const fs::path& file_path, StreamingPcm& pcm, const std::function<void(const float*, size_t)>& on_chunk) {
     ma_decoder decoder;
     const int channels = pcm.channels >= 2 ? 2 : 1;
     // At the rate the buffer was set up with -- the file's own rate (see native_sample_rate()), so nothing is
@@ -227,8 +222,7 @@ static bool stream_decode_miniaudio(const fs::path& file_path, StreamingPcm& pcm
 // The stdin-detachment that fixed the render-loop freeze (ffmpeg grabbing the
 // terminal for its interactive controls and leaving it in line-buffered mode
 // on exit) is part of that shared contract.
-static void stream_decode_ffmpeg_fallback(const fs::path& file_path, StreamingPcm& pcm,
-                                           const std::function<void(const float*, size_t)>& on_chunk) {
+static void stream_decode_ffmpeg_fallback(const fs::path& file_path, StreamingPcm& pcm, const std::function<void(const float*, size_t)>& on_chunk) {
     // -nostdin: tells ffmpeg outright not to expect interactive keyboard
     // input. Belt-and-suspenders -- the real fix is the stdin redirect in
     // spawn_capture(), but this makes the intent explicit and costs nothing.
@@ -236,9 +230,14 @@ static void stream_decode_ffmpeg_fallback(const fs::path& file_path, StreamingPc
     // The buffer's rate is the file's own (see native_sample_rate()), so usually nothing is resampled; when it is
     // (a file above 96 kHz, or an unknown rate), with a long, sharp filter instead of ffmpeg's default one.
     const std::string sr = std::to_string(pcm.sample_rate);
-    const Args cmd = {"ffmpeg", "-nostdin", "-v", "error", "-i", path_utf8(file_path),
-                      "-af", "aresample=" + sr + ":filter_size=64:phase_shift=10:cutoff=0.97",
-                      "-f", "f32le", "-ac", std::to_string(channels), "-ar", sr, "-"};
+    const Args cmd = {"ffmpeg", "-nostdin",
+                      "-v",     "error",
+                      "-i",     path_utf8(file_path),
+                      "-af",    "aresample=" + sr + ":filter_size=64:phase_shift=10:cutoff=0.97",
+                      "-f",     "f32le",
+                      "-ac",    std::to_string(channels),
+                      "-ar",    sr,
+                      "-"};
 
     std::unique_ptr<ChildProcess> child = spawn_capture(cmd, /*merge_stderr=*/false);
     if (!child) {
@@ -261,15 +260,14 @@ static void stream_decode_ffmpeg_fallback(const fs::path& file_path, StreamingPc
     while (!pcm.cancelled.load() && (n = child->read(buf.data(), buf.size())) > 0) {   // (cancelled: quitting, a cut, a rename)
         size_t total = carry_len + static_cast<size_t>(n);
         size_t whole_floats = total / sizeof(float);
-        size_t whole_bytes  = whole_floats * sizeof(float);
+        size_t whole_bytes = whole_floats * sizeof(float);
 
         if (whole_floats > 0) {
             const size_t old_pending = pending.size();
             pending.resize(old_pending + whole_floats);
             char* dst = reinterpret_cast<char*>(pending.data() + old_pending);
             size_t out_byte = 0;
-            for (size_t i = 0; i < carry_len && out_byte < whole_bytes; ++i, ++out_byte)
-                dst[out_byte] = carry[i];
+            for (size_t i = 0; i < carry_len && out_byte < whole_bytes; ++i, ++out_byte) dst[out_byte] = carry[i];
             size_t from_buf = whole_bytes - carry_len;
             std::memcpy(dst + carry_len, buf.data(), from_buf);
 
@@ -284,19 +282,15 @@ static void stream_decode_ffmpeg_fallback(const fs::path& file_path, StreamingPc
 
             size_t leftover_start = from_buf;
             carry_len = static_cast<size_t>(n) - from_buf;
-            for (size_t i = 0; i < carry_len; ++i)
-                carry[i] = buf[leftover_start + i];
+            for (size_t i = 0; i < carry_len; ++i) carry[i] = buf[leftover_start + i];
         } else {
             // Less than one float across carry+buf combined -- absorb into carry.
-            for (size_t i = 0; i < static_cast<size_t>(n) && carry_len < sizeof(carry); ++i)
-                carry[carry_len++] = buf[i];
+            for (size_t i = 0; i < static_cast<size_t>(n) && carry_len < sizeof(carry); ++i) carry[carry_len++] = buf[i];
         }
     }
 
     int exit_code = child->wait();
-    if (exit_code != 0 && pcm.available.load() == 0) {
-        pcm.decode_failed.store(true);
-    }
+    if (exit_code != 0 && pcm.available.load() == 0) { pcm.decode_failed.store(true); }
     pcm.decode_done.store(true);
 }
 
@@ -308,8 +302,7 @@ namespace {
 // position (-ss before -i: a quick and sample-accurate seek when decoding).
 class TrackReader {
 public:
-    TrackReader(const fs::path& path, int rate, int channels, bool seekable)
-        : path_(path), rate_(rate), ch_(channels >= 2 ? 2 : 1) {
+    TrackReader(const fs::path& path, int rate, int channels, bool seekable) : path_(path), rate_(rate), ch_(channels >= 2 ? 2 : 1) {
         ma_decoder_config cfg = ma_decoder_config_init(ma_format_f32, static_cast<ma_uint32>(ch_), 0);
         if (seekable) cfg.seekPointCount = 4096;
 #if defined(_WIN32)
@@ -324,7 +317,9 @@ public:
         if (!ma_ok_) start_ffmpeg(0);
         else if (seekable) calibrate();
     }
-    ~TrackReader() { if (ma_ok_) ma_decoder_uninit(&dec_); }
+    ~TrackReader() {
+        if (ma_ok_) ma_decoder_uninit(&dec_);
+    }
     TrackReader(const TrackReader&) = delete;
     TrackReader& operator=(const TrackReader&) = delete;
 
@@ -364,7 +359,10 @@ public:
         while (pend_.size() < need && !eof_) {
             char buf[65536];
             const std::ptrdiff_t n = child_->read(buf, sizeof buf);
-            if (n <= 0) { eof_ = true; break; }
+            if (n <= 0) {
+                eof_ = true;
+                break;
+            }
             pend_.insert(pend_.end(), buf, buf + n);
         }
         const size_t frame_bytes = static_cast<size_t>(ch_) * sizeof(float);
@@ -390,7 +388,10 @@ private:
             ma_decoder_read_pcm_frames(&dec_, tmp.data(), 8192, &got);
             if (got == 0) break;
             for (size_t i = 0; i < got; ++i, ++pos)
-                if (pos >= F - kBack && pos < F + kN + kBack) { std::copy_n(tmp.data() + i * ch, ch, ref.data() + (pos - (F - kBack)) * ch); ++filled; }
+                if (pos >= F - kBack && pos < F + kN + kBack) {
+                    std::copy_n(tmp.data() + i * ch, ch, ref.data() + (pos - (F - kBack)) * ch);
+                    ++filled;
+                }
         }
         ma_uint64 got = 0;
         if (filled == ref.size() / ch && ma_decoder_seek_to_pcm_frame(&dec_, F) == MA_SUCCESS) {
@@ -404,7 +405,11 @@ private:
                         bool same = true;
                         for (size_t i = 0; i < kN * ch && same; ++i)
                             same = std::fabs(test[i] - ref[static_cast<size_t>(static_cast<long long>(kBack) + off) * ch + i]) < 1e-6f;
-                        if (same) { seek_off_ = off; d = static_cast<long long>(kBack) + 1; break; }
+                        if (same) {
+                            seek_off_ = off;
+                            d = static_cast<long long>(kBack) + 1;
+                            break;
+                        }
                     }
             }
         }
@@ -421,9 +426,9 @@ private:
         std::snprintf(ss, sizeof ss, "%.6f", static_cast<double>(frame) / rate_);
         Args cmd = {"ffmpeg", "-nostdin", "-v", "error"};
         if (frame > 0) cmd.insert(cmd.end(), {"-ss", ss});
-        cmd.insert(cmd.end(), {"-i", path_utf8(path_),
-                               "-af", "aresample=" + sr + ":filter_size=64:phase_shift=10:cutoff=0.97",
-                               "-f", "f32le", "-ac", std::to_string(ch_), "-ar", sr, "-"});
+        cmd.insert(cmd.end(),
+                   {"-i", path_utf8(path_), "-af", "aresample=" + sr + ":filter_size=64:phase_shift=10:cutoff=0.97", "-f", "f32le", "-ac", std::to_string(ch_),
+                    "-ar", sr, "-"});
         child_ = spawn_capture(cmd, /*merge_stderr=*/false);
     }
     fs::path path_;
@@ -439,7 +444,11 @@ private:
 
 void stream_decode_windowed(const fs::path& file_path, StreamingPcm& pcm, const std::function<bool()>& abandoned) {
     TrackReader rd(file_path, pcm.sample_rate, pcm.channels, true);
-    if (!rd.ok()) { pcm.decode_failed.store(true); pcm.decode_done.store(true); return; }
+    if (!rd.ok()) {
+        pcm.decode_failed.store(true);
+        pcm.decode_done.store(true);
+        return;
+    }
     if (const size_t len = rd.length()) pcm.total_frames.store(len, std::memory_order_release);
     const size_t ch = static_cast<size_t>(pcm.channels);
     std::vector<float> buf(4096 * ch);
@@ -448,17 +457,28 @@ void stream_decode_windowed(const fs::path& file_path, StreamingPcm& pcm, const 
     while (!abandoned()) {
         size_t to;
         if (pcm.need_seek(to)) {
-            if (!rd.seek(to)) { pcm.decode_failed.store(true); pcm.decode_done.store(true); return; }
+            if (!rd.seek(to)) {
+                pcm.decode_failed.store(true);
+                pcm.decode_done.store(true);
+                return;
+            }
             pcm.reposition(to);
             pos = to;
             at_end = false;
             continue;
         }
-        if (at_end) { std::this_thread::sleep_for(std::chrono::milliseconds(20)); continue; }   // stays: a seek back may come
+        if (at_end) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            continue;
+        }   // stays: a seek back may come
         const size_t n = rd.read(buf.data(), 4096);
         if (n == 0) {
             at_end = true;
-            if (pos == 0) { pcm.decode_failed.store(true); pcm.decode_done.store(true); return; }
+            if (pos == 0) {
+                pcm.decode_failed.store(true);
+                pcm.decode_done.store(true);
+                return;
+            }
             // the real end: from here on the length is exact (an estimate from the header may be off)
             pcm.total_frames.store(pos, std::memory_order_release);
             pcm.decode_done.store(true);
@@ -501,7 +521,7 @@ int native_sample_rate(const fs::path& file_path, const std::string& sampling_hi
         rate = static_cast<int>(decoder.outputSampleRate);
         ma_decoder_uninit(&decoder);
     }
-    if (rate <= 0) rate = muisc::atoi_safe(sampling_hint.c_str());   // ffprobe's figure ("48000KHz"), e.g. for Opus
+    if (rate <= 0) rate = mousiki::atoi_safe(sampling_hint.c_str());   // ffprobe's figure ("48000KHz"), e.g. for Opus
     if (rate < 8000 || rate > 768000) return 44100;
     // Above 96 kHz it is brought down to that, which is still far beyond hearing and the scope. (Long tracks keep
     // their own rate too: they are held a window at a time -- see StreamingPcm's windowed mode.)
@@ -510,8 +530,7 @@ int native_sample_rate(const fs::path& file_path, const std::string& sampling_hi
     return rate;
 }
 
-void stream_decode_ffmpeg(const fs::path& file_path, StreamingPcm& pcm,
-                           const std::function<void(const float*, size_t)>& on_chunk) {
+void stream_decode_ffmpeg(const fs::path& file_path, StreamingPcm& pcm, const std::function<void(const float*, size_t)>& on_chunk) {
     if (stream_decode_miniaudio(file_path, pcm, on_chunk)) {
         pcm.decode_done.store(true);
         if (pcm.available.load() == 0) pcm.decode_failed.store(true);
@@ -522,4 +541,4 @@ void stream_decode_ffmpeg(const fs::path& file_path, StreamingPcm& pcm,
     pcm.finalize_loudness();
 }
 
-} // namespace muisc
+} // namespace mousiki

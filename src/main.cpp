@@ -31,56 +31,59 @@
 
 int main(int argc, char** argv) {
     // `mousiki --perf-log`: this session also writes the picture timing summary (every 5 s) to the console log
-    for (int i = 1; i < argc; ++i) if (std::string(argv[i]) == "--perf-log") muisc::ConsoleLog::instance().set_perf_log(true);
-    if (const char* e = std::getenv("MOUSIKI_PERF_LOG")) { if (e[0] && e[0] != '0') muisc::ConsoleLog::instance().set_perf_log(true); }
+    for (int i = 1; i < argc; ++i)
+        if (std::string(argv[i]) == "--perf-log") mousiki::ConsoleLog::instance().set_perf_log(true);
+    if (const char* e = std::getenv("MOUSIKI_PERF_LOG")) {
+        if (e[0] && e[0] != '0') mousiki::ConsoleLog::instance().set_perf_log(true);
+    }
     // `mousiki --selftest-fetch`: the fetch health check (lyrics sources, cover archive, update check, tools, pinned downloads).
     if (argc > 1 && std::string(argv[1]) == "--selftest-fetch") {
 #if defined(_WIN32)
-        muisc::win_bootstrap_env();
+        mousiki::win_bootstrap_env();
 #endif
-        return muisc::selftest_fetch_main(argc, argv);
+        return mousiki::selftest_fetch_main(argc, argv);
     }
     // `mousiki --cmd next`, `mousiki --status`: remote control of a running Mousiki (src/remote_control.h). No terminal, no audio.
-    if (muisc::remote::is_client_call(argc, argv)) {
+    if (mousiki::remote::is_client_call(argc, argv)) {
 #if defined(_WIN32)
-        muisc::win_bootstrap_env();
+        mousiki::win_bootstrap_env();
 #endif
-        return muisc::remote::client_main(argc, argv);
+        return mousiki::remote::client_main(argc, argv);
     }
     // `mousiki --scope-window`: the oscilloscope window, started by the player / radio itself (src/scope_window.h).
     // It never touches the terminal.
     if (argc > 1 && std::string(argv[1]) == "--scope-window") {
 #if defined(_WIN32)
-        muisc::win_bootstrap_env();   // HOME, for its position file
+        mousiki::win_bootstrap_env();   // HOME, for its position file
 #endif
         // (_Exit: with its reader thread still inside fread() on stdin, a normal exit() waits for stdin's lock for ever -- the window would be gone but the process not)
-        std::_Exit(muisc::scope_window_main());
+        std::_Exit(mousiki::scope_window_main());
     }
-    if (argc > 1 && std::string(argv[1]) == "--spectro-window") {   // the spectrogram window, the same way
+    if (argc > 1 && std::string(argv[1]) == "--spectro-window") { // the spectrogram window, the same way
 #if defined(_WIN32)
-        muisc::win_bootstrap_env();
+        mousiki::win_bootstrap_env();
 #endif
         // (_Exit: with its reader thread still inside fread() on stdin, a normal exit() waits for stdin's lock for ever -- the window would be gone but the process not)
-        std::_Exit(muisc::spectro_window_main());
+        std::_Exit(mousiki::spectro_window_main());
     }
-    if (argc > 1 && std::string(argv[1]) == "--milkdrop-window") {   // the MilkDrop window (finished pictures from the player's engine)
+    if (argc > 1 && std::string(argv[1]) == "--milkdrop-window") { // the MilkDrop window (finished pictures from the player's engine)
 #if defined(_WIN32)
-        muisc::win_bootstrap_env();
+        mousiki::win_bootstrap_env();
 #endif
         // (_Exit: with its reader thread still inside fread() on stdin, a normal exit() waits for stdin's lock for ever -- the window would be gone but the process not)
-        std::_Exit(muisc::milkdrop_window_main());
+        std::_Exit(mousiki::milkdrop_window_main());
     }
-    if (argc > 1 && std::string(argv[1]) == "--video-window") {   // the video window (finished pictures from the player)
+    if (argc > 1 && std::string(argv[1]) == "--video-window") { // the video window (finished pictures from the player)
 #if defined(_WIN32)
-        muisc::win_bootstrap_env();
+        mousiki::win_bootstrap_env();
 #endif
-        std::_Exit(muisc::milkdrop_window_main(2));
+        std::_Exit(mousiki::milkdrop_window_main(2));
     }
-    if (argc > 1 && std::string(argv[1]) == "--chladni-window") {   // the Chladni window (finished pictures from the player)
+    if (argc > 1 && std::string(argv[1]) == "--chladni-window") { // the Chladni window (finished pictures from the player)
 #if defined(_WIN32)
-        muisc::win_bootstrap_env();
+        mousiki::win_bootstrap_env();
 #endif
-        std::_Exit(muisc::milkdrop_window_main(true));
+        std::_Exit(mousiki::milkdrop_window_main(true));
     }
 #if defined(_WIN32)
     // Order matters. Both of these have to happen before App's constructor
@@ -94,8 +97,8 @@ int main(int argc, char** argv) {
     //  - win_console_init() switches the console to UTF-8 and turns on VT
     //    escape processing, without which the entire UI renders as literal
     //    escape-sequence text.
-    muisc::win_bootstrap_env();
-    if (!muisc::win_console_init()) {
+    mousiki::win_bootstrap_env();
+    if (!mousiki::win_console_init()) {
         std::cerr << "mousiki: this console does not support ANSI escape sequences.\n"
                      "Run it in Windows Terminal (wt.exe) rather than the legacy\n"
                      "conhost window, or enable \"Use the new console host\" in\n"
@@ -108,9 +111,7 @@ int main(int argc, char** argv) {
         std::setlocale(LC_ALL, "C.UTF-8");
     } else {
         const char* cur = std::setlocale(LC_CTYPE, nullptr);
-        if (cur && std::string(cur) == "C") {
-            std::setlocale(LC_ALL, "C.UTF-8");
-        }
+        if (cur && std::string(cur) == "C") { std::setlocale(LC_ALL, "C.UTF-8"); }
     }
     // Every std::stod() call in this codebase -- settings parsing
     // (app.cpp's settings-panel input, settings.cpp's config.txt loader),
@@ -140,41 +141,42 @@ int main(int argc, char** argv) {
     // coming back is instant); the radio itself is destroyed on every switch. Each of the two has its own Settings object: they
     // differ in their look (colours, theme, elements, visualizations ...: audio book mode in audiobook_config.txt) and are
     // brought in line in everything else (paths, hotkeys, sound ...) whenever the other one starts to run (sync_shared).
-    muisc::Settings shared_settings = muisc::load_settings();
+    mousiki::Settings shared_settings = mousiki::load_settings();
     // The terminal is asked for the wanted size / full screen once, here (a mode switch does not repeat it); see terminal_ui.h.
-    muisc::terminal_probe_screen();
+    mousiki::terminal_probe_screen();
     if (!shared_settings.use_terminal_settings)
-        muisc::terminal_apply_size(shared_settings.terminal_cols, shared_settings.terminal_rows, shared_settings.full_screen);
+        mousiki::terminal_apply_size(shared_settings.terminal_cols, shared_settings.terminal_rows, shared_settings.full_screen);
     // Mousiki's own font (Settings -> GENERAL -> TEXT AND TRANSLITERATION -> Font): for this window only, where the terminal allows it
-    muisc::terminal_font::apply(shared_settings.terminal_default_font ? std::string(muisc::terminal_font::kTerminalDefault) : shared_settings.terminal_font);
+    mousiki::terminal_font::apply(shared_settings.terminal_default_font ? std::string(mousiki::terminal_font::kTerminalDefault)
+                                                                        : shared_settings.terminal_font);
     bool book_default_theme = false;
-    muisc::Settings book_settings = muisc::load_book_settings(shared_settings, &book_default_theme);
-    if (book_default_theme) muisc::apply_book_default_theme(book_settings);   // no look of its own yet: Rose Pine
-    muisc::Settings* last_run = &shared_settings;   // the one that was edited last (the radio talks through config.txt)
-    std::unique_ptr<muisc::App> app, book_app;
+    mousiki::Settings book_settings = mousiki::load_book_settings(shared_settings, &book_default_theme);
+    if (book_default_theme) mousiki::apply_book_default_theme(book_settings); // no look of its own yet: Rose Pine
+    mousiki::Settings* last_run = &shared_settings; // the one that was edited last (the radio talks through config.txt)
+    std::unique_ptr<mousiki::App> app, book_app;
     try {
-        muisc::radio::radio_script_locator = &muisc::locate_script;   // (the radio's `update` command)
-        muisc::update_check::start(muisc::locate_script("check_update.py"));   // a quiet look for a newer release (once a day, in the background)
-        muisc::ytdlp_update::start(muisc::locate_script("check_update.py"));   // and for an old yt-dlp (the same switch; one log line, a recommendation once)
-        int mode = std::max(0, muisc::mode_index(muisc::read_start_mode()));   // 0 music player, 1 radio, 2 audio book player
+        mousiki::radio::radio_script_locator = &mousiki::locate_script; // (the radio's `update` command)
+        mousiki::update_check::start(mousiki::locate_script("check_update.py")); // a quiet look for a newer release (once a day, in the background)
+        mousiki::ytdlp_update::start(mousiki::locate_script("check_update.py")); // and for an old yt-dlp (the same switch; one log line, a recommendation once)
+        int mode = std::max(0, mousiki::mode_index(mousiki::read_start_mode())); // 0 music player, 1 radio, 2 audio book player
         for (;;) {
             if (mode != 1) {
-                muisc::set_emoji_replacement(false);   // the radio forces "?" for emoji; the player follows its setting
-                std::unique_ptr<muisc::App>& a = (mode == 2) ? book_app : app;
-                muisc::Settings* mine = (mode == 2) ? &book_settings : &shared_settings;
-                muisc::sync_shared(*last_run, *mine);   // what the other mode changed meanwhile (paths, hotkeys ...)
+                mousiki::set_emoji_replacement(false); // the radio forces "?" for emoji; the player follows its setting
+                std::unique_ptr<mousiki::App>& a = (mode == 2) ? book_app : app;
+                mousiki::Settings* mine = (mode == 2) ? &book_settings : &shared_settings;
+                mousiki::sync_shared(*last_run, *mine); // what the other mode changed meanwhile (paths, hotkeys ...)
                 last_run = mine;
-                if (!a) a = std::make_unique<muisc::App>(mine, mode == 2);
+                if (!a) a = std::make_unique<mousiki::App>(mine, mode == 2);
                 rc = a->run();
             } else {
                 char arg0[] = "mousiki";
                 char* argv[] = {arg0, nullptr};
                 rc = radio_main(1, argv);
                 // the radio writes its choices into config.txt; the sound output is one of them (CHOOSE AUDIO DEVICE)
-                shared_settings.audio_device = book_settings.audio_device = muisc::config_value("AudioDevice");
+                shared_settings.audio_device = book_settings.audio_device = mousiki::config_value("AudioDevice");
             }
             if (!is_mode_switch(rc)) break;
-            mode = muisc::next_mode_in(muisc::read_mode_config(), mode, mode_switch_dir(rc));   // (the settings screens save before they switch)
+            mode = mousiki::next_mode_in(mousiki::read_mode_config(), mode, mode_switch_dir(rc)); // (the settings screens save before they switch)
             rc = 0;
         }
         // The program is on its way out and everything that matters is saved by now. Whatever may still block on the way (a helper program
@@ -187,20 +189,26 @@ int main(int argc, char** argv) {
             std::_Exit(rc_now);
         }).detach();
         // quit from another mode: now the players really end (each saves, so it first takes over what the last one changed)
-        if (app && app->suspended()) { muisc::sync_shared(*last_run, shared_settings); app->shutdown(); }
-        if (book_app && book_app->suspended()) { muisc::sync_shared(*last_run, book_settings); book_app->shutdown(); }
+        if (app && app->suspended()) {
+            mousiki::sync_shared(*last_run, shared_settings);
+            app->shutdown();
+        }
+        if (book_app && book_app->suspended()) {
+            mousiki::sync_shared(*last_run, book_settings);
+            book_app->shutdown();
+        }
         // Background tasks of the players (tags, lyrics, waveforms ...) get a moment to finish. One that is still busy after that (a
         // hung ffprobe, a slow network) must not find its App destroyed: that App is then left alive until the process ends.
-        for (std::unique_ptr<muisc::App>* a : {&app, &book_app})
+        for (std::unique_ptr<mousiki::App>* a : {&app, &book_app})
             if (*a && !(*a)->wait_background(3000)) (void)a->release();
-        muisc::media::shutdown();               // the system media controls (MPRIS / Now Playing), if on
-        muisc::remote::net::shutdown();         // the remote app's web server (if on)
-        muisc::scope_window_close();            // the scope window (if open) closes with the program
-        muisc::spectro_window_close();          // and the spectrogram window
-        muisc::milkdrop_window_close();         // and the MilkDrop window
-        muisc::chladni_window_close();          // and the Chladni window
-        muisc::terminal_release_alt_screen();   // (only does something when a mode ended for a switch and the other one never started)
-        muisc::terminal_font::restore();        // the terminal's own font again (Terminal.app window, iTerm2 profile, console window)
+        mousiki::media::shutdown(); // the system media controls (MPRIS / Now Playing), if on
+        mousiki::remote::net::shutdown(); // the remote app's web server (if on)
+        mousiki::scope_window_close(); // the scope window (if open) closes with the program
+        mousiki::spectro_window_close(); // and the spectrogram window
+        mousiki::milkdrop_window_close(); // and the MilkDrop window
+        mousiki::chladni_window_close(); // and the Chladni window
+        mousiki::terminal_release_alt_screen(); // (only does something when a mode ended for a switch and the other one never started)
+        mousiki::terminal_font::restore(); // the terminal's own font again (Terminal.app window, iTerm2 profile, console window)
     } catch (const std::exception& e) {
         // Belt-and-braces on top of settings.cpp's own try/catch around
         // config.txt parsing: this catches anything else startup could
@@ -219,12 +227,12 @@ int main(int argc, char** argv) {
 #if defined(_WIN32)
     // App's TerminalIO destructor already left the alternate screen; this
     // puts the code pages and console modes back the way we found them.
-    muisc::win_console_restore();
+    mousiki::win_console_restore();
 #endif
     // The helper tasks of the cover loading get a moment; one that is still busy (an ffmpeg on a slow drive) must not meet destroyed
     // objects while the program ends: then the process ends here, without running the destructors.
-    if (!muisc::bg_wait_all(700)) muisc::kill_all_children();
-    if (!muisc::bg_wait_all(800)) {
+    if (!mousiki::bg_wait_all(700)) mousiki::kill_all_children();
+    if (!mousiki::bg_wait_all(800)) {
         std::cout.flush();
         std::cerr.flush();
         std::_Exit(rc);

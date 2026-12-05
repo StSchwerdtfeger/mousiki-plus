@@ -6,8 +6,8 @@
 #include "radio_cli_commands.h"
 #include "test_framework.h"
 
-using namespace muisc;
-using namespace muisc::radio;
+using namespace mousiki;
+using namespace mousiki::radio;
 
 TEST(radio_cli_table_is_consistent) {
     std::set<std::string> names;
@@ -44,7 +44,8 @@ TEST(radio_cli_split_and_network) {
 // Every command of the table has a handler in RadioApp or is a playback command; every handler belongs to a command.
 TEST(radio_cli_every_command_has_its_code) {
     auto has_handler = [](const std::string& n) {
-        for (const auto& e : RadioApp::cli_handlers()) if (n == e.first) return true;
+        for (const auto& e : RadioApp::cli_handlers())
+            if (n == e.first) return true;
         return false;
     };
     for (const RadioCommand& c : radio_commands())

@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <cstdio>
 
-namespace muisc {
+namespace mousiki {
 
 namespace {
 constexpr int kMinutes[SleepTimer::kMinuteRows] = {15, 30, 60, 90, 120};
@@ -56,7 +56,10 @@ SleepTimer::Action SleepTimer::tick(const Playback& p, bool fade_on, Clock::time
         const double left = std::chrono::duration<double>(deadline_ - now).count();
         const double len = fade_seconds(timer_minutes_);
         a.set_fade = true;
-        if (fade_on && left < len) { const double t = left / len; a.fade = static_cast<float>(t * t); }
+        if (fade_on && left < len) {
+            const double t = left / len;
+            a.fade = static_cast<float>(t * t);
+        }
         return a;
     }
     if (p.has_track && !p.busy && !p.play_pending) {
@@ -90,7 +93,8 @@ long long SleepTimer::seconds_left(Clock::time_point now) const {
 int SleepTimer::row_for_open() const {
     if (stop_after_track_) return kMinuteRows;
     if (!timer_active_) return 0;
-    for (int i = 0; i < kMinuteRows - 1; ++i) if (timer_minutes_ == kMinutes[i]) return i;
+    for (int i = 0; i < kMinuteRows - 1; ++i)
+        if (timer_minutes_ == kMinutes[i]) return i;
     return kMinuteRows - 1;
 }
 
@@ -100,4 +104,4 @@ std::string SleepTimer::label(Clock::time_point now) const {
     return "";
 }
 
-}  // namespace muisc
+}  // namespace mousiki

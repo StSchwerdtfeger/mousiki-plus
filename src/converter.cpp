@@ -12,16 +12,13 @@
 #include <sstream>
 #include <system_error>
 
-namespace muisc {
+namespace mousiki {
 
 namespace {
 
 constexpr ConvertPreset kPresets[] = {
-    {"MP3 320 kbps", ".mp3", 320},
-    {"MP3 V0 (~245 kbps)", ".mp3", 245},
-    {"MP3 192 kbps", ".mp3", 192},
-    {"AAC 256 kbps (.m4a)", ".m4a", 256},
-    {"Opus 128 kbps", ".opus", 128},
+    {"MP3 320 kbps", ".mp3", 320},        {"MP3 V0 (~245 kbps)", ".mp3", 245}, {"MP3 192 kbps", ".mp3", 192},
+    {"AAC 256 kbps (.m4a)", ".m4a", 256}, {"Opus 128 kbps", ".opus", 128},
 };
 
 int to_int(const std::string& s) {
@@ -39,8 +36,7 @@ double to_double(const std::string& s) {
 Args build_command(const ConvertItem& it, int preset, bool cover) {
     const ConvertPreset& p = convert_preset(preset);
     const std::string ext = p.ext;
-    Args cmd = {"ffmpeg", "-nostdin", "-v", "error", "-y", "-progress", "pipe:1", "-i", path_utf8(it.src),
-                "-map", "0:a:0"};
+    Args cmd = {"ffmpeg", "-nostdin", "-v", "error", "-y", "-progress", "pipe:1", "-i", path_utf8(it.src), "-map", "0:a:0"};
     const bool pic = cover && (ext == ".mp3" || ext == ".m4a");
     if (pic) cmd.insert(cmd.end(), {"-map", "0:v:0?", "-c:v", "copy"});
     else cmd.push_back("-vn");
@@ -50,7 +46,8 @@ Args build_command(const ConvertItem& it, int preset, bool cover) {
     const std::string kbps = std::to_string(p.est_kbps) + "k";
     if (ext == ".mp3") {
         cmd.insert(cmd.end(), {"-c:a", "libmp3lame"});
-        if (preset == 1) cmd.insert(cmd.end(), {"-q:a", "0"}); else cmd.insert(cmd.end(), {"-b:a", kbps});
+        if (preset == 1) cmd.insert(cmd.end(), {"-q:a", "0"});
+        else cmd.insert(cmd.end(), {"-b:a", kbps});
         cmd.insert(cmd.end(), {"-id3v2_version", "3", "-write_id3v1", "1"});
         if (it.sample_rate > 48000) cmd.insert(cmd.end(), {"-ar", (it.sample_rate % 44100 == 0) ? "44100" : "48000"});
         if (it.channels > 2) cmd.insert(cmd.end(), {"-ac", "2"});
@@ -81,15 +78,16 @@ bool is_progress_line(const std::string& l) {
 } // namespace
 
 bool codec_is_lossless(const std::string& c) {
-    return c == "flac" || c == "alac" || c == "wavpack" || c == "ape" || c == "tta" || c == "mlp" || c == "truehd" ||
-           c.rfind("pcm_", 0) == 0 || c.rfind("dsd", 0) == 0;
+    return c == "flac" || c == "alac" || c == "wavpack" || c == "ape" || c == "tta" || c == "mlp" || c == "truehd" || c.rfind("pcm_", 0) == 0 ||
+        c.rfind("dsd", 0) == 0;
 }
 
 AudioInfo probe_audio_info(const fs::path& file) {
     AudioInfo a;
-    const ProcResult r = run_capture({"ffprobe", "-v", "error", "-select_streams", "a:0",
-                                      "-show_entries", "stream=codec_name,sample_rate,channels,bits_per_raw_sample,bits_per_sample:format=bit_rate,duration",
-                                      "-of", "default=nw=1", path_utf8(file)}, false);
+    const ProcResult r = run_capture({"ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries",
+                                      "stream=codec_name,sample_rate,channels,bits_per_raw_sample,bits_per_sample:format=bit_rate,duration", "-of",
+                                      "default=nw=1", path_utf8(file)},
+                                     false);
     if (!r.ok() || r.out.empty()) return a;
     std::istringstream in(r.out);
     std::string line;
@@ -119,12 +117,8 @@ AudioInfo probe_audio_info(const fs::path& file) {
 }
 
 int convert_preset_count() { return static_cast<int>(sizeof(kPresets) / sizeof(kPresets[0])); }
-const ConvertPreset& convert_preset(int i) {
-    return kPresets[std::clamp(i, 0, convert_preset_count() - 1)];
-}
-long long convert_estimate_bytes(int preset, double seconds) {
-    return static_cast<long long>(seconds * convert_preset(preset).est_kbps * 1000.0 / 8.0);
-}
+const ConvertPreset& convert_preset(int i) { return kPresets[std::clamp(i, 0, convert_preset_count() - 1)]; }
+long long convert_estimate_bytes(int preset, double seconds) { return static_cast<long long>(seconds * convert_preset(preset).est_kbps * 1000.0 / 8.0); }
 
 Converter::~Converter() {
     cancel();
@@ -164,7 +158,11 @@ void Converter::run(std::vector<ConvertItem> items, int preset) {
         if (cancel_.load()) break;
         if (it.sample_rate == 0 || it.duration <= 0.0) {   // the overlay had no probe result for it yet
             const AudioInfo a = probe_audio_info(it.src);
-            if (a.probed) { it.sample_rate = a.sample_rate; it.channels = a.channels; it.duration = a.duration; }
+            if (a.probed) {
+                it.sample_rate = a.sample_rate;
+                it.channels = a.channels;
+                it.duration = a.duration;
+            }
         }
         const std::string name = path_utf8(it.src.filename());
         {
@@ -186,7 +184,10 @@ void Converter::run(std::vector<ConvertItem> items, int preset) {
         for (int attempt = 0; attempt < 2 && !ok && !cancel_.load(); ++attempt) {
             // attempt 0 carries the cover over; when ffmpeg refuses (an odd picture stream) attempt 1 goes without it.
             std::unique_ptr<ChildProcess> child = spawn_capture(build_command(it, preset, attempt == 0), true);
-            if (!child) { err = "ffmpeg could not be started (is it installed?)"; break; }
+            if (!child) {
+                err = "ffmpeg could not be started (is it installed?)";
+                break;
+            }
             {
                 std::lock_guard<std::mutex> lk(mu_);
                 child_ = child.get();
@@ -223,7 +224,10 @@ void Converter::run(std::vector<ConvertItem> items, int preset) {
         }
         if (ok) {
             durable_rename(part, it.dst, ec);
-            if (ec) { ok = false; err = "could not move the result into place: " + ec.message(); }
+            if (ec) {
+                ok = false;
+                err = "could not move the result into place: " + ec.message();
+            }
         }
         if (!ok) fs::remove(part, ec);
         std::lock_guard<std::mutex> lk(mu_);
@@ -242,4 +246,4 @@ void Converter::run(std::vector<ConvertItem> items, int preset) {
     running_ = false;
 }
 
-} // namespace muisc
+} // namespace mousiki

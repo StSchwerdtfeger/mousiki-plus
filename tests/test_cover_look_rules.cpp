@@ -3,22 +3,30 @@
 #include "settings.h"
 #include "test_framework.h"
 
-using namespace muisc;
+using namespace mousiki;
 
 TEST(cover_values_take_the_tracks_own_else_settings) {
     Settings s;
-    s.cover_contrast = 10; s.cover_brightness = 20; s.cover_chroma = 1; s.cover_colors = 30; s.cover_grad_sat = 40; s.cover_vivid = 55;
+    s.cover_contrast = 10;
+    s.cover_brightness = 20;
+    s.cover_chroma = 1;
+    s.cover_colors = 30;
+    s.cover_grad_sat = 40;
+    s.cover_vivid = 55;
     CoverStyle own;
     CoverValues v = cover_values(own, s);
     CHECK(v.contrast == 10 && v.brightness == 20 && v.chroma == 1 && v.colors == 30 && v.gsat == 40 && v.vivid == s.cover_vivid_eff());
-    own.contrast = 0; own.vivid = 5; own.gsat = 70;
+    own.contrast = 0;
+    own.vivid = 5;
+    own.gsat = 70;
     v = cover_values(own, s);
     CHECK(v.contrast == 0 && v.brightness == 20 && v.vivid == 5 && v.gsat == 70);
 }
 
 TEST(cover_look_override_and_steps) {
     Settings s;
-    s.album_cover = false; s.cover_mode = 4;
+    s.album_cover = false;
+    s.cover_mode = 4;
     CHECK(!cover_look_shows_cover(-1, s));
     CHECK_EQ(cover_look_mode(-1, s), 4);
     CHECK(cover_look_shows_cover(3, s));     // the track's / album's look: Cover behind Disk
@@ -40,7 +48,8 @@ TEST(cover_look_override_and_steps) {
 
 TEST(book_cover_looks) {
     Settings s;
-    s.book_cover = false; s.book_cover_wave = true;
+    s.book_cover = false;
+    s.book_cover_wave = true;
     CHECK_EQ(book_look_of(s), 0);
     book_look_set(s, 2);
     CHECK(s.book_cover && !s.book_cover_wave && book_look_of(s) == 2);

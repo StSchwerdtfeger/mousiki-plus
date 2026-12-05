@@ -23,10 +23,10 @@
 #include "fft_visualizer.h"
 #include "oscilloscope_visualizer.h"
 
-using RadioScope = muisc::OscilloscopeVisualizer;   // the radio uses the player's scope class (one copy; its own settings live in radio_config.txt)
+using RadioScope = mousiki::OscilloscopeVisualizer;   // the radio uses the player's scope class (one copy; its own settings live in radio_config.txt)
 #include "radio_stations.h"
 
-namespace muisc::radio {
+namespace mousiki::radio {
 
 enum class StreamState {
     Idle,          // nothing tuned
@@ -124,8 +124,7 @@ public:
     // `from_frame`: stream position the recording starts at (status().heard_frame minus N seconds for "the last N
     // minutes"; -1 = what is being heard right now). It is copied from the timeshift buffer, follows the stream until
     // stop_recording(), and ends at what is being heard then.
-    bool start_recording(const std::string& dir, const std::string& stem, const std::string& title,
-                         long long from_frame = -1, std::string* err = nullptr);
+    bool start_recording(const std::string& dir, const std::string& stem, const std::string& title, long long from_frame = -1, std::string* err = nullptr);
     void stop_recording();
 
     // --- timeshift: pause / rewind live radio ---
@@ -158,4 +157,4 @@ private:
     std::unique_ptr<Impl> impl_;
 };
 
-} // namespace muisc::radio
+} // namespace mousiki::radio

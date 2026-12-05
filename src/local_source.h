@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 namespace fs = std::filesystem;
 
@@ -34,7 +34,10 @@ public:
     LightPath() = default;
     LightPath(const fs::path& p) : native_(p.native()) {}   // NOLINT: a path goes in as it is
     operator fs::path() const { return fs::path(native_); }   // NOLINT: and comes out as a real one where one is needed
-    LightPath& operator=(const fs::path& p) { native_ = p.native(); return *this; }
+    LightPath& operator=(const fs::path& p) {
+        native_ = p.native();
+        return *this;
+    }
     const fs::path::string_type& native() const { return native_; }
     bool empty() const { return native_.empty(); }
     fs::path filename() const { return fs::path(native_).filename(); }
@@ -58,6 +61,7 @@ public:
     friend bool operator==(const fs::path& a, const LightPath& b) { return b.equals(a); }
     friend bool operator!=(const LightPath& a, const fs::path& b) { return !(a == b); }
     friend bool operator!=(const fs::path& a, const LightPath& b) { return !(a == b); }
+
 private:
     // Two paths made of the same text are equal; two of different text can still be equal where a separator is doubled (and on
     // Windows where "/" and "\\" meet), so only a text without those is decided by the text alone (most rows of a long list are not
@@ -92,7 +96,11 @@ public:
     const LocalTrack& operator[](size_t i) const { return (*all_)[ids_[i]]; }
     size_t id(size_t i) const { return ids_[i]; }   // the position of row i in the list of all tracks
     void clear() { std::vector<uint32_t>().swap(ids_); }
-    LocalView& operator=(std::vector<uint32_t> ids) { ids_ = std::move(ids); return *this; }
+    LocalView& operator=(std::vector<uint32_t> ids) {
+        ids_ = std::move(ids);
+        return *this;
+    }
+
 private:
     const std::vector<LocalTrack>* all_;
     std::vector<uint32_t> ids_;
@@ -106,8 +114,7 @@ public:
     // it (or, if it didn't exist/wasn't a directory, says so). Left null by
     // find()'s call site below, since that's an internal lookup rather than
     // a user-visible scan the log should report on.
-    std::vector<LocalTrack> scan(const std::vector<std::string>& custom_paths = {},
-                                  std::vector<std::string>* diagnostics = nullptr) const;
+    std::vector<LocalTrack> scan(const std::vector<std::string>& custom_paths = {}, std::vector<std::string>* diagnostics = nullptr) const;
 
     // Case-insensitive substring match against title.
     std::optional<LocalTrack> find(const std::string& query, const std::vector<std::string>& custom_paths = {}) const;
@@ -123,4 +130,4 @@ private:
     static bool is_audio_file(const fs::path& p);
 };
 
-} // namespace muisc
+} // namespace mousiki

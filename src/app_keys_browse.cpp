@@ -62,33 +62,36 @@
 #include <mach-o/dyld.h>
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 bool App::browse_open_key(const std::string& action, int key, int lookup_key, size_t list_len) {
-    (void)key; (void)lookup_key; (void)list_len;
+    (void)key;
+    (void)lookup_key;
+    (void)list_len;
     if (action == "HKeyRescan") {   // SHIFT+r: new files copied / uploaded while the app runs
         rescan_now();
-    } else if (action == "HKeyTranslit") {   // SHIFT+' : Japanese / Korean / Chinese text in Latin letters, on / off (with synced lyrics that have a translation: also the translation)
+    } else if (action ==
+               "HKeyTranslit") { // SHIFT+' : Japanese / Korean / Chinese text in Latin letters, on / off (with synced lyrics that have a translation: also the translation)
         main_translit_key();
-    } else if (action == "HKeyLyricsTiming") {   // lyrics timing overlay
+    } else if (action == "HKeyLyricsTiming") { // lyrics timing overlay
         lyrics_edit_open();
-    } else if (action == "HKeyStyleOptions") {   // SHIFT+s: the Style Option overlay of the playing track
+    } else if (action == "HKeyStyleOptions") { // SHIFT+s: the Style Option overlay of the playing track
         meta_open_style_playing();
-    } else if (action == "HKeyVideoFetch") {      // ALT+v: find and download videos for the songs that have none
+    } else if (action == "HKeyVideoFetch") { // ALT+v: find and download videos for the songs that have none
         if (audiobook_) status_line_ = "fetch videos: music player only";
         else video_fetch_open();
-    } else if (action == "HKeyCoverFetch") {     // ALT+c: fetch album covers (MusicBrainz / Cover Art Archive)
+    } else if (action == "HKeyCoverFetch") { // ALT+c: fetch album covers (MusicBrainz / Cover Art Archive)
         if (audiobook_) status_line_ = "cover fetch: music player only";
         else cf_open();
-    } else if (action == "HKeyReadLyrics") {     // READ LYRICS
+    } else if (action == "HKeyReadLyrics") { // READ LYRICS
         readlyrics_open();
-    } else if (action == "HKeyBulkAdd") {           // paste a playlist link, from any pane
+    } else if (action == "HKeyBulkAdd") { // paste a playlist link, from any pane
         bulk_add_open();
-    } else if (action == "HKeyAddToPlaylist") {     // the highlighted library track -> a playlist, saved at once
+    } else if (action == "HKeyAddToPlaylist") { // the highlighted library track -> a playlist, saved at once
         track_to_playlist();
-    } else if (action == "HKeyQueueToPlaylist") {   // the queue -> the playlist editor
+    } else if (action == "HKeyQueueToPlaylist") { // the queue -> the playlist editor
         queue_to_playlist();
-    } else if (action == "HKeyQueueUndoClear") {    // bring back the queue that was just cleared
+    } else if (action == "HKeyQueueUndoClear") { // bring back the queue that was just cleared
         queue_undo_clear();
     } else if (action == "HKeySetting") {
         settings_open();
@@ -111,9 +114,14 @@ bool App::browse_open_key(const std::string& action, int key, int lookup_key, si
     } else if (action == "HKeyChladniFull") { // CTRL+G: Chladni full screen on / off
         chladni_full_ = !chladni_full_;
         chladni_only_ = false;
-        if (chladni_full_) { scope_big_ = false; spectro_.full = false; }
+        if (chladni_full_) {
+            scope_big_ = false;
+            spectro_.full = false;
+        }
         force_redraw_ = true;
-        status_line_ = chladni_full_ ? "chladni: full screen (ESC or " + hotkey_text("HKeyChladniFull", "CTRL+G") + " closes, " + hotkey_text("HKeyChladniMenu", ">") + " options)" : "";
+        status_line_ = chladni_full_
+            ? "chladni: full screen (ESC or " + hotkey_text("HKeyChladniFull", "CTRL+G") + " closes, " + hotkey_text("HKeyChladniMenu", ">") + " options)"
+            : "";
     } else if (action == "HKeyVideoExtraWindow") { // CTRL+E: the video in its own window
         video_window_toggle();
     } else if (action == "HKeyChladniWindow") { // CTRL+W: the figures in their own window
@@ -124,12 +132,16 @@ bool App::browse_open_key(const std::string& action, int key, int lookup_key, si
         scope_big_color_edit_ = false;
         scope_metrics_open_ = false;
         force_redraw_ = true;
-        status_line_ = scope_big_ ? "oscilloscope: full screen (ESC or " + hotkey_text("HKeyScopeBig", "=") + " closes, " + hotkey_text("HKeyOscMenu", "O") + " options)" : "";
+        status_line_ = scope_big_
+            ? "oscilloscope: full screen (ESC or " + hotkey_text("HKeyScopeBig", "=") + " closes, " + hotkey_text("HKeyOscMenu", "O") + " options)"
+            : "";
     } else if (action == "HKeySpectroFull") { // SHIFT+u: spectrogram full screen on / off
         spectro_.full = !spectro_.full;
         if (spectro_.full) scope_big_ = false;
         force_redraw_ = true;
-        status_line_ = spectro_.full ? "spectrogram: full screen (ESC or " + hotkey_text("HKeySpectroFull", "U") + " closes, " + hotkey_text("HKeySpectroMenu", "I") + " options)" : "";
+        status_line_ = spectro_.full
+            ? "spectrogram: full screen (ESC or " + hotkey_text("HKeySpectroFull", "U") + " closes, " + hotkey_text("HKeySpectroMenu", "I") + " options)"
+            : "";
     } else if (action == "HKeyScopeWindow") { // SHIFT+9: the oscilloscope in its own window (always, even with it off on ANIMA/VIZ)
         scope_window_toggle();
     } else if (action == "HKeySpectroWindow") { // SHIFT+8: the spectrogram in its own window (always)
@@ -159,19 +171,23 @@ bool App::browse_open_key(const std::string& action, int key, int lookup_key, si
     } else if (action == "HKeyCreator") { // ^: creator overlay
         creator_->status.clear();
         creator_->list_open = false;
-        if (fs::is_directory(creator_dir()) && creator_dir_prepare()) rescan_library();   // files made before the folder was marked leave the library
+        if (fs::is_directory(creator_dir()) && creator_dir_prepare()) rescan_library(); // files made before the folder was marked leave the library
         creator_load();
         mode_ = Mode::Creator;
     } else if (action == "HKeyEqualizer") { // SHIFT+e: equaliser overlay
         eq_open();
     } else if (action == "HKeyFolderOverlay") { // SHIFT+f: big folder overlay on/off
-        if (folder_overlay_open_) folder_overlay_close(); else folder_overlay_open();
+        if (folder_overlay_open_) folder_overlay_close();
+        else folder_overlay_open();
     } else if (action == "HKeyConvertOverlay") { // SHIFT+c: file conversion overlay on/off
-        if (convert_overlay_open_) convert_overlay_close(); else convert_overlay_open();
+        if (convert_overlay_open_) convert_overlay_close();
+        else convert_overlay_open();
     } else if (action == "HKeyListOverlay") { // SHIFT+l: big list overlay on/off
-        if (list_overlay_open_) list_overlay_close(); else list_overlay_open();
+        if (list_overlay_open_) list_overlay_close();
+        else list_overlay_open();
     } else if (action == "HKeyQueueOverlay") { // SHIFT+k: big queue overlay on/off
-        if (qst_.overlay_open) queue_overlay_close(); else queue_overlay_open();
+        if (qst_.overlay_open) queue_overlay_close();
+        else queue_overlay_open();
     } else {
         return false;
     }
@@ -181,15 +197,15 @@ bool App::browse_open_key(const std::string& action, int key, int lookup_key, si
 bool App::browse_nav_queue_key(const std::string& action_in, int key, int lookup_key, size_t list_len) {
     (void)lookup_key;
     std::string action = action_in;
-    if (action.empty() && home_end_as_ctrl_arrow(key)) action = key == 'A' ? "HKeyNavigateUp" : "HKeyNavigateDown";   // HOME / END: the first / last row
+    if (action.empty() && home_end_as_ctrl_arrow(key)) action = key == 'A' ? "HKeyNavigateUp" : "HKeyNavigateDown"; // HOME / END: the first / last row
     if (action == "HKeySwitchBetweenCards") { // Tab: toggle Up/Down + reorder focus between the list and the queue
         // The queue pane is hidden behind the big list overlay and the queue
         // always has focus inside the big queue overlay, so there is nothing
         // to switch to while either is up.
         if (!list_overlay_active() && !queue_overlay_active()) qst_.focus = !qst_.focus;
-    } else if (action == "HKeyNavigateUp") {   // SHIFT+Up / PgUp: a page
+    } else if (action == "HKeyNavigateUp") { // SHIFT+Up / PgUp: a page
         const bool paged = last_key_was_arrow() && last_key_was_shifted();
-        const bool edge = last_key_was_arrow() && last_key_was_ctrl();   // CTRL+Up: the first entry
+        const bool edge = last_key_was_arrow() && last_key_was_ctrl(); // CTRL+Up: the first entry
         if (qst_.focus) {
             qst_.selected = edge ? 0 : std::max(0, qst_.selected - (paged ? 5 : 1));
             clamp_queue_selected();
@@ -200,11 +216,12 @@ bool App::browse_nav_queue_key(const std::string& action_in, int key, int lookup
             selected_ = std::max(0, selected_ - (paged ? std::max(1, list_nav_rows() - 1) : 1));
             if (selected_ < scroll_) scroll_ = selected_;
         }
-    } else if (action == "HKeyNavigateDown") {   // SHIFT+Down / PgDn: a page
+    } else if (action == "HKeyNavigateDown") { // SHIFT+Down / PgDn: a page
         const bool paged = last_key_was_arrow() && last_key_was_shifted();
-        const bool edge = last_key_was_arrow() && last_key_was_ctrl();   // CTRL+Down: the last entry
+        const bool edge = last_key_was_arrow() && last_key_was_ctrl(); // CTRL+Down: the last entry
         if (qst_.focus) {
-            if (!queue_.empty()) qst_.selected = edge ? static_cast<int>(queue_.size()) - 1 : std::min(static_cast<int>(queue_.size()) - 1, qst_.selected + (paged ? 5 : 1));
+            if (!queue_.empty())
+                qst_.selected = edge ? static_cast<int>(queue_.size()) - 1 : std::min(static_cast<int>(queue_.size()) - 1, qst_.selected + (paged ? 5 : 1));
             clamp_queue_selected();
         } else if (edge) {
             if (list_len > 0) selected_ = static_cast<int>(list_len) - 1;
@@ -215,20 +232,26 @@ bool App::browse_nav_queue_key(const std::string& action_in, int key, int lookup
             if (selected_ >= scroll_ + list_nav_rows()) scroll_ = selected_ - list_nav_rows() + 1;
         }
     } else if (action == "HKeySeekForward") {
-        if (has_track_) { player_.seek_relative(5.0); seek_flash(1); }
+        if (has_track_) {
+            player_.seek_relative(5.0);
+            seek_flash(1);
+        }
     } else if (action == "HKeySeekBackward") {
-        if (has_track_) { player_.seek_relative(-5.0); seek_flash(-1); }
+        if (has_track_) {
+            player_.seek_relative(-5.0);
+            seek_flash(-1);
+        }
     } else if (action == "HKeyQueueMoveUp") { // move the hovering queue item up (only meaningful once you've Tab'd into the queue)
         queue_move_hovering(-1);
     } else if (action == "HKeyQueueMoveDown") { // move the hovering queue item down (only meaningful once you've Tab'd into the queue)
         queue_move_hovering(1);
-    } else if (action == "HKeyQueueMoveTop") {    // Shift+4: hovering queue item to the top
+    } else if (action == "HKeyQueueMoveTop") { // Shift+4: hovering queue item to the top
         queue_move_to_edge(-1);
     } else if (action == "HKeyQueueMoveBottom") { // Shift+5: hovering queue item to the bottom
         queue_move_to_edge(1);
-    } else if (action == "HKeyQueueLock") {       // "!": locked queue keeps played tracks
+    } else if (action == "HKeyQueueLock") { // "!": locked queue keeps played tracks
         queue_toggle_lock();
-    } else if (action == "HKeyQueueAddEnd") {     // "e": hovering list track to the end of the queue
+    } else if (action == "HKeyQueueAddEnd") { // "e": hovering list track to the end of the queue
         if (qst_.focus) {
             status_line_ = "focus the track list (TAB) to add a track to the end of the queue";
         } else {
@@ -242,7 +265,9 @@ bool App::browse_nav_queue_key(const std::string& action_in, int key, int lookup
 }
 
 bool App::browse_playback_key(const std::string& action, int key, int lookup_key, size_t list_len) {
-    (void)key; (void)lookup_key; (void)list_len;
+    (void)key;
+    (void)lookup_key;
+    (void)list_len;
     if (action == "HKeyTogglePlayPause") {
         act_play_pause();
     } else if (action == "HKeyIncreaseVolume") {
@@ -264,8 +289,8 @@ bool App::browse_playback_key(const std::string& action, int key, int lookup_key
                 status_line_ = "no previously played queue track";
             } else {
                 const QueueItem& last = queue_.back();
-                const bool last_is_current = has_track_ && last.is_local == current_.is_local &&
-                    (last.is_local ? last.local_path == current_.path : last.video_id == current_.video_id);
+                const bool last_is_current =
+                    has_track_ && last.is_local == current_.is_local && (last.is_local ? last.local_path == current_.path : last.video_id == current_.video_id);
                 const size_t n = queue_.size();
                 const size_t back = (last_is_current ? 2 : 1) % n;
                 std::rotate(queue_.begin(), queue_.begin() + (n - back), queue_.end());
@@ -285,7 +310,7 @@ bool App::browse_playback_key(const std::string& action, int key, int lookup_key
         // With a queue: a random title of the queue instead (it is what plays next anyway).
         if (!queue_.empty()) play_next_from_queue(true);
         else play_relative_random();
-    } else if (action == "HKeyToggleLyrics" || action == "HKeyToggleLyricsBack") {   // "." forward, "," backward
+    } else if (action == "HKeyToggleLyrics" || action == "HKeyToggleLyricsBack") { // "." forward, "," backward
         // Cycle the lyrics area without going through Settings > On/Off:
         // sphere -> oscilloscope -> spectrogram -> lyrics ... (the order is Settings -> ANIMA/VIZ -> "Viz Order 1..4"). The visuals are
         // the lyrics engine's "off" states (element_lyrics=false, no network
@@ -297,42 +322,57 @@ bool App::browse_playback_key(const std::string& action, int key, int lookup_key
         // Views switched off on the ANIMA/VIZ tab (Use Lyrics / Oscilloscope / Spectrogram / Sphere) are left out.
         // The Video view (4) is the fifth place of the order (Viz Order 5) while the Video mode is on; it is the lyrics view with the picture.
         const bool vid = settings_.video_mode && !audiobook_;
-        const int cur = settings_.milkdrop_view ? 5 : settings_.element_lyrics ? ((vid && settings_.video_view) ? 4 : 3) : settings_.lyric_viz == 1 ? 1 : settings_.lyric_viz == 2 ? 2 : settings_.lyric_viz == 6 ? 6 : 0;
+        const int cur = settings_.milkdrop_view ? 5
+            : settings_.element_lyrics          ? ((vid && settings_.video_view) ? 4 : 3)
+            : settings_.lyric_viz == 1          ? 1
+            : settings_.lyric_viz == 2          ? 2
+            : settings_.lyric_viz == 6          ? 6
+                                                : 0;
         std::vector<int> ord;
-        for (int i = 0; i < 7; ++i) if (settings_.viz_order[i] != 4 || vid) ord.push_back(settings_.viz_order[i]);   // (Viz Order 1..7)
-        const bool md_ok = milkdrop_usable();   // MilkDrop (5): only when projectM and presets are installed (and Use MilkDrop is on)
+        for (int i = 0; i < 7; ++i)
+            if (settings_.viz_order[i] != 4 || vid) ord.push_back(settings_.viz_order[i]); // (Viz Order 1..7)
+        const bool md_ok = milkdrop_usable(); // MilkDrop (5): only when projectM and presets are installed (and Use MilkDrop is on)
         // the video view is skipped for a track without a video when "When No Video Shows" is *nothing* (it would show an empty field)
         const bool video_view_usable = vid && (settings_.novideo_viz != 3 || (has_track_ && !video_shown_for(current_.path).empty()));
         const int dir = action == "HKeyToggleLyricsBack" ? -1 : 1;
         int next = cur;
         {
             int pos = 0;
-            for (size_t i = 0; i < ord.size(); ++i) if (ord[i] == cur) pos = static_cast<int>(i);
+            for (size_t i = 0; i < ord.size(); ++i)
+                if (ord[i] == cur) pos = static_cast<int>(i);
             const int n = static_cast<int>(ord.size());
             for (int k = 1; k <= n; ++k) {
                 const int c = ord[static_cast<size_t>(((pos + dir * k) % n + n) % n)];
-                if (c == 3 && audiobook_ && !book_field_has_note() && cur != 3) continue;   // (an audio book has no lyrics: that view is empty unless a note shows)
-                if (c == 4 ? video_view_usable : c == 5 ? md_ok : settings_.viz_usable(c)) { next = c; break; }
+                if (c == 3 && audiobook_ && !book_field_has_note() && cur != 3)
+                    continue; // (an audio book has no lyrics: that view is empty unless a note shows)
+                if (c == 4 ? video_view_usable : c == 5 ? md_ok : settings_.viz_usable(c)) {
+                    next = c;
+                    break;
+                }
             }
         }
         static const char* const view_names[7] = {"sphere", "oscilloscope", "spectrogram", "lyrics", "video", "milkdrop", "chladni"};
-        if (next != cur && cur == 5) settings_.milkdrop_view = false;   // (leaving MilkDrop: the render thread stops by itself once nothing asks for pictures)
+        if (next != cur && cur == 5) settings_.milkdrop_view = false; // (leaving MilkDrop: the render thread stops by itself once nothing asks for pictures)
         if (!settings_.element_vizfield) {
             status_line_ = "the Viz/Lyrics field is switched off (Settings > ANIMA/VIZ > Viz/Lyrics Field)";
         } else if (next == cur) {
             status_line_ = std::string("lyrics area: ") + view_names[cur] + " (the other views are switched off on Settings -> ANIMA/VIZ)";
-        } else if (next == 5) {                    // -> MilkDrop: the field shows the visuals; the lyrics are not fetched for it
+        } else if (next == 5) { // -> MilkDrop: the field shows the visuals; the lyrics are not fetched for it
             settings_.element_lyrics = false;
             settings_.video_view = false;
             settings_.milkdrop_view = true;
             status_line_ = "lyrics area: milkdrop (" + visuals_key_text() + " opens its options)";
-        } else if (next >= 3 && next <= 5) {       // -> lyrics, or the video (lyrics with the picture)
+        } else if (next >= 3 && next <= 5) { // -> lyrics, or the video (lyrics with the picture)
             // lyrics -> video (or back) keeps the lyrics that are there: fetching again would blank them for a moment (the no-lyrics visual with a "cached" caption)
             const bool have_lyrics = settings_.element_lyrics && lyrics_.ready && lyrics_.path == current_.path;
-            if (next == 4 && cur != 4) { auto_prev_view_ = cur; auto_prev_known_ = true; }   // (the view the video took the field from: "last used" brings it back on a track without a video)
+            if (next == 4 && cur != 4) {
+                auto_prev_view_ = cur;
+                auto_prev_known_ = true;
+            } // (the view the video took the field from: "last used" brings it back on a track without a video)
             settings_.element_lyrics = true;
             settings_.video_view = next == 4;
-            const bool placeholder = next == 4 && settings_.novideo_viz != 4 && has_track_ && video_shown_for(current_.path).empty();   // the video view of a track without a video shows a visual: no lyrics needed
+            const bool placeholder = next == 4 && settings_.novideo_viz != 4 && has_track_ &&
+                video_shown_for(current_.path).empty(); // the video view of a track without a video shows a visual: no lyrics needed
             if (has_track_ && !have_lyrics && !placeholder) {
                 std::string artist = (metadata_.artist == "-") ? "" : metadata_.artist;
                 last_lyrics_status_.clear(); // fresh 1.75s caption window, not a leftover from before it was off
@@ -342,7 +382,7 @@ bool App::browse_playback_key(const std::string& action, int key, int lookup_key
         } else {
             settings_.element_lyrics = false;
             settings_.video_view = false;
-            settings_.lyric_viz = next;   // 0 sphere, 1 osci, 2 spectro, 6 chladni
+            settings_.lyric_viz = next; // 0 sphere, 1 osci, 2 spectro, 6 chladni
             status_line_ = std::string("lyrics area: ") + view_names[next];
         }
     } else {
@@ -352,7 +392,9 @@ bool App::browse_playback_key(const std::string& action, int key, int lookup_key
 }
 
 bool App::browse_queue_misc_key(const std::string& action, int key, int lookup_key, size_t list_len) {
-    (void)key; (void)lookup_key; (void)list_len;
+    (void)key;
+    (void)lookup_key;
+    (void)list_len;
     if (action == "HKeyAddHoveringSongToQueue") {
         // Add hovering song to queue. Only for the library pane: with the Queue pane itself focused there is
         // nothing hovering in the list to add, so the key does nothing there (bulk add has its own key).
@@ -371,13 +413,16 @@ bool App::browse_queue_misc_key(const std::string& action, int key, int lookup_k
         queue_remove_hovering();
         log_event("removed from queue");
     } else if (action == "HKeyCyclePlayMode") {
-        act_cycle_play_mode();   // one key for all five play modes
+        act_cycle_play_mode(); // one key for all five play modes
     } else if (action == "HKeyCyclePlayModeBack") {
-        act_cycle_play_mode(-1);   // ... and the same the other way round
+        act_cycle_play_mode(-1); // ... and the same the other way round
     } else if (action == "HKeyRestartTrack") {
         // The track that plays starts again from its beginning (paused stays paused; the queue and the list are not touched).
         if (!has_track_) status_line_ = "restart: no track is playing";
-        else { player_.seek_relative(-player_.poll_elapsed()); status_line_ = "restarted from the beginning"; }
+        else {
+            player_.seek_relative(-player_.poll_elapsed());
+            status_line_ = "restarted from the beginning";
+        }
     } else if (action == "HKeyKaraoke") {
         // The karaoke overlay: the lyrics of the playing track over the whole screen.
         mode_ = Mode::Karaoke;
@@ -391,19 +436,17 @@ bool App::browse_queue_misc_key(const std::string& action, int key, int lookup_k
         log_event("ui refreshed");
     } else if (action == "HKeyConsole") {
         mode_ = Mode::Console;
-    } else if (action == "HKeyAudioDevice") {   // "°" (SHIFT+^) / "&": the sound outputs of this computer
+    } else if (action == "HKeyAudioDevice") { // "°" (SHIFT+^) / "&": the sound outputs of this computer
         audio_device_open(false);
     } else if (action == "HKeyToggleNormalize") { // loudness normalisation on/off, for A/B-ing it by ear
         settings_.normalize = !settings_.normalize;
-        player_.set_normalization(settings_.normalize,
-                                  static_cast<float>(settings_.normalize_target_lufs),
+        player_.set_normalization(settings_.normalize, static_cast<float>(settings_.normalize_target_lufs),
                                   static_cast<float>(settings_.normalize_max_boost_db));
         std::string msg = settings_.normalize ? "normalize: on" : "normalize: off";
         const float lufs = player_.track_lufs();
         if (settings_.normalize && has_track_ && !std::isnan(lufs)) {
             char buf[96];
-            std::snprintf(buf, sizeof buf, " (track %.1f LUFS -> target %.0f, %+.1f dB)",
-                          lufs, settings_.normalize_target_lufs,
+            std::snprintf(buf, sizeof buf, " (track %.1f LUFS -> target %.0f, %+.1f dB)", lufs, settings_.normalize_target_lufs,
                           static_cast<double>(settings_.normalize_target_lufs) - lufs);
             msg += buf;
         }
@@ -411,8 +454,7 @@ bool App::browse_queue_misc_key(const std::string& action, int key, int lookup_k
         log_event(msg);
     } else if (action == "HKeyToggleMetaOnly") { // SHIFT+n: swap the lists between filename+metadata and metadata-only rows
         settings_.meta_only = !settings_.meta_only;
-        std::string msg = settings_.meta_only ? "lists: metadata only (no filename)"
-                                              : "lists: filename + metadata";
+        std::string msg = settings_.meta_only ? "lists: metadata only (no filename)" : "lists: filename + metadata";
         status_line_ = msg;
         log_event(msg);
         resort_local_view_keep_selection(); // "title A-Z" follows the displayed title
@@ -426,19 +468,20 @@ bool App::browse_queue_misc_key(const std::string& action, int key, int lookup_k
 }
 
 bool App::browse_rest_key(const std::string& action, int key, int lookup_key, size_t list_len) {
-    (void)key; (void)lookup_key; (void)list_len;
+    (void)key;
+    (void)lookup_key;
+    (void)list_len;
     if (action == "HKeyWizard") {
         wizard_open();
     } else if (action == "HKeyCheatsheet") {
         mode_ = Mode::Cheatsheet;
         cheat_->searching = false;
-    } else if (action == "HKeyMenus") {   // "<": the list of all menus and overlays
+    } else if (action == "HKeyMenus") { // "<": the list of all menus and overlays
         menu_index_sel_ = 1;
         mode_ = Mode::MenuIndex;
         force_redraw_ = true;
     } else if (action == "HKeyFilterForFolder") {
-        if (list_source_ == ListSource::Local && !local_view_.empty() &&
-            selected_ >= 0 && selected_ < static_cast<int>(local_view_.size())) {
+        if (list_source_ == ListSource::Local && !local_view_.empty() && selected_ >= 0 && selected_ < static_cast<int>(local_view_.size())) {
             folder_filter_ = path_utf8(local_view_[selected_].path.parent_path());
             // Filtering by folder also drops back to folder order (T cycles
             // away from it again), so the pane title reads "sort: folder
@@ -454,7 +497,7 @@ bool App::browse_rest_key(const std::string& action, int key, int lookup_key, si
             log_event("filter cleared");
         }
     } else if (action == "HKeyRetryLyrics") { // opens the manual title/artist override form
-        if (has_track_) {   // also with the lyrics engine off: the fetched lyrics are kept for karaoke / READ LYRICS
+        if (has_track_) { // also with the lyrics engine off: the fetched lyrics are kept for karaoke / READ LYRICS
             rl_open_from_current_track();
             rl_->from_reader = rl_->from_karaoke = false;
             mode_ = Mode::RetryLyrics;
@@ -465,8 +508,8 @@ bool App::browse_rest_key(const std::string& action, int key, int lookup_key, si
         log_event(settings_.waveform_smooth ? "waveform: smooth" : "waveform: raw");
     } else if (action == "HKeyDownloadStream") { // save cached stream to the configured download folder
         if (has_track_) {
-            if (path_utf8(current_.path).find(".cache") != std::string::npos || metadata_.location == "youtube" ||
-                metadata_.location == "soundcloud" || metadata_.location == "bandcamp") {
+            if (path_utf8(current_.path).find(".cache") != std::string::npos || metadata_.location == "youtube" || metadata_.location == "soundcloud" ||
+                metadata_.location == "bandcamp") {
                 // Same folder the DOWNLOAD PATH setting promises everywhere
                 // else (see load_library()'s cache-dir injection and the
                 // Settings > PATHS tab's Download Path field): the
@@ -478,9 +521,11 @@ bool App::browse_rest_key(const std::string& action, int key, int lookup_key, si
                 fs::create_directories(path_from_utf8(dest_dir), ec);
 
                 std::string safe_name = metadata_.name;
-                for (char& c : safe_name) if (c == '/' || c == '\\') c = '_';
+                for (char& c : safe_name)
+                    if (c == '/' || c == '\\') c = '_';
                 std::string safe_artist = (metadata_.artist == "-" ? "" : metadata_.artist);
-                for (char& c : safe_artist) if (c == '/' || c == '\\') c = '_';
+                for (char& c : safe_artist)
+                    if (c == '/' || c == '\\') c = '_';
 
                 std::string filename = safe_artist.empty() ? safe_name : safe_name + " - " + safe_artist;
                 filename += path_utf8(current_.path.extension());
@@ -504,24 +549,29 @@ bool App::browse_rest_key(const std::string& action, int key, int lookup_key, si
                 status_line_ = "not a cached stream";
             }
         }
-    } else if (action == "HKeyVideoFx" || action == "HKeyVideoFxBack") {   // the next / previous effect for this track's video (small field)
+    } else if (action == "HKeyVideoFx" || action == "HKeyVideoFxBack") { // the next / previous effect for this track's video (small field)
         const int fxdir = action == "HKeyVideoFxBack" ? -1 : 1;
-        if (!audiobook_ && milkdrop_shown_in_field() && !(settings_.video_mode && settings_.video_view && !video_shown_for(current_.path).empty())) milkdrop_effect_step(fxdir, false);   // (the MilkDrop visuals are what the field shows: the effect of those)
+        if (!audiobook_ && milkdrop_shown_in_field() && !(settings_.video_mode && settings_.video_view && !video_shown_for(current_.path).empty()))
+            milkdrop_effect_step(fxdir, false); // (the MilkDrop visuals are what the field shows: the effect of those)
         else if (audiobook_) status_line_ = "video effect: not available in the audio book player";
-        else if (!settings_.video_mode || !settings_.video_view || video_shown_for(current_.path).empty()) status_line_ = "video effect: needs the video view in the field with a track that has a video";
+        else if (!settings_.video_mode || !settings_.video_view || video_shown_for(current_.path).empty())
+            status_line_ = "video effect: needs the video view in the field with a track that has a video";
         else video_track_fx_step(fxdir);
-    } else if (action == "HKeyVideoFull") {   // ">": the video over the whole screen (on / off)
+    } else if (action == "HKeyVideoFull") { // ">": the video over the whole screen (on / off)
         video_full_toggle();
     } else if (action == "HKeyVideo") {
-        video_menu_open();   // the VIDEO overlay (its first row is the Video mode switch)
-    } else if (action == "HKeyCycleSortMode") { // cycle local-list sort mode (folder order -> title A-Z -> artist A-Z -> recently added [-> only videos, while the Video mode is on])
+        video_menu_open(); // the VIDEO overlay (its first row is the Video mode switch)
+    } else if (action ==
+               "HKeyCycleSortMode") { // cycle local-list sort mode (folder order -> title A-Z -> artist A-Z -> recently added [-> only videos, while the Video mode is on])
         cycle_local_sort();
     } else if (action == "HKeyPlay") {
         // ENTER in the queue pane (small or big): "Reposition Queue State" -- the highlighted track plays and the queue moves along up to it (the
         // tracks in front of it go to the end in their order, kept even when the queue is not locked); SHIFT+ENTER: "Requeue Track and Play" --
         // only that track is taken out and played (back at the end when the queue is locked), the others stay where they are
-        if (qst_.focus) { qst_.next_run = 0; if (!queue_.empty()) play_queue_item(std::clamp(qst_.selected, 0, static_cast<int>(queue_.size()) - 1), !last_key_was_shifted()); }
-        else play_selected();
+        if (qst_.focus) {
+            qst_.next_run = 0;
+            if (!queue_.empty()) play_queue_item(std::clamp(qst_.selected, 0, static_cast<int>(queue_.size()) - 1), !last_key_was_shifted());
+        } else play_selected();
     } else if (action == "HKeySearch") {
         if (qst_.overlay_open) queue_overlay_close(); // the search filters the list underneath, which the queue overlay covers
         mode_ = Mode::Search;
@@ -554,4 +604,4 @@ bool App::browse_rest_key(const std::string& action, int key, int lookup_key, si
     return true;
 }
 
-} // namespace muisc
+} // namespace mousiki

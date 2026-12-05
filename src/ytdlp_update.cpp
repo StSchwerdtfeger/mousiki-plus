@@ -17,7 +17,7 @@
 #include "tiny_json.h"
 #include "time_util.h"
 
-namespace muisc::ytdlp_update {
+namespace mousiki::ytdlp_update {
 
 namespace fs = std::filesystem;
 
@@ -32,9 +32,14 @@ std::vector<int> parse_version(const std::string& v) {
     while (i < v.size() && out.size() < 4) {
         if (v[i] < '0' || v[i] > '9') break;
         long n = 0;
-        while (i < v.size() && v[i] >= '0' && v[i] <= '9') { n = n * 10 + (v[i] - '0'); if (n > 99999999) n = 99999999; ++i; }
+        while (i < v.size() && v[i] >= '0' && v[i] <= '9') {
+            n = n * 10 + (v[i] - '0');
+            if (n > 99999999) n = 99999999;
+            ++i;
+        }
         out.push_back(static_cast<int>(n));
-        if (i < v.size() && v[i] == '.') ++i; else break;
+        if (i < v.size() && v[i] == '.') ++i;
+        else break;
     }
     // a date: year.month.day (and an optional build number); anything else is not a yt-dlp version
     if (out.size() < 3 || out[0] < 2000 || out[0] > 2999 || out[1] < 1 || out[1] > 12 || out[2] < 1 || out[2] > 31) return {};
@@ -67,7 +72,7 @@ long long days_between(const std::string& older, const std::string& newer) {
     const std::vector<int> a = parse_version(older), b = parse_version(newer);
     if (a.empty() || b.empty()) return -1;
     return days_from_civil(b[0], static_cast<unsigned>(b[1]), static_cast<unsigned>(b[2])) -
-           days_from_civil(a[0], static_cast<unsigned>(a[1]), static_cast<unsigned>(a[2]));
+        days_from_civil(a[0], static_cast<unsigned>(a[1]), static_cast<unsigned>(a[2]));
 }
 
 std::string age_text(long long days) {
@@ -82,7 +87,8 @@ std::string age_text(long long days) {
 std::string describe(const Status& s) {
     if (!s.found) return "yt-dlp was not found: online search and video downloads need it (setup.sh / setup.ps1 install it)";
     if (s.installed.empty()) return "yt-dlp does not run (" + (s.error.empty() ? std::string("no version came back") : s.error) + ")";
-    if (s.latest.empty()) return "yt-dlp " + s.installed + " is installed (the newest release could not be read: " + (s.error.empty() ? std::string("no answer") : s.error) + ")";
+    if (s.latest.empty())
+        return "yt-dlp " + s.installed + " is installed (the newest release could not be read: " + (s.error.empty() ? std::string("no answer") : s.error) + ")";
     if (is_newer(s.latest, s.installed)) {
         const long long d = days_between(s.installed, s.latest);
         return "yt-dlp " + s.installed + " is installed, " + s.latest + " is the newest" + (d > 0 ? " (" + age_text(d) + " newer)" : std::string());
@@ -141,26 +147,42 @@ bool has_word(const std::string& hay, const std::string& w) {   // `w` between n
 Reading read_update_output(const std::string& out) {
     const std::string t = lower(out);
     Reading r;
-    if (t.find("permission denied") != std::string::npos || t.find("access is denied") != std::string::npos ||
-        t.find("unable to write") != std::string::npos || t.find("errno 13") != std::string::npos) { r.kind = Kind::NotWritable; return r; }
+    if (t.find("permission denied") != std::string::npos || t.find("access is denied") != std::string::npos || t.find("unable to write") != std::string::npos ||
+        t.find("errno 13") != std::string::npos) {
+        r.kind = Kind::NotWritable;
+        return r;
+    }
     // what yt-dlp says for a copy that something else owns: "You installed yt-dlp with pip or using a package manager ..." / "... from brew"
-    static const char* const kManagers[] = {"pip", "pipx", "brew", "homebrew", "apt", "dnf", "pacman", "snap", "scoop", "winget", "choco", "chocolatey", "flatpak", "nix"};
+    static const char* const kManagers[] = {"pip",  "pipx",  "brew",   "homebrew", "apt",        "dnf",     "pacman",
+                                            "snap", "scoop", "winget", "choco",    "chocolatey", "flatpak", "nix"};
     const bool owned = t.find("installed yt-dlp") != std::string::npos || t.find("package manager") != std::string::npos ||
-                       t.find("updating is disabled") != std::string::npos || t.find("use that to update") != std::string::npos;
+        t.find("updating is disabled") != std::string::npos || t.find("use that to update") != std::string::npos;
     if (owned) {
         for (const char* m : kManagers)
-            if (has_word(t, m)) { r.kind = std::string(m) == "pip" ? Kind::Pip : Kind::PackageManager; r.manager = m; return r; }
+            if (has_word(t, m)) {
+                r.kind = std::string(m) == "pip" ? Kind::Pip : Kind::PackageManager;
+                r.manager = m;
+                return r;
+            }
         r.kind = Kind::PackageManager;
         return r;
     }
-    if (t.find("up to date") != std::string::npos || t.find("up-to-date") != std::string::npos) { r.kind = Kind::UpToDate; return r; }
-    if (t.find("updated yt-dlp") != std::string::npos || t.find("updating to") != std::string::npos) { r.kind = Kind::Updated; return r; }
+    if (t.find("up to date") != std::string::npos || t.find("up-to-date") != std::string::npos) {
+        r.kind = Kind::UpToDate;
+        return r;
+    }
+    if (t.find("updated yt-dlp") != std::string::npos || t.find("updating to") != std::string::npos) {
+        r.kind = Kind::Updated;
+        return r;
+    }
     return r;
 }
 
 std::string manager_hint(const std::string& m) {
     if (m == "brew" || m == "homebrew") return "update it with Homebrew:  brew upgrade yt-dlp";
-    if (m == "apt") return "update it with your package manager:  sudo apt update && sudo apt install --only-upgrade yt-dlp  (the packages of some systems are old: the pip or program-file version is newer)";
+    if (m == "apt")
+        return "update it with your package manager:  sudo apt update && sudo apt install --only-upgrade yt-dlp  (the packages of some systems are old: the "
+               "pip or program-file version is newer)";
     if (m == "dnf") return "update it with your package manager:  sudo dnf upgrade yt-dlp";
     if (m == "pacman") return "update it with your package manager:  sudo pacman -Syu yt-dlp";
     if (m == "snap") return "update it with snap:  sudo snap refresh yt-dlp";
@@ -183,15 +205,18 @@ std::atomic<bool> g_started{false};
 std::atomic<bool> g_busy{false};
 std::string g_notice;               // waiting to be shown
 bool g_notice_ready = false;
-Status g_check;  bool g_check_ready = false;
-Result g_update; bool g_update_ready = false;
+Status g_check;
+bool g_check_ready = false;
+Result g_update;
+bool g_update_ready = false;
 
 fs::path state_file() { return config_path().parent_path() / "ytdlp_check.txt"; }
 
 State load_state() {
     std::ifstream f(state_file(), std::ios::binary);
     if (!f) return State{};
-    std::stringstream ss; ss << f.rdbuf();
+    std::stringstream ss;
+    ss << f.rdbuf();
     return state_from_text(ss.str());
 }
 void save_state(const State& s) {
@@ -229,7 +254,10 @@ std::string installed_version(bool& found, std::string& error) {
     if (!found) return std::string();
     const ProcResult r = run_capture({prog, "--version"}, /*merge_stderr=*/false);
     const std::string v = first_line(r.out);
-    if (!r.ok() || parse_version(v).empty()) { error = r.ok() ? "unexpected answer: " + v.substr(0, 60) : "exit code " + std::to_string(r.exit_code); return std::string(); }
+    if (!r.ok() || parse_version(v).empty()) {
+        error = r.ok() ? "unexpected answer: " + v.substr(0, 60) : "exit code " + std::to_string(r.exit_code);
+        return std::string();
+    }
     return v;
 }
 
@@ -239,7 +267,10 @@ std::string newest_version(const fs::path& script, bool force, std::string& erro
     const long long age = epoch_now() - st.checked;
     if (!force && st.checked > 0 && age >= 0 && age < 24LL * 3600 && !parse_version(st.latest).empty()) return st.latest;
     Args cmd = python_command();
-    if (cmd.empty()) { error = "Python 3 was not found"; return st.latest.empty() || force ? std::string() : st.latest; }
+    if (cmd.empty()) {
+        error = "Python 3 was not found";
+        return st.latest.empty() || force ? std::string() : st.latest;
+    }
     cmd.push_back(path_utf8(script));
     cmd.push_back("yt-dlp/yt-dlp");
     const ProcResult r = run_capture(cmd, /*merge_stderr=*/false);
@@ -250,7 +281,10 @@ std::string newest_version(const fs::path& script, bool force, std::string& erro
         return std::string();
     }
     const std::string tag = tinyjson::string_field(answer, "tag");
-    if (parse_version(tag).empty()) { error = "an unreadable release name: " + tag.substr(0, 30); return std::string(); }
+    if (parse_version(tag).empty()) {
+        error = "an unreadable release name: " + tag.substr(0, 30);
+        return std::string();
+    }
     st.checked = epoch_now();
     st.latest = tag;
     save_state(st);
@@ -261,8 +295,14 @@ Status compare(const fs::path& script, bool force) {
     Status s;
     std::string err;
     s.installed = installed_version(s.found, err);
-    if (!s.found) { s.error = "not found"; return s; }
-    if (s.installed.empty()) { s.error = err; return s; }
+    if (!s.found) {
+        s.error = "not found";
+        return s;
+    }
+    if (s.installed.empty()) {
+        s.error = err;
+        return s;
+    }
     std::string nerr;
     s.latest = newest_version(script, force, nerr);
     if (s.latest.empty()) s.error = nerr;
@@ -279,53 +319,68 @@ Result run_update() {
     std::string err;
     res.before = installed_version(found, err);
     const std::string prog = ytdlp_program();
-    if (!found) { res.message = "yt-dlp was not found: nothing to update (setup.sh / setup.ps1 install it)"; return res; }
+    if (!found) {
+        res.message = "yt-dlp was not found: nothing to update (setup.sh / setup.ps1 install it)";
+        return res;
+    }
     log_line("update: running  " + command_text({prog, "-U"}));
     const ProcResult up = run_capture({prog, "-U"}, /*merge_stderr=*/true);
     res.after = installed_version(found, err);
     const bool changed = !res.after.empty() && !res.before.empty() && res.after != res.before;
     const Reading rd = read_update_output(up.out);
     auto finish_changed = [&](const std::string& how) {
-        res.ok = true; res.changed = true;
+        res.ok = true;
+        res.changed = true;
         res.message = "yt-dlp updated" + how + ": " + res.before + " -> " + res.after;
     };
-    if (changed) { finish_changed(""); return res; }
-    switch (rd.kind) {
-    case Kind::UpToDate:
-        res.ok = true;
-        res.message = "yt-dlp " + res.after + " is already the newest release";
-        return res;
-    case Kind::NotWritable:
-        res.message = "yt-dlp could not replace itself: its folder is not writable (" + last_line(up.out) +
-                      "). Start Mousiki with the rights for that folder once, or install yt-dlp where you may write (pip install --user yt-dlp)";
-        return res;
-    case Kind::PackageManager:
-        res.message = "this yt-dlp belongs to " + (rd.manager.empty() ? std::string("a package manager") : rd.manager) + ": " + manager_hint(rd.manager);
-        return res;
-    case Kind::Pip: {
-        Args pip = python_command();
-        if (pip.empty()) { res.message = "this yt-dlp was installed with pip, but Python 3 was not found: python -m pip install --user --upgrade yt-dlp"; return res; }
-        for (const char* a : {"-m", "pip", "install", "--user", "--upgrade", "yt-dlp"}) pip.push_back(a);
-        log_line("update: running  " + command_text(pip));
-        const ProcResult pr = run_capture(pip, /*merge_stderr=*/true);
-        res.after = installed_version(found, err);
-        if (!res.after.empty() && res.after != res.before) { finish_changed(" with pip"); return res; }
-        if (lower(pr.out).find("externally-managed") != std::string::npos) {
-            res.message = "pip refused (the system's Python is managed by the operating system): use  pipx upgrade yt-dlp , a virtual environment, "
-                          "or the yt-dlp program file from github.com/yt-dlp/yt-dlp/releases";
-            return res;
-        }
-        res.ok = pr.ok();
-        res.message = pr.ok() ? "pip finished, but the yt-dlp that Mousiki starts is still " + res.after + " (it may come from another place: pipx or a virtual environment)"
-                              : "pip failed: " + last_line(pr.out);
+    if (changed) {
+        finish_changed("");
         return res;
     }
-    case Kind::Updated:
-    case Kind::Unknown:
-    default:
-        res.message = up.ok() ? "yt-dlp -U finished, the version is still " + res.after + (last_line(up.out).empty() ? std::string() : " (" + last_line(up.out) + ")")
-                              : "yt-dlp -U failed: " + last_line(up.out);
-        return res;
+    switch (rd.kind) {
+        case Kind::UpToDate:
+            res.ok = true;
+            res.message = "yt-dlp " + res.after + " is already the newest release";
+            return res;
+        case Kind::NotWritable:
+            res.message = "yt-dlp could not replace itself: its folder is not writable (" + last_line(up.out) +
+                "). Start Mousiki with the rights for that folder once, or install yt-dlp where you may write (pip install --user yt-dlp)";
+            return res;
+        case Kind::PackageManager:
+            res.message = "this yt-dlp belongs to " + (rd.manager.empty() ? std::string("a package manager") : rd.manager) + ": " + manager_hint(rd.manager);
+            return res;
+        case Kind::Pip: {
+            Args pip = python_command();
+            if (pip.empty()) {
+                res.message = "this yt-dlp was installed with pip, but Python 3 was not found: python -m pip install --user --upgrade yt-dlp";
+                return res;
+            }
+            for (const char* a : {"-m", "pip", "install", "--user", "--upgrade", "yt-dlp"}) pip.push_back(a);
+            log_line("update: running  " + command_text(pip));
+            const ProcResult pr = run_capture(pip, /*merge_stderr=*/true);
+            res.after = installed_version(found, err);
+            if (!res.after.empty() && res.after != res.before) {
+                finish_changed(" with pip");
+                return res;
+            }
+            if (lower(pr.out).find("externally-managed") != std::string::npos) {
+                res.message = "pip refused (the system's Python is managed by the operating system): use  pipx upgrade yt-dlp , a virtual environment, "
+                              "or the yt-dlp program file from github.com/yt-dlp/yt-dlp/releases";
+                return res;
+            }
+            res.ok = pr.ok();
+            res.message = pr.ok()
+                ? "pip finished, but the yt-dlp that Mousiki starts is still " + res.after + " (it may come from another place: pipx or a virtual environment)"
+                : "pip failed: " + last_line(pr.out);
+            return res;
+        }
+        case Kind::Updated:
+        case Kind::Unknown:
+        default:
+            res.message = up.ok()
+                ? "yt-dlp -U finished, the version is still " + res.after + (last_line(up.out).empty() ? std::string() : " (" + last_line(up.out) + ")")
+                : "yt-dlp -U failed: " + last_line(up.out);
+            return res;
     }
 }
 
@@ -334,7 +389,7 @@ Result run_update() {
 void start(const fs::path& script) {
     if (g_started.exchange(true)) return;
     if (!read_update_check()) return;
-    if (const char* off = std::getenv("MOUSIKI_NO_YTDLP_CHECK"); off && *off && std::string(off) != "0") return;   // (the UI tests: no notice over their screens)
+    if (const char* off = std::getenv("MOUSIKI_NO_YTDLP_CHECK"); off && *off && std::string(off) != "0") return; // (the UI tests: no notice over their screens)
     bg_async([script] {
         try {
             const Status s = compare(script, /*force=*/false);
@@ -369,7 +424,9 @@ bool check_now(const fs::path& script) {
     if (g_busy.exchange(true)) return false;
     bg_async([script] {
         Status s;
-        try { s = compare(script, /*force=*/true); } catch (...) { s.error = "the check failed"; }
+        try {
+            s = compare(script, /*force=*/true);
+        } catch (...) { s.error = "the check failed"; }
         log_line(describe(s));
         {
             std::lock_guard<std::mutex> lk(g_mu);
@@ -394,9 +451,11 @@ bool update_now() {
     if (g_busy.exchange(true)) return false;
     bg_async([] {
         Result r;
-        try { r = run_update(); } catch (...) { r.message = "the update failed"; }
+        try {
+            r = run_update();
+        } catch (...) { r.message = "the update failed"; }
         log_line(r.message);
-        if (r.changed) {   // the stored answer is for the old copy: the next start asks again
+        if (r.changed) { // the stored answer is for the old copy: the next start asks again
             State st = load_state();
             st.notified.clear();
             save_state(st);
@@ -438,4 +497,4 @@ std::string run_command(const std::string& arg, const fs::path& script, bool all
                      : "comparing yt-dlp with the newest release ... (the answer follows in the status line and the console log)";
 }
 
-} // namespace muisc::ytdlp_update
+} // namespace mousiki::ytdlp_update

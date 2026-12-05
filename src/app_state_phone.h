@@ -3,7 +3,7 @@
 #pragma once
 #include "app.h"
 
-namespace muisc {
+namespace mousiki {
 
 struct App::PhoneState {
     double angle = 0.0;       // the phone's disk: its own turn at speed 0.10
@@ -19,4 +19,4 @@ struct App::PhoneState {
     std::chrono::steady_clock::time_point clear_armed{};   // CLEAR QUEUE tapped once: a second tap within 5 s clears
 };
 
-} // namespace muisc
+} // namespace mousiki

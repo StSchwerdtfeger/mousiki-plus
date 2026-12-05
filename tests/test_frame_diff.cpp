@@ -8,7 +8,7 @@
 #include "terminal_ui.h"
 #include "test_framework.h"
 
-using namespace muisc;
+using namespace mousiki;
 
 namespace {
 
@@ -30,15 +30,24 @@ struct Screen {
     Cell& at(int r, int c) { return cells[static_cast<size_t>(r) * w + c]; }
     void blank(int r, int c) { at(r, c) = Cell(); }
     void put(const std::string& ch, int width) {
-        if (row < 0 || row >= h || col < 0 || col + width > w) { col += width; return; }
+        if (row < 0 || row >= h || col < 0 || col + width > w) {
+            col += width;
+            return;
+        }
         // writing over one half of a wide glyph blanks the other half
         for (int k = 0; k < width; ++k) {
             const int c = col + k;
             if (at(row, c).cont && c > 0) blank(row, c - 1);
             if (c + 1 < w && at(row, c + 1).cont && k == width - 1) blank(row, c + 1);
         }
-        at(row, col).ch = ch; at(row, col).style = style; at(row, col).cont = false;
-        if (width == 2) { at(row, col + 1).ch.clear(); at(row, col + 1).style = style; at(row, col + 1).cont = true; }
+        at(row, col).ch = ch;
+        at(row, col).style = style;
+        at(row, col).cont = false;
+        if (width == 2) {
+            at(row, col + 1).ch.clear();
+            at(row, col + 1).style = style;
+            at(row, col + 1).cont = true;
+        }
         col += width;
     }
     void feed(const std::string& d) {
@@ -81,11 +90,20 @@ struct Screen {
     }
 };
 
-struct Glyph { std::string text; int width; };
-struct LCell { Glyph g; int style; };
+struct Glyph {
+    std::string text;
+    int width;
+};
+struct LCell {
+    Glyph g;
+    int style;
+};
 
 uint32_t rng_state = 1;
-uint32_t rnd() { rng_state = rng_state * 1664525u + 1013904223u; return rng_state >> 8; }
+uint32_t rnd() {
+    rng_state = rng_state * 1664525u + 1013904223u;
+    return rng_state >> 8;
+}
 
 const char* kStyles[] = {"", "\x1b[38;2;10;20;30m", "\x1b[38;2;200;100;50m", "\x1b[38;5;99m", "\x1b[1m", "\x1b[1m\x1b[38;2;1;2;3m"};
 constexpr int kNumStyles = 6;
@@ -93,8 +111,14 @@ constexpr int kNumStyles = 6;
 std::string utf8(uint32_t cp) {
     std::string s;
     if (cp < 0x80) s += static_cast<char>(cp);
-    else if (cp < 0x800) { s += static_cast<char>(0xC0 | (cp >> 6)); s += static_cast<char>(0x80 | (cp & 0x3F)); }
-    else { s += static_cast<char>(0xE0 | (cp >> 12)); s += static_cast<char>(0x80 | ((cp >> 6) & 0x3F)); s += static_cast<char>(0x80 | (cp & 0x3F)); }
+    else if (cp < 0x800) {
+        s += static_cast<char>(0xC0 | (cp >> 6));
+        s += static_cast<char>(0x80 | (cp & 0x3F));
+    } else {
+        s += static_cast<char>(0xE0 | (cp >> 12));
+        s += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+        s += static_cast<char>(0x80 | (cp & 0x3F));
+    }
     return s;
 }
 
@@ -138,7 +162,10 @@ std::string render(const std::vector<LCell>& v) {
 
 std::string body_of(const std::vector<std::string>& lines) {
     std::string b;
-    for (size_t i = 0; i < lines.size(); ++i) { b += lines[i]; if (i + 1 < lines.size()) b += "\n"; }
+    for (size_t i = 0; i < lines.size(); ++i) {
+        b += lines[i];
+        if (i + 1 < lines.size()) b += "\n";
+    }
     return b;
 }
 
@@ -174,7 +201,11 @@ TEST(frame_diff_gives_the_same_screen_as_sending_the_changed_lines_whole) {
                             const size_t i = rnd() % cells.size();
                             const int w0 = cells[i].g.width;
                             if (w0 == 1) cells[i].g = random_glyph(false);
-                            else { Glyph g = random_glyph(true); if (g.width == 1) g = {" ", 1}; cells[i].g = g; }
+                            else {
+                                Glyph g = random_glyph(true);
+                                if (g.width == 1) g = {" ", 1};
+                                cells[i].g = g;
+                            }
                         }
                         break;
                     }
@@ -221,7 +252,10 @@ TEST(frame_diff_gives_the_same_screen_as_sending_the_changed_lines_whole) {
             if (!same) {   // (one line of detail for the first failure)
                 for (int r = 0; r < H && !same; ++r)
                     for (int c = 0; c < W; ++c)
-                        if (!(s_full.at(r, c) == s_diff.at(r, c))) { CHECK_EQ(r * 1000 + c, -1); break; }
+                        if (!(s_full.at(r, c) == s_diff.at(r, c))) {
+                            CHECK_EQ(r * 1000 + c, -1);
+                            break;
+                        }
             }
             CHECK(same);
             CHECK(diff_out.size() <= whole_out.size());
@@ -270,7 +304,8 @@ TEST(frame_diff_sends_a_line_whole_when_it_has_another_escape_sequence_or_a_wide
     diff_frame_lines(hole_b, prev, out);
     CHECK_EQ(out, "\x1b[1;1H\x1b[0m" + hole_b);
     const std::string wide_a = "\xe3\x81\x82 hello", wide_b = "\xe3\x81\x82 hellX";   // "あ hello": the wide glyph in front is not counted as one column
-    prev.clear(); out.clear();
+    prev.clear();
+    out.clear();
     diff_frame_lines(wide_a, prev, out);
     diff_frame_lines(wide_b, prev, out);
     CHECK_EQ(out, "\x1b[1;1H\x1b[0m" + wide_b);
@@ -318,7 +353,8 @@ TEST(frame_diff_sends_a_small_part_of_a_line_whose_middle_animates) {
     for (int t = 1; t <= 40; ++t) {
         const std::vector<std::string> next = frame(t);
         std::string out, whole;
-        for (int r = 0; r < 3; ++r) if (next[r] != cur[r]) whole += "\x1b[" + std::to_string(r + 1) + ";1H\x1b[0m" + next[r];
+        for (int r = 0; r < 3; ++r)
+            if (next[r] != cur[r]) whole += "\x1b[" + std::to_string(r + 1) + ";1H\x1b[0m" + next[r];
         CHECK(diff_frame_lines(body_of(next), prev, out));
         s_full.feed(whole);
         s_diff.feed(out);

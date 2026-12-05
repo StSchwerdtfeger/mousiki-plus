@@ -30,14 +30,21 @@
 #include <vector>
 #include <string>
 
-namespace muisc {
+namespace mousiki {
 // (src/settings.cpp) the player's oscilloscope / spectrogram settings in config.txt, for Share Profiles
 bool read_player_viz(VizPrefs& out);
 bool write_player_viz(const VizPrefs& v);
 // (settings.cpp) the Remote App lines of config.txt, and the upgrade backup of the config files
 #ifndef MOUSIKI_REMOTE_APP_CONFIG
 #define MOUSIKI_REMOTE_APP_CONFIG
-struct RemoteAppConfig { bool enabled = false; int port = 4747; std::string pin; bool cli = false; std::string hosts; bool shared = false; };
+struct RemoteAppConfig {
+    bool enabled = false;
+    int port = 4747;
+    std::string pin;
+    bool cli = false;
+    std::string hosts;
+    bool shared = false;
+};
 #endif
 RemoteAppConfig read_remote_app();
 bool write_remote_app(RemoteAppConfig& rc);
@@ -45,70 +52,71 @@ std::string config_stamp_line();
 bool backup_config_if_older(const std::filesystem::path& p);
 }
 
-namespace muisc::radio {
+namespace mousiki::radio {
 
 struct RadioSettings : VizPrefs {
     // --- colours ----------------------------------------------------------------------------------
     std::string border_top = "141";
     std::string border_bottom = "212";          // the frame fades from border_top (top) to border_bottom (bottom)
-    bool border_smooth = true;                  // BorderGradient=smooth|rough: smooth fades the frame line by line; rough = only the bottom border line takes border_bottom
+    bool border_smooth = true; // BorderGradient=smooth|rough: smooth fades the frame line by line; rough = only the bottom border line takes border_bottom
 
-    std::string on_air_upper_left = "141";      // ON AIR sign: gradient from the upper left ...
-    std::string on_air_bottom_right = "212";     // ... to the bottom right (plus the travelling colour wave)
+    std::string on_air_upper_left = "141"; // ON AIR sign: gradient from the upper left ...
+    std::string on_air_bottom_right = "212"; // ... to the bottom right (plus the travelling colour wave)
 
-    std::string meta_key = "117";               // station info labels ("Station", "Title" ...)
-    std::string meta_val = "231";               // station info values (also the station name next to the needle)
+    std::string meta_key = "117"; // station info labels ("Station", "Title" ...)
+    std::string meta_val = "231"; // station info values (also the station name next to the needle)
 
-    std::string viz_left = "141";               // FFT spectrum, left edge
-    std::string viz_center;                     // optional middle stop (config file only); empty = plain left -> right
-    std::string viz_right = "212";               // FFT spectrum, right edge
+    std::string viz_left = "141"; // FFT spectrum, left edge
+    std::string viz_center; // optional middle stop (config file only); empty = plain left -> right
+    std::string viz_right = "212"; // FFT spectrum, right edge
 
-    std::string osci_left = "141";              // oscilloscope, left edge
-    std::string osci_right = "212";              // oscilloscope, right edge
+    std::string osci_left = "141"; // oscilloscope, left edge
+    std::string osci_right = "212"; // oscilloscope, right edge
 
-    std::string freq_line = "141";              // the frequency line and its ticks
-    std::string freq_mhz = "246";                 // the numbers (88 92 96 ...) and the small dots for stations
+    std::string freq_line = "141"; // the frequency line and its ticks
+    std::string freq_mhz = "246"; // the numbers (88 92 96 ...) and the small dots for stations
 
-    std::string preset_inactive_fg = "246";       // PRESETS pane: key slots that have no station ("5 -")
+    std::string preset_inactive_fg = "246"; // PRESETS pane: key slots that have no station ("5 -")
     std::string preset_inactive_bg;
-    std::string preset_key_fg = "253";          // PRESETS pane: the short-cut key letters (1 2 ... e r t d f g)
+    std::string preset_key_fg = "253"; // PRESETS pane: the short-cut key letters (1 2 ... e r t d f g)
 
-    std::string volume_current = "212";         // the "#" of the volume bar
-    std::string volume_possible = "60";        // the "-" of the volume bar
+    std::string volume_current = "212"; // the "#" of the volume bar
+    std::string volume_possible = "60"; // the "-" of the volume bar
 
     // Search bar input (the "/s:" box and the other "Search:" rows). Empty = follow LIST INACTIVE FG/BG,
     // which is what these bars always looked like; "0" = explicit terminal default.
-    std::string search_fg;                      // typed query: FG / BG, behind the query text only
+    std::string search_fg; // typed query: FG / BG, behind the query text only
     std::string search_bg;
-    std::string search_inactive_fg;             // the rest of the bar (prefix, empty field)
+    std::string search_inactive_fg; // the rest of the bar (prefix, empty field)
     std::string search_inactive_bg;
 
-    std::string list_fg = "253";                // STATIONS rows (and the station names in PRESETS)
+    std::string list_fg = "253"; // STATIONS rows (and the station names in PRESETS)
     std::string list_bg;
-    std::string list_playing_fg = "84";        // the tuned station
+    std::string list_playing_fg = "84"; // the tuned station
     std::string list_playing_bg;
-    std::string list_cursor_fg;                 // the hovered row
+    std::string list_cursor_fg; // the hovered row
     std::string list_cursor_bg = "60";
 
-    std::string tab_current = "212";             // settings screen: the current tab name "[GENERAL]" and the "< ↔ >" hint
-    std::string tab_other = "246";                // settings screen: the other tab names
+    std::string tab_current = "212"; // settings screen: the current tab name "[GENERAL]" and the "< ↔ >" hint
+    std::string tab_other = "246"; // settings screen: the other tab names
 
-    std::string focus = "246";                    // FOCUS: the pane focus indicator "\u25c0" after a pane's title (default = header)
-    std::string header = "246";                   // secondary text (see the top of this file)
-    std::string legend = "141";                  // key command legends (see the top of this file)
-    std::string legend_cmd = "213";              // the descriptions behind the keys of those legends ("Close" in "[ESC] Close")
+    std::string focus = "246"; // FOCUS: the pane focus indicator "\u25c0" after a pane's title (default = header)
+    std::string header = "246"; // secondary text (see the top of this file)
+    std::string legend = "141"; // key command legends (see the top of this file)
+    std::string legend_cmd = "213"; // the descriptions behind the keys of those legends ("Close" in "[ESC] Close")
 
     // --- looks / tuning (config file only for now; the settings screen has the colours only) ----------
     // --- the GENERAL tab ---------------------------------------------------------------------------
-    bool on_air_ascii = true;                   // the ON AIR sign (with its colour wave)
-    int top_pane_style = 0;                     // TopPaneStyle= (0-6, as the player's): one box, three panes I / II / III, two panes, gap, three panes T
-    int thick_borders = 0;                      // ThickBorders= (0-1): thin, or thick lines with thick round corners (font "Mousiki Corners") and bold pane titles
-    bool sharp_corners = false;                 // SharpCorners=: sharp corners (┌ ┐ └ ┘) for all frames; the Settings screen (sharp by itself) gets the round ones
-    bool sign_border = false;                   // the " : : " column between the ON AIR / OFF AIR sign and the station info (false, the default: none, the sign sits in the middle of that space)
-    bool pulse_wave = true;                     // the faint circle burst behind the sign
-    bool dummy_buttons = true;                  // the <<< MUTE >>> boxes next to the frequency band
-    bool volume_gradient = false;               // "gradient" right of the Volume indicator: the filled bar takes the oscilloscope colours (osci_left -> osci_right)
-    int volume_indicator = 4;                   // what the VOLUME BAR is drawn with: 0 "#", 1 "⠶", 2 "⣿", 3 "⡾⣽", 4 "disk" (volume_bar.h; the default: the animation)
+    bool on_air_ascii = true; // the ON AIR sign (with its colour wave)
+    int top_pane_style = 0; // TopPaneStyle= (0-6, as the player's): one box, three panes I / II / III, two panes, gap, three panes T
+    int thick_borders = 0; // ThickBorders= (0-1): thin, or thick lines with thick round corners (font "Mousiki Corners") and bold pane titles
+    bool sharp_corners = false; // SharpCorners=: sharp corners (┌ ┐ └ ┘) for all frames; the Settings screen (sharp by itself) gets the round ones
+    bool sign_border =
+        false; // the " : : " column between the ON AIR / OFF AIR sign and the station info (false, the default: none, the sign sits in the middle of that space)
+    bool pulse_wave = true; // the faint circle burst behind the sign
+    bool dummy_buttons = true; // the <<< MUTE >>> boxes next to the frequency band
+    bool volume_gradient = false; // "gradient" right of the Volume indicator: the filled bar takes the oscilloscope colours (osci_left -> osci_right)
+    int volume_indicator = 4; // what the VOLUME BAR is drawn with: 0 "#", 1 "⠶", 2 "⣿", 3 "⡾⣽", 4 "disk" (volume_bar.h; the default: the animation)
     // Multi-Viz: on a wide screen the scope block is split into up to three panes side by side (about 40 columns each). The picks:
     // mv_main 0 = the scope block as Osci/sphere shows it (Viz Field), 1 sphere, 2 oscilloscope, 3 spectrogram, 5 MilkDrop, 6 Chladni;
     // mv_2 / mv_3 0 = off, else the same visuals. A visual that another pane shows already is not drawn twice.
@@ -116,38 +124,41 @@ struct RadioSettings : VizPrefs {
     int mv_main = 0;
     int mv_2 = 3;
     int mv_3 = 0;
-    int scope_mode = 0;                         // right of the station info: 0 = oscilloscope, 1 = sphere, 2 = off, 3 = spectrogram, 4 = MilkDrop, 5 = Chladni; default: the oscilloscope
+    int scope_mode =
+        0; // right of the station info: 0 = oscilloscope, 1 = sphere, 2 = off, 3 = spectrogram, 4 = MilkDrop, 5 = Chladni; default: the oscilloscope
     // The MilkDrop visuals (src/milkdrop.h) in the scope block: ANIMA/VIZ -> MILKDROP and the visuals overlay (":"). The radio's own values (radio_config.txt),
     // the same keys as the player's config.txt; MilkDropPresets= is the player's (one preset folder for all modes, read at the start).
     bool use_milkdrop = true;
-    int md_win_res = 1280;   // MilkDropWindowResolution=: the pixels across of the MilkDrop window's pictures
+    int md_win_res = 1280; // MilkDropWindowResolution=: the pixels across of the MilkDrop window's pictures
     int md_fps = 30, md_res = 480, md_secs = 25, md_cut_sens = 20, md_transition = 3;
-    bool md_lock = false;   // MilkDropLockPreset=: the preset stays (kept for the next start)
-    std::string md_gpu;   // MilkDropGpu=: "" = automatic, else the card (Linux: its render node, e.g. renderD129)
+    bool md_lock = false; // MilkDropLockPreset=: the preset stays (kept for the next start)
+    std::string md_gpu; // MilkDropGpu=: "" = automatic, else the card (Linux: its render node, e.g. renderD129)
     bool md_shuffle = true, md_hard_cuts = true, md_show_name = true;
     // the same options as the player's ":" overlay (the same config keys): the shortest time between hard cuts, the random spread of a preset's time,
     // the warp mesh (0 low .. 3 very high), aspect correction, a clean start per preset, and only the favourites in the list
     int md_hcd = 20, md_var = 0, md_mesh = 1;
-    int md_ratio = 0;   // MilkDropAspectRatio= (milkdrop_ratio_name)
+    int md_ratio = 0; // MilkDropAspectRatio= (milkdrop_ratio_name)
     bool md_aspect = true, md_clean = false, md_fav_shuffle = false;
-    std::string md_default_preset;   // MilkDropDefaultPreset=: the preset the visuals start with (a .milk file; "" = one from the list)
+    std::string md_default_preset; // MilkDropDefaultPreset=: the preset the visuals start with (a .milk file; "" = one from the list)
     int md_bright = 50, md_sat = 100, md_contrast = 0;
-    int md_dither = 0;   // MilkDropDither=: the pattern of the dots where the effect dithers (0 auto .. kDitherPatterns - 1; video_fx.h)
+    int md_dither = 0; // MilkDropDither=: the pattern of the dots where the effect dithers (0 auto .. kDitherPatterns - 1; video_fx.h)
     // (above:) MilkDropBrightness= / MilkDropSaturation= / MilkDropContrast=: 0 .. 100 %, steps of 5 (50 / 100 / 0 = as drawn)
-    std::string md_shuffle_folder;   // MilkDropShuffleFolder=: the folder that "Shuffle Favourites" plays from ("" = Favourites, "Recommended", or a folder made in the preset overlay)
+    std::string
+        md_shuffle_folder; // MilkDropShuffleFolder=: the folder that "Shuffle Favourites" plays from ("" = Favourites, "Recommended", or a folder made in the preset overlay)
     // a video effect over the pictures (MilkDropEffect=, MilkDropEffectOn=: off keeps the choice) and the Sixel colours (MilkDropSixelColors=: fixed or taken from each picture)
     int md_fx = 0;
     bool md_fx_on = true, md_fixed_colors = false;
-    std::vector<std::string> md_extra;   // the player's MilkDropExtraPresets= lines (more preset folders)
-    std::string md_presets;    bool element_visualizer = true;             // the FFT spectrum under the station info
-    bool stereo = true;                         // false = fold left + right to mono
+    std::vector<std::string> md_extra; // the player's MilkDropExtraPresets= lines (more preset folders)
+    std::string md_presets;
+    bool element_visualizer = true; // the FFT spectrum under the station info
+    bool stereo = true; // false = fold left + right to mono
     // Which mode Mousiki starts in ("player" / "radio"): the same setting as the music player's, kept in ITS config.txt
     // (StartMode=); the radio only reads and writes that one line (player_start_mode() / set_player_start_mode()).
-    std::string start_mode = "player";   // "player" | "radio" | "audiobook"
+    std::string start_mode = "player"; // "player" | "radio" | "audiobook"
     // Mode switch (SHIFT and + / SHIFT and -): which modes are on and in which order they follow each other. The same values as
     // the player's (UseModePlayer / UseModeRadio / UseModeAudiobook / ModeOrder in ITS config.txt); one mode is always on.
-    bool use_mode[3] = {true, true, true};      // player, radio, audio book
-    int mode_order[3] = {0, 1, 2};              // a permutation of 0..2
+    bool use_mode[3] = {true, true, true}; // player, radio, audio book
+    int mode_order[3] = {0, 1, 2}; // a permutation of 0..2
     // AudioBookPath= of the player's config.txt (shown in this program's PATHS tab so it is reachable from every mode).
     std::string audiobook_path;
     // Black Background: the terminal's background is black while Mousiki runs. One value with the player, in ITS config.txt
@@ -166,9 +177,9 @@ struct RadioSettings : VizPrefs {
     // one value for all modes, kept in the player's config.txt (read at the start, written when the settings are saved)
     bool use_terminal_settings = false, full_screen = false, reduce_motion = true, update_check = true;
     bool latin_macrons = false, latin_wo = false;
-    int term_cols = 120, term_rows = 32;        // TerminalCols= / TerminalRows= (0 = leave the terminal as it is)
-    int latin_hanzi = 0;                        // LatinHanziDefault=: 0 leave, 1 read as Chinese, 2 read as Japanese
-    bool media_keys = true;                     // MediaKeys= in the player's config.txt (one value for all modes; read at the start)
+    int term_cols = 120, term_rows = 32; // TerminalCols= / TerminalRows= (0 = leave the terminal as it is)
+    int latin_hanzi = 0; // LatinHanziDefault=: 0 leave, 1 read as Chinese, 2 read as Japanese
+    bool media_keys = true; // MediaKeys= in the player's config.txt (one value for all modes; read at the start)
     bool terminal_default_font = false;
     std::string terminal_font = "Cascadia Mono";
     // Remote App (GENERAL -> REMOTE / UPDATES; RemoteApp= / RemoteAppPort= / RemoteAppPin= in the player's config.txt, one value for both):
@@ -176,61 +187,62 @@ struct RadioSettings : VizPrefs {
     bool remote_app = false;
     int remote_port = 4747;
     std::string remote_pin;
-    std::string remote_hosts;      // config.txt RemoteAppHosts=
-    bool remote_cli = false;      // config.txt RemoteAppCli=true: /api/cli
-    bool remote_shared = false;   // config.txt RemoteAppSharedRange=true: 100.64.0.0/10 counts as the home network
-    bool use_osci = true;                       // GENERAL "Use oscilloscope": false = never in the scope block / "." cycle
-    bool use_spectro = true;                    // GENERAL "Use spectrogram": the same for the spectrogram
-    bool use_sphere = true;                     // "Use Sphere": the same for the sphere (it stays as the last resort when everything is off)
-    int viz_order[5] = {0, 1, 2, 3, 4};         // the order of the "." cycle: 0 osci, 1 sphere, 2 spectro, 3 milkdrop, 4 chladni (VizOrder=osci,sphere,spectro,milkdrop,chladni)
-    bool use_chladni = true;                    // ANIMA/VIZ "Use Chladni": the Chladni figures (the settings themselves are VizPrefs::chladni)
-    int window_bar = 0;                         // ExtraWindowBar= in the player's config.txt (one value for all modes): 0 always, 1 auto, 2 never
-    int proc_threads = 0;                       // ProcessingThreads= in the player's config.txt (one value for all modes): 0 = auto, else 1..16 threads for the pictures
-    bool pause_fade = true;                     // PauseFade= in the player's config.txt (one value for all modes): the pause fades over about 8 ms
-    bool auto_play = false;                     // AutoPlay= in the player's config.txt: the radio tunes the station it was left on at the start
-    std::string last_station;                   // LastStation=: the name of the station that was tuned last (what Auto-Play tunes)
+    std::string remote_hosts; // config.txt RemoteAppHosts=
+    bool remote_cli = false; // config.txt RemoteAppCli=true: /api/cli
+    bool remote_shared = false; // config.txt RemoteAppSharedRange=true: 100.64.0.0/10 counts as the home network
+    bool use_osci = true; // GENERAL "Use oscilloscope": false = never in the scope block / "." cycle
+    bool use_spectro = true; // GENERAL "Use spectrogram": the same for the spectrogram
+    bool use_sphere = true; // "Use Sphere": the same for the sphere (it stays as the last resort when everything is off)
+    int viz_order[5] = {0, 1, 2, 3,
+                        4}; // the order of the "." cycle: 0 osci, 1 sphere, 2 spectro, 3 milkdrop, 4 chladni (VizOrder=osci,sphere,spectro,milkdrop,chladni)
+    bool use_chladni = true; // ANIMA/VIZ "Use Chladni": the Chladni figures (the settings themselves are VizPrefs::chladni)
+    int window_bar = 0; // ExtraWindowBar= in the player's config.txt (one value for all modes): 0 always, 1 auto, 2 never
+    int proc_threads = 0; // ProcessingThreads= in the player's config.txt (one value for all modes): 0 = auto, else 1..16 threads for the pictures
+    bool pause_fade = true; // PauseFade= in the player's config.txt (one value for all modes): the pause fades over about 8 ms
+    bool auto_play = false; // AutoPlay= in the player's config.txt: the radio tunes the station it was left on at the start
+    std::string last_station; // LastStation=: the name of the station that was tuned last (what Auto-Play tunes)
     // The help wizard (SHIFT+w): false means it has never been shown here, so
     // the first start of the radio after an install opens it by itself. Set
     // and written the first time it is closed, exactly like the player's
     // WizardSeen -- the two modes count separately, so each greets once.
     bool wizard_seen = false;
-    bool normalize = true;                      // loudness normalisation (SHIFT+v overlay, `v` toggles)
-    double normalize_target_lufs = -16.0;       // -40 .. 0
-    double normalize_max_boost_db = 9.0;        // 0 .. 24
+    bool normalize = true; // loudness normalisation (SHIFT+v overlay, `v` toggles)
+    double normalize_target_lufs = -16.0; // -40 .. 0
+    double normalize_max_boost_db = 9.0; // 0 .. 24
     // Equaliser (SHIFT+e overlay): the player's 10-band EQ with its presets; own values, saved in radio_config.txt.
     bool eq_enabled = false;
     EqGains eq_gains = {};
     std::vector<EqCustomPreset> eq_custom_presets;
-    double gradient_wave_speed = 0.25;          // ON AIR sign colour wave, cycles per second
-    int scope_vivid = 0;                        // oscilloscope gradient vividness (braille and image), 0 .. 150 in steps of 5 (%)
-    int spectro_vivid = 0;                      // spectrogram gradient vividness, 0 .. 150 in steps of 5 (%)
-    bool spectro_history = true;                // Keep Spectrogram History: the analysis runs while a station is tuned, shown or not
-    int bars_vivid = 0;                         // spectrum bars gradient vividness, 0 .. 150 in steps of 5 (%): fuller, brighter colours (0 = as before)
-    int on_air_vivid = 0;                       // ON / OFF AIR sign gradient vividness, 0 .. 150 in steps of 5 (%): fuller and brighter colours (0 = as before)
-    double pulse_wave_speed = 0.125;            // circle burst behind the sign, loops per second (independent of the colour wave)
-    bool playback_shuffle = true;               // station surf mode: true = shuffle (S), false = list (L); `m` toggles
+    double gradient_wave_speed = 0.25; // ON AIR sign colour wave, cycles per second
+    int scope_vivid = 0; // oscilloscope gradient vividness (braille and image), 0 .. 150 in steps of 5 (%)
+    int spectro_vivid = 0; // spectrogram gradient vividness, 0 .. 150 in steps of 5 (%)
+    bool spectro_history = true; // Keep Spectrogram History: the analysis runs while a station is tuned, shown or not
+    int bars_vivid = 0; // spectrum bars gradient vividness, 0 .. 150 in steps of 5 (%): fuller, brighter colours (0 = as before)
+    int on_air_vivid = 0; // ON / OFF AIR sign gradient vividness, 0 .. 150 in steps of 5 (%): fuller and brighter colours (0 = as before)
+    double pulse_wave_speed = 0.125; // circle burst behind the sign, loops per second (independent of the colour wave)
+    bool playback_shuffle = true; // station surf mode: true = shuffle (S), false = list (L); `m` toggles
     // --- the PATHS tab (empty = the default; see StoragePaths below) -----------------------------------
-    std::string stations_path;                  // station lists: <path>/stations/stations.txt + <path>/station_lists/stationlists.txt
-    std::string presets_path;                   // <path>/presets/presets.txt
-    std::string download_path;                  // recordings (y) + YouTube downloads go to <path>/radio_downloads
-    bool download_same_as_player = true;        // true: use the music player's download folder instead
-    std::string history_path;                   // <path>/radio_history/history_radio.txt
+    std::string stations_path; // station lists: <path>/stations/stations.txt + <path>/station_lists/stationlists.txt
+    std::string presets_path; // <path>/presets/presets.txt
+    std::string download_path; // recordings (y) + YouTube downloads go to <path>/radio_downloads
+    bool download_same_as_player = true; // true: use the music player's download folder instead
+    std::string history_path; // <path>/radio_history/history_radio.txt
     // --- sleep timer (SHIFT+z overlay) and the REFERENCE tab ------------------------------------------
-    bool marquee = true;                        // GENERAL tab: a station name that is too long scrolls; false = cut off with "..."
-    bool tune_noise = false;                    // GENERAL tab: static that fades in / out when another station is tuned
+    bool marquee = true; // GENERAL tab: a station name that is too long scrolls; false = cut off with "..."
+    bool tune_noise = false; // GENERAL tab: static that fades in / out when another station is tuned
     // GENERAL tab: how much of the tuned station is kept for pause / rewind / recording from the past, as an index into
     // kTimeshiftMinutes (5 / 15 / 30 / 45 / 60 min). Kept on disk: 11.5 MB per minute.
     int timeshift_idx = 2;
-    bool menu_classic = false;                  // the "<" menus overlay shows the classic category boxes instead of the tree (SHIFT+t there)
-    bool sleep_fade = true;                     // the sleep timer fades the volume out before it stops the stream
-    std::map<std::string, std::string> keys;    // rebound keys by action id (kKeyActions); absent = the default
-    int visualizer_fluidity = 10;               // 1-10, higher = smoother / slower rise
-    int visualizer_degradation_speed = 8;       // 1 (slow fade) - 10 (near-instant)
-    int visualizer_viscosity = 3;               // 0 (bars independent) - 10 (heavy neighbour blending)
-    int bars_style = 1;                         // 0 classic, 1 Hi-Fi (hifi_bars.h)
-    int hifi_resolution = 0;                    // Hi-Fi: 0 fine, 1 rough
-    int hifi_channels = 0;                      // Hi-Fi: 0 stereo, 1 mono
-    int hifi_fluidity = 10;                     // the Hi-Fi style keeps its own three bar values (visualizer_* are the Classic ones)
+    bool menu_classic = false; // the "<" menus overlay shows the classic category boxes instead of the tree (SHIFT+t there)
+    bool sleep_fade = true; // the sleep timer fades the volume out before it stops the stream
+    std::map<std::string, std::string> keys; // rebound keys by action id (kKeyActions); absent = the default
+    int visualizer_fluidity = 10; // 1-10, higher = smoother / slower rise
+    int visualizer_degradation_speed = 8; // 1 (slow fade) - 10 (near-instant)
+    int visualizer_viscosity = 3; // 0 (bars independent) - 10 (heavy neighbour blending)
+    int bars_style = 1; // 0 classic, 1 Hi-Fi (hifi_bars.h)
+    int hifi_resolution = 0; // Hi-Fi: 0 fine, 1 rough
+    int hifi_channels = 0; // Hi-Fi: 0 stereo, 1 mono
+    int hifi_fluidity = 10; // the Hi-Fi style keeps its own three bar values (visualizer_* are the Classic ones)
     int hifi_degradation = 8;
     int hifi_viscosity = 3;
     int& bar_fluidity() { return bars_style == 1 ? hifi_fluidity : visualizer_fluidity; }
@@ -239,22 +251,22 @@ struct RadioSettings : VizPrefs {
     int bar_fluidity() const { return bars_style == 1 ? hifi_fluidity : visualizer_fluidity; }
     int bar_degradation() const { return bars_style == 1 ? hifi_degradation : visualizer_degradation_speed; }
     int bar_viscosity() const { return bars_style == 1 ? hifi_viscosity : visualizer_viscosity; }
-    int hifi_adapt = 1;                         // Hi-Fi: the height adapts to the song
-    int hifi_split = 1;                         // Hi-Fi: an empty dot column between the channels
-    int hifi_scale = 2;                         // Hi-Fi height: 0 full, 1 medium, 2 low
-    int hifi_fscale = 2;                        // Hi-Fi: the frequency scale (0 linear, 1 logarithmic, 2 mel, 3 bark, 4 erb)
-    int hifi_gain = -2;                         // Hi-Fi: dB, -20 .. 20
-    int hifi_range = 68;                        // Hi-Fi: dB from the bottom to the top, 40 .. 100
-    int hifi_color = 0;                         // Hi-Fi: 0 gradient, 1 corresponding (the spectrogram's colours by height)
+    int hifi_adapt = 1; // Hi-Fi: the height adapts to the song
+    int hifi_split = 1; // Hi-Fi: an empty dot column between the channels
+    int hifi_scale = 2; // Hi-Fi height: 0 full, 1 medium, 2 low
+    int hifi_fscale = 2; // Hi-Fi: the frequency scale (0 linear, 1 logarithmic, 2 mel, 3 bark, 4 erb)
+    int hifi_gain = -2; // Hi-Fi: dB, -20 .. 20
+    int hifi_range = 68; // Hi-Fi: dB from the bottom to the top, 40 .. 100
+    int hifi_color = 0; // Hi-Fi: 0 gradient, 1 corresponding (the spectrogram's colours by height)
     // (the oscilloscope / spectrogram settings -- osci_set, osci_style, osci_mode, gfx_protocol, spectro ... -- are the VizPrefs base)
 
-    std::string box_upper_left = "╭";      // ╭
-    std::string box_upper_right = "╮";     // ╮
-    std::string box_lower_left = "╰";      // ╰
-    std::string box_lower_right = "╯";     // ╯
-    std::string box_vertical = "│";        // │
-    std::string box_horizontal = "─";      // ─
-    std::string list_separator = "|";           // between the columns of the lists
+    std::string box_upper_left = "╭"; // ╭
+    std::string box_upper_right = "╮"; // ╮
+    std::string box_lower_left = "╰"; // ╰
+    std::string box_lower_right = "╯"; // ╯
+    std::string box_vertical = "│"; // │
+    std::string box_horizontal = "─"; // ─
+    std::string list_separator = "|"; // between the columns of the lists
 };
 
 // ---- the COLORS tab of the settings screen -------------------------------------------------------------
@@ -264,12 +276,14 @@ struct RadioSettings : VizPrefs {
 void theme_apply(RadioSettings& s, const themes::Theme& t);
 themes::Theme theme_capture(const RadioSettings& s, themes::Theme base);
 bool theme_matches(const RadioSettings& s, const themes::Theme& t);
-int theme_index(const RadioSettings& s, const std::vector<themes::Theme>& all);   // the theme `s` matches exactly, or -1
+int theme_index(const RadioSettings& s, const std::vector<themes::Theme>& all); // the theme `s` matches exactly, or -1
 
 struct ColorRowSpec {
-    const char* group;                          // "" = continuation of the group above
-    const char* label1; std::string RadioSettings::* field1;
-    const char* label2; std::string RadioSettings::* field2;
+    const char* group; // "" = continuation of the group above
+    const char* label1;
+    std::string RadioSettings::*field1;
+    const char* label2;
+    std::string RadioSettings::*field2;
 };
 extern const ColorRowSpec kColorRows[];
 extern const int kColorRowCount;
@@ -280,7 +294,7 @@ constexpr int kColorRowsAboveDivider = 7;
 // SMOOTHNESS (rough / smooth), rows 3.. = the other colour rows. color_field() and the theme creator count colour rows alone.
 inline int color_row_of_tab(int t) { return t == 1 ? 0 : (t >= 3 ? t - 2 : -1); }
 inline int tab_row_of_color(int c) { return c == 0 ? 1 : c + 2; }
-inline int color_tab_row_count() { return kColorRowCount + 2; }   // + THEME + SMOOTHNESS
+inline int color_tab_row_count() { return kColorRowCount + 2; } // + THEME + SMOOTHNESS
 
 // Cell (row, col 0/1) of the COLORS tab, or nullptr if that row has no such cell.
 std::string* color_field(RadioSettings& s, int row, int col);
@@ -288,60 +302,171 @@ const std::string* color_field(const RadioSettings& s, int row, int col);
 
 // The ids of the rows of the GENERAL and ANIMA/VIZ tabs.
 enum RsId {
-    kRsPlayback, kRsStartMode, kRsUseModePlayer, kRsUseModeRadio, kRsUseModeBook, kRsModeOrder1, kRsModeOrder2, kRsModeOrder3, kRsBlackBg, kRsShareProfiles, kRsRemoteApp,
-    kRsPaneStyle, kRsSharpCorners, kRsThickBorders, kRsOnAir, kRsSignBorder, kRsPulse, kRsDummy, kRsVolIndicator, kRsVisualizer, kRsStereo, kRsNormalize, kRsTuneNoise, kRsMarquee, kRsTimeshift, kRsUseOsci, kRsUseSpectro,
-    kRsGradSpeed, kRsPulseSpeed, kRsSignVivid, kRsBarsVivid, kRsFluidity, kRsDegr, kRsVisc, kRsBehavior, kRsBarStyle, kRsHifiRes, kRsHifiChan, kRsHifiColor, kRsHifiScale, kRsHifiAdapt, kRsHifiSplit, kRsHifiFScale, kRsHifiGain, kRsHifiRange,
-    kRsScope, kRsOsciStyle, kRsMultiViz, kRsMvMain, kRsMvSecond, kRsMvThird,
-    kRsUseMilkdrop, kRsMdFps, kRsMdRes, kRsMdGpu, kRsMdDuration, kRsMdShuffle, kRsMdBeat, kRsMdHardCuts, kRsMdTransition, kRsMdShowName,
-    kRsMdFavShuffle, kRsMdFolder, kRsMdBright, kRsMdSat, kRsMdContrast, kRsMdDither, kRsMdHcd, kRsMdVar, kRsMdMesh, kRsMdAspect, kRsMdRatio, kRsMdClean, kRsMdUseFx, kRsMdFx, kRsMdColors,
-    kRsMdPreset, kRsMdBrowse, kRsMdRandom, kRsMdLock,   // Default Preset ([ENTER] / [RIGHT]: the preset overlay, [d] clears it), Preset Overlay, Random Preset, Lock Preset
-    kRsAudioDevice,   // [ENTER]: the CHOOSE AUDIO DEVICE overlay
-    kRsCliScripts,    // [ENTER]: the script overlay
-    kRsUseTermSettings, kRsTermSize, kRsFullScreen, kRsReduceMotion, kRsUpdateNotice, kRsLatinMacrons, kRsLatinWo, kRsLatinHanzi,   // (the player's rows of the same name; one value for all modes)
-    kRsPauseFade, kRsAutoPlay,   // (the player's rows of the same name: PauseFade= / AutoPlay= in the player's config.txt, one value for all modes)
-    kRsUseSphere, kRsOrder1, kRsOrder2, kRsOrder3, kRsOrder4,   // Use Sphere; Viz Order 1..4 (the order of the "." cycle)
-    kRsMediaKeys,     // the system's media controls / media keys (MediaKeys= in the player's config.txt)
-    kRsScopeVivid, kRsSpectroVivid, kRsSpectroHistory,   // OSCI/SPECTRO SETTINGS: gradient vividness of the oscilloscope / spectrogram, Keep Spectrogram History (the player's rows of the same name)
-    kRsUseChladni, kRsOrder5,   // Use Chladni; Viz Order 5
-    kRsChStyle, kRsChShape, kRsChGrains, kRsChVoices, kRsChMorph, kRsChAgit, kRsChLineW, kRsChGlow, kRsChPersist, kRsChMinF, kRsChMaxF, kRsChComplex,
-    kRsChLayout, kRsChPalette, kRsChFps, kRsChThresh, kRsChUseFx, kRsChFx, kRsChDither, kRsChWinRes,   // the CHLADNI rows: chladni.h ChladniRow = kChStyle + (id - kRsChStyle)
-    kRsWindowBar,     // Extra Window Bar (ExtraWindowBar= in the player's config.txt, one value for all modes)
-    kRsProcThreads,   // Processing Threads (ProcessingThreads= in the player's config.txt, one value for all modes)
+    kRsPlayback,
+    kRsStartMode,
+    kRsUseModePlayer,
+    kRsUseModeRadio,
+    kRsUseModeBook,
+    kRsModeOrder1,
+    kRsModeOrder2,
+    kRsModeOrder3,
+    kRsBlackBg,
+    kRsShareProfiles,
+    kRsRemoteApp,
+    kRsPaneStyle,
+    kRsSharpCorners,
+    kRsThickBorders,
+    kRsOnAir,
+    kRsSignBorder,
+    kRsPulse,
+    kRsDummy,
+    kRsVolIndicator,
+    kRsVisualizer,
+    kRsStereo,
+    kRsNormalize,
+    kRsTuneNoise,
+    kRsMarquee,
+    kRsTimeshift,
+    kRsUseOsci,
+    kRsUseSpectro,
+    kRsGradSpeed,
+    kRsPulseSpeed,
+    kRsSignVivid,
+    kRsBarsVivid,
+    kRsFluidity,
+    kRsDegr,
+    kRsVisc,
+    kRsBehavior,
+    kRsBarStyle,
+    kRsHifiRes,
+    kRsHifiChan,
+    kRsHifiColor,
+    kRsHifiScale,
+    kRsHifiAdapt,
+    kRsHifiSplit,
+    kRsHifiFScale,
+    kRsHifiGain,
+    kRsHifiRange,
+    kRsScope,
+    kRsOsciStyle,
+    kRsMultiViz,
+    kRsMvMain,
+    kRsMvSecond,
+    kRsMvThird,
+    kRsUseMilkdrop,
+    kRsMdFps,
+    kRsMdRes,
+    kRsMdGpu,
+    kRsMdDuration,
+    kRsMdShuffle,
+    kRsMdBeat,
+    kRsMdHardCuts,
+    kRsMdTransition,
+    kRsMdShowName,
+    kRsMdFavShuffle,
+    kRsMdFolder,
+    kRsMdBright,
+    kRsMdSat,
+    kRsMdContrast,
+    kRsMdDither,
+    kRsMdHcd,
+    kRsMdVar,
+    kRsMdMesh,
+    kRsMdAspect,
+    kRsMdRatio,
+    kRsMdClean,
+    kRsMdUseFx,
+    kRsMdFx,
+    kRsMdColors,
+    kRsMdPreset,
+    kRsMdBrowse,
+    kRsMdRandom,
+    kRsMdLock, // Default Preset ([ENTER] / [RIGHT]: the preset overlay, [d] clears it), Preset Overlay, Random Preset, Lock Preset
+    kRsAudioDevice, // [ENTER]: the CHOOSE AUDIO DEVICE overlay
+    kRsCliScripts, // [ENTER]: the script overlay
+    kRsUseTermSettings,
+    kRsTermSize,
+    kRsFullScreen,
+    kRsReduceMotion,
+    kRsUpdateNotice,
+    kRsLatinMacrons,
+    kRsLatinWo,
+    kRsLatinHanzi, // (the player's rows of the same name; one value for all modes)
+    kRsPauseFade,
+    kRsAutoPlay, // (the player's rows of the same name: PauseFade= / AutoPlay= in the player's config.txt, one value for all modes)
+    kRsUseSphere,
+    kRsOrder1,
+    kRsOrder2,
+    kRsOrder3,
+    kRsOrder4, // Use Sphere; Viz Order 1..4 (the order of the "." cycle)
+    kRsMediaKeys, // the system's media controls / media keys (MediaKeys= in the player's config.txt)
+    kRsScopeVivid,
+    kRsSpectroVivid,
+    kRsSpectroHistory, // OSCI/SPECTRO SETTINGS: gradient vividness of the oscilloscope / spectrogram, Keep Spectrogram History (the player's rows of the same name)
+    kRsUseChladni,
+    kRsOrder5, // Use Chladni; Viz Order 5
+    kRsChStyle,
+    kRsChShape,
+    kRsChGrains,
+    kRsChVoices,
+    kRsChMorph,
+    kRsChAgit,
+    kRsChLineW,
+    kRsChGlow,
+    kRsChPersist,
+    kRsChMinF,
+    kRsChMaxF,
+    kRsChComplex,
+    kRsChLayout,
+    kRsChPalette,
+    kRsChFps,
+    kRsChThresh,
+    kRsChUseFx,
+    kRsChFx,
+    kRsChDither,
+    kRsChWinRes, // the CHLADNI rows: chladni.h ChladniRow = kChStyle + (id - kRsChStyle)
+    kRsWindowBar, // Extra Window Bar (ExtraWindowBar= in the player's config.txt, one value for all modes)
+    kRsProcThreads, // Processing Threads (ProcessingThreads= in the player's config.txt, one value for all modes)
     kRsTermDefaultFont, // leave the terminal's own font alone (one value for all modes: TerminalDefaultFont= in the player's config.txt)
 };
-int rs_row_id(int tab, int row);   // the id of a row (-1: none); the preview box beside the rows picks its content by it
+int rs_row_id(int tab, int row); // the id of a row (-1: none); the preview box beside the rows picks its content by it
 
 // ---- the GENERAL and ANIMA/VIZ tabs of the settings screen ----------------------------------------------------------
 // Both tabs are lists of category headers and rows (like the music player's): tab 1 GENERAL = MODES (Playback, Start Mode)
 // | MODES ON/OFF AND ORDER | TERMINAL | REMOTE / UPDATES | AUDIO (the switches); tab 2 ANIMA/VIZ = ON AIR SIGN |
 // SPECTRUM BARS | OSCI/SPECTRO SETTINGS (Share Profile, Osci/sphere, Osci style). The cursor
 // (SettingsModel::row) counts the rows only; rs_row_line() gives the line it is drawn on.
-struct SettingsLine { bool header; int id; const char* text; };       // a category header, or a row (id + label)
-const std::vector<SettingsLine>& rs_layout(int tab);                   // tab 1 or 2
-void rs_set_hifi_rows(bool on);                                       // the Hi-Fi rows of SPECTRUM BARS are listed only while the style is Hi-Fi
-int rs_row_count(int tab);                                              // selectable rows of the tab
-int rs_row_line(int tab, int row);                                      // line (headers counted) of a row
+struct SettingsLine {
+    bool header;
+    int id;
+    const char* text;
+}; // a category header, or a row (id + label)
+const std::vector<SettingsLine>& rs_layout(int tab); // tab 1 or 2
+void rs_set_hifi_rows(bool on); // the Hi-Fi rows of SPECTRUM BARS are listed only while the style is Hi-Fi
+int rs_row_count(int tab); // selectable rows of the tab
+int rs_row_line(int tab, int row); // line (headers counted) of a row
 const char* rs_row_label(int tab, int row);
-std::string rs_row_value(const RadioSettings& s, int tab, int row);    // "true" / "false", "osci" / "sphere" / "off" / "spectro", ...
-void rs_row_change(RadioSettings& s, int tab, int row, int dir);        // left (-1) / right (+1) / ENTER (0 = next)
-extern const int kOnOffRowCount;                                        // rows of tab 1
-extern const int kAnimRowCount;                                         // rows of tab 2
+std::string rs_row_value(const RadioSettings& s, int tab, int row); // "true" / "false", "osci" / "sphere" / "off" / "spectro", ...
+void rs_row_change(RadioSettings& s, int tab, int row, int dir); // left (-1) / right (+1) / ENTER (0 = next)
+extern const int kOnOffRowCount; // rows of tab 1
+extern const int kAnimRowCount; // rows of tab 2
 inline constexpr int kTimeshiftMinutes[5] = {5, 15, 30, 45, 60};
 inline int timeshift_minutes(const RadioSettings& s) { return kTimeshiftMinutes[s.timeshift_idx < 0 ? 0 : s.timeshift_idx > 4 ? 4 : s.timeshift_idx]; }
 // The MilkDrop visuals (radio_milkdrop.cpp): the radio's options handed to the shared engine; can they run here (`why`: why not)?
 void radio_milkdrop_apply(const RadioSettings& c);
 bool radio_milkdrop_usable(const RadioSettings& c, std::string* why = nullptr);
-std::string radio_md_gpu_step(const std::string& cur, int dir);   // MilkDrop GPU row: automatic, then every card (Linux) -> the next one
-std::string radio_md_shuffle_label(const RadioSettings& c);                  // the folder that the shuffle plays from ("Favourites" when none is chosen)
-std::vector<std::string> radio_md_shuffle_paths(const RadioSettings& c);     // its presets
-std::vector<std::string> radio_md_folder_choices();                          // Favourites, Recommended, the folders of the user
-std::string radio_md_folder_step(const RadioSettings& c, int dir);           // the setting value ("" = Favourites) one choice on
-int radio_md_step(int which, int cur, int dir);   // MilkDrop rows: 0 frame rate, 1 resolution, 2 preset duration -> the next step
-int radio_viz_mode(int viz);                                              // the scope_mode of a viz_order value (0 osci, 1 sphere, 2 spectro, 3 milkdrop, 4 chladni -> 0, 1, 3, 4, 5)
-int radio_next_scope_mode(const RadioSettings& s, int cur, bool back, bool milkdrop_ok);   // the next view of the "." cycle that is switched on (cur itself when none; Chladni when Use Chladni is on)
-std::string radio_mv_name(int pick, bool main_pane);                    // "scope" / "off" | "sphere" | "osci" | "spectro" | "milkdrop"
+std::string radio_md_gpu_step(const std::string& cur, int dir); // MilkDrop GPU row: automatic, then every card (Linux) -> the next one
+std::string radio_md_shuffle_label(const RadioSettings& c); // the folder that the shuffle plays from ("Favourites" when none is chosen)
+std::vector<std::string> radio_md_shuffle_paths(const RadioSettings& c); // its presets
+std::vector<std::string> radio_md_folder_choices(); // Favourites, Recommended, the folders of the user
+std::string radio_md_folder_step(const RadioSettings& c, int dir); // the setting value ("" = Favourites) one choice on
+int radio_md_step(int which, int cur, int dir); // MilkDrop rows: 0 frame rate, 1 resolution, 2 preset duration -> the next step
+int radio_viz_mode(int viz); // the scope_mode of a viz_order value (0 osci, 1 sphere, 2 spectro, 3 milkdrop, 4 chladni -> 0, 1, 3, 4, 5)
+int radio_next_scope_mode(const RadioSettings& s, int cur, bool back,
+                          bool milkdrop_ok); // the next view of the "." cycle that is switched on (cur itself when none; Chladni when Use Chladni is on)
+std::string radio_mv_name(int pick, bool main_pane); // "scope" / "off" | "sphere" | "osci" | "spectro" | "milkdrop"
 int radio_mv_from_name(const std::string& v);
-std::string scope_mode_name(const RadioSettings& s);                    // "osci" | "sphere" | "off" | "spectro" | "milkdrop"
+std::string scope_mode_name(const RadioSettings& s); // "osci" | "sphere" | "off" | "spectro" | "milkdrop"
 // Start Mode lives in the music player's config.txt (StartMode=player|radio): read it / write just that line.
 std::string player_start_mode();
 bool set_player_start_mode(const std::string& mode);
@@ -351,9 +476,9 @@ void save_player_mode_settings(const RadioSettings& s);
 // Black Background lives there too (BlackBackground=true|false, true when missing).
 bool player_black_background();
 bool player_reduce_motion();
-bool player_low_resource();       // LowResourceMode= of the player's config.txt (at most 15 frames a second, Reduce Motion on)
-bool player_reduce_unfocused();   // ReduceMotionUnfocused= (or Low Resource Mode)
-int player_reduce_delay();        // ReduceMotionDelay= seconds (3)
+bool player_low_resource(); // LowResourceMode= of the player's config.txt (at most 15 frames a second, Reduce Motion on)
+bool player_reduce_unfocused(); // ReduceMotionUnfocused= (or Low Resource Mode)
+int player_reduce_delay(); // ReduceMotionDelay= seconds (3)
 bool set_player_black_background(bool on);
 // Share Profiles lives there too (ShareProfiles=true|false, false when missing).
 bool player_share_profiles();
@@ -365,11 +490,16 @@ void radio_share_profiles(RadioSettings& s, bool on);
 // A key is written like the music player writes it: one character (case matters: S and s are different keys), or
 // SPACE / TAB / BACKSPACE. Enter, Esc and the arrows keep their jobs and cannot be bound. The preset slot keys
 // (1234567890ertdfg) and j / k are fixed; they only take part in the conflict check.
-struct KeyAction { const char* header; const char* id; const char* label; const char* def; };
+struct KeyAction {
+    const char* header;
+    const char* id;
+    const char* label;
+    const char* def;
+};
 extern const KeyAction kKeyActions[];
 extern const int kKeyActionCount;
-std::string key_binding(const RadioSettings& s, int action);                 // current key string (the default when unset)
-int key_code(const std::string& key);                                        // key string -> code, 0 = not a valid key
+std::string key_binding(const RadioSettings& s, int action); // current key string (the default when unset)
+int key_code(const std::string& key); // key string -> code, 0 = not a valid key
 // "" when `key` is free, else what it is already used for ("NEXT CHANNEL", "PRESET SLOT KEY" ...). `except` = the action being edited.
 std::string key_conflict(const RadioSettings& s, const std::string& key, int except);
 // Translates a typed key into the key the main screen's switch handles (the default key of the action the typed key is
@@ -384,21 +514,21 @@ int key_of(const RadioSettings& s, const char* id);
 extern const int kPathRowCount;
 extern const char* const kPathRows[];
 constexpr bool path_row_is_bool(int row) { return row == 3; }
-std::string* path_row_text(RadioSettings& s, int row);              // nullptr for the bool row
+std::string* path_row_text(RadioSettings& s, int row); // nullptr for the bool row
 const std::string* path_row_text(const RadioSettings& s, int row);
 
 // Where everything ends up for the current settings.
 struct StoragePaths {
-    std::filesystem::path stations_file, lists_file, presets_file;   // the three data files
-    std::filesystem::path history_dir;                               // holds history_radio.txt + archive_radio.txt
-    std::filesystem::path download_dir;                              // recordings + downloads
-    bool player_download = false;                                    // download_dir is the music player's folder
-    std::string download_note;                                       // "" or why it is what it is
+    std::filesystem::path stations_file, lists_file, presets_file; // the three data files
+    std::filesystem::path history_dir; // holds history_radio.txt + archive_radio.txt
+    std::filesystem::path download_dir; // recordings + downloads
+    bool player_download = false; // download_dir is the music player's folder
+    std::string download_note; // "" or why it is what it is
 };
 StoragePaths resolve_storage_paths(const RadioSettings& s);
 // The music player's DownloadFolder (read from its config.txt, `DownloadFolder=`); "" = the player's built-in default.
 std::string player_download_folder();
-std::filesystem::path radio_default_dir();                           // ~/.config/mousiki
+std::filesystem::path radio_default_dir(); // ~/.config/mousiki
 
 // The help wizard (SHIFT+w) is one feature, so it looks the same in both
 // modes: the radio draws it in the MUSIC PLAYER's colours rather than its
@@ -408,46 +538,49 @@ std::filesystem::path radio_default_dir();                           // ~/.confi
 // default when config.txt is missing or does not set that row, so the wizard
 // is always drawn in sensible colours even on a first start.
 struct WizardPalette {
-    std::string border      = "8";    // ColorBorderTop
-    std::string border_bot  = "8";    // ColorBorderBottom
-    std::string header      = "10";   // ColorHeader   -- headings
-    std::string legend      = "8";    // ColorLegend   -- key hints
-    std::string list;                 // ColorListInactiveFg -- body text ("" = the terminal's own)
-    std::string cursor_fg;            // ColorListCursorFg   -- the contents cursor
-    std::string cursor_bg   = "238";  // ColorListCursorBg
-    std::string accent;               // ColorLyricsActiveWordFg, falling back to the cursor / header colour
-    std::string disk_top    = "36";   // ColorDiskTop    -- the welcome page's disk
-    std::string disk_bottom = "34";   // ColorDiskBottom
+    std::string border = "8"; // ColorBorderTop
+    std::string border_bot = "8"; // ColorBorderBottom
+    std::string header = "10"; // ColorHeader   -- headings
+    std::string legend = "8"; // ColorLegend   -- key hints
+    std::string list; // ColorListInactiveFg -- body text ("" = the terminal's own)
+    std::string cursor_fg; // ColorListCursorFg   -- the contents cursor
+    std::string cursor_bg = "238"; // ColorListCursorBg
+    std::string accent; // ColorLyricsActiveWordFg, falling back to the cursor / header colour
+    std::string disk_top = "36"; // ColorDiskTop    -- the welcome page's disk
+    std::string disk_bottom = "34"; // ColorDiskBottom
 };
 WizardPalette player_wizard_palette();
 
 // ---- the SHIFT+o (oscilloscope) and SHIFT+v (loudness) overlays: same knobs and ranges as the music player's ----
-struct Knob { const char* label; double lo, hi, step; };
+struct Knob {
+    const char* label;
+    double lo, hi, step;
+};
 constexpr Knob kOsciKnobs[3] = {{"Decay", 0.00, 0.99, 0.01}, {"Dot threshold", 0.01, 1.00, 0.01}, {"Tail", 0.00, 1.00, 0.02}};
 // (the overlay rows, osci_visible_rows(), osci_reset() ... are the player's: viz_prefs.h; the radio adds only its "Display" row)
 constexpr Knob kNormKnobs[3] = {{"Normalize", 0.0, 1.0, 1.0}, {"Target level", -40.0, 0.0, 1.0}, {"Max boost", 0.0, 24.0, 1.0}};
-std::string osci_row_value(const RadioSettings& s, int row);   // adds kOrDisplay (osci / sphere / spectro)
-void osci_adjust(RadioSettings& s, int row, int dir);     // dir -1 / +1
+std::string osci_row_value(const RadioSettings& s, int row); // adds kOrDisplay (osci / sphere / spectro)
+void osci_adjust(RadioSettings& s, int row, int dir); // dir -1 / +1
 // "Use oscilloscope / spectrogram" off: what is switched off never stays in the scope block.
 void radio_enforce_visuals(RadioSettings& s);
-void norm_adjust(RadioSettings& s, int row, int dir);     // row 0 = on/off (left off, right on)
-void norm_reset(RadioSettings& s);                        // target + boost back to the defaults; on/off is left alone
+void norm_adjust(RadioSettings& s, int row, int dir); // row 0 = on/off (left off, right on)
+void norm_reset(RadioSettings& s); // target + boost back to the defaults; on/off is left alone
 
 // ---- config file -------------------------------------------------------------------------------------
-std::filesystem::path radio_config_path();               // where radio_config.txt is read from / written to
-RadioSettings load_radio_settings(std::string* source_out = nullptr);   // defaults when there is no file
+std::filesystem::path radio_config_path(); // where radio_config.txt is read from / written to
+RadioSettings load_radio_settings(std::string* source_out = nullptr); // defaults when there is no file
 bool save_radio_settings(const RadioSettings& s, std::string* err = nullptr);
-std::string radio_settings_text(const RadioSettings& s);   // what save_radio_settings() would write (compare two to see a change)
+std::string radio_settings_text(const RadioSettings& s); // what save_radio_settings() would write (compare two to see a change)
 
 // ---- colour helpers (the radio's own; same value rules as above) -------------------------------------------
-bool color_rgb(const std::string& color, int& r, int& g, int& b);   // 0-255 colour number -> RGB (false: none)
-std::string ansi_fg(const std::string& color);           // "\x1b[38;5;Nm" ... or "" for none
+bool color_rgb(const std::string& color, int& r, int& g, int& b); // 0-255 colour number -> RGB (false: none)
+std::string ansi_fg(const std::string& color); // "\x1b[38;5;Nm" ... or "" for none
 std::string ansi_bg(const std::string& color);
-std::string sgr_params(const std::string& color);        // "38;5;N" without the escape, or ""
-std::string gradient_fg(const std::string& start, const std::string& end, float t);                       // truecolor between two palette colours
-std::string gradient3_fg(const std::string& left, const std::string& center, const std::string& right, float t);   // 3 stops; no centre: 2 stops
-std::string gradient_bar(const std::string& start, const std::string& end, int width);                    // a strip of blocks (settings preview)
+std::string sgr_params(const std::string& color); // "38;5;N" without the escape, or ""
+std::string gradient_fg(const std::string& start, const std::string& end, float t); // truecolor between two palette colours
+std::string gradient3_fg(const std::string& left, const std::string& center, const std::string& right, float t); // 3 stops; no centre: 2 stops
+std::string gradient_bar(const std::string& start, const std::string& end, int width); // a strip of blocks (settings preview)
 // True for "", "0" or a number 0..255 (what a colour cell accepts).
 bool valid_color_value(const std::string& v);
 
-} // namespace muisc::radio
+} // namespace mousiki::radio

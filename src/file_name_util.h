@@ -3,14 +3,15 @@
 #pragma once
 #include <string>
 
-namespace muisc {
+namespace mousiki {
 
 // `name` = a file name, with or without an extension ("Con", "nul.mp3", "COM3.txt"): is it a device name on Windows?
 inline bool is_windows_device_name(const std::string& name) {
     const size_t dot = name.find('.');
     std::string stem = name.substr(0, dot);
     while (!stem.empty() && stem.back() == ' ') stem.pop_back();   // ("con " too: Windows ignores the trailing blanks)
-    for (char& c : stem) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    for (char& c : stem)
+        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
     if (stem == "con" || stem == "prn" || stem == "aux" || stem == "nul") return true;
     return stem.size() == 4 && (stem.compare(0, 3, "com") == 0 || stem.compare(0, 3, "lpt") == 0) && stem[3] >= '1' && stem[3] <= '9';
 }
@@ -23,4 +24,4 @@ inline std::string avoid_windows_device_name(std::string name) {
     return name;
 }
 
-} // namespace muisc
+} // namespace mousiki

@@ -7,7 +7,7 @@
 #include <cmath>
 #include <vector>
 
-using namespace muisc;
+using namespace mousiki;
 
 namespace {
 constexpr int kSr = 44100;
@@ -40,7 +40,8 @@ std::vector<float> run(TimeStretch& ts, const Tone& t, double speed, int frames,
 // Rising zero crossings per second of a signal (skipping the fade-in of the first grain).
 double crossings_per_sec(const std::vector<float>& v, int skip) {
     int n = 0;
-    for (size_t i = static_cast<size_t>(skip) + 1; i < v.size(); ++i) if (v[i - 1] < 0.0f && v[i] >= 0.0f) ++n;
+    for (size_t i = static_cast<size_t>(skip) + 1; i < v.size(); ++i)
+        if (v[i - 1] < 0.0f && v[i] >= 0.0f) ++n;
     return n * static_cast<double>(kSr) / static_cast<double>(v.size() - static_cast<size_t>(skip));
 }
 } // namespace

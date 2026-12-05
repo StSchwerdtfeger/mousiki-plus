@@ -16,7 +16,7 @@
 #include "text_edit.h"
 #include "utf8_util.h"
 
-namespace muisc {
+namespace mousiki {
 
 uint64_t lc_hash_file(const std::string& path_utf8_s, const std::atomic<bool>* cancel, long long max_bytes) {
     std::ifstream in(path_from_utf8(path_utf8_s), std::ios::binary);
@@ -38,7 +38,10 @@ uint64_t lc_hash_file(const std::string& path_utf8_s, const std::atomic<bool>* c
             h = (h ^ w) * 0x9E3779B97F4A7C15ull;
             h ^= h >> 29;
         }
-        for (; i < n; ++i) { h ^= static_cast<unsigned char>(buf[i]); h *= 1099511628211ull; }
+        for (; i < n; ++i) {
+            h ^= static_cast<unsigned char>(buf[i]);
+            h *= 1099511628211ull;
+        }
         if (cancel && cancel->load()) return 0;
         if (n == 0) break;
     }
@@ -57,11 +60,17 @@ std::string strip_copy_marks(std::string s) {
         const size_t n = s.size();
         if (n > 2 && s.back() == ')') {   // " (1)" / " (12)"
             const size_t open = s.rfind('(');
-            if (open != std::string::npos && open + 2 < n && s.find_first_not_of("0123456789", open + 1) == n - 1) { s.resize(open); continue; }
+            if (open != std::string::npos && open + 2 < n && s.find_first_not_of("0123456789", open + 1) == n - 1) {
+                s.resize(open);
+                continue;
+            }
         }
         if (n > 2 && s.back() == ']') {   // " [id]"
             const size_t open = s.rfind('[');
-            if (open != std::string::npos && n - open >= 7 && n - open <= 40) { s.resize(open); continue; }
+            if (open != std::string::npos && n - open >= 7 && n - open <= 40) {
+                s.resize(open);
+                continue;
+            }
         }
         const std::string low = ascii_lower_str(s);
         bool cut = false;
@@ -70,7 +79,11 @@ std::string strip_copy_marks(std::string s) {
             const size_t at = low.rfind(mk);
             if (at != std::string::npos && at > 0) {
                 const std::string tail = low.substr(at + mk.size());
-                if (tail.find_first_not_of(" 0123456789()") == std::string::npos) { s.resize(at); cut = true; break; }
+                if (tail.find_first_not_of(" 0123456789()") == std::string::npos) {
+                    s.resize(at);
+                    cut = true;
+                    break;
+                }
             }
         }
         if (!cut) break;
@@ -85,8 +98,13 @@ std::string collapse(const std::string& s) {
     std::string o;
     bool sp = true;
     for (char c : s) {
-        if (c == ' ') { if (!sp) o += ' '; sp = true; }
-        else { o += c; sp = false; }
+        if (c == ' ') {
+            if (!sp) o += ' ';
+            sp = true;
+        } else {
+            o += c;
+            sp = false;
+        }
     }
     while (!o.empty() && o.back() == ' ') o.pop_back();
     return o;
@@ -94,7 +112,8 @@ std::string collapse(const std::string& s) {
 
 int letters_in(const std::string& s) {   // bytes of letters (a UTF-8 letter counts every byte: enough for "is there anything to compare by")
     int n = 0;
-    for (unsigned char c : s) if (std::isalpha(c) || c >= 0x80) ++n;
+    for (unsigned char c : s)
+        if (std::isalpha(c) || c >= 0x80) ++n;
     return n;
 }
 
@@ -102,9 +121,16 @@ struct Dsu {
     std::vector<int> p;
     std::vector<int> weakest;   // per root: the weakest evidence used (LcKind as int)
     explicit Dsu(size_t n) : p(n), weakest(n, 0) { std::iota(p.begin(), p.end(), 0); }
-    int find(int x) { while (p[static_cast<size_t>(x)] != x) { p[static_cast<size_t>(x)] = p[static_cast<size_t>(p[static_cast<size_t>(x)])]; x = p[static_cast<size_t>(x)]; } return x; }
+    int find(int x) {
+        while (p[static_cast<size_t>(x)] != x) {
+            p[static_cast<size_t>(x)] = p[static_cast<size_t>(p[static_cast<size_t>(x)])];
+            x = p[static_cast<size_t>(x)];
+        }
+        return x;
+    }
     void join(int a, int b, int kind) {
-        a = find(a); b = find(b);
+        a = find(a);
+        b = find(b);
         if (a == b) return;   // already held together by evidence at least as strong as this one
         const int w = std::max(kind, std::max(weakest[static_cast<size_t>(a)], weakest[static_cast<size_t>(b)]));
         if (a != b) p[static_cast<size_t>(b)] = a;
@@ -115,7 +141,8 @@ struct Dsu {
 }  // namespace
 
 std::string lc_name_key(const LcFile& f) {
-    if (!f.artist.empty() && !f.title.empty()) return "t:" + collapse(normalize_for_search(f.artist)) + "|" + collapse(normalize_for_search(strip_copy_marks(f.title)));
+    if (!f.artist.empty() && !f.title.empty())
+        return "t:" + collapse(normalize_for_search(f.artist)) + "|" + collapse(normalize_for_search(strip_copy_marks(f.title)));
     std::string s = collapse(normalize_for_search(strip_copy_marks(stem_of(f.path))));
     if (letters_in(s) < 3) return {};
     // a name alone is only used when it is a real name: "intro", "outro", "interlude" are in many albums and are not the same song
@@ -129,24 +156,35 @@ std::string lc_name_key(const LcFile& f) {
 }
 
 LcResult lc_find_duplicates(std::vector<LcFile> files, const std::vector<std::set<std::string>>& rested,
-                            const std::function<uint64_t(const std::string&)>& hash, LcProgress* progress,
-                            int threads, const std::function<uint64_t(const std::string&)>& quick_hash, long long quick_bytes) {
+                            const std::function<uint64_t(const std::string&)>& hash, LcProgress* progress, int threads,
+                            const std::function<uint64_t(const std::string&)>& quick_hash, long long quick_bytes) {
     LcResult R;
     R.files = std::move(files);
     const int n = static_cast<int>(R.files.size());
-    auto stage = [&](int s) { if (progress) progress->stage.store(s); };
+    auto stage = [&](int s) {
+        if (progress) progress->stage.store(s);
+    };
     auto cancelled = [&] { return progress && progress->cancel.load(); };
     Dsu dsu(static_cast<size_t>(n));
     std::vector<uint64_t> hashes(static_cast<size_t>(n), 0);
-    for (const LcFile& f : R.files) { if (f.size > 0) R.total_bytes += f.size; if (f.dur_ms <= 0) ++R.files_without_length; if (f.title.empty() && f.artist.empty()) ++R.files_without_tags; }
+    for (const LcFile& f : R.files) {
+        if (f.size > 0) R.total_bytes += f.size;
+        if (f.dur_ms <= 0) ++R.files_without_length;
+        if (f.title.empty() && f.artist.empty()) ++R.files_without_tags;
+    }
 
     // 1. the same size, then the same bytes
     stage(1);
     std::map<long long, std::vector<int>> by_size;
-    for (int i = 0; i < n; ++i) if (R.files[static_cast<size_t>(i)].size > 0) by_size[R.files[static_cast<size_t>(i)].size].push_back(i);
+    for (int i = 0; i < n; ++i)
+        if (R.files[static_cast<size_t>(i)].size > 0) by_size[R.files[static_cast<size_t>(i)].size].push_back(i);
     int to_hash = 0;
-    for (const auto& kv : by_size) if (kv.second.size() >= 2) to_hash += static_cast<int>(kv.second.size());
-    if (progress) { progress->total.store(to_hash); progress->done.store(0); }
+    for (const auto& kv : by_size)
+        if (kv.second.size() >= 2) to_hash += static_cast<int>(kv.second.size());
+    if (progress) {
+        progress->total.store(to_hash);
+        progress->done.store(0);
+    }
     stage(2);
     {
         // The hashing: a file of a size group that is alone in its group is never read. With a quick hash (the first bytes) every file of a group is
@@ -154,7 +192,9 @@ LcResult lc_find_duplicates(std::vector<LcFile> files, const std::vector<std::se
         // first bytes. A file no longer than the quick part is done with the quick hash. The files are read by several threads (what costs on Windows
         // is mostly the opening of each file, and that waits in parallel).
         std::vector<int> work;
-        for (const auto& kv : by_size) if (kv.second.size() >= 2) for (int i : kv.second) work.push_back(i);
+        for (const auto& kv : by_size)
+            if (kv.second.size() >= 2)
+                for (int i : kv.second) work.push_back(i);
         auto run_parallel = [&](const std::vector<int>& items, const std::function<void(int)>& fn) {
             std::atomic<size_t> next{0};
             auto worker = [&] {
@@ -170,23 +210,40 @@ LcResult lc_find_duplicates(std::vector<LcFile> files, const std::vector<std::se
             worker();
             for (auto& th : pool) th.join();
         };
-        auto done_one = [&] { if (progress) progress->done.fetch_add(1); };
+        auto done_one = [&] {
+            if (progress) progress->done.fetch_add(1);
+        };
         std::vector<int> full;   // the files that need the whole-file hash
         if (quick_hash && quick_bytes > 0) {
             run_parallel(work, [&](int i) {
                 LcFile& f = R.files[static_cast<size_t>(i)];
                 hashes[static_cast<size_t>(i)] = quick_hash(f.path);
             });
-            if (cancelled()) { stage(4); return R; }
+            if (cancelled()) {
+                stage(4);
+                return R;
+            }
             std::map<std::pair<long long, uint64_t>, std::vector<int>> by_quick;
             for (int i : work) {
                 const LcFile& f = R.files[static_cast<size_t>(i)];
-                if (f.size <= quick_bytes) { done_one(); continue; }   // the quick hash is the whole file
-                if (hashes[static_cast<size_t>(i)] == 0) { done_one(); continue; }   // unreadable
+                if (f.size <= quick_bytes) {
+                    done_one();
+                    continue;
+                }   // the quick hash is the whole file
+                if (hashes[static_cast<size_t>(i)] == 0) {
+                    done_one();
+                    continue;
+                }   // unreadable
                 by_quick[{f.size, hashes[static_cast<size_t>(i)]}].push_back(i);
             }
             for (const auto& kv : by_quick) {
-                if (kv.second.size() < 2) { for (int i : kv.second) { hashes[static_cast<size_t>(i)] = 0; done_one(); } continue; }   // alone: not a copy of anything
+                if (kv.second.size() < 2) {
+                    for (int i : kv.second) {
+                        hashes[static_cast<size_t>(i)] = 0;
+                        done_one();
+                    }
+                    continue;
+                }   // alone: not a copy of anything
                 for (int i : kv.second) full.push_back(i);
             }
         } else {
@@ -196,12 +253,17 @@ LcResult lc_find_duplicates(std::vector<LcFile> files, const std::vector<std::se
             hashes[static_cast<size_t>(i)] = hash(R.files[static_cast<size_t>(i)].path);
             done_one();
         });
-        if (cancelled()) { stage(4); return R; }
+        if (cancelled()) {
+            stage(4);
+            return R;
+        }
         for (const auto& kv : by_size) {
             if (kv.second.size() < 2) continue;
             std::map<uint64_t, std::vector<int>> by_hash;
-            for (int i : kv.second) if (hashes[static_cast<size_t>(i)]) by_hash[hashes[static_cast<size_t>(i)]].push_back(i);
-            for (const auto& hv : by_hash) for (size_t k = 1; k < hv.second.size(); ++k) dsu.join(hv.second[0], hv.second[k], static_cast<int>(LcKind::Identical));
+            for (int i : kv.second)
+                if (hashes[static_cast<size_t>(i)]) by_hash[hashes[static_cast<size_t>(i)]].push_back(i);
+            for (const auto& hv : by_hash)
+                for (size_t k = 1; k < hv.second.size(); ++k) dsu.join(hv.second[0], hv.second[k], static_cast<int>(LcKind::Identical));
         }
     }
 
@@ -229,14 +291,18 @@ LcResult lc_find_duplicates(std::vector<LcFile> files, const std::vector<std::se
         if (kv.second.size() < 2) continue;
         std::vector<int> v = kv.second;
         std::vector<int> timed;
-        for (int i : v) if (R.files[static_cast<size_t>(i)].dur_ms > 0) timed.push_back(i);
+        for (int i : v)
+            if (R.files[static_cast<size_t>(i)].dur_ms > 0) timed.push_back(i);
         std::sort(timed.begin(), timed.end(), [&](int a, int b) { return R.files[static_cast<size_t>(a)].dur_ms < R.files[static_cast<size_t>(b)].dur_ms; });
         // clusters of lengths: every member within kSameLen of the first of its cluster
         size_t a = 0;
         int clusters = 0;
         while (a < timed.size()) {
             size_t b = a + 1;
-            while (b < timed.size() && R.files[static_cast<size_t>(timed[b])].dur_ms - R.files[static_cast<size_t>(timed[a])].dur_ms <= kSameLen) { dsu.join(timed[a], timed[b], static_cast<int>(LcKind::SameSong)); ++b; }
+            while (b < timed.size() && R.files[static_cast<size_t>(timed[b])].dur_ms - R.files[static_cast<size_t>(timed[a])].dur_ms <= kSameLen) {
+                dsu.join(timed[a], timed[b], static_cast<int>(LcKind::SameSong));
+                ++b;
+            }
             ++clusters;
             a = b;
         }
@@ -262,7 +328,8 @@ LcResult lc_find_duplicates(std::vector<LcFile> files, const std::vector<std::se
         std::vector<int> m = kv.second;
         // the one to keep by default first: a name without a copy mark, then the shorter path
         std::sort(m.begin(), m.end(), [&](int a, int b) {
-            const std::string& pa = R.files[static_cast<size_t>(a)].path; const std::string& pb = R.files[static_cast<size_t>(b)].path;
+            const std::string& pa = R.files[static_cast<size_t>(a)].path;
+            const std::string& pb = R.files[static_cast<size_t>(b)].path;
             const bool ca = has_copy_mark(stem_of(pa)), cb = has_copy_mark(stem_of(pb));
             if (ca != cb) return !ca;
             if (pa.size() != pb.size()) return pa.size() < pb.size();
@@ -283,7 +350,8 @@ LcResult lc_find_duplicates(std::vector<LcFile> files, const std::vector<std::se
             mm.same_folder = per_folder[folder_of(R.files[static_cast<size_t>(i)].path)] >= 2;
             if (i != first) {
                 const LcFile& X = R.files[static_cast<size_t>(i)];
-                if (X.size == F.size && hashes[static_cast<size_t>(i)] != 0 && hashes[static_cast<size_t>(i)] == hashes[static_cast<size_t>(first)]) mm.link = static_cast<int>(LcKind::Identical) + 1;
+                if (X.size == F.size && hashes[static_cast<size_t>(i)] != 0 && hashes[static_cast<size_t>(i)] == hashes[static_cast<size_t>(first)])
+                    mm.link = static_cast<int>(LcKind::Identical) + 1;
                 else if (!X.vid.empty() && X.vid == F.vid) mm.link = static_cast<int>(LcKind::SameId) + 1;
                 else mm.link = static_cast<int>(LcKind::SameSong) + 1;
                 if (X.size > 0) g.extra_bytes += X.size;
@@ -293,7 +361,10 @@ LcResult lc_find_duplicates(std::vector<LcFile> files, const std::vector<std::se
         std::set<std::string> paths;
         for (const LcMember& mm : g.members) paths.insert(R.files[static_cast<size_t>(mm.file)].path);
         for (const auto& rs : rested) {
-            if (std::includes(rs.begin(), rs.end(), paths.begin(), paths.end())) { g.rested = true; break; }
+            if (std::includes(rs.begin(), rs.end(), paths.begin(), paths.end())) {
+                g.rested = true;
+                break;
+            }
         }
         R.groups.push_back(std::move(g));
     }
@@ -305,7 +376,10 @@ LcResult lc_find_duplicates(std::vector<LcFile> files, const std::vector<std::se
         return R.files[static_cast<size_t>(a.members[0].file)].path < R.files[static_cast<size_t>(b.members[0].file)].path;
     });
     for (const LcGroup& g : R.groups) {
-        if (g.rested) { ++R.n_rested; continue; }
+        if (g.rested) {
+            ++R.n_rested;
+            continue;
+        }
         (g.kind == LcKind::Identical ? R.n_identical : g.kind == LcKind::SameId ? R.n_same_id : R.n_same_song) += 1;
         R.extra_bytes_all += g.extra_bytes;
     }
@@ -337,7 +411,8 @@ static const char* kind_name(LcKind k) {
 std::vector<std::string> lc_report_lines(const LcResult& r, bool full) {
     std::vector<std::string> L;
     int same_folder_groups = 0;
-    for (const LcGroup& g : r.groups) if (!g.rested && g.any_same_folder()) ++same_folder_groups;
+    for (const LcGroup& g : r.groups)
+        if (!g.rested && g.any_same_folder()) ++same_folder_groups;
     L.push_back("Files looked at: " + std::to_string(r.files.size()) + "  (" + lc_size_text(r.total_bytes) + ")");
     L.push_back("");
     L.push_back("DUPLICATES -- the same song in more than one file");
@@ -349,19 +424,24 @@ std::vector<std::string> lc_report_lines(const LcResult& r, bool full) {
     L.push_back("  the extra copies take up ................. " + lc_size_text(r.extra_bytes_all) + "   (nothing is removed by this check)");
     L.push_back("");
     L.push_back("NOT DUPLICATES (listed for your information)");
-    L.push_back("  one name, clearly different lengths ...... " + std::to_string(r.n_same_name_other_length) + " (an intro, a live version, a remix: left alone)");
-    if (r.files_without_length > 0) L.push_back("  files whose length is unknown ............ " + std::to_string(r.files_without_length) + " (they can only be found as copies of each other)");
+    L.push_back("  one name, clearly different lengths ...... " + std::to_string(r.n_same_name_other_length) +
+                " (an intro, a live version, a remix: left alone)");
+    if (r.files_without_length > 0)
+        L.push_back("  files whose length is unknown ............ " + std::to_string(r.files_without_length) +
+                    " (they can only be found as copies of each other)");
     if (full) {
         for (const std::string& e : r.same_name_examples) L.push_back("    " + e);
         L.push_back("");
         int gi = 0;
         for (const LcGroup& g : r.groups) {
             ++gi;
-            L.push_back("GROUP " + std::to_string(gi) + ": " + kind_name(g.kind) + (g.rested ? "  [let rest]" : "") + (g.any_same_folder() ? "  [files in the same folder]" : "") +
-                        "  (" + std::to_string(g.members.size()) + " files, extra copies " + lc_size_text(g.extra_bytes) + ")");
+            L.push_back("GROUP " + std::to_string(gi) + ": " + kind_name(g.kind) + (g.rested ? "  [let rest]" : "") +
+                        (g.any_same_folder() ? "  [files in the same folder]" : "") + "  (" + std::to_string(g.members.size()) + " files, extra copies " +
+                        lc_size_text(g.extra_bytes) + ")");
             for (const LcMember& m : g.members) {
                 const LcFile& f = r.files[static_cast<size_t>(m.file)];
-                L.push_back(std::string(m.link == 0 ? "  keep?  " : "         ") + f.path + "   " + lc_size_text(f.size) + "  " + lc_dur_text(f.dur_ms) + (m.same_folder ? "   [same folder]" : ""));
+                L.push_back(std::string(m.link == 0 ? "  keep?  " : "         ") + f.path + "   " + lc_size_text(f.size) + "  " + lc_dur_text(f.dur_ms) +
+                            (m.same_folder ? "   [same folder]" : ""));
             }
             L.push_back("");
         }
@@ -369,4 +449,4 @@ std::vector<std::string> lc_report_lines(const LcResult& r, bool full) {
     return L;
 }
 
-}  // namespace muisc
+}  // namespace mousiki

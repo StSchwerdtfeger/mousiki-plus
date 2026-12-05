@@ -24,7 +24,7 @@
 
 #include "video_player.h"
 
-namespace muisc {
+namespace mousiki {
 
 // What the picture needs besides the frame itself.
 struct VideoPicParams {
@@ -115,4 +115,4 @@ private:
     std::atomic<bool> enabled_{true};
 };
 
-}  // namespace muisc
+}  // namespace mousiki

@@ -5,7 +5,7 @@
 
 #include "settings.h"
 
-namespace muisc {
+namespace mousiki {
 
 int video_size_of(const VideoTrackOpts& own, const Settings& s) { return std::clamp(own.size >= 0 ? own.size : s.video_size, 0, 3); }
 bool video_lyrics_of(const VideoTrackOpts& own, const Settings& s) { return own.lyrics >= 0 ? own.lyrics != 0 : s.video_lyrics; }
@@ -77,17 +77,28 @@ VideoFullLayout video_full_layout(int video_layout, int milkdrop_layout, bool md
         l.source_md = true;
         switch (std::clamp(milkdrop_layout, 0, 4)) {
             case 0: l.main_md = true; break;
-            case 1: l.main_md = true; l.has_o = true; break;
-            case 2: l.main_md = true; l.has_o = l.has_s = true; break;
-            case 3: l.kind = 1; l.has_o = l.has_s = true; break;
+            case 1:
+                l.main_md = true;
+                l.has_o = true;
+                break;
+            case 2:
+                l.main_md = true;
+                l.has_o = l.has_s = true;
+                break;
+            case 3:
+                l.kind = 1;
+                l.has_o = l.has_s = true;
+                break;
             default: l.kind = 2; break;
         }
     } else if (L == 4) {
-        l.kind = 1; l.has_o = l.has_s = true;
+        l.kind = 1;
+        l.has_o = l.has_s = true;
     } else {
-        l.has_o = video_layout_has_osci(L); l.has_s = video_layout_has_spectro(L);
+        l.has_o = video_layout_has_osci(L);
+        l.has_s = video_layout_has_spectro(L);
     }
     return l;
 }
 
-}  // namespace muisc
+}  // namespace mousiki

@@ -4,7 +4,7 @@
 
 #include "open_url.h"
 
-using namespace muisc;
+using namespace mousiki;
 
 TEST(update_check_is_newer_compares_numbers) {
     CHECK(update_check::is_newer("v4.5.0", "4.4.0"));

@@ -7,7 +7,7 @@
 #include <fstream>
 #include <sstream>
 
-using namespace muisc;
+using namespace mousiki;
 namespace fs = std::filesystem;
 
 namespace {
@@ -61,7 +61,9 @@ TEST(book_cue_keeps_unknown_lines_bom_and_crlf) {
     const fs::path f = BookCue::path_for(d);
     {
         std::ofstream o(f, std::ios::binary);
-        o << "\xEF\xBB\xBF" "REM GENRE Fiction\r\nPERFORMER \"Jane\"\r\nFILE \"a.mp3\" MP3\r\n  TRACK 01 AUDIO\r\n    INDEX 01 00:00:00\r\nREM NARRATOR \"in a track, not the header\"\r\n";
+        o << "\xEF\xBB\xBF"
+             "REM GENRE Fiction\r\nPERFORMER \"Jane\"\r\nFILE \"a.mp3\" MP3\r\n  TRACK 01 AUDIO\r\n    INDEX 01 00:00:00\r\nREM NARRATOR \"in a track, not the "
+             "header\"\r\n";
     }
     BookCue c;
     CHECK(c.load(f));

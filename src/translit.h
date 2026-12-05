@@ -17,7 +17,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 // Quick test: might the text contain anything transliterate() changes? (Looks at the bytes only.)
 bool translit_possible(const std::string& utf8);
@@ -91,6 +91,7 @@ public:
     ~TranslitHold();
     TranslitHold(const TranslitHold&) = delete;
     TranslitHold& operator=(const TranslitHold&) = delete;
+
 private:
     bool prev_;
 };
@@ -106,4 +107,4 @@ void set_translit_enabled(bool on);
 // transliterate() when the switch is on, else the text.
 std::string shown_text(const std::string& utf8);
 
-}  // namespace muisc
+}  // namespace mousiki

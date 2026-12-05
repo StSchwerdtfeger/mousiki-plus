@@ -1,0 +1,51 @@
+# The code style (.clang-format at the top of the repository): a pull request fails when a C++ file it adds or changes is not
+# formatted the way `clang-format -i <file>` would leave it. Only the files of the change are looked at; the whole tree was
+# formatted with clang-format 18, the version used here (ubuntu-24.04). Objective-C++ (.mm) is not checked.
+name: format
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "src/**"
+      - "src_radio/**"
+      - "src_audio_book/**"
+      - "tests/**"
+      - "fuzz/**"
+      - ".clang-format"
+      - ".github/workflows/format.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  clang-format:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          fetch-depth: 0   # (the base commit of a pull request)
+      - name: Install clang-format 18
+        run: sudo apt-get update && sudo apt-get install -y clang-format-18
+      - name: Check the changed files
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [ -n "${BASE_SHA:-}" ]; then
+            files=$(git diff --name-only --diff-filter=AM "$BASE_SHA"...HEAD -- 'src/*.cpp' 'src/*.h' 'src_radio/*.cpp' 'src_radio/*.h' \
+                    'src_audio_book/*.cpp' 'src_audio_book/*.h' 'tests/*.cpp' 'tests/*.h' 'fuzz/*.cpp' 'fuzz/*.h')
+          else   # (started by hand: every file)
+            files=$(git ls-files 'src/*.cpp' 'src/*.h' 'src_radio/*.cpp' 'src_radio/*.h' 'src_audio_book/*.cpp' 'src_audio_book/*.h' \
+                    'tests/*.cpp' 'tests/*.h' 'fuzz/*.cpp' 'fuzz/*.h')
+          fi
+          files=$(echo "$files" | grep -v '\.inc$' || true)
+          if [ -z "$files" ]; then echo "no C++ file changed"; exit 0; fi
+          echo "$files" | xargs clang-format-18 --dry-run --Werror || {
+            echo "::error::Some files are not formatted: run  clang-format -i <file>  on them (see CONTRIBUTING.md)."
+            exit 1
+          }

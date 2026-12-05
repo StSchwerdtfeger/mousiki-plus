@@ -4,7 +4,8 @@
 // it does not wait for the browser.
 #include <string>
 
-namespace muisc {
-bool open_url(const std::string& url);
+namespace mousiki {
+// `quiet`: the address is not written into the console log (it carries something private: the Last.fm approval page).
+bool open_url(const std::string& url, bool quiet = false);
 bool url_is_safe(const std::string& url);   // the check open_url() makes (exposed for the tests)
 }

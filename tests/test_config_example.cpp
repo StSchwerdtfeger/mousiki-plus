@@ -12,7 +12,7 @@
 #include <set>
 #include <sstream>
 
-using namespace muisc;
+using namespace mousiki;
 
 #ifdef MOUSIKI_SOURCE_DIR
 namespace {
@@ -44,8 +44,10 @@ TEST(example_config_lists_every_setting_the_program_writes) {
     const auto have = keys_of(ss.str());
     const std::set<std::string> example_only = {"localmusicpath"};   // (written only once a path is set; the example shows one)
     for (const auto& kv : want)
-        if (!have.count(kv.first)) ::mt::fail(__FILE__, __LINE__, "config.txt lacks the setting  " + kv.second + "  (add it, with its ## comment line, next to its neighbours)");
+        if (!have.count(kv.first))
+            ::mt::fail(__FILE__, __LINE__, "config.txt lacks the setting  " + kv.second + "  (add it, with its ## comment line, next to its neighbours)");
     for (const auto& kv : have)
-        if (!want.count(kv.first) && !example_only.count(kv.first)) ::mt::fail(__FILE__, __LINE__, "config.txt has  " + kv.second + "  which the program does not write (renamed or removed?)");
+        if (!want.count(kv.first) && !example_only.count(kv.first))
+            ::mt::fail(__FILE__, __LINE__, "config.txt has  " + kv.second + "  which the program does not write (renamed or removed?)");
 }
 #endif

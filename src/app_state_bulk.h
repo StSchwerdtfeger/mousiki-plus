@@ -3,7 +3,7 @@
 #pragma once
 #include "app.h"
 
-namespace muisc {
+namespace mousiki {
 
 struct App::BulkState {
     // --- bulk add (paste a YouTube playlist link while Queue is
@@ -28,4 +28,4 @@ struct App::BulkState {
     std::atomic<bool> add_ready{false};
 };
 
-} // namespace muisc
+} // namespace mousiki

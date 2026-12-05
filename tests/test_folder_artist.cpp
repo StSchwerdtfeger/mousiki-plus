@@ -2,7 +2,7 @@
 #include "test_framework.h"
 #include "local_source.h"
 
-using namespace muisc;
+using namespace mousiki;
 
 TEST(folder_artist_is_none_for_a_library_folder_itself) {
     set_library_root_dirs({"/music", "/music/MeowerShell-yt-dlp/", "/other/dl"});

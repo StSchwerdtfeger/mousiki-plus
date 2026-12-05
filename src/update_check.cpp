@@ -24,7 +24,7 @@
 #include "win_compat.h"
 #endif
 
-namespace muisc::update_check {
+namespace mousiki::update_check {
 
 namespace fs = std::filesystem;
 
@@ -67,7 +67,7 @@ void run_check(fs::path script) {
         if (cmd.empty()) {
             res.error = "Python 3 was not found";
         } else {
-            cmd.push_back(muisc::path_utf8(script));
+            cmd.push_back(mousiki::path_utf8(script));
             const ProcResult r = run_capture(cmd, /*merge_stderr=*/false);
             tinyjson::Value answer;
             if (!tinyjson::parse_answer(r.out, answer)) {
@@ -86,9 +86,7 @@ void run_check(fs::path script) {
                 remember_latest(res.latest, res.url);
             }
         }
-    } catch (...) {
-        res.error = "the check failed";
-    }
+    } catch (...) { res.error = "the check failed"; }
     {
         std::lock_guard<std::mutex> lk(g_check_mu);
         g_check_result = res;
@@ -107,9 +105,14 @@ std::vector<int> parse_version(const std::string& v) {
     while (i < v.size()) {
         if (v[i] < '0' || v[i] > '9') break;
         int n = 0;
-        while (i < v.size() && v[i] >= '0' && v[i] <= '9') { n = n * 10 + (v[i] - '0'); if (n > 100000) n = 100000; ++i; }
+        while (i < v.size() && v[i] >= '0' && v[i] <= '9') {
+            n = n * 10 + (v[i] - '0');
+            if (n > 100000) n = 100000;
+            ++i;
+        }
         out.push_back(n);
-        if (i < v.size() && v[i] == '.') ++i; else break;
+        if (i < v.size() && v[i] == '.') ++i;
+        else break;
     }
     return out;
 }
@@ -126,7 +129,7 @@ void worker(fs::path script, State st, bool ask_network) {
         if (ask_network) {
             Args cmd = python_command();
             if (cmd.empty()) return;
-            cmd.push_back(muisc::path_utf8(script));
+            cmd.push_back(mousiki::path_utf8(script));
             const ProcResult r = run_capture(cmd, /*merge_stderr=*/false);
             tinyjson::Value answer;
             if (r.exit_code != 0 || !tinyjson::parse_answer(r.out, answer) || !tinyjson::bool_field(answer, "ok")) return;
@@ -185,9 +188,8 @@ State state_from_text(const std::string& text) {
 std::string notice_text(const std::string& latest, const std::string& current, const std::string& url) {
     std::string v = latest;
     while (!v.empty() && (v[0] == 'v' || v[0] == 'V')) v.erase(0, 1);
-    return "Mousiki " + v + " is out (you have " + current + "): " +
-           (url.empty() ? std::string("https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest") : url) +
-           "   (shown once)";
+    return "Mousiki " + v + " is out (you have " + current +
+        "): " + (url.empty() ? std::string("https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest") : url) + "   (shown once)";
 }
 
 void start(const fs::path& script) {
@@ -196,7 +198,11 @@ void start(const fs::path& script) {
     State st;
     {
         std::ifstream f(state_file(), std::ios::binary);
-        if (f) { std::stringstream ss; ss << f.rdbuf(); st = state_from_text(ss.str()); }
+        if (f) {
+            std::stringstream ss;
+            ss << f.rdbuf();
+            st = state_from_text(ss.str());
+        }
     }
     const long long age = epoch_now() - st.checked;
     const bool fresh = st.checked > 0 && age >= 0 && age < 24LL * 3600;
@@ -206,12 +212,18 @@ void start(const fs::path& script) {
         g_have = !st.latest.empty();
     }
     if (fresh) return;   // asked within the last day: the stored answer is used, no network
-    bg_async([script, st] { worker(script, st, true); return 0; });
+    bg_async([script, st] {
+        worker(script, st, true);
+        return 0;
+    });
 }
 
 bool check_now(const fs::path& script) {
     if (g_check_running.exchange(true)) return false;
-    bg_async([script] { run_check(script); return 0; });
+    bg_async([script] {
+        run_check(script);
+        return 0;
+    });
     return true;
 }
 
@@ -248,4 +260,4 @@ std::string release_url(const Notice& n) {
     return n.url.compare(0, 8, "https://") == 0 ? n.url : std::string("https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest");
 }
 
-} // namespace muisc::update_check
+} // namespace mousiki::update_check

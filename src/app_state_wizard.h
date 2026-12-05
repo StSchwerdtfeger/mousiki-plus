@@ -3,7 +3,7 @@
 #pragma once
 #include "app.h"
 
-namespace muisc {
+namespace mousiki {
 
 struct App::WizardState {
     // SHIFT+w (HKeyWizard): the Mousiki Plus Help Wizard (Mode::Wizard), a full-screen help book. src/wizard.{h,cpp}
@@ -16,4 +16,4 @@ struct App::WizardState {
     double angle = 0.0;       // the first page's disk, spun at 0.10 whatever is playing
 };
 
-} // namespace muisc
+} // namespace mousiki

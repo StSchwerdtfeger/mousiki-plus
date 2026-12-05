@@ -10,7 +10,7 @@
 #include <filesystem>
 #include <fstream>
 
-using namespace muisc;
+using namespace mousiki;
 namespace fs = std::filesystem;
 
 namespace {
@@ -24,7 +24,10 @@ struct LinkFile {
         file = dir / "video_links.txt";
         VideoLinks::get().use_file(file);
     }
-    ~LinkFile() { std::error_code ec; fs::remove_all(dir, ec); }
+    ~LinkFile() {
+        std::error_code ec;
+        fs::remove_all(dir, ec);
+    }
 };
 }  // namespace
 
@@ -104,38 +107,49 @@ TEST(video_download_command_and_settings) {
     CHECK(std::find(a.begin(), a.end(), "bv*[height<=720]+ba/b[height<=720]/b") != a.end());
     CHECK_EQ(a.back(), std::string("https://www.youtube.com/watch?v=abc123"));
     bool has_out = false;
-    for (size_t i = 0; i + 1 < a.size(); ++i) if (a[i] == "-o") has_out = a[i + 1].find("video_down") != std::string::npos && a[i + 1].find("Song Name.%(ext)s") != std::string::npos;
+    for (size_t i = 0; i + 1 < a.size(); ++i)
+        if (a[i] == "-o") has_out = a[i + 1].find("video_down") != std::string::npos && a[i + 1].find("Song Name.%(ext)s") != std::string::npos;
     CHECK(has_out);
     {   // a '%' in a track name or folder must not become a yt-dlp field
         const auto p = video_download_args("abc123", fs::path("/dl/100%(title)s"), "50% (live) %(id)s", 720);
         bool ok = false;
         // (the expected text is made with the platform's own separator: "/" on Linux and macOS, "\\" on Windows)
         std::string want = (fs::path("/dl/100%(title)s") / "50% (live) %(id)s").string();
-        for (size_t k = 0; k < want.size(); ++k) if (want[k] == '%') { want.insert(k, 1, '%'); ++k; }
+        for (size_t k = 0; k < want.size(); ++k)
+            if (want[k] == '%') {
+                want.insert(k, 1, '%');
+                ++k;
+            }
         want += ".%(ext)s";
-        for (size_t i = 0; i + 1 < p.size(); ++i) if (p[i] == "-o") ok = p[i + 1] == want;
+        for (size_t i = 0; i + 1 < p.size(); ++i)
+            if (p[i] == "-o") ok = p[i + 1] == want;
         CHECK(ok);
     }
     const auto b = video_download_args("x", fs::path("/d"), "n", 99999);   // the height is kept in a sane range
     CHECK(std::find(b.begin(), b.end(), "bv*[height<=2160]+ba/b[height<=2160]/b") != b.end());
 }
 
-namespace muisc { const OnlineResult* video_fetch_pick(const std::vector<OnlineResult>& hits, double song_seconds); }
+namespace mousiki {
+const OnlineResult* video_fetch_pick(const std::vector<OnlineResult>& hits, double song_seconds);
+}
 
 TEST(video_fetch_pick_prefers_the_closest_length) {
-    std::vector<muisc::OnlineResult> hits(3);
-    hits[0].video_id = "a"; hits[0].duration_sec = 600;   // a long live set
-    hits[1].video_id = "b"; hits[1].duration_sec = 215;
-    hits[2].video_id = "c"; hits[2].duration_sec = 200;
-    const muisc::OnlineResult* p = muisc::video_fetch_pick(hits, 205);
+    std::vector<mousiki::OnlineResult> hits(3);
+    hits[0].video_id = "a";
+    hits[0].duration_sec = 600;   // a long live set
+    hits[1].video_id = "b";
+    hits[1].duration_sec = 215;
+    hits[2].video_id = "c";
+    hits[2].duration_sec = 200;
+    const mousiki::OnlineResult* p = mousiki::video_fetch_pick(hits, 205);
     CHECK(p != nullptr);
     if (p) CHECK_EQ(p->video_id, std::string("c"));
-    p = muisc::video_fetch_pick(hits, -1);                 // length unknown: the first hit
+    p = mousiki::video_fetch_pick(hits, -1);                 // length unknown: the first hit
     CHECK(p != nullptr);
     if (p) CHECK_EQ(p->video_id, std::string("a"));
-    p = muisc::video_fetch_pick(hits, 30);                 // nothing near: the first hit
+    p = mousiki::video_fetch_pick(hits, 30);                 // nothing near: the first hit
     if (p) CHECK_EQ(p->video_id, std::string("a"));
-    CHECK(muisc::video_fetch_pick({}, 100) == nullptr);
+    CHECK(mousiki::video_fetch_pick({}, 100) == nullptr);
 }
 
 TEST(video_downloads_are_remembered_and_found_again) {
@@ -156,7 +170,10 @@ TEST(video_downloads_are_remembered_and_found_again) {
     CHECK_EQ(line, std::string("youtube dQw4w9WgXcQ"));    // in yt-dlp's archive format (for down_vid)
     c.record_video_download("dQw4w9WgXcQ", f.string());     // twice: still one archive line, one list line
     int n = 0;
-    { std::ifstream a(c.video_archive_path()); while (std::getline(a, line)) ++n; }
+    {
+        std::ifstream a(c.video_archive_path());
+        while (std::getline(a, line)) ++n;
+    }
     CHECK_EQ(n, 1);
     fs::remove(f, ec);
     CHECK(c.find_video_download("dQw4w9WgXcQ").empty());   // the file is gone: it can be fetched again

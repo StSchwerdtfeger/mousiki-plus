@@ -8,10 +8,14 @@ namespace border_gradient {
 
 namespace {
 
-struct Hit { size_t pos; size_t len; };
+struct Hit {
+    size_t pos;
+    size_t len;
+};
 
 bool glyph_follows(const std::string& line, size_t at, const std::vector<std::string>& glyphs) {
-    for (const std::string& g : glyphs) if (!g.empty() && line.compare(at, g.size(), g) == 0) return true;
+    for (const std::string& g : glyphs)
+        if (!g.empty() && line.compare(at, g.size(), g) == 0) return true;
     return false;
 }
 
@@ -60,14 +64,17 @@ std::vector<std::string> apply(const std::vector<std::string>& lines, const std:
     return out;
 }
 
-std::string apply(const std::string& frame, const std::string& top_esc, const std::string& bottom_esc,
-                  const std::vector<std::string>& glyphs, const std::function<std::string(float)>& color_at) {
+std::string apply(const std::string& frame, const std::string& top_esc, const std::string& bottom_esc, const std::vector<std::string>& glyphs,
+                  const std::function<std::string(float)>& color_at) {
     if (top_esc.empty() || bottom_esc.empty() || top_esc == bottom_esc) return frame;
     std::vector<std::string> lines;
     size_t from = 0;
     while (true) {
         const size_t nl = frame.find('\n', from);
-        if (nl == std::string::npos) { lines.push_back(frame.substr(from)); break; }
+        if (nl == std::string::npos) {
+            lines.push_back(frame.substr(from));
+            break;
+        }
         lines.push_back(frame.substr(from, nl - from));
         from = nl + 1;
     }

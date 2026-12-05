@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc::cli {
+namespace mousiki::cli {
 
 std::string trim(const std::string& s);
 // "a; b ; \"c;d\"" -> {"a", "b", "\"c;d\""}: split at ';' outside double quotes; empty parts are dropped
@@ -50,8 +50,11 @@ bool is_alias_definition(const std::string& line);
 // hooks.cli: "on <event> = <commands>" (also "on <event> <commands>"), one per line, # comments. The commands run (as a script) when the
 // event happens; {title} {artist} {album} {state} {volume} {queue} {position} in them are replaced (";" and control characters taken out
 // of the values, so a title can never start a second command).
-struct Hook { std::string event, chain; };
-const std::vector<std::string>& hook_events(bool radio = false);   // the player: track-change pause resume queue-empty idle; the radio: station-change pause resume stream-error idle
+struct Hook {
+    std::string event, chain;
+};
+const std::vector<std::string>&
+hook_events(bool radio = false);   // the player: track-change pause resume queue-empty idle; the radio: station-change pause resume stream-error idle
 std::vector<Hook> parse_hooks(const std::vector<std::string>& lines, bool radio = false);
 std::string expand_hook(const std::string& chain, const std::map<std::string, std::string>& values);
 std::string hook_safe_value(const std::string& v);
@@ -59,6 +62,7 @@ std::string hook_safe_value(const std::string& v);
 class HookLimiter {
 public:
     bool allow(std::chrono::steady_clock::time_point now, int max_fires = 8, int window_sec = 10);
+
 private:
     std::deque<std::chrono::steady_clock::time_point> fires_;
 };
@@ -77,30 +81,35 @@ bool eval_condition(const std::string& cond, const State& st, bool& ok);
 std::string script_line(const std::string& raw, bool& soft);
 
 // --- running commands (App::cli_run in app_cli.cpp) ---
-enum class Origin { Typed, Script, Remote, Network };   // what a person typed / a script or the startup file / `mousiki --cmd`, the phone, a hook / the web server (/api/cli): the same as Remote, minus quit, set, edit, alias, force ...
+enum class Origin {
+    Typed,
+    Script,
+    Remote,
+    Network
+}; // what a person typed / a script or the startup file / `mousiki --cmd`, the phone, a hook / the web server (/api/cli): the same as Remote, minus quit, set, edit, alias, force ...
 struct Job {
-    std::deque<std::string> lines;      // still to run (a typed line is split at ';', a script is its lines)
+    std::deque<std::string> lines; // still to run (a typed line is split at ';', a script is its lines)
     Origin origin = Origin::Typed;
-    std::string reply_id;               // a `mousiki --query` waits for reply-<id>.txt
-    std::vector<std::string> out;       // the replies so far
+    std::string reply_id; // a `mousiki --query` waits for reply-<id>.txt
+    std::vector<std::string> out; // the replies so far
     bool failed = false;
     bool waiting = false;
     std::chrono::steady_clock::time_point wait_until{};
-    int executed = 0;                   // the lines run (a script that calls itself ends at 1000)
-    std::string label;                  // the first line, for the log
-    bool to_overlay = false;            // the replies also go to the script overlay's output rows
+    int executed = 0; // the lines run (a script that calls itself ends at 1000)
+    std::string label; // the first line, for the log
+    bool to_overlay = false; // the replies also go to the script overlay's output rows
     // A title loads in the background: a command that starts one (next, prev, shuffle, track, play <words>) does not answer at once. The job
     // waits for the load (a pseudo line, kSettleLine) and then answers with the title that really plays; the lines after it wait too, so
     // `next; next; get title` does what it says. (App::cli_exec / cli_step)
-    bool silent = false;                // the command that just ran has nothing to show now: its answer comes with the settle line
-    bool retry = false;                 // the command could not start (a title is still loading): the same line again in 0.1 s, nothing shown
-    int load_waits = 0;                 // 0.1 s waits for a load so far (before a command and after it): at most kMaxLoadWaits each
-    std::string settle_cmd;             // next, prev, shuffle, track, play: what the settle line answers for
-    std::string settle_text;            // play <words>: the answer is known (the matched title), the title only has to be loaded
-    std::string settle_was;             // the title that played before
+    bool silent = false; // the command that just ran has nothing to show now: its answer comes with the settle line
+    bool retry = false; // the command could not start (a title is still loading): the same line again in 0.1 s, nothing shown
+    int load_waits = 0; // 0.1 s waits for a load so far (before a command and after it): at most kMaxLoadWaits each
+    std::string settle_cmd; // next, prev, shuffle, track, play: what the settle line answers for
+    std::string settle_text; // play <words>: the answer is known (the matched title), the title only has to be loaded
+    std::string settle_was; // the title that played before
 };
-constexpr const char* kSettleLine = "\x01settle";   // (a line no person types: the pseudo command that waits for a title to load)
-constexpr int kMaxLoadWaits = 40;                   // 4 s: a `mousiki --query` gives up after 5 s
+constexpr const char* kSettleLine = "\x01settle"; // (a line no person types: the pseudo command that waits for a title to load)
+constexpr int kMaxLoadWaits = 40; // 4 s: a `mousiki --query` gives up after 5 s
 struct Timer {
     std::chrono::steady_clock::time_point at{};
     std::string line;
@@ -108,4 +117,4 @@ struct Timer {
     int id = 0;
 };
 
-}  // namespace muisc::cli
+} // namespace mousiki::cli

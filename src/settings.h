@@ -16,7 +16,7 @@
 #include "viz_prefs.h"
 #include "volume_bar.h"   // the looks of the VOLUME BAR (kVolIndicatorNames, volume_bar_fill)
 
-namespace muisc {
+namespace mousiki {
 
 namespace fs = std::filesystem;
 
@@ -48,32 +48,37 @@ struct Settings : VizPrefs {
     bool show_mode_text = true;          // a play-mode change is spelled out in the mode box for 2.5 s (ShowModeText=)
     bool lyrics_name_variants = true;    // a lyrics search that finds nothing tries other spellings of the names (LyricsNameVariants=)
     bool lyrics_better_source = true;    // the lyrics search asks lyrics-api.boidu.dev (word-timed lyrics) as well as LRCLIB (LyricsBetterSource=)
-    bool latin_lookup = false;           // artists written in Chinese characters are looked up on MusicBrainz for their Latin name (background; LatinNameLookup=)
-    bool latin_letters = false;          // Japanese / Korean / Chinese text is shown in Latin letters (HKeyTranslit, SHIFT+')
-    bool album_cover = false;            // the cover of the playing track is shown in the disk's place (the disk where there is none)
-    int cover_mode = 2;                  // 0 = just the cover, 1 = cover with the disk's gradient, 2 = cover behind the disk (the disk's dots are pinholes; the dot grid stays, the pattern turns), 3 = v2 (the dots themselves turn), 4 = full animation (dots that come and go), 5 = Cover ASCII (braille dots in the cover's colours), 6 = Cover ASCII with Gradient
-    int cover_contrast = 0;              // 0..200 in steps of 5 (%): more contrast for the cover
+    bool latin_lookup = false; // artists written in Chinese characters are looked up on MusicBrainz for their Latin name (background; LatinNameLookup=)
+    bool latin_letters = false; // Japanese / Korean / Chinese text is shown in Latin letters (HKeyTranslit, SHIFT+')
+    bool album_cover = false; // the cover of the playing track is shown in the disk's place (the disk where there is none)
+    int cover_mode =
+        2; // 0 = just the cover, 1 = cover with the disk's gradient, 2 = cover behind the disk (the disk's dots are pinholes; the dot grid stays, the pattern turns), 3 = v2 (the dots themselves turn), 4 = full animation (dots that come and go), 5 = Cover ASCII (braille dots in the cover's colours), 6 = Cover ASCII with Gradient
+    int cover_contrast = 0; // 0..200 in steps of 5 (%): more contrast for the cover
     // The cover behind the disk (Cover Modes 2-4, and their braille looks): Cover Brightness 0..100 % (steps of 5) -- how far the cover's
     // brightness is stretched up, so the disk's dots shine like the plain disk's (0 = only the full range of the picture, more = a
     // brighter floor for every dot); Cover Colors 0..100 % -- the cover's own colours mixed into the disk's gradient (0 = the
     // gradient only, 100 = the cover's own colours). config.txt: CoverBrightness= / CoverColors=
     int cover_brightness = 50;
     int cover_colors = 0;
-    int disk_vivid = 0;                  // Disk Gradient Vividness (DiskVividness=): 0..100 in steps of 5 (%): the plain disk's gradient colours made fuller and brighter, like the neon edge looks; 0 = as before
-    int wave_vivid = 0;                  // Progress Waveform Vividness (WaveformVividness=): 0..150 %: its played / remaining colours made fuller and brighter (its own value: the other vividness settings do not touch it)
-    int scope_vivid = -1;                // Oscilloscope Gradient Vividness (braille): -1 = as the disk (disk_vivid), else 0..150 (%)
-    int spectro_vivid = -1;              // Spectrogram Gradient Vividness (braille): -1 = as the disk, else 0..150
-    int bars_vivid = -1;                 // Spectrum Bars Gradient Vividness: -1 = as the disk, else 0..150
-    int volume_vivid = -1;               // Volume Bar Gradient Vividness: -1 = as the disk, else 0..150
-    int vivid_of(int own) const { return own >= 0 ? own : disk_vivid; }   // the vividness an element uses
-    int cover_vivid_eff() const { return vivid_of(cover_vivid); }          // Cover Gradient Vividness in force (-1 = as the disk)
-    int cover_vivid = -1;                 // 0..100 in steps of 5 (%): the disk and cover dots lifted towards the full gradient colours (like the neon edge looks of the video); 0 = as before; config.txt: CoverVividness=
-    int cover_grad_sat = 30;             // 0..100 in steps of 5 (%): the saturation of the disk's gradient on the cover looks (0 = the plain blend of the two disk colours, 30 = the default, 100 = full); config.txt: CoverGradientSaturation=
-    int cover_search = 0;                // 0 default (file, then folder), 1 folder first, 2 within file first, 3 image in folder only, 4 within file only
+    int disk_vivid =
+        0; // Disk Gradient Vividness (DiskVividness=): 0..100 in steps of 5 (%): the plain disk's gradient colours made fuller and brighter, like the neon edge looks; 0 = as before
+    int wave_vivid =
+        0; // Progress Waveform Vividness (WaveformVividness=): 0..150 %: its played / remaining colours made fuller and brighter (its own value: the other vividness settings do not touch it)
+    int scope_vivid = -1; // Oscilloscope Gradient Vividness (braille): -1 = as the disk (disk_vivid), else 0..150 (%)
+    int spectro_vivid = -1; // Spectrogram Gradient Vividness (braille): -1 = as the disk, else 0..150
+    int bars_vivid = -1; // Spectrum Bars Gradient Vividness: -1 = as the disk, else 0..150
+    int volume_vivid = -1; // Volume Bar Gradient Vividness: -1 = as the disk, else 0..150
+    int vivid_of(int own) const { return own >= 0 ? own : disk_vivid; } // the vividness an element uses
+    int cover_vivid_eff() const { return vivid_of(cover_vivid); } // Cover Gradient Vividness in force (-1 = as the disk)
+    int cover_vivid =
+        -1; // 0..100 in steps of 5 (%): the disk and cover dots lifted towards the full gradient colours (like the neon edge looks of the video); 0 = as before; config.txt: CoverVividness=
+    int cover_grad_sat =
+        30; // 0..100 in steps of 5 (%): the saturation of the disk's gradient on the cover looks (0 = the plain blend of the two disk colours, 30 = the default, 100 = full); config.txt: CoverGradientSaturation=
+    int cover_search = 0; // 0 default (file, then folder), 1 folder first, 2 within file first, 3 image in folder only, 4 within file only
     bool element_dummy_buttons = true;
-    bool element_queue = true;           // replaces the old queue_visible
-    int info_legend = 1;                // the legend of the basic commands in the info row: 0 off, 1 on (temp.), 2 on (perm.)
-    bool info_bar = true;                // the info row at the bottom of the main screen (info_row.h)
+    bool element_queue = true; // replaces the old queue_visible
+    int info_legend = 1; // the legend of the basic commands in the info row: 0 off, 1 on (temp.), 2 on (perm.)
+    bool info_bar = true; // the info row at the bottom of the main screen (info_row.h)
     bool element_waveform = true;
     // "Volume Indicator" (GENERAL tab): what the VOLUME BAR is drawn with. 0 = "#", 1 = "⠶", 2 = "⣿", 3 = "⡾⣽" (a fixed row of
     // braille characters that is not repeating), 4 = "disk" (the dots of the disk animation, see volume_bar.h).
@@ -97,13 +102,13 @@ struct Settings : VizPrefs {
     // element_lyrics_placeholder_ball on/off switch ("Lyric Ball") --
     // the panel now always shows one of the two and this row picks
     // which, from the ANIMA/VIZ tab's "Lyrics/Viz" entry.
-    int lyric_viz = 1;                  // default: the oscilloscope (0 = sphere, 1 = oscilloscope, 2 = spectrogram, 6 = Chladni figures)
+    int lyric_viz = 1; // default: the oscilloscope (0 = sphere, 1 = oscilloscope, 2 = spectrogram, 6 = Chladni figures)
     // What the lyrics area shows while the LYRICS view is selected but there are no lyrics to draw (nothing found /
     // fetch still running): 0 = sphere, 1 = oscilloscope, 2 = spectrogram. Before this existed the area showed
     // lyric_viz, i.e. whatever view the "." cycle had been on before the lyrics. config.txt: NoLyricsViz=sphere|osci|spectro.
     // 3 = nothing (an empty field). Picking a visual that is switched off turns its "Use ..." switch on; switching a "Use ..."
     // off moves this pick to the next visual that is on (or to "none"): enforce_visual_switches().
-    int nolyrics_viz = 1;   // 0 sphere, 1 osci, 2 spectro, 3 none, 4 video, 5 MilkDrop, 6 Chladni
+    int nolyrics_viz = 1; // 0 sphere, 1 osci, 2 spectro, 3 none, 4 video, 5 MilkDrop, 6 Chladni
     // Settings -> ANIMA/VIZ "Use Lyrics / Use Oscilloscope / Use Spectrogram": false leaves that one out entirely (no
     // lyrics fetching, not in the "." cycle; the sphere is always there). The windows (SHIFT+8 / SHIFT+9) work anyway.
     bool use_lyrics = true;
@@ -116,10 +121,11 @@ struct Settings : VizPrefs {
     int mv_3 = 0;
     // Wide Screen Options: how the rows of the main screen are shared between the top pane (disk | meta data | field) and the list / queue below
     // it: 0 keep the row size (the top pane is as tall as the disk), 1 = 1:2, 2 = 1:1, 3 = 3:2, 4 = 2:1 (top : bottom). Multi-Viz is kept in a taller pane.
-    int top_pane_ratio = 2;   // (default 1:1)
-    int mv_ratio = 0;         // Multi-Viz Ratio Override: 0 off (Top Pane Ratio is used), 1..4 = 1:2, 1:1, 3:2, 2:1 -- the ratio while several panes fit
-    bool wide_spectrum = false;   // Wide Spectrum Bar: the meta data column (and its spectrum bars) is as wide as the viz field (1:1) instead of at most 42 columns
-    bool book_force_note = true;    // audio book: while a note is in the field, no picture (MilkDrop / video) is drawn there, only the note
+    int top_pane_ratio = 2; // (default 1:1)
+    int mv_ratio = 0; // Multi-Viz Ratio Override: 0 off (Top Pane Ratio is used), 1..4 = 1:2, 1:1, 3:2, 2:1 -- the ratio while several panes fit
+    bool wide_spectrum =
+        false; // Wide Spectrum Bar: the meta data column (and its spectrum bars) is as wide as the viz field (1:1) instead of at most 42 columns
+    bool book_force_note = true; // audio book: while a note is in the field, no picture (MilkDrop / video) is drawn there, only the note
     bool use_osci = true;
     bool use_spectro = true;
     // "Use Chladni": false leaves the Chladni figures (chladni.h) out of the "." cycle. config.txt: UseChladni=.
@@ -128,44 +134,52 @@ struct Settings : VizPrefs {
     bool use_sphere = true;
     // The order of the views in the "." cycle (ANIMA/VIZ tab: "Viz Order 1..4"): a permutation of
     // 0 = sphere, 1 = oscilloscope, 2 = spectrogram, 3 = lyrics. config.txt: VizOrder=sphere,osci,spectro,lyrics.
-    int viz_order[7] = {0, 1, 2, 3, 4, 5, 6};   // (4 = video, "Viz Order 5"; 5 = MilkDrop, "Viz Order 6"; 6 = Chladni, "Viz Order 7"; config.txt: VizOrder=sphere,osci,spectro,lyrics,video,milkdrop,chladni)
+    int viz_order[7] = {
+        0, 1, 2, 3,
+        4, 5, 6}; // (4 = video, "Viz Order 5"; 5 = MilkDrop, "Viz Order 6"; 6 = Chladni, "Viz Order 7"; config.txt: VizOrder=sphere,osci,spectro,lyrics,video,milkdrop,chladni)
     // MilkDrop visuals (milkdrop.h; projectM installed by the user). use_milkdrop: in the "." cycle (when projectM is there). milkdrop_view: the
     // field shows them right now (like video_view; the lyrics are not fetched for it). config.txt: UseMilkDrop=, MilkDropView=, MilkDrop...=.
     bool use_milkdrop = true;
     bool milkdrop_view = false;
-    std::vector<std::string> milkdrop_extra_paths;   // MilkDropExtraPresets= (one line per folder): more preset folders, their presets join the list
-    std::string milkdrop_presets;      // MilkDropPresets=: the preset folder ("" = the usual places)
-    int milkdrop_fps = 30;             // MilkDropFrameRate=: pictures a second (15, 20, 25, 30, 45, 60)
-    int milkdrop_win_res = 1280;       // MilkDropWindowResolution=: the extra MilkDrop window's pictures are drawn this many pixels across (16:9)
-    int milkdrop_res = 480;            // MilkDropResolution=: drawn at most this many pixels across (320, 480, 640, 960, 1280)
-    int milkdrop_preset_secs = 25;     // MilkDropPresetDuration=: seconds until the next preset (0 = it stays)
-    bool milkdrop_shuffle = true;      // MilkDropShuffle=: the next preset at random
-    bool milkdrop_auto = false;        // MilkDropAuto=: Auto MilkDrop -- the field shows the visuals for every track (Auto Video is switched off meanwhile)
-    bool milkdrop_auto_video_was = false;   // MilkDropAutoVideoWas=: Auto Video was on when Auto MilkDrop switched it off (it comes back with it)
-    int milkdrop_fx = 0;               // MilkDropEffect=: a video effect over the MilkDrop pictures (its own: the video's are the track's), 0 off
-    int milkdrop_dither = 0;           // MilkDropDither=: the dither pattern of the MilkDrop pictures (0 auto = each look's own, then 1 .. 6 as VideoDither=); its own, the video's belongs to the video
-    bool milkdrop_fixed_colors = false; // MilkDropSixelColors=adaptive|fixed: the colours of a palette picture (Sixel) from the picture itself, or the fixed 256
-    std::string milkdrop_shuffle_folder;  // MilkDropShuffleFolder=: the preset folder that "Shuffle Favourites" shuffles ("" = Favourites; "Recommended"; or a folder made in the preset overlay)
+    std::vector<std::string> milkdrop_extra_paths; // MilkDropExtraPresets= (one line per folder): more preset folders, their presets join the list
+    std::string milkdrop_presets; // MilkDropPresets=: the preset folder ("" = the usual places)
+    int milkdrop_fps = 30; // MilkDropFrameRate=: pictures a second (15, 20, 25, 30, 45, 60)
+    int milkdrop_win_res = 1280; // MilkDropWindowResolution=: the extra MilkDrop window's pictures are drawn this many pixels across (16:9)
+    int milkdrop_res = 480; // MilkDropResolution=: drawn at most this many pixels across (320, 480, 640, 960, 1280)
+    int milkdrop_preset_secs = 25; // MilkDropPresetDuration=: seconds until the next preset (0 = it stays)
+    bool milkdrop_shuffle = true; // MilkDropShuffle=: the next preset at random
+    bool milkdrop_auto = false; // MilkDropAuto=: Auto MilkDrop -- the field shows the visuals for every track (Auto Video is switched off meanwhile)
+    bool milkdrop_auto_video_was = false; // MilkDropAutoVideoWas=: Auto Video was on when Auto MilkDrop switched it off (it comes back with it)
+    int milkdrop_fx = 0; // MilkDropEffect=: a video effect over the MilkDrop pictures (its own: the video's are the track's), 0 off
+    int milkdrop_dither =
+        0; // MilkDropDither=: the dither pattern of the MilkDrop pictures (0 auto = each look's own, then 1 .. 6 as VideoDither=); its own, the video's belongs to the video
+    bool milkdrop_fixed_colors =
+        false; // MilkDropSixelColors=adaptive|fixed: the colours of a palette picture (Sixel) from the picture itself, or the fixed 256
+    std::string
+        milkdrop_shuffle_folder; // MilkDropShuffleFolder=: the preset folder that "Shuffle Favourites" shuffles ("" = Favourites; "Recommended"; or a folder made in the preset overlay)
     bool milkdrop_fav_shuffle = false; // MilkDropShuffleFavourites=: only the favourite presets (milkdrop_favourites.txt) are played
-    bool milkdrop_lock = false;        // MilkDropLockPreset=: the preset stays (Lock Preset in ":" and Settings) -- also the next time Mousiki starts
-    int milkdrop_hcd = 20;             // MilkDropHardCutInterval=: 3 .. 120 s, the shortest time between two hard cuts (projectM's default 20)
-    int milkdrop_ratio = 0;            // MilkDropAspectRatio=: auto (default), 1:1, 5:4, 4:3, 3:2, 16:10, 16:9, 2:1, 21:9 (milkdrop_ratio_name): the picture's shape with Aspect Correction on
-    bool milkdrop_aspect = true;       // MilkDropAspectCorrection=: presets keep their proportions on a wide picture
-    int milkdrop_mesh = 1;             // MilkDropMeshDetail=: 0 low (16 x 12), 1 normal (32 x 24, projectM's default), 2 high (64 x 48), 3 very high (96 x 72)
-    int milkdrop_bright = 50, milkdrop_sat = 100, milkdrop_contrast = 0;   // MilkDropBrightness= / MilkDropSaturation= / MilkDropContrast=: 0 .. 100 %, steps of 5 (50 / 100 / 0 = as projectM draws it)
-    int milkdrop_var = 0;              // MilkDropDurationVariance=: 0 .. 30 s, how far the time of a preset may stray at random (0 = it stays the same)
-    bool milkdrop_clean = false;       // MilkDropCleanStart=: a preset starts from a blank picture
-    int milkdrop_cut_sens = 20;        // MilkDropHardCutSensitivity=: 5 .. 60 (tenths; 20 = 2.0, projectM's own default): the louder jump in volume that makes a hard cut (less = cuts more often)
-    bool milkdrop_fx_on = true;        // MilkDropEffectOn=: the effect (MilkDropEffect=) is used (false: none on top of the visuals; the choice is kept)
-    std::string milkdrop_gpu;              // MilkDropGpu=: the graphics card that draws the visuals (a render node such as renderD129; "" = automatic)
-    std::string milkdrop_default_preset;   // MilkDropDefaultPreset=: the preset the visuals start with (a file; "" = one from the list)
-    bool milkdrop_hard_cuts = true;    // MilkDropHardCuts=: a strong beat may change the preset at once
-    int milkdrop_transition = 3;       // MilkDropTransition=: seconds of the blend into the next preset (0 = a cut)
-    bool milkdrop_show_name = true;    // MilkDropShowName=: the preset's name in a small box for 3 s after it changed
+    bool milkdrop_lock = false; // MilkDropLockPreset=: the preset stays (Lock Preset in ":" and Settings) -- also the next time Mousiki starts
+    int milkdrop_hcd = 20; // MilkDropHardCutInterval=: 3 .. 120 s, the shortest time between two hard cuts (projectM's default 20)
+    int milkdrop_ratio =
+        0; // MilkDropAspectRatio=: auto (default), 1:1, 5:4, 4:3, 3:2, 16:10, 16:9, 2:1, 21:9 (milkdrop_ratio_name): the picture's shape with Aspect Correction on
+    bool milkdrop_aspect = true; // MilkDropAspectCorrection=: presets keep their proportions on a wide picture
+    int milkdrop_mesh = 1; // MilkDropMeshDetail=: 0 low (16 x 12), 1 normal (32 x 24, projectM's default), 2 high (64 x 48), 3 very high (96 x 72)
+    int milkdrop_bright = 50, milkdrop_sat = 100,
+        milkdrop_contrast = 0; // MilkDropBrightness= / MilkDropSaturation= / MilkDropContrast=: 0 .. 100 %, steps of 5 (50 / 100 / 0 = as projectM draws it)
+    int milkdrop_var = 0; // MilkDropDurationVariance=: 0 .. 30 s, how far the time of a preset may stray at random (0 = it stays the same)
+    bool milkdrop_clean = false; // MilkDropCleanStart=: a preset starts from a blank picture
+    int milkdrop_cut_sens =
+        20; // MilkDropHardCutSensitivity=: 5 .. 60 (tenths; 20 = 2.0, projectM's own default): the louder jump in volume that makes a hard cut (less = cuts more often)
+    bool milkdrop_fx_on = true; // MilkDropEffectOn=: the effect (MilkDropEffect=) is used (false: none on top of the visuals; the choice is kept)
+    std::string milkdrop_gpu; // MilkDropGpu=: the graphics card that draws the visuals (a render node such as renderD129; "" = automatic)
+    std::string milkdrop_default_preset; // MilkDropDefaultPreset=: the preset the visuals start with (a file; "" = one from the list)
+    bool milkdrop_hard_cuts = true; // MilkDropHardCuts=: a strong beat may change the preset at once
+    int milkdrop_transition = 3; // MilkDropTransition=: seconds of the blend into the next preset (0 = a cut)
+    bool milkdrop_show_name = true; // MilkDropShowName=: the preset's name in a small box for 3 s after it changed
     // The view the field starts with when Mousiki opens (ANIMA/VIZ tab: "Lyrics/Viz Default"): 0 = sphere, 1 = oscilloscope,
     // 2 = spectrogram, 3 = lyrics. The "." key changes the view live, but that is not remembered: the next start begins with
     // this one again; 4 = "last used": it starts with the view it was left on. config.txt: VizDefault=sphere|osci|spectro|lyrics|last.
-    int viz_default = 1;   // (5 = video, see video_mode; 6 = MilkDrop)
+    int viz_default = 1; // (5 = video, see video_mode; 6 = MilkDrop)
     // Video mode (HKeyVideo, "&" = SHIFT+6 on a German keyboard): video files are listed and the "Video" view joins the "." cycle right
     // after the lyrics (and the Lyrics/Viz Default list). The field then shows the picture of the track's video with the current lyric
     // line under it. video_view = the field is on that view right now (it also sets element_lyrics: the lyrics are fetched).
@@ -175,37 +189,50 @@ struct Settings : VizPrefs {
     // The & overlay (HKeyVideo): "Include Lyrics" = the current lyric line is shown under the picture; "Cover or Video Snapshot": 0 = the
     // disk shows the track's cover as always, 1 = a frame (a thumbnail) of the track's video, with the cover / the disk when the track has no
     // video. config.txt: VideoLyrics=, VideoCover=cover|snapshot.
-    int video_lyrics = 1;             // Include Lyrics (VideoLyrics=): 0 none, 1 lyrics, 2 lyrics + translation, 3 translation only (the lines under the picture)
-    bool video_auto = true;           // Auto Video: a track that has a video switches the field to the video view, one without it to the Lyrics/Viz Default (VideoAuto=)
-    int video_size = 2;               // Video Size of the small field (VideoSize=; default full): 0 regular, 1 cropped (two columns cut off each side), 2 full field (fills the oscilloscope's space, cropped to fit), 3 framed (like full, one row and one column smaller on every side)
-    bool video_fx_on = true;          // Effect Toggle (VideoEffectOn=): the effect (VideoFx=) is on the video (false: none, the choice stays)
-    int video_fx = 0;                 // Effect (VideoFx=): 0 off, 1 scanlines, 2 crt, 3 vhs, 4 glitch, 5 pixel, 6 gradient, 7 quiet glitch
-    int video_brightness = 50;        // Video Brightness (VideoBrightness=): 0..100 %, steps of 5 (50 = as it is, lower darker, higher brighter)
-    int video_contrast = 0;           // Video Contrast (VideoContrast=): 0..100 %, steps of 5 (0 = as it is)
-    int video_colors = 100;           // Video Colors (VideoColors=): 0..100 %, steps of 5 (0 = greyscale, 100 = the video's own colours)
-    bool bulk_save = true;            // BULK ADD (BulkAddSave=): true = the tracks stay in the download folder once played, false = play only: each file is deleted again when the next track has started
-    bool bulk_video = false;          // BULK ADD (BulkAddVideo=): the video of every track is downloaded when it plays (see Video mode)
-    bool video_mp3 = true;            // yt-dlp mp3 from mp4 (VideoMp3=): a video downloaded in SEARCH YT without a target song also gets its sound as an mp3 song
-    int video_clap = 2;               // Show Clap Loading (VideoClap=; default none): what shows while a video loads: 0 text note ("video: starting ..."), 1 clap (a small clapperboard), 2 none
-    bool video_round = true;          // Rounded Corners of the video picture (VideoRound=): the picture's corners are cut round, like the corners of the UI
-    int video_chroma = 1;             // Video Chromatic Aberration (VideoChroma=; default subtle): 0 off, 1 subtle, 2 medium, 3 strong
-    int video_grad_vivid = 0;         // Video Gradient Vividness (VideoGradientVividness=): 0 .. 100 (%): the gradient colours of the video looks made fuller and brighter; 0 = as before
-    int video_grad_sat = 85;          // Video Gradient Saturation (VideoGradientSaturation=): 0 .. 100 in steps of 5 (%): the gradient colours of the video looks as they are at 100, paler towards 0 (grey); 85 = default
-    int video_dither = 5;             // Video Dither Pattern (VideoDither=): 0 auto (each look's own), 1 blue noise, 2 bayer 2x2, 3 bayer 4x4, 4 bayer 8x8, 5 interleaved noise (default), 6 golden ratio
-    int video_fxc = kFxContrastDefault;   // Video Effect Contrast (VideoEffectContrast=): how hard the blacks and whites of the photographic looks are: 0 full, 1 reduced (default), 2 low (video_fx.h)
-    int video_base = 4;               // Video Base Layer (VideoBase=): the structure under the tube looks: 0 scanlines, 1 aperture grille, 2 shadow mask, 3 slot mask, 4 clean (default)
-    bool base_default_clean = false;  // config.txt carries VideoBaseDefault=clean: a file without it is older than the clean default; its VideoBase (scanlines was the default then) is read as clean once
-    int cover_chroma = 0;             // Cover Chromatic Aberration (CoverChroma=): the same, for covers that show their own colours
-    int video_res = 0;                // Video Resolution (VideoResolution=): 0 standard, 1 high, 2 full (see video_fx.h)
-    int video_buffer = 32;            // Video Buffer (VideoBuffer=): MB of decoded frames the decoder keeps ahead of the picture
-    bool video_hw = false;            // Video Hardware Decoding (VideoHardwareDecoding=): ffmpeg decodes with the graphics card where it can (-hwaccel auto)
-    std::string window_bar = "always"; // Extra Window Bar (ExtraWindowBar=): always (the system's title bar), auto (hidden, comes when the mouse touches the top edge), never
-    int proc_threads = 0;             // Processing Threads (ProcessingThreads=): 0 = automatic (half of the cores, at most 4), 1 .. 16 = this many for the video looks, the Sixel encoder and the decoder
-    int video_fps = 25;               // Video Frame Rate (VideoFrameRate=): 25 (every video decoded at 25 pictures a second, as it always was) | 60 (the video's own rate, up to 60)
+    int video_lyrics = 1; // Include Lyrics (VideoLyrics=): 0 none, 1 lyrics, 2 lyrics + translation, 3 translation only (the lines under the picture)
+    bool video_auto = true; // Auto Video: a track that has a video switches the field to the video view, one without it to the Lyrics/Viz Default (VideoAuto=)
+    int video_size =
+        2; // Video Size of the small field (VideoSize=; default full): 0 regular, 1 cropped (two columns cut off each side), 2 full field (fills the oscilloscope's space, cropped to fit), 3 framed (like full, one row and one column smaller on every side)
+    bool video_fx_on = true; // Effect Toggle (VideoEffectOn=): the effect (VideoFx=) is on the video (false: none, the choice stays)
+    int video_fx = 0; // Effect (VideoFx=): 0 off, 1 scanlines, 2 crt, 3 vhs, 4 glitch, 5 pixel, 6 gradient, 7 quiet glitch
+    int video_brightness = 50; // Video Brightness (VideoBrightness=): 0..100 %, steps of 5 (50 = as it is, lower darker, higher brighter)
+    int video_contrast = 0; // Video Contrast (VideoContrast=): 0..100 %, steps of 5 (0 = as it is)
+    int video_colors = 100; // Video Colors (VideoColors=): 0..100 %, steps of 5 (0 = greyscale, 100 = the video's own colours)
+    bool bulk_save =
+        true; // BULK ADD (BulkAddSave=): true = the tracks stay in the download folder once played, false = play only: each file is deleted again when the next track has started
+    bool bulk_video = false; // BULK ADD (BulkAddVideo=): the video of every track is downloaded when it plays (see Video mode)
+    bool video_mp3 = true; // yt-dlp mp3 from mp4 (VideoMp3=): a video downloaded in SEARCH YT without a target song also gets its sound as an mp3 song
+    int video_clap =
+        2; // Show Clap Loading (VideoClap=; default none): what shows while a video loads: 0 text note ("video: starting ..."), 1 clap (a small clapperboard), 2 none
+    bool video_round = true; // Rounded Corners of the video picture (VideoRound=): the picture's corners are cut round, like the corners of the UI
+    int video_chroma = 1; // Video Chromatic Aberration (VideoChroma=; default subtle): 0 off, 1 subtle, 2 medium, 3 strong
+    int video_grad_vivid =
+        0; // Video Gradient Vividness (VideoGradientVividness=): 0 .. 100 (%): the gradient colours of the video looks made fuller and brighter; 0 = as before
+    int video_grad_sat =
+        85; // Video Gradient Saturation (VideoGradientSaturation=): 0 .. 100 in steps of 5 (%): the gradient colours of the video looks as they are at 100, paler towards 0 (grey); 85 = default
+    int video_dither =
+        5; // Video Dither Pattern (VideoDither=): 0 auto (each look's own), 1 blue noise, 2 bayer 2x2, 3 bayer 4x4, 4 bayer 8x8, 5 interleaved noise (default), 6 golden ratio
+    int video_fxc =
+        kFxContrastDefault; // Video Effect Contrast (VideoEffectContrast=): how hard the blacks and whites of the photographic looks are: 0 full, 1 reduced (default), 2 low (video_fx.h)
+    int video_base =
+        4; // Video Base Layer (VideoBase=): the structure under the tube looks: 0 scanlines, 1 aperture grille, 2 shadow mask, 3 slot mask, 4 clean (default)
+    bool base_default_clean =
+        false; // config.txt carries VideoBaseDefault=clean: a file without it is older than the clean default; its VideoBase (scanlines was the default then) is read as clean once
+    int cover_chroma = 0; // Cover Chromatic Aberration (CoverChroma=): the same, for covers that show their own colours
+    int video_res = 0; // Video Resolution (VideoResolution=): 0 standard, 1 high, 2 full (see video_fx.h)
+    int video_buffer = 32; // Video Buffer (VideoBuffer=): MB of decoded frames the decoder keeps ahead of the picture
+    bool video_hw = false; // Video Hardware Decoding (VideoHardwareDecoding=): ffmpeg decodes with the graphics card where it can (-hwaccel auto)
+    std::string window_bar =
+        "always"; // Extra Window Bar (ExtraWindowBar=): always (the system's title bar), auto (hidden, comes when the mouse touches the top edge), never
+    int proc_threads =
+        0; // Processing Threads (ProcessingThreads=): 0 = automatic (half of the cores, at most 4), 1 .. 16 = this many for the video looks, the Sixel encoder and the decoder
+    int video_fps =
+        25; // Video Frame Rate (VideoFrameRate=): 25 (every video decoded at 25 pictures a second, as it always was) | 60 (the video's own rate, up to 60)
     // The layout of the full screen video (SHIFT+UP / SHIFT+DOWN there): 0 video, 1 video + oscilloscope, 2 video + oscilloscope + spectrogram
     // (spectrogram at the bottom). The picture styles and versions of the two visuals are the layout's own (-1 = as in the oscilloscope /
     // spectrogram options); every other option is shared with them.
-    int video_layout = 0;                  // full screen video: 0 video | 1 + oscilloscope | 2 + spectrogram | 3 + both | 4 quartet (oscilloscope, MilkDrop / video, spectrogram)
+    int video_layout =
+        0; // full screen video: 0 video | 1 + oscilloscope | 2 + spectrogram | 3 + both | 4 quartet (oscilloscope, MilkDrop / video, spectrogram)
     // The big video overlay shows the MilkDrop visuals instead of the video (its "m" key): VideoFullSource=video|milkdrop. Its layouts are
     // milkdrop_layout (VideoFullMilkDropLayout=): 0 MilkDrop | 1 + oscilloscope (right) | 2 + oscilloscope over spectrogram (right) |
     // 3 quartet (top left oscilloscope, top right MilkDrop, bottom left video, bottom right spectrogram) | 4 video (left) + MilkDrop (right).
@@ -214,30 +241,34 @@ struct Settings : VizPrefs {
     // Viz/Lyrics field shows), unless that track has its own MilkDrop setting "never". BigVideoMilkdropNoVideo=true|false.
     bool vfull_md_novideo = false;
     int milkdrop_layout = 0;
-    int vl_osci_style = -1;           // VideoLayoutOsciStyle=: -1 as in the options, 0 braille, 1 image
-    int vl_osci_mode = -1;            // VideoLayoutOsciMode=: -1 as in the options, 0 XY, 1 YT
-    int vl_spec_style = -1;           // VideoLayoutSpectroStyle=
-    int vl_spec_view = -1;            // VideoLayoutSpectroView=: -1 as in the options, 0 spectrogram, 1 waterfall
-    bool vl_scales = true;            // VideoLayoutScales=: grid / scales of the oscilloscope and the spectrogram in the layouts
-    int video_cover = 0;              // Disk/Cover/Thumbnail (VideoCover=): 0 cover, 1 thumbnail (a frame of the video, else the cover), 2 disk (plain disk for a track with a video), 3 thumbnail fallback (the cover, a frame of the video only when there is no cover)
+    int vl_osci_style = -1; // VideoLayoutOsciStyle=: -1 as in the options, 0 braille, 1 image
+    int vl_osci_mode = -1; // VideoLayoutOsciMode=: -1 as in the options, 0 XY, 1 YT
+    int vl_spec_style = -1; // VideoLayoutSpectroStyle=
+    int vl_spec_view = -1; // VideoLayoutSpectroView=: -1 as in the options, 0 spectrogram, 1 waterfall
+    bool vl_scales = true; // VideoLayoutScales=: grid / scales of the oscilloscope and the spectrogram in the layouts
+    int video_cover =
+        0; // Disk/Cover/Thumbnail (VideoCover=): 0 cover, 1 thumbnail (a frame of the video, else the cover), 2 disk (plain disk for a track with a video), 3 thumbnail fallback (the cover, a frame of the video only when there is no cover)
     // Where downloaded videos go (Search YT): <download folder>/video_down; and the quality cap (height in pixels) of such a download.
-    int video_down_height = 720;   // config.txt: VideoDownHeight=
+    int video_down_height = 720; // config.txt: VideoDownHeight=
     // "When No Video Shows" (ANIMA/VIZ tab): what the field shows on the video view while the track has no video: 0 sphere, 1 oscilloscope,
     // 2 spectrogram, 3 nothing, 4 the lyrics (the default). config.txt: NoVideoViz=lyrics|sphere|osci|spectro|none.
-    int novideo_viz = 4;   // 0 sphere, 1 osci, 2 spectro, 3 none, 4 lyrics, 5 MilkDrop, 6 Chladni
+    int novideo_viz = 4; // 0 sphere, 1 osci, 2 spectro, 3 none, 4 lyrics, 5 MilkDrop, 6 Chladni
     // The field shows lyrics (and they are fetched) right now: field on, lyrics allowed, lyrics view selected.
     bool lyrics_on() const { return element_vizfield && use_lyrics && element_lyrics; }
     // Is that view (0..3) switched on at all?
-    bool viz_usable(int v) const { return v == 0 ? use_sphere : v == 1 ? use_osci : v == 2 ? use_spectro : v == 3 ? use_lyrics : v == 5 ? use_milkdrop : v == 6 ? use_chladni : video_mode; }
+    bool viz_usable(int v) const {
+        return v == 0 ? use_sphere : v == 1 ? use_osci : v == 2 ? use_spectro : v == 3 ? use_lyrics : v == 5 ? use_milkdrop : v == 6 ? use_chladni : video_mode;
+    }
     // The next / previous switched-on view after `cur` in viz_order (dir > 0 forward). `only_visuals` leaves the lyrics
     // (3) out. The video view (4) is never returned: it is not a default. Returns cur when there is no other one.
     int viz_step(int cur, int dir, bool only_visuals) const {
         int pos = 0;
-        for (int i = 0; i < 7; ++i) if (viz_order[i] == cur) pos = i;
+        for (int i = 0; i < 7; ++i)
+            if (viz_order[i] == cur) pos = i;
         for (int k = 1; k <= 7; ++k) {
             const int c = viz_order[((pos + (dir > 0 ? k : -k)) % 7 + 7) % 7];
             if (c == cur) break;
-            if (viz_usable(c) && c != 4 && c != 5 && !(only_visuals && c == 3)) return c;   // (video and MilkDrop are views, not lyric_viz values)
+            if (viz_usable(c) && c != 4 && c != 5 && !(only_visuals && c == 3)) return c; // (video and MilkDrop are views, not lyric_viz values)
         }
         return cur;
     }
@@ -261,19 +292,19 @@ struct Settings : VizPrefs {
     bool marquee = true;
 
     // --- appearance / tuning -------------------------------------------
-    int visualizer_fluidity = 10;       // 1-10, higher = smoother/slower rise
+    int visualizer_fluidity = 10; // 1-10, higher = smoother/slower rise
     int visualizer_degradation_speed = 8; // 1 (slow fade) - 10 (near-instant), how fast bars fall after a drop
-    int visualizer_viscosity = 3;       // 0 (bars move independently) - 10 (heavy neighbor blending)
+    int visualizer_viscosity = 3; // 0 (bars move independently) - 10 (heavy neighbor blending)
     // the Hi-Fi spectrum bars (hifi_bars.h): a style of the bars under the meta data, with three rows of its own
-    int hifi_fluidity = 10;             // the Hi-Fi style keeps its own three bar values (visualizer_* above are the Classic ones)
+    int hifi_fluidity = 10; // the Hi-Fi style keeps its own three bar values (visualizer_* above are the Classic ones)
     int hifi_degradation = 8;
     int hifi_viscosity = 3;
-    int bars_style = 1;                 // 0 = classic, 1 = Hi-Fi (a braille column per frequency step, stereo)
-    int hifi_resolution = 0;            // 0 = fine (a band per dot column), 1 = rough (a band per two dot columns)
-    int hifi_channels = 0;              // 0 = stereo, 1 = mono
-    int hifi_fscale = 2;                // Hi-Fi frequency scale: 0 linear, 1 logarithmic, 2 mel, 3 bark, 4 erb
-    int hifi_gain = -2;                 // Hi-Fi gain in dB (-20 .. 20)
-    int hifi_range = 68;                // Hi-Fi range in dB from the bottom to the top (40 .. 100)
+    int bars_style = 1; // 0 = classic, 1 = Hi-Fi (a braille column per frequency step, stereo)
+    int hifi_resolution = 0; // 0 = fine (a band per dot column), 1 = rough (a band per two dot columns)
+    int hifi_channels = 0; // 0 = stereo, 1 = mono
+    int hifi_fscale = 2; // Hi-Fi frequency scale: 0 linear, 1 logarithmic, 2 mel, 3 bark, 4 erb
+    int hifi_gain = -2; // Hi-Fi gain in dB (-20 .. 20)
+    int hifi_range = 68; // Hi-Fi range in dB from the bottom to the top (40 .. 100)
     // The three bar values of the style in use (Classic: visualizer_*, Hi-Fi: hifi_*)
     int& bar_fluidity() { return bars_style == 1 ? hifi_fluidity : visualizer_fluidity; }
     int& bar_degradation() { return bars_style == 1 ? hifi_degradation : visualizer_degradation_speed; }
@@ -281,29 +312,31 @@ struct Settings : VizPrefs {
     int bar_fluidity() const { return bars_style == 1 ? hifi_fluidity : visualizer_fluidity; }
     int bar_degradation() const { return bars_style == 1 ? hifi_degradation : visualizer_degradation_speed; }
     int bar_viscosity() const { return bars_style == 1 ? hifi_viscosity : visualizer_viscosity; }
-    int hifi_adapt = 1;                 // Hi-Fi: the height adapts to the song (dense music is lowered more)
-    int hifi_split = 1;                 // Hi-Fi: an empty dot column between the two channels
-    int hifi_scale = 2;                 // Hi-Fi height: 0 full, 1 medium, 2 low, 3 very low
-    int hifi_color = 0;                 // 0 = gradient (left to right, the bar colours), 1 = corresponding (the spectrogram's colours by height)
-    bool colors_palette = false;        // config.txt says ColorCodes=palette (colour numbers are palette numbers); false = an older file, converted on load
+    int hifi_adapt = 1; // Hi-Fi: the height adapts to the song (dense music is lowered more)
+    int hifi_split = 1; // Hi-Fi: an empty dot column between the two channels
+    int hifi_scale = 2; // Hi-Fi height: 0 full, 1 medium, 2 low, 3 very low
+    int hifi_color = 0; // 0 = gradient (left to right, the bar colours), 1 = corresponding (the spectrogram's colours by height)
+    bool colors_palette = false; // config.txt says ColorCodes=palette (colour numbers are palette numbers); false = an older file, converted on load
     std::string disk_color = "170";
     std::string disk_color_end = "30"; // empty = solid disk_color, no gradient
-    bool disk_color_gradient = true;    // true = use disk_color_end as a gradient stop, false = solid/"generic" disk_color only
-    double disk_rotation_speed = 0.1;   // multiplier on the reference angular velocity, range 0.01x-1.00x
+    bool disk_color_gradient = true; // true = use disk_color_end as a gradient stop, false = solid/"generic" disk_color only
+    double disk_rotation_speed = 0.1; // multiplier on the reference angular velocity, range 0.01x-1.00x
 
     // --- border / separator characters (from config.txt) ---------------
-    std::string box_upper_left = "\u256d";   // ╭
-    std::string box_upper_right = "\u256e";  // ╮
-    std::string box_lower_left = "\u2570";   // ╰
-    std::string box_lower_right = "\u256f";  // ╯
-    std::string box_vertical = "\u2502";     // │
-    std::string box_horizontal = "\u2500";   // ─
-    int top_pane_style = 0;                  // MAIN UI PANE STYLE: 0 one box round disk | meta data | lyrics / viz field, 1-3 three panes that share their walls (pane_style.h)
-    int thick_borders = 0;                   // ThickBorders=: 0 thin, 1 thick lines with thick round corners (the font "Mousiki Corners"; without it heavy ━ ┃ with thin round corners) and bold pane titles
-    bool sharp_corners = false;              // SharpCorners=: the frames have sharp corners (┌ ┐ └ ┘) instead of round ones; the Settings screen, which is sharp by itself, gets the round ones then
-    bool disk_border = false;                // the ":  :" column between the disk and the meta data (false: the disk is centred in the space instead)
-    std::string meta_separator = ":  :";     // separator between disk|meta|lyrics columns
-    std::string list_separator = "|";        // separator in list panel between columns
+    std::string box_upper_left = "\u256d"; // ╭
+    std::string box_upper_right = "\u256e"; // ╮
+    std::string box_lower_left = "\u2570"; // ╰
+    std::string box_lower_right = "\u256f"; // ╯
+    std::string box_vertical = "\u2502"; // │
+    std::string box_horizontal = "\u2500"; // ─
+    int top_pane_style = 0; // MAIN UI PANE STYLE: 0 one box round disk | meta data | lyrics / viz field, 1-3 three panes that share their walls (pane_style.h)
+    int thick_borders =
+        0; // ThickBorders=: 0 thin, 1 thick lines with thick round corners (the font "Mousiki Corners"; without it heavy ━ ┃ with thin round corners) and bold pane titles
+    bool sharp_corners =
+        false; // SharpCorners=: the frames have sharp corners (┌ ┐ └ ┘) instead of round ones; the Settings screen, which is sharp by itself, gets the round ones then
+    bool disk_border = false; // the ":  :" column between the disk and the meta data (false: the disk is centred in the space instead)
+    std::string meta_separator = ":  :"; // separator between disk|meta|lyrics columns
+    std::string list_separator = "|"; // separator in list panel between columns
 
     // --- font map (config.txt font_en block) ---------------------------
     // Maps ASCII letter → {uppercase_display, lowercase_display}.
@@ -317,8 +350,9 @@ struct Settings : VizPrefs {
     // config value is empty. Everything else genuinely defaults to "no
     // color" (plain terminal default) until the user sets it.
     std::string border_color = "170";
-    std::string border_color_bottom = "104";   // top uses border_color; box_top()/box_bottom() use these two independently
-    bool border_smooth = true;                // BorderGradient=smooth|rough: smooth fades the frame line by line from top to bottom colour; rough = only the bottom border line takes the bottom colour
+    std::string border_color_bottom = "104"; // top uses border_color; box_top()/box_bottom() use these two independently
+    bool border_smooth =
+        true; // BorderGradient=smooth|rough: smooth fades the frame line by line from top to bottom colour; rough = only the bottom border line takes the bottom colour
 
     std::string active_line_color = "182";
     std::string active_line_bg_color;
@@ -329,14 +363,14 @@ struct Settings : VizPrefs {
 
     std::string progress_remaining_color = "182";
     std::string progress_played_color = "213";
-    std::string progress_timestamp_color;    // empty = falls back to border_color
+    std::string progress_timestamp_color; // empty = falls back to border_color
 
     // Search bar input (the "/" box, the meta editor's and the playlist
     // manager's "Search:" rows). Empty = follow LIST INACTIVE FG/BG, which is
     // what these bars always looked like; "0" = explicit terminal default.
-    std::string search_text_color = "231";           // typed query: FG / BG, drawn behind the query text only
+    std::string search_text_color = "231"; // typed query: FG / BG, drawn behind the query text only
     std::string search_bg_color = "199";
-    std::string search_inactive_text_color = "75";  // the rest of the bar (prefix, placeholder, empty field)
+    std::string search_inactive_text_color = "75"; // the rest of the bar (prefix, placeholder, empty field)
     std::string search_inactive_bg_color;
 
     std::string list_color = "75";
@@ -348,8 +382,8 @@ struct Settings : VizPrefs {
     std::string queue_inactive_bg_color;
     std::string queue_playing_color = "16";
     std::string queue_playing_bg_color = "182";
-    std::string queue_cursor_color = "75";     // the "hovering" row once you Tab into the queue
-    std::string queue_cursor_bg_color = "240";     // "0" = no background; default matches list_cursor_bg_color so the hovering row is always visible
+    std::string queue_cursor_color = "75"; // the "hovering" row once you Tab into the queue
+    std::string queue_cursor_bg_color = "240"; // "0" = no background; default matches list_cursor_bg_color so the hovering row is always visible
 
     // Row background colors. Value "0" (or empty) = no background color.
     std::string list_playing_bg_color = "182";
@@ -377,8 +411,8 @@ struct Settings : VizPrefs {
     std::string legend_cmd_color = "213";
     // The info row at the bottom of the main screen (info_row.h): the Colors tab's INFO row, or ColorInfo=.
     std::string info_color = "244";
-    std::string tab_current_color = "199";   // settings / playlist / history tab strips: the current tab "[NAME]" and the "< \u2194 >" hint
-    std::string tab_other_color = "227";     // ... the other tab names
+    std::string tab_current_color = "199"; // settings / playlist / history tab strips: the current tab "[NAME]" and the "< \u2194 >" hint
+    std::string tab_other_color = "227"; // ... the other tab names
 
     // "This field is actively being typed into" -- every in-place text edit
     // across the Settings panel (a PATHS row, a hex colour value, a hotkey)
@@ -402,20 +436,20 @@ struct Settings : VizPrefs {
     std::string visualizer_color_end = "30";
 
     // New colors from config.txt
-    std::string meta_key_color = "140";          // label text ("Name", "Artist") — empty = inherit list_color
-    std::string meta_val_color = "182";          // value text — empty = inherit list_color
-    std::string status_color;            // status line — empty = default
-    std::string pl_active_bg_color;      // playlist active row background — empty = none
+    std::string meta_key_color = "140"; // label text ("Name", "Artist") — empty = inherit list_color
+    std::string meta_val_color = "182"; // value text — empty = inherit list_color
+    std::string status_color; // status line — empty = default
+    std::string pl_active_bg_color; // playlist active row background — empty = none
 
     // Multi-stop visualizer gradient (config.txt viz_left/center/right)
-    std::string viz_left_color;          // treble edge color
-    std::string viz_center_color;        // bass center color
-    std::string viz_right_color;         // treble edge color (right side)
+    std::string viz_left_color; // treble edge color
+    std::string viz_center_color; // bass center color
+    std::string viz_right_color; // treble edge color (right side)
 
     // Lyrics-specific (config.txt lyr_*)
-    std::string lyr_inactive_color;      // empty = falls back to inactive_line_color
-    std::string lyr_active_line_color;   // empty = falls back to active_line_color
-    std::string lyr_active_word_color;   // empty = falls back to active_word_color
+    std::string lyr_inactive_color; // empty = falls back to inactive_line_color
+    std::string lyr_active_line_color; // empty = falls back to active_line_color
+    std::string lyr_active_word_color; // empty = falls back to active_word_color
 
     // --- visualizer tuning ---------------------------------------------
     int viz_style = 0;
@@ -440,7 +474,8 @@ struct Settings : VizPrefs {
     // The next switched-on mode after `cur` in mode_order (dir > 0 forward, < 0 back); `cur` itself when no other is on.
     int next_mode(int cur, int dir) const {
         int pos = 0;
-        for (int i = 0; i < 3; ++i) if (mode_order[i] == cur) pos = i;
+        for (int i = 0; i < 3; ++i)
+            if (mode_order[i] == cur) pos = i;
         for (int k = 1; k <= 3; ++k) {
             const int c = mode_order[((pos + (dir >= 0 ? k : -k)) % 3 + 3) % 3];
             if (c != cur && use_mode[c]) return c;
@@ -488,8 +523,8 @@ struct Settings : VizPrefs {
     // config.txt: TrackBufferMB. Default 24 (was 64, before that 256): a stereo track up to about 70 seconds at 44.1 kHz is held whole, a longer one in a window of
     // that size (see StreamingPcm::reserve_for_seconds: 20 s .. 2 minutes). Seeks outside the window take about 10-60 ms (measured), so nothing is noticed.
     static constexpr int kTrackBufferDefaultMB = 24, kTrackBufferMinMB = 8, kTrackBufferMaxMB = 16384;
-    static constexpr int kLowResourceBufferMB = 8;     // Low Resource Mode: the most the Track Buffer is then (a window of about 24 s at 44.1 kHz stereo)
-    static constexpr int kLowResourceMaxFps = 15;      // ... and the most pictures a second the screen is redrawn with (a video and MilkDrop keep their own rates)
+    static constexpr int kLowResourceBufferMB = 8; // Low Resource Mode: the most the Track Buffer is then (a window of about 24 s at 44.1 kHz stereo)
+    static constexpr int kLowResourceMaxFps = 15; // ... and the most pictures a second the screen is redrawn with (a video and MilkDrop keep their own rates)
     // The most this computer allows: a quarter of its RAM (with gapless playback two tracks can be held at once), at most
     // kTrackBufferMaxMB; kTrackBufferMaxMB when the RAM cannot be told.
     static int track_buffer_cap_mb();
@@ -501,7 +536,8 @@ struct Settings : VizPrefs {
     int terminal_cols = kTermColsDefault;
     int terminal_rows = kTermRowsDefault;
     bool full_screen = false;
-    bool reduce_motion_paused = true;   // ReduceMotionWhenPaused=: paused (or nothing playing) and untouched for a few seconds, the screen is redrawn at a low rate (POSIX terminals)
+    bool reduce_motion_paused =
+        true; // ReduceMotionWhenPaused=: paused (or nothing playing) and untouched for a few seconds, the screen is redrawn at a low rate (POSIX terminals)
     // Low Resource Mode (LowResourceMode=): the Track Buffer is at most kLowResourceBufferMB, the spectrogram keeps no history, the screen is redrawn at most
     // kLowResourceMaxFps times a second and Reduce Motion When Paused is on. The settings themselves are not changed: switched off, they all come back.
     bool low_resource = false;
@@ -544,10 +580,10 @@ struct Settings : VizPrefs {
     // RemoteApp=, RemoteAppPort=, RemoteAppPin=); see remote_server.h.
     bool remote_app = false;
     int remote_port = 4747;
-    std::string remote_pin;      // made (6 random digits) the first time the remote app is switched on
-    std::string remote_hosts;    // RemoteAppHosts=name1,name2: names (besides IP addresses and localhost) the web server answers to (DNS rebinding check)
-    bool remote_cli = false;     // RemoteAppCli=true: the web server also answers GET /api/cli (command lines for Home Assistant & co), restricted set
-    bool remote_shared = false;  // RemoteAppSharedRange=true: 100.64.0.0/10 (Tailscale, some phone hotspots) counts as the home network
+    std::string remote_pin; // made (6 random digits) the first time the remote app is switched on
+    std::string remote_hosts; // RemoteAppHosts=name1,name2: names (besides IP addresses and localhost) the web server answers to (DNS rebinding check)
+    bool remote_cli = false; // RemoteAppCli=true: the web server also answers GET /api/cli (command lines for Home Assistant & co), restricted set
+    bool remote_shared = false; // RemoteAppSharedRange=true: 100.64.0.0/10 (Tailscale, some phone hotspots) counts as the home network
     int play_mode = 0; // 0=list 1=loop(repeat) 2=shuffle 3=stop 4=queue then stop (play the queue through once, then stop)
 
     // --- console logging (config.txt: ConsoleVerbosity) -----------------
@@ -574,23 +610,23 @@ struct Settings : VizPrefs {
     // Every track is measured in LUFS while it decodes and played back with
     // a gain that brings it to normalize_target_lufs, so quiet and
     // heavily-compressed recordings sit at the same perceived level.
-    bool   normalize = true;
-    double normalize_target_lufs = -16.0;   // -14 = YouTube/Spotify reference, -16 = a bit more headroom
-    double normalize_max_boost_db = 9.0;    // never amplify a quiet track by more than this
+    bool normalize = true;
+    double normalize_target_lufs = -16.0; // -14 = YouTube/Spotify reference, -16 = a bit more headroom
+    double normalize_max_boost_db = 9.0; // never amplify a quiet track by more than this
 
     // --- equaliser (config.txt: EqualizerEnabled / EqualizerBands / EqualizerPreset) ---
     // Ten band gains in dB (31 Hz .. 16 kHz, see equalizer.h), edited in the
     // Shift+E overlay. Which preset is "selected" is not stored: it is derived
     // by matching the gains against the preset table and the custom presets
     // below (no match = Custom).
-    bool   eq_enabled = false;
+    bool eq_enabled = false;
     EqGains eq_gains = {};
     // The user's own presets (S in the overlay), one "EqualizerPreset=" line
     // each. They come after the built-in presets in the preset cycle.
     std::vector<EqCustomPreset> eq_custom_presets;
 
     // Sleep timer: glide the volume down over the last 10 % of the time before pausing (Shift+Z overlay).
-    bool menu_index_classic = false;   // the "<" menus overlay shows the classic category boxes instead of the tree (MenuIndexClassic=, SHIFT+t there)
+    bool menu_index_classic = false; // the "<" menus overlay shows the classic category boxes instead of the tree (MenuIndexClassic=, SHIFT+t there)
     bool sleep_fade = true;
     // Help wizard (SHIFT+w): false means it has never been shown, so the
     // first launch after an install opens it by itself. It is set to true and
@@ -615,9 +651,9 @@ struct Settings : VizPrefs {
     bool autosave_indicator = true;
     int autosave_delay_sec = 30;
     std::string autosave_chr = "\u2022"; // single glyph -- only the first UTF-8 character of the config value is kept
-    int autosave_indicator_type = 0;     // 0=blink (appear/disappear), 1=color (heartbeat C1->C2->C1)
-    std::string autosave_c1;             // empty = falls back to border_color
-    std::string autosave_c2;             // empty = falls back to visualizer_color
+    int autosave_indicator_type = 0; // 0=blink (appear/disappear), 1=color (heartbeat C1->C2->C1)
+    std::string autosave_c1; // empty = falls back to border_color
+    std::string autosave_c2; // empty = falls back to visualizer_color
 
     std::string theme_name = "default";
     // The audio book mode keeps its own look (colours, theme, elements, visualizations, borders: copy_look() below) in
@@ -694,7 +730,7 @@ struct Settings : VizPrefs {
 };
 
 const char* play_mode_name(int mode);
-int play_mode_from_name(const std::string& name);   // "loop" ... "shuffle queue" (lower case); anything else = 0 (list)
+int play_mode_from_name(const std::string& name); // "loop" ... "shuffle queue" (lower case); anything else = 0 (list)
 
 // Migrates a config value from the old named-preset color scheme
 // ("cyan", "white", ...) to the new bare-number scheme.
@@ -725,15 +761,15 @@ std::string gradient_ansi(const std::string& start, const std::string& end, floa
 // The same for the plain disk, with its Disk Gradient Vividness (0 .. 100 %, see vivid.h).
 std::string disk_gradient_ansi(const std::string& start, const std::string& end, float t, int vivid);
 // the same gradients with a Gradient Vividness (0 = as they are): the braille scope / spectrogram, the bars, the volume bar
-std::string vivid_colour_ansi(const std::string& color, int vivid, bool bold = true, float glow_gain = 0.3f);   // ansi_for() of a palette colour made vivid (0 = as it is)
+std::string vivid_colour_ansi(const std::string& color, int vivid, bool bold = true,
+                              float glow_gain = 0.3f); // ansi_for() of a palette colour made vivid (0 = as it is)
 std::string vivid_gradient_ansi(const std::string& start, const std::string& end, float t, int vivid);
 std::string vivid_multi_stop_gradient_ansi(const std::string& left, const std::string& center, const std::string& right, float t, int vivid);
 
 // Multi-stop gradient: interpolates across left → center → right using
 // position t in [0,1]. Falls back to gradient_ansi(start, end, t) if
 // center is empty.
-std::string multi_stop_gradient_ansi(const std::string& left, const std::string& center,
-                                      const std::string& right, float t);
+std::string multi_stop_gradient_ansi(const std::string& left, const std::string& center, const std::string& right, float t);
 
 // A horizontal strip of filled block characters, smoothly interpolated
 // between start and end -- used for settings-panel preview swatches.
@@ -746,8 +782,7 @@ std::string parse_ansi256_brightness(const std::string& value);
 
 // Apply a font map to a string: each ASCII letter is replaced with its
 // mapped glyph (uppercase or lowercase variant as appropriate).
-std::string apply_font_map(const std::string& text,
-                            const std::unordered_map<char, std::pair<std::string, std::string>>& font_map);
+std::string apply_font_map(const std::string& text, const std::unordered_map<char, std::pair<std::string, std::string>>& font_map);
 
 // Prebaked themes.
 const std::vector<std::string>& theme_names();
@@ -755,27 +790,31 @@ void apply_theme(Settings& s, const std::string& theme_name);
 
 // Default hotkey bindings — used when config.txt doesn't specify them.
 void apply_default_hotkeys(Settings& s);
-bool shares_shift_b(const std::string& a, const std::string& b);   // commands that may hold the same key (see settings.cpp)
+bool shares_shift_b(const std::string& a, const std::string& b); // commands that may hold the same key (see settings.cpp)
 
 // Config file path and I/O. Uses config.txt format (: and == separators).
 // Falls back to reading legacy settings.txt if config.txt doesn't exist.
 fs::path config_path();
 // The StartMode= line of config.txt ("player" or "radio"; "player" when there is none). Read by main() before anything
 // starts, and by the radio, whose Start Mode row is the same setting.
-std::string read_start_mode();   // "player", "radio" or "audiobook" -- already corrected to a mode that is switched on
+std::string read_start_mode(); // "player", "radio" or "audiobook" -- already corrected to a mode that is switched on
 // The modes: names as written in config.txt, and the shared switches (UseMode*= and ModeOrder= lines of config.txt).
 inline const char* const kModeNames[3] = {"player", "radio", "audiobook"};
-int mode_index(const std::string& name);                      // 0..2, or -1 for an unknown name
-struct ModeConfig { bool use[3] = {true, true, true}; int order[3] = {0, 1, 2}; int key_next = '*', key_prev = '_'; };   // (the keys: 0 = none)
+int mode_index(const std::string& name); // 0..2, or -1 for an unknown name
+struct ModeConfig {
+    bool use[3] = {true, true, true};
+    int order[3] = {0, 1, 2};
+    int key_next = '*', key_prev = '_';
+}; // (the keys: 0 = none)
 // Are `a` and `b` the same folder (written differently, trailing slash, "." parts; not case sensitive on Windows)? Empty never matches.
 bool same_folder_path(const std::string& a, const std::string& b);
 // Is `book` (the AUDIO BOOK PATH) one of the music folders? The two must not be the same folder: a book folder INSIDE a music folder
 // is fine (the music player leaves it out), the very same folder is a conflict.
 bool book_path_conflicts(const std::vector<std::string>& music_paths, const std::string& book);
-std::string read_audiobook_path();                           // AudioBookPath= of config.txt ("" when missing; the radio's PATHS tab edits it)
-ModeConfig read_mode_config();                                // from config.txt (defaults when missing), normalised
-std::string mode_order_text(const int order[3]);              // "player,radio,audiobook"
-int next_mode_in(const ModeConfig& mc, int cur, int dir);     // like Settings::next_mode
+std::string read_audiobook_path(); // AudioBookPath= of config.txt ("" when missing; the radio's PATHS tab edits it)
+ModeConfig read_mode_config(); // from config.txt (defaults when missing), normalised
+std::string mode_order_text(const int order[3]); // "player,radio,audiobook"
+int next_mode_in(const ModeConfig& mc, int cur, int dir); // like Settings::next_mode
 // The BlackBackground= line of config.txt (true when there is none); the radio may have changed it meanwhile.
 bool read_black_background();
 // The ShareProfiles= line of config.txt (false when there is none).
@@ -788,7 +827,14 @@ bool read_media_keys();
 // nothing else in the file changes). write_remote_app makes a PIN when it is switched on without one.
 #ifndef MOUSIKI_REMOTE_APP_CONFIG
 #define MOUSIKI_REMOTE_APP_CONFIG
-struct RemoteAppConfig { bool enabled = false; int port = 4747; std::string pin; bool cli = false; std::string hosts; bool shared = false; };
+struct RemoteAppConfig {
+    bool enabled = false;
+    int port = 4747;
+    std::string pin;
+    bool cli = false;
+    std::string hosts;
+    bool shared = false;
+};
 #endif
 RemoteAppConfig read_remote_app();
 bool write_remote_app(RemoteAppConfig& rc);
@@ -804,14 +850,14 @@ Settings load_settings();
 // The command line's `set` / `get` / `settings`: the flags, numbers and percentages of the simple settings table (no texts, colours, paths,
 // hotkeys, remote-app or PIN keys, none that could lock the user out). Keys are matched without regard to case.
 std::vector<std::string> cli_setting_names();
-std::string cli_setting_get(const Settings& s, const std::string& key, bool* found = nullptr);          // the value as it reads in config.txt
-std::string cli_setting_set(Settings& s, const std::string& key, const std::string& value, std::string* canonical_key = nullptr);   // "" = done, else why not
+std::string cli_setting_get(const Settings& s, const std::string& key, bool* found = nullptr); // the value as it reads in config.txt
+std::string cli_setting_set(Settings& s, const std::string& key, const std::string& value, std::string* canonical_key = nullptr); // "" = done, else why not
 
 // Upgrade safety: config.txt / radio_config.txt carry "# Written by Mousiki v<version>". Before a version other than the
 // one that wrote the file rewrites it, the old file is copied to <name>.bak (one backup, replaced at the next upgrade).
 std::string config_stamp_line();
-std::string config_written_by(const std::filesystem::path& p);   // "" when the file has no stamp (older than v4.2.0)
-bool backup_config_if_older(const std::filesystem::path& p);     // true when a .bak was written
+std::string config_written_by(const std::filesystem::path& p); // "" when the file has no stamp (older than v4.2.0)
+bool backup_config_if_older(const std::filesystem::path& p); // true when a .bak was written
 // Writes `text` to "<p>.tmp" and renames it over `p`: a crash or a power cut in the middle never leaves a cut-off file.
 // `binary` writes the bytes as they are (no "\n" -> "\r\n" on Windows): for files that keep their own line endings (.cue).
 bool write_text_atomic(const std::filesystem::path& p, const std::string& text, bool binary = false);
@@ -829,12 +875,12 @@ bool set_config_value(const std::string& key, const std::string& value);
 void copy_look(const Settings& src, Settings& dst);
 // Everything that is NOT the look is taken over from `from` into `to`; the look of `to` stays (main() calls it when the running mode changes).
 void sync_shared(const Settings& from, Settings& to);
-fs::path book_config_path();   // audiobook_config.txt next to config.txt
+fs::path book_config_path(); // audiobook_config.txt next to config.txt
 // The settings of the audio book mode: those of the music player, with the look read from audiobook_config.txt (when it exists).
 // `wants_default_theme` (optional): set when the mode has no look of its own yet, so the caller applies its default theme
 // (apply_book_default_theme, Rose Pine) before the mode starts.
 Settings load_book_settings(const Settings& player, bool* wants_default_theme = nullptr);
-void apply_book_default_theme(Settings& s);   // app_settings.cpp (the player's program only)
+void apply_book_default_theme(Settings& s); // app_settings.cpp (the player's program only)
 // The text save_settings() would write (used to tell whether the settings screen changed anything).
 std::string settings_to_text(const Settings& s);
 // Every key the tables of the reader and the writer describe (kSimpleSettings, kCustomSettings in settings.cpp), as written into
@@ -843,6 +889,6 @@ std::vector<std::string> config_table_keys();
 
 // ---- the SHIFT+o overlay: the shared rows are in viz_prefs.h; the player adds the "Display" row (what the lyrics area shows) ----
 std::string osci_row_value(const Settings& s, int row);
-void osci_adjust(Settings& s, int row, int dir);                // dir = +1 / -1
+void osci_adjust(Settings& s, int row, int dir); // dir = +1 / -1
 
-} // namespace muisc
+} // namespace mousiki

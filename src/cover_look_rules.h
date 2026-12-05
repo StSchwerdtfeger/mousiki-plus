@@ -4,12 +4,14 @@
 #pragma once
 #include "cover_store.h"
 
-namespace muisc {
+namespace mousiki {
 
 struct Settings;
 
 // The values the cover is drawn with: the track's own (>= 0), else those of Settings.
-struct CoverValues { int contrast = 0, brightness = 0, chroma = 0, colors = 0, vivid = 0, gsat = 0; };
+struct CoverValues {
+    int contrast = 0, brightness = 0, chroma = 0, colors = 0, vivid = 0, gsat = 0;
+};
 CoverValues cover_values(const CoverStyle& own, const Settings& s);
 
 // The looks: 0 "Disk (no cover)", 1..7 the Cover Modes (cover_look_name()). `override`: the look of the track or its album (-1 = none).
@@ -26,4 +28,4 @@ const char* book_look_name(int look);
 int book_look_of(const Settings& s);
 void book_look_set(Settings& s, int look);   // (0 turns the cover off; the wave stays as it was)
 
-}  // namespace muisc
+}  // namespace mousiki

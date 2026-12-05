@@ -7,8 +7,10 @@
 void RadioApp::settings_save() {
     SettingsModel& sm = ui.model.settings;
     std::string err;
-    if (save_radio_settings(cfg, &err)) { sm.status = "Saved " + muisc::path_utf8(radio_config_path()); sm.dirty = false; }
-    else sm.status = "Could not save: " + err;
+    if (save_radio_settings(cfg, &err)) {
+        sm.status = "Saved " + mousiki::path_utf8(radio_config_path());
+        sm.dirty = false;
+    } else sm.status = "Could not save: " + err;
 }
 
 // The first time the help wizard is closed it stops opening by itself.
@@ -34,10 +36,16 @@ void RadioApp::storage_changed() {
     std::string msg;
     if (np.stations_file != storage.stations_file || np.lists_file != storage.lists_file || np.presets_file != storage.presets_file) {
         engine.stop();   // the station numbers change with the files
-        set_storage_files(muisc::path_utf8(np.stations_file), muisc::path_utf8(np.lists_file), muisc::path_utf8(np.presets_file));
+        set_storage_files(mousiki::path_utf8(np.stations_file), mousiki::path_utf8(np.lists_file), mousiki::path_utf8(np.presets_file));
         load_storage();
-        ui.model.search_lists = false; ui.model.active_list.clear();
-        ui.refilter(); ui.refilter_menu(); ui.refilter_presets(); ui.refilter_lists_stations(); ui.refilter_saved_lists(); ui.refilter_main_lists();
+        ui.model.search_lists = false;
+        ui.model.active_list.clear();
+        ui.refilter();
+        ui.refilter_menu();
+        ui.refilter_presets();
+        ui.refilter_lists_stations();
+        ui.refilter_saved_lists();
+        ui.refilter_main_lists();
         msg = "Stations, presets and lists now come from the new folders (stopped playback). ";
     }
     if (np.history_dir != storage.history_dir) {
@@ -67,9 +75,14 @@ void RadioApp::theme_io_rescan() {
 
 void RadioApp::settings_open() {
     SettingsModel& sm = ui.model.settings;
-    settings_snapshot = cfg; settings_snapshot_valid = true;
-    sm.open = true; sm.editing = false; sm.status.clear();
-    sm.tab = 0; sm.row = 0; sm.col = 0;   // like the music player: always start on the first tab
+    settings_snapshot = cfg;
+    settings_snapshot_valid = true;
+    sm.open = true;
+    sm.editing = false;
+    sm.status.clear();
+    sm.tab = 0;
+    sm.row = 0;
+    sm.col = 0;   // like the music player: always start on the first tab
     sm.row = std::clamp(sm.row, 0, kColorRowCount - 1);
     sm.theme_ui = 0;
     sm.theme_list = themes::load_all();
@@ -79,8 +92,9 @@ void RadioApp::settings_open() {
 // (the settings and the key undo stack as they were when the menu opened).
 void RadioApp::settings_close(bool save) {
     SettingsModel& sm = ui.model.settings;
-    if (save) { settings_save(); }
-    else if (sm.dirty && settings_snapshot_valid) {
+    if (save) {
+        settings_save();
+    } else if (sm.dirty && settings_snapshot_valid) {
         cfg = settings_snapshot;
         apply_audio();
         storage_changed();
@@ -88,7 +102,10 @@ void RadioApp::settings_close(bool save) {
     }
     settings_snapshot_valid = false;
     key_undo.clear();
-    sm.open = false; sm.editing = false; sm.theme_ui = 0; sm.remote_ov = muisc::remote_ui::State{};
+    sm.open = false;
+    sm.editing = false;
+    sm.theme_ui = 0;
+    sm.remote_ov = mousiki::remote_ui::State{};
     sm.search = SettingsSearch{};
     radio_settings_preview_end();   // (the MilkDrop preset of the preview box goes back)
     set_text_entry(false);
@@ -98,14 +115,17 @@ void RadioApp::settings_close(bool save) {
 void RadioApp::adev_open(bool from_settings) {
     SettingsModel& sm = ui.model.settings;
     sm.adev_err.clear();
-    sm.adev_list = muisc::list_output_devices(&sm.adev_err);
+    sm.adev_list = mousiki::list_output_devices(&sm.adev_err);
     sm.adev_active = engine.active_device();
     sm.adev_sel = 0;
     for (size_t i = 0; i < sm.adev_list.size(); ++i)
         if (!cfg.audio_device.empty() && sm.adev_list[i].name == cfg.audio_device) sm.adev_sel = static_cast<int>(i) + 1;
     sm.adev_open = true;
     sm.adev_from_settings = from_settings;
-    if (!from_settings) { ui.model.overlay = 9; ui.model.overlay_row = 0; }
+    if (!from_settings) {
+        ui.model.overlay = 9;
+        ui.model.overlay_row = 0;
+    }
 }
 
 void RadioApp::adev_close() {
@@ -117,10 +137,11 @@ void RadioApp::adev_close() {
 // The pick is written into config.txt at once (one choice for all modes) and the stream moves to that device now.
 void RadioApp::adev_pick() {
     SettingsModel& sm = ui.model.settings;
-    const std::string pick = sm.adev_sel > 0 && sm.adev_sel <= static_cast<int>(sm.adev_list.size()) ? sm.adev_list[static_cast<size_t>(sm.adev_sel - 1)].name : std::string();
+    const std::string pick =
+        sm.adev_sel > 0 && sm.adev_sel <= static_cast<int>(sm.adev_list.size()) ? sm.adev_list[static_cast<size_t>(sm.adev_sel - 1)].name : std::string();
     cfg.audio_device = pick;
     if (settings_snapshot_valid) settings_snapshot.audio_device = pick;   // ESC in the settings does not take it back
-    muisc::set_config_value("AudioDevice", pick);   // the player's config.txt (one choice for all modes)
+    mousiki::set_config_value("AudioDevice", pick);   // the player's config.txt (one choice for all modes)
     std::string err;
     engine.set_output_device(pick, &err);
     const std::string now = engine.active_device();
@@ -128,13 +149,14 @@ void RadioApp::adev_pick() {
     if (!pick.empty() && !now.empty() && now != pick) msg += " -- could not be opened, the default device plays";
     if (!err.empty()) msg = "audio device: " + err;
     if (sm.adev_from_settings) sm.status = msg;
-    else { ui.model.notice = msg; notice_until = ui.model.t_sec + 6; }
+    else {
+        ui.model.notice = msg;
+        notice_until = ui.model.t_sec + 6;
+    }
 }
 
 // Has anything been changed since the settings screen opened? (the same text that [s] would write)
-bool RadioApp::settings_changed() {
-    return settings_snapshot_valid && radio_settings_text(cfg) != radio_settings_text(settings_snapshot);
-}
+bool RadioApp::settings_changed() { return settings_snapshot_valid && radio_settings_text(cfg) != radio_settings_text(settings_snapshot); }
 
 // The CREATE THEME overlay. edit_current ([e]): it opens on the colours in use; if they are a theme of your own its name is
 // already in the NAME field and saving overwrites it (after a question), a built-in theme needs a new name.
@@ -143,12 +165,17 @@ void RadioApp::theme_open_creator(bool edit_current) {
     sm.theme_list = themes::load_all();
     const int cur = theme_index(cfg, sm.theme_list);
     sm.theme_base = sm.theme_list[static_cast<size_t>(cur >= 0 ? cur : 0)];
-    sm.theme_draft = cfg; sm.theme_name.clear(); sm.theme_row = -1; sm.theme_col = 0; sm.theme_ui = 2;
+    sm.theme_draft = cfg;
+    sm.theme_name.clear();
+    sm.theme_row = -1;
+    sm.theme_col = 0;
+    sm.theme_ui = 2;
     sm.status.clear();
     if (edit_current) {
         if (cur >= 0 && !sm.theme_list[static_cast<size_t>(cur)].builtin) sm.theme_name = sm.theme_list[static_cast<size_t>(cur)].name;
-        else sm.status = cur >= 0 ? "\"" + sm.theme_list[static_cast<size_t>(cur)].name + "\" is built in and cannot be overwritten: give your edit a new name"
-                                  : "these colors are not a saved theme: give them a name";
+        else
+            sm.status = cur >= 0 ? "\"" + sm.theme_list[static_cast<size_t>(cur)].name + "\" is built in and cannot be overwritten: give your edit a new name"
+                                 : "these colors are not a saved theme: give them a name";
     }
     sm.theme_name_initial = sm.theme_name;
     sm.theme_initial_kv = theme_capture(sm.theme_draft, sm.theme_base).kv;
@@ -165,10 +192,14 @@ void RadioApp::theme_save_now() {
     themes::Theme t = theme_capture(sm.theme_draft, sm.theme_base);
     t.name = themes::sanitize_name(sm.theme_name);
     std::string err;
-    if (!themes::save_theme(t, err)) { sm.status = err; return; }
+    if (!themes::save_theme(t, err)) {
+        sm.status = err;
+        return;
+    }
     sm.theme_list = themes::load_all();
     theme_apply(cfg, t);
-    sm.dirty = true; sm.theme_ui = 0;
+    sm.dirty = true;
+    sm.theme_ui = 0;
     sm.status = "THEME \"" + t.name + "\" SAVED AND APPLIED (s saves the settings)";
 }
 
@@ -176,10 +207,16 @@ void RadioApp::theme_save_now() {
 void RadioApp::theme_try_save() {
     SettingsModel& sm = ui.model.settings;
     const std::string name = themes::sanitize_name(sm.theme_name);
-    if (name.empty()) { sm.status = "give the theme a name first (NAME row), then [s]"; return; }
+    if (name.empty()) {
+        sm.status = "give the theme a name first (NAME row), then [s]";
+        return;
+    }
     const int at = themes::find_name(sm.theme_list, name);
     if (at >= 0) {
-        if (sm.theme_list[static_cast<size_t>(at)].builtin) { sm.status = "\"" + sm.theme_list[static_cast<size_t>(at)].name + "\" is a built-in theme and cannot be overwritten -- pick another name"; return; }
+        if (sm.theme_list[static_cast<size_t>(at)].builtin) {
+            sm.status = "\"" + sm.theme_list[static_cast<size_t>(at)].name + "\" is a built-in theme and cannot be overwritten -- pick another name";
+            return;
+        }
         sm.leave_prompt = 3;
         return;
     }

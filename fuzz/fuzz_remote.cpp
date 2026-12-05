@@ -2,6 +2,6 @@
 #include "fuzz_cases.h"
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
-    muisc::fuzz::remote_case(data, size);
+    mousiki::fuzz::remote_case(data, size);
     return 0;
 }

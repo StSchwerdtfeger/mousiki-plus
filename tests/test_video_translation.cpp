@@ -3,17 +3,25 @@
 #include "app_internal.h"
 #include "settings.h"
 
-using namespace muisc;
+using namespace mousiki;
 
 namespace {
 std::string plain(const std::vector<std::string>& rows) {
     std::string out;
-    for (const std::string& r : rows) { out += strip_csi(r); out += '\n'; }
+    for (const std::string& r : rows) {
+        out += strip_csi(r);
+        out += '\n';
+    }
     return out;
 }
 std::vector<LyricLine> two_lines() {
-    LyricLine a; a.start_time = 1.0; a.full_text = "Hello big world"; a.words = {{1.0, "Hello"}, {2.0, "big"}, {3.0, "world"}};
-    LyricLine b; b.start_time = 5.0; b.full_text = "Next line";
+    LyricLine a;
+    a.start_time = 1.0;
+    a.full_text = "Hello big world";
+    a.words = {{1.0, "Hello"}, {2.0, "big"}, {3.0, "world"}};
+    LyricLine b;
+    b.start_time = 5.0;
+    b.full_text = "Next line";
     return {a, b};
 }
 }

@@ -17,7 +17,7 @@
 #include <vector>
 #include "radio_engine.h"
 
-namespace muisc::radio {
+namespace mousiki::radio {
 
 constexpr size_t kMaxHistoryEntries = 10000;
 
@@ -97,4 +97,4 @@ private:
     bool live_on_ = false;
 };
 
-} // namespace muisc::radio
+} // namespace mousiki::radio

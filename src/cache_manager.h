@@ -7,7 +7,7 @@
 #include <string>
 #include <unordered_set>
 
-namespace muisc {
+namespace mousiki {
 
 namespace fs = std::filesystem;
 
@@ -15,7 +15,7 @@ class CacheManager {
 public:
     CacheManager();
 
-    // $HOME/.cache/muisc  (created if missing)
+    // $HOME/.cache/mousiki  (created if missing)
     const fs::path& cache_dir() const { return cache_dir_; }
 
     // Where yt-dlp writes: the configured download folder, or -- when none
@@ -29,7 +29,7 @@ public:
     void set_download_dir(const fs::path& dir);
 
     // Deterministic, filesystem-safe path for a given song title, e.g.
-    // "Never Gonna Give You Up" -> ~/.cache/muisc/never_gonna_give_you_up.opus
+    // "Never Gonna Give You Up" -> ~/.cache/mousiki/never_gonna_give_you_up.opus
     fs::path path_for(const std::string& title, const std::string& ext = "opus") const;
 
     bool is_cached(const std::string& title, const std::string& ext = "opus") const;
@@ -88,4 +88,4 @@ private:
     static std::string legacy_sanitize(const std::string& raw);
 };
 
-} // namespace muisc
+} // namespace mousiki

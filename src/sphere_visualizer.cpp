@@ -5,7 +5,7 @@
 #include <cmath>
 #include <cstdint>
 
-namespace muisc {
+namespace mousiki {
 
 namespace {
 
@@ -20,11 +20,11 @@ constexpr float kPi = 3.14159265358979323846f;
 constexpr int kSphereLat = 20;
 constexpr int kSphereLon = 40;
 
-const uint8_t kBrailleMap[4][2] = {
-    {0x01, 0x08}, {0x02, 0x10}, {0x04, 0x20}, {0x40, 0x80}
-};
+const uint8_t kBrailleMap[4][2] = {{0x01, 0x08}, {0x02, 0x10}, {0x04, 0x20}, {0x40, 0x80}};
 
-struct Vec3 { float x, y, z; };
+struct Vec3 {
+    float x, y, z;
+};
 
 Vec3 rotate_yaw_pitch(Vec3 p, float pitch, float yaw) {
     float y1 = p.y * std::cos(pitch) - p.z * std::sin(pitch);
@@ -101,8 +101,7 @@ std::vector<std::string> SphereVisualizer::render(int cols, int rows, const std:
             float lat_factor = std::abs(std::cos(phi));
             float lon_factor = std::abs(std::sin(theta * 2.0f));
             float surface_map = (lat_factor * 0.6f) + (lon_factor * 0.4f);
-            size_t band_idx = bars.empty() ? 0
-                : static_cast<size_t>(std::clamp(surface_map, 0.0f, 1.0f) * (bars.size() - 1));
+            size_t band_idx = bars.empty() ? 0 : static_cast<size_t>(std::clamp(surface_map, 0.0f, 1.0f) * (bars.size() - 1));
             float base_displace = bars.empty() ? 0.0f : (bars[band_idx] / 8.0f) * 0.6f;
 
             float macro_warp = macro * 0.35f * std::sin(3.0f * theta) * std::cos(2.0f * phi);
@@ -135,4 +134,4 @@ std::vector<std::string> SphereVisualizer::render(int cols, int rows, const std:
     return out;
 }
 
-} // namespace muisc
+} // namespace mousiki

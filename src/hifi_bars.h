@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 // Fed by the audio thread with the stereo frames that are played (the same feed as the spectrogram's), read by the render thread
 // once per frame. The analysis is its own small FFT: it follows the frame rate of the program, not the spectrogram's settings.
@@ -27,7 +27,11 @@ public:
     void reset();
     // The analysis scale (render thread): the frequency scale (0 linear, 1 logarithmic, 2 mel, 3 bark, 4 erb), a gain in dB (moves the
     // levels up or down) and the range in dB shown from the bottom to the top (smaller = steeper).
-    void set_analysis(int fscale, float gain_db, float range_db) { fscale_ = fscale; gain_ = gain_db; range_ = range_db; }
+    void set_analysis(int fscale, float gain_db, float range_db) {
+        fscale_ = fscale;
+        gain_ = gain_db;
+        range_ = range_db;
+    }
     float adapt_avg = 0.3f;   // the slowly moving mean level of the spectrum (for the adaptive height)
 
     // Render thread: `n` bands from low to high of one channel (0 left, 1 right, 2 the mix of both), 0..1 each, with the motion
@@ -81,4 +85,4 @@ struct HifiView {
 std::vector<std::string> hifi_rows(HifiBars& h, const HifiView& v, const std::function<std::string(float)>& gradient,
                                    const std::function<std::string(float)>& by_height);
 
-} // namespace muisc
+} // namespace mousiki

@@ -15,7 +15,7 @@
 #include <sstream>
 #include <system_error>
 
-namespace muisc {
+namespace mousiki {
 
 using namespace tinyjson;
 
@@ -24,8 +24,12 @@ namespace {
 std::string fingerprint(const std::vector<std::string>& lines) {
     unsigned long long h = 1469598103934665603ULL;   // FNV-1a
     for (const auto& l : lines) {
-        for (unsigned char c : l) { h ^= c; h *= 1099511628211ULL; }
-        h ^= 0x0a; h *= 1099511628211ULL;
+        for (unsigned char c : l) {
+            h ^= c;
+            h *= 1099511628211ULL;
+        }
+        h ^= 0x0a;
+        h *= 1099511628211ULL;
     }
     char buf[24];
     std::snprintf(buf, sizeof buf, "%016llx", h);
@@ -33,7 +37,8 @@ std::string fingerprint(const std::vector<std::string>& lines) {
 }
 
 std::string single_line(std::string s) {
-    for (auto& c : s) if (c == '\n' || c == '\r') c = ' ';
+    for (auto& c : s)
+        if (c == '\n' || c == '\r') c = ' ';
     return s;
 }
 
@@ -71,7 +76,12 @@ bool read_translation_file(const fs::path& p, const std::vector<std::string>& pl
     t.from = field("from");
     t.service = field("svc");
     if (t.service == "-") t.service.clear();
-    if (field("same") == "1") { t.ok = true; t.same = true; out = t; return true; }
+    if (field("same") == "1") {
+        t.ok = true;
+        t.same = true;
+        out = t;
+        return true;
+    }
     std::string line;
     while (std::getline(in, line)) {
         while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) line.pop_back();
@@ -97,8 +107,8 @@ std::string service_in_file(const fs::path& p) {
 
 }  // namespace
 
-bool load_lyrics_translation(const fs::path& track_path, const LyricsVersion& v, const std::string& to,
-                             const std::vector<std::string>& plain, LyricsTranslation& out, const std::string& service) {
+bool load_lyrics_translation(const fs::path& track_path, const LyricsVersion& v, const std::string& to, const std::vector<std::string>& plain,
+                             LyricsTranslation& out, const std::string& service) {
     if (!service.empty() && read_translation_file(lyrics_translation_file(track_path, v, to, service), plain, out)) return true;
     const fs::path legacy = lyrics_translation_file(track_path, v, to);   // the name older versions used
     if (!service.empty()) {   // only when that file was made by this service
@@ -110,8 +120,7 @@ bool load_lyrics_translation(const fs::path& track_path, const LyricsVersion& v,
     return read_translation_file(legacy, plain, out);
 }
 
-std::vector<TranslationInfo> list_lyrics_translations(const fs::path& track_path, const LyricsVersion& v,
-                                                      const std::vector<std::string>& plain) {
+std::vector<TranslationInfo> list_lyrics_translations(const fs::path& track_path, const LyricsVersion& v, const std::vector<std::string>& plain) {
     std::vector<TranslationInfo> found;
     const fs::path probe = lyrics_translation_file(track_path, v, "xx");   // <dir>/translations/<name>.xx.txt
     if (probe.empty() || plain.empty()) return found;
@@ -129,7 +138,8 @@ std::vector<TranslationInfo> list_lyrics_translations(const fs::path& track_path
             svc = code.substr(dot + 1);
             code = code.substr(0, dot);
             bool known = false;
-            for (const auto& s : translate_services()) if (s.first == svc) known = true;
+            for (const auto& s : translate_services())
+                if (s.first == svc) known = true;
             if (translate_service_is_manual(svc)) known = true;
             if (!known) continue;   // another version's file ("<name>.v2026....lrclib.en.txt")
         }
@@ -142,7 +152,11 @@ std::vector<TranslationInfo> list_lyrics_translations(const fs::path& track_path
     std::vector<TranslationInfo> uniq;
     for (const auto& a : found) {
         bool seen = false;
-        for (const auto& u : uniq) if (u.to == a.to && u.service == a.service) { seen = true; break; }
+        for (const auto& u : uniq)
+            if (u.to == a.to && u.service == a.service) {
+                seen = true;
+                break;
+            }
         if (!seen) uniq.push_back(a);
     }
     std::sort(uniq.begin(), uniq.end(), [](const TranslationInfo& a, const TranslationInfo& b) {
@@ -167,18 +181,18 @@ bool delete_lyrics_translation(const fs::path& track_path, const LyricsVersion& 
     return any;
 }
 
-bool save_lyrics_translation(const fs::path& track_path, const LyricsVersion& v, const std::string& to,
-                             const std::vector<std::string>& plain, const LyricsTranslation& t) {
+bool save_lyrics_translation(const fs::path& track_path, const LyricsVersion& v, const std::string& to, const std::vector<std::string>& plain,
+                             const LyricsTranslation& t) {
     const fs::path p = lyrics_translation_file(track_path, v, to, t.service);
     if (p.empty() || !t.ok) return false;
     std::error_code ec;
     fs::create_directories(p.parent_path(), ec);
     std::ofstream out(p, std::ios::binary | std::ios::trunc);
     if (!out.is_open()) return false;
-    out << "#mousiki-translation to=" << to << " from=" << (t.from.empty() ? "?" : t.from)
-        << " svc=" << (t.service.empty() ? "-" : t.service)
+    out << "#mousiki-translation to=" << to << " from=" << (t.from.empty() ? "?" : t.from) << " svc=" << (t.service.empty() ? "-" : t.service)
         << " lines=" << plain.size() << " hash=" << fingerprint(plain) << (t.same ? " same=1" : "") << "\n";
-    if (!t.same) for (const auto& l : t.lines) out << single_line(l) << "\n";
+    if (!t.same)
+        for (const auto& l : t.lines) out << single_line(l) << "\n";
     const bool good = out.good();
     out.close();
     if (good && !t.service.empty()) {   // an older "<name>.en.txt" made by this same service is replaced by this file
@@ -188,14 +202,19 @@ bool save_lyrics_translation(const fs::path& track_path, const LyricsVersion& v,
     return good;
 }
 
-LyricsTranslation translate_lyrics_lines(const std::vector<std::string>& plain, const TranslateRequest& request,
-                                         const fs::path& script) {
+LyricsTranslation translate_lyrics_lines(const std::vector<std::string>& plain, const TranslateRequest& request, const fs::path& script) {
     LyricsTranslation res;
     res.service = request.service;
     std::error_code ec;
-    if (!fs::exists(script, ec)) { res.error = "translation script not found: " + path_utf8(script); return res; }
+    if (!fs::exists(script, ec)) {
+        res.error = "translation script not found: " + path_utf8(script);
+        return res;
+    }
     Args python = python_command();
-    if (python.empty()) { res.error = "Python 3 not found on PATH -- translation unavailable"; return res; }
+    if (python.empty()) {
+        res.error = "Python 3 not found on PATH -- translation unavailable";
+        return res;
+    }
     const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
     const fs::path req = fs::temp_directory_path(ec) / path_from_utf8("mousiki_translate_" + std::to_string(stamp) + ".json");
     {
@@ -207,7 +226,10 @@ LyricsTranslation translate_lyrics_lines(const std::vector<std::string>& plain, 
         for (const auto& l : plain) arr.arr.push_back(Value::make_str(l));
         root.set("lines", arr);
         std::ofstream o(req, std::ios::binary | std::ios::trunc);
-        if (!o.is_open()) { res.error = "could not write " + path_utf8(req); return res; }
+        if (!o.is_open()) {
+            res.error = "could not write " + path_utf8(req);
+            return res;
+        }
         o << write(root);
     }
     Args cmd = python;
@@ -215,7 +237,10 @@ LyricsTranslation translate_lyrics_lines(const std::vector<std::string>& plain, 
     cmd.push_back(path_utf8(req));
     const ProcResult r = run_capture(cmd, false);
     fs::remove(req, ec);
-    if (r.exit_code < 0) { res.error = "python3 not found on PATH -- translation unavailable"; return res; }
+    if (r.exit_code < 0) {
+        res.error = "python3 not found on PATH -- translation unavailable";
+        return res;
+    }
     Value v;
     if (r.out.empty() || !parse(r.out, v) || v.type != Type::Object) {
         res.error = "the translation helper gave no answer (exit " + std::to_string(r.exit_code) + ")";
@@ -228,9 +253,10 @@ LyricsTranslation translate_lyrics_lines(const std::vector<std::string>& plain, 
         if (auto* e = v.find("error")) err = e->as_string();
         if (auto* d = v.find("detail")) detail = d->as_string();
         res.error = err == "NETWORK" ? "no connection to the translation service (" + detail + ")"
-                  : err == "RATE_LIMIT" ? "the service is busy (" + detail + ") -- wait a minute or pick another service with [t]"
-                  : err == "SERVICE" ? "the service did not translate: " + detail
-                  : detail.empty() ? "translation failed" : detail;
+            : err == "RATE_LIMIT"    ? "the service is busy (" + detail + ") -- wait a minute or pick another service with [t]"
+            : err == "SERVICE"       ? "the service did not translate: " + detail
+            : detail.empty()         ? "translation failed"
+                                     : detail;
         return res;
     }
     if (auto* s = v.find("same")) res.same = s->as_bool(false);
@@ -239,8 +265,7 @@ LyricsTranslation translate_lyrics_lines(const std::vector<std::string>& plain, 
             for (const auto& x : arr->arr) res.lines.push_back(x.as_string());
         if (res.lines.size() != plain.size()) {
             res.ok = false;
-            res.error = "the translation does not match the lyrics (" + std::to_string(res.lines.size()) + " of " +
-                        std::to_string(plain.size()) + " lines)";
+            res.error = "the translation does not match the lyrics (" + std::to_string(res.lines.size()) + " of " + std::to_string(plain.size()) + " lines)";
         }
     }
     return res;
@@ -249,17 +274,17 @@ LyricsTranslation translate_lyrics_lines(const std::vector<std::string>& plain, 
 const std::vector<std::pair<std::string, std::string>>& translate_languages() {
     static const std::vector<std::pair<std::string, std::string>> kList = [] {
         std::vector<std::pair<std::string, std::string>> v = {
-            {"af", "Afrikaans"}, {"sq", "Albanian"}, {"ar", "Arabic"}, {"hy", "Armenian"}, {"eu", "Basque"}, {"bn", "Bengali"},
-            {"bg", "Bulgarian"}, {"ca", "Catalan"}, {"zh", "Chinese"}, {"hr", "Croatian"}, {"cs", "Czech"}, {"da", "Danish"},
-            {"nl", "Dutch"}, {"en", "English"}, {"et", "Estonian"}, {"tl", "Filipino"}, {"fi", "Finnish"}, {"fr", "French"},
-            {"gl", "Galician"}, {"ka", "Georgian"}, {"de", "German"}, {"el", "Greek"}, {"gu", "Gujarati"}, {"he", "Hebrew"},
-            {"hi", "Hindi"}, {"hu", "Hungarian"}, {"is", "Icelandic"}, {"id", "Indonesian"}, {"ga", "Irish"}, {"it", "Italian"},
-            {"ja", "Japanese"}, {"kn", "Kannada"}, {"ko", "Korean"}, {"la", "Latin"}, {"lv", "Latvian"}, {"lt", "Lithuanian"},
-            {"mk", "Macedonian"}, {"ms", "Malay"}, {"ml", "Malayalam"}, {"mt", "Maltese"}, {"mr", "Marathi"}, {"no", "Norwegian"},
-            {"fa", "Persian"}, {"pl", "Polish"}, {"pt", "Portuguese"}, {"pa", "Punjabi"}, {"ro", "Romanian"}, {"ru", "Russian"},
-            {"sr", "Serbian"}, {"sk", "Slovak"}, {"sl", "Slovenian"}, {"es", "Spanish"}, {"sw", "Swahili"}, {"sv", "Swedish"},
-            {"ta", "Tamil"}, {"te", "Telugu"}, {"th", "Thai"}, {"tr", "Turkish"}, {"uk", "Ukrainian"}, {"ur", "Urdu"},
-            {"vi", "Vietnamese"}, {"cy", "Welsh"}, {"yi", "Yiddish"},
+            {"af", "Afrikaans"},  {"sq", "Albanian"},  {"ar", "Arabic"},     {"hy", "Armenian"},   {"eu", "Basque"},    {"bn", "Bengali"},
+            {"bg", "Bulgarian"},  {"ca", "Catalan"},   {"zh", "Chinese"},    {"hr", "Croatian"},   {"cs", "Czech"},     {"da", "Danish"},
+            {"nl", "Dutch"},      {"en", "English"},   {"et", "Estonian"},   {"tl", "Filipino"},   {"fi", "Finnish"},   {"fr", "French"},
+            {"gl", "Galician"},   {"ka", "Georgian"},  {"de", "German"},     {"el", "Greek"},      {"gu", "Gujarati"},  {"he", "Hebrew"},
+            {"hi", "Hindi"},      {"hu", "Hungarian"}, {"is", "Icelandic"},  {"id", "Indonesian"}, {"ga", "Irish"},     {"it", "Italian"},
+            {"ja", "Japanese"},   {"kn", "Kannada"},   {"ko", "Korean"},     {"la", "Latin"},      {"lv", "Latvian"},   {"lt", "Lithuanian"},
+            {"mk", "Macedonian"}, {"ms", "Malay"},     {"ml", "Malayalam"},  {"mt", "Maltese"},    {"mr", "Marathi"},   {"no", "Norwegian"},
+            {"fa", "Persian"},    {"pl", "Polish"},    {"pt", "Portuguese"}, {"pa", "Punjabi"},    {"ro", "Romanian"},  {"ru", "Russian"},
+            {"sr", "Serbian"},    {"sk", "Slovak"},    {"sl", "Slovenian"},  {"es", "Spanish"},    {"sw", "Swahili"},   {"sv", "Swedish"},
+            {"ta", "Tamil"},      {"te", "Telugu"},    {"th", "Thai"},       {"tr", "Turkish"},    {"uk", "Ukrainian"}, {"ur", "Urdu"},
+            {"vi", "Vietnamese"}, {"cy", "Welsh"},     {"yi", "Yiddish"},
         };
         return v;
     }();
@@ -267,14 +292,11 @@ const std::vector<std::pair<std::string, std::string>>& translate_languages() {
 }
 
 const std::vector<std::pair<std::string, std::string>>& translate_services() {
-    static const std::vector<std::pair<std::string, std::string>> kList = {
-        {"google", "Google Translate"}, {"mymemory", "MyMemory"}};
+    static const std::vector<std::pair<std::string, std::string>> kList = {{"google", "Google Translate"}, {"mymemory", "MyMemory"}};
     return kList;
 }
 
-bool translate_service_is_manual(const std::string& id) {
-    return translate_manual_number(id) > 0;
-}
+bool translate_service_is_manual(const std::string& id) { return translate_manual_number(id) > 0; }
 
 int translate_manual_number(const std::string& id) {
     if (id.compare(0, 6, "manual") != 0) return 0;
@@ -290,7 +312,8 @@ int translate_manual_number(const std::string& id) {
 std::string translate_next_manual_service(const std::vector<TranslationInfo>& have) {
     for (int n = 1;; ++n) {
         bool used = false;
-        for (const auto& t : have) if (translate_manual_number(t.service) == n) used = true;
+        for (const auto& t : have)
+            if (translate_manual_number(t.service) == n) used = true;
         if (!used) return n == 1 ? std::string("manual") : "manual" + std::to_string(n);
     }
 }
@@ -298,7 +321,8 @@ std::string translate_next_manual_service(const std::vector<TranslationInfo>& ha
 std::string translate_service_name(const std::string& id) {
     const int mn = translate_manual_number(id);
     if (mn > 0) return mn == 1 ? std::string("Manual Translation") : "Manual Translation " + std::to_string(mn);
-    for (const auto& s : translate_services()) if (s.first == id) return s.second;
+    for (const auto& s : translate_services())
+        if (s.first == id) return s.second;
     return id.empty() ? std::string("unknown service") : id;
 }
 
@@ -308,14 +332,15 @@ std::string language_name(const std::string& code) {
     if (base == "jw") base = "jv";
     if (base == "nb" || base == "nn") base = "no";
     if (code == "zh-TW") return "Chinese (traditional)";
-    for (const auto& k : translate_languages()) if (k.first == base) return k.second;
+    for (const auto& k : translate_languages())
+        if (k.first == base) return k.second;
     if (base == "jv") return "Javanese";
     return code.empty() ? std::string("unknown language") : code;
 }
 
-} // namespace muisc
+} // namespace mousiki
 
-namespace muisc {
+namespace mousiki {
 
 bool lyrics_export_translit_differs(const std::vector<std::string>& lines) {
     for (const std::string& l : lines)
@@ -324,23 +349,41 @@ bool lyrics_export_translit_differs(const std::vector<std::string>& lines) {
 }
 
 std::string lyrics_export_text(const std::vector<std::string>& lines, const std::vector<std::string>* translation, bool transliteration) {
-    auto lower = [](std::string s) { for (char& c : s) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a'); return s; };
+    auto lower = [](std::string s) {
+        for (char& c : s)
+            if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+        return s;
+    };
     const bool tr = translation && translation->size() == lines.size();
     std::string out;
     bool blank_last = true;   // nothing yet: a blank line is not needed at the start
-    auto blank = [&]() { if (!blank_last) { out += '\n'; blank_last = true; } };
+    auto blank = [&]() {
+        if (!blank_last) {
+            out += '\n';
+            blank_last = true;
+        }
+    };
     for (size_t i = 0; i < lines.size(); ++i) {
-        if (lines[i].empty()) { blank(); continue; }
+        if (lines[i].empty()) {
+            blank();
+            continue;
+        }
         out += lines[i];
         out += '\n';
         blank_last = false;
         if (transliteration && translit_possible(lines[i])) {
             const std::string t = transliterate(lines[i]);
-            if (!t.empty() && t != lines[i]) { out += t; out += '\n'; }
+            if (!t.empty() && t != lines[i]) {
+                out += t;
+                out += '\n';
+            }
         }
         if (tr) {
             const std::string& t = (*translation)[i];
-            if (!t.empty() && lower(t) != lower(lines[i])) { out += t; out += '\n'; }
+            if (!t.empty() && lower(t) != lower(lines[i])) {
+                out += t;
+                out += '\n';
+            }
         }
         if (transliteration || tr) blank();   // (every group, so the groups stay the same size apart)
     }
@@ -348,4 +391,4 @@ std::string lyrics_export_text(const std::vector<std::string>& lines, const std:
     return out;
 }
 
-}  // namespace muisc
+}  // namespace mousiki

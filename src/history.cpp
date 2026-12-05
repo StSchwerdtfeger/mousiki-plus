@@ -21,7 +21,7 @@
 #include <set>
 #include <sstream>
 
-namespace muisc {
+namespace mousiki {
 
 using namespace tinyjson;
 
@@ -44,7 +44,7 @@ fs::path default_history_dir() {
     // keeps a non-ASCII profile name from turning into ANSI garbage here,
     // exactly as in snapshot.cpp.
     fs::path base = home ? path_from_utf8(home) : fs::path(".");
-    return muisc::app_dirs::cache() / "history";
+    return mousiki::app_dirs::cache() / "history";
 }
 
 Value play_to_json(const HistoryPlay& p) {
@@ -177,12 +177,15 @@ void archive_from_json(const Value& v, HistoryArchive& a) {
         }
     }
     if (auto* x = v.find("days")) {
-        if (x->type == Type::Object) for (const auto& kv : x->obj) a.per_day[kv.first] = kv.second.as_number(0.0);
+        if (x->type == Type::Object)
+            for (const auto& kv : x->obj) a.per_day[kv.first] = kv.second.as_number(0.0);
     }
     if (auto* x = v.find("hours"))
-        if (x->type == Type::Array) for (size_t i = 0; i < 24 && i < x->arr.size(); ++i) a.hours[i] = x->arr[i].as_number(0.0);
+        if (x->type == Type::Array)
+            for (size_t i = 0; i < 24 && i < x->arr.size(); ++i) a.hours[i] = x->arr[i].as_number(0.0);
     if (auto* x = v.find("weekdays"))
-        if (x->type == Type::Array) for (size_t i = 0; i < 7 && i < x->arr.size(); ++i) a.weekdays[i] = x->arr[i].as_number(0.0);
+        if (x->type == Type::Array)
+            for (size_t i = 0; i < 7 && i < x->arr.size(); ++i) a.weekdays[i] = x->arr[i].as_number(0.0);
     if (auto* x = v.find("sess_closed")) a.sessions_closed = static_cast<int>(x->as_number(0.0));
     if (auto* x = v.find("sess_sum")) a.session_sum_sec = x->as_number(0.0);
     if (auto* x = v.find("sess_open")) a.session_open = x->as_bool(false);
@@ -264,9 +267,7 @@ std::string HistoryStore::file_utf8() const {
     return path_utf8(dir / path_from_utf8(file_name_));
 }
 
-std::string HistoryStore::effective_dir() const {
-    return dir_.empty() ? path_utf8(default_history_dir()) : dir_;
-}
+std::string HistoryStore::effective_dir() const { return dir_.empty() ? path_utf8(default_history_dir()) : dir_; }
 
 bool HistoryStore::file_exists() const {
     std::error_code ec;
@@ -294,7 +295,10 @@ void HistoryStore::load() {
         if (e2) keep_file_ = true;
     };
     std::ifstream in(p, std::ios::binary);
-    if (!in.is_open()) { set_aside(); return; }
+    if (!in.is_open()) {
+        set_aside();
+        return;
+    }
     std::ostringstream ss;
     ss << in.rdbuf();
     std::string text = ss.str();
@@ -303,7 +307,10 @@ void HistoryStore::load() {
     // A missing or corrupt file is not an error: history is a convenience
     // and must never be able to stop the app from starting.
     Value root;
-    if (!parse(text, root) || root.type != Type::Object) { if (!text.empty()) set_aside(); return; }
+    if (!parse(text, root) || root.type != Type::Object) {
+        if (!text.empty()) set_aside();
+        return;
+    }
     if (auto* arch = root.find("archive")) archive_from_json(*arch, archive_);
     if (auto* arr = root.find("plays")) {
         if (arr->type == Type::Array) {
@@ -330,7 +337,10 @@ int HistoryStore::remap_ids(const std::map<std::string, std::string>& moves) {
     std::set<std::string> touched;
     for (HistoryPlay& p : plays_) {
         const auto it = moves.find(p.id);
-        if (it != moves.end()) { p.id = it->second; touched.insert(it->first); }
+        if (it != moves.end()) {
+            p.id = it->second;
+            touched.insert(it->first);
+        }
     }
     for (const auto& mv : moves) {
         const auto it = archive_.titles.find(mv.first);
@@ -338,8 +348,9 @@ int HistoryStore::remap_ids(const std::map<std::string, std::string>& moves) {
         HistoryArchiveTitle src = std::move(it->second);
         archive_.titles.erase(it);
         auto dst = archive_.titles.find(mv.second);
-        if (dst == archive_.titles.end()) { archive_.titles[mv.second] = std::move(src); }
-        else {   // the new path was played already: the two add up
+        if (dst == archive_.titles.end()) {
+            archive_.titles[mv.second] = std::move(src);
+        } else {   // the new path was played already: the two add up
             dst->second.plays += src.plays;
             dst->second.listened_sec += src.listened_sec;
             for (const auto& d : src.day_plays) dst->second.day_plays[d.first] += d.second;
@@ -353,7 +364,8 @@ int HistoryStore::remap_ids(const std::map<std::string, std::string>& moves) {
 
 int HistoryStore::rename_ids(const std::vector<std::pair<std::string, std::string>>& renames) {
     std::map<std::string, std::string> moves;
-    for (const auto& r : renames) if (!r.first.empty() && !r.second.empty() && r.first != r.second && r.first.compare(0, 3, "yt:") != 0) moves[r.first] = r.second;
+    for (const auto& r : renames)
+        if (!r.first.empty() && !r.second.empty() && r.first != r.second && r.first.compare(0, 3, "yt:") != 0) moves[r.first] = r.second;
     const int n = remap_ids(moves);
     if (n > 0) save();
     return n;
@@ -361,8 +373,10 @@ int HistoryStore::rename_ids(const std::vector<std::pair<std::string, std::strin
 
 std::set<std::string> HistoryStore::local_paths() const {
     std::set<std::string> ids;
-    for (const HistoryPlay& p : plays_) if (!p.id.empty() && p.id.compare(0, 3, "yt:") != 0) ids.insert(p.id);
-    for (const auto& kv : archive_.titles) if (!kv.first.empty() && kv.first.compare(0, 3, "yt:") != 0) ids.insert(kv.first);
+    for (const HistoryPlay& p : plays_)
+        if (!p.id.empty() && p.id.compare(0, 3, "yt:") != 0) ids.insert(p.id);
+    for (const auto& kv : archive_.titles)
+        if (!kv.first.empty() && kv.first.compare(0, 3, "yt:") != 0) ids.insert(kv.first);
     return ids;
 }
 
@@ -434,8 +448,7 @@ const HistoryPlay* HistoryStore::live_play() const {
 // Aggregation
 // ---------------------------------------------------------------------------
 
-std::vector<HistoryTopRow> history_top(const std::vector<HistoryPlay>& plays, bool most_first,
-                                       const HistoryArchive* archive) {
+std::vector<HistoryTopRow> history_top(const std::vector<HistoryPlay>& plays, bool most_first, const HistoryArchive* archive) {
     std::vector<HistoryTopRow> rows;
     std::map<std::string, size_t> by_id;
     // Newest-first walk: a title's most recent play supplies the display
@@ -514,8 +527,8 @@ namespace {
 // history_top() with a filter: `keep` decides for each play of the window,
 // `archived` returns how many of a title's archived plays count (0 = none).
 template <class KeepPlay, class ArchivedCount>
-std::vector<HistoryTopRow> top_filtered(const std::vector<HistoryPlay>& plays, const HistoryArchive* archive,
-                                        bool most_first, KeepPlay keep, ArchivedCount archived) {
+std::vector<HistoryTopRow> top_filtered(const std::vector<HistoryPlay>& plays, const HistoryArchive* archive, bool most_first, KeepPlay keep,
+                                        ArchivedCount archived) {
     std::vector<HistoryTopRow> rows;
     std::map<std::string, size_t> by_id;
     auto row_for = [&](const std::string& id) -> HistoryTopRow& {
@@ -549,8 +562,7 @@ std::vector<HistoryTopRow> top_filtered(const std::vector<HistoryPlay>& plays, c
     }
     std::sort(rows.begin(), rows.end(), [most_first](const HistoryTopRow& a, const HistoryTopRow& b) {
         if (a.plays != b.plays) return most_first ? a.plays > b.plays : a.plays < b.plays;
-        if (a.listened_sec != b.listened_sec) return most_first ? a.listened_sec > b.listened_sec
-                                                                : a.listened_sec < b.listened_sec;
+        if (a.listened_sec != b.listened_sec) return most_first ? a.listened_sec > b.listened_sec : a.listened_sec < b.listened_sec;
         return a.title < b.title;
     });
     return rows;
@@ -558,11 +570,10 @@ std::vector<HistoryTopRow> top_filtered(const std::vector<HistoryPlay>& plays, c
 
 } // namespace
 
-std::vector<HistoryTopRow> history_top_since(const std::vector<HistoryPlay>& plays, const HistoryArchive* archive,
-                                             long long since, bool most_first) {
+std::vector<HistoryTopRow> history_top_since(const std::vector<HistoryPlay>& plays, const HistoryArchive* archive, long long since, bool most_first) {
     const std::string first_day = day_key(since);
-    return top_filtered(plays, archive, most_first,
-        [since](const HistoryPlay& p) { return p.started_at >= since; },
+    return top_filtered(
+        plays, archive, most_first, [since](const HistoryPlay& p) { return p.started_at >= since; },
         [&first_day](const HistoryArchiveTitle& t) {
             int n = 0;
             for (auto it = t.day_plays.lower_bound(first_day); it != t.day_plays.end(); ++it) n += it->second;
@@ -570,16 +581,14 @@ std::vector<HistoryTopRow> history_top_since(const std::vector<HistoryPlay>& pla
         });
 }
 
-std::vector<HistoryTopRow> history_top_tod(const std::vector<HistoryPlay>& plays, const HistoryArchive* archive,
-                                           int tod, bool most_first) {
+std::vector<HistoryTopRow> history_top_tod(const std::vector<HistoryPlay>& plays, const HistoryArchive* archive, int tod, bool most_first) {
     if (tod < 0 || tod > 3) return {};
-    return top_filtered(plays, archive, most_first,
-        [tod](const HistoryPlay& p) { return history_tod_bucket(p.started_at) == tod; },
+    return top_filtered(
+        plays, archive, most_first, [tod](const HistoryPlay& p) { return history_tod_bucket(p.started_at) == tod; },
         [tod](const HistoryArchiveTitle& t) { return t.tod[static_cast<size_t>(tod)]; });
 }
 
-std::vector<HistoryPlaylistRow> history_top_playlists(const std::vector<HistoryPlay>& plays, const HistoryArchive* archive,
-                                                      long long since, size_t n) {
+std::vector<HistoryPlaylistRow> history_top_playlists(const std::vector<HistoryPlay>& plays, const HistoryArchive* archive, long long since, size_t n) {
     std::map<std::string, HistoryPlaylistRow> by_name;
     for (const HistoryPlay& p : plays) {
         if (p.playlist.empty() || (since > 0 && p.started_at < since)) continue;
@@ -593,8 +602,10 @@ std::vector<HistoryPlaylistRow> history_top_playlists(const std::vector<HistoryP
         for (const auto& kv : archive->playlists) {
             int cnt = 0;
             double sec = 0.0;
-            if (since <= 0) { cnt = kv.second.plays; sec = kv.second.listened_sec; }
-            else {
+            if (since <= 0) {
+                cnt = kv.second.plays;
+                sec = kv.second.listened_sec;
+            } else {
                 for (auto it = kv.second.day_plays.lower_bound(first_day); it != kv.second.day_plays.end(); ++it) cnt += it->second;
                 if (kv.second.plays > 0) sec = kv.second.listened_sec * cnt / kv.second.plays;
             }
@@ -617,8 +628,7 @@ std::vector<HistoryPlaylistRow> history_top_playlists(const std::vector<HistoryP
     return rows;
 }
 
-void history_playlist_totals(const std::vector<HistoryPlay>& plays, const HistoryArchive* archive,
-                             int& playlists, long long& playlist_plays) {
+void history_playlist_totals(const std::vector<HistoryPlay>& plays, const HistoryArchive* archive, int& playlists, long long& playlist_plays) {
     const auto rows = history_top_playlists(plays, archive, 0, static_cast<size_t>(-1));
     playlists = static_cast<int>(rows.size());
     playlist_plays = 0;
@@ -650,7 +660,11 @@ HistoryStats history_stats(const std::vector<HistoryPlay>& plays, const HistoryA
     }
     {
         double best = 0;
-        for (int h = 0; h < 24; ++h) if (s.hours[static_cast<size_t>(h)] > best) { best = s.hours[static_cast<size_t>(h)]; s.busiest_hour = h; }
+        for (int h = 0; h < 24; ++h)
+            if (s.hours[static_cast<size_t>(h)] > best) {
+                best = s.hours[static_cast<size_t>(h)];
+                s.busiest_hour = h;
+            }
     }
     s.plays = static_cast<int>(total_plays);
     s.finished = static_cast<int>(total_finished);
@@ -721,8 +735,7 @@ HistoryStats history_stats(const std::vector<HistoryPlay>& plays, const HistoryA
             }
         }
     }
-    for (size_t d = 0; d < 7; ++d)
-        s.weekday_avg[d] = s.weekday_count[d] > 0 ? s.weekdays[d] / s.weekday_count[d] : 0.0;
+    for (size_t d = 0; d < 7; ++d) s.weekday_avg[d] = s.weekday_count[d] > 0 ? s.weekdays[d] / s.weekday_count[d] : 0.0;
     auto it = per_day.find(today);
     if (it != per_day.end()) s.today_sec = it->second;
     return s;
@@ -766,4 +779,4 @@ std::string format_when(long long unix_sec) {
     return buf;
 }
 
-} // namespace muisc
+} // namespace mousiki

@@ -8,7 +8,7 @@
 
 #include "radio_settings.h"
 
-namespace muisc::radio {
+namespace mousiki::radio {
 
 struct RadioCommand {
     const char* name;
@@ -35,8 +35,11 @@ std::string radio_help_text();
 std::vector<std::string> radio_command_list_lines();   // "usage<TAB>description" of every command
 
 // The settings `set` / `get` can reach: the on / off rows of the radio (no texts, colours, paths, keys, remote app address / port / PIN).
-struct RadioCliSetting { const char* key; bool RadioSettings::*field; };
+struct RadioCliSetting {
+    const char* key;
+    bool RadioSettings::*field;
+};
 const std::vector<RadioCliSetting>& radio_cli_settings();
 const RadioCliSetting* find_radio_cli_setting(const std::string& key);   // the key in any case
 
-}  // namespace muisc::radio
+}  // namespace mousiki::radio

@@ -10,13 +10,12 @@
 #include <fstream>
 #include <sstream>
 
-namespace muisc {
+namespace mousiki {
 namespace fs = std::filesystem;
 
 namespace book_notes {
 
-namespace {
-} // namespace
+namespace {} // namespace
 
 fs::path path_for(const fs::path& book_dir) {
     fs::path d = book_dir;
@@ -46,7 +45,10 @@ bool parse_time(const std::string& str, double& sec) {
         if (end == piece.c_str() || *end != '\0' || v < 0) return false;
         total = total * 60.0 + v;
         ++parts;
-        if (colon == std::string::npos) { sec = total; return true; }
+        if (colon == std::string::npos) {
+            sec = total;
+            return true;
+        }
         pos = colon + 1;
     }
     return false;
@@ -68,7 +70,10 @@ std::vector<BookNote> parse(const std::string& text) {
     };
     while (std::getline(in, line)) {
         while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) line.pop_back();
-        if (first) { first = false; if (line.compare(0, 3, "\xEF\xBB\xBF") == 0) line.erase(0, 3); }
+        if (first) {
+            first = false;
+            if (line.compare(0, 3, "\xEF\xBB\xBF") == 0) line.erase(0, 3);
+        }
         if (line.compare(0, 4, "=== ") == 0) {
             const size_t a = line.find(" | ", 4);
             const size_t b = a == std::string::npos ? std::string::npos : line.find(" | ", a + 3);
@@ -81,7 +86,11 @@ std::vector<BookNote> parse(const std::string& text) {
                 const size_t m = cur.title.rfind(" {set=");   // the dates (written by format())
                 if (m != std::string::npos && cur.title.back() == '}') {
                     long long st = 0, ch = 0;
-                    if (std::sscanf(cur.title.c_str() + m, " {set=%lld changed=%lld}", &st, &ch) == 2) { cur.set = st; cur.changed = ch; cur.title.erase(m); }
+                    if (std::sscanf(cur.title.c_str() + m, " {set=%lld changed=%lld}", &st, &ch) == 2) {
+                        cur.set = st;
+                        cur.changed = ch;
+                        cur.title.erase(m);
+                    }
                 }
                 open = true;
                 continue;
@@ -118,9 +127,7 @@ bool load(const fs::path& file, std::vector<BookNote>& out) {
     return true;
 }
 
-bool save(const fs::path& file, const std::vector<BookNote>& notes) {
-    return write_text_atomic(file, format(notes), true);
-}
+bool save(const fs::path& file, const std::vector<BookNote>& notes) { return write_text_atomic(file, format(notes), true); }
 
 int merge(std::vector<BookNote>& into, const std::vector<BookNote>& from) {
     int added = 0;
@@ -133,4 +140,4 @@ int merge(std::vector<BookNote>& into, const std::vector<BookNote>& from) {
 }
 
 } // namespace book_notes
-} // namespace muisc
+} // namespace mousiki

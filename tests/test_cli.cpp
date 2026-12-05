@@ -11,7 +11,7 @@
 #include <chrono>
 #include <thread>
 
-using namespace muisc;
+using namespace mousiki;
 
 namespace {
 int client(std::initializer_list<const char*> args) {
@@ -27,14 +27,21 @@ void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(300)); }
 TEST(cli_chain_splits_at_semicolons_outside_quotes) {
     const auto v = cli::split_chain("volume 30; next ;; play \"a;b\" ");
     CHECK_EQ(v.size(), static_cast<size_t>(3));
-    if (v.size() == 3) { CHECK_EQ(v[0], std::string("volume 30")); CHECK_EQ(v[1], std::string("next")); CHECK_EQ(v[2], std::string("play \"a;b\"")); }
+    if (v.size() == 3) {
+        CHECK_EQ(v[0], std::string("volume 30"));
+        CHECK_EQ(v[1], std::string("next"));
+        CHECK_EQ(v[2], std::string("play \"a;b\""));
+    }
     CHECK(cli::split_chain("  ; ;").empty());
 }
 
 TEST(cli_words_and_quotes) {
     const auto w = cli::split_words("play \"beta tune\" now \"\"");
     CHECK_EQ(w.size(), static_cast<size_t>(4));
-    if (w.size() == 4) { CHECK_EQ(w[1], std::string("beta tune")); CHECK_EQ(w[3], std::string("")); }
+    if (w.size() == 4) {
+        CHECK_EQ(w[1], std::string("beta tune"));
+        CHECK_EQ(w[3], std::string(""));
+    }
     CHECK_EQ(cli::unquote("\"a b\""), std::string("a b"));
     CHECK_EQ(cli::unquote(" plain "), std::string("plain"));
 }
@@ -81,7 +88,9 @@ TEST(cli_durations) {
 
 TEST(cli_conditions) {
     cli::State st;
-    st.has_track = true; st.volume = 60; st.queue = 2;
+    st.has_track = true;
+    st.volume = 60;
+    st.queue = 2;
     bool ok = false;
     CHECK(cli::eval_condition("playing", st, ok) && ok);
     CHECK(!cli::eval_condition("paused", st, ok) && ok);
@@ -123,7 +132,10 @@ TEST(cli_names_and_script_files) {
     CHECK(!cli::write_script("../bad", {"x"}, err));
     const auto names = cli::script_names();
     CHECK_EQ(names.size(), static_cast<size_t>(2));
-    if (names.size() == 2) { CHECK_EQ(names[0], std::string("morning")); CHECK_EQ(names[1], std::string("night")); }
+    if (names.size() == 2) {
+        CHECK_EQ(names[0], std::string("morning"));
+        CHECK_EQ(names[1], std::string("night"));
+    }
     std::vector<std::string> lines;
     CHECK(cli::read_script("night", lines, err));
     CHECK_EQ(lines.size(), static_cast<size_t>(3));
@@ -210,7 +222,11 @@ TEST(cli_query_waits_for_the_reply_file) {
         for (int i = 0; i < 100; ++i) {
             std::this_thread::sleep_for(std::chrono::milliseconds(60));
             const auto cmds = remote::poll();
-            for (const auto& c : cmds) if (c.name == "cli" && !c.id.empty()) { remote::reply(c.id, c.arg != "boom", c.arg == "boom" ? "error: boom" : "volume 42%"); return; }
+            for (const auto& c : cmds)
+                if (c.name == "cli" && !c.id.empty()) {
+                    remote::reply(c.id, c.arg != "boom", c.arg == "boom" ? "error: boom" : "volume 42%");
+                    return;
+                }
         }
     });
     CHECK_EQ(client({"--query", "get", "volume"}), 0);
@@ -219,7 +235,11 @@ TEST(cli_query_waits_for_the_reply_file) {
         for (int i = 0; i < 100; ++i) {
             std::this_thread::sleep_for(std::chrono::milliseconds(60));
             const auto cmds = remote::poll();
-            for (const auto& c : cmds) if (c.name == "cli" && !c.id.empty()) { remote::reply(c.id, false, "unknown command"); return; }
+            for (const auto& c : cmds)
+                if (c.name == "cli" && !c.id.empty()) {
+                    remote::reply(c.id, false, "unknown command");
+                    return;
+                }
         }
     });
     CHECK_EQ(client({"--query", "boom"}), 3);                              // an error reply: exit code 3
@@ -314,7 +334,8 @@ TEST(cli_radio_hooks_and_alias_definition) {
 }
 
 TEST(cli_hooks_parse_expand_and_limit) {
-    const std::vector<cli::Hook> h = cli::parse_hooks({"# my hooks", "on track-change = echo {title}; log {artist}", "ON Pause volume 30", "on nonsense = x", "on resume", "bogus line", "on idle =  "});
+    const std::vector<cli::Hook> h = cli::parse_hooks(
+        {"# my hooks", "on track-change = echo {title}; log {artist}", "ON Pause volume 30", "on nonsense = x", "on resume", "bogus line", "on idle =  "});
     CHECK_EQ(h.size(), static_cast<size_t>(2));
     CHECK_EQ(h[0].event, std::string("track-change"));
     CHECK_EQ(h[0].chain, std::string("echo {title}; log {artist}"));

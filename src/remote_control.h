@@ -15,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-namespace muisc::remote {
+namespace mousiki::remote {
 
 struct Command {
     std::string name;   // one of known_commands()
@@ -40,4 +40,4 @@ int client_main(int argc, char** argv);       // exit code: 0 sent, 1 nothing ru
 std::vector<std::string> known_commands();
 std::filesystem::path dir();                  // exposed for tests
 
-} // namespace muisc::remote
+} // namespace mousiki::remote

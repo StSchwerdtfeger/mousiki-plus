@@ -8,7 +8,7 @@
 #include <fstream>
 #include <sstream>
 
-using namespace muisc;
+using namespace mousiki;
 
 namespace {
 fs::path write_file(const std::string& name, const std::string& bytes) {

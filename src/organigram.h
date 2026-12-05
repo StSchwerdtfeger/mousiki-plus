@@ -16,7 +16,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 namespace org {
 
 struct Node {
@@ -27,13 +27,16 @@ struct Node {
     const char* label = nullptr;   // shorter text for the box (default: the title)
     char column = 0;               // classic view, categories only: 'L' = always the left column
 };
-struct Tree { const Node* n; int count; };
+struct Tree {
+    const Node* n;
+    int count;
+};
 
-template <size_t N>
-inline Tree make_tree(const Node (&a)[N]) { return Tree{a, static_cast<int>(N)}; }
+template <size_t N> inline Tree make_tree(const Node (&a)[N]) { return Tree{a, static_cast<int>(N)}; }
 
 inline int parent_of(const Tree& t, int i) {
-    for (int k = i - 1; k >= 0; --k) if (t.n[k].depth < t.n[i].depth) return k;
+    for (int k = i - 1; k >= 0; --k)
+        if (t.n[k].depth < t.n[i].depth) return k;
     return -1;
 }
 inline std::vector<int> children_of(const Tree& t, int i) {
@@ -48,12 +51,19 @@ inline int clamp_sel(const Tree& t, int sel) { return std::clamp(sel, 1, std::ma
 // dir: 0 up (parent), 1 down (first child), 2 left, 3 right. Main itself is never selected.
 inline int move(const Tree& t, int sel, int dir) {
     sel = clamp_sel(t, sel);
-    if (dir == 0) { const int p = parent_of(t, sel); return p > 0 ? p : sel; }
-    if (dir == 1) { const auto c = children_of(t, sel); return c.empty() ? sel : c.front(); }
+    if (dir == 0) {
+        const int p = parent_of(t, sel);
+        return p > 0 ? p : sel;
+    }
+    if (dir == 1) {
+        const auto c = children_of(t, sel);
+        return c.empty() ? sel : c.front();
+    }
     const auto sib = children_of(t, parent_of(t, sel));
     if (sib.size() < 2) return sel;
     size_t at = 0;
-    for (size_t i = 0; i < sib.size(); ++i) if (sib[i] == sel) at = i;
+    for (size_t i = 0; i < sib.size(); ++i)
+        if (sib[i] == sel) at = i;
     return sib[(at + (dir == 3 ? 1 : sib.size() - 1)) % sib.size()];
 }
 
@@ -67,7 +77,10 @@ struct Theme {
 };
 
 namespace detail {
-struct Cell { std::string g = " "; const std::string* sgr = nullptr; };
+struct Cell {
+    std::string g = " ";
+    const std::string* sgr = nullptr;
+};
 
 struct Canvas {
     int W, H;
@@ -75,13 +88,19 @@ struct Canvas {
     std::deque<std::string> styles;   // (the cells point into it; a deque keeps them in place)
     Canvas(int w, int h) : W(w), H(h), c(static_cast<size_t>(w) * static_cast<size_t>(h)) {}
     const std::string* style(const std::string& s) {
-        for (const auto& x : styles) if (x == s) return &x;
+        for (const auto& x : styles)
+            if (x == s) return &x;
         styles.push_back(s);
         return &styles.back();
     }
-    Cell* at(int x, int y) { return x < 0 || y < 0 || x >= W || y >= H ? nullptr : &c[static_cast<size_t>(y) * static_cast<size_t>(W) + static_cast<size_t>(x)]; }
+    Cell* at(int x, int y) {
+        return x < 0 || y < 0 || x >= W || y >= H ? nullptr : &c[static_cast<size_t>(y) * static_cast<size_t>(W) + static_cast<size_t>(x)];
+    }
     void put(int x, int y, const std::string& g, const std::string& sgr) {
-        if (Cell* p = at(x, y)) { p->g = g; p->sgr = style(sgr); }
+        if (Cell* p = at(x, y)) {
+            p->g = g;
+            p->sgr = style(sgr);
+        }
     }
 };
 
@@ -104,13 +123,30 @@ inline std::string clip(const std::string& s, int w) {
     return o + "\xe2\x80\xa6";   // …
 }
 inline void put_text(Canvas& cv, int x, int y, const std::string& s, const std::string& sgr) {
-    for (const auto& g : glyphs(s)) { cv.put(x, y, g, sgr); ++x; }
+    for (const auto& g : glyphs(s)) {
+        cv.put(x, y, g, sgr);
+        ++x;
+    }
 }
 
 // Box-drawing glyph for a junction from which lines go up / down / left / right.
 inline const char* junction(bool u, bool d, bool l, bool r) {
-    static const char* t[16] = {" ", "\xe2\x95\xb5", "\xe2\x95\xb7", "\xe2\x94\x82", "\xe2\x95\xb4", "\xe2\x94\x98", "\xe2\x94\x90", "\xe2\x94\xa4",
-                                "\xe2\x95\xb6", "\xe2\x94\x94", "\xe2\x94\x8c", "\xe2\x94\x9c", "\xe2\x94\x80", "\xe2\x94\xb4", "\xe2\x94\xac", "\xe2\x94\xbc"};
+    static const char* t[16] = {" ",
+                                "\xe2\x95\xb5",
+                                "\xe2\x95\xb7",
+                                "\xe2\x94\x82",
+                                "\xe2\x95\xb4",
+                                "\xe2\x94\x98",
+                                "\xe2\x94\x90",
+                                "\xe2\x94\xa4",
+                                "\xe2\x95\xb6",
+                                "\xe2\x94\x94",
+                                "\xe2\x94\x8c",
+                                "\xe2\x94\x9c",
+                                "\xe2\x94\x80",
+                                "\xe2\x94\xb4",
+                                "\xe2\x94\xac",
+                                "\xe2\x94\xbc"};
     return t[(u ? 1 : 0) | (d ? 2 : 0) | (l ? 4 : 0) | (r ? 8 : 0)];   // bit 0 up, 1 down, 2 left, 3 right
 }
 }  // namespace detail
@@ -118,7 +154,10 @@ inline const char* junction(bool u, bool d, bool l, bool r) {
 namespace detail {
 // The classic view: two columns of lines (the categories as headers, their entries below). The categories keep their order; a category marked
 // 'L' stands in the left column, the others are split where the two columns come out most even.
-struct CCell { int node = -1; bool header = false; };   // node -1 = a blank line
+struct CCell {
+    int node = -1;
+    bool header = false;
+};   // node -1 = a blank line
 inline std::vector<std::vector<CCell>> classic_columns(const Tree& t) {
     std::vector<std::vector<CCell>> cats;
     std::vector<int> ids;
@@ -137,7 +176,10 @@ inline std::vector<std::vector<CCell>> classic_columns(const Tree& t) {
             (left ? a : b) += static_cast<int>(cats[k].size()) + 1;
         }
         const int diff = std::abs(a - b);
-        if (diff < best_diff) { best_diff = diff; best_split = static_cast<int>(split); }
+        if (diff < best_diff) {
+            best_diff = diff;
+            best_split = static_cast<int>(split);
+        }
     }
     std::vector<std::vector<CCell>> cols(2);
     for (size_t k = 0; k < n; ++k) {
@@ -158,18 +200,24 @@ inline int classic_sel(const Tree& t, int sel) {
 inline int move_classic(const Tree& t, int sel, int dir) {
     sel = classic_sel(t, sel);
     std::vector<int> ids;   // the choosable entries in reading order
-    for (int i = 1; i < t.count; ++i) if (t.n[i].depth >= 2) ids.push_back(i);
+    for (int i = 1; i < t.count; ++i)
+        if (t.n[i].depth >= 2) ids.push_back(i);
     if (ids.empty()) return sel;
     if (dir == 0 || dir == 1) {
         size_t at = 0;
-        for (size_t i = 0; i < ids.size(); ++i) if (ids[i] == sel) at = i;
+        for (size_t i = 0; i < ids.size(); ++i)
+            if (ids[i] == sel) at = i;
         return ids[(at + (dir == 1 ? 1 : ids.size() - 1)) % ids.size()];
     }
     const auto cols = detail::classic_columns(t);
     int col = 0;
     size_t row = 0;
     for (int c = 0; c < 2; ++c)
-        for (size_t r = 0; r < cols[static_cast<size_t>(c)].size(); ++r) if (cols[static_cast<size_t>(c)][r].node == sel) { col = c; row = r; }
+        for (size_t r = 0; r < cols[static_cast<size_t>(c)].size(); ++r)
+            if (cols[static_cast<size_t>(c)][r].node == sel) {
+                col = c;
+                row = r;
+            }
     const auto& other = cols[static_cast<size_t>(1 - col)];
     for (size_t d = 0; d < std::max(cols[0].size(), cols[1].size()); ++d) {
         if (row >= d && row - d < other.size() && other[row - d].node >= 0 && !other[row - d].header) return other[row - d].node;
@@ -179,15 +227,32 @@ inline int move_classic(const Tree& t, int sel, int dir) {
 }
 
 namespace detail {
-struct Level { std::vector<int> nodes; int active = -1; int parent = -1; };
+struct Level {
+    std::vector<int> nodes;
+    int active = -1;
+    int parent = -1;
+};
 // how a level is drawn: boxes in a row when they fit, else columns of entries hanging from a bar under the parent
 enum Kind { Row, Zig, Cols };
-struct Plan { Kind kind = Row; int gap = 3; int pad = 4; bool keys = true; int lw = 0, colw = 0, cols = 1, rows = 1; };
-struct Layout { std::vector<int> chain; std::vector<Level> levels; std::vector<Plan> plan; };
+struct Plan {
+    Kind kind = Row;
+    int gap = 3;
+    int pad = 4;
+    bool keys = true;
+    int lw = 0, colw = 0, cols = 1, rows = 1;
+};
+struct Layout {
+    std::vector<int> chain;
+    std::vector<Level> levels;
+    std::vector<Plan> plan;
+};
 
 // Zigzag: the boxes of a row that is too long alternate between an upper and a lower row, so the keys can stay in them. A lower box hangs on a
 // branch that passes through the gap between two upper boxes; the centre lines of the upper boxes stay free below them for the next level.
-struct ZigPos { std::vector<int> x; int total = 0; };
+struct ZigPos {
+    std::vector<int> x;
+    int total = 0;
+};
 inline ZigPos zig_layout(const std::vector<int>& w) {
     ZigPos z;
     const size_t n = w.size();
@@ -198,16 +263,27 @@ inline ZigPos zig_layout(const std::vector<int>& w) {
         const int wi = w[i];
         if (i % 2 == 0) {   // upper
             int left = i == 0 ? 0 : up_right + 2;
-            if (have_low) { left = std::max(left, low_cx + 2); left = std::max(left, low_right + 2 - wi / 2); }
-            z.x[i] = left; up_right = left + wi; up_cx = left + wi / 2;
+            if (have_low) {
+                left = std::max(left, low_cx + 2);
+                left = std::max(left, low_right + 2 - wi / 2);
+            }
+            z.x[i] = left;
+            up_right = left + wi;
+            up_cx = left + wi / 2;
         } else {            // lower
             int left = std::max(up_right + 2 - wi / 2, up_cx + 2);
             if (have_low) left = std::max(left, low_right + 1);
-            z.x[i] = left; low_right = left + wi; low_cx = left + wi / 2; have_low = true;
+            z.x[i] = left;
+            low_right = left + wi;
+            low_cx = left + wi / 2;
+            have_low = true;
         }
     }
     int mn = 1 << 20, mx = -(1 << 20);
-    for (size_t i = 0; i < n; ++i) { mn = std::min(mn, z.x[i]); mx = std::max(mx, z.x[i] + w[i]); }
+    for (size_t i = 0; i < n; ++i) {
+        mn = std::min(mn, z.x[i]);
+        mx = std::max(mx, z.x[i] + w[i]);
+    }
     for (size_t i = 0; i < n; ++i) z.x[i] -= mn;
     z.total = n ? mx - mn : 0;
     return z;
@@ -215,10 +291,16 @@ inline ZigPos zig_layout(const std::vector<int>& w) {
 inline std::string label_of(const Tree& t, const Theme& th, int i, bool with_key) {
     const Node& n = t.n[i];
     std::string s = n.label ? n.label : n.title;
-    if (with_key && n.action && th.key_text) { const std::string k = th.key_text(n); if (!k.empty()) s += " [" + k + "]"; }
+    if (with_key && n.action && th.key_text) {
+        const std::string k = th.key_text(n);
+        if (!k.empty()) s += " [" + k + "]";
+    }
     return s;
 }
-inline std::string key_of(const Tree& t, const Theme& th, int i) { const Node& n = t.n[i]; return n.action && th.key_text ? th.key_text(n) : std::string(); }
+inline std::string key_of(const Tree& t, const Theme& th, int i) {
+    const Node& n = t.n[i];
+    return n.action && th.key_text ? th.key_text(n) : std::string();
+}
 
 inline Layout make_layout(const Tree& t, const Theme& th, int sel, int room, bool prefer_zig = false) {
     Layout L;
@@ -236,7 +318,8 @@ inline Layout make_layout(const Tree& t, const Theme& th, int sel, int room, boo
         };
         Plan p;
         bool any_key = false;
-        for (int nn : lv.nodes) if (!key_of(t, th, nn).empty()) any_key = true;
+        for (int nn : lv.nodes)
+            if (!key_of(t, th, nn).empty()) any_key = true;
         auto zig_total = [&](int pad) {
             std::vector<int> w;
             for (int nn : lv.nodes) w.push_back(std::max(9, width_of(label_of(t, th, nn, true)) + pad));
@@ -245,23 +328,48 @@ inline Layout make_layout(const Tree& t, const Theme& th, int sel, int room, boo
         // boxes in a row, narrow (the keys in them); a zigzag of two rows when the row is long and the rows below have the space (prefer_zig);
         // then, when it does not fit, the zigzag anyway, a row without the keys, columns
         const bool long_row = lv.nodes.size() >= 4 && total(2, 2, true) * 5 > room * 2;   // (more than two fifths of the window)
-        if (prefer_zig && any_key && long_row && zig_total(2) <= room) { p.kind = Zig; p.pad = 2; }
-        else if (total(2, 2, true) <= room) { p.gap = 2; p.pad = 2; }
-        else if (any_key && lv.nodes.size() >= 3 && zig_total(4) <= room) { p.kind = Zig; p.pad = 4; }
-        else if (any_key && lv.nodes.size() >= 3 && zig_total(2) <= room) { p.kind = Zig; p.pad = 2; }
-        else if (!any_key && total(3, 4, false) <= room) { p.gap = 3; p.pad = 4; p.keys = false; }
-        else if (!any_key && total(2, 2, false) <= room) { p.gap = 2; p.pad = 2; p.keys = false; }
-        else if (!any_key && total(1, 2, false) <= room) { p.gap = 1; p.pad = 2; p.keys = false; }
-        else {
+        if (prefer_zig && any_key && long_row && zig_total(2) <= room) {
+            p.kind = Zig;
+            p.pad = 2;
+        } else if (total(2, 2, true) <= room) {
+            p.gap = 2;
+            p.pad = 2;
+        } else if (any_key && lv.nodes.size() >= 3 && zig_total(4) <= room) {
+            p.kind = Zig;
+            p.pad = 4;
+        } else if (any_key && lv.nodes.size() >= 3 && zig_total(2) <= room) {
+            p.kind = Zig;
+            p.pad = 2;
+        } else if (!any_key && total(3, 4, false) <= room) {
+            p.gap = 3;
+            p.pad = 4;
+            p.keys = false;
+        } else if (!any_key && total(2, 2, false) <= room) {
+            p.gap = 2;
+            p.pad = 2;
+            p.keys = false;
+        } else if (!any_key && total(1, 2, false) <= room) {
+            p.gap = 1;
+            p.pad = 2;
+            p.keys = false;
+        } else {
             p.kind = Cols;
             int lw = 0, kw = 0;
-            for (int n : lv.nodes) { lw = std::max(lw, width_of(label_of(t, th, n, false))); const int k = width_of(key_of(t, th, n)); kw = std::max(kw, k ? k + 2 : 0); }
+            for (int n : lv.nodes) {
+                lw = std::max(lw, width_of(label_of(t, th, n, false)));
+                const int k = width_of(key_of(t, th, n));
+                kw = std::max(kw, k ? k + 2 : 0);
+            }
             p.lw = lw;
             p.colw = 3 + lw + (kw ? 2 + kw : 0);
             const int n = static_cast<int>(lv.nodes.size());
             const int cmax = std::max(1, std::min(n, (room + 3) / (p.colw + 3)));
             p.cols = cmax;
-            for (int c = 1; c <= cmax; ++c) if ((n + c - 1) / c <= 4) { p.cols = c; break; }
+            for (int c = 1; c <= cmax; ++c)
+                if ((n + c - 1) / c <= 4) {
+                    p.cols = c;
+                    break;
+                }
             p.rows = (n + p.cols - 1) / p.cols;
         }
         L.plan[li] = p;
@@ -271,7 +379,8 @@ inline Layout make_layout(const Tree& t, const Theme& th, int sel, int room, boo
 // The rows a layout takes: a row of boxes 4 (3 + the branches) or 2 when short of room, columns 1 + their rows; Main has no branches above it.
 inline int layout_height(const Layout& L, bool tall) {
     int h = 0;
-    for (size_t li = 0; li < L.levels.size(); ++li) h += L.plan[li].kind == Cols ? 1 + L.plan[li].rows : L.plan[li].kind == Zig ? (tall ? 7 : 3) : (tall ? 4 : 2);
+    for (size_t li = 0; li < L.levels.size(); ++li)
+        h += L.plan[li].kind == Cols ? 1 + L.plan[li].rows : L.plan[li].kind == Zig ? (tall ? 7 : 3) : (tall ? 4 : 2);
     return h - 1;
 }
 inline std::vector<std::string> to_rows(const Canvas& cv) {
@@ -312,15 +421,16 @@ inline std::vector<std::string> render(const Tree& t, int sel, int W, int H, dou
     const std::string sel_sgr = th.path + "\x1b[1m";   // the selection: the header colour in bold
     const std::string pend = th.pending.empty() ? th.line : th.pending;   // not on the path: the progress bar's "remaining" colour
     const std::string walk = th.walked.empty() ? th.path : th.walked;      // the branches on the path: its "played" colour
-    const char* tl = "\xe2\x95\xad", *tr = "\xe2\x95\xae", *bl = "\xe2\x95\xb0", *br = "\xe2\x95\xaf";   // ╭ ╮ ╰ ╯
-    const char* hz = "\xe2\x94\x80", *vt = "\xe2\x94\x82";
+    const char *tl = "\xe2\x95\xad", *tr = "\xe2\x95\xae", *bl = "\xe2\x95\xb0", *br = "\xe2\x95\xaf";   // ╭ ╮ ╰ ╯
+    const char *hz = "\xe2\x94\x80", *vt = "\xe2\x94\x82";
 
     {
         const int room = W - 4;
         const int y0 = 1;
         const int avail = H - 3 - y0;   // rows for the boxes (a spare row, the path and the selected menu below)
         bool tall = true;   // the boxes' height is the same whatever is selected: tall only if the deepest tree of all fits
-        for (int s = 1; s < t.count && tall; ++s) if (layout_height(make_layout(t, th, s, room), true) > avail) tall = false;
+        for (int s = 1; s < t.count && tall; ++s)
+            if (layout_height(make_layout(t, th, s, room), true) > avail) tall = false;
         Layout L = make_layout(t, th, sel, room, true);   // the zigzag where the rows below have the space for it
         if (layout_height(L, tall) > avail) L = make_layout(t, th, sel, room, false);
         const int nl = static_cast<int>(L.levels.size());
@@ -338,13 +448,15 @@ inline std::vector<std::string> render(const Tree& t, int sel, int W, int H, dou
                 const int x0 = c == 1 ? std::clamp(parent_cx, 2, std::max(2, W - 2 - pl.colw)) : std::clamp(parent_cx - bw / 2, 2, std::max(2, W - 2 - bw));
                 auto trunk_of = [&](int col) { return x0 + col * (pl.colw + 3); };
                 int act = -1;
-                for (int i = 0; i < n; ++i) if (lv.nodes[static_cast<size_t>(i)] == lv.active) act = i % c;
+                for (int i = 0; i < n; ++i)
+                    if (lv.nodes[static_cast<size_t>(i)] == lv.active) act = i % c;
                 const int act_x = act >= 0 ? trunk_of(act) : -1;
                 if (li > 0) {   // the bar from the parent's box to the columns
                     const int a = std::min(parent_cx, trunk_of(0)), b = std::max(parent_cx, trunk_of(c - 1));
                     for (int x = a; x <= b; ++x) {
                         bool down = false;
-                        for (int k = 0; k < c; ++k) if (trunk_of(k) == x) down = true;
+                        for (int k = 0; k < c; ++k)
+                            if (trunk_of(k) == x) down = true;
                         const bool lit = act_x >= 0 && x >= std::min(parent_cx, act_x) && x <= std::max(parent_cx, act_x);
                         cv.put(x, y, junction(x == parent_cx, down, x > a, x < b), lit ? walk : pend);
                     }
@@ -366,7 +478,8 @@ inline std::vector<std::string> render(const Tree& t, int sel, int W, int H, dou
                 if (act >= 0) {   // the open entry's trunk runs on to the level below
                     next_parent = act_x;
                     int cnt = 0;
-                    for (int i = 0; i < n; ++i) if (i % c == act) ++cnt;
+                    for (int i = 0; i < n; ++i)
+                        if (i % c == act) ++cnt;
                     for (int r = cnt; r < rows; ++r) cv.put(act_x, y + r, vt, walk);
                 }
                 y += rows;
@@ -381,13 +494,15 @@ inline std::vector<std::string> render(const Tree& t, int sel, int W, int H, dou
                 int mn = parent_cx, mx = parent_cx, act_x = -1;
                 for (int i = 0; i < n; ++i) {
                     const int cx = base + z.x[static_cast<size_t>(i)] + w[static_cast<size_t>(i)] / 2;
-                    mn = std::min(mn, cx); mx = std::max(mx, cx);
+                    mn = std::min(mn, cx);
+                    mx = std::max(mx, cx);
                     if (lv.nodes[static_cast<size_t>(i)] == lv.active) act_x = cx;
                 }
                 if (li > 0) {   // the long bar from the parent's box
                     for (int cx = mn; cx <= mx; ++cx) {
                         bool down = false;
-                        for (int i = 0; i < n; ++i) if (base + z.x[static_cast<size_t>(i)] + w[static_cast<size_t>(i)] / 2 == cx) down = true;
+                        for (int i = 0; i < n; ++i)
+                            if (base + z.x[static_cast<size_t>(i)] + w[static_cast<size_t>(i)] / 2 == cx) down = true;
                         const bool lit = act_x >= 0 && cx >= std::min(parent_cx, act_x) && cx <= std::max(parent_cx, act_x);
                         cv.put(cx, y, junction(cx == parent_cx, down, cx > mn, cx < mx), lit ? walk : pend);
                     }
@@ -398,9 +513,11 @@ inline std::vector<std::string> render(const Tree& t, int sel, int W, int H, dou
                     const int node = lv.nodes[static_cast<size_t>(i)], pw = w[static_cast<size_t>(i)];
                     const int px = base + z.x[static_cast<size_t>(i)], cx = px + pw / 2;
                     const bool lower = i % 2 == 1, is_sel = node == sel, path = on_path(node);
-                    const std::string edge = path ? th.path : pend;   // (the box on the path: its border in the header colour like its text; the others in the "remaining" colour)
+                    const std::string edge =
+                        path ? th.path : pend;   // (the box on the path: its border in the header colour like its text; the others in the "remaining" colour)
                     const int ry = lower ? y + bh : y;
-                    if (lower) for (int d = 0; d < bh; ++d) cv.put(cx, y + d, vt, path ? walk : pend);   // its branch runs down between the upper boxes
+                    if (lower)
+                        for (int d = 0; d < bh; ++d) cv.put(cx, y + d, vt, path ? walk : pend);   // its branch runs down between the upper boxes
                     const std::string lab = label_of(t, th, node, false);
                     const std::string key = key_of(t, th, node);
                     const std::string kt = key.empty() ? std::string() : " [" + key + "]";
@@ -416,14 +533,17 @@ inline std::vector<std::string> render(const Tree& t, int sel, int W, int H, dou
                             cv.put(px + dx, ry + 2, dx == 0 ? bl : dx == pw - 1 ? br : hz, edge);
                         }
                         text(ry + 1);
-                        cv.put(px, ry + 1, vt, edge); cv.put(px + pw - 1, ry + 1, vt, edge);
+                        cv.put(px, ry + 1, vt, edge);
+                        cv.put(px + pw - 1, ry + 1, vt, edge);
                     } else {
                         text(ry);
-                        cv.put(px, ry, "(", edge); cv.put(px + pw - 1, ry, ")", edge);
+                        cv.put(px, ry, "(", edge);
+                        cv.put(px + pw - 1, ry, ")", edge);
                     }
                     if (node == lv.active || (lv.active < 0 && li + 1 == nl)) {
                         next_parent = cx;
-                        if (!lower && li + 1 < nl) for (int d = 0; d < bh; ++d) cv.put(cx, y + bh + d, vt, walk);   // down past the lower row
+                        if (!lower && li + 1 < nl)
+                            for (int d = 0; d < bh; ++d) cv.put(cx, y + bh + d, vt, walk);   // down past the lower row
                     }
                 }
                 y += 2 * bh;
@@ -436,15 +556,25 @@ inline std::vector<std::string> render(const Tree& t, int sel, int W, int H, dou
             int total = 0;
             for (int i = 0; i < n; ++i) total += w[static_cast<size_t>(i)] + (i ? pl.gap : 0);
             int x = std::clamp(parent_cx - total / 2, 3, std::max(3, W - 3 - total));
-            struct Placed { int node, x, w; };
+            struct Placed {
+                int node, x, w;
+            };
             std::vector<Placed> row;
-            for (int i = 0; i < n; ++i) { row.push_back(Placed{lv.nodes[static_cast<size_t>(i)], x, w[static_cast<size_t>(i)]}); x += w[static_cast<size_t>(i)] + pl.gap; }
+            for (int i = 0; i < n; ++i) {
+                row.push_back(Placed{lv.nodes[static_cast<size_t>(i)], x, w[static_cast<size_t>(i)]});
+                x += w[static_cast<size_t>(i)] + pl.gap;
+            }
             if (li > 0) {   // the branches from the parent's box
                 int mn = parent_cx, mx = parent_cx, act_x = -1;
-                for (const auto& p : row) { mn = std::min(mn, p.x + p.w / 2); mx = std::max(mx, p.x + p.w / 2); if (p.node == lv.active) act_x = p.x + p.w / 2; }
+                for (const auto& p : row) {
+                    mn = std::min(mn, p.x + p.w / 2);
+                    mx = std::max(mx, p.x + p.w / 2);
+                    if (p.node == lv.active) act_x = p.x + p.w / 2;
+                }
                 for (int cx = mn; cx <= mx; ++cx) {
                     bool down = false;
-                    for (const auto& p : row) if (p.x + p.w / 2 == cx) down = true;
+                    for (const auto& p : row)
+                        if (p.x + p.w / 2 == cx) down = true;
                     const bool lit = act_x >= 0 && cx >= std::min(parent_cx, act_x) && cx <= std::max(parent_cx, act_x);
                     cv.put(cx, y, junction(cx == parent_cx, down, cx > mn, cx < mx), lit ? walk : pend);
                 }
@@ -453,7 +583,8 @@ inline std::vector<std::string> render(const Tree& t, int sel, int W, int H, dou
             int next_parent = parent_cx;
             for (const auto& p : row) {
                 const bool is_sel = p.node == sel, path = on_path(p.node);
-                const std::string edge = path ? th.path : pend;   // (the box on the path: its border in the header colour like its text; the others in the "remaining" colour)
+                const std::string edge =
+                    path ? th.path : pend;   // (the box on the path: its border in the header colour like its text; the others in the "remaining" colour)
                 const std::string lab = label_of(t, th, p.node, false);
                 const std::string key = key_of(t, th, p.node);
                 const std::string kt = key.empty() || !pl.keys ? std::string() : " [" + key + "]";
@@ -473,7 +604,8 @@ inline std::vector<std::string> render(const Tree& t, int sel, int W, int H, dou
                     cv.put(p.x + p.w - 1, y + 1, vt, edge);
                 } else {
                     text(y);
-                    cv.put(p.x, y, "(", edge); cv.put(p.x + p.w - 1, y, ")", edge);
+                    cv.put(p.x, y, "(", edge);
+                    cv.put(p.x + p.w - 1, y, ")", edge);
                 }
                 if (p.node == lv.active || (lv.active < 0 && li + 1 == nl)) next_parent = p.x + p.w / 2;
             }
@@ -494,13 +626,23 @@ inline std::vector<std::string> render(const Tree& t, int sel, int W, int H, dou
 
 // The classic view as a panel of its own size: two columns of lines, the categories (and the groups inside them) in the header colour and not
 // choosable, the keys at the right edge of their column, the selection in reverse video. `rows` are exactly `inner_w` columns wide.
-struct ClassicPanel { std::vector<std::string> rows; int inner_w = 0; };
+struct ClassicPanel {
+    std::vector<std::string> rows;
+    int inner_w = 0;
+};
 inline ClassicPanel render_classic(const Tree& t, int sel, const Theme& th, int max_rows, int max_w) {
     using namespace detail;
     sel = classic_sel(t, sel);
     const auto cols = classic_columns(t);
-    auto upper = [](std::string v) { for (char& ch : v) if (ch >= 'a' && ch <= 'z') ch = static_cast<char>(ch - 'a' + 'A'); return v; };
-    auto key_text = [&](const CCell& c) { const std::string k = c.header ? std::string() : key_of(t, th, c.node); return k.empty() ? std::string() : "[" + k + "]"; };
+    auto upper = [](std::string v) {
+        for (char& ch : v)
+            if (ch >= 'a' && ch <= 'z') ch = static_cast<char>(ch - 'a' + 'A');
+        return v;
+    };
+    auto key_text = [&](const CCell& c) {
+        const std::string k = c.header ? std::string() : key_of(t, th, c.node);
+        return k.empty() ? std::string() : "[" + k + "]";
+    };
     auto indent_of = [&](const CCell& c) { return c.header ? 0 : 2 + (t.n[c.node].depth - 2) * 2; };
     int cw[2] = {10, 10};
     for (int c = 0; c < 2; ++c)
@@ -520,7 +662,8 @@ inline ClassicPanel render_classic(const Tree& t, int sel, const Theme& th, int 
     if (rows > room) {
         size_t sel_row = 0;
         for (int c = 0; c < 2; ++c)
-            for (size_t r = 0; r < cols[static_cast<size_t>(c)].size(); ++r) if (cols[static_cast<size_t>(c)][r].node == sel) sel_row = r;
+            for (size_t r = 0; r < cols[static_cast<size_t>(c)].size(); ++r)
+                if (cols[static_cast<size_t>(c)][r].node == sel) sel_row = r;
         first = sel_row > room / 2 ? sel_row - room / 2 : 0;
         if (first + room > rows) first = rows - room;
     }
@@ -537,8 +680,10 @@ inline ClassicPanel render_classic(const Tree& t, int sel, const Theme& th, int 
             const int indent = indent_of(cell);
             std::string lab = label_of(t, th, cell.node, false);
             if (cell.header) lab = upper(lab);
-            if (is_sel) for (int dx = 0; dx < cw[c]; ++dx) cv.put(x0 + dx, y, " ", "\x1b[7m");
-            const std::string text = clip((is_sel ? std::string("> ") : std::string(static_cast<size_t>(indent >= 2 ? 2 : 0), ' ')) + std::string(static_cast<size_t>(std::max(0, indent - 2)), ' ') + lab,
+            if (is_sel)
+                for (int dx = 0; dx < cw[c]; ++dx) cv.put(x0 + dx, y, " ", "\x1b[7m");
+            const std::string text = clip((is_sel ? std::string("> ") : std::string(static_cast<size_t>(indent >= 2 ? 2 : 0), ' ')) +
+                                              std::string(static_cast<size_t>(std::max(0, indent - 2)), ' ') + lab,
                                           std::max(1, tw - (kt.empty() ? 0 : width_of(kt) + 1)));
             put_text(cv, x0 + 2, y, text, is_sel ? "\x1b[7m" : head ? th.path : "");
             if (!kt.empty()) put_text(cv, x0 + 2 + tw - width_of(kt), y, kt, is_sel ? "\x1b[7m" : th.key);
@@ -551,4 +696,4 @@ inline ClassicPanel render_classic(const Tree& t, int sel, const Theme& th, int 
 }
 
 }  // namespace org
-}  // namespace muisc
+}  // namespace mousiki

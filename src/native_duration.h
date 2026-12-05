@@ -6,7 +6,7 @@
 #include <limits>
 #include <string>
 
-namespace muisc {
+namespace mousiki {
 
 namespace fs = std::filesystem;
 
@@ -69,10 +69,11 @@ NativeId3Tags probe_id3v2_native(const fs::path& path);
 NativeId3Tags probe_flac_native(const fs::path& path);   // FLAC: Vorbis comment metadata block
 NativeId3Tags probe_ogg_native(const fs::path& path);    // Ogg Vorbis or Opus: Vorbis-comment packet
 NativeId3Tags probe_mp4_native(const fs::path& path);    // M4A/MP4/AAC: moov/udta/meta/ilst atoms
-NativeId3Tags probe_wav_native(const fs::path& path);    // WAV: the RIFF chunk list, a LIST/INFO chunk (INAM, IART, IPRD, ICRD); resolved with no fields = a WAV without tags
+NativeId3Tags
+probe_wav_native(const fs::path& path); // WAV: the RIFF chunk list, a LIST/INFO chunk (INAM, IART, IPRD, ICRD); resolved with no fields = a WAV without tags
 
 // The loudness of a track (LUFS) from its ReplayGain 2.0 tag: the tag holds the gain that brings the track to -18 LUFS, so the track is
 // -18 - gain LUFS loud. MP3 (ID3v2 TXXX), FLAC, Ogg Vorbis. NaN when the file has no such tag (or another format): the measurement stays.
 float replaygain_lufs_native(const fs::path& path);
 
-} // namespace muisc
+} // namespace mousiki

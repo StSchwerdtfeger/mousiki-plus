@@ -5,7 +5,7 @@
 #include <malloc.h>
 #endif
 
-namespace muisc {
+namespace mousiki {
 inline void release_free_memory() {
 #if defined(__GLIBC__)
     malloc_trim(0);

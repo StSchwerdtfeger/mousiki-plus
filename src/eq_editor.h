@@ -9,7 +9,7 @@
 
 #include "equalizer.h"
 
-namespace muisc {
+namespace mousiki {
 
 struct Settings;
 
@@ -45,4 +45,4 @@ public:
     bool delete_custom(Settings& s, bool confirmed);
 };
 
-}  // namespace muisc
+}  // namespace mousiki

@@ -3,7 +3,7 @@
 #pragma once
 #include "app.h"
 
-namespace muisc {
+namespace mousiki {
 
 struct App::KanjiState {
     std::shared_ptr<KanjiJob> job;
@@ -13,4 +13,4 @@ struct App::KanjiState {
     fs::path script;
 };
 
-} // namespace muisc
+} // namespace mousiki

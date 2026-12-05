@@ -18,14 +18,29 @@
 #include <unordered_map>
 #include <unordered_set>
 
-namespace muisc {
+namespace mousiki {
 
 namespace fs = std::filesystem;
 
-struct CfAlbum { std::string name, artist; std::vector<std::string> tracks; };
-struct CfFolder { std::string path, name; std::vector<CfAlbum> albums; bool only_album = false; };
-struct CfRow { int folder = 0; int album = -1; };   // album -1: the folder's own row
-struct CfFetchItem { std::string album, artist; std::vector<std::string> folders, tracks; std::string state; bool done = false, ok = false; };
+struct CfAlbum {
+    std::string name, artist;
+    std::vector<std::string> tracks;
+};
+struct CfFolder {
+    std::string path, name;
+    std::vector<CfAlbum> albums;
+    bool only_album = false;
+};
+struct CfRow {
+    int folder = 0;
+    int album = -1;
+};   // album -1: the folder's own row
+struct CfFetchItem {
+    std::string album, artist;
+    std::vector<std::string> folders, tracks;
+    std::string state;
+    bool done = false, ok = false;
+};
 
 enum class CfPrompt { None, Fetch, Delete, ClearList, ClearAlbum };
 
@@ -74,4 +89,4 @@ struct CoverFetchState {
     std::chrono::steady_clock::time_point marq_art_since[2];
 };
 
-} // namespace muisc
+} // namespace mousiki

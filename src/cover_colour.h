@@ -7,7 +7,7 @@
 #include <cmath>
 #include <cstdint>
 
-namespace muisc {
+namespace mousiki {
 
 // Cover Colors > 0: the colours are no longer one gradient colour per row, so the palette holds hue x saturation at full brightness
 // (entry 0 white, then 6 saturations x 36 hues) and `level` carries the brightness of every pixel.
@@ -19,10 +19,28 @@ inline std::array<std::array<uint8_t, 3>, 256> hue_sat_palette() {
             const double hh = hi * 10.0 / 60.0, sat = si / 6.0;
             const double c = sat, xx = c * (1.0 - std::fabs(std::fmod(hh, 2.0) - 1.0)), m = 1.0 - c;
             double r = 0, g = 0, b = 0;
-            if (hh < 1) { r = c; g = xx; } else if (hh < 2) { r = xx; g = c; } else if (hh < 3) { g = c; b = xx; }
-            else if (hh < 4) { g = xx; b = c; } else if (hh < 5) { r = xx; b = c; } else { r = c; b = xx; }
-            pal[static_cast<size_t>(1 + (si - 1) * 36 + hi)] = {static_cast<uint8_t>(std::lround((r + m) * 255)), static_cast<uint8_t>(std::lround((g + m) * 255)),
-                                                                 static_cast<uint8_t>(std::lround((b + m) * 255))};
+            if (hh < 1) {
+                r = c;
+                g = xx;
+            } else if (hh < 2) {
+                r = xx;
+                g = c;
+            } else if (hh < 3) {
+                g = c;
+                b = xx;
+            } else if (hh < 4) {
+                g = xx;
+                b = c;
+            } else if (hh < 5) {
+                r = xx;
+                b = c;
+            } else {
+                r = c;
+                b = xx;
+            }
+            pal[static_cast<size_t>(1 + (si - 1) * 36 + hi)] = {static_cast<uint8_t>(std::lround((r + m) * 255)),
+                                                                static_cast<uint8_t>(std::lround((g + m) * 255)),
+                                                                static_cast<uint8_t>(std::lround((b + m) * 255))};
         }
     return pal;
 }
@@ -51,7 +69,8 @@ inline std::array<float, 3> mix_colour(const std::array<uint8_t, 3>& base, float
     const float k = v / lum;
     std::array<float, 3> out;
     const float c[3] = {cr * k, cg * k, cb * k};
-    for (int i = 0; i < 3; ++i) out[static_cast<size_t>(i)] = std::clamp(base[static_cast<size_t>(i)] * (v / 255.f) * (1.f - t) + std::min(255.f, c[i]) * t, 0.f, 255.f);
+    for (int i = 0; i < 3; ++i)
+        out[static_cast<size_t>(i)] = std::clamp(base[static_cast<size_t>(i)] * (v / 255.f) * (1.f - t) + std::min(255.f, c[i]) * t, 0.f, 255.f);
     return out;
 }
 
@@ -63,19 +82,23 @@ inline std::array<float, 3> mix_colour(const std::array<uint8_t, 3>& base, float
 // as it is. The picture itself (the grey levels of the cover) is not touched, only the colour it is drawn in.
 inline std::array<uint8_t, 3> gradient_step(int sr, int sg, int sb, int er, int eg, int eb, double u, double strength = 0.6) {
     const double c[3] = {sr + (er - sr) * u, sg + (eg - sg) * u, sb + (eb - sb) * u};
-    const auto sat = [](double r, double g, double b) { const double mx = std::max({r, g, b}), mn = std::min({r, g, b}); return mx > 0 ? (mx - mn) / mx : 0.0; };
+    const auto sat = [](double r, double g, double b) {
+        const double mx = std::max({r, g, b}), mn = std::min({r, g, b});
+        return mx > 0 ? (mx - mn) / mx : 0.0;
+    };
     const auto luma = [](const double* v) { return 0.299 * v[0] + 0.587 * v[1] + 0.114 * v[2]; };
     const double mx = std::max({c[0], c[1], c[2]}), mn = std::min({c[0], c[1], c[2]});
     const double want = sat(sr, sg, sb) + (sat(er, eg, eb) - sat(sr, sg, sb)) * u, have = mx > 0 ? (mx - mn) / mx : 0.0;
     double out[3] = {c[0], c[1], c[2]};
-    if (strength > 0.0 && mx - mn > 0.5 && want - have > 1e-4) {   // (strength 0: the plain blend, untouched)
+    if (strength > 0.0 && mx - mn > 0.5 && want - have > 1e-4) { // (strength 0: the plain blend, untouched)
         const double target = have + (want - have) * std::clamp(strength, 0.0, 1.0);
-        const double k = (mx - mx * (1.0 - target)) / (mx - mn);   // stretch the channels away from the brightest one
+        const double k = (mx - mx * (1.0 - target)) / (mx - mn); // stretch the channels away from the brightest one
         for (double& v : out) v = mx - (mx - v) * k;
         const double ly = luma(out);
         if (ly > 1.0) {
             const double scale = std::min(luma(c) / ly, 255.0 / std::max({out[0], out[1], out[2]}));
-            if (scale > 1.0) for (double& v : out) v *= scale;
+            if (scale > 1.0)
+                for (double& v : out) v *= scale;
         }
     }
     const auto q = [](double v) { return static_cast<uint8_t>(std::clamp(std::lround(v), 0L, 255L)); };
@@ -90,7 +113,8 @@ inline std::array<std::array<uint8_t, 3>, 256> cube_palette() {
     for (int r = 0; r < 6; ++r)
         for (int g = 0; g < 8; ++g)
             for (int b = 0; b < 5; ++b)
-                pal[static_cast<size_t>(r * 40 + g * 5 + b)] = {static_cast<uint8_t>(r * 255 / 5), static_cast<uint8_t>(g * 255 / 7), static_cast<uint8_t>(b * 255 / 4)};
+                pal[static_cast<size_t>(r * 40 + g * 5 + b)] = {static_cast<uint8_t>(r * 255 / 5), static_cast<uint8_t>(g * 255 / 7),
+                                                                static_cast<uint8_t>(b * 255 / 4)};
     return pal;
 }
 // The cube_palette() entry for a colour at pixel (x, y), with ordered dithering (no colour bands). 0 = black.
@@ -101,4 +125,4 @@ inline int cube_index(float r, float g, float b, int x, int y) {
     return q(r, 6) * 40 + q(g, 8) * 5 + q(b, 5);
 }
 
-} // namespace muisc
+} // namespace mousiki

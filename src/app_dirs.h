@@ -11,7 +11,7 @@
 
 #include "path_utf8.h"
 
-namespace muisc::app_dirs {
+namespace mousiki::app_dirs {
 
 inline fs::path home() {
     const char* h = std::getenv("HOME");
@@ -41,4 +41,4 @@ inline fs::path pick(const char* xdg_var, const char* dot_dir) {
 inline fs::path config() { return pick("XDG_CONFIG_HOME", ".config"); }
 inline fs::path cache() { return pick("XDG_CACHE_HOME", ".cache"); }
 
-}  // namespace muisc::app_dirs
+}  // namespace mousiki::app_dirs

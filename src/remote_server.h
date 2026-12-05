@@ -24,7 +24,7 @@
 
 #include "remote_control.h"
 
-namespace muisc::remote::net {
+namespace mousiki::remote::net {
 
 struct Config {
     bool enabled = false;
@@ -40,7 +40,10 @@ void shutdown();                      // at program exit
 bool running();
 std::string last_error();             // why it is not running ("" when it is, or when it is off)
 std::string lan_address();            // best guess of this computer's address in the home network ("" when unknown)
-struct Interface { std::string ip, name; bool vpn = false, virt = false; };
+struct Interface {
+    std::string ip, name;
+    bool vpn = false, virt = false;
+};
 std::vector<Interface> lan_interfaces();   // this computer's IPv4 addresses, the most likely home-network one first
 bool vpn_active();                    // an adapter that looks like a VPN is up (it can hide the home network from the phone)
 std::string open_windows_firewall(int port);   // Windows: an inbound rule for the port (asks for administrator rights)
@@ -65,7 +68,10 @@ inline void phone_lists_rows(int H, int& tracks, int& playlists) {
     playlists = std::max(3, avail / 3);
     tracks = std::max(3, avail - playlists);
 }
-struct Zone { int x = 0, y = 0, w = 0, h = 0; std::string cmd, arg; };
+struct Zone {
+    int x = 0, y = 0, w = 0, h = 0;
+    std::string cmd, arg;
+};
 // `text_color`: the palette number of text without a colour of its own (the list text colour; "" = the page's default)
 void set_screen(const char* mode, int cols, int rows, const std::vector<std::string>& lines, const std::vector<Zone>& zones,
                 const std::string& text_color = "");
@@ -90,7 +96,10 @@ struct Headers {
 };
 // What the server reads of a request as it came in (up to the empty line, at most 8 KB): the request line, the Host header as sent
 // (host_ok() trims it), and the headers of `Headers` (trimmed); a header name in any case; other headers are left out.
-struct ParsedRequest { std::string line, host; Headers hdr; };
+struct ParsedRequest {
+    std::string line, host;
+    Headers hdr;
+};
 ParsedRequest parse_request(const std::string& raw);
 std::string handle_request(const std::string& request_line, const std::string& peer, const std::string& host = std::string(), const Headers& hdr = Headers());
 // DNS rebinding: a web page can make its own domain name point at this computer and then send requests to the server with the browser
@@ -111,4 +120,4 @@ bool lan_peer(const std::string& ip, bool shared_range = false);
 // says how to let it in.
 std::string refused_shared_peer();
 
-} // namespace muisc::remote::net
+} // namespace mousiki::remote::net

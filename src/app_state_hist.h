@@ -4,7 +4,7 @@
 #pragma once
 #include "app.h"
 
-namespace muisc {
+namespace mousiki {
 
 struct App::HistState {
     int tab = 0;                     // 0=History, 1=Top Tracks, 2=Top Playlists, 3=Habits
@@ -29,4 +29,4 @@ struct App::HistState {
     static constexpr int kSmartListSize = 25;   // every smart list except column 0
 };
 
-} // namespace muisc
+} // namespace mousiki

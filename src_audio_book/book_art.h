@@ -7,17 +7,17 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 class BookArt {
 public:
-    enum class Which { Book, Stack };   // Book: the audiobook picture in the disk's place; Stack: the idle animation
-    static const BookArt& get(Which which);   // decoded once, on first use
+    enum class Which { Book, Stack }; // Book: the audiobook picture in the disk's place; Stack: the idle animation
+    static const BookArt& get(Which which); // decoded once, on first use
 
     int frames() const { return frames_; }
-    int cols() const { return w_ / 2; }        // size in terminal cells (the dots are 2 x 4 per cell)
+    int cols() const { return w_ / 2; } // size in terminal cells (the dots are 2 x 4 per cell)
     int rows() const { return h_ / 4; }
-    double fps() const { return fps_; }        // the animation's own speed (frames per second)
+    double fps() const { return fps_; } // the animation's own speed (frames per second)
 
     // One frame as braille bits per cell (0 = empty): rows() x cols(), row-major. The caller colours the cells. The frames are a
     // strong-contrast black and white version of the animations: `shade` (optional) gets, per cell, how bright the brightest lit
@@ -29,8 +29,7 @@ public:
     static const std::vector<unsigned char>& picture(int max_w, int max_h, int& out_w, int& out_h);
     // Any grey picture (src_w x src_h, 0 = nothing) scaled with an area average to fit max_w x max_h pixels, keeping its proportions
     // (a cover is made smaller or, when it is smaller than the room, a little larger); the size comes back in out_w x out_h.
-    static std::vector<unsigned char> scale_grey(const std::vector<unsigned char>& src, int src_w, int src_h, int max_w, int max_h,
-                                                 int& out_w, int& out_h);
+    static std::vector<unsigned char> scale_grey(const std::vector<unsigned char>& src, int src_w, int src_h, int max_w, int max_h, int& out_w, int& out_h);
     // Appends the UTF-8 braille character for `bits` to `out`.
     static void append_braille(std::string& out, unsigned char bits);
 
@@ -38,8 +37,8 @@ private:
     BookArt(const char* palette, const char* const* data, int frames, int w, int h, double fps);
     int frames_ = 0, w_ = 0, h_ = 0;
     double fps_ = 25.0;
-    std::vector<unsigned char> rgb_;               // palette, 3 bytes per entry; entry 0 is "transparent"
-    std::vector<std::vector<unsigned char>> px_;   // per frame: w_ * h_ palette indices
+    std::vector<unsigned char> rgb_; // palette, 3 bytes per entry; entry 0 is "transparent"
+    std::vector<std::vector<unsigned char>> px_; // per frame: w_ * h_ palette indices
 };
 
-} // namespace muisc
+} // namespace mousiki

@@ -7,7 +7,7 @@
 #include "utf8_util.h"
 #include <algorithm>
 
-namespace muisc::radio::detail {
+namespace mousiki::radio::detail {
 
 namespace {
 std::string pad_to(const std::string& s, int w) {
@@ -16,7 +16,10 @@ std::string pad_to(const std::string& s, int w) {
 }
 std::string squeeze(const std::string& s) {   // "INACTIVE  FG" -> "INACTIVE FG"
     std::string o;
-    for (char ch : s) { if (ch == ' ' && !o.empty() && o.back() == ' ') continue; o += ch; }
+    for (char ch : s) {
+        if (ch == ' ' && !o.empty() && o.back() == ' ') continue;
+        o += ch;
+    }
     while (!o.empty() && o.back() == ' ') o.pop_back();
     return o;
 }
@@ -32,10 +35,13 @@ std::vector<SetHit> settings_search_index(const RadioSettings& c, const ModeKeys
     std::vector<SetHit> out;
     auto add = [&](int tab, int row, int col, const std::string& label, const std::string& value, const std::string& category, const std::string& desc) {
         SetHit h;
-        h.tab = tab; h.row = row; h.col = col;
+        h.tab = tab;
+        h.row = row;
+        h.col = col;
         h.cut = display_width(label) > 25 || display_width(value) > 13;
         const std::string where = std::string(kSettingsTabs[tab]) + (category.empty() ? std::string() : " / " + category);
-        h.line = pad_to(display_width(label) > 25 ? truncate_str(label, 25) : label, 26) + pad_to(display_width(value) > 13 ? truncate_str(value, 13) : value, 14) + where;
+        h.line = pad_to(display_width(label) > 25 ? truncate_str(label, 25) : label, 26) +
+            pad_to(display_width(value) > 13 ? truncate_str(value, 13) : value, 14) + where;
         h.full = label + "   " + (value.empty() ? std::string() : value + "   ") + where;
         h.desc = desc;
         out.push_back(std::move(h));
@@ -52,8 +58,8 @@ std::vector<SetHit> settings_search_index(const RadioSettings& c, const ModeKeys
                 const char* lab = col == 0 ? sp.label1 : sp.label2;
                 if (!lab) continue;
                 const std::string* v = color_field(c, r, col);
-                add(0, tab_row_of_color(r), col, squeeze(group + " " + (col == 1 ? bg_label(sp.label1, lab) : std::string(lab))), v && !v->empty() ? *v : std::string("-"), "",
-                    "Colour of this element (a palette number 0-255; empty or 0 = the terminal's own colour)");
+                add(0, tab_row_of_color(r), col, squeeze(group + " " + (col == 1 ? bg_label(sp.label1, lab) : std::string(lab))),
+                    v && !v->empty() ? *v : std::string("-"), "", "Colour of this element (a palette number 0-255; empty or 0 = the terminal's own colour)");
             }
         }
     }
@@ -63,7 +69,10 @@ std::vector<SetHit> settings_search_index(const RadioSettings& c, const ModeKeys
         std::string cat;
         int row = 0;
         for (const SettingsLine& L : rs_layout(tab)) {
-            if (L.header) { if (L.text[0]) cat = L.text; continue; }
+            if (L.header) {
+                if (L.text[0]) cat = L.text;
+                continue;
+            }
             add(tab, row, 0, L.text, rs_row_value(c, tab, row), cat, settings_row_description(L.id));
             ++row;
         }
@@ -72,7 +81,10 @@ std::vector<SetHit> settings_search_index(const RadioSettings& c, const ModeKeys
     for (int r = 0; r < kPathRowCount; ++r) {
         std::string v;
         if (path_row_is_bool(r)) v = c.download_same_as_player ? "ON" : "OFF";
-        else { const std::string* t = path_row_text(c, r); v = t && !t->empty() ? *t : std::string("(default)"); }
+        else {
+            const std::string* t = path_row_text(c, r);
+            v = t && !t->empty() ? *t : std::string("(default)");
+        }
         add(3, r, 0, kPathRows[r], v, "", "A folder of the radio");
     }
     // REFERENCE: the keys (row 0 is "Reset All Keys To Default")
@@ -91,12 +103,16 @@ void settings_search_refilter(SettingsSearch& S) {
     S.hits.clear();
     S.marks.clear();
     const std::vector<std::string> words = helpsearch::split_words(S.query);
-    struct Res { int idx; helpsearch::Hit hit; };
+    struct Res {
+        int idx;
+        helpsearch::Hit hit;
+    };
     std::vector<Res> res;
     if (!words.empty()) {
         for (size_t i = 0; i < S.index.size(); ++i) {
             const SetHit& h = S.index[i];
-            helpsearch::Hit m = helpsearch::match(words, h.line + (h.cut ? "  " + h.full : std::string()) + "  " + h.desc);   // (the description is searched, only the line is shown)
+            helpsearch::Hit m = helpsearch::match(
+                words, h.line + (h.cut ? "  " + h.full : std::string()) + "  " + h.desc);   // (the description is searched, only the line is shown)
             if (helpsearch::worth_showing(m)) res.push_back({static_cast<int>(i), std::move(m)});
         }
         std::stable_sort(res.begin(), res.end(), [](const Res& a, const Res& b) { return helpsearch::better(a.hit, b.hit); });
@@ -112,4 +128,4 @@ void settings_search_refilter(SettingsSearch& S) {
     S.first = 0;
 }
 
-}  // namespace muisc::radio::detail
+}  // namespace mousiki::radio::detail

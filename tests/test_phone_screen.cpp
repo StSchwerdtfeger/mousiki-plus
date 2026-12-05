@@ -5,8 +5,8 @@
 
 #include <set>
 
-using namespace muisc;
-using namespace muisc::radio;
+using namespace mousiki;
+using namespace mousiki::radio;
 
 namespace {
 int visible_width(const std::string& s) {
@@ -39,8 +39,8 @@ TEST(phone_screen_radio_fits_and_has_the_commands) {
             cmds.insert(z.cmd);
         }
         if (H >= 42)
-            for (const char* c : {"prev", "next", "play-pause", "shuffle", "volume-up", "volume-down", "toggle-mute", "live",
-                                  "playback-mode", "remote-view", "switch-mode", "@manual", "@menu"})
+            for (const char* c : {"prev", "next", "play-pause", "shuffle", "volume-up", "volume-down", "toggle-mute", "live", "playback-mode", "remote-view",
+                                  "switch-mode", "@manual", "@menu"})
                 CHECK(cmds.count(c) == 1);
     }
 }
@@ -50,7 +50,10 @@ TEST(phone_screen_radio_fits_and_has_the_commands) {
 TEST(phone_screen_radio_station_list_pages_and_tunes) {
     mt::TempHome home;
     std::vector<Station> stations(25);
-    for (size_t i = 0; i < stations.size(); ++i) { stations[i].name = "Station " + std::to_string(i + 1); stations[i].genre = "jazz"; }
+    for (size_t i = 0; i < stations.size(); ++i) {
+        stations[i].name = "Station " + std::to_string(i + 1);
+        stations[i].genre = "jazz";
+    }
     const int W = 44, H = 46;
     const int per = remote::net::phone_list_rows(H);
     const int pages = (25 + per - 1) / per;

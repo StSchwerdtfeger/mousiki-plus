@@ -9,7 +9,7 @@
 #include <filesystem>
 #include <system_error>
 
-namespace muisc {
+namespace mousiki {
 
 // Flushes the data of a file that was just written (and closed) to the disk. false when it cannot be opened or flushed.
 bool flush_file_to_disk(const std::filesystem::path& file);
@@ -19,4 +19,4 @@ void flush_folder_to_disk(const std::filesystem::path& folder);
 // std::filesystem::rename sets it; the flushes never make it fail (a file system that cannot flush still gets the rename).
 void durable_rename(const std::filesystem::path& tmp, const std::filesystem::path& dst, std::error_code& ec);
 
-}  // namespace muisc
+}  // namespace mousiki

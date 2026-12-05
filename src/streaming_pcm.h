@@ -11,7 +11,7 @@
 #include <vector>
 #include "loudness_meter.h"
 
-namespace muisc {
+namespace mousiki {
 
 // A growing, single-producer/single-consumer PCM buffer: one decode
 // thread appends to it while the audio callback (and, once decode
@@ -145,7 +145,11 @@ struct StreamingPcm {
     size_t slot(size_t f) const { return (windowed ? f % ring_frames : f) * static_cast<size_t>(channels); }
     // Player: the frames that can be read now, [lo, hi). A seek in progress reads as nothing.
     void readable(size_t& lo, size_t& hi) const {
-        if (!windowed) { lo = 0; hi = available.load(std::memory_order_acquire); return; }
+        if (!windowed) {
+            lo = 0;
+            hi = available.load(std::memory_order_acquire);
+            return;
+        }
         const size_t s1 = start.load(std::memory_order_acquire);
         hi = available.load(std::memory_order_acquire);
         const size_t s2 = start.load(std::memory_order_acquire);
@@ -160,8 +164,11 @@ struct StreamingPcm {
         const size_t s = start.load(std::memory_order_relaxed), a = available.load(std::memory_order_relaxed);
         const size_t t = total_frames.load(std::memory_order_relaxed);
         const size_t up = static_cast<size_t>(p);
-        if (t > 0 && up >= t) return false;   // past the end: nothing to fetch
-        if (up < s || up > a + static_cast<size_t>(sample_rate) * 2) { to = up; return true; }
+        if (t > 0 && up >= t) return false; // past the end: nothing to fetch
+        if (up < s || up > a + static_cast<size_t>(sample_rate) * 2) {
+            to = up;
+            return true;
+        }
         return false;
     }
     // Windowed decode thread: the decoder now continues at frame `p`; nothing old is held any more.
@@ -173,8 +180,7 @@ struct StreamingPcm {
     }
     // Windowed decode thread: store frames at the end of the window. Waits while the window is full ahead of the
     // player. Returns false (the rest not stored) when the decoder must move (need_seek) or give up (`abandoned`).
-    template <class Abandoned>
-    bool write_window(const float* samples, size_t frames, const Abandoned& abandoned) {
+    template <class Abandoned> bool write_window(const float* samples, size_t frames, const Abandoned& abandoned) {
         const size_t ch = static_cast<size_t>(channels);
         const size_t ahead = ring_frames - ring_frames / 4;
         size_t done = 0;
@@ -184,9 +190,12 @@ struct StreamingPcm {
             const size_t a = available.load(std::memory_order_relaxed);
             const long long p = std::max(0ll, play_pos.load(std::memory_order_relaxed));
             const size_t room_to = static_cast<size_t>(p) + ahead;
-            if (a >= room_to) { std::this_thread::sleep_for(std::chrono::milliseconds(15)); continue; }
+            if (a >= room_to) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(15));
+                continue;
+            }
             size_t n = std::min(frames - done, room_to - a);
-            n = std::min(n, ring_frames - a % ring_frames);   // up to the end of the ring
+            n = std::min(n, ring_frames - a % ring_frames); // up to the end of the ring
             // the frames about to be overwritten are no longer held -- say so BEFORE writing over them
             const size_t new_end = a + n;
             if (new_end > ring_frames) {
@@ -211,13 +220,20 @@ struct StreamingPcm {
             if (++env_n_ == kEnvGran) {
                 env_sumsq.push_back(static_cast<float>(env_acc_));
                 env_peak.push_back(env_pk_);
-                env_acc_ = 0; env_n_ = 0; env_pk_ = 0.0f;
+                env_acc_ = 0;
+                env_n_ = 0;
+                env_pk_ = 0.0f;
             }
         }
     }
     void analyse_end() {
-        if (env_n_ > 0) { env_sumsq.push_back(static_cast<float>(env_acc_)); env_peak.push_back(env_pk_); }
-        env_acc_ = 0; env_n_ = 0; env_pk_ = 0.0f;
+        if (env_n_ > 0) {
+            env_sumsq.push_back(static_cast<float>(env_acc_));
+            env_peak.push_back(env_pk_);
+        }
+        env_acc_ = 0;
+        env_n_ = 0;
+        env_pk_ = 0.0f;
     }
 
     // Decode thread only. `frames` interleaved frames.
@@ -273,4 +289,4 @@ private:
     }
 };
 
-} // namespace muisc
+} // namespace mousiki

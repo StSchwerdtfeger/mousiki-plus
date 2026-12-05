@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <cstdlib>
 
-namespace muisc::qr {
+namespace mousiki::qr {
 
 namespace {
 
@@ -75,7 +75,10 @@ struct Grid {
     int size;
     std::vector<std::vector<bool>> m, fn;   // modules and "is a function module"
     explicit Grid(int s) : size(s), m(static_cast<size_t>(s), std::vector<bool>(static_cast<size_t>(s), false)), fn(m) {}
-    void set(int x, int y, bool dark) { m[static_cast<size_t>(y)][static_cast<size_t>(x)] = dark; fn[static_cast<size_t>(y)][static_cast<size_t>(x)] = true; }
+    void set(int x, int y, bool dark) {
+        m[static_cast<size_t>(y)][static_cast<size_t>(x)] = dark;
+        fn[static_cast<size_t>(y)][static_cast<size_t>(x)] = true;
+    }
 };
 
 void draw_format(Grid& g, int mask) {
@@ -108,7 +111,10 @@ void draw_version(Grid& g, int ver) {
 }
 
 void draw_function_patterns(Grid& g, int ver) {
-    for (int i = 0; i < g.size; ++i) { g.set(6, i, i % 2 == 0); g.set(i, 6, i % 2 == 0); }   // timing
+    for (int i = 0; i < g.size; ++i) {
+        g.set(6, i, i % 2 == 0);
+        g.set(i, 6, i % 2 == 0);
+    }   // timing
     auto finder = [&](int cx, int cy) {
         for (int dy = -4; dy <= 4; ++dy)
             for (int dx = -4; dx <= 4; ++dx) {
@@ -178,7 +184,10 @@ long penalty(const Grid& g) {
             int run = 1;
             for (int b = 1; b <= n; ++b) {
                 const bool same = b < n && (pass == 0 ? at(b, a) == at(b - 1, a) : at(a, b) == at(a, b - 1));
-                if (same) { ++run; continue; }
+                if (same) {
+                    ++run;
+                    continue;
+                }
                 if (run >= 5) p += 3 + (run - 5);
                 run = 1;
             }
@@ -200,7 +209,8 @@ long penalty(const Grid& g) {
                 if (back) p += 40;
             }
     long dark = 0;
-    for (const auto& row : g.m) for (bool v : row) dark += v;
+    for (const auto& row : g.m)
+        for (bool v : row) dark += v;
     const long total = static_cast<long>(n) * n;
     const long k = (std::labs(dark * 20 - total * 10) + total - 1) / total - 1;
     p += std::max(0L, k) * 10;
@@ -220,7 +230,9 @@ std::vector<std::vector<bool>> encode(const std::string& text) {
 
     // the data bits: byte mode, the length, the bytes, then the terminator and the pad bytes
     std::vector<bool> bits;
-    auto put = [&](unsigned v, int n) { for (int i = n - 1; i >= 0; --i) bits.push_back(((v >> i) & 1) != 0); };
+    auto put = [&](unsigned v, int n) {
+        for (int i = n - 1; i >= 0; --i) bits.push_back(((v >> i) & 1) != 0);
+    };
     put(0x4, 4);
     put(static_cast<unsigned>(len), ver <= 9 ? 8 : 16);
     for (unsigned char c : text) put(c, 8);
@@ -229,7 +241,8 @@ std::vector<std::vector<bool>> encode(const std::string& text) {
     while (bits.size() % 8) bits.push_back(false);
     for (unsigned pad = 0xEC; bits.size() < cap; pad ^= 0xEC ^ 0x11) put(pad, 8);
     std::vector<uint8_t> data(bits.size() / 8, 0);
-    for (size_t i = 0; i < bits.size(); ++i) if (bits[i]) data[i >> 3] |= static_cast<uint8_t>(1 << (7 - (i & 7)));
+    for (size_t i = 0; i < bits.size(); ++i)
+        if (bits[i]) data[i >> 3] |= static_cast<uint8_t>(1 << (7 - (i & 7)));
 
     // split into blocks, add the error correction, interleave
     const int blocks = kNumBlocks[ver], ecc_len = kEccPerBlock[ver];
@@ -261,7 +274,10 @@ std::vector<std::vector<bool>> encode(const std::string& text) {
         apply_mask(g, mask);
         draw_format(g, mask);
         const long p = penalty(g);
-        if (best_p < 0 || p < best_p) { best_p = p; best = g; }
+        if (best_p < 0 || p < best_p) {
+            best_p = p;
+            best = g;
+        }
     }
     return best.m;
 }
@@ -271,7 +287,8 @@ std::vector<std::string> render_half_blocks(const std::vector<std::vector<bool>>
     if (modules.empty()) return out;
     const int n = static_cast<int>(modules.size()), total = n + 2 * quiet;
     auto dark = [&](int x, int y) {
-        x -= quiet; y -= quiet;
+        x -= quiet;
+        y -= quiet;
         return x >= 0 && y >= 0 && x < n && y < n && modules[static_cast<size_t>(y)][static_cast<size_t>(x)];
     };
     for (int y = 0; y < total; y += 2) {
@@ -287,4 +304,4 @@ std::vector<std::string> render_half_blocks(const std::vector<std::vector<bool>>
     return out;
 }
 
-} // namespace muisc::qr
+} // namespace mousiki::qr

@@ -6,7 +6,7 @@
 #include "overlay_common.h"
 #include <algorithm>
 
-namespace muisc {
+namespace mousiki {
 
 std::vector<int> App::bars_menu_rows() const { return bars_rows(settings_); }
 
@@ -34,25 +34,30 @@ std::vector<std::string> App::build_bars_menu_panel(int main_w) const {
     const int pane = static_cast<int>(build_metadata_panel(main_w).size());
     const int overhead = 1 + 1 + 4;   // the top border, the blank line, the legend (three lines and the bottom border)
     int at = 0;
-    for (int i = 0; i < n; ++i) if (all[static_cast<size_t>(i)] == bars_menu_row_) at = i;
+    for (int i = 0; i < n; ++i)
+        if (all[static_cast<size_t>(i)] == bars_menu_row_) at = i;
     const BarsWindow bw = bars_window(n, at, bars_menu_scroll_, term_rows_ - 1 - pane - overhead);
     const int cap = bw.cap, first = bw.first;
     for (int i = 0; i < cap; ++i) {
         const int r = all[static_cast<size_t>(first + i)];
         const bool sel = r == bars_menu_row_;
         std::string right;
-        if (bw.scrolls) right = border + ((i >= bw.thumb_at && i < bw.thumb_at + bw.thumb_len) ? std::string("\xE2\x94\x83") : settings_.box_vertical) + R;   // ┃ the thumb, the border line the track
+        if (bw.scrolls)
+            right = border + ((i >= bw.thumb_at && i < bw.thumb_at + bw.thumb_len) ? std::string("\xE2\x94\x83") : settings_.box_vertical) +
+                R;   // ┃ the thumb, the border line the track
         lines.push_back(row(std::string(sel ? "> " : "  ") + pad_right(bars_row_label(r), 22) + pad_left(bars_value(settings_, r), inner - 24), sel, right));
     }
     lines.push_back(row("", false));
     auto leg_in = [&](const std::string& plain) {
         const std::string tx = truncate_str(plain, inner);
         const int left = std::max(0, (inner - display_width(tx)) / 2);
-        return bar + " " + border_bottom + std::string(static_cast<size_t>(left), ' ') + tx + std::string(static_cast<size_t>(std::max(0, inner - left - display_width(tx))), ' ') + "\x1b[0m" + " " + bar;
+        return bar + " " + border_bottom + std::string(static_cast<size_t>(left), ' ') + tx +
+            std::string(static_cast<size_t>(std::max(0, inner - left - display_width(tx))), ' ') + "\x1b[0m" + " " + bar;
     };
     auto leg_bot = [&](const std::string& tx) { return centred_bottom(settings_, W, tx, border_bottom); };
-    push_legend_block(lines, W, border_bottom, {"[↑↓] select  [←→] change", "[R] defaults (not the style)", "[" + hotkey_text("HKeyBarsMenu", "B") + " / ESC] close"}, leg_in, leg_bot);
+    push_legend_block(lines, W, border_bottom,
+                      {"[↑↓] select  [←→] change", "[R] defaults (not the style)", "[" + hotkey_text("HKeyBarsMenu", "B") + " / ESC] close"}, leg_in, leg_bot);
     return lines;
 }
 
-}  // namespace muisc
+}  // namespace mousiki

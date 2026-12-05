@@ -29,25 +29,28 @@
 #include <map>
 #include <thread>
 
-namespace muisc::remote {
+namespace mousiki::remote {
 
 namespace fs = std::filesystem;
 using Clock = std::chrono::steady_clock;
 
 namespace {
 
-const char* const kCommands[] = {"play-pause", "play", "pause", "stop", "next", "prev", "shuffle", "volume-up", "volume-down",
-                                 "volume", "mute", "unmute", "toggle-mute", "seek", "live", "playback-mode", "wizard", "switch-mode", "quit",
-                                 "playlist", "tune", "remote-view", "remote-scroll", "remote-focus", "track", "clear-queue", "book-open"};
+const char* const kCommands[] = {"play-pause",  "play",          "pause",        "stop",        "next",        "prev",        "shuffle",
+                                 "volume-up",   "volume-down",   "volume",       "mute",        "unmute",      "toggle-mute", "seek",
+                                 "live",        "playback-mode", "wizard",       "switch-mode", "quit",        "playlist",    "tune",
+                                 "remote-view", "remote-scroll", "remote-focus", "track",       "clear-queue", "book-open"};
 
 bool known(const std::string& n) {
-    for (const char* c : kCommands) if (n == c) return true;
+    for (const char* c : kCommands)
+        if (n == c) return true;
     return false;
 }
 
 bool arg_ok(const std::string& a) {
     if (a.size() > 12) return false;
-    for (char c : a) if (!((c >= '0' && c <= '9') || c == '+' || c == '-' || c == '.')) return false;
+    for (char c : a)
+        if (!((c >= '0' && c <= '9') || c == '+' || c == '-' || c == '.')) return false;
     return true;
 }
 
@@ -66,7 +69,10 @@ bool write_atomic(const fs::path& target, const std::string& text) {
         if (!f) return false;
     }
     fs::rename(tmp, target, ec);
-    if (ec) { fs::remove(tmp, ec); return false; }
+    if (ec) {
+        fs::remove(tmp, ec);
+        return false;
+    }
     return true;
 }
 
@@ -102,7 +108,10 @@ void start(const char* mode) {
     // commands left over from an earlier run must not fire now
     for (fs::directory_iterator it(dir(), ec), end; !ec && it != end; it.increment(ec)) {
         const std::string fn = path_utf8(it->path().filename());
-        if (it->path().extension() == ".cmd" || fn.rfind("reply-", 0) == 0) { std::error_code e2; fs::remove(it->path(), e2); }
+        if (it->path().extension() == ".cmd" || fn.rfind("reply-", 0) == 0) {
+            std::error_code e2;
+            fs::remove(it->path(), e2);
+        }
     }
     write_running(mode);
     g_last_poll = g_last_status = Clock::time_point{};
@@ -126,7 +135,10 @@ void tick(const char* mode) {
     std::error_code ec;
     if (last_mode == mode && fs::exists(running_file(), ec)) {
         fs::last_write_time(running_file(), fs::file_time_type::clock::now(), ec);
-        if (!ec) { g_last_running = Clock::now(); return; }
+        if (!ec) {
+            g_last_running = Clock::now();
+            return;
+        }
     }
     last_mode = mode;
     write_running(mode);
@@ -135,13 +147,17 @@ void tick(const char* mode) {
 namespace {
 bool id_ok(const std::string& id) {
     if (id.empty() || id.size() > 48) return false;
-    for (char c : id) if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '-' || c == '_')) return false;
+    for (char c : id)
+        if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '-' || c == '_')) return false;
     return true;
 }
 }  // namespace
 
 void reply(const std::string& id, bool ok, const std::string& text) {
-    if (id.compare(0, 4, "net-") == 0) { net::deliver_reply(id, ok, text); return; }   // an HTTP request waits for it
+    if (id.compare(0, 4, "net-") == 0) {
+        net::deliver_reply(id, ok, text);
+        return;
+    }   // an HTTP request waits for it
     if (!g_started || !id_ok(id)) return;
     write_atomic(dir() / ("reply-" + id + ".txt"), std::string(ok ? "ok\n" : "error\n") + text + (text.empty() || text.back() == '\n' ? "" : "\n"));
 }
@@ -152,7 +168,8 @@ std::vector<Command> poll() {
     for (Command& c : net::take_commands()) out.push_back(std::move(c));   // the remote app (network), not throttled
     for (Command& c : media::poll()) out.push_back(std::move(c));          // media keys / desktop widgets, not throttled
     const auto now = Clock::now();
-    if (now - g_last_poll < std::chrono::milliseconds(250)) return out;   // (a command from outside waits a quarter of a second at most; the folder is not read ten times a second)
+    if (now - g_last_poll < std::chrono::milliseconds(250))
+        return out;   // (a command from outside waits a quarter of a second at most; the folder is not read ten times a second)
     g_last_poll = now;
     std::error_code ec;
     std::vector<fs::path> files;
@@ -178,7 +195,8 @@ std::vector<Command> poll() {
             cs >> t.id;
             std::getline(cs, t.arg);
             while (!t.arg.empty() && t.arg.front() == ' ') t.arg.erase(t.arg.begin());
-            for (char& ch : t.arg) if (static_cast<unsigned char>(ch) < 32) ch = ' ';
+            for (char& ch : t.arg)
+                if (static_cast<unsigned char>(ch) < 32) ch = ' ';
             if (t.id == "-") t.id.clear();
             if (!t.id.empty() && !id_ok(t.id)) t.id.clear();
             if (!t.arg.empty()) out.push_back(t);
@@ -198,13 +216,17 @@ void publish_status(const std::vector<std::pair<std::string, std::string>>& kv) 
     if (media::active()) media::update(media::info_from_status(kv));
     const auto now = Clock::now();
     static Clock::time_point last_net{};
-    if (net::running() && now - last_net >= std::chrono::milliseconds(250)) { last_net = now; net::set_status(kv); }
+    if (net::running() && now - last_net >= std::chrono::milliseconds(250)) {
+        last_net = now;
+        net::set_status(kv);
+    }
     if (now - g_last_status < std::chrono::seconds(1)) return;
     g_last_status = now;
     std::string text;
     for (const auto& [k, v] : kv) {
         std::string clean = v;
-        for (char& ch : clean) if (ch == '\n' || ch == '\r') ch = ' ';
+        for (char& ch : clean)
+            if (ch == '\n' || ch == '\r') ch = ' ';
         text += k + "=" + clean + "\n";
     }
     // Paused or idle the text is the same second after second: it is written again only when it changed (or every 30 seconds, in
@@ -222,8 +244,8 @@ void publish_status(const std::vector<std::pair<std::string, std::string>>& kv) 
 bool is_client_call(int argc, char** argv) {
     if (argc < 2) return false;
     const std::string a = argv[1];
-    return a == "--cmd" || a == "--cli" || a == "--query" || a == "--run" || a == "--scripts" || a == "--status" || a == "--remote-help" || a == "--remote-info" || a == "--help" || a == "-h" ||
-           a == "--version" || a == "-v";
+    return a == "--cmd" || a == "--cli" || a == "--query" || a == "--run" || a == "--scripts" || a == "--status" || a == "--remote-help" ||
+        a == "--remote-info" || a == "--help" || a == "-h" || a == "--version" || a == "-v";
 }
 
 namespace {
@@ -267,7 +289,8 @@ void usage(std::ostream& o) {
 }
 
 void general_help(std::ostream& o) {
-    o << "Mousiki Plus v" << MOUSIKI_VERSION << " -- terminal music (-video), radio and audio book player\n\n"
+    o << "Mousiki Plus v" << MOUSIKI_VERSION
+      << " -- terminal music (-video), radio and audio book player\n\n"
          "  mousiki                    start (the player, or the radio when Start Mode is radio)\n"
          "  mousiki --cmd <command>    control a running Mousiki (mousiki --cmd --help lists the commands)\n"
          "  mousiki --status           what is playing in the running Mousiki (--json, --format, or one key)\n"
@@ -296,13 +319,28 @@ void remote_info(std::ostream& o) {
 
 int client_main(int argc, char** argv) {
     const std::string a1 = argc > 1 ? argv[1] : "";
-    if (a1 == "--remote-help") { usage(std::cout); return 0; }
-    if (a1 == "--help" || a1 == "-h") { general_help(std::cout); return 0; }
-    if (a1 == "--version" || a1 == "-v") { std::cout << "Mousiki Plus v" << MOUSIKI_VERSION << "\n"; return 0; }
-    if (a1 == "--remote-info") { remote_info(std::cout); return 0; }
+    if (a1 == "--remote-help") {
+        usage(std::cout);
+        return 0;
+    }
+    if (a1 == "--help" || a1 == "-h") {
+        general_help(std::cout);
+        return 0;
+    }
+    if (a1 == "--version" || a1 == "-v") {
+        std::cout << "Mousiki Plus v" << MOUSIKI_VERSION << "\n";
+        return 0;
+    }
+    if (a1 == "--remote-info") {
+        remote_info(std::cout);
+        return 0;
+    }
     if (a1 == "--cmd" && argc > 2) {
         const std::string a2 = argv[2];
-        if (a2 == "--help" || a2 == "-h" || a2 == "help" || a2 == "--list" || a2 == "list") { usage(std::cout); return 0; }
+        if (a2 == "--help" || a2 == "-h" || a2 == "help" || a2 == "--list" || a2 == "list") {
+            usage(std::cout);
+            return 0;
+        }
     }
 
     std::error_code ec;
@@ -325,27 +363,39 @@ int client_main(int argc, char** argv) {
         return 0;
     }
     if (a1 == "--status") {
-        if (!alive) { std::cerr << "Mousiki is not running.\n"; return 1; }
+        if (!alive) {
+            std::cerr << "Mousiki is not running.\n";
+            return 1;
+        }
         std::ifstream f(status_file());
         std::map<std::string, std::string> kv;
         if (!f) kv = {{"mode", mode}, {"state", "unknown"}};
-        for (std::string l; f && std::getline(f, l);) { const size_t eq = l.find('='); if (eq != std::string::npos) {
-            std::string v = l.substr(eq + 1);   // (a title comes from a file name or a tag: nothing that the shell's terminal would act on, such as ESC ]0;... or a C1 control, is printed)
-            std::string clean;
-            for (size_t k = 0; k < v.size(); ++k) {
-                const unsigned char c = static_cast<unsigned char>(v[k]);
-                if (c < 0x20 || c == 0x7F) clean += ' ';
-                else if (c == 0xC2 && k + 1 < v.size() && static_cast<unsigned char>(v[k + 1]) >= 0x80 && static_cast<unsigned char>(v[k + 1]) <= 0x9F) { clean += ' '; ++k; }
-                else clean += static_cast<char>(c);
+        for (std::string l; f && std::getline(f, l);) {
+            const size_t eq = l.find('=');
+            if (eq != std::string::npos) {
+                std::string v = l.substr(
+                    eq +
+                    1); // (a title comes from a file name or a tag: nothing that the shell's terminal would act on, such as ESC ]0;... or a C1 control, is printed)
+                std::string clean;
+                for (size_t k = 0; k < v.size(); ++k) {
+                    const unsigned char c = static_cast<unsigned char>(v[k]);
+                    if (c < 0x20 || c == 0x7F) clean += ' ';
+                    else if (c == 0xC2 && k + 1 < v.size() && static_cast<unsigned char>(v[k + 1]) >= 0x80 && static_cast<unsigned char>(v[k + 1]) <= 0x9F) {
+                        clean += ' ';
+                        ++k;
+                    } else clean += static_cast<char>(c);
+                }
+                kv[l.substr(0, eq)] = clean;
             }
-            kv[l.substr(0, eq)] = clean;
-        } }
-        std::string fmt, want;   // --status --json | --status --format "{artist} - {title}" | --status <key>
+        }
+        std::string fmt, want; // --status --json | --status --format "{artist} - {title}" | --status <key>
         for (int i = 2; i < argc; ++i) {
             const std::string a = argv[i];
             if (a == "--json") want = "json";
-            else if (a == "--format" && i + 1 < argc) { want = "format"; fmt = argv[++i]; }
-            else if (a[0] != '-') want = "key:" + a;
+            else if (a == "--format" && i + 1 < argc) {
+                want = "format";
+                fmt = argv[++i];
+            } else if (a[0] != '-') want = "key:" + a;
         }
         if (want == "json") {
             static const char* const kNum[] = {"position_sec", "duration_sec", "speed", "volume", "queue_len"};
@@ -353,9 +403,16 @@ int client_main(int argc, char** argv) {
             bool first = true;
             for (const auto& [k, v] : kv) {
                 bool num = false;
-                for (const char* n : kNum) if (k == n) num = !v.empty() && v.find_first_not_of("0123456789.-") == std::string::npos;
+                for (const char* n : kNum)
+                    if (k == n) num = !v.empty() && v.find_first_not_of("0123456789.-") == std::string::npos;
                 std::string e;
-                for (char ch : v) { if (ch == '"' || ch == '\\') { e += '\\'; e += ch; } else if (static_cast<unsigned char>(ch) < 32) e += ' '; else e += ch; }
+                for (char ch : v) {
+                    if (ch == '"' || ch == '\\') {
+                        e += '\\';
+                        e += ch;
+                    } else if (static_cast<unsigned char>(ch) < 32) e += ' ';
+                    else e += ch;
+                }
                 std::cout << (first ? "" : ", ") << "\"" << k << "\": " << (num ? e : "\"" + e + "\"");
                 first = false;
             }
@@ -364,7 +421,10 @@ int client_main(int argc, char** argv) {
             std::string out;
             for (size_t i = 0; i < fmt.size(); ++i) {
                 const size_t close = fmt[i] == '{' ? fmt.find('}', i) : std::string::npos;
-                if (close == std::string::npos) { out += fmt[i]; continue; }
+                if (close == std::string::npos) {
+                    out += fmt[i];
+                    continue;
+                }
                 const auto it = kv.find(fmt.substr(i + 1, close - i - 1));
                 out += it == kv.end() ? "" : it->second;
                 i = close;
@@ -374,7 +434,8 @@ int client_main(int argc, char** argv) {
             const auto it = kv.find(want.substr(4));
             if (it == kv.end()) return 2;
             std::cout << it->second << "\n";
-        } else for (const auto& [k, v] : kv) std::cout << k << "=" << v << "\n";
+        } else
+            for (const auto& [k, v] : kv) std::cout << k << "=" << v << "\n";
         return 0;
     }
     // --cli / --query / --run: a command line (text) for the running program; --query (or --wait) waits for the answer
@@ -387,25 +448,37 @@ int client_main(int argc, char** argv) {
         for (int i = 2; i < argc; ++i) {
             const std::string a = argv[i];
             if (a == "--wait") wait = true;
-            else if (a == "--timeout" && i + 1 < argc) { timeout = std::clamp(std::atof(argv[++i]), 0.5, 600.0); wait = true; }
-            else words.push_back(a);
+            else if (a == "--timeout" && i + 1 < argc) {
+                timeout = std::clamp(std::atof(argv[++i]), 0.5, 600.0);
+                wait = true;
+            } else words.push_back(a);
         }
-        if (a1 == "--cmd") {   // a command with a number is the old file command; anything else is a command line, as with --cli
-            if (!words.empty() && !known(words[0])) as_cli = true;                       // a name that is no numeric command: a command line (the program decides)
-            else if (!words.empty() && words[0] == "play" && words.size() >= 2 && !arg_ok(words[1])) as_cli = true;   // play <words>
+        if (a1 == "--cmd") { // a command with a number is the old file command; anything else is a command line, as with --cli
+            if (!words.empty() && !known(words[0])) as_cli = true; // a name that is no numeric command: a command line (the program decides)
+            else if (!words.empty() && words[0] == "play" && words.size() >= 2 && !arg_ok(words[1])) as_cli = true; // play <words>
             // (a known command with a bad value is refused here as before: exit code 2)
         }
         if (as_cli) {
-            if (words.empty()) { std::cerr << "mousiki: " << a1 << " needs a command, e.g.  mousiki --query status   mousiki --cli \"volume 30; next\"\n"; return 2; }
+            if (words.empty()) {
+                std::cerr << "mousiki: " << a1 << " needs a command, e.g.  mousiki --query status   mousiki --cli \"volume 30; next\"\n";
+                return 2;
+            }
             std::string line;
             if (a1 == "--run") line = "run " + words[0];
             else if (words.size() == 1) line = words[0];
-            else for (size_t i = 0; i < words.size(); ++i) {
-                const bool q = words[i].find_first_of(" ;\t") != std::string::npos;
-                line += (i ? " " : "") + (q ? "\"" + words[i] + "\"" : words[i]);
+            else
+                for (size_t i = 0; i < words.size(); ++i) {
+                    const bool q = words[i].find_first_of(" ;\t") != std::string::npos;
+                    line += (i ? " " : "") + (q ? "\"" + words[i] + "\"" : words[i]);
+                }
+            if (line.size() > 600) {
+                std::cerr << "mousiki: the command line is too long (600 characters; put it in a script and use --run)\n";
+                return 2;
             }
-            if (line.size() > 600) { std::cerr << "mousiki: the command line is too long (600 characters; put it in a script and use --run)\n"; return 2; }
-            if (!alive) { std::cerr << "Mousiki is not running.\n"; return 1; }
+            if (!alive) {
+                std::cerr << "Mousiki is not running.\n";
+                return 1;
+            }
             const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
             int& serial2 = g_client_serial;
             char idb[64];
@@ -414,7 +487,10 @@ int client_main(int argc, char** argv) {
             const std::string id = idb;
             char name[96];
             std::snprintf(name, sizeof name, "%013lld-%08lld-%04d.cmd", ms, static_cast<long long>(MOUSIKI_GETPID()), sn);
-            if (!write_atomic(dir() / name, "cli " + (wait ? id : std::string("-")) + " " + line + "\n")) { std::cerr << "mousiki: cannot write to " << path_utf8(dir()) << "\n"; return 1; }
+            if (!write_atomic(dir() / name, "cli " + (wait ? id : std::string("-")) + " " + line + "\n")) {
+                std::cerr << "mousiki: cannot write to " << path_utf8(dir()) << "\n";
+                return 1;
+            }
             if (!wait) return 0;
             const fs::path rp = dir() / ("reply-" + id + ".txt");
             const auto until = Clock::now() + std::chrono::milliseconds(static_cast<long long>(timeout * 1000));
@@ -438,16 +514,29 @@ int client_main(int argc, char** argv) {
     }
 
     // --cmd <name> [arg]
-    if (argc < 3) { usage(std::cerr); return 2; }
+    if (argc < 3) {
+        usage(std::cerr);
+        return 2;
+    }
     Command c;
     c.name = argv[2];
     if (argc > 3) c.arg = argv[3];
-    if (!known(c.name)) { std::cerr << "mousiki: unknown command '" << c.name << "'\n\n"; usage(std::cerr); return 2; }
-    if (!arg_ok(c.arg)) { std::cerr << "mousiki: the value must be a number such as 60, +10 or -30\n"; return 2; }
-    if (!alive) { std::cerr << "Mousiki is not running.\n"; return 1; }
+    if (!known(c.name)) {
+        std::cerr << "mousiki: unknown command '" << c.name << "'\n\n";
+        usage(std::cerr);
+        return 2;
+    }
+    if (!arg_ok(c.arg)) {
+        std::cerr << "mousiki: the value must be a number such as 60, +10 or -30\n";
+        return 2;
+    }
+    if (!alive) {
+        std::cerr << "Mousiki is not running.\n";
+        return 1;
+    }
 
     const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
-    int& serial = g_client_serial;   // two commands in the same millisecond must not share a name (and keep their order)
+    int& serial = g_client_serial; // two commands in the same millisecond must not share a name (and keep their order)
     char name[64];
     std::snprintf(name, sizeof name, "%013lld-%08lld-%04d.cmd", ms, static_cast<long long>(MOUSIKI_GETPID()), serial++ % 10000);
     if (!write_atomic(dir() / name, c.name + (c.arg.empty() ? "" : " " + c.arg) + "\n")) {
@@ -457,4 +546,4 @@ int client_main(int argc, char** argv) {
     return 0;
 }
 
-} // namespace muisc::remote
+} // namespace mousiki::remote

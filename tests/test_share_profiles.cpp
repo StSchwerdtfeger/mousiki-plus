@@ -7,7 +7,7 @@
 #include <fstream>
 #include <sstream>
 
-using namespace muisc;
+using namespace mousiki;
 
 namespace {
 std::string read_file(const std::filesystem::path& p) {
@@ -121,7 +121,10 @@ TEST(radio_viz_order_use_sphere_and_shared_pause_fade_round_trip) {
     CHECK(!r.auto_play);
     r.use_sphere = false;
     r.use_chladni = false;
-    r.viz_order[0] = 3; r.viz_order[1] = 2; r.viz_order[2] = 1; r.viz_order[3] = 0;
+    r.viz_order[0] = 3;
+    r.viz_order[1] = 2;
+    r.viz_order[2] = 1;
+    r.viz_order[3] = 0;
     r.last_station = "Plain Station";
     r.pause_fade = false;
     r.auto_play = true;
@@ -151,7 +154,11 @@ TEST(milkdrop_picture_look_and_shuffle_folder_round_trip) {
     CHECK_EQ(s.milkdrop_bright, 50);
     CHECK_EQ(s.milkdrop_sat, 100);
     CHECK_EQ(s.milkdrop_contrast, 0);
-    s.milkdrop_bright = 65; s.milkdrop_sat = 30; s.milkdrop_contrast = 20; s.milkdrop_shuffle_folder = "My Mix"; s.sharp_corners = true;
+    s.milkdrop_bright = 65;
+    s.milkdrop_sat = 30;
+    s.milkdrop_contrast = 20;
+    s.milkdrop_shuffle_folder = "My Mix";
+    s.sharp_corners = true;
     save_settings(s);
     const Settings t = load_settings();
     CHECK_EQ(t.milkdrop_bright, 65);
@@ -160,7 +167,11 @@ TEST(milkdrop_picture_look_and_shuffle_folder_round_trip) {
     CHECK_EQ(t.milkdrop_shuffle_folder, std::string("My Mix"));
     CHECK(t.sharp_corners);
     radio::RadioSettings r = radio::load_radio_settings();
-    r.md_bright = 70; r.md_sat = 40; r.md_contrast = 10; r.md_shuffle_folder = "Recommended"; r.sharp_corners = true;
+    r.md_bright = 70;
+    r.md_sat = 40;
+    r.md_contrast = 10;
+    r.md_shuffle_folder = "Recommended";
+    r.sharp_corners = true;
     CHECK(radio::save_radio_settings(r));
     const radio::RadioSettings b = radio::load_radio_settings();
     CHECK_EQ(b.md_bright, 70);
@@ -177,7 +188,10 @@ TEST(radio_multi_viz_settings_round_trip_by_name) {
     CHECK_EQ(r.mv_main, 0);
     CHECK_EQ(r.mv_2, 3);
     CHECK_EQ(r.mv_3, 0);
-    r.multiviz = true; r.mv_main = 1; r.mv_2 = 2; r.mv_3 = 5;
+    r.multiviz = true;
+    r.mv_main = 1;
+    r.mv_2 = 2;
+    r.mv_3 = 5;
     CHECK(radio::save_radio_settings(r));
     const std::string text = radio::radio_settings_text(r);
     CHECK(text.find("MultiViz=true") != std::string::npos);

@@ -4,11 +4,16 @@
 #include "remote_overlay.h"
 #include "remote_server.h"
 
-using namespace muisc;
+using namespace mousiki;
 
 namespace {
-bool press(remote_ui::State& st, remote_ui::Values& v, int k, bool arrow = false) { bool close = false; return remote_ui::key(st, v, k, arrow, close); }
-void type(remote_ui::State& st, remote_ui::Values& v, const char* s) { for (; *s; ++s) press(st, v, *s); }
+bool press(remote_ui::State& st, remote_ui::Values& v, int k, bool arrow = false) {
+    bool close = false;
+    return remote_ui::key(st, v, k, arrow, close);
+}
+void type(remote_ui::State& st, remote_ui::Values& v, const char* s) {
+    for (; *s; ++s) press(st, v, *s);
+}
 }
 
 TEST(qr_sizes_and_finder_patterns) {

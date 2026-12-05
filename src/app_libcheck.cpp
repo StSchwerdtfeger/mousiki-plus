@@ -31,7 +31,7 @@
 #include <mutex>
 #include <sstream>
 
-namespace muisc {
+namespace mousiki {
 
 namespace {
 
@@ -63,10 +63,20 @@ std::vector<std::set<std::string>> load_rested() {
 
 void save_rested(const std::vector<std::set<std::string>>& v) {
     std::string text;
-    for (const auto& s : v) { bool first = true; for (const std::string& p : s) { text += (first ? "" : "\t") + p; first = false; } text += "\n"; }
+    for (const auto& s : v) {
+        bool first = true;
+        for (const std::string& p : s) {
+            text += (first ? "" : "\t") + p;
+            first = false;
+        }
+        text += "\n";
+    }
     std::error_code ec;
     fs::create_directories(rested_file().parent_path(), ec);
-    if (v.empty()) { fs::remove(rested_file(), ec); return; }
+    if (v.empty()) {
+        fs::remove(rested_file(), ec);
+        return;
+    }
     write_text_atomic(rested_file(), text, /*binary=*/true);
 }
 
@@ -85,7 +95,10 @@ std::string tail_fit(const std::string& s, int w) {
     const std::vector<std::string> ch = utf8_chars(s);
     size_t from = 0;
     int dw = display_width(s);
-    while (from < ch.size() && dw > w - 3) { dw -= display_width(ch[from]); ++from; }
+    while (from < ch.size() && dw > w - 3) {
+        dw -= display_width(ch[from]);
+        ++from;
+    }
     std::string t = "...";
     for (size_t i = from; i < ch.size(); ++i) t += ch[i];
     return t;
@@ -151,7 +164,9 @@ void App::libcheck_start() {
             f.path = path_utf8(t.path);
             const auto it = row_meta_cache_.find(f.path);
             if (it != row_meta_cache_.end()) {
-                f.title = it->second.title; f.artist = it->second.artist; f.vid = it->second.vid;
+                f.title = it->second.title;
+                f.artist = it->second.artist;
+                f.vid = it->second.vid;
                 if (it->second.duration_sec > 0) f.dur_ms = static_cast<long long>(it->second.duration_sec * 1000.0);
                 if (!it->second.tags_resolved) ++job->tags_missing;
             } else {
@@ -179,10 +194,9 @@ void App::libcheck_start() {
         }
         const auto t_sizes = std::chrono::steady_clock::now();
         const int threads = static_cast<int>(std::max(1u, std::min(4u, std::thread::hardware_concurrency())));
-        job->result = lc_find_duplicates(std::move(job->input), job->rested,
-                                         [job](const std::string& p) { return lc_hash_file(p, &job->progress.cancel); }, &job->progress,
-                                         threads,
-                                         [job](const std::string& p) { return lc_hash_file(p, &job->progress.cancel, 65536); }, 65536);
+        job->result = lc_find_duplicates(
+            std::move(job->input), job->rested, [job](const std::string& p) { return lc_hash_file(p, &job->progress.cancel); }, &job->progress, threads,
+            [job](const std::string& p) { return lc_hash_file(p, &job->progress.cancel, 65536); }, 65536);
         if (ConsoleLog::instance().perf_log()) {   // (--perf-log: where the time of the check goes)
             const auto t_end = std::chrono::steady_clock::now();
             const auto ms = [](auto a, auto b) { return static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(b - a).count()); };
@@ -205,7 +219,10 @@ void App::libcheck_poll() {
     }
     if (!lc_->adopted) {   // progress changed: draw it
         const int p = job.progress.stage.load() * 1000000 + job.progress.done.load() / 50;
-        if (p != lc_->last_progress) { lc_->last_progress = p; force_redraw_ = true; }
+        if (p != lc_->last_progress) {
+            lc_->last_progress = p;
+            force_redraw_ = true;
+        }
     }
 }
 
@@ -215,7 +232,10 @@ void App::libcheck_orphans() {
     lc_->orphan_full.clear();
     std::set<std::string> keys = history_.local_paths();
     for (const std::string& k : cover_store_track_keys()) keys.insert(k);
-    for (const auto& kv : VideoLinks::get().all()) { keys.insert(kv.first); keys.insert(kv.second); }
+    for (const auto& kv : VideoLinks::get().all()) {
+        keys.insert(kv.first);
+        keys.insert(kv.second);
+    }
     std::vector<std::string> missing;
     for (const std::string& k : keys) {
         if (k.empty() || k.compare(0, 3, "yt:") == 0) continue;
@@ -233,9 +253,16 @@ void App::libcheck_orphans() {
     std::vector<std::string> lines;
     for (const std::string& m : missing) {
         std::string what;
-        if (found.count(m)) { ++n_found; what = "will be found again at " + found.at(m); }
-        else if (by_name.count(moved_name_key(m)) >= 2) { ++n_ambiguous; what = "the name is not unique: " + std::to_string(by_name.count(moved_name_key(m))) + " files are called " + moved_name_key(m); }
-        else { ++n_lost; what = "no file of that name (or of that size and length) in the library"; }
+        if (found.count(m)) {
+            ++n_found;
+            what = "will be found again at " + found.at(m);
+        } else if (by_name.count(moved_name_key(m)) >= 2) {
+            ++n_ambiguous;
+            what = "the name is not unique: " + std::to_string(by_name.count(moved_name_key(m))) + " files are called " + moved_name_key(m);
+        } else {
+            ++n_lost;
+            what = "no file of that name (or of that size and length) in the library";
+        }
         lines.push_back("    " + m + "  --  " + what);
     }
     lc_->orphan_short.push_back("PER-TRACK DATA OF FILES THAT ARE NOT THERE (plays, a track's own style, video links)");
@@ -267,7 +294,8 @@ void App::libcheck_write_report() {
     std::error_code ec;
     fs::create_directories(dir, ec);
     std::string name = stamp_now();
-    for (char& c : name) if (c == ' ') c = '_';
+    for (char& c : name)
+        if (c == ' ') c = '_';
     const fs::path file = dir / ("library_report_" + name + ".txt");
     if (write_text_atomic(file, text, /*binary=*/true)) lc_->note = "written: " + path_utf8(file);
     else lc_->note = "could not write " + path_utf8(file);
@@ -288,9 +316,9 @@ void App::libcheck_rest(int gi) {
         for (const std::string& p : paths) lc_->marked.erase(p);
         lc_->note = "let rest: these files stay as they are, they are not listed again (SHIFT+... [t] shows them)";
     } else {
-        lc_->rested.erase(std::remove_if(lc_->rested.begin(), lc_->rested.end(), [&](const std::set<std::string>& rs) {
-            return std::includes(rs.begin(), rs.end(), paths.begin(), paths.end());
-        }), lc_->rested.end());
+        lc_->rested.erase(std::remove_if(lc_->rested.begin(), lc_->rested.end(),
+                                         [&](const std::set<std::string>& rs) { return std::includes(rs.begin(), rs.end(), paths.begin(), paths.end()); }),
+                          lc_->rested.end());
         g.rested = false;
         lc_->note = "this group is listed again";
     }
@@ -299,21 +327,29 @@ void App::libcheck_rest(int gi) {
     lc_->result.n_identical = lc_->result.n_same_id = lc_->result.n_same_song = lc_->result.n_rested = 0;
     lc_->result.extra_bytes_all = 0;
     for (const LcGroup& x : lc_->result.groups) {
-        if (x.rested) { ++lc_->result.n_rested; continue; }
+        if (x.rested) {
+            ++lc_->result.n_rested;
+            continue;
+        }
         (x.kind == LcKind::Identical ? lc_->result.n_identical : x.kind == LcKind::SameId ? lc_->result.n_same_id : lc_->result.n_same_song) += 1;
         lc_->result.extra_bytes_all += x.extra_bytes;
     }
 }
 
 void App::libcheck_set_aside() {
-    struct Item { std::string path, keep; };
+    struct Item {
+        std::string path, keep;
+    };
     std::vector<Item> items;
     for (const LcGroup& g : lc_->result.groups) {
         if (g.rested) continue;
         std::string keep;
         for (const LcMember& m : g.members) {
             const std::string& p = lc_->result.files[static_cast<size_t>(m.file)].path;
-            if (!lc_->marked.count(p)) { keep = p; break; }
+            if (!lc_->marked.count(p)) {
+                keep = p;
+                break;
+            }
         }
         if (keep.empty()) continue;   // (never: at least one file of a group stays unmarked)
         for (const LcMember& m : g.members) {
@@ -321,7 +357,10 @@ void App::libcheck_set_aside() {
             if (lc_->marked.count(p)) items.push_back({p, keep});
         }
     }
-    if (items.empty()) { lc_->note = "nothing is marked"; return; }
+    if (items.empty()) {
+        lc_->note = "nothing is marked";
+        return;
+    }
     std::vector<std::string> roots;
     for (const std::string& r : library_roots()) roots.push_back(r);
     const std::string stamp = stamp_now();
@@ -331,24 +370,40 @@ void App::libcheck_set_aside() {
     for (const Item& it : items) {
         std::error_code ec;
         const fs::path src = path_from_utf8(it.path);
-        if (!fs::exists(src, ec)) { ++failed; continue; }
+        if (!fs::exists(src, ec)) {
+            ++failed;
+            continue;
+        }
         std::string root;
-        for (const std::string& r : roots) if (path_inside(it.path, r) && r.size() > root.size()) root = r;
+        for (const std::string& r : roots)
+            if (path_inside(it.path, r) && r.size() > root.size()) root = r;
         const fs::path base = root.empty() ? src.parent_path() : path_from_utf8(root);
         const fs::path batch = base / kSetAsideFolder / path_from_utf8(stamp);
         fs::create_directories(batch, ec);
-        if (ec) { ++failed; continue; }
+        if (ec) {
+            ++failed;
+            continue;
+        }
         { std::ofstream mk(batch / kSetAsideMarker, std::ios::app); }   // (the library does not list this folder)
         fs::path dest = batch / src.filename();
-        for (int n = 2; fs::exists(dest, ec) && n < 1000; ++n) dest = batch / path_from_utf8(path_utf8(src.stem()) + " (" + std::to_string(n) + ")" + path_utf8(src.extension()));
+        for (int n = 2; fs::exists(dest, ec) && n < 1000; ++n)
+            dest = batch / path_from_utf8(path_utf8(src.stem()) + " (" + std::to_string(n) + ")" + path_utf8(src.extension()));
         fs::rename(src, dest, ec);
         if (ec) {   // another disk: copy, and remove the original only when the copy is complete
             ec.clear();
             fs::copy_file(src, dest, fs::copy_options::none, ec);
             if (!ec && fs::file_size(dest, ec) == fs::file_size(src, ec) && !ec) fs::remove(src, ec);
-            else { std::error_code e2; fs::remove(dest, e2); ++failed; continue; }
+            else {
+                std::error_code e2;
+                fs::remove(dest, e2);
+                ++failed;
+                continue;
+            }
         }
-        { std::ofstream man(batch / kManifestName, std::ios::app | std::ios::binary); man << path_utf8(dest.filename()) << "\t" << it.path << "\t" << it.keep << "\n"; }
+        {
+            std::ofstream man(batch / kManifestName, std::ios::app | std::ios::binary);
+            man << path_utf8(dest.filename()) << "\t" << it.path << "\t" << it.keep << "\n";
+        }
         renames.emplace_back(it.path, it.keep);
         if (first_batch.empty()) first_batch = path_utf8(batch);
         ++moved;
@@ -357,14 +412,16 @@ void App::libcheck_set_aside() {
         history_.rename_ids(renames);
         cover_store_rename_paths(renames);
         std::vector<std::pair<std::string, std::string>> vl;
-        for (const auto& r : renames) if (!VideoLinks::get().has(r.second)) vl.push_back(r);
+        for (const auto& r : renames)
+            if (!VideoLinks::get().has(r.second)) vl.push_back(r);
         if (!vl.empty()) VideoLinks::get().rename_paths(vl);
     }
     lc_->marked.clear();
     lc_->confirm = 0;
     lc_->typed.clear();
-    lc_->note = "set aside: " + std::to_string(moved) + " file" + (moved == 1 ? "" : "s") + (failed ? ", " + std::to_string(failed) + " could not be moved" : std::string())
-              + (first_batch.empty() ? std::string() : " -- in " + first_batch + "  (nothing was deleted; [u] puts them back)");
+    lc_->note = "set aside: " + std::to_string(moved) + " file" + (moved == 1 ? "" : "s") +
+        (failed ? ", " + std::to_string(failed) + " could not be moved" : std::string()) +
+        (first_batch.empty() ? std::string() : " -- in " + first_batch + "  (nothing was deleted; [u] puts them back)");
     status_line_ = lc_->note;
     ConsoleLog::instance().log_basic("library check: " + lc_->note);
     rescan_library();
@@ -383,10 +440,16 @@ void App::libcheck_undo() {
         for (const auto& e : fs::directory_iterator(dir, ec)) {
             if (!e.is_directory(ec) || !fs::exists(e.path() / kManifestName, ec)) continue;
             const std::string nm = path_utf8(e.path().filename());
-            if (nm > newest_name) { newest_name = nm; newest = e.path(); }
+            if (nm > newest_name) {
+                newest_name = nm;
+                newest = e.path();
+            }
         }
     }
-    if (newest.empty()) { lc_->note = "nothing to put back: no set-aside batch found"; return; }
+    if (newest.empty()) {
+        lc_->note = "nothing to put back: no set-aside batch found";
+        return;
+    }
     std::ifstream in(newest / kManifestName, std::ios::binary);
     std::string line, left;
     int back = 0, skipped = 0;
@@ -398,14 +461,25 @@ void App::libcheck_undo() {
         const fs::path now = newest / path_from_utf8(line.substr(0, a));
         const fs::path orig = path_from_utf8(line.substr(a + 1, b == std::string::npos ? std::string::npos : b - a - 1));
         if (!fs::exists(now, ec)) continue;                       // (already taken out by hand)
-        if (fs::exists(orig, ec)) { ++skipped; left += line + "\n"; continue; }   // (something is there now: it is not overwritten)
+        if (fs::exists(orig, ec)) {
+            ++skipped;
+            left += line + "\n";
+            continue;
+        }   // (something is there now: it is not overwritten)
         fs::create_directories(orig.parent_path(), ec);
         fs::rename(now, orig, ec);
         if (ec) {   // another disk: copy, and remove the set-aside file only when the copy is complete
             ec.clear();
             fs::copy_file(now, orig, fs::copy_options::none, ec);
             if (!ec && fs::file_size(orig, ec) == fs::file_size(now, ec) && !ec) fs::remove(now, ec);
-            else { std::error_code e2; fs::remove(orig, e2); ++skipped; left += line + "\n"; ec.clear(); continue; }
+            else {
+                std::error_code e2;
+                fs::remove(orig, e2);
+                ++skipped;
+                left += line + "\n";
+                ec.clear();
+                continue;
+            }
         }
         ++back;
     }
@@ -416,8 +490,9 @@ void App::libcheck_undo() {
         fs::remove(newest, ec);
         fs::remove(newest.parent_path(), ec);   // (the "set aside" folder itself, when no other batch is left in it)
     }
-    lc_->note = "put back: " + std::to_string(back) + " file" + (back == 1 ? "" : "s") + (skipped ? ", " + std::to_string(skipped) + " left where they are (their old place is taken)" : std::string())
-              + "  (the plays they had stay with the other copy)";
+    lc_->note = "put back: " + std::to_string(back) + " file" + (back == 1 ? "" : "s") +
+        (skipped ? ", " + std::to_string(skipped) + " left where they are (their old place is taken)" : std::string()) +
+        "  (the plays they had stay with the other copy)";
     status_line_ = lc_->note;
     rescan_library();
     libcheck_start();
@@ -431,23 +506,56 @@ void App::libcheck_key(int key) {
     LcState& L = *lc_;
     force_redraw_ = true;
     if (L.confirm == 1) {   // the question before anything is moved
-        if (!arrow && key == 27) { L.confirm = 0; L.typed.clear(); L.note = "cancelled: nothing was moved"; return; }
+        if (!arrow && key == 27) {
+            L.confirm = 0;
+            L.typed.clear();
+            L.note = "cancelled: nothing was moved";
+            return;
+        }
         if (!arrow && (key == '\r' || key == '\n')) {
             if (L.typed == "MOVE") libcheck_set_aside();
             else L.note = "not moved: type the word MOVE (capital letters), then ENTER";
             if (L.confirm == 1 && L.typed != "MOVE") return;
             return;
         }
-        if (!arrow && (key == '\b' || key == 127)) { if (!L.typed.empty()) L.typed.pop_back(); return; }
+        if (!arrow && (key == '\b' || key == 127)) {
+            if (!L.typed.empty()) L.typed.pop_back();
+            return;
+        }
         if (!arrow && key >= 32 && key < 127 && L.typed.size() < 12) L.typed += static_cast<char>(key);
         return;
     }
-    if (!arrow && key == 27) { if (L.page == 1) { L.page = 0; return; } libcheck_close(); return; }
-    if (!arrow && (key == 'w' || key == 'W')) { if (L.adopted) libcheck_write_report(); else L.note = "wait until the check is done"; return; }
-    if (!arrow && (key == 'c' || key == 'C')) { L.marked.clear(); L.rested = load_rested(); libcheck_orphans(); libcheck_start(); L.note = "checking again ..."; return; }
-    if (!arrow && (key == 'u' || key == 'U')) { libcheck_undo(); return; }
+    if (!arrow && key == 27) {
+        if (L.page == 1) {
+            L.page = 0;
+            return;
+        }
+        libcheck_close();
+        return;
+    }
+    if (!arrow && (key == 'w' || key == 'W')) {
+        if (L.adopted) libcheck_write_report();
+        else L.note = "wait until the check is done";
+        return;
+    }
+    if (!arrow && (key == 'c' || key == 'C')) {
+        L.marked.clear();
+        L.rested = load_rested();
+        libcheck_orphans();
+        libcheck_start();
+        L.note = "checking again ...";
+        return;
+    }
+    if (!arrow && (key == 'u' || key == 'U')) {
+        libcheck_undo();
+        return;
+    }
     if (L.page == 0) {
-        if (!arrow && (key == 'd' || key == 'D' || key == '\r' || key == '\n')) { L.page = 1; L.cg = L.cm = L.view_top = 0; return; }
+        if (!arrow && (key == 'd' || key == 'D' || key == '\r' || key == '\n')) {
+            L.page = 1;
+            L.cg = L.cm = L.view_top = 0;
+            return;
+        }
         if (arrow && key == 'A') L.rep_scroll = std::max(0, L.rep_scroll - 1);
         else if (arrow && key == 'B') ++L.rep_scroll;   // (clamped when drawn)
         else if (key == kKeyHome) L.rep_scroll = 0;
@@ -460,47 +568,109 @@ void App::libcheck_key(int key) {
     // make the cursor sit on a shown group
     if (L.cg < 0 || L.cg >= static_cast<int>(groups.size()) || !shown(L.cg)) {
         L.cg = -1;
-        for (int g = 0; g < static_cast<int>(groups.size()); ++g) if (shown(g)) { L.cg = g; break; }
+        for (int g = 0; g < static_cast<int>(groups.size()); ++g)
+            if (shown(g)) {
+                L.cg = g;
+                break;
+            }
         L.cm = 0;
         if (L.cg < 0) return;
     }
     auto step_group = [&](int dir) {
         int g = L.cg;
-        for (;;) { g += dir; if (g < 0 || g >= static_cast<int>(groups.size())) return false; if (shown(g)) { L.cg = g; L.cm = dir > 0 ? 0 : static_cast<int>(groups[static_cast<size_t>(g)].members.size()) - 1; return true; } }
+        for (;;) {
+            g += dir;
+            if (g < 0 || g >= static_cast<int>(groups.size())) return false;
+            if (shown(g)) {
+                L.cg = g;
+                L.cm = dir > 0 ? 0 : static_cast<int>(groups[static_cast<size_t>(g)].members.size()) - 1;
+                return true;
+            }
+        }
     };
-    if (arrow && key == 'A') { if (L.cm > 0) --L.cm; else step_group(-1); return; }
-    if (arrow && key == 'B') { if (L.cm + 1 < static_cast<int>(groups[static_cast<size_t>(L.cg)].members.size())) ++L.cm; else step_group(+1); return; }
-    if (!arrow && (key == 'n' || key == 'N')) { step_group(+1); L.cm = 0; return; }
-    if (!arrow && (key == 'p' || key == 'P')) { step_group(-1); L.cm = 0; return; }
-    if (!arrow && (key == 't' || key == 'T')) { L.show_rested = !L.show_rested; L.note = L.show_rested ? "the groups that rest are listed too ([r] on one lets it be listed again)" : "the groups that rest are hidden"; return; }
+    if (arrow && key == 'A') {
+        if (L.cm > 0) --L.cm;
+        else step_group(-1);
+        return;
+    }
+    if (arrow && key == 'B') {
+        if (L.cm + 1 < static_cast<int>(groups[static_cast<size_t>(L.cg)].members.size())) ++L.cm;
+        else step_group(+1);
+        return;
+    }
+    if (!arrow && (key == 'n' || key == 'N')) {
+        step_group(+1);
+        L.cm = 0;
+        return;
+    }
+    if (!arrow && (key == 'p' || key == 'P')) {
+        step_group(-1);
+        L.cm = 0;
+        return;
+    }
+    if (!arrow && (key == 't' || key == 'T')) {
+        L.show_rested = !L.show_rested;
+        L.note = L.show_rested ? "the groups that rest are listed too ([r] on one lets it be listed again)" : "the groups that rest are hidden";
+        return;
+    }
     LcGroup& g = groups[static_cast<size_t>(L.cg)];
     const std::string& cur = L.result.files[static_cast<size_t>(g.members[static_cast<size_t>(L.cm)].file)].path;
-    if (!arrow && (key == 'r' || key == 'R')) { libcheck_rest(L.cg); if (!shown(L.cg)) { if (!step_group(+1)) step_group(-1); L.cm = 0; } return; }
+    if (!arrow && (key == 'r' || key == 'R')) {
+        libcheck_rest(L.cg);
+        if (!shown(L.cg)) {
+            if (!step_group(+1)) step_group(-1);
+            L.cm = 0;
+        }
+        return;
+    }
     if (!arrow && key == ' ') {
-        if (g.rested) { L.note = "this group rests: [r] lists it again first"; return; }
-        if (L.marked.count(cur)) { L.marked.erase(cur); return; }
+        if (g.rested) {
+            L.note = "this group rests: [r] lists it again first";
+            return;
+        }
+        if (L.marked.count(cur)) {
+            L.marked.erase(cur);
+            return;
+        }
         int unmarked = 0;
-        for (const LcMember& m : g.members) if (!L.marked.count(L.result.files[static_cast<size_t>(m.file)].path)) ++unmarked;
-        if (unmarked <= 1) { L.note = "at least one file of a group has to stay: unmark another first"; return; }
+        for (const LcMember& m : g.members)
+            if (!L.marked.count(L.result.files[static_cast<size_t>(m.file)].path)) ++unmarked;
+        if (unmarked <= 1) {
+            L.note = "at least one file of a group has to stay: unmark another first";
+            return;
+        }
         L.marked.insert(cur);
         return;
     }
-    if (!arrow && (key == 's' || key == 'S')) {   // a suggestion: the identical copies that lie in the SAME folder as the file that stays (the accidental "song (1).mp3")
+    if (!arrow &&
+        (key == 's' || key == 'S')) { // a suggestion: the identical copies that lie in the SAME folder as the file that stays (the accidental "song (1).mp3")
         int n = 0;
         for (const LcGroup& x : groups) {
             if (x.rested || x.kind != LcKind::Identical) continue;
             const std::string keep_folder = path_utf8(path_from_utf8(L.result.files[static_cast<size_t>(x.members[0].file)].path).parent_path());
             for (size_t i = 1; i < x.members.size(); ++i) {
                 const std::string& p = L.result.files[static_cast<size_t>(x.members[i].file)].path;
-                if (x.members[i].link == static_cast<int>(LcKind::Identical) + 1 && path_utf8(path_from_utf8(p).parent_path()) == keep_folder) { L.marked.insert(p); ++n; }
+                if (x.members[i].link == static_cast<int>(LcKind::Identical) + 1 && path_utf8(path_from_utf8(p).parent_path()) == keep_folder) {
+                    L.marked.insert(p);
+                    ++n;
+                }
             }
         }
-        L.note = n ? std::to_string(n) + " marked: byte-identical copies in the same folder as the file that stays -- look them over; nothing moves until [m] and MOVE" : "nothing to suggest: no identical copy lies in the same folder as its original";
+        L.note = n
+            ? std::to_string(n) + " marked: byte-identical copies in the same folder as the file that stays -- look them over; nothing moves until [m] and MOVE"
+            : "nothing to suggest: no identical copy lies in the same folder as its original";
         return;
     }
-    if (!arrow && (key == 'x' || key == 'X')) { L.marked.clear(); L.note = "all marks removed"; return; }
+    if (!arrow && (key == 'x' || key == 'X')) {
+        L.marked.clear();
+        L.note = "all marks removed";
+        return;
+    }
     if (!arrow && (key == 'm' || key == 'M')) {
-        if (L.marked.empty()) { L.note = "nothing is marked: SPACE marks a file to be set aside"; return; }
+        if (L.marked.empty()) {
+            L.note = "nothing is marked: SPACE marks a file to be set aside";
+            return;
+        }
         L.confirm = 1;
         L.typed.clear();
         return;
@@ -513,7 +683,7 @@ std::vector<std::string> App::build_libcheck_panel(int W) const {
     const LcState& L = *lc_;
     const int Wp = std::clamp(W - 4, 72, 132);
     const int inner = Wp - 4;
-    const int max_rows = std::max(12, term_rows_ - 6);   // (the panel's rows without its top and bottom lines)
+    const int max_rows = std::max(12, term_rows_ - 6); // (the panel's rows without its top and bottom lines)
     const std::string border = ansi_for(settings_.border_color, false);
     const std::string border_bottom = ansi_for(settings_.border_color_bottom, false);
     const std::string R = "\x1b[0m", HI = "\x1b[7m", BD = "\x1b[1m", YE = "\x1b[33m", RE = "\x1b[31m", DM = "\x1b[2m";
@@ -531,8 +701,8 @@ std::vector<std::string> App::build_libcheck_panel(int W) const {
     if (L.job && !L.adopted) {
         const int st = L.job->progress.stage.load(), d = L.job->progress.done.load(), t = L.job->progress.total.load();
         progress = st <= 1 ? "Looking at the files ... " + std::to_string(d) + " / " + std::to_string(t)
-                 : st == 2 ? "Comparing the contents of files of the same size ... " + std::to_string(d) + " / " + std::to_string(t)
-                 : "Comparing tags and lengths ...";
+            : st == 2      ? "Comparing the contents of files of the same size ... " + std::to_string(d) + " / " + std::to_string(t)
+                           : "Comparing tags and lengths ...";
     }
 
     // -- confirm question
@@ -541,12 +711,19 @@ std::vector<std::string> App::build_libcheck_panel(int W) const {
         lines.push_back(row(""));
         lines.push_back(row("SET ASIDE " + std::to_string(n) + " FILE" + (n == 1 ? "" : "S") + "?", BD));
         lines.push_back(row(""));
-        for (const std::string& l : wrap_lines("Nothing is deleted. The marked files are moved into a folder named \"" + std::string(kSetAsideFolder) + "\", inside the library folder each one came from; the library does not list them any more. "
-                                                  "What they had of their own (plays, their style) goes to the copy that stays. A list of where each file came from is written next to them, and [u] puts the newest batch back. "
-                                                  "You delete that folder yourself, when you are sure.", inner - 2, 8)) lines.push_back(row("  " + l));
+        for (const std::string& l : wrap_lines("Nothing is deleted. The marked files are moved into a folder named \"" + std::string(kSetAsideFolder) +
+                                                   "\", inside the library folder each one came from; the library does not list them any more. "
+                                                   "What they had of their own (plays, their style) goes to the copy that stays. A list of where each file "
+                                                   "came from is written next to them, and [u] puts the newest batch back. "
+                                                   "You delete that folder yourself, when you are sure.",
+                                               inner - 2, 8))
+            lines.push_back(row("  " + l));
         lines.push_back(row(""));
         lines.push_back(row("  Type the word MOVE and press ENTER (ESC cancels):   " + L.typed + "_", BD));
-        if (!L.note.empty()) { lines.push_back(row("")); lines.push_back(row("  " + L.note, YE)); }
+        if (!L.note.empty()) {
+            lines.push_back(row(""));
+            lines.push_back(row("  " + L.note, YE));
+        }
         lines.push_back(row(""));
         lines.push_back(centred_bottom(settings_, Wp, "[ENTER] move after typing MOVE  [ESC] cancel", border_bottom));
         return lines;
@@ -558,27 +735,36 @@ std::vector<std::string> App::build_libcheck_panel(int W) const {
         if (!progress.empty()) body.push_back(progress);
         if (L.adopted) {
             if (L.job && L.job->tags_missing > 0)
-                body.push_back("Note: the tags of " + std::to_string(L.job->tags_missing) + " files were not read yet when this started (the library reads them in the background). [c] checks again with more.");
+                body.push_back("Note: the tags of " + std::to_string(L.job->tags_missing) +
+                               " files were not read yet when this started (the library reads them in the background). [c] checks again with more.");
             const std::vector<std::string> rep = lc_report_lines(L.result, false);
             body.insert(body.end(), rep.begin(), rep.end());
         }
         body.push_back("");
         for (const std::string& s : L.orphan_short) body.push_back(s);
         body.push_back("");
-        for (const std::string& s : wrap_lines("A duplicate is never found by its name alone: the same bytes, the same download (video id), or the same artist + title AND the same length. "
-                                                 "One name with clearly different lengths (an intro, a live version, a remix) is left alone. Nothing here deletes a file.", inner - 2, 5)) body.push_back(s);
+        for (const std::string& s : wrap_lines(
+                 "A duplicate is never found by its name alone: the same bytes, the same download (video id), or the same artist + title AND the same length. "
+                 "One name with clearly different lengths (an intro, a live version, a remix) is left alone. Nothing here deletes a file.",
+                 inner - 2, 5))
+            body.push_back(s);
         const int vis = std::max(4, max_rows - 4);
         const int scroll = std::clamp(L.rep_scroll, 0, std::max(0, static_cast<int>(body.size()) - vis));
         lines.push_back(row(""));
         for (int i = 0; i < vis; ++i) {
             const int idx = scroll + i;
-            if (idx >= static_cast<int>(body.size())) { lines.push_back(row("")); continue; }
+            if (idx >= static_cast<int>(body.size())) {
+                lines.push_back(row(""));
+                continue;
+            }
             const std::string& b = body[static_cast<size_t>(idx)];
-            const bool head = !b.empty() && b[0] != ' ' && b.find("Files looked") != 0 && b.find("Note:") != 0 && b.find("Looking") != 0 && b.find("Comparing") != 0 && b.find("A duplicate") != 0 && b.find("One name") != 0;
+            const bool head = !b.empty() && b[0] != ' ' && b.find("Files looked") != 0 && b.find("Note:") != 0 && b.find("Looking") != 0 &&
+                b.find("Comparing") != 0 && b.find("A duplicate") != 0 && b.find("One name") != 0;
             lines.push_back(row(b, head ? BD : std::string()));
         }
         lines.push_back(row(L.note.empty() ? (static_cast<int>(body.size()) > vis ? "[↑↓] scrolls" : "") : L.note, YE));
-        lines.push_back(centred_bottom(settings_, Wp, "[d] clean up duplicates  [w] write all to a .txt file  [c] check again  [u] put the last batch back  [ESC] back", border_bottom));
+        lines.push_back(centred_bottom(
+            settings_, Wp, "[d] clean up duplicates  [w] write all to a .txt file  [c] check again  [u] put the last batch back  [ESC] back", border_bottom));
         return lines;
     }
 
@@ -592,7 +778,9 @@ std::vector<std::string> App::build_libcheck_panel(int W) const {
         return lines;
     }
     const auto& groups = L.result.groups;
-    struct Rw { int g = -1, m = -1; };   // m < 0: the header of group g
+    struct Rw {
+        int g = -1, m = -1;
+    }; // m < 0: the header of group g
     std::vector<Rw> rows;
     int cursor_row = 0, n_shown = 0, shown_before = 0;
     for (int g = 0; g < static_cast<int>(groups.size()); ++g) {
@@ -607,9 +795,14 @@ std::vector<std::string> App::build_libcheck_panel(int W) const {
     }
     if (rows.empty()) {
         lines.push_back(row(""));
-        lines.push_back(row(L.result.n_rested > 0 ? "No duplicates are listed: " + std::to_string(L.result.n_rested) + " group(s) rest ([t] shows them)." : "No duplicates found.", BD));
+        lines.push_back(row(L.result.n_rested > 0 ? "No duplicates are listed: " + std::to_string(L.result.n_rested) + " group(s) rest ([t] shows them)."
+                                                  : "No duplicates found.",
+                            BD));
         lines.push_back(row(""));
-        for (const std::string& l : wrap_lines("Checked: the same bytes, the same download (video id), and the same artist + title with the same length. A file name alone is never taken as proof.", inner - 2, 3)) lines.push_back(row("  " + l));
+        for (const std::string& l : wrap_lines("Checked: the same bytes, the same download (video id), and the same artist + title with the same length. A "
+                                               "file name alone is never taken as proof.",
+                                               inner - 2, 3))
+            lines.push_back(row("  " + l));
         for (int i = 0; i < 4; ++i) lines.push_back(row(""));
         lines.push_back(centred_bottom(settings_, Wp, "[c] check again  [u] put the last batch back  [ESC] back to the report", border_bottom));
         return lines;
@@ -620,19 +813,20 @@ std::vector<std::string> App::build_libcheck_panel(int W) const {
         const LcGroup& g = groups[static_cast<size_t>(L.cg)];
         const LcMember& mm = g.members[static_cast<size_t>(L.cm)];
         const LcFile& f = L.result.files[static_cast<size_t>(mm.file)];
-        const std::string why = mm.link == 0 ? "This is the one that stays by default (a name without a copy mark, then the shorter path)."
-                        : mm.link == static_cast<int>(LcKind::Identical) + 1 ? "It has exactly the same bytes as the first file."
-                        : mm.link == static_cast<int>(LcKind::SameId) + 1 ? "It is the same YouTube download as the first file (same video id)."
-                        : "It has the same artist + title and the same length as the first file.";
+        const std::string why = mm.link == 0                     ? "This is the one that stays by default (a name without a copy mark, then the shorter path)."
+            : mm.link == static_cast<int>(LcKind::Identical) + 1 ? "It has exactly the same bytes as the first file."
+            : mm.link == static_cast<int>(LcKind::SameId) + 1    ? "It is the same YouTube download as the first file (same video id)."
+                                                                 : "It has the same artist + title and the same length as the first file.";
         const std::string tags = f.artist.empty() && f.title.empty() ? "no tags" : f.artist + " - " + f.title;
         for (const std::string& l : wrap_lines(f.path, inner, 2)) foot_lines.push_back({l, DM});
-        {   // artist - title scrolls when it is too long; size and length stay at the end
+        { // artist - title scrolls when it is too long; size and length stay at the end
             const std::string sz = "   " + lc_size_text(f.size) + "   " + lc_dur_text(f.dur_ms);
             const int tw = std::max(10, inner - display_width(sz));
             foot_lines.push_back({fit(marquee_or_truncate(tags, tw, L.cg * 4096 + L.cm, L.marq_idx[1], L.marq_since[1]), tw) + sz, DM});
         }
         for (const std::string& l : wrap_lines(why, inner, 2)) foot_lines.push_back({l, DM});
-        if (!L.note.empty()) for (const std::string& l : wrap_lines(L.note, inner, 2)) foot_lines.push_back({l, YE});
+        if (!L.note.empty())
+            for (const std::string& l : wrap_lines(L.note, inner, 2)) foot_lines.push_back({l, YE});
         const size_t legend_at = foot_lines.size();
         const std::string legend = "[m] SET ASIDE moves the marked files out of the library into a folder: nothing is deleted, [u] puts them back. "
                                    "[r] LET IT REST keeps every file where it is and only stops listing this group: for duplicates you want on purpose "
@@ -640,7 +834,9 @@ std::vector<std::string> App::build_libcheck_panel(int W) const {
                                    "[SPACE] mark  [s] mark the same-folder copies  [x] unmark all  [t] show / hide resting groups  [ESC] back. "
                                    "Yellow rows: another file of the group lies in the same folder (often an accidental copy).";
         for (const std::string& l : wrap_lines(legend, inner, 7)) foot_lines.push_back({l, DM});
-        while (foot_lines.size() < 12) foot_lines.insert(foot_lines.begin() + static_cast<std::ptrdiff_t>(legend_at), {std::string(), std::string()});   // a steady height: the list does not jump while the cursor moves
+        while (foot_lines.size() < 12)
+            foot_lines.insert(foot_lines.begin() + static_cast<std::ptrdiff_t>(legend_at),
+                              {std::string(), std::string()}); // a steady height: the list does not jump while the cursor moves
     }
     const int foot = static_cast<int>(foot_lines.size());
     const int vis = std::max(5, max_rows - foot - 2);
@@ -651,17 +847,24 @@ std::vector<std::string> App::build_libcheck_panel(int W) const {
     if (cursor_row >= top + vis) top = cursor_row - vis + 1;
     top = std::clamp(top, 0, std::max(0, static_cast<int>(rows.size()) - vis));
     const_cast<LcState&>(L).view_top = top;
-    lines.push_back(row("group " + std::to_string(shown_before + 1) + " of " + std::to_string(n_shown) + "     marked to be set aside: " + std::to_string(L.marked.size()) +
-                        (L.show_rested ? "     (the groups that rest are shown)" : ""), DM));
+    lines.push_back(row("group " + std::to_string(shown_before + 1) + " of " + std::to_string(n_shown) +
+                            "     marked to be set aside: " + std::to_string(L.marked.size()) + (L.show_rested ? "     (the groups that rest are shown)" : ""),
+                        DM));
     for (int i = 0; i < vis; ++i) {
         const int idx = top + i;
-        if (idx >= static_cast<int>(rows.size())) { lines.push_back(row("")); continue; }
+        if (idx >= static_cast<int>(rows.size())) {
+            lines.push_back(row(""));
+            continue;
+        }
         const Rw& rw = rows[static_cast<size_t>(idx)];
         const LcGroup& g = groups[static_cast<size_t>(rw.g)];
         if (rw.m < 0) {
-            const char* kn = g.kind == LcKind::Identical ? "IDENTICAL COPIES" : g.kind == LcKind::SameId ? "SAME DOWNLOAD (video id)" : "SAME SONG, OTHER FILE (artist + title + length)";
+            const char* kn = g.kind == LcKind::Identical ? "IDENTICAL COPIES"
+                : g.kind == LcKind::SameId               ? "SAME DOWNLOAD (video id)"
+                                                         : "SAME SONG, OTHER FILE (artist + title + length)";
             lines.push_back(row(std::string(kn) + "   " + std::to_string(g.members.size()) + " files   extra: " + lc_size_text(g.extra_bytes) +
-                                (g.rested ? "   [LET REST]" : "") + (g.any_same_folder() ? "   some in the SAME FOLDER" : ""), BD));
+                                    (g.rested ? "   [LET REST]" : "") + (g.any_same_folder() ? "   some in the SAME FOLDER" : ""),
+                                BD));
             continue;
         }
         const LcMember& mm = g.members[static_cast<size_t>(rw.m)];
@@ -672,8 +875,10 @@ std::vector<std::string> App::build_libcheck_panel(int W) const {
         const int path_w = std::max(10, inner - 4 - 1 - 9 - 1 - 5 - 1 - 12);
         const std::string flag = mm.same_folder ? "SAME FOLDER" : (mm.link == 0 ? "first" : "");
         // the row under the cursor scrolls its whole path when it does not fit (Marquee Scrolling), the others are cut at the front
-        const std::string shown_path = cur ? fit(marquee_or_truncate(f.path, path_w, L.cg * 4096 + L.cm, L.marq_idx[0], L.marq_since[0]), path_w) : fit(tail_fit(f.path, path_w), path_w);
-        const std::string plain = std::string(marked ? "[x] " : "[ ] ") + shown_path + " " + fit(tail, 9) + " " + fit(lc_dur_text(f.dur_ms), 5) + " " + fit(flag, 12);
+        const std::string shown_path =
+            cur ? fit(marquee_or_truncate(f.path, path_w, L.cg * 4096 + L.cm, L.marq_idx[0], L.marq_since[0]), path_w) : fit(tail_fit(f.path, path_w), path_w);
+        const std::string plain =
+            std::string(marked ? "[x] " : "[ ] ") + shown_path + " " + fit(tail, 9) + " " + fit(lc_dur_text(f.dur_ms), 5) + " " + fit(flag, 12);
         std::string style = cur ? HI : std::string();
         if (!cur) style = marked ? RE : mm.same_folder ? YE : std::string();
         else if (marked) style = HI + RE;
@@ -684,4 +889,4 @@ std::vector<std::string> App::build_libcheck_panel(int W) const {
     return lines;
 }
 
-} // namespace muisc
+} // namespace mousiki

@@ -1,5 +1,5 @@
 #pragma once
-// Radio mode -- typo tolerant search, the same scoring as the music player's search (muisc::fuzzy_score() in src/text_edit.h,
+// Radio mode -- typo tolerant search, the same scoring as the music player's search (mousiki::fuzzy_score() in src/text_edit.h,
 // shared by both).
 //
 //   tier 1: the query is a literal substring (after lower-casing and folding - _ . / to spaces): 1000 minus its position,
@@ -10,8 +10,8 @@
 #include <string>
 #include "text_edit.h"
 
-namespace muisc::radio {
+namespace mousiki::radio {
 
-using muisc::fuzzy_score;
+using mousiki::fuzzy_score;
 
-} // namespace muisc::radio
+} // namespace mousiki::radio

@@ -61,6 +61,7 @@
 #include "scripts_env.h"
 #include "update_check.h"
 #include "open_url.h"
+#include "task_owner.h"
 #include "app_settings_tables.h"
 #include "app_settings_ref.h"
 #include <cstring>
@@ -93,7 +94,7 @@
 #include <mach-o/dyld.h>
 #endif
 
-namespace muisc {
+namespace mousiki {
 std::string goodbye_cassette(bool color);   // app_panels.cpp
 
 
@@ -126,9 +127,6 @@ namespace {
 // two bytes; CJK is three) -- that lone byte decodes as a replacement
 // glyph, and needed a second, confusing Backspace press to actually
 // finish clearing what looked like one character.
-
-
-
 
 
 // --- shared box-drawing helpers ------------------------------------------
@@ -182,9 +180,7 @@ std::string focus_sgr(const Settings& s) {
 // The way back to the border colour is a marker (\001) that box_top() resolves: it puts the border colour straight in front of
 // the first dash after the title, where the smooth border gradient (clamp_output_rows) finds it and gives it the colour of that
 // ROW -- a plain colour escape followed by the blank before the dashes would stay the top colour.
-std::string focus_indicator(const Settings& s, const std::string&) {
-    return " " + focus_sgr(s) + "◀" + "\x1b[0m" + "\001";
-}
+std::string focus_indicator(const Settings& s, const std::string&) { return " " + focus_sgr(s) + "◀" + "\x1b[0m" + "\001"; }
 
 
 std::string App::box_top(const std::string& label_in, int total_width, const std::string& border_ansi, bool bold_ok) const {
@@ -193,7 +189,10 @@ std::string App::box_top(const std::string& label_in, int total_width, const std
     // of the title (" " + colour + "◀") is kept.
     std::string label = label_in;
     bool back_to_border = false;   // the title ends with a focus indicator: the border colour comes back right before the dashes
-    for (size_t at = label.find('\001'); at != std::string::npos; at = label.find('\001')) { label.erase(at, 1); back_to_border = true; }
+    for (size_t at = label.find('\001'); at != std::string::npos; at = label.find('\001')) {
+        label.erase(at, 1);
+        back_to_border = true;
+    }
     if (!label.empty()) {
         const int room = total_width - 1 - display_width(settings_.box_upper_left + settings_.box_horizontal) - 2;   // between "╭─ " and " ╮"
         if (display_width(strip_csi(label)) > room && room >= 6) {
@@ -207,7 +206,7 @@ std::string App::box_top(const std::string& label_in, int total_width, const std
             else label = truncate_str(strip_csi(label), room);
         }
     }
-    if (settings_.thick_borders > 0 && bold_ok && !label.empty()) label = bold_title(label);   // (Thick Borders: the title of the pane in bold, nothing after it)
+    if (settings_.thick_borders > 0 && bold_ok && !label.empty()) label = bold_title(label); // (Thick Borders: the title of the pane in bold, nothing after it)
     std::string lbl = label.empty() ? "" : (" " + label + " ");
     if (back_to_border && !label.empty()) lbl += border_ansi;
     std::string prefix = settings_.box_upper_left + settings_.box_horizontal + lbl;
@@ -246,7 +245,8 @@ std::string App::box_bottom(int total_width, const std::string& footer_in, const
             if (display_width(footer) > room) footer = truncate_str(footer, room);
         }
     }
-    std::string prefix = footer.empty() ? (settings_.box_lower_left + settings_.box_horizontal) : (settings_.box_lower_left + settings_.box_horizontal + " " + footer + " ");
+    std::string prefix =
+        footer.empty() ? (settings_.box_lower_left + settings_.box_horizontal) : (settings_.box_lower_left + settings_.box_horizontal + " " + footer + " ");
     int used = display_width(prefix);
     int dashes = std::max(0, total_width - used - 1);
     std::string s = prefix;
@@ -270,8 +270,7 @@ std::string App::box_line(const std::string& content, int total_width, const std
 // escapes, which display_width() -- UTF-8 aware, ANSI blind -- would count
 // as columns; so the dash fill is computed from `field_cols`, the number of
 // columns paint_edit_field() says it really occupies.
-std::string App::box_top_field(const std::string& prefix, const std::string& field, int field_cols,
-                               int total_width, const std::string& border_ansi) const {
+std::string App::box_top_field(const std::string& prefix, const std::string& field, int field_cols, int total_width, const std::string& border_ansi) const {
     const int dashes = std::max(0, total_width - display_width(prefix) - field_cols - 1);
     std::string s = prefix + field;
     for (int i = 0; i < dashes; ++i) s += settings_.box_horizontal; // a std::string, not a char
@@ -282,8 +281,8 @@ std::string App::box_top_field(const std::string& prefix, const std::string& fie
 
 // The same for box_line(): `prefix` plain, `field` painted, padded to
 // box_line()'s own inner width (total_width - 4).
-std::string App::box_line_field(const std::string& prefix, const std::string& field, int field_cols,
-                                int total_width, const std::string& border_ansi, const std::string& text_ansi) const {
+std::string App::box_line_field(const std::string& prefix, const std::string& field, int field_cols, int total_width, const std::string& border_ansi,
+                                const std::string& text_ansi) const {
     const int inner = std::max(0, total_width - 4);
     const int fill = std::max(0, inner - display_width(prefix) - field_cols);
     std::string padded = text_ansi + prefix + field + std::string(fill, ' ') + (text_ansi.empty() ? "" : "\x1b[0m");
@@ -301,13 +300,12 @@ void App::edit_focus(const std::string& owner, const std::string& text) {
     if (edit_owner_ != owner) {
         edit_owner_ = owner;
         edit_caret_ = edit_anchor_ = text.size();
-        le_undo_map().clear();   // another field takes the keyboard: its undo history starts empty
+        le_undo_map().clear(); // another field takes the keyboard: its undo history starts empty
     }
     le_clamp(text, edit_caret_, edit_anchor_);
 }
 
 namespace {
-
 
 
 // Word-wraps one lyric line to `width` visual columns (breaking on word
@@ -324,9 +322,12 @@ namespace {
 
 } // namespace (render_lyric_line_wrapped is shared with app_console_karaoke.cpp: declared in app_internal.h)
 
-std::vector<std::string> render_lyric_line_wrapped(const LyricLine& line, double elapsed, int width,
-                                                     bool is_active, const Settings& settings) {
-    struct W { std::string text; double t; bool has_ts; };
+std::vector<std::string> render_lyric_line_wrapped(const LyricLine& line, double elapsed, int width, bool is_active, const Settings& settings) {
+    struct W {
+        std::string text;
+        double t;
+        bool has_ts;
+    };
     std::vector<W> words;
     if (!line.words.empty()) {
         for (const auto& wt : line.words) words.push_back({wt.second, wt.first, true});
@@ -345,32 +346,32 @@ std::vector<std::string> render_lyric_line_wrapped(const LyricLine& line, double
         while (!remain.empty()) {
             int r_wlen = display_width(remain);
             int available = cur.empty() ? width : (width - cur_len - 1);
-            
+
             if (r_wlen <= available) {
                 cur.push_back({remain, w.t, w.has_ts});
                 cur_len += (cur.empty() ? r_wlen : 1 + r_wlen);
                 break;
             }
-            
+
             if (!cur.empty()) {
                 rows.push_back(cur);
                 cur.clear();
                 cur_len = 0;
                 continue; // retry fitting on a new line
             }
-            
+
             // The word exceeds the full width of a line, must split it. Japanese and Chinese lines have no blanks, so this is how they wrap:
             // into rows of about the same length (not a full row and a stub of two characters).
             const int pieces = (r_wlen + width - 1) / width;
             int target = std::min(width, (r_wlen + pieces - 1) / pieces);
             std::string chunk = utf8_take(remain, target);
-            if (display_width(chunk) < target && target < width) chunk = utf8_take(remain, target + 1);   // (a wide character did not fit: one more column)
+            if (display_width(chunk) < target && target < width) chunk = utf8_take(remain, target + 1); // (a wide character did not fit: one more column)
             if (chunk.empty()) {
                 // Failsafe: width is too small (e.g., 1) to fit a wide character (width 2).
                 // Force-take 2 columns so we at least make progress (1 grapheme cluster).
                 chunk = utf8_take(remain, 2);
             }
-            
+
             cur.push_back({chunk, w.t, w.has_ts});
             rows.push_back(cur);
             cur.clear();
@@ -392,9 +393,18 @@ std::vector<std::string> render_lyric_line_wrapped(const LyricLine& line, double
         }
         int total_pad = std::max(0, width - plain_len);
         int left_pad, right_pad;
-        if (settings.lyrics_alignment == 1) { left_pad = 0; right_pad = total_pad; }           // left
-        else if (settings.lyrics_alignment == 2) { left_pad = total_pad; right_pad = 0; }       // right
-        else { left_pad = (total_pad + 1) / 2; right_pad = total_pad - left_pad; }              // center (default; the odd column goes to the left: the text sits a column to the right, away from the wall)
+        if (settings.lyrics_alignment == 1) {
+            left_pad = 0;
+            right_pad = total_pad;
+        } // left
+        else if (settings.lyrics_alignment == 2) {
+            left_pad = total_pad;
+            right_pad = 0;
+        } // right
+        else {
+            left_pad = (total_pad + 1) / 2;
+            right_pad = total_pad - left_pad;
+        } // center (default; the odd column goes to the left: the text sits a column to the right, away from the wall)
 
         // Word-level karaoke highlight: find the word currently being sung
         // (the last word whose timestamp has passed but the *next* one
@@ -479,10 +489,10 @@ namespace {
 // folder would run that project's Python code. A build in <checkout>/build finds <checkout>/scripts one level up.
 fs::path find_scripts_file(const std::string& filename) {
     {
-        fs::path p = scripts_file_from_env(filename);   // MOUSIKI_SCRIPTS_DIR, checked (see scripts_env.h)
+        fs::path p = scripts_file_from_env(filename); // MOUSIKI_SCRIPTS_DIR, checked (see scripts_env.h)
         if (!p.empty()) return p;
     }
-    fs::path fallback;   // where the installed copy belongs (returned when it is missing: the callers report "not found")
+    fs::path fallback; // where the installed copy belongs (returned when it is missing: the callers report "not found")
 
 #if defined(__APPLE__)
     char exe_buf[4096];
@@ -584,9 +594,7 @@ void export_fpcalc_to_scripts() {
     // The same ladder find_scripts_file() walks for scripts/: beside the exe,
     // in its scripts/, then one and two levels up (a multi-config MSVC build
     // puts the exe in build\Release\).
-    const fs::path dirs[] = {exe_dir, exe_dir / "scripts",
-                             exe_dir.parent_path() / "scripts",
-                             exe_dir.parent_path().parent_path() / "scripts"};
+    const fs::path dirs[] = {exe_dir, exe_dir / "scripts", exe_dir.parent_path() / "scripts", exe_dir.parent_path().parent_path() / "scripts"};
     for (const fs::path& dir : dirs) {
         std::error_code ec;
         fs::path candidate = dir / name;
@@ -616,21 +624,28 @@ static std::string kanji_rules_id() {
     if (script.empty()) return {};
     std::ifstream in(script, std::ios::binary);
     if (!in) return {};
-    unsigned long long h = 1469598103934665603ULL;   // FNV-1a
+    unsigned long long h = 1469598103934665603ULL; // FNV-1a
     char buf[4096];
     while (in.read(buf, sizeof buf) || in.gcount() > 0) {
-        for (std::streamsize i = 0; i < in.gcount(); ++i) { h ^= static_cast<unsigned char>(buf[i]); h *= 1099511628211ULL; }
+        for (std::streamsize i = 0; i < in.gcount(); ++i) {
+            h ^= static_cast<unsigned char>(buf[i]);
+            h *= 1099511628211ULL;
+        }
         if (in.eof()) break;
     }
     char out[32];
-    std::snprintf(out, sizeof out, "1-%016llx", h);   // "1": the version of how the program uses the reader
+    std::snprintf(out, sizeof out, "1-%016llx", h); // "1": the version of how the program uses the reader
     return out;
 }
 
 App::App(Settings* shared, bool audiobook) : audiobook_(audiobook), settings_(shared ? *shared : own_settings_) {
     rd_ = std::make_unique<ReadLyricsState>();
-    FilePrints::get().set_duration_lookup([this](const std::string& path) -> long long {   // (what the tag sweep read, else the file's own header)
-        { std::lock_guard<std::mutex> lk(row_meta_mutex_); const auto it = row_meta_cache_.find(path); if (it != row_meta_cache_.end() && it->second.duration_sec > 0) return static_cast<long long>(it->second.duration_sec * 1000.0); }
+    FilePrints::get().set_duration_lookup([this](const std::string& path) -> long long { // (what the tag sweep read, else the file's own header)
+        {
+            std::lock_guard<std::mutex> lk(row_meta_mutex_);
+            const auto it = row_meta_cache_.find(path);
+            if (it != row_meta_cache_.end() && it->second.duration_sec > 0) return static_cast<long long>(it->second.duration_sec * 1000.0);
+        }
         const uint32_t d = probe_duration_native(path_from_utf8(path));
         return d > 0 ? static_cast<long long>(d) * 1000 : -1;
     });
@@ -662,17 +677,17 @@ App::App(Settings* shared, bool audiobook) : audiobook_(audiobook), settings_(sh
     cv_ = std::make_unique<CvState>();
     cheat_ = std::make_unique<CheatState>();
     if (!shared) settings_ = load_settings();
-    if (!settings_.hotkeys_left_unbound.empty()) {   // a new command whose default key was taken in this config: say so once
+    if (!settings_.hotkeys_left_unbound.empty()) { // a new command whose default key was taken in this config: say so once
         std::string l;
         for (const auto& u : settings_.hotkeys_left_unbound) l += (l.empty() ? "" : ", ") + u;
         status_line_ = "new command without a key: " + l + " -- give it one in Settings -> REFERENCE";
         ConsoleLog::instance().log_basic(status_line_);
         settings_.hotkeys_left_unbound.clear();
     }
-    translit_set_learned_file(path_utf8(config_path().parent_path() / "kanji_readings_learned.txt"));   // what was learned before (tags, folders, MusicBrainz)
-    translit_set_kanji_cache_file(path_utf8(config_path().parent_path() / "kanji_readings_cache.txt"),   // what pykakasi read before ...
-                                  kanji_rules_id());                                                  // ... as long as the reader's rules are the same
-    translit_load_readings(path_utf8(config_path().parent_path() / "kanji_readings.txt"));   // the user's reading dictionary (Latin letters display)
+    translit_set_learned_file(path_utf8(config_path().parent_path() / "kanji_readings_learned.txt")); // what was learned before (tags, folders, MusicBrainz)
+    translit_set_kanji_cache_file(path_utf8(config_path().parent_path() / "kanji_readings_cache.txt"), // what pykakasi read before ...
+                                  kanji_rules_id()); // ... as long as the reader's rules are the same
+    translit_load_readings(path_utf8(config_path().parent_path() / "kanji_readings.txt")); // the user's reading dictionary (Latin letters display)
     // Still the colours of a built-in theme as an earlier version had them (with terminal-dependent colours 1-15 and empty
     // text colours)? Then the theme's fixed colours, which look the same in every terminal (see themes::renewed_builtins()).
     for (const auto& [was, now] : themes::renewed_builtins()) {
@@ -685,73 +700,69 @@ App::App(Settings* shared, bool audiobook) : audiobook_(audiobook), settings_(sh
     // ask where a download would go. Empty config = default cache folder,
     // which is what set_download_dir() restores on its own.
     cache_.set_download_dir(path_from_utf8(settings_.download_folder));
-    {   // the library folders count as "no artist" for the lists built from a path (before the first scan has told them)
+    { // the library folders count as "no artist" for the lists built from a path (before the first scan has told them)
         std::vector<std::string> dirs = settings_.local_music_paths;
         if (!settings_.download_folder.empty()) dirs.push_back(settings_.download_folder);
         dirs.push_back(path_utf8(cache_.cache_dir()));
         if (audiobook_) dirs = {settings_.audiobook_path};
         set_library_root_dirs(dirs);
     }
-    if (audiobook_) history_.set_file_name("reading_history.json");   // the reading history is a file of its own
+    if (audiobook_) history_.set_file_name("reading_history.json"); // the reading history is a file of its own
     history_.set_dir(settings_.history_path);
     history_.load(); // listening history: a missing/corrupt file is not fatal (see HistoryStore::load)
     set_emoji_mode(settings_.emoji_mode);
     player_.set_stereo(settings_.stereo);
     player_.set_pause_fade(settings_.pause_fade);
     apply_fade_options();
-    player_.set_device(settings_.audio_device);   // the sound output (Settings -> GENERAL -> AUDIO "Choose Audio Device")
+    player_.set_device(settings_.audio_device); // the sound output (Settings -> GENERAL -> AUDIO "Choose Audio Device")
     adev_->applied = settings_.audio_device;
-    player_.set_normalization(settings_.normalize,
-                              static_cast<float>(settings_.normalize_target_lufs),
-                              static_cast<float>(settings_.normalize_max_boost_db));
+    player_.set_normalization(settings_.normalize, static_cast<float>(settings_.normalize_target_lufs), static_cast<float>(settings_.normalize_max_boost_db));
     eq_apply();
     lyrics_.script = find_lyrics_script();
     fast_search_script_ = find_fast_search_script();
     meta_->script = find_scripts_file("fetch_meta.py"); // AcoustID helper for Mode::MetaEdit
-    cf_->script = find_scripts_file("fetch_cover.py");  // MusicBrainz / Cover Art Archive helper for Mode::CoverFetch
+    cf_->script = find_scripts_file("fetch_cover.py"); // MusicBrainz / Cover Art Archive helper for Mode::CoverFetch
     name_lookup_script_ = find_scripts_file("lookup_artist_name.py");
     kanji_->script = find_scripts_file("kanji_reading.py");
     translate_script_ = find_scripts_file("translate_lyrics.py"); // lyrics translation of Mode::ReadLyrics
     export_fpcalc_to_scripts(); // ...and the fpcalc it runs (see why there)
 
-    if (!audiobook_) {   // (the audio book player only looks at the AUDIO BOOK PATH: library_roots())
-    // The cache folder is added to the library paths here, once per launch. The list is saved back to
-    // config.txt on quit, so it must not gain a duplicate entry each time: the whole list is de-duplicated
-    // first (order kept, so the saved file does not get reshuffled). LocalSource::scan() also skips
-    // files it has already seen.
-    {
-        std::vector<std::string> deduped;
-        deduped.reserve(settings_.local_music_paths.size());
-        for (const auto& p : settings_.local_music_paths) {
-            if (std::find(deduped.begin(), deduped.end(), p) == deduped.end()) deduped.push_back(p);
+    if (!audiobook_) { // (the audio book player only looks at the AUDIO BOOK PATH: library_roots())
+        // The cache folder is added to the library paths here, once per launch. The list is saved back to
+        // config.txt on quit, so it must not gain a duplicate entry each time: the whole list is de-duplicated
+        // first (order kept, so the saved file does not get reshuffled). LocalSource::scan() also skips
+        // files it has already seen.
+        {
+            std::vector<std::string> deduped;
+            deduped.reserve(settings_.local_music_paths.size());
+            for (const auto& p : settings_.local_music_paths) {
+                if (std::find(deduped.begin(), deduped.end(), p) == deduped.end()) deduped.push_back(p);
+            }
+            settings_.local_music_paths = std::move(deduped);
         }
-        settings_.local_music_paths = std::move(deduped);
-    }
 
-    // Inject the cache directory into local music paths so streamed songs
-    // automatically appear in the local view for seamless offline playback
-    // -- only if it isn't already there (see the dedup note just above).
-    std::string cache_dir_str = path_utf8(cache_.cache_dir());
-    if (std::find(settings_.local_music_paths.begin(), settings_.local_music_paths.end(), cache_dir_str)
-        == settings_.local_music_paths.end()) {
-        settings_.local_music_paths.push_back(cache_dir_str);
+        // Inject the cache directory into local music paths so streamed songs
+        // automatically appear in the local view for seamless offline playback
+        // -- only if it isn't already there (see the dedup note just above).
+        std::string cache_dir_str = path_utf8(cache_.cache_dir());
+        if (std::find(settings_.local_music_paths.begin(), settings_.local_music_paths.end(), cache_dir_str) == settings_.local_music_paths.end()) {
+            settings_.local_music_paths.push_back(cache_dir_str);
+        }
+        // And the configured download folder, for the same reason: whatever
+        // yt-dlp writes has to be scannable without a second LocalMusicPath
+        // line, which is what the DOWNLOAD PATH setting promises. Skipped
+        // while it is still the default -- that IS the cache dir just above.
+        std::string download_dir_str = path_utf8(cache_.download_dir());
+        if (download_dir_str != cache_dir_str &&
+            std::find(settings_.local_music_paths.begin(), settings_.local_music_paths.end(), download_dir_str) == settings_.local_music_paths.end()) {
+            settings_.local_music_paths.push_back(download_dir_str);
+        }
     }
-    // And the configured download folder, for the same reason: whatever
-    // yt-dlp writes has to be scannable without a second LocalMusicPath
-    // line, which is what the DOWNLOAD PATH setting promises. Skipped
-    // while it is still the default -- that IS the cache dir just above.
-    std::string download_dir_str = path_utf8(cache_.download_dir());
-    if (download_dir_str != cache_dir_str
-        && std::find(settings_.local_music_paths.begin(), settings_.local_music_paths.end(), download_dir_str)
-               == settings_.local_music_paths.end()) {
-        settings_.local_music_paths.push_back(download_dir_str);
-    }
-
-    }
-    local_source_.set_include_video(true);   // (video files are part of the library whatever the Video mode says: their sound plays and they are listed as tracks)
-    local_view_.clear();   // (its positions belong to the old list)
+    local_source_.set_include_video(
+        true); // (video files are part of the library whatever the Video mode says: their sound plays and they are listed as tracks)
+    local_view_.clear(); // (its positions belong to the old list)
     all_local_tracks_ = local_source_.scan(library_roots(), &local_scan_diagnostics_);
-    exclude_book_files(all_local_tracks_);   // the audio books are not part of the music library
+    exclude_book_files(all_local_tracks_); // the audio books are not part of the music library
     scanned_book_path_ = settings_.audiobook_path;
     {
         std::vector<uint32_t> all_ids(all_local_tracks_.size());
@@ -760,7 +771,7 @@ App::App(Settings* shared, bool audiobook) : audiobook_(audiobook), settings_(sh
     }
     rebuild_local_copy_index();
     release_free_memory();
-    if (audiobook_) book_refresh_view();   // the left pane lists the books
+    if (audiobook_) book_refresh_view(); // the left pane lists the books
     launch_row_meta_resolver();
     start_device_worker();
 }
@@ -768,16 +779,31 @@ App::App(Settings* shared, bool audiobook) : audiobook_(audiobook), settings_(sh
 
 // Names of the modifier combinations that can be bound (terminal_ui.h has no plain character for them). "ALT+L" is
 // the OPTION key on a Mac; the label shown for it follows the platform (pretty_key()).
-struct NamedComboKey { const char* name; int code; };
+struct NamedComboKey {
+    const char* name;
+    int code;
+};
 static const NamedComboKey kComboKeys[] = {
-    {"ALT+L", kKeyAltL}, {"ALT+C", kKeyAltC}, {"ALT+V", kKeyAltV}, {"ALT+G", kKeyAltG}, {"ALT+W", kKeyAltW}, {"CTRL+L", kKeyCtrlL}, {"CTRL+SHIFT+U", kKeyCtrlShiftU}, {"CTRL+SHIFT+Z", kKeyCtrlShiftZ},
-    {"CTRL+T", kKeyCtrlT}, {"CTRL+Z", kKeyCtrlZ}, {"CTRL+G", kKeyCtrlG}, {"CTRL+W", kKeyCtrlW}, {"CTRL+E", kKeyCtrlE},
-    {"°", kKeyDegree},   // SHIFT+^ on a German keyboard: two UTF-8 bytes, joined into one key by poll_key()
+    {"ALT+L", kKeyAltL},
+    {"ALT+C", kKeyAltC},
+    {"ALT+V", kKeyAltV},
+    {"ALT+G", kKeyAltG},
+    {"ALT+W", kKeyAltW},
+    {"CTRL+L", kKeyCtrlL},
+    {"CTRL+SHIFT+U", kKeyCtrlShiftU},
+    {"CTRL+SHIFT+Z", kKeyCtrlShiftZ},
+    {"CTRL+T", kKeyCtrlT},
+    {"CTRL+Z", kKeyCtrlZ},
+    {"CTRL+G", kKeyCtrlG},
+    {"CTRL+W", kKeyCtrlW},
+    {"CTRL+E", kKeyCtrlE},
+    {"°", kKeyDegree}, // SHIFT+^ on a German keyboard: two UTF-8 bytes, joined into one key by poll_key()
 };
 
 // "" when `key` is not one of the bindable combinations.
 std::string combo_key_name(int key) {
-    for (const auto& c : kComboKeys) if (c.code == key) return c.name;
+    for (const auto& c : kComboKeys)
+        if (c.code == key) return c.name;
     return "";
 }
 
@@ -806,7 +832,8 @@ int App::hotkey_string_to_key(const std::string& s) {
     if (s == "SPACE") return ' ';
     if (s == "ESC") return 27;
     if (s == "BACKSPACE") return 127;
-    for (const auto& c : kComboKeys) if (s == c.name) return c.code;
+    for (const auto& c : kComboKeys)
+        if (s == c.name) return c.code;
     if (s.size() == 1) return static_cast<int>(s[0]);
     return 0;
 }
@@ -848,7 +875,7 @@ std::string App::hotkey_conflict(const std::string& key_str, const std::string& 
     for (const auto& [action, val] : settings_.hotkeys) {
         if (action == except_action) continue;
         if ((is_size(action) && is_mode(except_action)) || (is_mode(action) && is_size(except_action))) continue;
-        if (shares_shift_b(action, except_action)) continue;   // one key, three places
+        if (shares_shift_b(action, except_action)) continue; // one key, three places
         if (val == key_str) return action;
     }
     return "";
@@ -888,7 +915,7 @@ bool App::main_lyrics_translation_possible(std::string* label) const {
 bool App::video_lyrics_translation_possible(std::string* label) const {
     if (audiobook_ || !has_track_ || !settings_.lyrics_on()) return false;
     if (!video_full_ && !(mode_ == Mode::Browse && settings_.video_mode && settings_.video_view)) return false;
-    if (video_lyr_mode_for(current_.path) == 0) return false;   // (no lyric line shown: only the Latin letters switch)
+    if (video_lyr_mode_for(current_.path) == 0) return false; // (no lyric line shown: only the Latin letters switch)
     std::vector<LyricLine> lines;
     {
         std::lock_guard<std::mutex> lock(lyrics_.mutex);
@@ -910,36 +937,45 @@ void App::main_translit_key() {
     const auto hk = settings_.hotkeys.find("HKeyTranslit");
     const std::string key = hk != settings_.hotkeys.end() && !hk->second.empty() ? pretty_key(hk->second) : std::string("\"");
     const bool vid = video_lyrics_translation_possible(&label);
-    if (video_full_ && !current_.path.empty()) {   // the big video overlay: the same stops as in the video view, plus "no lyrics" at the end (as TAB has it)
+    if (video_full_ && !current_.path.empty()) { // the big video overlay: the same stops as in the video view, plus "no lyrics" at the end (as TAB has it)
         VideoTrackOpts o = cover_track_video_opts(path_utf8(current_.path));
         const int vmode = video_lyr_mode_for(current_.path);
         const std::string what = "full screen video: ";
         const std::string tr = "translation" + (label.empty() ? std::string() : " (" + label + ")");
-        auto set_mode = [&](int m) { o.lyrics = m; set_cover_track_video_opts(path_utf8(current_.path), o); video_pic_key_.clear(); };
+        auto set_mode = [&](int m) {
+            o.lyrics = m;
+            set_cover_track_video_opts(path_utf8(current_.path), o);
+            video_pic_key_.clear();
+        };
         const bool tr_now = vid && vmode >= 2;
-        if (vmode == 0) {                                   // no lyrics -> the lyrics as they are
+        if (vmode == 0) { // no lyrics -> the lyrics as they are
             if (settings_.latin_letters) toggle_latin_letters();
             set_mode(1);
             status_line_ = what + "the lyric line is shown -- " + key + " again: in Latin letters";
-        } else if (tr_now && settings_.latin_letters) {     // Latin letters + the translation -> no lyrics
+        } else if (tr_now && settings_.latin_letters) { // Latin letters + the translation -> no lyrics
             toggle_latin_letters();
             set_mode(0);
             status_line_ = what + "no lyrics -- " + key + " again: the lyrics as they are";
-        } else if (tr_now) {                                // the lyrics + the translation -> in Latin letters + the translation
+        } else if (tr_now) { // the lyrics + the translation -> in Latin letters + the translation
             toggle_latin_letters();
             status_line_ = what + "in Latin letters + the " + tr + " -- " + key + " again: no lyrics";
-        } else if (settings_.latin_letters) {               // in Latin letters -> (with a saved translation: the lyrics + it, else) no lyrics
+        } else if (settings_.latin_letters) { // in Latin letters -> (with a saved translation: the lyrics + it, else) no lyrics
             toggle_latin_letters();
-            if (vid) { set_mode(2); status_line_ = what + "the lyrics + the " + tr + " -- " + key + " again: in Latin letters + the translation"; }
-            else { set_mode(0); status_line_ = what + "no lyrics -- " + key + " again: the lyrics as they are"; }
-        } else {                                            // the lyrics as they are -> in Latin letters
+            if (vid) {
+                set_mode(2);
+                status_line_ = what + "the lyrics + the " + tr + " -- " + key + " again: in Latin letters + the translation";
+            } else {
+                set_mode(0);
+                status_line_ = what + "no lyrics -- " + key + " again: the lyrics as they are";
+            }
+        } else { // the lyrics as they are -> in Latin letters
             toggle_latin_letters();
             status_line_ = what + "in Latin letters -- " + key + " again: " + (vid ? "the lyrics + the translation" : "no lyrics");
         }
         force_redraw_ = true;
         return;
     }
-    if (!vid && !main_lyrics_translation_possible(&label)) {   // (no lyrics with a translation on the screen: the plain Latin letters switch)
+    if (!vid && !main_lyrics_translation_possible(&label)) { // (no lyrics with a translation on the screen: the plain Latin letters switch)
         main_lyr_tr_ = false;
         toggle_latin_letters();
         return;
@@ -947,7 +983,10 @@ void App::main_translit_key() {
     const int vmode = vid ? video_lyr_mode_for(current_.path) : 0;
     const bool tr_now = vid ? vmode >= 2 : main_lyr_tr_;
     auto set_tr = [&](bool on) {
-        if (!vid) { main_lyr_tr_ = on; return; }
+        if (!vid) {
+            main_lyr_tr_ = on;
+            return;
+        }
         VideoTrackOpts o = cover_track_video_opts(path_utf8(current_.path));
         o.lyrics = on ? (vmode == 3 ? 3 : 2) : 1;
         set_cover_track_video_opts(path_utf8(current_.path), o);
@@ -955,18 +994,18 @@ void App::main_translit_key() {
     };
     const std::string tr = "translation" + (label.empty() ? std::string() : " (" + label + ")");
     const std::string what = vid ? "Video lyrics: " : "Lyrics: ";
-    if (tr_now && settings_.latin_letters) {            // the fourth stop -> the lyrics as they are
+    if (tr_now && settings_.latin_letters) { // the fourth stop -> the lyrics as they are
         set_tr(false);
         toggle_latin_letters();
         status_line_ = what + "as they are -- " + key + " again: in Latin letters";
-    } else if (tr_now) {                                // the third stop -> in Latin letters + the translation
+    } else if (tr_now) { // the third stop -> in Latin letters + the translation
         toggle_latin_letters();
         status_line_ = what + "in Latin letters + the " + tr + " -- " + key + " again: the lyrics as they are";
-    } else if (settings_.latin_letters) {               // the second stop -> the lyrics + the translation
+    } else if (settings_.latin_letters) { // the second stop -> the lyrics + the translation
         toggle_latin_letters();
         set_tr(true);
         status_line_ = what + "the lyrics + the " + tr + " -- " + key + " again: in Latin letters + the translation";
-    } else {                                            // the first stop -> in Latin letters
+    } else { // the first stop -> in Latin letters
         toggle_latin_letters();
         status_line_ = what + "in Latin letters -- " + key + " again: the lyrics + the translation";
     }
@@ -1007,21 +1046,20 @@ void App::log_event(const std::string& msg) {
 // "SHIFT+t" (the key stays "T" in config.txt and while it is being edited); literal labels such as "SHIFT+t" or
 // "CTRL+SHIFT+z" get the same lower-case letter.
 std::string pretty_key(const std::string& k) {
-    if (k == "*") return mode_switch_key_label();   // the characters of the mode keys / karaoke size keys, named for this keyboard (keyboard_layout.h)
+    if (k == "*") return mode_switch_key_label(); // the characters of the mode keys / karaoke size keys, named for this keyboard (keyboard_layout.h)
     if (k == "_") return mode_switch_back_label();
-    if (k == "@SWITCHKEY") return mode_switch_key_label();   // the mode-switch key, named for this keyboard (keyboard_layout.h)
-    if (k == "@SWITCHBACK") return mode_switch_back_label();   // ... and the one that goes back to the previous mode
-    if (k == "(" || k == ")" || k == "=") return symbol_key_label(k);   // SHIFT+8 / SHIFT+9 / SHIFT+0 on a German keyboard
-    if (k == "@KARAOKESIZE") {   // the karaoke size keys * and _, named for this keyboard
+    if (k == "@SWITCHKEY") return mode_switch_key_label(); // the mode-switch key, named for this keyboard (keyboard_layout.h)
+    if (k == "@SWITCHBACK") return mode_switch_back_label(); // ... and the one that goes back to the previous mode
+    if (k == "(" || k == ")" || k == "=") return symbol_key_label(k); // SHIFT+8 / SHIFT+9 / SHIFT+0 on a German keyboard
+    if (k == "@KARAOKESIZE") { // the karaoke size keys * and _, named for this keyboard
         const std::string up = mode_switch_key_label();
         return up + " / " + (up == "*" ? "_" : up == "SHIFT and +" ? "SHIFT and -" : "SHIFT+-");
     }
     if (k.size() == 1 && k[0] >= 'A' && k[0] <= 'Z') return std::string("SHIFT+") + static_cast<char>(k[0] + 32);
     std::string o = k;
-    if (o.rfind("ALT+", 0) == 0) o = std::string(MUISC_ALT_NAME_UC) + o.substr(3);   // ALT, or OPTION on a Mac
-    if (o.size() >= 3 && o[o.size() - 2] == '+' && o[o.size() - 1] >= 'A' && o[o.size() - 1] <= 'Z' &&
-        (k.rfind("CTRL+", 0) == 0 || k.rfind("ALT+", 0) == 0))
-        o[o.size() - 1] = static_cast<char>(o[o.size() - 1] + 32);   // CTRL+L reads CTRL+l, like the SHIFT+x labels
+    if (o.rfind("ALT+", 0) == 0) o = std::string(MOUSIKI_ALT_NAME_UC) + o.substr(3); // ALT, or OPTION on a Mac
+    if (o.size() >= 3 && o[o.size() - 2] == '+' && o[o.size() - 1] >= 'A' && o[o.size() - 1] <= 'Z' && (k.rfind("CTRL+", 0) == 0 || k.rfind("ALT+", 0) == 0))
+        o[o.size() - 1] = static_cast<char>(o[o.size() - 1] + 32); // CTRL+L reads CTRL+l, like the SHIFT+x labels
     size_t p = 0;
     while ((p = o.find("SHIFT+", p)) != std::string::npos) {
         p += 6;
@@ -1035,18 +1073,20 @@ std::string pretty_key(const std::string& k) {
 //   ╭─ TITLE ──────┐  [CURRENT]  ┌──┐  OTHER  ┌───────────...───╮
 //   │              └─────────────┘  └─────────┘                 │
 // Only the two outer top corners are rounded (the box corner glyphs of the settings); the indents are square.
-std::pair<std::string, std::string> menu_tab_strip(int W, const std::string& title, const std::vector<std::string>& labels,
-                                                   int cur, const std::string& top_ansi, const std::string& bot_ansi,
-                                                   const std::string& corner_ul, const std::string& corner_ur,
-                                                   const std::string& vertical, int min_inner,
-                                                   const std::string& line2, int line2_cols,
-                                                   const std::string& tab_cur, const std::string& tab_oth) {
+std::pair<std::string, std::string> menu_tab_strip(int W, const std::string& title, const std::vector<std::string>& labels, int cur,
+                                                   const std::string& top_ansi, const std::string& bot_ansi, const std::string& corner_ul,
+                                                   const std::string& corner_ur, const std::string& vertical, int min_inner, const std::string& line2,
+                                                   int line2_cols, const std::string& tab_cur, const std::string& tab_oth) {
     const std::string R = "\x1b[0m";
-    auto rep = [](const std::string& s, int n) { std::string o; for (int i = 0; i < n; ++i) o += s; return o; };
+    auto rep = [](const std::string& s, int n) {
+        std::string o;
+        for (int i = 0; i < n; ++i) o += s;
+        return o;
+    };
     const std::string Hz = "\u2500";
     const int tw0 = display_width(title);
     const int n0 = static_cast<int>(labels.size());
-    int tabs_w = 2;   // exactly one tab carries the two "[ ]" characters
+    int tabs_w = 2; // exactly one tab carries the two "[ ]" characters
     for (const auto& l : labels) tabs_w += display_width(l) + 4;
     tabs_w += 4 * std::max(0, n0 - 1);
     const int natural = 1 + 1 + tw0 + 1 + std::max(5, 20 - (tw0 + 3));
@@ -1055,9 +1095,9 @@ std::pair<std::string, std::string> menu_tab_strip(int W, const std::string& tit
     const int dashes = first_inner - (1 + 1 + tw0 + 1);
     std::string top = top_ansi + corner_ul + "\u2500 " + title + " " + rep(Hz, dashes) + "\u256e" + R;
     std::string bot = bot_ansi + vertical + R +
-                      (line2.empty() ? std::string(static_cast<size_t>(first_inner), ' ')
-                                     : line2 + std::string(static_cast<size_t>(std::max(0, first_inner - line2_cols)), ' ')) +
-                      bot_ansi + "\u2570" + R;
+        (line2.empty() ? std::string(static_cast<size_t>(first_inner), ' ')
+                       : line2 + std::string(static_cast<size_t>(std::max(0, first_inner - line2_cols)), ' ')) +
+        bot_ansi + "\u2570" + R;
     int used = first_inner + 2;
     const int n = static_cast<int>(labels.size());
     for (int i = 0; i < n; ++i) {
@@ -1093,9 +1133,7 @@ std::pair<std::string, std::string> menu_tab_strip(int W, const std::string& tit
 // were always drawn in. An explicit 0/empty means "no color" like everywhere
 // else, i.e. the terminal's own text color -- an empty prefix, not a stray
 // escape. Callers close the run with "\x1b[0m" themselves.
-std::string legend_sgr(const Settings& s) {
-    return ansi_for(s.legend_color, false);
-}
+std::string legend_sgr(const Settings& s) { return ansi_for(s.legend_color, false); }
 
 // One row of a legend tree table (layout_legend_tree()) in the colours of the Colors tab: the row label ("Move", "Fetch" ...)
 // keeps the HEADER colour, the keys use the LEGEND colour (KEY-CMD) and their descriptions the COMMAND colour. The tree lines
@@ -1111,9 +1149,7 @@ std::string paint_legend(const Settings& s, const std::vector<LegendRow>& rows, 
 // value, a hotkey) and, now, the meta editor's tag fields. The Colors
 // tab's CHANGE row (settings_.change_text_color / change_bg_color);
 // defaults to "7"/"1" (palette white on red).
-std::string change_sgr(const Settings& s) {
-    return ansi_for(s.change_text_color, false) + bg_ansi_for(s.change_bg_color);
-}
+std::string change_sgr(const Settings& s) { return ansi_for(s.change_text_color, false) + bg_ansi_for(s.change_bg_color); }
 
 // Keeps at most (term_rows - 1) lines of `frame` (the -1 leaves the
 // terminal's last row untouched, so the final line's trailing '\n' can
@@ -1130,21 +1166,24 @@ std::string App::clamp_output_rows(const std::string& frame, int term_rows) cons
     for (size_t i = 0; i < frame.size(); ++i) {
         if (frame[i] == '\n') {
             ++newlines_seen;
-            if (newlines_seen >= max_lines) { keep = i + 1; break; }
+            if (newlines_seen >= max_lines) {
+                keep = i + 1;
+                break;
+            }
         }
     }
     // BorderGradient=smooth: every frame leaves through here, so this is where the border lines get their row's colour
     // (the cursor-positioned Settings screens do their own gradient and have no line breaks).
     if (settings_.border_smooth && newlines_seen >= 2) {
-        static const std::vector<std::string> kGlyphs = {"\u2502", "\u2500", "\u256d", "\u256e", "\u2570", "\u256f", "\u251c", "\u2524", "\u252c", "\u2534", "\u253c", "\u250c", "\u2514"};
+        static const std::vector<std::string> kGlyphs = {"\u2502", "\u2500", "\u256d", "\u256e", "\u2570", "\u256f", "\u251c",
+                                                         "\u2524", "\u252c", "\u2534", "\u253c", "\u250c", "\u2514"};
         std::vector<std::string> glyphs = kGlyphs;
-        for (const std::string* g : {&settings_.box_upper_left, &settings_.box_upper_right, &settings_.box_lower_left,
-                                     &settings_.box_lower_right, &settings_.box_vertical, &settings_.box_horizontal})
+        for (const std::string* g : {&settings_.box_upper_left, &settings_.box_upper_right, &settings_.box_lower_left, &settings_.box_lower_right,
+                                     &settings_.box_vertical, &settings_.box_horizontal})
             if (!g->empty()) glyphs.push_back(*g);
         const std::string top = ansi_for(settings_.border_color, false), bottom = ansi_for(settings_.border_color_bottom, false);
-        return border_gradient::apply(frame.substr(0, keep), top, bottom, glyphs, [&](float t) {
-            return gradient_ansi(settings_.border_color, settings_.border_color_bottom, t, false);
-        });
+        return border_gradient::apply(frame.substr(0, keep), top, bottom, glyphs,
+                                      [&](float t) { return gradient_ansi(settings_.border_color, settings_.border_color_bottom, t, false); });
     }
     return keep == frame.size() ? frame : frame.substr(0, keep); // already within budget, or cut to it
 }
@@ -1161,17 +1200,26 @@ void App::run_poll_terminal(TerminalIO& term, bool& gfx_shown) {
     // the protocol setting changes
     // (the cover is a picture in the cover looks 0-4 -- the default is 2 -- so the terminal is asked at the start whatever the oscilloscope / spectrogram styles are: before, with braille styles the cover stayed braille until an image style was chosen once)
     // (the Settings previews, the meta editor and the cover fetch show pictures too: with braille styles in use nothing had asked the terminal yet, so they fell back to braille)
-    const bool pictures_wanted = mode_ == Mode::Settings || mode_ == Mode::ColorEdit || mode_ == Mode::MetaEdit || mode_ == Mode::CoverFetch || mode_ == Mode::VideoFetch;
-    if ((settings_.osci_style == 1 || settings_.spectro.style == 1 || audiobook_ || pictures_wanted || settings_.cover_mode <= 4) && gfxs_.probed_pref != settings_.gfx_protocol) {
-        if (gfx_shown) { write_frame(gfx_clear(gfxs_.proto)); gfx_shown = false; }
+    const bool pictures_wanted =
+        mode_ == Mode::Settings || mode_ == Mode::ColorEdit || mode_ == Mode::MetaEdit || mode_ == Mode::CoverFetch || mode_ == Mode::VideoFetch;
+    if ((settings_.osci_style == 1 || settings_.spectro.style == 1 || audiobook_ || pictures_wanted || settings_.cover_mode <= 4) &&
+        gfxs_.probed_pref != settings_.gfx_protocol) {
+        if (gfx_shown) {
+            write_frame(gfx_clear(gfxs_.proto));
+            gfx_shown = false;
+        }
         gfxs_.proto = gfx_probe(settings_.gfx_protocol);
         gfxs_.probed_pref = settings_.gfx_protocol;
-        {   // what was detected, for the console log: the first thing to look at when a terminal misbehaves
-            auto env = [](const char* n) { const char* v = std::getenv(n); return std::string(v ? v : "-"); };
+        { // what was detected, for the console log: the first thing to look at when a terminal misbehaves
+            auto env = [](const char* n) {
+                const char* v = std::getenv(n);
+                return std::string(v ? v : "-");
+            };
             int cwp = 0, chp = 0;
             gfx_cell_pixels(settings_.cell_pixels, cwp, chp);
-            ConsoleLog::instance().log_basic("terminal: TERM=" + env("TERM") + " TERM_PROGRAM=" + env("TERM_PROGRAM") + " WT_SESSION=" + (std::getenv("WT_SESSION") ? "yes" : "no") +
-                                             " MOUSIKI_GFX=" + env("MOUSIKI_GFX") + "; pictures: " + gfx_name(gfxs_.proto) + " (setting '" + settings_.gfx_protocol + "'); a cell is " +
+            ConsoleLog::instance().log_basic("terminal: TERM=" + env("TERM") + " TERM_PROGRAM=" + env("TERM_PROGRAM") +
+                                             " WT_SESSION=" + (std::getenv("WT_SESSION") ? "yes" : "no") + " MOUSIKI_GFX=" + env("MOUSIKI_GFX") +
+                                             "; pictures: " + gfx_name(gfxs_.proto) + " (setting '" + settings_.gfx_protocol + "'); a cell is " +
                                              std::to_string(cwp) + "x" + std::to_string(chp) + " px");
         }
     }
@@ -1198,43 +1246,37 @@ void App::run_poll_terminal(TerminalIO& term, bool& gfx_shown) {
     // of an edit, a prompt), and leaving the flag stuck would mean
     // Ctrl+C no longer quits the app. Same key set both platforms, see
     // win_poll_key()/poll_key() for how it arrives as kKeyCtrlC/X/V.
-    const bool playlist_text_field =
-        mode_ == Mode::Playlist &&
-        ((playlist_->export_open && playlist_->export_field == 0) ||
-         (playlist_->import_open && playlist_->import_field == 0) ||
+    const bool playlist_text_field = mode_ == Mode::Playlist &&
+        ((playlist_->export_open && playlist_->export_field == 0) || (playlist_->import_open && playlist_->import_field == 0) ||
          (!playlist_->export_open && !playlist_->import_open &&
-          ((playlist_->tab == 0 && playlist_->edit_focus <= 1) ||
-           (playlist_->tab == 1 && playlist_->manage_focus == 0))));
-    set_text_entry(mode_ == Mode::Search ||
-                   mode_ == Mode::ColorEdit ||
-                   (mode_ == Mode::BulkAdd && !bulk_->add_results_ready) ||
-                   (mode_ == Mode::QueueToPlaylist && qtp_->stage >= 1) ||
-                   (mode_ == Mode::RetryLyrics && rl_->rl_text_ptr(rl_->focus) != nullptr) ||
-                   (mode_ == Mode::ReadLyrics && rd_->add_open) ||   // add lyrics manually: the search fields (and CTRL+c clears the choice)
-                   (mode_ == Mode::ReadLyrics && rd_->te_open && rd_->te_focus == 0 && !rd_->te_ask && !rd_->te_new_ask) ||   // the translation editor (CTRL+c copies)
-                   (audiobook_ && book_->note_edit && book_->note_typing && !book_->note_discard_ask) ||   // the note editor (CTRL+c copies)
-                   (audiobook_ && book_->note_shown && !book_->note_edit) ||                            // a note in the field: CTRL+c copies it
-                   (audiobook_ && mode_ == Mode::BookOverlay && book_->ov_kind == BookOv::Notes) ||     // the notes overlay (list, path fields, editor)
-                   (mode_ == Mode::Cheatsheet && cheat_->searching) ||
-                   (mode_ == Mode::Settings && ssearch_.active) ||
-                   (mode_ == Mode::Wizard && wizard_->st.searching) ||
-                   (mode_ == Mode::MetaEdit && meta_->tab == 0 &&
-                    (meta_->focus == 0 || meta_->focus == 2)) ||
-                   (mode_ == Mode::CoverFetch && cf_->tab == 0 && cf_->focus == 0) ||
-                   (mode_ == Mode::VideoFetch && (vfs_->focus == 0 || vf_.running)) ||   // (CTRL+c cancels a running download)
-                   mode_ == Mode::VideoLink ||                                          // (CTRL+c clears the choice; a search field is in use)
-                   mode_ == Mode::VideoSearch ||
-                   (mode_ == Mode::CliScripts && cliov_ && (cliov_->focus == 1 || cliov_->filtering || cliov_->prompt != 0)) ||   // the script editor (CTRL+c / x / v: text and whole lines)
-                   playlist_text_field);
+          ((playlist_->tab == 0 && playlist_->edit_focus <= 1) || (playlist_->tab == 1 && playlist_->manage_focus == 0))));
+    set_text_entry(
+        mode_ == Mode::Search || mode_ == Mode::ColorEdit || (mode_ == Mode::BulkAdd && !bulk_->add_results_ready) ||
+        (mode_ == Mode::QueueToPlaylist && qtp_->stage >= 1) || (mode_ == Mode::RetryLyrics && rl_->rl_text_ptr(rl_->focus) != nullptr) ||
+        (mode_ == Mode::ReadLyrics && rd_->add_open) || // add lyrics manually: the search fields (and CTRL+c clears the choice)
+        (mode_ == Mode::ReadLyrics && rd_->te_open && rd_->te_focus == 0 && !rd_->te_ask && !rd_->te_new_ask) || // the translation editor (CTRL+c copies)
+        (audiobook_ && book_->note_edit && book_->note_typing && !book_->note_discard_ask) || // the note editor (CTRL+c copies)
+        (audiobook_ && book_->note_shown && !book_->note_edit) || // a note in the field: CTRL+c copies it
+        (audiobook_ && mode_ == Mode::BookOverlay && book_->ov_kind == BookOv::Notes) || // the notes overlay (list, path fields, editor)
+        (mode_ == Mode::Cheatsheet && cheat_->searching) || (mode_ == Mode::Settings && ssearch_.active) || (mode_ == Mode::Wizard && wizard_->st.searching) ||
+        (mode_ == Mode::Settings && scrobble_ov_.open && scrobble_ui::typing(scrobble_ov_)) || // the token / API key field (CTRL+v pastes)
+        (mode_ == Mode::MetaEdit && meta_->tab == 0 && (meta_->focus == 0 || meta_->focus == 2)) ||
+        (mode_ == Mode::CoverFetch && cf_->tab == 0 && cf_->focus == 0) ||
+        (mode_ == Mode::VideoFetch && (vfs_->focus == 0 || vf_.running)) || // (CTRL+c cancels a running download)
+        mode_ == Mode::VideoLink || // (CTRL+c clears the choice; a search field is in use)
+        mode_ == Mode::VideoSearch ||
+        (mode_ == Mode::CliScripts && cliov_ &&
+         (cliov_->focus == 1 || cliov_->filtering || cliov_->prompt != 0)) || // the script editor (CTRL+c / x / v: text and whole lines)
+        playlist_text_field);
 
     for (int key = term.poll_key(); key != 0; key = term.poll_key()) {
         const bool in_settings = mode_ == Mode::Settings || mode_ == Mode::ColorEdit;
-        if (in_settings) status_line_.clear();   // a message stays until the next key; then the "unsaved changes" note shows again
+        if (in_settings) status_line_.clear(); // a message stays until the next key; then the "unsaved changes" note shows again
         last_input_ = std::chrono::steady_clock::now();
         handle_key(key);
         if (mode_ == Mode::Settings || mode_ == Mode::ColorEdit) settings_update_dirty();
     }
-    flush_live_search_preview();   // (the typing of this pass: one search for all the keys, before the frame is drawn)
+    flush_live_search_preview(); // (the typing of this pass: one search for all the keys, before the frame is drawn)
 }
 
 // One pass of the main loop, part 2: the background jobs, the playback clock, the animations and the listening history.
@@ -1245,8 +1287,9 @@ void App::run_poll_terminal(TerminalIO& term, bool& gfx_shown) {
 bool App::spectro_keep_analysing(bool on_screen) {
     const auto now = std::chrono::steady_clock::now();
     if (on_screen || spectro_.hidden_since == std::chrono::steady_clock::time_point{}) spectro_.hidden_since = now;
-    const SpectroKeep k = spectro_keep_policy(has_track_, settings_.effective_spectro_history(), on_screen, std::chrono::duration<double>(now - spectro_.hidden_since).count());
-    if (k.release) spectro().release();   // (nothing to do when nothing is held)
+    const SpectroKeep k =
+        spectro_keep_policy(has_track_, settings_.effective_spectro_history(), on_screen, std::chrono::duration<double>(now - spectro_.hidden_since).count());
+    if (k.release) spectro().release(); // (nothing to do when nothing is held)
     return k.analyse;
 }
 
@@ -1265,37 +1308,41 @@ void App::run_tick() {
         pcm_cut_noted_ = current_.pcm.get();
         const int mins = static_cast<int>(current_.pcm->capacity_frames() / static_cast<size_t>(std::max(1, current_.pcm->sample_rate)) / 60);
         const bool can_reload = has_track_ && current_.is_local && !current_.pcm->windowed && !load_in_progress_.load();
-        if (can_reload) {   // the whole track plays: it is loaded again, a window at a time, and goes on at this time
+        if (can_reload) { // the whole track plays: it is loaded again, a window at a time, and goes on at this time
             status_line_ = "this track is longer than its file says: loading it again, to play all of it";
             ConsoleLog::instance().log_basic("audio: " + status_line_);
             reload_current_audio(/*windowed=*/true);
         } else {
             status_line_ = "this track is longer than its file says: only its first " + std::to_string(std::max(1, mins)) +
-                           " minutes play -- converting it (e.g. ffmpeg -i in.ext out.mp3) fixes that";
+                " minutes play -- converting it (e.g. ffmpeg -i in.ext out.mp3) fixes that";
             ConsoleLog::instance().log_basic("audio: " + status_line_);
         }
     }
     poll_pending_bulk_add();
     poll_pending_atp();
     libcheck_poll();
-    if (!queue_.empty()) queue_self_heal(false);   // (a slice of the queue every 20 s)
+    if (!queue_.empty()) queue_self_heal(false); // (a slice of the queue every 20 s)
     play_mode_poll();
-    if (!queue_.empty() && (qmp_rev_ != video_rev_ || qmp_n_ != all_local_tracks_.size())) { qmp_rev_ = video_rev_; qmp_n_ = all_local_tracks_.size(); queue_merge_pairs(); }
+    if (!queue_.empty() && (qmp_rev_ != video_rev_ || qmp_n_ != all_local_tracks_.size())) {
+        qmp_rev_ = video_rev_;
+        qmp_n_ = all_local_tracks_.size();
+        queue_merge_pairs();
+    }
     borrow_video_tags();
     poll_pending_row_meta_tags();
     poll_pending_meta_fetch(); // AcoustID results -> pending edits
-    poll_cover_fetch();        // the cover fetch overlay: index, fetch list
-    capture_status();          // the status messages go to the history shown in the console overlay
-    poll_kanji_reader();       // kanji of Japanese texts read by pykakasi (when installed), in the background
-    poll_name_lookup();        // the Latin name of an artist in Chinese characters (MusicBrainz, in the background)
-    poll_meta_save();          // the next slice of a running save
-    video_search_poll();       // a finished video search / download
-    video_fetch_poll();        // FETCH VIDEOS: pairings made, the end of a batch
-    if (audiobook_) book_poll();   // the loaded chapter's tags, a running tag save
-    audio_device_apply();           // a changed sound output (overlay, Settings discard, the other mode) reaches the player
-    readlyrics_poll();         // a finished lyrics translation
+    poll_cover_fetch(); // the cover fetch overlay: index, fetch list
+    capture_status(); // the status messages go to the history shown in the console overlay
+    poll_kanji_reader(); // kanji of Japanese texts read by pykakasi (when installed), in the background
+    poll_name_lookup(); // the Latin name of an artist in Chinese characters (MusicBrainz, in the background)
+    poll_meta_save(); // the next slice of a running save
+    video_search_poll(); // a finished video search / download
+    video_fetch_poll(); // FETCH VIDEOS: pairings made, the end of a batch
+    if (audiobook_) book_poll(); // the loaded chapter's tags, a running tag save
+    audio_device_apply(); // a changed sound output (overlay, Settings discard, the other mode) reaches the player
+    readlyrics_poll(); // a finished lyrics translation
     maybe_autosave();
-    remote_poll();             // `mousiki --cmd ...` and the status file
+    remote_poll(); // `mousiki --cmd ...` and the status file
 
     // (The loop does not wait for the writer: a picture is only made and sent when the terminal has taken the one before -- see
     // write_frame_picture_busy() -- so the screen and the keys go on while the terminal swallows a picture.)
@@ -1310,20 +1357,21 @@ void App::run_tick() {
     viz_dt_ = dt;
 
     sync_fallback_playlists();
-    gapless_tick();   // (Gapless Playback: the next track prepared in the last seconds, and the change the player made into it)
+    gapless_tick(); // (Gapless Playback: the next track prepared in the last seconds, and the change the player made into it)
     if (has_track_) {
         player_.poll_elapsed();
         // No auto-advance while a device handoff is still in flight:
         // finished_ belongs to the previous track until play() swaps the
         // new one in (see device_->play_pending_gen).
         if (!advancing_ && device_->play_pending_gen.load() == 0 && player_.finished()) {
-            if (creator_->show) creator_preview_loop(); else advance_track();
+            if (creator_->show) creator_preview_loop();
+            else advance_track();
         }
     }
     creator_preview_tick();
     sleep_timer_tick();
     creator_resume_tick();
-    player_.set_scope_raw(settings_.osci().music);   // oscilloscope music mode: the scopes get the unprocessed signal
+    player_.set_scope_raw(settings_.osci().music); // oscilloscope music mode: the scopes get the unprocessed signal
     apply_processing_options();
     scope_window_sync();
     spectro_window_sync();
@@ -1333,121 +1381,127 @@ void App::run_tick() {
     enforce_visual_switches();
     // Disk only spins while something is actually playing — frozen
     // when idle or paused, per instruction.
-    if (audiobook_) {   // the audio book's own animations: the book moves while a chapter plays, the stack while none is loaded
+    if (audiobook_) { // the audio book's own animations: the book moves while a chapter plays, the stack while none is loaded
         if (has_track_ && !player_.is_paused()) book_->anim_t += dt;
         if (!has_track_) book_->idle_t += dt;
     }
     if (has_track_ && !player_.is_paused()) {
-        angle_ = std::fmod(angle_ + kAngularVelocity *settings_.disk_rotation_speed * dt,
-                           2.0 * 3.14159265358979323846);
+        angle_ = std::fmod(angle_ + kAngularVelocity * settings_.disk_rotation_speed * dt, 2.0 * 3.14159265358979323846);
     }
     // The wizard's welcome disk has an angle of its own: a fixed 0.10,
     // turning whether or not anything is playing, so the first screen a
     // new user sees is never a frozen picture.
-    if (mode_ == Mode::Wizard) {
-        wizard_->angle = std::fmod(wizard_->angle + kAngularVelocity * 0.10 * dt,
-                                  2.0 * 3.14159265358979323846);
-    }
+    if (mode_ == Mode::Wizard) { wizard_->angle = std::fmod(wizard_->angle + kAngularVelocity * 0.10 * dt, 2.0 * 3.14159265358979323846); }
     // Listening history: accrue what was actually heard this frame.
     // Paused time never counts (that's the is_paused() check), and neither
     // does the handover gap between two tracks -- there advancing_ is set
     // or a device handoff is in flight while nothing is really sounding.
     // No-op when no play is live, so it can be called unconditionally.
-    if (has_track_ && !player_.is_paused() && !advancing_ &&
-        device_->play_pending_gen.load() == 0) {
+    if (has_track_ && !player_.is_paused() && !advancing_ && device_->play_pending_gen.load() == 0) {
         history_.add_listened(dt);
+        if (!audiobook_ && history_.live()) scrobble::scrobbler().play_heard(history_.live_listened()); // (queues the scrobble once the play counts)
     }
 }
 
 int App::run() {
-    struct PasteAware { PasteAware() { set_paste_aware(true); } ~PasteAware() { set_paste_aware(false); } } paste_aware_guard;   // (the radio does not handle kKeyPaste: it gets the pasted text as keys)
+    struct PasteAware {
+        PasteAware() { set_paste_aware(true); }
+        ~PasteAware() { set_paste_aware(false); }
+    } paste_aware_guard; // (the radio does not handle kKeyPaste: it gets the pasted text as keys)
     // Coming back from the radio the App is still alive (it was only suspended): nothing is initialised or restored again.
     const bool resuming = suspended_;
     suspended_ = false;
     settings_view_.hifi = settings_.bars_style == 1;
-    settings_view_.book = audiobook_;   // (the settings screen shows this mode's rows)
+    settings_view_.book = audiobook_; // (the settings screen shows this mode's rows)
     remote::start("player");
-    if (!resuming) spawn_bg("tool diagnostics", []() { log_tool_diagnostics(); });   // (which ffmpeg / ffprobe / yt-dlp / python3 will be started, and their versions: in the console log)
+    if (!resuming)
+        spawn_bg("tool diagnostics",
+                 []() { log_tool_diagnostics(); }); // (which ffmpeg / ffprobe / yt-dlp / python3 will be started, and their versions: in the console log)
     if (resuming) sync_after_radio();
-    remote_app_apply();   // the remote app's web server (Settings -> GENERAL -> REMOTE / UPDATES -> Remote App)   // the radio's settings may have changed some of ours meanwhile
+    remote_app_apply(); // the remote app's web server (Settings -> GENERAL -> REMOTE / UPDATES -> Remote App)   // the radio's settings may have changed some of ours meanwhile
+    if (!audiobook_) scrobble::scrobbler().start(background_tasks()); // Settings -> GENERAL -> SCROBBLING (idle while no account is connected)
     bool restored = false;
     if (!resuming) {
-    ConsoleLog::instance().init(settings_.console_verbosity == 1 ? LogVerbosity::Verbose : LogVerbosity::Basic);
-    // Flush what the constructor's local-library scan found before logging
-    // was ready to record it -- see local_scan_diagnostics_'s declaration
-    // for why this can't just be logged from inside scan() directly. Basic
-    // level, not Verbose: "why does my library look wrong" is exactly the
-    // kind of thing someone shouldn't need to raise console_verbosity to see.
-    for (const auto& line : local_scan_diagnostics_) {
-        ConsoleLog::instance().log_basic(line);
-    }
-    {
-        // Verbose-only startup facts -- "what the OS provided" at the
-        // very start of the session, before anything else has run.
+        ConsoleLog::instance().init(settings_.console_verbosity == 1 ? LogVerbosity::Verbose : LogVerbosity::Basic);
+        // Flush what the constructor's local-library scan found before logging
+        // was ready to record it -- see local_scan_diagnostics_'s declaration
+        // for why this can't just be logged from inside scan() directly. Basic
+        // level, not Verbose: "why does my library look wrong" is exactly the
+        // kind of thing someone shouldn't need to raise console_verbosity to see.
+        for (const auto& line : local_scan_diagnostics_) { ConsoleLog::instance().log_basic(line); }
+        {
+            // Verbose-only startup facts -- "what the OS provided" at the
+            // very start of the session, before anything else has run.
 #if defined(_WIN32)
-        ConsoleLog::instance().log_verbose("os: Windows");
+            ConsoleLog::instance().log_verbose("os: Windows");
 #else
-        struct utsname uts{};
-        if (uname(&uts) == 0) {
-            ConsoleLog::instance().log_verbose(std::string("os: ") + uts.sysname + " " + uts.release + " " + uts.machine);
-        }
+            struct utsname uts {};
+            if (uname(&uts) == 0) { ConsoleLog::instance().log_verbose(std::string("os: ") + uts.sysname + " " + uts.release + " " + uts.machine); }
 #endif
-        ConsoleLog::instance().log_verbose("home: " + std::string(std::getenv("HOME") ? std::getenv("HOME") : "(unset)"));
-    }
-
-    // Session snapshot restore -- only when the feature's on. A missing
-    // or corrupt snapshot.json is treated identically to "no snapshot at
-    // all" (load_snapshot() already guards that), so this always falls
-    // back to the normal cold-start behavior on any failure.
-    if (settings_.autosave_enabled && !audiobook_) {   // (the audio book player keeps its place in the .cue files instead)
-        SnapshotData snap;
-        if (load_snapshot(snap)) {
-            restore_snapshot(snap);
-            restored = true;
-            // Consumed exactly once -- see snapshot.h's delete_snapshot()
-            // comment for why this happens right after a successful
-            // restore rather than only at the next autosave/exit.
-            delete_snapshot();
-            log_event("restored previous session");
+            ConsoleLog::instance().log_verbose("home: " + std::string(std::getenv("HOME") ? std::getenv("HOME") : "(unset)"));
         }
-    }
-    if (!restored && !local_view_.empty() && !audiobook_) {
-        selected_ = 0;
-        start_local_track(local_view_[0]);
-    }
-    // Auto-Play off (the default): the track the program opens with is loaded and stands paused at its place (the play / pause key (p) starts it)
-    if (!settings_.auto_play && !audiobook_ && load_in_progress_.load()) autoplay_hold_ = true;
-    // First start after an install: greet with the help wizard. Closing it
-    // writes WizardSeen=true, so this happens exactly once -- and only on a
-    // cold start, never when coming back from the radio (which keeps the
-    // player suspended, not restarted).
-    if (wizard::kEnabled && !settings_.wizard_seen && !audiobook_) wizard_open();
-    }   // !resuming
+
+        // Session snapshot restore -- only when the feature's on. A missing
+        // or corrupt snapshot.json is treated identically to "no snapshot at
+        // all" (load_snapshot() already guards that), so this always falls
+        // back to the normal cold-start behavior on any failure.
+        if (settings_.autosave_enabled && !audiobook_) { // (the audio book player keeps its place in the .cue files instead)
+            SnapshotData snap;
+            if (load_snapshot(snap)) {
+                restore_snapshot(snap);
+                restored = true;
+                // Consumed exactly once -- see snapshot.h's delete_snapshot()
+                // comment for why this happens right after a successful
+                // restore rather than only at the next autosave/exit.
+                delete_snapshot();
+                log_event("restored previous session");
+            }
+        }
+        if (!restored && !local_view_.empty() && !audiobook_) {
+            selected_ = 0;
+            start_local_track(local_view_[0]);
+        }
+        // Auto-Play off (the default): the track the program opens with is loaded and stands paused at its place (the play / pause key (p) starts it)
+        if (!settings_.auto_play && !audiobook_ && load_in_progress_.load()) autoplay_hold_ = true;
+        // First start after an install: greet with the help wizard. Closing it
+        // writes WizardSeen=true, so this happens exactly once -- and only on a
+        // cold start, never when coming back from the radio (which keeps the
+        // player suspended, not restarted).
+        if (wizard::kEnabled && !settings_.wizard_seen && !audiobook_) wizard_open();
+    } // !resuming
 
     TerminalIO term;
-    if (resuming) { quit_ = false; switch_mode_ = false; force_redraw_ = true; }
+    if (resuming) {
+        quit_ = false;
+        switch_mode_ = false;
+        force_redraw_ = true;
+    }
     last_frame_time_ = std::chrono::steady_clock::now();
     last_autosave_at_ = std::chrono::steady_clock::now();
     ConsoleLog::instance().log_verbose("terminal: " + std::to_string(term.rows()) + "x" + std::to_string(term.cols()) + " (rows x cols, raw ioctl)");
 
     std::string last_frame_str;
-    int still_frames = 0;                  // frames in a row that were the same as the one before (Reduce Motion When Paused: a screen that stands still is looked at less often)
-    std::vector<std::string> prev_lines;   // the main screen's lines as last sent (diff_frame_lines)
-    std::string last_floating;             // the overlay part of the last frame
+    int still_frames =
+        0; // frames in a row that were the same as the one before (Reduce Motion When Paused: a screen that stands still is looked at less often)
+    std::vector<std::string> prev_lines; // the main screen's lines as last sent (diff_frame_lines)
+    std::string last_floating; // the overlay part of the last frame
     auto last_frame_written_at = std::chrono::steady_clock::now();
-    auto last_whole_lines_at = std::chrono::steady_clock::now();   // the last frame whose changed lines were all sent whole (not as parts)
+    auto last_whole_lines_at = std::chrono::steady_clock::now(); // the last frame whose changed lines were all sent whole (not as parts)
     bool gfx_shown = false;
     unsigned long gfx_tick = 0;
 
 
-    int false_wakes = 0;           // wake-ups for input in a row that gave no key (see the wait at the end of the loop)
+    int false_wakes = 0; // wake-ups for input in a row that gave no key (see the wait at the end of the loop)
     bool woke_for_input = false;
     while (!quit_) {
-        if (terminal_quit_signalled()) { quit_ = true; break; }   // SIGTERM / SIGHUP: the normal way out, so everything is saved
+        if (terminal_quit_signalled()) {
+            quit_ = true;
+            break;
+        } // SIGTERM / SIGHUP: the normal way out, so everything is saved
         const auto frame_start = std::chrono::steady_clock::now();
         const auto input_before = last_input_;
         run_poll_terminal(term, gfx_shown);
-        if (last_input_ != input_before) false_wakes = 0;                    // a real key: waiting for input works
+        if (last_input_ != input_before) false_wakes = 0; // a real key: waiting for input works
         else if (woke_for_input) ++false_wakes;
         woke_for_input = false;
         run_tick();
@@ -1461,24 +1515,27 @@ int App::run() {
         // the outside. Skip that one frame instead (the next resize event or
         // frame will usually lay out fine), log it, and force a full repaint
         // once rendering works again.
-        terminal_black_background(settings_.black_background);   // Settings -> GENERAL -> TERMINAL (only writes when it changes)
-        terminal_default_text(settings_.list_color);              // text without a colour of its own: the list text colour
+        terminal_black_background(settings_.black_background); // Settings -> GENERAL -> TERMINAL (only writes when it changes)
+        terminal_default_text(settings_.list_color); // text without a colour of its own: the list text colour
         std::string frame_str;
         try {
-            sphere_turning_ = false;   // (set again by the lyrics panel when it draws a turning sphere)
-            milkdrop_drawn_ = false;   // (set by milkdrop_draw())
-            chladni_drawn_ = false;    // (set by the Chladni drawing)
-            gfx3_.active = false;      // (the effect list's own picture: switched on again by fxpick_picture() when it needs the third slot)
+            sphere_turning_ = false; // (set again by the lyrics panel when it draws a turning sphere)
+            milkdrop_drawn_ = false; // (set by milkdrop_draw())
+            chladni_drawn_ = false; // (set by the Chladni drawing)
+            gfx3_.active = false; // (the effect list's own picture: switched on again by fxpick_picture() when it needs the third slot)
             frame_str = render_frame(term);
             t_after_render = std::chrono::steady_clock::now();
-            if (settings_.sharp_corners) {   // (the Settings screen is drawn sharp: with the option on it is the one that is round)
-                if (mode_ == Mode::Settings || mode_ == Mode::ColorEdit) roundify_corners(frame_str); else sharpen_corners(frame_str);
+            if (settings_.sharp_corners) { // (the Settings screen is drawn sharp: with the option on it is the one that is round)
+                if (mode_ == Mode::Settings || mode_ == Mode::ColorEdit) roundify_corners(frame_str);
+                else sharpen_corners(frame_str);
             }
             terminal_font::use_corner_font(settings_.thick_borders > 0);
-            if (settings_.thick_borders > 0)   // (the thick round corners only when their small font could be put in place, else heavy lines with thin round corners)
+            if (settings_.thick_borders >
+                0) // (the thick round corners only when their small font could be put in place, else heavy lines with thin round corners)
                 thicken_borders(frame_str, terminal_font::corner_font_ready() ? 2 : 1);
         } catch (const std::exception& e) {
-            ConsoleLog::instance().log_basic(std::string("render skipped (") + std::to_string(term.cols()) + "x" + std::to_string(term.rows()) + "): " + e.what());
+            ConsoleLog::instance().log_basic(std::string("render skipped (") + std::to_string(term.cols()) + "x" + std::to_string(term.rows()) +
+                                             "): " + e.what());
             force_redraw_ = true;
             std::this_thread::sleep_for(std::chrono::milliseconds(40));
             continue;
@@ -1490,13 +1547,20 @@ int App::run() {
         // replaces the cells under it): the picture then flickers. Only the panel (and its preview picture) is live.
         bool sty_frozen = false;
         {
-            const bool freeze = ((mode_ == Mode::MetaEdit && meta_->sty_from_main) || (mode_ == Mode::VideoSearch && vs_->pic != 0) || (mode_ == Mode::VideoLink && vl_->pic != 0) || (mode_ == Mode::VideoMenu && fxpick_.open && fxpick_pic_ != 0)) && frame_main_len_ != std::string::npos && frame_main_len_ <= frame_str.size();   // (SEARCH YT with a thumbnail picture freezes the main screen too: the line writes of the live screen next to a Sixel picture wipe it)
+            const bool freeze = ((mode_ == Mode::MetaEdit && meta_->sty_from_main) || (mode_ == Mode::VideoSearch && vs_->pic != 0) ||
+                                 (mode_ == Mode::VideoLink && vl_->pic != 0) || (mode_ == Mode::VideoMenu && fxpick_.open && fxpick_pic_ != 0)) &&
+                frame_main_len_ != std::string::npos &&
+                frame_main_len_ <=
+                    frame_str
+                        .size(); // (SEARCH YT with a thumbnail picture freezes the main screen too: the line writes of the live screen next to a Sixel picture wipe it)
             // (the look chosen in the panel is shown behind it at once: the frozen screen is taken again when the look changes)
-            const std::string look_sig = std::to_string(eff_cover_mode()) + "|" + std::to_string(eff_cover_contrast()) + "|" + std::to_string(eff_cover_brightness()) + "|" +
-                                         std::to_string(eff_cover_colors()) + "|" + std::to_string(eff_cover_gsat()) + "|" + std::to_string(eff_cover_vivid()) + "|" + std::to_string(eff_cover_chroma()) + "|" + (settings_.album_cover ? "a" : "d");
+            const std::string look_sig = std::to_string(eff_cover_mode()) + "|" + std::to_string(eff_cover_contrast()) + "|" +
+                std::to_string(eff_cover_brightness()) + "|" + std::to_string(eff_cover_colors()) + "|" + std::to_string(eff_cover_gsat()) + "|" +
+                std::to_string(eff_cover_vivid()) + "|" + std::to_string(eff_cover_chroma()) + "|" + (settings_.album_cover ? "a" : "d");
             if (freeze && (frozen_body_.empty() || frozen_cols_ != term.cols() || frozen_rows_ != term.rows() || frozen_sig_ != look_sig)) {
                 frozen_body_ = frame_str.substr(0, frame_main_len_);
-                frozen_cols_ = term.cols(); frozen_rows_ = term.rows();
+                frozen_cols_ = term.cols();
+                frozen_rows_ = term.rows();
                 frozen_sig_ = look_sig;
             } else if (freeze) {
                 sty_frozen = true;
@@ -1520,7 +1584,7 @@ int App::run() {
         // spectrogram of that hidden screen must not be drawn -- it took the place of their pictures as soon as a track played)
         const bool own_screen = mode_ == Mode::CoverFetch || mode_ == Mode::VideoFetch || (mode_ == Mode::MetaEdit && !meta_->sty_from_main);
         const bool sp_img = main_frame && !own_screen && spectro_.area[0] >= 0 && sp_proto != 0 && !list_overlay_active() && !queue_overlay_active();
-        const bool sp_creator = sp_img && creator_->show;   // the creator's preview has its own spectrogram, settings and picture
+        const bool sp_creator = sp_img && creator_->show; // the creator's preview has its own spectrogram, settings and picture
         // The spectrogram's analysis keeps running while a track is loaded, shown or not (a menu or another view over it, a pause): it
         // is cheap, and the history is there when the picture is opened again -- before, the feed was switched off whenever a frame did not
         // draw it, so what was played meanwhile was missing (gaps after an overlay, an empty picture when opened during a pause).
@@ -1531,14 +1595,25 @@ int App::run() {
         if (spectro_keep_analysing(sp_on_screen)) spectro().update(layout_spectro_on_ ? layout_spectro_ : settings_.spectro);
         else if (!sp_on_screen) spectro().set_visible(false);
         // (the Settings preview's own analysis: its memory goes back as soon as Settings / the colour editor are left)
-        if (mode_ != Mode::Settings && mode_ != Mode::ColorEdit) { if (SpectroAnalyzer* pv = settings_preview_spectro()) pv->release(); }
+        if (mode_ != Mode::Settings && mode_ != Mode::ColorEdit) {
+            if (SpectroAnalyzer* pv = settings_preview_spectro()) pv->release();
+        }
         // the Settings preview box: its spectrogram is a picture too (settings_preview.cpp)
         const bool pv_img = (mode_ == Mode::Settings || mode_ == Mode::ColorEdit) && pv_spectro_area_[0] >= 0 && sp_proto != 0 && settings_preview_spectro();
-        if (frame_str.find("\x1b[2J") != std::string::npos) { spectro_.gfx.invalidate(); creator_->spectro_gfx.invalidate(); pv_spectro_gfx_.invalidate(); }
-        const bool sixel_on = (gfxs_.ok && gfxs_.proto == GfxProto::Sixel && gfx_.active && gfx_.crop < gfx_.cols) || (sp_img && sp_proto == 2) || (pv_img && sp_proto == 2);
-        if (sixel_on && (!gfx_shown || frame_str.find("\x1b[2J") != std::string::npos)) { gfx_.fresh = true; gfx2_.fresh = true; gfx3_.fresh = true; }
+        if (frame_str.find("\x1b[2J") != std::string::npos) {
+            spectro_.gfx.invalidate();
+            creator_->spectro_gfx.invalidate();
+            pv_spectro_gfx_.invalidate();
+        }
+        const bool sixel_on =
+            (gfxs_.ok && gfxs_.proto == GfxProto::Sixel && gfx_.active && gfx_.crop < gfx_.cols) || (sp_img && sp_proto == 2) || (pv_img && sp_proto == 2);
+        if (sixel_on && (!gfx_shown || frame_str.find("\x1b[2J") != std::string::npos)) {
+            gfx_.fresh = true;
+            gfx2_.fresh = true;
+            gfx3_.fresh = true;
+        }
         const auto frame_now = std::chrono::steady_clock::now();
-        std::string wire;   // ONE write per frame (text + picture): two writes let the terminal paint in between = flicker
+        std::string wire; // ONE write per frame (text + picture): two writes let the terminal paint in between = flicker
         // The picture must go in this very write (the text around it was written for it -- a panel came or went, a whole frame under a Sixel
         // overlay): it is sent even while the terminal is still taking the picture before.
         bool pic_urgent = false;
@@ -1557,7 +1632,7 @@ int App::run() {
             // change used to send the whole screen -- with the MilkDrop visuals' overlay, whose timings change all the time, every frame.)
             static int prev_float_rect[4] = {0, 0, 0, 0};
             const bool same_rect = !floating.empty() && !last_floating.empty() && float_rect_[2] > 0 && float_rect_[3] > 0 &&
-                                   std::memcmp(prev_float_rect, float_rect_, sizeof(prev_float_rect)) == 0;
+                std::memcmp(prev_float_rect, float_rect_, sizeof(prev_float_rect)) == 0;
             std::memcpy(prev_float_rect, float_rect_, sizeof(prev_float_rect));
             bool diffed = false;
             if (main_len != std::string::npos && frame_str.compare(0, 3, "\x1b[H") == 0) {
@@ -1578,7 +1653,7 @@ int App::run() {
             } else prev_lines.clear();
             if (!diffed) {
                 if (main_len != std::string::npos && frame_str.compare(0, 3, "\x1b[H") != 0) {
-                    const size_t h = frame_str.find("\x1b[H");   // "\x1b[2J\x1b[H": remember the lines for the next diff
+                    const size_t h = frame_str.find("\x1b[H"); // "\x1b[2J\x1b[H": remember the lines for the next diff
                     std::string ignore;
                     if (h != std::string::npos && h + 3 <= main_len) diff_frame_lines(frame_str.substr(h + 3, main_len - h - 3), prev_lines, ignore);
                 }
@@ -1586,23 +1661,38 @@ int App::run() {
             }
             // Style Option overlay: a whole frame (another row selected) writes the screen's text again, also in the picture's cells
             // (Sixel shows that text until the picture is sent): the pictures go out again in this same write.
-            if ((sty_frozen || cov_pic) && sixel_on && !diffed) { gfx_.fresh = true; if (gfx2_.active) gfx2_.fresh = true; if (gfx3_.active) gfx3_.fresh = true; pic_urgent = true; }
+            if ((sty_frozen || cov_pic) && sixel_on && !diffed) {
+                gfx_.fresh = true;
+                if (gfx2_.active) gfx2_.fresh = true;
+                if (gfx3_.active) gfx3_.fresh = true;
+                pic_urgent = true;
+            }
             // A floating panel (a question, the "<" menu, a small overlay) came or went: the text it left over the picture's cells
             // must be wiped. Sixel keeps its picture only while the cells are skipped, so then the cells are written as spaces and
             // the picture is sent again in the same write (nothing shows in between).
             // (under the Style Option overlay a change inside the panel -- another row selected -- leaves the picture's cells as they are)
             const bool floating_changed = floating != last_floating && !same_rect && !((sty_frozen || cov_pic) && !floating.empty() && !last_floating.empty());
-            const bool resend_pic = cov_pic && !diffed && gfx_.active;   // whole frame: the picture's cells hold text again, so blank them and send the picture in the same write
+            const bool resend_pic =
+                cov_pic && !diffed && gfx_.active; // whole frame: the picture's cells hold text again, so blank them and send the picture in the same write
             // A panel came, went or moved over the main screen (the spectrogram options, a menu ...): the spectrogram picture is drawn again
             // completely in this same write. The tiles it touches are sent anyway, but a terminal may also drop parts of a picture next
             // to the text that was rewritten, and a tile that did not change (a paused track) would never be sent again.
             {
                 static int last_rect[4] = {0, 0, 0, 0};
-                if ((floating_changed && std::memcmp(last_rect, float_rect_, sizeof(last_rect)) != 0) || (heal && !floating.empty() && !sty_frozen)) { spectro_.gfx.invalidate(); creator_->spectro_gfx.invalidate(); }
+                if ((floating_changed && std::memcmp(last_rect, float_rect_, sizeof(last_rect)) != 0) || (heal && !floating.empty() && !sty_frozen)) {
+                    spectro_.gfx.invalidate();
+                    creator_->spectro_gfx.invalidate();
+                }
                 std::memcpy(last_rect, float_rect_, sizeof(last_rect));
             }
-            if (sixel_on && floating_changed && gfx_.active) { gfx_.fresh = true; if (gfx2_.active) gfx2_.fresh = true; if (gfx3_.active) gfx3_.fresh = true; }
-            if (floating_changed || resend_pic) pic_urgent = true;   // (Kitty too: the hole for the panel is cut into the picture)   // (the second picture's cells are blanked too: it goes out again in the same write)
+            if (sixel_on && floating_changed && gfx_.active) {
+                gfx_.fresh = true;
+                if (gfx2_.active) gfx2_.fresh = true;
+                if (gfx3_.active) gfx3_.fresh = true;
+            }
+            if (floating_changed || resend_pic)
+                pic_urgent =
+                    true; // (Kitty too: the hole for the panel is cut into the picture)   // (the second picture's cells are blanked too: it goes out again in the same write)
             last_floating = floating;
             last_frame_str = std::move(frame_str);
             last_frame_written_at = frame_now;
@@ -1612,8 +1702,9 @@ int App::run() {
         // replaced in place). The text frame is often unchanged and then not sent at all, the picture still is.
         {
             ++gfx_tick;
-            const int cap = gfx_picture_cap(gfxs_.proto, settings_.image_scale);   // Kitty 60, Sixel 30 (full) / 60 (half, third)
-            const unsigned long every = static_cast<unsigned long>(std::max(1, ((chladni_drawn_ ? std::max(settings_.osci().frame_rate, settings_.chladni.frame_rate) : settings_.osci().frame_rate) + cap / 2) / cap));
+            const int cap = gfx_picture_cap(gfxs_.proto, settings_.image_scale); // Kitty 60, Sixel 30 (full) / 60 (half, third)
+            const unsigned long every = static_cast<unsigned long>(std::max(
+                1, ((chladni_drawn_ ? std::max(settings_.osci().frame_rate, settings_.chladni.frame_rate) : settings_.osci().frame_rate) + cap / 2) / cap));
             gfxs_.due = (gfx_tick % every) == 0;
             // The terminal is still taking the last picture (the writer thread): a new one waits (it is owed and goes out with the first frame
             // after); only a picture that must go with this frame's text, or a first one, is sent at once.
@@ -1631,8 +1722,10 @@ int App::run() {
                     // the oscilloscope picture covers its cells: the caption box goes on top of it again
                     if (caption_rect_[2] > 0 && !caption_text_.empty())
                         wire += "\x1b[" + std::to_string(caption_rect_[0] + 1) + ";" + std::to_string(caption_rect_[1] + 1) + "H" + caption_text_ + "\x1b[0m";
+                } else if (!visible && gfx_shown) {
+                    wire += gfx_clear(gfxs_.proto);
+                    gfx_shown = false;
                 }
-                else if (!visible && gfx_shown) { wire += gfx_clear(gfxs_.proto); gfx_shown = false; }
             } else if (gfx_shown) {
                 wire += gfx_clear(gfxs_.proto);
                 gfx_shown = false;
@@ -1647,9 +1740,16 @@ int App::run() {
             // the overlay's second picture (the XY box) goes with the first one
             if (gfxs_.ok && gfx_.active && gfx2_.active && gfxs_.proto != GfxProto::None) {
                 if (gfx2_.crop >= gfx2_.cols) {
-                    if (gfx2_shown_) { wire += gfx_clear(gfxs_.proto, 1); gfx2_shown_ = false; }
+                    if (gfx2_shown_) {
+                        wire += gfx_clear(gfxs_.proto, 1);
+                        gfx2_shown_ = false;
+                    }
                 } else if (gfx2_.fresh && gfx2_shown_ && hold_pic) gfx2_owed_ = true;
-                else if (gfx2_.fresh || !gfx2_shown_ || gfx2_owed_) { wire += gfx_emit(gfxs_.proto, gfx2_); gfx2_shown_ = true; gfx2_owed_ = false; }
+                else if (gfx2_.fresh || !gfx2_shown_ || gfx2_owed_) {
+                    wire += gfx_emit(gfxs_.proto, gfx2_);
+                    gfx2_shown_ = true;
+                    gfx2_owed_ = false;
+                }
             } else if (gfx2_shown_) {
                 wire += gfx_clear(gfxs_.proto, 1);
                 gfx2_shown_ = false;
@@ -1667,13 +1767,18 @@ int App::run() {
             // goes out (the video playing under the panel) leaves the preview as it is.
             if (gfx3_.active && gfxs_.proto != GfxProto::None) {
                 if (gfx3_.fresh && gfx3_shown_ && hold_pic) gfx3_owed_ = true;
-                else if (gfx3_.fresh || !gfx3_shown_ || gfx3_owed_) { gfx3_.fresh = true; wire += gfx_emit(gfxs_.proto, gfx3_); gfx3_shown_ = true; gfx3_owed_ = false; }
+                else if (gfx3_.fresh || !gfx3_shown_ || gfx3_owed_) {
+                    gfx3_.fresh = true;
+                    wire += gfx_emit(gfxs_.proto, gfx3_);
+                    gfx3_shown_ = true;
+                    gfx3_owed_ = false;
+                }
             } else {
                 gfx3_owed_ = false;
                 if (gfx3_shown_) {
                     wire += gfx_clear(gfxs_.proto, 2);
                     gfx3_shown_ = false;
-                    if (gfxs_.proto == GfxProto::Sixel) {   // (no delete in Sixel: the next frame is a whole one, the pictures behind are sent again)
+                    if (gfxs_.proto == GfxProto::Sixel) { // (no delete in Sixel: the next frame is a whole one, the pictures behind are sent again)
                         last_frame_str.clear();
                         prev_lines.clear();
                         gfx_shown = false;
@@ -1686,21 +1791,34 @@ int App::run() {
             int cw = 10, chh = 20;
             gfx_cell_pixels(settings_.cell_pixels, cw, chh);
             const bool floating = float_rect_[2] > 0 && float_rect_[3] > 0;
-            const bool caption = !floating && caption_rect_[2] > 0;   // the "fetching lyrics" box: a hole in the picture
+            const bool caption = !floating && caption_rect_[2] > 0; // the "fetching lyrics" box: a hole in the picture
             SpectroGfx& sgfx = sp_creator ? creator_->spectro_gfx : spectro_.gfx;
-            wire += sgfx.emit(sp_proto, sp_creator ? creator_->spectro_set : layout_spectro_on_ ? layout_spectro_ : settings_.spectro, sp_creator ? creator_->spectro : spectro(), spectro_.area[0], spectro_.area[1], spectro_.area[2], spectro_.area[3],
-                                      cw, chh, true, floating ? float_rect_[1] : caption ? caption_rect_[0] : 0,
-                                      floating ? float_rect_[0] : caption ? caption_rect_[1] : 0,
-                                      floating ? float_rect_[3] : caption ? 1 : 0, floating ? float_rect_[2] : caption ? caption_rect_[2] : 0);
+            wire += sgfx.emit(sp_proto,
+                              sp_creator               ? creator_->spectro_set
+                                  : layout_spectro_on_ ? layout_spectro_
+                                                       : settings_.spectro,
+                              sp_creator ? creator_->spectro : spectro(), spectro_.area[0], spectro_.area[1], spectro_.area[2], spectro_.area[3], cw, chh, true,
+                              floating      ? float_rect_[1]
+                                  : caption ? caption_rect_[0]
+                                            : 0,
+                              floating      ? float_rect_[0]
+                                  : caption ? caption_rect_[1]
+                                            : 0,
+                              floating      ? float_rect_[3]
+                                  : caption ? 1
+                                            : 0,
+                              floating      ? float_rect_[2]
+                                  : caption ? caption_rect_[2]
+                                            : 0);
         } else {
-            if (spectro_.gfx.shown()) wire = spectro_.gfx.clear(sp_proto) + wire;   // before the new screen's text
+            if (spectro_.gfx.shown()) wire = spectro_.gfx.clear(sp_proto) + wire; // before the new screen's text
             if (creator_->spectro_gfx.shown()) wire = creator_->spectro_gfx.clear(sp_proto) + wire;
         }
         if (pv_img) {
             int cw = 10, chh = 20;
             gfx_cell_pixels(settings_.cell_pixels, cw, chh);
-            wire += pv_spectro_gfx_.emit(sp_proto, pv_spectro_set_, *settings_preview_spectro(), pv_spectro_area_[0], pv_spectro_area_[1], pv_spectro_area_[2], pv_spectro_area_[3],
-                                         cw, chh, true, 0, 0, 0, 0);
+            wire += pv_spectro_gfx_.emit(sp_proto, pv_spectro_set_, *settings_preview_spectro(), pv_spectro_area_[0], pv_spectro_area_[1], pv_spectro_area_[2],
+                                         pv_spectro_area_[3], cw, chh, true, 0, 0, 0, 0);
         } else if (pv_spectro_gfx_.shown()) {
             wire = pv_spectro_gfx_.clear(sp_proto) + wire;
         }
@@ -1714,73 +1832,107 @@ int App::run() {
             const bool async_write = gfx_.active && write_frame_async_allowed();
             // (a picture is in it when it carries picture data: Kitty's graphics commands or a Sixel picture; a big panel of text is no picture)
             const bool has_pic = wire.size() >= 4096 && (wire.find("\x1b_G") != std::string::npos || wire.find("\x1bP") != std::string::npos);
-            if (async_write) write_frame_async(std::move(wire), has_pic ? 1 : 0); else write_frame(wire);
+            if (async_write) write_frame_async(std::move(wire), has_pic ? 1 : 0);
+            else write_frame(wire);
             const auto done = std::chrono::steady_clock::now();
             const double build_ms = std::chrono::duration<double, std::milli>(built - frame_start).count();
             last_build_ms_ = std::clamp(build_ms, 1.0, 100.0);
             const double write_ms = std::chrono::duration<double, std::milli>(done - built).count();
             static std::chrono::steady_clock::time_point last_slow{};
-            if ((build_ms > 40.0 || write_ms > 40.0 || (async_write && write_frame_last_ms() > 40.0)) && gfx_.active && done - last_slow >= std::chrono::milliseconds(400)) {
+            if ((build_ms > 40.0 || write_ms > 40.0 || (async_write && write_frame_last_ms() > 40.0)) && gfx_.active &&
+                done - last_slow >= std::chrono::milliseconds(400)) {
                 last_slow = done;
-                ConsoleLog::instance().log_basic("slow frame: built in " + std::to_string(static_cast<int>(build_ms)) + " ms (input and tick " + std::to_string(static_cast<int>(std::chrono::duration<double, std::milli>(t_after_tick - frame_start).count())) + ", render_frame " + std::to_string(static_cast<int>(std::chrono::duration<double, std::milli>(t_after_render - t_after_tick).count())) + ", the rest " + std::to_string(static_cast<int>(std::chrono::duration<double, std::milli>(built - t_after_render).count())) + "), " + (async_write ? "waited " + std::to_string(static_cast<int>(write_ms)) + " ms for the writer (the terminal took " + std::to_string(static_cast<int>(write_frame_last_ms())) + " ms for the last frame), " : "the terminal took " + std::to_string(static_cast<int>(write_ms)) + " ms, ") +
-                                                 std::to_string(wire_kib) + " KiB (picture " + std::to_string(gfx_.w) + "x" + std::to_string(gfx_.h) + "; look " + (video_timing().worker.load() ? "(on the worker) " : "") +
-                                                 std::to_string(static_cast<int>(video_timing().look_ms.load())) + " ms [grade " + std::to_string(static_cast<int>(video_timing().grade_ms.load())) + ", effect " +
-                                                 std::to_string(video_timing().fx.load()) + ": " + std::to_string(static_cast<int>(video_timing().fx_ms.load())) + ", threads " + std::to_string(video_timing().threads.load()) + "], colours " + std::to_string(static_cast<int>(video_timing().quant_ms.load())) + " ms, encoding " +
-                                                 std::to_string(static_cast<int>(video_timing().encode_ms.load())) + " ms, scope " + std::to_string(static_cast<int>(video_timing().scope_ms.load())) + " ms)");
+                ConsoleLog::instance().log_basic(
+                    "slow frame: built in " + std::to_string(static_cast<int>(build_ms)) + " ms (input and tick " +
+                    std::to_string(static_cast<int>(std::chrono::duration<double, std::milli>(t_after_tick - frame_start).count())) + ", render_frame " +
+                    std::to_string(static_cast<int>(std::chrono::duration<double, std::milli>(t_after_render - t_after_tick).count())) + ", the rest " +
+                    std::to_string(static_cast<int>(std::chrono::duration<double, std::milli>(built - t_after_render).count())) + "), " +
+                    (async_write ? "waited " + std::to_string(static_cast<int>(write_ms)) + " ms for the writer (the terminal took " +
+                             std::to_string(static_cast<int>(write_frame_last_ms())) + " ms for the last frame), "
+                                 : "the terminal took " + std::to_string(static_cast<int>(write_ms)) + " ms, ") +
+                    std::to_string(wire_kib) + " KiB (picture " + std::to_string(gfx_.w) + "x" + std::to_string(gfx_.h) + "; look " +
+                    (video_timing().worker.load() ? "(on the worker) " : "") + std::to_string(static_cast<int>(video_timing().look_ms.load())) + " ms [grade " +
+                    std::to_string(static_cast<int>(video_timing().grade_ms.load())) + ", effect " + std::to_string(video_timing().fx.load()) + ": " +
+                    std::to_string(static_cast<int>(video_timing().fx_ms.load())) + ", threads " + std::to_string(video_timing().threads.load()) +
+                    "], colours " + std::to_string(static_cast<int>(video_timing().quant_ms.load())) + " ms, encoding " +
+                    std::to_string(static_cast<int>(video_timing().encode_ms.load())) + " ms, scope " +
+                    std::to_string(static_cast<int>(video_timing().scope_ms.load())) + " ms)");
             }
             // Every 5 s while pictures go out: a summary of where the time goes (frames with a picture per second, the mean build / wait /
             // size, the stage times of the last picture, the MilkDrop picture, the memory of the program) -- not only the slow frames above
             if (gfx_.active && has_pic) {
-                struct Sum { int n = 0; double build = 0, wait = 0, kib = 0; std::chrono::steady_clock::time_point since{}; };
+                struct Sum {
+                    int n = 0;
+                    double build = 0, wait = 0, kib = 0;
+                    std::chrono::steady_clock::time_point since{};
+                };
                 static Sum sum;
                 // Sixel: a terminal that takes a picture far longer than the frame interval (Windows Terminal parses every colour change of a
                 // sixel) is given a narrower picture: 100 -> 75 -> 56 -> 42 %. Slower than 110 ms for 3 s steps down; back up only after 10 s
                 // under 45 ms and 60 s after the last step down (else the width would swing). MOUSIKI_SIXEL_AUTOFIT=0 switches it off.
                 if (gfxs_.proto == GfxProto::Sixel) {
-                    static const bool autofit = [] { const char* e = std::getenv("MOUSIKI_SIXEL_AUTOFIT"); return !(e && e[0] == '0'); }();
+                    static const bool autofit = [] {
+                        const char* e = std::getenv("MOUSIKI_SIXEL_AUTOFIT");
+                        return !(e && e[0] == '0');
+                    }();
                     static double ema = 0.0;
                     static std::chrono::steady_clock::time_point slow_since{}, fast_since{}, last_down{};
                     ema = ema * 0.8 + std::min(400.0, write_frame_last_ms()) * 0.2;
                     if (autofit) {
                         const auto t = done;
-                        if (ema > 110.0) { if (slow_since == std::chrono::steady_clock::time_point{}) slow_since = t; } else slow_since = {};
-                        if (ema < 45.0) { if (fast_since == std::chrono::steady_clock::time_point{}) fast_since = t; } else fast_since = {};
+                        if (ema > 110.0) {
+                            if (slow_since == std::chrono::steady_clock::time_point{}) slow_since = t;
+                        } else slow_since = {};
+                        if (ema < 45.0) {
+                            if (fast_since == std::chrono::steady_clock::time_point{}) fast_since = t;
+                        } else fast_since = {};
                         const int old_pct = sixel_auto_pct_;
                         if (slow_since != std::chrono::steady_clock::time_point{} && t - slow_since > std::chrono::seconds(3) && sixel_auto_pct_ > 42) {
                             sixel_auto_pct_ = sixel_auto_pct_ > 75 ? 75 : sixel_auto_pct_ > 56 ? 56 : 42;
-                            last_down = t; slow_since = {};
-                        } else if (fast_since != std::chrono::steady_clock::time_point{} && t - fast_since > std::chrono::seconds(10) && t - last_down > std::chrono::seconds(60) && sixel_auto_pct_ < 100) {
+                            last_down = t;
+                            slow_since = {};
+                        } else if (fast_since != std::chrono::steady_clock::time_point{} && t - fast_since > std::chrono::seconds(10) &&
+                                   t - last_down > std::chrono::seconds(60) && sixel_auto_pct_ < 100) {
                             sixel_auto_pct_ = sixel_auto_pct_ < 56 ? 56 : sixel_auto_pct_ < 75 ? 75 : 100;
                             fast_since = {};
                         }
                         if (sixel_auto_pct_ != old_pct) {
-                            ConsoleLog::instance().log_basic("sixel: the terminal needs about " + std::to_string(static_cast<int>(ema)) + " ms for a picture -- picture width " +
-                                                             (sixel_auto_pct_ < old_pct ? "lowered" : "raised") + " to " + std::to_string(sixel_auto_pct_) + " % (MOUSIKI_SIXEL_AUTOFIT=0 turns this off)");
+                            ConsoleLog::instance().log_basic("sixel: the terminal needs about " + std::to_string(static_cast<int>(ema)) +
+                                                             " ms for a picture -- picture width " + (sixel_auto_pct_ < old_pct ? "lowered" : "raised") +
+                                                             " to " + std::to_string(sixel_auto_pct_) + " % (MOUSIKI_SIXEL_AUTOFIT=0 turns this off)");
                         }
                     }
                 }
-                const bool perf = ConsoleLog::instance().perf_log();   // (--perf-log: the summary is only written when asked for)
+                const bool perf = ConsoleLog::instance().perf_log(); // (--perf-log: the summary is only written when asked for)
                 if (perf) {
-                if (sum.n == 0) sum.since = built;
-                ++sum.n; sum.build += build_ms; sum.wait += write_ms; sum.kib += static_cast<double>(wire_kib);
-                const double span = std::chrono::duration<double>(done - sum.since).count();
-                if (span >= 5.0) {
-                    const long rss_kib = process_rss_kib();
-                    char buf[420];
-                    std::snprintf(buf, sizeof buf, "pictures: %.1f/s, per frame build %.1f ms, wait for the writer %.1f ms (last terminal write %.0f ms), %.0f KiB; last picture %dx%d: look %.0f ms, colours %.0f ms, encoding %.0f ms%s; MilkDrop %.0f ms; memory %s",
-                                  sum.n / span, sum.build / sum.n, sum.wait / sum.n, write_frame_last_ms(), sum.kib / sum.n, gfx_.w, gfx_.h,
-                                  video_timing().look_ms.load(), video_timing().quant_ms.load(), video_timing().encode_ms.load(), video_timing().worker.load() ? " (look on the worker)" : "",
-                                  Milkdrop::instance().frame_ms(), rss_kib >= 0 ? (std::to_string(rss_kib / 1024) + " MiB").c_str() : "n/a");
-                    ConsoleLog::instance().log_basic(buf);
-                    if (video_.has_video()) {   // is the film the slow part? the decoder's rate against the rate it is wanted at, and how many pictures wait ahead
-                        static uint64_t last_decoded = 0;
-                        const uint64_t dn = video_.decoded_total();
-                        ConsoleLog::instance().log_basic("video: the decoder delivered " + std::to_string(static_cast<int>(static_cast<double>(dn - last_decoded) / span + 0.5)) + " pictures/s (wanted " +
-                                                         std::to_string(video_.frames_per_second()) + "), " + std::to_string(video_.queued()) + " wait in the buffer");
-                        last_decoded = dn;
+                    if (sum.n == 0) sum.since = built;
+                    ++sum.n;
+                    sum.build += build_ms;
+                    sum.wait += write_ms;
+                    sum.kib += static_cast<double>(wire_kib);
+                    const double span = std::chrono::duration<double>(done - sum.since).count();
+                    if (span >= 5.0) {
+                        const long rss_kib = process_rss_kib();
+                        char buf[420];
+                        std::snprintf(buf, sizeof buf,
+                                      "pictures: %.1f/s, per frame build %.1f ms, wait for the writer %.1f ms (last terminal write %.0f ms), %.0f KiB; last "
+                                      "picture %dx%d: look %.0f ms, colours %.0f ms, encoding %.0f ms%s; MilkDrop %.0f ms; memory %s",
+                                      sum.n / span, sum.build / sum.n, sum.wait / sum.n, write_frame_last_ms(), sum.kib / sum.n, gfx_.w, gfx_.h,
+                                      video_timing().look_ms.load(), video_timing().quant_ms.load(), video_timing().encode_ms.load(),
+                                      video_timing().worker.load() ? " (look on the worker)" : "", Milkdrop::instance().frame_ms(),
+                                      rss_kib >= 0 ? (std::to_string(rss_kib / 1024) + " MiB").c_str() : "n/a");
+                        ConsoleLog::instance().log_basic(buf);
+                        if (video_.has_video()) { // is the film the slow part? the decoder's rate against the rate it is wanted at, and how many pictures wait ahead
+                            static uint64_t last_decoded = 0;
+                            const uint64_t dn = video_.decoded_total();
+                            ConsoleLog::instance().log_basic("video: the decoder delivered " +
+                                                             std::to_string(static_cast<int>(static_cast<double>(dn - last_decoded) / span + 0.5)) +
+                                                             " pictures/s (wanted " + std::to_string(video_.frames_per_second()) + "), " +
+                                                             std::to_string(video_.queued()) + " wait in the buffer");
+                            last_decoded = dn;
+                        }
+                        sum = Sum();
                     }
-                    sum = Sum();
-                }
                 }
             }
         }
@@ -1791,7 +1943,7 @@ int App::run() {
         // visualizer's motion generally. Text-frame rendering is cheap
         // enough that doubling the rate here is not a meaningful CPU/
         // battery concern.
-        {   // wait for the next frame; a key (or a changed terminal size) ends the wait at once
+        { // wait for the next frame; a key (or a changed terminal size) ends the wait at once
             int fps = std::max(1, settings_.osci().frame_rate);
             // Reduce Motion When Paused: nothing plays (or it is paused), nobody touched a key for a few seconds and the main screen is
             // showing: about 10 frames a second are plenty for a slowly turning disk. Any key brings the full rate back (the wait below
@@ -1802,12 +1954,13 @@ int App::run() {
             // The delay is Reduce Motion Delay (3 s). The focus-based form (Reduce Motion When Unfocused): the terminal window told that it lost the
             // focus, and the delay has passed since the last key: calm as well while a track plays -- except a playing video, which keeps its pictures.
             const bool focused = terminal_has_focus();
-            if (focused && !term_focus_prev_) last_input_ = std::chrono::steady_clock::now();   // (the focus is back: the full rate at once)
+            if (focused && !term_focus_prev_) last_input_ = std::chrono::steady_clock::now(); // (the focus is back: the full rate at once)
             term_focus_prev_ = focused;
             const bool idle_for = std::chrono::steady_clock::now() - last_input_ > std::chrono::seconds(settings_.effective_reduce_delay());
             const bool video_runs = has_track_ && !player_.is_paused() && settings_.video_mode && (settings_.video_view || video_full_) && video_.has_video();
-            const bool idle_calm = idle_for && ((settings_.effective_reduce_motion() && mode_ == Mode::Browse && (!has_track_ || player_.is_paused())) ||
-                                                (settings_.effective_reduce_unfocused() && !focused && !video_runs));
+            const bool idle_calm = idle_for &&
+                ((settings_.effective_reduce_motion() && mode_ == Mode::Browse && (!has_track_ || player_.is_paused())) ||
+                 (settings_.effective_reduce_unfocused() && !focused && !video_runs));
             md_calm_ = idle_calm;
             const bool calm = idle_calm && !sphere_turning_ && !milkdrop_drawn_;
             if (calm) fps = std::min(fps, 10);
@@ -1818,7 +1971,8 @@ int App::run() {
             const bool resting = calm && still_frames >= 20;
             if (resting) fps = std::min(fps, 4);
             // MilkDrop on the screen at more pictures a second than the loop's rate: the loop follows them (MilkDrop Frame Rate 45 / 60)
-            if (chladni_drawn_ && !idle_calm) fps = std::max(fps, std::clamp(settings_.chladni.frame_rate, 10, 165));   // (the figures at Chladni's own frame rate)
+            if (chladni_drawn_ && !idle_calm)
+                fps = std::max(fps, std::clamp(settings_.chladni.frame_rate, 10, 165)); // (the figures at Chladni's own frame rate)
             if (milkdrop_drawn_) fps = idle_calm ? 10 : std::max(fps, std::clamp(settings_.milkdrop_fps, 10, 60));
             // A video on the screen: the loop wakes up at the moment the next picture of the film is due (its time against the audio clock), so
             // every picture is shown at its own moment. (It used to wake 60 times a second: a 25 fps film then showed its pictures for 33 and 50 ms
@@ -1827,9 +1981,9 @@ int App::run() {
             if (settings_.video_mode && (settings_.video_view || video_full_) && has_track_ && !player_.is_paused() && video_.has_video()) {
                 double npts = 0.0;
                 if (video_.next_pts(npts)) {
-                    double tnow = player_.smooth_elapsed() + present_lead_s_;   // (the time video_draw() picks the picture for)
+                    double tnow = player_.smooth_elapsed() + present_lead_s_; // (the time video_draw() picks the picture for)
                     const double vdur = video_.duration();
-                    if (vdur > 1.0 && tnow >= vdur) tnow = std::fmod(tnow, vdur);   // (a video shorter than the track plays again from its start)
+                    if (vdur > 1.0 && tnow >= vdur) tnow = std::fmod(tnow, vdur); // (a video shorter than the track plays again from its start)
                     const double wait_s = std::clamp((npts - tnow) / std::max(0.25, player_.speed()), 0.0, 0.1);
                     until = std::min(until, std::chrono::steady_clock::now() + std::chrono::microseconds(static_cast<long long>(wait_s * 1e6) + 500));
                 } else {
@@ -1843,7 +1997,7 @@ int App::run() {
             while (true) {
                 const auto now = std::chrono::steady_clock::now();
                 if (now >= until) break;
-                if (false_wakes >= 3) {   // the input keeps signalling although there was no key to read: wait by sleeping, as before
+                if (false_wakes >= 3) { // the input keeps signalling although there was no key to read: wait by sleeping, as before
                     std::this_thread::sleep_for(std::chrono::milliseconds(2));
                     if (term.rows() != r0 || term.cols() != c0) break;
                     continue;
@@ -1852,16 +2006,28 @@ int App::run() {
                 // a picture is owed (the terminal was busy with the one before): the moment the writer is done the loop goes on and sends it
                 const bool owed = picture_owed() && write_frame_async_allowed();
                 if (owed && !write_frame_picture_busy()) break;
-                if (term.wait_input(std::min(left, owed ? 3 : resting ? 100 : 40))) { woke_for_input = true; break; }   // (in slices of at most 40 ms: the terminal size is looked at in between)
-                false_wakes = 0;                                                               // it did wait: input does not stay signalled
+                if (term.wait_input(std::min(left, owed ? 3 : resting ? 100 : 40))) {
+                    woke_for_input = true;
+                    break;
+                } // (in slices of at most 40 ms: the terminal size is looked at in between)
+                false_wakes = 0; // it did wait: input does not stay signalled
                 if (term.rows() != r0 || term.cols() != c0) break;
             }
         }
     }
 
-    if (gfx_shown) { write_frame(gfx_clear(gfxs_.proto)); gfx_shown = false; }   // the picture must not outlive the mode
-    if (gfx2_shown_) { write_frame(gfx_clear(gfxs_.proto, 1)); gfx2_shown_ = false; }
-    if (gfx3_shown_) { write_frame(gfx_clear(gfxs_.proto, 2)); gfx3_shown_ = false; }
+    if (gfx_shown) {
+        write_frame(gfx_clear(gfxs_.proto));
+        gfx_shown = false;
+    } // the picture must not outlive the mode
+    if (gfx2_shown_) {
+        write_frame(gfx_clear(gfxs_.proto, 1));
+        gfx2_shown_ = false;
+    }
+    if (gfx3_shown_) {
+        write_frame(gfx_clear(gfxs_.proto, 2));
+        gfx3_shown_ = false;
+    }
     if (spectro_.gfx.shown()) write_frame(spectro_.gfx.clear(gfxs_.proto == GfxProto::Kitty ? 1 : 2));
     if (creator_->spectro_gfx.shown()) write_frame(creator_->spectro_gfx.clear(gfxs_.proto == GfxProto::Kitty ? 1 : 2));
     if (pv_spectro_gfx_.shown()) write_frame(pv_spectro_gfx_.clear(gfxs_.proto == GfxProto::Kitty ? 1 : 2));
@@ -1894,8 +2060,8 @@ int App::run() {
 #else
         const bool tty = isatty(STDOUT_FILENO) != 0;
 #endif
-        if (tty) std::cout << "\n" << goodbye_cassette(std::getenv("NO_COLOR") == nullptr) << "\n\n";   // the cassette, then two empty lines
-        else std::cout << "\nbye.\n";                                                                       // (not a terminal: the plain word)
+        if (tty) std::cout << "\n" << goodbye_cassette(std::getenv("NO_COLOR") == nullptr) << "\n\n"; // the cassette, then two empty lines
+        else std::cout << "\nbye.\n"; // (not a terminal: the plain word)
         std::cout.flush();
     }
     return 0;
@@ -1904,8 +2070,8 @@ int App::run() {
 // Everything that has to happen when the player really ends (quit, or quit from the radio while the player was
 // suspended): close the play in the history, stop the audio, save, join the threads.
 bool App::wait_background(int ms) {
-    bg_.request_stop();                                     // the long loops stop at their next file
-    if (current_.pcm) current_.pcm->cancelled.store(true);  // a decode that still runs lets go of its file
+    bg_.request_stop(); // the long loops stop at their next file
+    if (current_.pcm) current_.pcm->cancelled.store(true); // a decode that still runs lets go of its file
     const auto start = std::chrono::steady_clock::now();
     const auto until = start + std::chrono::milliseconds(ms);
     const auto kill_at = start + std::chrono::milliseconds(ms / 3);
@@ -1913,10 +2079,13 @@ bool App::wait_background(int ms) {
     while (bg_.running() > 0 && std::chrono::steady_clock::now() < until) {
         // a task still waits after the first third of the time: most likely for a program it started (yt-dlp, the lyrics or translation
         // helper, ffprobe on a slow drive): that is ended, the task returns and the App can be closed in the proper way
-        if (!killed && std::chrono::steady_clock::now() >= kill_at) { kill_all_children(); killed = true; }
+        if (!killed && std::chrono::steady_clock::now() >= kill_at) {
+            kill_all_children();
+            killed = true;
+        }
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
-    const std::vector<std::string> left = bg_.join_for(0);   // (joins every task that has finished)
+    const std::vector<std::string> left = bg_.join_for(0); // (joins every task that has finished)
     if (!left.empty()) {
         std::string names;
         for (const std::string& n : left) names += (names.empty() ? "" : ", ") + n;
@@ -1926,36 +2095,42 @@ bool App::wait_background(int ms) {
 }
 
 void App::shutdown() {
-    if (suspended_) sync_after_radio();   // quit from the radio: its rows may have changed them
+    if (suspended_) sync_after_radio(); // quit from the radio: its rows may have changed them
     suspended_ = false;
     history_end_current_play();
     history_.save();
-    device_stop();          // closed by the thread that opened it
+    device_stop(); // closed by the thread that opened it
     device_->stop_device_worker();
-    Milkdrop::instance().shutdown();   // (the MilkDrop render thread and its OpenGL context, when they run)
+    Milkdrop::instance().shutdown(); // (the MilkDrop render thread and its OpenGL context, when they run)
     save_settings(settings_);
     if (settings_.autosave_enabled && !audiobook_) {
         save_snapshot(build_snapshot());
         ConsoleLog::instance().log_basic("saved session snapshot on exit");
     }
     video_trash_purge();
-    if (vd_.active) { std::lock_guard<std::mutex> lk(vd_.child_m); if (vd_.child) vd_.child->kill(); }
+    if (vd_.active) {
+        std::lock_guard<std::mutex> lk(vd_.child_m);
+        if (vd_.child) vd_.child->kill();
+    }
     if (vd_.thread.joinable()) vd_.thread.join();
-    drop_temp_streams({}, /*all=*/true);   // BULK ADD "play only": nothing stays
+    drop_temp_streams({}, /*all=*/true); // BULK ADD "play only": nothing stays
     if (convert_overlay_open_) convert_overlay_close();
     converter_.cancel();
-    if (vd_.active) { std::lock_guard<std::mutex> lk(vd_.child_m); if (vd_.child) vd_.child->kill(); }
+    if (vd_.active) {
+        std::lock_guard<std::mutex> lk(vd_.child_m);
+        if (vd_.child) vd_.child->kill();
+    }
     if (vd_.thread.joinable()) vd_.thread.join();
     video_fetch_cancel_and_join();
     if (load_thread_.joinable()) load_thread_.join();
     if (search_.thread.joinable()) search_.thread.join();
     if (device_->worker_thread.joinable()) device_->worker_thread.join();
     if (bulk_->add_thread.joinable()) bulk_->add_thread.join();
-    meta_->fetch_cancel.request();   // quitting must not wait for a long batch; what had arrived is kept below
+    meta_->fetch_cancel.request(); // quitting must not wait for a long batch; what had arrived is kept below
     if (meta_->fetch_thread.joinable()) meta_->fetch_thread.join();
     poll_pending_meta_fetch();
     meta_persist();
     cf_close();
 }
 
-} // namespace muisc
+} // namespace mousiki

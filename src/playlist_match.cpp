@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <unordered_map>
 
-namespace muisc {
+namespace mousiki {
 namespace {
 
 using U32 = std::u32string;
@@ -21,19 +21,38 @@ U32 decode(const std::string& s) {
         const unsigned char c = static_cast<unsigned char>(s[i]);
         char32_t cp = c;
         int n = 1;
-        if (c >= 0xF0) { cp = c & 0x07; n = 4; }
-        else if (c >= 0xE0) { cp = c & 0x0F; n = 3; }
-        else if (c >= 0xC0) { cp = c & 0x1F; n = 2; }
+        if (c >= 0xF0) {
+            cp = c & 0x07;
+            n = 4;
+        } else if (c >= 0xE0) {
+            cp = c & 0x0F;
+            n = 3;
+        } else if (c >= 0xC0) {
+            cp = c & 0x1F;
+            n = 2;
+        }
         if (n > 1) {
-            if (i + n > s.size()) { ++i; continue; }
+            if (i + n > s.size()) {
+                ++i;
+                continue;
+            }
             bool ok = true;
             for (int k = 1; k < n; ++k) {
                 const unsigned char cc = static_cast<unsigned char>(s[i + k]);
-                if ((cc & 0xC0) != 0x80) { ok = false; break; }
+                if ((cc & 0xC0) != 0x80) {
+                    ok = false;
+                    break;
+                }
                 cp = (cp << 6) | (cc & 0x3F);
             }
-            if (!ok) { ++i; continue; }
-        } else if (c >= 0x80) { ++i; continue; }   // a stray continuation byte
+            if (!ok) {
+                ++i;
+                continue;
+            }
+        } else if (c >= 0x80) {
+            ++i;
+            continue;
+        }   // a stray continuation byte
         o.push_back(cp);
         i += n;
     }
@@ -50,17 +69,24 @@ char32_t fold(char32_t c) {
     if (c == 0xD7 || c == 0xF7) return 0;
     if (c <= 0xFF) {
         static const char* map =   // C0..FF
-            "aaaaaaaceeeeiiii" "dnooooo\0ouuuuyts" "aaaaaaaceeeeiiii" "dnooooo\0ouuuuyty";
+            "aaaaaaaceeeeiiii"
+            "dnooooo\0ouuuuyts"
+            "aaaaaaaceeeeiiii"
+            "dnooooo\0ouuuuyty";
         const char m = map[c - 0xC0];
         return m ? static_cast<char32_t>(m) : 0;
     }
     if (c <= 0x17F) {   // Latin Extended-A (ā ē ī ō ū č š ž ł ő ...)
-        struct R { char32_t lo, hi; char r; };
-        static const R rs[] = {{0x100,0x105,'a'},{0x106,0x10D,'c'},{0x10E,0x111,'d'},{0x112,0x11B,'e'},{0x11C,0x123,'g'},{0x124,0x127,'h'},
-                               {0x128,0x131,'i'},{0x134,0x135,'j'},{0x136,0x138,'k'},{0x139,0x142,'l'},{0x143,0x14B,'n'},{0x14C,0x153,'o'},
-                               {0x154,0x159,'r'},{0x15A,0x161,'s'},{0x162,0x167,'t'},{0x168,0x173,'u'},{0x174,0x175,'w'},{0x176,0x178,'y'},
-                               {0x179,0x17E,'z'}};
-        for (const R& r : rs) if (c >= r.lo && c <= r.hi) return static_cast<char32_t>(r.r);
+        struct R {
+            char32_t lo, hi;
+            char r;
+        };
+        static const R rs[] = {{0x100, 0x105, 'a'}, {0x106, 0x10D, 'c'}, {0x10E, 0x111, 'd'}, {0x112, 0x11B, 'e'}, {0x11C, 0x123, 'g'},
+                               {0x124, 0x127, 'h'}, {0x128, 0x131, 'i'}, {0x134, 0x135, 'j'}, {0x136, 0x138, 'k'}, {0x139, 0x142, 'l'},
+                               {0x143, 0x14B, 'n'}, {0x14C, 0x153, 'o'}, {0x154, 0x159, 'r'}, {0x15A, 0x161, 's'}, {0x162, 0x167, 't'},
+                               {0x168, 0x173, 'u'}, {0x174, 0x175, 'w'}, {0x176, 0x178, 'y'}, {0x179, 0x17E, 'z'}};
+        for (const R& r : rs)
+            if (c >= r.lo && c <= r.hi) return static_cast<char32_t>(r.r);
         return 0;
     }
     if (c >= 0x410 && c <= 0x42F) return c + 32;      // Cyrillic capitals
@@ -96,8 +122,14 @@ Key make_key(const std::string& utf8, bool with_sorted) {
         int depth = 0;
         for (char32_t c : cps) {
             if (strip_brackets) {
-                if (opens(c)) { ++depth; continue; }
-                if (closes(c)) { if (depth > 0) --depth; continue; }
+                if (opens(c)) {
+                    ++depth;
+                    continue;
+                }
+                if (closes(c)) {
+                    if (depth > 0) --depth;
+                    continue;
+                }
                 if (depth > 0) continue;
             }
             const char32_t f = fold(c);
@@ -150,7 +182,14 @@ double sim_str(const U32& a, const U32& b, double thr) {
     return 1.0 - static_cast<double>(d) / mx;
 }
 
-int popcount64(uint64_t x) { int n = 0; while (x) { x &= x - 1; ++n; } return n; }
+int popcount64(uint64_t x) {
+    int n = 0;
+    while (x) {
+        x &= x - 1;
+        ++n;
+    }
+    return n;
+}
 
 double sim_key(const Key& a, const Key& b, double thr, bool use_sorted) {
     if (a.flat.empty() || b.flat.empty()) return 0.0;
@@ -159,8 +198,7 @@ double sim_key(const Key& a, const Key& b, double thr, bool use_sorted) {
     // Each distinct character that one side has and the other lacks costs at least one edit.
     if (popcount64(a.bloom & ~b.bloom) > allowed || popcount64(b.bloom & ~a.bloom) > allowed) return 0.0;
     double s = sim_str(a.flat, b.flat, thr);
-    if (use_sorted && !a.sorted.empty() && !b.sorted.empty() && (a.sorted != a.flat || b.sorted != b.flat))
-        s = std::max(s, sim_str(a.sorted, b.sorted, thr));
+    if (use_sorted && !a.sorted.empty() && !b.sorted.empty() && (a.sorted != a.flat || b.sorted != b.flat)) s = std::max(s, sim_str(a.sorted, b.sorted, thr));
     return s;
 }
 
@@ -184,14 +222,19 @@ std::vector<Key> keys_of(const std::string& text, bool with_sorted) {
 void add_keys(std::vector<Key>& to, const std::string& text, bool with_sorted) {
     for (Key& k : keys_of(text, with_sorted)) {
         bool dup = false;
-        for (const Key& o : to) if (o.flat == k.flat) { dup = true; break; }
+        for (const Key& o : to)
+            if (o.flat == k.flat) {
+                dup = true;
+                break;
+            }
         if (!dup) to.push_back(std::move(k));
     }
 }
 
 double best_sim(const std::vector<Key>& a, const std::vector<Key>& b, double thr, bool use_sorted) {
     double best = 0.0;
-    for (const Key& x : a) for (const Key& y : b) best = std::max(best, sim_key(x, y, thr, use_sorted));
+    for (const Key& x : a)
+        for (const Key& y : b) best = std::max(best, sim_key(x, y, thr, use_sorted));
     return best;
 }
 
@@ -203,7 +246,8 @@ std::string file_stem(const std::string& path) {
     const size_t dot = name.find_last_of('.');
     if (dot != std::string::npos && dot > 0 && name.size() - dot >= 3 && name.size() - dot <= 6) {   // ".mp3", ".flac", ".m4a" (not "Dr. Dre")
         bool ext = true;
-        for (size_t i = dot + 1; i < name.size(); ++i) if (!std::isalnum(static_cast<unsigned char>(name[i]))) ext = false;
+        for (size_t i = dot + 1; i < name.size(); ++i)
+            if (!std::isalnum(static_cast<unsigned char>(name[i]))) ext = false;
         if (ext) name.erase(dot);
     }
     return name;
@@ -241,7 +285,9 @@ void replace_all(std::string& s, const std::string& from, const std::string& to)
     for (size_t p = 0; (p = s.find(from, p)) != std::string::npos; p += to.size()) s.replace(p, from.size(), to);
 }
 
-struct Split { std::string artist, title; };
+struct Split {
+    std::string artist, title;
+};
 
 // "Artist - Title" (also "Artist - Album - Title": the first part, the last part).
 Split split_stem(std::string stem) {
@@ -250,7 +296,10 @@ Split split_stem(std::string stem) {
     replace_all(stem, " \xE2\x80\x94 ", " - ");   // em dash
     Split s;
     const size_t first = stem.find(" - ");
-    if (first == std::string::npos) { s.title = stem; return s; }
+    if (first == std::string::npos) {
+        s.title = stem;
+        return s;
+    }
     const size_t last = stem.rfind(" - ");
     s.artist = stem.substr(0, first);
     s.title = stem.substr(last + 3);
@@ -317,21 +366,30 @@ MatchResult PlaylistMatcher::find(const MatchEntry& e) const {
         for (const Key& k : keys_of(strip_track_number(stem), false)) {
             auto it = d_->by_name.find(k.flat);
             if (it == d_->by_name.end()) continue;
-            for (int i : it->second) if (std::find(cands.begin(), cands.end(), i) == cands.end()) cands.push_back(i);
+            for (int i : it->second)
+                if (std::find(cands.begin(), cands.end(), i) == cands.end()) cands.push_back(i);
         }
         int best = -1, best_pts = -1;
         std::vector<Key> fkeys = keys_of(folder, false);
         for (int i : cands) {
             const Impl::Lib& L = d_->lib[i];
             // The same name but another artist ("Intro", "Track 1"): not this one.
-            if (!e.extinf_artist.empty() && !L.tag_artist.empty() &&
-                best_sim(keys_of(e.extinf_artist, true), keys_of(L.tag_artist, true), 0.0, true) < 0.4) continue;
+            if (!e.extinf_artist.empty() && !L.tag_artist.empty() && best_sim(keys_of(e.extinf_artist, true), keys_of(L.tag_artist, true), 0.0, true) < 0.4)
+                continue;
             int pts = 0;
             if (!fkeys.empty() && best_sim(fkeys, keys_of(L.folder, false), kMatchThreshold, false) >= 1.0) pts += 2;
             else if (real_artist && best_sim(real_artists, L.artists, kMatchThreshold, true) > 0.0) pts += 1;
-            if (pts > best_pts) { best_pts = pts; best = i; }
+            if (pts > best_pts) {
+                best_pts = pts;
+                best = i;
+            }
         }
-        if (best >= 0) { none.kind = MatchKind::FileName; none.index = best; none.score = 1.0; return none; }
+        if (best >= 0) {
+            none.kind = MatchKind::FileName;
+            none.index = best;
+            none.score = 1.0;
+            return none;
+        }
     }
 
     // 2. title and artist, fuzzy
@@ -351,20 +409,30 @@ MatchResult PlaylistMatcher::find(const MatchEntry& e) const {
         const double as = best_sim(e_artists, L.artists, kMatchThreshold, true);
         if (as > 0.0) {
             const double score = (ts + as) / 2.0;
-            if (score > best_score) { best_score = score; best = static_cast<int>(i); }
+            if (score > best_score) {
+                best_score = score;
+                best = static_cast<int>(i);
+            }
         } else if (!real_artist && ts >= kMatchTitleOnly) {
             ++title_only_hits;
             title_only_index = static_cast<int>(i);
             title_only_score = ts;
         }
     }
-    if (best >= 0) { none.kind = MatchKind::TitleArtist; none.index = best; none.score = best_score; return none; }
-    if (title_only_hits == 1) { none.kind = MatchKind::TitleArtist; none.index = title_only_index; none.score = title_only_score; }
+    if (best >= 0) {
+        none.kind = MatchKind::TitleArtist;
+        none.index = best;
+        none.score = best_score;
+        return none;
+    }
+    if (title_only_hits == 1) {
+        none.kind = MatchKind::TitleArtist;
+        none.index = title_only_index;
+        none.score = title_only_score;
+    }
     return none;
 }
 
-double text_similarity(const std::string& a, const std::string& b) {
-    return best_sim(keys_of(a, true), keys_of(b, true), 0.0, true);
-}
+double text_similarity(const std::string& a, const std::string& b) { return best_sim(keys_of(a, true), keys_of(b, true), 0.0, true); }
 
-}  // namespace muisc
+}  // namespace mousiki

@@ -6,7 +6,7 @@
 #include <cstdio>
 #include <cstdlib>
 
-namespace muisc {
+namespace mousiki {
 
 bool parse_chapter_mark(const std::string& raw, ChapterMark& out) {
     // "file name" 12.5 "title"   (a quote inside the file name is fine: the closing quote is the one that a time and a title follow)
@@ -54,17 +54,26 @@ void chapter_marks_store(BookCue& cue, const std::string& file, const std::vecto
         if (parse_chapter_mark(raw, m) && m.file == file) continue;
         out.push_back(raw);
     }
-    for (ChapterMark m : marks) { m.file = file; out.push_back(format_chapter_mark(m)); }
+    for (ChapterMark m : marks) {
+        m.file = file;
+        out.push_back(format_chapter_mark(m));
+    }
     cue.set_all_raw("REM CHAPTER", out);
 }
 
 bool parse_clock(const std::string& text, double& sec) {
     std::string t;
-    for (char c : text) if (!std::isspace(static_cast<unsigned char>(c))) t += c;
+    for (char c : text)
+        if (!std::isspace(static_cast<unsigned char>(c))) t += c;
     if (t.empty()) return false;
     std::vector<std::string> part;
     std::string cur;
-    for (char c : t) { if (c == ':') { part.push_back(cur); cur.clear(); } else cur += c; }
+    for (char c : t) {
+        if (c == ':') {
+            part.push_back(cur);
+            cur.clear();
+        } else cur += c;
+    }
     part.push_back(cur);
     if (part.size() > 3) return false;
     double v[3] = {0, 0, 0};
@@ -74,7 +83,10 @@ bool parse_clock(const std::string& text, double& sec) {
         if (s.empty()) return false;
         bool dot = false;
         for (char c : s) {
-            if (c == '.' && !dot && i == n - 1) { dot = true; continue; }   // only the seconds may have a fraction
+            if (c == '.' && !dot && i == n - 1) {
+                dot = true;
+                continue;
+            }   // only the seconds may have a fraction
             if (!std::isdigit(static_cast<unsigned char>(c))) return false;
         }
         v[3 - n + i] = std::strtod(s.c_str(), nullptr);
@@ -94,7 +106,8 @@ std::string clock_hms(double sec) {
 
 bool is_default_title(const std::string& title) {
     if (title.size() < 9 || title.compare(0, 8, "Chapter ") != 0) return false;
-    for (size_t i = 8; i < title.size(); ++i) if (!std::isdigit(static_cast<unsigned char>(title[i]))) return false;
+    for (size_t i = 8; i < title.size(); ++i)
+        if (!std::isdigit(static_cast<unsigned char>(title[i]))) return false;
     return true;
 }
 
@@ -114,7 +127,10 @@ std::string clean_part_title(const std::string& title) {
         else out += c;
     }
     std::string squeezed;   // runs of blanks become one
-    for (char c : out) { if (c == ' ' && !squeezed.empty() && squeezed.back() == ' ') continue; squeezed += c; }
+    for (char c : out) {
+        if (c == ' ' && !squeezed.empty() && squeezed.back() == ' ') continue;
+        squeezed += c;
+    }
     while (!squeezed.empty() && (squeezed.back() == ' ' || squeezed.back() == '.')) squeezed.pop_back();
     while (!squeezed.empty() && (squeezed.front() == ' ' || squeezed.front() == '.')) squeezed.erase(0, 1);
     if (squeezed.size() > 100) {   // cut at a character boundary
@@ -126,10 +142,17 @@ std::string clean_part_title(const std::string& title) {
 }
 
 std::vector<SplitPart> plan_split(std::vector<ChapterMark> marks, double duration, const std::string& ext, std::string* error) {
-    auto fail = [&](const char* why) { if (error) *error = why; return std::vector<SplitPart>(); };
+    auto fail = [&](const char* why) {
+        if (error) *error = why;
+        return std::vector<SplitPart>();
+    };
     std::stable_sort(marks.begin(), marks.end(), [](const ChapterMark& a, const ChapterMark& b) { return a.sec < b.sec; });
     std::vector<ChapterMark> m;
-    if (marks.empty() || marks.front().sec > 0.5) { ChapterMark z; z.sec = 0.0; m.push_back(z); }
+    if (marks.empty() || marks.front().sec > 0.5) {
+        ChapterMark z;
+        z.sec = 0.0;
+        m.push_back(z);
+    }
     for (const ChapterMark& c : marks) {
         if (!m.empty() && c.sec - m.back().sec < 1.0) continue;
         if (duration > 0 && c.sec >= duration - 1.0) continue;
@@ -169,8 +192,10 @@ std::vector<std::pair<double, double>> parse_silences(const std::string& log, do
         pos = nl + 1;
         const size_t a = line.find("silence_start:");
         const size_t b = line.find("silence_end:");
-        if (a != std::string::npos) { start = std::strtod(line.c_str() + a + 14, nullptr); open = true; }
-        else if (b != std::string::npos && open) {
+        if (a != std::string::npos) {
+            start = std::strtod(line.c_str() + a + 14, nullptr);
+            open = true;
+        } else if (b != std::string::npos && open) {
             const double end = std::strtod(line.c_str() + b + 12, nullptr);
             if (end > start) out.emplace_back(start, end);
             open = false;
@@ -195,7 +220,11 @@ int trim_silence(std::vector<SplitPart>& parts, const std::vector<std::pair<doub
         }
         const double end_at = ne >= 0 ? ne : duration;
         if (end_at > 0 && end_at - ns < 1.0) continue;   // (nearly all blank: left alone)
-        if (ns != p.start || ne != p.end) { p.start = ns; p.end = ne; ++trimmed; }
+        if (ns != p.start || ne != p.end) {
+            p.start = ns;
+            p.end = ne;
+            ++trimmed;
+        }
     }
     return trimmed;
 }
@@ -213,4 +242,4 @@ bool remap_position(const std::vector<SplitPart>& parts, double sec, std::string
     return false;
 }
 
-} // namespace muisc
+} // namespace mousiki

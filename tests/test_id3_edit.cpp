@@ -10,7 +10,7 @@
 #include "native_duration.h"
 #include "test_framework.h"
 
-using namespace muisc;
+using namespace mousiki;
 namespace fs = std::filesystem;
 
 namespace {
@@ -22,27 +22,56 @@ std::string frame3(const std::string& id, const std::string& payload) {
 }
 std::string tag3(const std::string& frames) {
     std::string t = "ID3";
-    t += '\x03'; t += '\0'; t += '\0';
+    t += '\x03';
+    t += '\0';
+    t += '\0';
     const size_t n = frames.size();
-    t += static_cast<char>((n >> 21) & 0x7F); t += static_cast<char>((n >> 14) & 0x7F); t += static_cast<char>((n >> 7) & 0x7F); t += static_cast<char>(n & 0x7F);
+    t += static_cast<char>((n >> 21) & 0x7F);
+    t += static_cast<char>((n >> 14) & 0x7F);
+    t += static_cast<char>((n >> 7) & 0x7F);
+    t += static_cast<char>(n & 0x7F);
     return t + frames;
 }
-std::string slurp(const fs::path& p) { std::ifstream f(p, std::ios::binary); std::stringstream s; s << f.rdbuf(); return s.str(); }
-void spit(const fs::path& p, const std::string& b) { std::ofstream f(p, std::ios::binary); f << b; }
+std::string slurp(const fs::path& p) {
+    std::ifstream f(p, std::ios::binary);
+    std::stringstream s;
+    s << f.rdbuf();
+    return s.str();
+}
+void spit(const fs::path& p, const std::string& b) {
+    std::ofstream f(p, std::ios::binary);
+    f << b;
+}
 // a few bytes that look like an MP3 frame header followed by data (nothing here decodes them)
 const std::string kAudio = std::string("\xFF\xFB\x90\x64", 4) + std::string(600, '\x5A');
 }
 
 TEST(id3_edit_changes_the_text_frames_and_keeps_every_other_frame_and_the_audio) {
     mt::TempHome home;
-    const std::string uslt = std::string("\x00" "eng\x00\x00Hello lyrics line", 22);
+    const std::string uslt = std::string("\x00"
+                                         "eng\x00\x00Hello lyrics line",
+                                         22);
     const std::string popm = std::string("me@x.org\x00\xC4\x05", 12);
-    const std::string txxx = std::string("\x00" "custom\x00value", 14);
+    const std::string txxx = std::string("\x00"
+                                         "custom\x00value",
+                                         14);
     const fs::path f = home.path() / "a.mp3";
-    spit(f, tag3(frame3("TIT2", std::string("\x00Old", 4)) + frame3("TPE1", std::string("\x00" "Band", 5)) + frame3("USLT", uslt) + frame3("POPM", popm) + frame3("TXXX", txxx) + std::string(100, '\0')) + kAudio);
+    spit(f,
+         tag3(frame3("TIT2", std::string("\x00Old", 4)) +
+              frame3("TPE1",
+                     std::string("\x00"
+                                 "Band",
+                                 5)) +
+              frame3("USLT", uslt) + frame3("POPM", popm) + frame3("TXXX", txxx) + std::string(100, '\0')) +
+             kAudio);
 
     std::string err;
-    CHECK(id3_edit_text_frames(f, {{"TIT2", "Neue \xC3\xBC" "ber \xE6\x97\xA5\xE6\x9C\xAC"}, {"YEAR", "1999"}}, &err) == Id3EditResult::Done);
+    CHECK(id3_edit_text_frames(f,
+                               {{"TIT2",
+                                 "Neue \xC3\xBC"
+                                 "ber \xE6\x97\xA5\xE6\x9C\xAC"},
+                                {"YEAR", "1999"}},
+                               &err) == Id3EditResult::Done);
     const std::string out = slurp(f);
     CHECK_EQ(out.substr(0, 4), std::string("ID3\x03", 4));                          // still a v2.3 tag
     CHECK(out.find(uslt) != std::string::npos);                                       // the lyrics, the rating and the custom text are all there, unchanged
@@ -51,7 +80,9 @@ TEST(id3_edit_changes_the_text_frames_and_keeps_every_other_frame_and_the_audio)
     CHECK_EQ(out.substr(out.size() - kAudio.size()), kAudio);                        // the audio is byte for byte the same
     const NativeId3Tags t = probe_id3v2_native(f);
     CHECK(t.resolved);
-    CHECK_EQ(t.title, std::string("Neue \xC3\xBC" "ber \xE6\x97\xA5\xE6\x9C\xAC"));
+    CHECK_EQ(t.title,
+             std::string("Neue \xC3\xBC"
+                         "ber \xE6\x97\xA5\xE6\x9C\xAC"));
     CHECK_EQ(t.artist, std::string("Band"));                                          // not edited: as it was
     CHECK_EQ(t.year, std::string("1999"));
     CHECK(!fs::exists(home.path() / "a.mousiki-tmp.mp3"));
@@ -106,12 +137,19 @@ TEST(id3_edit_leaves_a_tag_it_does_not_edit_alone) {
 
 TEST(id3_edit_updates_an_id3v1_tag_at_the_end_and_adds_none) {
     mt::TempHome home;
-    auto field = [](const std::string& s, size_t w) { std::string r = s; r.resize(w, '\0'); return r; };
-    const std::string v1 = "TAG" + field("Old title", 30) + field("Old artist", 30) + field("Old album", 30) + "1980" + field("a comment", 28) + std::string("\0\x07", 2) + '\x11';
+    auto field = [](const std::string& s, size_t w) {
+        std::string r = s;
+        r.resize(w, '\0');
+        return r;
+    };
+    const std::string v1 =
+        "TAG" + field("Old title", 30) + field("Old artist", 30) + field("Old album", 30) + "1980" + field("a comment", 28) + std::string("\0\x07", 2) + '\x11';
     CHECK_EQ(v1.size(), size_t(128));
     const fs::path f = home.path() / "v1.mp3";
     spit(f, tag3(frame3("TIT2", std::string("\x00Old", 4)) + std::string(100, '\0')) + kAudio + v1);
-    CHECK(id3_edit_text_frames(f, {{"TIT2", "Caf\xC3\xA9 and a title that is much longer than thirty bytes"}, {"TPE1", "\xE6\x97\xA5"}, {"YEAR", "1999-05-01"}}) == Id3EditResult::Done);
+    CHECK(id3_edit_text_frames(f,
+                               {{"TIT2", "Caf\xC3\xA9 and a title that is much longer than thirty bytes"}, {"TPE1", "\xE6\x97\xA5"}, {"YEAR", "1999-05-01"}}) ==
+          Id3EditResult::Done);
     const std::string out = slurp(f);
     CHECK_EQ(out.size() - 128 - kAudio.size() > 0, true);
     const std::string tail = out.substr(out.size() - 128);

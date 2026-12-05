@@ -6,7 +6,7 @@
 #include "cli_commands.h"
 #include "test_framework.h"
 
-using namespace muisc;
+using namespace mousiki;
 
 TEST(cli_commands_table_is_consistent) {
     std::set<std::string> names;
@@ -60,7 +60,8 @@ TEST(cli_commands_network_allow_list) {
     CHECK(cli::network_refusal("pause", "").empty());
     CHECK(cli::network_refusal("queue", "next abc").empty());
     CHECK(cli::network_refusal("bogus", "").empty());   // (unknown: fails as unknown, or runs an alias line by line)
-    CHECK_EQ(cli::network_refusal("quit", ""), std::string("quit is not allowed over the network (use it at the keyboard, or `mousiki --cli` on this computer)"));
+    CHECK_EQ(cli::network_refusal("quit", ""),
+             std::string("quit is not allowed over the network (use it at the keyboard, or `mousiki --cli` on this computer)"));
     CHECK(!cli::network_refusal("set", "Stereo off").empty());
     CHECK(!cli::network_refusal("force", "pause").empty());
     CHECK_EQ(cli::network_refusal("queue", " Clear"), std::string("queue clear is not allowed over the network"));

@@ -12,7 +12,7 @@
 #include "spectrogram.h"
 #include "chladni.h"
 
-namespace muisc {
+namespace mousiki {
 
 // Palettes of the oscilloscope (Color row of the SHIFT+o overlay). 0 = the VIZ gradient of the COLORS tab laid over the
 // picture from left to right; the others colour by the beam speed (about the pitch: slow = first colour, fast = last colour).
@@ -40,7 +40,12 @@ struct OsciSet {
     bool dwell = true;                  // CRT beam: light by dwell time (slow strokes bright, jumps dark); false = every stroke equally bright
     bool rough = false;                 // automatic size from the previous frame's peak only (sudden louder beats clamped to the edges); not in music mode
     // braille starts with the classic beam and rough mode (loud beats clip along the edges); the image style with the CRT beam
-    static OsciSet braille_defaults() { OsciSet o; o.crt = false; o.rough = true; return o; }
+    static OsciSet braille_defaults() {
+        OsciSet o;
+        o.crt = false;
+        o.rough = true;
+        return o;
+    }
 };
 
 
@@ -54,11 +59,12 @@ struct VizPrefs {
     bool scope_values = true;           // ... and the axis values at the grid lines (SHIFT+v there; ScopeValues)
     std::string scope_grid_color;       // its colour, 0..255; empty = the colour of inactive list elements (SHIFT+c there; ScopeGridColor)
     ScopeMetrics scope_metrics;         // ... and its grid metrics, per picture (SHIFT+p there; ScopeYt* / ScopeXy*)
-    int osci_mode = 0;                  // 0 = XY (L/R), 1 = YT (amplitude over time), 2 = both on top of each other (overlap), 3 = both in two rows, XY above YT, 4 = both in two columns, XY left of YT (OsciMode=xy|yt|overlap|row|col)
-    std::string gfx_protocol = "auto";  // image style: auto | kitty | sixel | off
-    std::string cell_pixels;            // image style: pixels of one terminal cell "WxH"; empty = ask the terminal
-    ChladniSettings chladni;            // the Chladni figures (SHIFT+g overlay, SHIFT+h full screen; chladni.h)
-    SpectroSettings spectro;            // the spectrogram (SHIFT+i overlay, SHIFT+u full screen), Audacity's defaults
+    int osci_mode =
+        0; // 0 = XY (L/R), 1 = YT (amplitude over time), 2 = both on top of each other (overlap), 3 = both in two rows, XY above YT, 4 = both in two columns, XY left of YT (OsciMode=xy|yt|overlap|row|col)
+    std::string gfx_protocol = "auto"; // image style: auto | kitty | sixel | off
+    std::string cell_pixels; // image style: pixels of one terminal cell "WxH"; empty = ask the terminal
+    ChladniSettings chladni; // the Chladni figures (SHIFT+g overlay, SHIFT+h full screen; chladni.h)
+    SpectroSettings spectro; // the spectrogram (SHIFT+i overlay, SHIFT+u full screen), Audacity's defaults
     // Each look has its own values (colours, scale, frequencies, gain ...): spectrogram and waterfall, each as image and as braille.
     // `spectro` holds the ones in use; spectro_sync() (call it after every edit) stores them in their slot and, when the view or the
     // style was switched, loads the slot of the new look. A look that was never used starts with a copy of the values in use.
@@ -78,7 +84,7 @@ struct VizPrefs {
             spectro_view_style[now / 2] = now % 2;
             return;
         }
-        SpectroSettings leaving = spectro;   // (the view and style row of the old look are the ones it had)
+        SpectroSettings leaving = spectro; // (the view and style row of the old look are the ones it had)
         leaving.view = spectro_active / 2;
         leaving.style = spectro_active % 2;
         spectro_slot[spectro_active] = leaving;
@@ -86,7 +92,7 @@ struct VizPrefs {
         spectro_view_style[spectro_active / 2] = spectro_active % 2;
         const bool view_changed = (now / 2) != (spectro_active / 2);
         int target = now;
-        if (view_changed) {   // the other view: in the style it had last (a view never shown starts as an image)
+        if (view_changed) { // the other view: in the style it had last (a view never shown starts as an image)
             const int ls = spectro_view_style[now / 2];
             target = (now / 2) * 2 + (ls >= 0 ? ls : 1);
         }
@@ -94,12 +100,12 @@ struct VizPrefs {
             const bool smooth = spectro.wf_smooth;
             spectro = spectro_slot[target];
             spectro.wf_smooth = smooth;
-        } else if (view_changed) {   // a look never used: its own defaults, not a copy of the other view's values
+        } else if (view_changed) { // a look never used: its own defaults, not a copy of the other view's values
             SpectroSettings fresh;
             fresh.wf_smooth = spectro.wf_smooth;
             spectro = fresh;
         } else {
-            spectro_slot[target] = spectro;   // another style of the same view: starts with a copy of the values in use
+            spectro_slot[target] = spectro; // another style of the same view: starts with a copy of the values in use
         }
         spectro.view = target / 2;
         spectro.style = target % 2;
@@ -108,30 +114,60 @@ struct VizPrefs {
         spectro_active = target;
         spectro_view_style[target / 2] = target % 2;
     }
-    int image_scale = 2;                // image style: 1 = full, 2 = half, 3 = a third of the screen resolution (enlarged on output)
-    int image_detail = 0;               // image style: 0 = normal (picture up to 560 px wide), 1 = high (up to 1024 px)
+    int image_scale = 2; // image style: 1 = full, 2 = half, 3 = a third of the screen resolution (enlarged on output)
+    int image_detail = 0; // image style: 0 = normal (picture up to 560 px wide), 1 = high (up to 1024 px)
     OsciSet& osci() { return osci_set[osci_style == 1 ? 1 : 0]; }
     const OsciSet& osci() const { return osci_set[osci_style == 1 ? 1 : 0]; }
 
     // The look of `src` (every value of the overlays) -- but this one's own grid COLOUR, which belongs to the colour theme.
-    void take_shared_from(const VizPrefs& src) { std::string gc = scope_grid_color; *this = src; scope_grid_color = gc; }
+    void take_shared_from(const VizPrefs& src) {
+        std::string gc = scope_grid_color;
+        *this = src;
+        scope_grid_color = gc;
+    }
 };
 
 // ---- the SHIFT+o overlay (osci_settings.cpp): the same rows in both modes -------------------------------------------------
 // Overlay rows (ids). Which of them are shown depends on the style: osci_visible_rows().
-enum OsciRow { kOrDecay, kOrDot, kOrTail, kOrInterp, kOrZ, kOrZDepth, kOrZSource, kOrTrace, kOrRotate, kOrMono, kOrPalette, kOrGlow,
-               kOrStyle, kOrCells, kOrProtocol, kOrFps, kOrDisplay, kOrRes, kOrMusic, kOrMode, kOrDetail, kOrCrt, kOrLowRate, kOrDwell, kOrRough, kOsciRowCount };
+enum OsciRow {
+    kOrDecay,
+    kOrDot,
+    kOrTail,
+    kOrInterp,
+    kOrZ,
+    kOrZDepth,
+    kOrZSource,
+    kOrTrace,
+    kOrRotate,
+    kOrMono,
+    kOrPalette,
+    kOrGlow,
+    kOrStyle,
+    kOrCells,
+    kOrProtocol,
+    kOrFps,
+    kOrDisplay,
+    kOrRes,
+    kOrMusic,
+    kOrMode,
+    kOrDetail,
+    kOrCrt,
+    kOrLowRate,
+    kOrDwell,
+    kOrRough,
+    kOsciRowCount
+};
 // image style: Image detail (SHIFT+o) -- the widest picture rendered: normal = 560 px (big overlay 640 per picture), high = 1024
 // (1280), for sharper thin lines; more to render and send per frame (Sixel especially)
 inline int osci_detail_cap(int detail, bool big) { return detail == 1 ? (big ? 1280 : 1024) : (big ? 640 : 560); }
 // image style: the picture is rendered at 1/1, 1/2 or 1/3 of the screen resolution and enlarged on the way to the terminal
-const char* osci_res_name(int scale);   // "full" | "half" | "third"
+const char* osci_res_name(int scale); // "full" | "half" | "third"
 int osci_res_parse(const std::string& v, int def);
-std::vector<int> osci_visible_rows(const VizPrefs& s);          // the rows the overlay shows for the style in use
+std::vector<int> osci_visible_rows(const VizPrefs& s); // the rows the overlay shows for the style in use
 std::string osci_row_label(int row);
-std::string osci_row_value(const VizPrefs& s, int row);         // kOrDisplay is the caller's (the player and the radio show different things)
-void osci_adjust(VizPrefs& s, int row, int dir);                // dir = +1 / -1; kOrDisplay is the caller's
-void osci_reset(VizPrefs& s);                                   // the parameters of the style in use
+std::string osci_row_value(const VizPrefs& s, int row); // kOrDisplay is the caller's (the player and the radio show different things)
+void osci_adjust(VizPrefs& s, int row, int dir); // dir = +1 / -1; kOrDisplay is the caller's
+void osci_reset(VizPrefs& s); // the parameters of the style in use
 // Config keys Osci* / OsciImage* / OsciStyle / OsciMode / OsciImageProtocol / FrameRate / ScopeGrid ... (case does not matter).
 // True = the key was one of them. The grid metrics (ScopeYt* / ScopeXy*) are parsed by the caller with scope_metric_parse().
 bool osci_config_key(VizPrefs& s, const std::string& key, const std::string& value);
@@ -140,6 +176,6 @@ void osci_config_write(std::ostream& out, const VizPrefs& s, const char* c);
 // The spectrogram looks that are not in use (SpectroProfile<n>... keys: n = 2 * view + style, view 0 spectrogram / 1 waterfall, style 0 braille / 1 image)
 bool spectro_profile_key(VizPrefs& s, const std::string& key, const std::string& value);
 void spectro_profiles_write(std::ostream& out, const VizPrefs& s, const char* comment_prefix);
-void spectro_profiles_finish(VizPrefs& s);   // after reading a file: the values in use go into their slot
+void spectro_profiles_finish(VizPrefs& s); // after reading a file: the values in use go into their slot
 
-} // namespace muisc
+} // namespace mousiki

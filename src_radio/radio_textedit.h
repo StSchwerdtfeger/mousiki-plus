@@ -13,7 +13,7 @@
 #include "terminal_ui.h"
 #include "text_edit.h"
 
-namespace muisc::radio {
+namespace mousiki::radio {
 
 struct EditState {
     size_t caret = 0;
@@ -23,21 +23,21 @@ struct EditState {
 };
 
 namespace textedit_detail {
-using muisc::is_text_key;
+using mousiki::is_text_key;
 } // namespace textedit_detail
 
 // One keystroke into one field. Returns true only when the TEXT changed (so the caller re-runs its
 // filter); caret moves, marking, copy and a cut with nothing marked return false.
 // `status` (nullable) receives "COPIED" / "CUT" / "PASTED" / "nothing selected".
 inline bool edit_text_key(std::string& buf, EditState& e, int key, size_t limit, std::string* status = nullptr) {
-    return muisc::edit_text_key(buf, e.caret, e.anchor, key, limit, status);
+    return mousiki::edit_text_key(buf, e.caret, e.anchor, key, limit, status);
 }
 
-using muisc::EditPaint;
+using mousiki::EditPaint;
 
 // Paints a field into at most `w` columns (scrolled window, marked range in reverse video, caret as a block).
 inline EditPaint paint_edit_field(const std::string& s, EditState e, int w, const std::string& restore, bool block = true) {
-    return muisc::paint_edit_field(s, e.caret, e.anchor, w, restore, block);
+    return mousiki::paint_edit_field(s, e.caret, e.anchor, w, restore, block);
 }
 
-} // namespace muisc::radio
+} // namespace mousiki::radio

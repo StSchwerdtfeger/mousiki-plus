@@ -46,7 +46,7 @@
 #include "win_compat.h"
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 namespace fs = std::filesystem;
 
@@ -77,4 +77,4 @@ inline fs::path path_from_utf8(const std::string& s) {
 #endif
 }
 
-} // namespace muisc
+} // namespace mousiki

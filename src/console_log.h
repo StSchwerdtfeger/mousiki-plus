@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 namespace fs = std::filesystem;
 
@@ -86,4 +86,4 @@ private:
     void append_to_file(const std::string& text);
 };
 
-} // namespace muisc
+} // namespace mousiki

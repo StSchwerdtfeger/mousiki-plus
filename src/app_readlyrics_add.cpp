@@ -55,7 +55,7 @@
 
 #include "app_internal.h"
 
-namespace muisc {
+namespace mousiki {
 
 // Part of app_readlyrics.cpp, moved to its own file so that the two compile in parallel (the same App class, nothing else changed).
 void App::readlyrics_add_open() {
@@ -72,18 +72,27 @@ void App::readlyrics_add_open() {
         for (const LocalTrack& t : all_local_tracks_) {
             if (ascii_lower_str(path_utf8(t.path.stem())) != rd_->opened_hit.lname) continue;
             if (!found) found = &t;
-            if (t.path.parent_path() == home) { found = &t; break; }
+            if (t.path.parent_path() == home) {
+                found = &t;
+                break;
+            }
         }
-        if (found) { rd_->add_cur = found->path; rd_->add_cur_title = readlyrics_add_track_text(*found); }
-    }
-    else if (!rd_->track.empty() && fs::exists(rd_->track, ec)) { rd_->add_cur = rd_->track; rd_->add_cur_title = rd_->title; }
-    else if (has_track_ && !current_.path.empty()) {
+        if (found) {
+            rd_->add_cur = found->path;
+            rd_->add_cur_title = readlyrics_add_track_text(*found);
+        }
+    } else if (!rd_->track.empty() && fs::exists(rd_->track, ec)) {
+        rd_->add_cur = rd_->track;
+        rd_->add_cur_title = rd_->title;
+    } else if (has_track_ && !current_.path.empty()) {
         rd_->add_cur = current_.path;
         rd_->add_cur_title = (metadata_.artist == "-" || metadata_.artist.empty()) ? metadata_.name : metadata_.artist + " - " + metadata_.name;
     }
     // Every lyrics file below the "lyrics" folders of the library (subfolders too; the translations and exports are not lyrics).
     std::set<std::string> dirs;
-    auto add_dir = [&](const fs::path& folder) { if (!folder.empty()) dirs.insert(path_utf8(folder / "lyrics")); };
+    auto add_dir = [&](const fs::path& folder) {
+        if (!folder.empty()) dirs.insert(path_utf8(folder / "lyrics"));
+    };
     for (const auto& t : all_local_tracks_) add_dir(t.path.parent_path());
     for (const auto& p : settings_.local_music_paths) add_dir(path_from_utf8(p));
     if (!rd_->add_cur.empty()) add_dir(rd_->add_cur.parent_path());
@@ -116,9 +125,8 @@ void App::readlyrics_add_open() {
             if (rd_->add_files.size() >= 200000) break;
         }
     }
-    std::sort(rd_->add_files.begin(), rd_->add_files.end(), [](const LyricsFileHit& a, const LyricsFileHit& b) {
-        return a.lname != b.lname ? a.lname < b.lname : a.folder < b.folder;
-    });
+    std::sort(rd_->add_files.begin(), rd_->add_files.end(),
+              [](const LyricsFileHit& a, const LyricsFileHit& b) { return a.lname != b.lname ? a.lname < b.lname : a.folder < b.folder; });
     rd_->add_fq.clear();
     rd_->add_tq.clear();
     rd_->add_fsel = rd_->add_tsel = 0;
@@ -141,7 +149,10 @@ void App::readlyrics_add_open() {
 
 // From the re-fetch form and the karaoke screen: READ LYRICS for the playing track, with the overlay open at once.
 void App::readlyrics_add_open_from_playing() {
-    if (!has_track_ || current_.path.empty()) { status_line_ = "add lyrics manually: play a track first, or open READ LYRICS on one"; return; }
+    if (!has_track_ || current_.path.empty()) {
+        status_line_ = "add lyrics manually: play a track first, or open READ LYRICS on one";
+        return;
+    }
     rl_->from_reader = rl_->from_karaoke = false;
     readlyrics_open();
     if (mode_ != Mode::ReadLyrics) return;
@@ -178,13 +189,22 @@ void App::readlyrics_add_rebuild() {
     const auto fw = words_of(rd_->add_fq);
     std::vector<int> fcand;
     const bool f_narrow = rd_->add_fprev_ok && rd_->add_fq.compare(0, rd_->add_fprev_q.size(), rd_->add_fprev_q) == 0;
-    if (f_narrow) { for (int v : rd_->add_fview) if (v >= 0) fcand.push_back(v); }
-    else { fcand.resize(rd_->add_files.size()); for (size_t i = 0; i < fcand.size(); ++i) fcand[i] = static_cast<int>(i); }
+    if (f_narrow) {
+        for (int v : rd_->add_fview)
+            if (v >= 0) fcand.push_back(v);
+    } else {
+        fcand.resize(rd_->add_files.size());
+        for (size_t i = 0; i < fcand.size(); ++i) fcand[i] = static_cast<int>(i);
+    }
     rd_->add_fview.clear();
     if (!rd_->add_typed.path.empty()) rd_->add_fview.push_back(-1);
     for (int i : fcand) {
         bool ok = true;
-        for (const auto& w : fw) if (rd_->add_files[static_cast<size_t>(i)].lname.find(w) == std::string::npos) { ok = false; break; }
+        for (const auto& w : fw)
+            if (rd_->add_files[static_cast<size_t>(i)].lname.find(w) == std::string::npos) {
+                ok = false;
+                break;
+            }
         if (ok) rd_->add_fview.push_back(i);
     }
     rd_->add_fprev_q = rd_->add_fq;
@@ -208,14 +228,23 @@ void App::readlyrics_add_rebuild() {
     const int flags = (rd_->add_names ? 2 : 0) | (rd_->add_nolyr ? 1 : 0);
     std::vector<int> tcand;
     const bool t_narrow = rd_->add_tprev_ok && flags == rd_->add_tprev_flags && rd_->add_tq.compare(0, rd_->add_tprev_q.size(), rd_->add_tprev_q) == 0;
-    if (t_narrow) { for (int v : rd_->add_tview) if (v >= 0) tcand.push_back(v); }
-    else { tcand.resize(all_local_tracks_.size()); for (size_t i = 0; i < tcand.size(); ++i) tcand[i] = static_cast<int>(i); }
+    if (t_narrow) {
+        for (int v : rd_->add_tview)
+            if (v >= 0) tcand.push_back(v);
+    } else {
+        tcand.resize(all_local_tracks_.size());
+        for (size_t i = 0; i < tcand.size(); ++i) tcand[i] = static_cast<int>(i);
+    }
     rd_->add_tview.assign(1, -1);
     for (int i : tcand) {
         if (rd_->add_nolyr && rd_->add_has_lyr[static_cast<size_t>(i)]) continue;
         const std::string& hay = rd_->add_thay[static_cast<size_t>(i)];
         bool ok = true;
-        for (const auto& w : tw) if (hay.find(w) == std::string::npos) { ok = false; break; }
+        for (const auto& w : tw)
+            if (hay.find(w) == std::string::npos) {
+                ok = false;
+                break;
+            }
         if (ok) rd_->add_tview.push_back(i);
     }
     rd_->add_tprev_q = rd_->add_tq;
@@ -264,9 +293,15 @@ void App::readlyrics_add_unassign() {
     const fs::path target = readlyrics_add_target();
     rd_->add_warn = true;
     rd_->add_confirm = false;
-    if (target.empty()) { rd_->add_msg = "there is no track chosen"; return; }
+    if (target.empty()) {
+        rd_->add_msg = "there is no track chosen";
+        return;
+    }
     std::string err;
-    if (!unassign_lyrics_file(target, &err)) { rd_->add_msg = err; return; }
+    if (!unassign_lyrics_file(target, &err)) {
+        rd_->add_msg = err;
+        return;
+    }
     log_event("lyrics: unassigned the manually added lyrics of " + path_utf8(target.filename()));
     if (has_track_ && target == current_.path) {
         std::string artist = (metadata_.artist == "-") ? "" : metadata_.artist;
@@ -275,7 +310,11 @@ void App::readlyrics_add_unassign() {
     if (target == rd_->track) {
         rd_->versions = list_lyrics_versions(rd_->track);
         rd_->sel = 0;
-        for (size_t i = 0; i < rd_->versions.size(); ++i) if (rd_->versions[i].active) { rd_->sel = static_cast<int>(i); break; }
+        for (size_t i = 0; i < rd_->versions.size(); ++i)
+            if (rd_->versions[i].active) {
+                rd_->sel = static_cast<int>(i);
+                break;
+            }
         rd_->first = 0;
         readlyrics_load_version();
     }
@@ -288,20 +327,49 @@ void App::readlyrics_add_unassign() {
 
 void App::readlyrics_add_key(int key) {
     const bool arrow = last_key_was_arrow();
-    struct Refresh { App* a; ~Refresh() { if (a->rd_->add_open) a->readlyrics_add_lock_refresh(); } } refresh{this};
+    struct Refresh {
+        App* a;
+        ~Refresh() {
+            if (a->rd_->add_open) a->readlyrics_add_lock_refresh();
+        }
+    } refresh{this};
     if (key == kKeyDelete) {   // DEL: unassign (twice, the second one confirms)
-        if (!lyrics_added_manually(readlyrics_add_target())) { rd_->add_warn = true; rd_->add_confirm = false; rd_->add_msg = "the lyrics of the locked track were not added manually -- nothing to unassign"; return; }
-        if (!rd_->add_confirm) { rd_->add_confirm = true; rd_->add_warn = true; rd_->add_msg = "unassign the manually added lyrics of this track? [DEL] again confirms, anything else cancels"; return; }
+        if (!lyrics_added_manually(readlyrics_add_target())) {
+            rd_->add_warn = true;
+            rd_->add_confirm = false;
+            rd_->add_msg = "the lyrics of the locked track were not added manually -- nothing to unassign";
+            return;
+        }
+        if (!rd_->add_confirm) {
+            rd_->add_confirm = true;
+            rd_->add_warn = true;
+            rd_->add_msg = "unassign the manually added lyrics of this track? [DEL] again confirms, anything else cancels";
+            return;
+        }
         readlyrics_add_unassign();
         return;
     }
     rd_->add_confirm = false;
-    if (key == 27) { rd_->add_open = false; force_redraw_ = true; return; }
-    if (!arrow && key == '\t') { rd_->add_pane = (rd_->add_pane + 1) % 4; rd_->add_msg.clear(); return; }   // file list, track list, the two buttons
+    if (key == 27) {
+        rd_->add_open = false;
+        force_redraw_ = true;
+        return;
+    }
+    if (!arrow && key == '\t') {
+        rd_->add_pane = (rd_->add_pane + 1) % 4;
+        rd_->add_msg.clear();
+        return;
+    }   // file list, track list, the two buttons
     if (key == '\r' || key == '\n') {   // ENTER locks the highlighted lyrics file / track in; on the button it adds
         rd_->add_warn = false;
-        if (rd_->add_pane == 2) { readlyrics_add_do(); return; }
-        if (rd_->add_pane == 3) { readlyrics_add_clear(); return; }
+        if (rd_->add_pane == 2) {
+            readlyrics_add_do();
+            return;
+        }
+        if (rd_->add_pane == 3) {
+            readlyrics_add_clear();
+            return;
+        }
         if (rd_->add_pane == 0) {
             if (rd_->add_fview.empty()) return;
             const int fi = rd_->add_fview[static_cast<size_t>(rd_->add_fsel)];
@@ -310,8 +378,10 @@ void App::readlyrics_add_key(int key) {
             rd_->add_msg = "locked lyrics file: " + rd_->add_lock_file.name;
         } else {
             const int ti = rd_->add_tview[static_cast<size_t>(rd_->add_tsel)];
-            if (ti < 0) { rd_->add_lock_cur = true; rd_->add_msg = "locked track: the current track"; }
-            else {
+            if (ti < 0) {
+                rd_->add_lock_cur = true;
+                rd_->add_msg = "locked track: the current track";
+            } else {
                 rd_->add_lock_cur = false;
                 rd_->add_lock_track = all_local_tracks_[static_cast<size_t>(ti)].path;
                 rd_->add_lock_title = readlyrics_add_track_text(all_local_tracks_[static_cast<size_t>(ti)]);
@@ -321,7 +391,10 @@ void App::readlyrics_add_key(int key) {
         return;
     }
     // CTRL+c clears the choice (from anywhere, also in the search fields)
-    if (key == kKeyCtrlC) { readlyrics_add_clear(); return; }
+    if (key == kKeyCtrlC) {
+        readlyrics_add_clear();
+        return;
+    }
     // CTRL+t: the track list shows file names / "folder - title"; CTRL+f: only the tracks without saved lyrics (both work in the search fields)
     if (key == kKeyCtrlF) {
         rd_->add_nolyr = !rd_->add_nolyr;
@@ -336,7 +409,8 @@ void App::readlyrics_add_key(int key) {
         rd_->add_show_orig = !rd_->add_show_orig;
         readlyrics_add_lock_refresh();
         rd_->add_warn = false;
-        rd_->add_msg = rd_->add_show_orig ? "locked-in lyrics file: shown by the name of the file it came from" : "locked-in lyrics file: shown by the name of the copy in the lyrics folder";
+        rd_->add_msg = rd_->add_show_orig ? "locked-in lyrics file: shown by the name of the file it came from"
+                                          : "locked-in lyrics file: shown by the name of the copy in the lyrics folder";
         return;
     }
     if (key == kKeyCtrlT) {
@@ -346,19 +420,43 @@ void App::readlyrics_add_key(int key) {
         readlyrics_add_rebuild();
         return;
     }
-    if (arrow && key == 'D' && rd_->add_pane == 1) { rd_->add_pane = 0; return; }
-    if (arrow && key == 'C' && rd_->add_pane == 0) { rd_->add_pane = 1; return; }
+    if (arrow && key == 'D' && rd_->add_pane == 1) {
+        rd_->add_pane = 0;
+        return;
+    }
+    if (arrow && key == 'C' && rd_->add_pane == 0) {
+        rd_->add_pane = 1;
+        return;
+    }
     if (rd_->add_pane >= 2) return;   // (nothing else to do on a button)
     int& sel = rd_->add_pane == 0 ? rd_->add_fsel : rd_->add_tsel;
     std::string& q = rd_->add_pane == 0 ? rd_->add_fq : rd_->add_tq;
     const int n = rd_->add_pane == 0 ? static_cast<int>(rd_->add_fview.size()) : static_cast<int>(rd_->add_tview.size());
     const int page = readlyrics_add_list_rows();   // SHIFT+up / down and PgUp / PgDn (reported alike) turn a page
-    if (arrow && key == 'A') { sel = std::max(0, sel - (last_key_was_shifted() ? page : 1)); return; }
-    if (arrow && key == 'B') { sel = std::min(std::max(0, n - 1), sel + (last_key_was_shifted() ? page : 1)); return; }
+    if (arrow && key == 'A') {
+        sel = std::max(0, sel - (last_key_was_shifted() ? page : 1));
+        return;
+    }
+    if (arrow && key == 'B') {
+        sel = std::min(std::max(0, n - 1), sel + (last_key_was_shifted() ? page : 1));
+        return;
+    }
     if (arrow) return;
-    if (key == kKeyHome) { sel = 0; return; }
-    if (key == kKeyEnd) { sel = std::max(0, n - 1); return; }
-    if (key == 127 || key == 8) { pop_utf8_char(q); sel = 0; rd_->add_msg.clear(); readlyrics_add_rebuild(); return; }
+    if (key == kKeyHome) {
+        sel = 0;
+        return;
+    }
+    if (key == kKeyEnd) {
+        sel = std::max(0, n - 1);
+        return;
+    }
+    if (key == 127 || key == 8) {
+        pop_utf8_char(q);
+        sel = 0;
+        rd_->add_msg.clear();
+        readlyrics_add_rebuild();
+        return;
+    }
     if (is_text_key(key) && q.size() < 300) {
         q += static_cast<char>(key);
         sel = 0;
@@ -369,13 +467,22 @@ void App::readlyrics_add_key(int key) {
 
 void App::readlyrics_add_do() {
     rd_->add_warn = true;
-    if (rd_->add_lock_file.path.empty()) { rd_->add_msg = "lock a lyrics file first: highlight it in the left list and press [ENTER]"; return; }
+    if (rd_->add_lock_file.path.empty()) {
+        rd_->add_msg = "lock a lyrics file first: highlight it in the left list and press [ENTER]";
+        return;
+    }
     const LyricsFileHit file = rd_->add_lock_file;
     const fs::path target = readlyrics_add_target();
     const std::string target_title = rd_->add_lock_cur ? rd_->add_cur_title : rd_->add_lock_title;
-    if (target.empty()) { rd_->add_msg = "there is no current track -- lock a track from the right list"; return; }
+    if (target.empty()) {
+        rd_->add_msg = "there is no current track -- lock a track from the right list";
+        return;
+    }
     std::string err;
-    if (!assign_lyrics_file(target, file.path, &err)) { rd_->add_msg = err; return; }
+    if (!assign_lyrics_file(target, file.path, &err)) {
+        rd_->add_msg = err;
+        return;
+    }
     log_event("lyrics: assigned " + path_utf8(file.path.filename()) + " to " + target_title);
     rd_->add_open = false;
     force_redraw_ = true;
@@ -386,12 +493,17 @@ void App::readlyrics_add_do() {
     if (target == rd_->track) {   // the reader shows this track: the new copy is the one to see
         rd_->versions = list_lyrics_versions(rd_->track);
         rd_->sel = 0;
-        for (size_t i = 0; i < rd_->versions.size(); ++i) if (rd_->versions[i].active) { rd_->sel = static_cast<int>(i); break; }
+        for (size_t i = 0; i < rd_->versions.size(); ++i)
+            if (rd_->versions[i].active) {
+                rd_->sel = static_cast<int>(i);
+                break;
+            }
         rd_->first = 0;
         rd_->pane = 0;
         readlyrics_load_version();
     }
-    rd_->status = "assigned \"" + path_utf8(file.path.filename()) + "\" to " + target_title + (target == rd_->track ? "" : " -- open READ LYRICS on that track to read it");
+    rd_->status = "assigned \"" + path_utf8(file.path.filename()) + "\" to " + target_title +
+        (target == rd_->track ? "" : " -- open READ LYRICS on that track to read it");
     rd_->status_warn = false;
 }
 
@@ -437,7 +549,8 @@ std::vector<std::string> App::build_readlyrics_add_panel(int W) const {
     const int list_rows = readlyrics_add_list_rows();
     const int nf = static_cast<int>(rd_->add_fview.size());
     const int nt = static_cast<int>(rd_->add_tview.size());
-    auto cell = [&](int which, int w, int r, int sel, int n, const std::function<std::string(int)>& text, const std::function<bool(int)>& locked, const std::string& empty_text) {
+    auto cell = [&](int which, int w, int r, int sel, int n, const std::function<std::string(int)>& text, const std::function<bool(int)>& locked,
+                    const std::string& empty_text) {
         const bool focus = rd_->add_pane == which;
         const int cw = w - 4;
         int first = 0;
@@ -455,37 +568,54 @@ std::vector<std::string> App::build_readlyrics_add_panel(int W) const {
         if (r == 0 && n == 0) return pline(pad_right(truncate_str(empty_text, cw), cw), cw, w);
         return pline(std::string(), 0, w);
     };
-    both(box_top(title(0, "LYRICS FILES"), pw_l, border), box_top(title(1, std::string("TRACKS (") + (rd_->add_names ? "file names" : "artist - title") + (rd_->add_nolyr ? ", no lyrics" : "") + ")"), pw_r, border));
+    both(box_top(title(0, "LYRICS FILES"), pw_l, border),
+         box_top(title(1, std::string("TRACKS (") + (rd_->add_names ? "file names" : "artist - title") + (rd_->add_nolyr ? ", no lyrics" : "") + ")"), pw_r,
+                 border));
     const std::string fempty = rd_->add_files.empty() ? "no lyrics files found -- type a path" : "no match -- or type a full path";
     for (int r = 0; r < list_rows; ++r) {
-        const std::string l = cell(0, pw_l, r, rd_->add_fsel, nf, [&](int i) {
-            const int fi = rd_->add_fview[static_cast<size_t>(i)];
-            const LyricsFileHit& h = fi < 0 ? rd_->add_typed : rd_->add_files[static_cast<size_t>(fi)];
-            return h.name + "  (" + h.folder + ")";
-        }, [&](int i) {
-            const int fi = rd_->add_fview[static_cast<size_t>(i)];
-            const LyricsFileHit& h = fi < 0 ? rd_->add_typed : rd_->add_files[static_cast<size_t>(fi)];
-            return !rd_->add_lock_file.path.empty() && h.path == rd_->add_lock_file.path;
-        }, fempty);
-        const std::string rr = cell(1, pw_r, r, rd_->add_tsel, nt, [&](int i) { return readlyrics_add_track_label(rd_->add_tview[static_cast<size_t>(i)]); }, [&](int i) {
-            const int ti = rd_->add_tview[static_cast<size_t>(i)];
-            return rd_->add_lock_cur ? ti < 0 : (ti >= 0 && all_local_tracks_[static_cast<size_t>(ti)].path == rd_->add_lock_track);
-        }, "");
+        const std::string l = cell(
+            0, pw_l, r, rd_->add_fsel, nf,
+            [&](int i) {
+                const int fi = rd_->add_fview[static_cast<size_t>(i)];
+                const LyricsFileHit& h = fi < 0 ? rd_->add_typed : rd_->add_files[static_cast<size_t>(fi)];
+                return h.name + "  (" + h.folder + ")";
+            },
+            [&](int i) {
+                const int fi = rd_->add_fview[static_cast<size_t>(i)];
+                const LyricsFileHit& h = fi < 0 ? rd_->add_typed : rd_->add_files[static_cast<size_t>(fi)];
+                return !rd_->add_lock_file.path.empty() && h.path == rd_->add_lock_file.path;
+            },
+            fempty);
+        const std::string rr = cell(
+            1, pw_r, r, rd_->add_tsel, nt, [&](int i) { return readlyrics_add_track_label(rd_->add_tview[static_cast<size_t>(i)]); },
+            [&](int i) {
+                const int ti = rd_->add_tview[static_cast<size_t>(i)];
+                return rd_->add_lock_cur ? ti < 0 : (ti >= 0 && all_local_tracks_[static_cast<size_t>(ti)].path == rd_->add_lock_track);
+            },
+            "");
         both(l, rr);
     }
     {   // the count lines, under each list
         const auto l = cut(std::to_string(nf) + " of " + std::to_string(rd_->add_files.size()) + " files in " + std::to_string(rd_->add_dirs) +
-                           (rd_->add_dirs == 1 ? " lyrics folder" : " lyrics folders"), pw_l, leg);
+                               (rd_->add_dirs == 1 ? " lyrics folder" : " lyrics folders"),
+                           pw_l, leg);
         const auto r = cut(std::to_string(nt - 1) + " of " + std::to_string(all_local_tracks_.size()) + " tracks  (+ the current track)", pw_r, leg);
         both(pline(l.first, l.second, pw_l), pline(r.first, r.second, pw_r));
     }
     both(box_bottom(pw_l, "", border), box_bottom(pw_r, "", border));
     // --- the locked-in fields
-    both(box_top(std::string("LOCKED IN: LYRICS FILE") + (rd_->add_lock_auto && !rd_->add_orig_name.empty() ? (rd_->add_show_orig ? " (original)" : " (copy)") : ""), pw_l, border), box_top("LOCKED IN: TRACK", pw_r, border));
+    both(box_top(std::string("LOCKED IN: LYRICS FILE") +
+                     (rd_->add_lock_auto && !rd_->add_orig_name.empty() ? (rd_->add_show_orig ? " (original)" : " (copy)") : ""),
+                 pw_l, border),
+         box_top("LOCKED IN: TRACK", pw_r, border));
     {
         const bool has_f = !rd_->add_lock_file.path.empty();
         const auto l1 = cut(has_f ? rd_->add_lock_file.name : "(none yet -- highlight a file, press [ENTER])", pw_l, has_f ? hdr : std::string());
-        const std::string tt = rd_->add_lock_cur ? (rd_->add_cur.empty() ? std::string(rd_->opened_hit.path.empty() ? "(no current track -- lock one from the list)" : "(no track is named like the opened lyrics -- lock one from the list)") : "Current track:  " + rd_->add_cur_title) : rd_->add_lock_title;
+        const std::string tt = rd_->add_lock_cur
+            ? (rd_->add_cur.empty() ? std::string(rd_->opened_hit.path.empty() ? "(no current track -- lock one from the list)"
+                                                                               : "(no track is named like the opened lyrics -- lock one from the list)")
+                                    : "Current track:  " + rd_->add_cur_title)
+            : rd_->add_lock_title;
         const auto r1 = cut(tt, pw_r, hdr);
         both(pline(l1.first, l1.second, pw_l), pline(r1.first, r1.second, pw_r));
         // the path of the file, then the note for lyrics that were added by hand; on a narrow pane the note wraps over both rows
@@ -513,7 +643,10 @@ std::vector<std::string> App::build_readlyrics_add_panel(int W) const {
     {
         const int inner = PW - 4, gap = 4;
         std::string b1 = "[ Add chosen lyrics to chosen/current song ]", b2 = "[CTRL+c] Clear current choice";
-        if (display_width(b1) + gap + display_width(b2) > inner) { b1 = "[ Add chosen lyrics ]"; b2 = "[CTRL+c] Clear choice"; }   // narrow window
+        if (display_width(b1) + gap + display_width(b2) > inner) {
+            b1 = "[ Add chosen lyrics ]";
+            b2 = "[CTRL+c] Clear choice";
+        }   // narrow window
         const int w1 = display_width(b1), w2 = display_width(b2);
         const int lead = std::max(0, (inner - w1 - gap - w2) / 2);
         const std::string p1 = rd_->add_pane == 2 ? "\x1b[7m" + b1 + R : hdr + b1 + R;
@@ -521,7 +654,8 @@ std::vector<std::string> App::build_readlyrics_add_panel(int W) const {
         out.push_back(bar + " " + std::string(static_cast<size_t>(lead), ' ') + p1 + std::string(static_cast<size_t>(gap), ' ') + p2 +
                       std::string(static_cast<size_t>(std::max(0, inner - lead - w1 - gap - w2)), ' ') + " " + bar);
     }
-    out.push_back(bar + " " + (rd_->add_warn && !rd_->add_msg.empty() ? std::string("\x1b[31m") : leg) + pad_right(truncate_str(rd_->add_msg, PW - 4), PW - 4) + R + " " + bar);
+    out.push_back(bar + " " + (rd_->add_warn && !rd_->add_msg.empty() ? std::string("\x1b[31m") : leg) + pad_right(truncate_str(rd_->add_msg, PW - 4), PW - 4) +
+                  R + " " + bar);
     out.push_back(box_bottom(PW, "", border_bottom));
     return out;
 }
@@ -533,7 +667,9 @@ std::vector<std::string> App::build_readlyrics_add_legend(int W) const {
     const std::vector<LegendGroup> groups = {
         {"Move", {"[TAB] Focus", "[\u2190\u2192\u2191\u2193] Pick\001Pick", "[PgUp/PgDn] Page up/down\001Page", "[HOME/END] Top/Bottom"}},
         {"Choose", {"[ENTER] Lock in / press button\001Lock in", "[CTRL+c] Clear current choice\001Clear", "[DEL] Unassign manual lyrics\001Unassign"}},
-        {"Tracks", {"[CTRL+t] File names / artist - title\001File names", "[CTRL+f] Only tracks without lyrics\001No lyrics", "[CTRL+o] Original / copy name\001Orig/copy"}},
+        {"Tracks",
+         {"[CTRL+t] File names / artist - title\001File names", "[CTRL+f] Only tracks without lyrics\001No lyrics",
+          "[CTRL+o] Original / copy name\001Orig/copy"}},
         {"Session", {"[ESC] Close"}},
     };
     std::vector<std::string> out;
@@ -553,11 +689,15 @@ std::vector<std::string> App::build_readlyrics_options_panel() const {
     auto row = [&](const std::string& label, const std::string& value, bool sel) {
         const std::string lab = pad_right(label, 15);
         const std::string val = pad_right(truncate_str("< " + value + " >", inner - 15), inner - 15);
-        out.push_back(bar + " " + header_sgr(settings_) + lab + R + (sel ? cursor_sgr(settings_.list_cursor_color, settings_.list_cursor_bg_color) : std::string()) +
-                      val + R + " " + bar);
+        out.push_back(bar + " " + header_sgr(settings_) + lab + R +
+                      (sel ? cursor_sgr(settings_.list_cursor_color, settings_.list_cursor_bg_color) : std::string()) + val + R + " " + bar);
     };
     auto plain = [&](const std::string& s, bool legend, const char* sgr = nullptr) {
-        out.push_back(bar + " " + (sgr ? std::string(sgr) : legend ? legend_sgr(settings_) : std::string()) + pad_right(truncate_str(s, inner), inner) + R + " " + bar);
+        out.push_back(bar + " " +
+                      (sgr          ? std::string(sgr)
+                           : legend ? legend_sgr(settings_)
+                                    : std::string()) +
+                      pad_right(truncate_str(s, inner), inner) + R + " " + bar);
     };
     std::string from_name = settings_.translate_from == "auto" ? "Auto-detect" : language_name(settings_.translate_from);
     row("SERVICE", translate_service_name(settings_.translate_service), rd_->opts_row == 0);
@@ -565,11 +705,11 @@ std::vector<std::string> App::build_readlyrics_options_panel() const {
     row("LYRICS ARE IN", from_name, rd_->opts_row == 2);
     plain("", false);
     const std::string& svc = settings_.translate_service;
-    plain(svc == "google" ? "Google Translate's key-less web endpoint (unofficial)."
-                          : "MyMemory: free, about 5000 characters a day per address.", true);
+    plain(svc == "google" ? "Google Translate's key-less web endpoint (unofficial)." : "MyMemory: free, about 5000 characters a day per address.", true);
     plain(settings_.translate_from == "auto" ? "If detection is wrong, set LYRICS ARE IN by hand." : "The language of the lyrics is set by hand.", true);
     if (!rd_->opts_warn.empty()) plain(rd_->opts_warn, false, "\x1b[31m");
-    else if (rd_->busy) plain("Running: " + language_name(rd_->job_to) + " with " + translate_service_name(rd_->job_svc) + " (goes on in the background)", true);
+    else if (rd_->busy)
+        plain("Running: " + language_name(rd_->job_to) + " with " + translate_service_name(rd_->job_svc) + " (goes on in the background)", true);
     else plain("", false);
     out.push_back(box_bottom(PW, "[↑↓] Row  [←→] Change  [ENTER] Translate  [ESC] Close", border_bottom));
     return out;
@@ -585,10 +725,20 @@ int App::readlyrics_export_choices(std::vector<int>& flags, std::vector<std::str
     const std::string tr_name = has_tr ? language_name(rd_->tlist[static_cast<size_t>(rd_->tsel)].to) : std::string();
     flags.clear();
     names.clear();
-    flags.push_back(0); names.push_back("Original only");
-    if (has_tr) { flags.push_back(1); names.push_back("Original + translation (" + tr_name + ")"); }
-    if (has_tl) { flags.push_back(2); names.push_back("Original + transliteration (Latin letters)"); }
-    if (has_tr && has_tl) { flags.push_back(3); names.push_back("Original + transliteration + translation (" + tr_name + ")"); }
+    flags.push_back(0);
+    names.push_back("Original only");
+    if (has_tr) {
+        flags.push_back(1);
+        names.push_back("Original + translation (" + tr_name + ")");
+    }
+    if (has_tl) {
+        flags.push_back(2);
+        names.push_back("Original + transliteration (Latin letters)");
+    }
+    if (has_tr && has_tl) {
+        flags.push_back(3);
+        names.push_back("Original + transliteration + translation (" + tr_name + ")");
+    }
     return static_cast<int>(flags.size());
 }
 
@@ -606,10 +756,12 @@ fs::path App::readlyrics_export_dir() const {
 
 fs::path App::readlyrics_export_file(int flags) const {
     std::string stem = path_utf8(rd_->track.stem());
-    if (stem.empty() && rd_->sel >= 0 && rd_->sel < static_cast<int>(rd_->versions.size())) stem = path_utf8(rd_->versions[static_cast<size_t>(rd_->sel)].file.stem());
+    if (stem.empty() && rd_->sel >= 0 && rd_->sel < static_cast<int>(rd_->versions.size()))
+        stem = path_utf8(rd_->versions[static_cast<size_t>(rd_->sel)].file.stem());
     if (stem.empty()) stem = rd_->title;
     std::string tag;
-    const std::string to = (flags & 1) && rd_->tsel >= 0 && rd_->tsel < static_cast<int>(rd_->tlist.size()) ? rd_->tlist[static_cast<size_t>(rd_->tsel)].to : std::string();
+    const std::string to =
+        (flags & 1) && rd_->tsel >= 0 && rd_->tsel < static_cast<int>(rd_->tlist.size()) ? rd_->tlist[static_cast<size_t>(rd_->tsel)].to : std::string();
     if ((flags & 1) && (flags & 2)) tag = " (transliteration, translation " + to + ")";
     else if (flags & 1) tag = " (translation " + to + ")";
     else if (flags & 2) tag = " (transliteration)";
@@ -618,12 +770,11 @@ fs::path App::readlyrics_export_file(int flags) const {
     return readlyrics_export_dir() / path_from_utf8(name + ".txt");
 }
 
-bool App::readlyrics_reader_working() const {
-    return settings_.latin_letters && !kanji_->broken && !kanji_->script.empty();
-}
+bool App::readlyrics_reader_working() const { return settings_.latin_letters && !kanji_->broken && !kanji_->script.empty(); }
 
 void App::readlyrics_export_do() {
-    std::vector<int> fl; std::vector<std::string> nm;
+    std::vector<int> fl;
+    std::vector<std::string> nm;
     readlyrics_export_choices(fl, nm);
     const int flags = std::find(fl.begin(), fl.end(), rd_->exp_choice) != fl.end() ? rd_->exp_choice : 0;
     if ((flags & 2) && readlyrics_reader_working() && !rd_->exp_wait) {   // the Latin spelling of kanji is not there yet: say so once
@@ -641,7 +792,9 @@ void App::readlyrics_export_do() {
     std::error_code ec;
     fs::create_directories(file.parent_path(), ec);
     if (text.empty() || ec || !write_text_atomic(file, text)) {
-        rd_->status = ec ? "could not create the export folder: " + path_utf8(file.parent_path()) : text.empty() ? "nothing to export" : "could not write " + path_utf8(file);
+        rd_->status = ec   ? "could not create the export folder: " + path_utf8(file.parent_path())
+            : text.empty() ? "nothing to export"
+                           : "could not write " + path_utf8(file);
         rd_->status_warn = true;
     } else {
         rd_->status = "exported to " + path_utf8(file);
@@ -655,12 +808,20 @@ void App::readlyrics_export_do() {
 // The export overlay: LEFT / RIGHT choose what the file holds, ENTER writes it, ESC closes.
 void App::readlyrics_export_key(int key) {
     const bool arrow = last_key_was_arrow();
-    if (key == 27 || key_is("HKeyReadLyrics", key) || (!arrow && (key == 'q' || key == 'Q' || key == 'e' || key == 'E'))) { rd_->exp_open = false; return; }
-    if (key == '\r' || key == '\n') { readlyrics_export_do(); return; }
-    std::vector<int> fl; std::vector<std::string> nm;
+    if (key == 27 || key_is("HKeyReadLyrics", key) || (!arrow && (key == 'q' || key == 'Q' || key == 'e' || key == 'E'))) {
+        rd_->exp_open = false;
+        return;
+    }
+    if (key == '\r' || key == '\n') {
+        readlyrics_export_do();
+        return;
+    }
+    std::vector<int> fl;
+    std::vector<std::string> nm;
     const int n = readlyrics_export_choices(fl, nm);
     int idx = 0;
-    for (int i = 0; i < n; ++i) if (fl[static_cast<size_t>(i)] == rd_->exp_choice) idx = i;
+    for (int i = 0; i < n; ++i)
+        if (fl[static_cast<size_t>(i)] == rd_->exp_choice) idx = i;
     if (arrow && (key == 'C' || key == 'B')) idx = (idx + 1) % n;
     else if (arrow && (key == 'D' || key == 'A')) idx = (idx + n - 1) % n;
     rd_->exp_choice = fl[static_cast<size_t>(idx)];
@@ -679,10 +840,12 @@ std::vector<std::string> App::build_readlyrics_export_panel() const {
     auto plain = [&](const std::string& s, bool legend) {
         out.push_back(bar + " " + (legend ? legend_sgr(settings_) : std::string()) + pad_right(truncate_str(s, inner), inner) + R + " " + bar);
     };
-    std::vector<int> fl; std::vector<std::string> nm;
+    std::vector<int> fl;
+    std::vector<std::string> nm;
     const int n = readlyrics_export_choices(fl, nm);
     int idx = 0;
-    for (int i = 0; i < n; ++i) if (fl[static_cast<size_t>(i)] == rd_->exp_choice) idx = i;
+    for (int i = 0; i < n; ++i)
+        if (fl[static_cast<size_t>(i)] == rd_->exp_choice) idx = i;
     plain("What the file holds:", true);
     for (int i = 0; i < n; ++i) {
         const std::string txt = pad_right(truncate_str(std::string(i == idx ? "  > " : "    ") + nm[static_cast<size_t>(i)], inner), inner);
@@ -695,14 +858,16 @@ std::vector<std::string> App::build_readlyrics_export_panel() const {
     plain("File:", true);
     plain("  " + path_utf8(file.filename()), false);
     const size_t unread = (fl[static_cast<size_t>(idx)] & 2) && readlyrics_reader_working() ? translit_kanji_waiting(rd_->lines) : 0;
-    if (!rd_->exp_msg.empty()) { plain(rd_->exp_msg, !rd_->exp_warn); }
-    else if (unread > 0) plain("Reading the kanji with pykakasi ... " + std::to_string(unread) + " lines left -- wait a moment", true);
+    if (!rd_->exp_msg.empty()) {
+        plain(rd_->exp_msg, !rd_->exp_warn);
+    } else if (unread > 0) plain("Reading the kanji with pykakasi ... " + std::to_string(unread) + " lines left -- wait a moment", true);
     else if (rd_->tlist.empty()) plain("[t] fetches a translation; then it can be exported too.", true);
-    else if (n < 3 && !lyrics_export_translit_differs(rd_->lines)) plain("These lyrics have no kana / Hangul / Chinese characters to spell in Latin letters.", true);
+    else if (n < 3 && !lyrics_export_translit_differs(rd_->lines))
+        plain("These lyrics have no kana / Hangul / Chinese characters to spell in Latin letters.", true);
     else plain("", false);
     out.push_back(box_bottom(PW, "[\u2190\u2192] Choose  [ENTER] Export  [ESC] Close", border_bottom));
     return out;
 }
 
 
-} // namespace muisc
+} // namespace mousiki

@@ -8,7 +8,7 @@
 #include "par_pool.h"
 #include "text_edit.h"
 
-namespace muisc {
+namespace mousiki {
 
 namespace {
 // ---- the same matching as fuzzy_score(), for a library of tens of thousands of tracks ------------------------------------
@@ -36,7 +36,8 @@ int levenshtein_capped(std::string_view a, std::string_view b, int cutoff) {   /
         for (int j = 1; j <= m; ++j) {
             const int cost = a[static_cast<size_t>(i) - 1] == b[static_cast<size_t>(j) - 1] ? 0 : 1;
             int v = std::min({prev[static_cast<size_t>(j)] + 1, cur[static_cast<size_t>(j) - 1] + 1, prev[static_cast<size_t>(j) - 1] + cost});
-            if (i > 1 && j > 1 && a[static_cast<size_t>(i) - 1] == b[static_cast<size_t>(j) - 2] && a[static_cast<size_t>(i) - 2] == b[static_cast<size_t>(j) - 1])
+            if (i > 1 && j > 1 && a[static_cast<size_t>(i) - 1] == b[static_cast<size_t>(j) - 2] &&
+                a[static_cast<size_t>(i) - 2] == b[static_cast<size_t>(j) - 1])
                 v = std::min(v, prev2[static_cast<size_t>(j) - 2] + 1);
             cur[static_cast<size_t>(j)] = v;
             if (v < row_min) row_min = v;
@@ -62,7 +63,10 @@ double word_fuzzy_core(const PreparedQuery& pq, const std::string& t_norm) {
             while (i < t.size() && (t[i] == ' ' || t[i] == '\t')) ++i;
             const size_t start = i;
             uint64_t tmask = 0;
-            while (i < t.size() && t[i] != ' ' && t[i] != '\t') { tmask |= char_bit(t[i]); ++i; }
+            while (i < t.size() && t[i] != ' ' && t[i] != '\t') {
+                tmask |= char_bit(t[i]);
+                ++i;
+            }
             if (i == start) break;
             any_word = true;
             const std::string_view tw = t.substr(start, i - start);
@@ -84,7 +88,8 @@ double word_fuzzy_core(const PreparedQuery& pq, const std::string& t_norm) {
                 const size_t ml = std::max(qw.size(), tws.size());
                 const int co = static_cast<int>(0.45 * static_cast<double>(ml)) + 1;
                 double q2 = 1.0 - static_cast<double>(levenshtein_capped(qw, tws, co)) / static_cast<double>(ml) - 0.02;
-                if (qw.size() >= 2 && tws.size() > qw.size() && tws.compare(0, qw.size(), qw) == 0) q2 = std::max(q2, 0.78 + 0.15 * static_cast<double>(qw.size()) / static_cast<double>(tws.size()));
+                if (qw.size() >= 2 && tws.size() > qw.size() && tws.compare(0, qw.size(), qw) == 0)
+                    q2 = std::max(q2, 0.78 + 0.15 * static_cast<double>(qw.size()) / static_cast<double>(tws.size()));
                 quality = std::max(quality, q2);
             }
             if (quality > best_quality) best_quality = quality;
@@ -117,7 +122,8 @@ double substring_score(const PreparedQuery& pq, const std::string& t_norm) {
 }
 double word_fuzzy_score(const PreparedQuery& pq, const std::string& t_norm) {
     double best = word_fuzzy_core(pq, t_norm);
-    const int skips = abbreviation_skips(pq.compact, t_norm);   // tier 2b: the query as one run-together word ("testcover" for "test_song-cover3"); the fewer words skipped, the better
+    const int skips = abbreviation_skips(
+        pq.compact, t_norm);   // tier 2b: the query as one run-together word ("testcover" for "test_song-cover3"); the fewer words skipped, the better
     if (skips >= 0) best = std::max(best, std::max(60.0, 90.0 - 5.0 * skips));
     return best;
 }
@@ -137,8 +143,10 @@ double score_track(const PreparedQuery& pq, const SearchIdx& e, int scope) {
         // so the fuzzy pass only runs when no field contains the query.
         const std::string* fields[4] = {&e.title_n, &artist, &e.tag_title_n, &e.album_n};
         double best = -1.0;
-        for (const std::string* f : fields) if (!f->empty()) best = std::max(best, substring_score(pq, *f));
-        if (best < 0.0) for (const std::string* f : fields) best = std::max(best, word_fuzzy_score(pq, *f));
+        for (const std::string* f : fields)
+            if (!f->empty()) best = std::max(best, substring_score(pq, *f));
+        if (best < 0.0)
+            for (const std::string* f : fields) best = std::max(best, word_fuzzy_score(pq, *f));
         score = best;
     }
     return score;
@@ -165,7 +173,9 @@ std::vector<std::pair<double, uint32_t>> score_library(const std::vector<SearchI
     };
     if (n <= 1) scan(0);
     else {
-        struct Ctx { decltype(scan)* fn; } c{&scan};
+        struct Ctx {
+            decltype(scan)* fn;
+        } c{&scan};
         ParPool::instance().run(n, [](void* p, int i) { (*static_cast<Ctx*>(p)->fn)(i); }, &c);
     }
     if (n == 1) return std::move(parts[0]);
@@ -177,4 +187,4 @@ std::vector<std::pair<double, uint32_t>> score_library(const std::vector<SearchI
     return all;
 }
 
-}  // namespace muisc
+}  // namespace mousiki

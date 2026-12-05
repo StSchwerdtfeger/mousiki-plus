@@ -3,7 +3,7 @@
 #pragma once
 #include "app.h"
 
-namespace muisc {
+namespace mousiki {
 
 std::vector<std::string> cli_command_list();   // app_cli.cpp: "usage<TAB>description" of every command
 
@@ -37,4 +37,4 @@ struct App::CliOvState {
     std::string note;                  // a short message in the library's frame
 };
 
-} // namespace muisc
+} // namespace mousiki

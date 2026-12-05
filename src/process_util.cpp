@@ -29,6 +29,8 @@
 #else
 #include <cerrno>
 #include <fcntl.h>
+#include <pthread.h>
+#include <signal.h>
 #include <spawn.h>
 #include <sys/resource.h>
 #include <sys/wait.h>
@@ -52,7 +54,7 @@ const bool g_version_in_environment = [] {
 }();
 }
 
-namespace muisc {
+namespace mousiki {
 
 // The running children (every ChildProcess is in it from its creation to its destruction), for kill_all_children().
 namespace {
@@ -115,11 +117,22 @@ bool quote_arg_for_cmd(const std::string& arg, std::string& out) {
     size_t backslashes = 0;
     for (char c : arg) {
         if (c == '\r' || c == '\n') return false;
-        if (c == '\\') { ++backslashes; continue; }
-        if (c == '"') { out.append(backslashes * 2, '\\'); out += "\"\""; backslashes = 0; continue; }
+        if (c == '\\') {
+            ++backslashes;
+            continue;
+        }
+        if (c == '"') {
+            out.append(backslashes * 2, '\\');
+            out += "\"\"";
+            backslashes = 0;
+            continue;
+        }
         out.append(backslashes, '\\');
         backslashes = 0;
-        if (c == '%') { out += "%%cd:~,%"; continue; }
+        if (c == '%') {
+            out += "%%cd:~,%";
+            continue;
+        }
         out += c;
     }
     out.append(backslashes * 2, '\\');
@@ -134,10 +147,10 @@ bool quote_arg_for_cmd(const std::string& arg, std::string& out) {
 #if !defined(_WIN32)
 
 struct ChildProcess::Impl {
-    int   out_fd = -1;
-    pid_t pid    = -1;
-    int   exit_code = -1;
-    bool  reaped = false;
+    int out_fd = -1;
+    pid_t pid = -1;
+    int exit_code = -1;
+    bool reaped = false;
 };
 
 ChildProcess::ChildProcess() : impl_(new Impl) {
@@ -173,9 +186,7 @@ int ChildProcess::wait() {
     if (impl_->reaped) return impl_->exit_code;
     impl_->reaped = true;
     int status = 0;
-    if (impl_->pid > 0 && waitpid(impl_->pid, &status, 0) == impl_->pid && WIFEXITED(status)) {
-        impl_->exit_code = WEXITSTATUS(status);
-    }
+    if (impl_->pid > 0 && waitpid(impl_->pid, &status, 0) == impl_->pid && WIFEXITED(status)) { impl_->exit_code = WEXITSTATUS(status); }
     return impl_->exit_code;
 }
 
@@ -190,21 +201,71 @@ int ChildProcess::wait() {
 // The program is started directly from the argument list, with no shell in
 // between: arguments reach it byte for byte, so no quoting is needed or
 // interpreted.
-std::unique_ptr<ChildProcess> spawn_capture(const Args& args, bool merge_stderr) {
+namespace {
+// Writes all of `data` to `fd` (the stdin pipe of a child) and closes it. A child that has gone already: EPIPE, and the SIGPIPE that
+// raised (blocked in this thread for the write) is taken off the pending set, so it cannot end the program.
+void feed_and_close(int fd, const std::string& data) {
+    sigset_t block, old;
+    sigemptyset(&block);
+    sigaddset(&block, SIGPIPE);
+    pthread_sigmask(SIG_BLOCK, &block, &old);
+    const char* p = data.data();
+    size_t n = data.size();
+    while (n > 0) {
+        const ssize_t done = ::write(fd, p, n);
+        if (done < 0) {
+            if (errno == EINTR) continue;
+            if (errno == EPIPE) {
+                sigset_t pend;
+                sigemptyset(&pend);
+                if (sigpending(&pend) == 0 && sigismember(&pend, SIGPIPE)) {
+                    int sig = 0;
+                    sigwait(&block, &sig);
+                }
+            }
+            break;
+        }
+        if (done == 0) break;
+        p += done;
+        n -= static_cast<size_t>(done);
+    }
+    ::close(fd);
+    pthread_sigmask(SIG_SETMASK, &old, nullptr);
+}
+}  // namespace
+
+std::unique_ptr<ChildProcess> spawn_capture(const Args& args, bool merge_stderr) { return detail::spawn_capture_with(args, merge_stderr, nullptr); }
+
+std::unique_ptr<ChildProcess> detail::spawn_capture_with(const Args& args, bool merge_stderr, const std::string* input) {
     if (args.empty() || args[0].empty()) return nullptr;
     int out_pipe[2];
+    int in_pipe[2] = {-1, -1};
     // The pipe is created close-on-exec: otherwise a child another thread starts in the same instant inherits the write end, and the
     // reader here sees no end-of-file until THAT child exits (an ffprobe stuck behind a radio ffmpeg). The dup2 below onto stdout/stderr
     // gives our own child its copy without the flag. macOS has no pipe2(): there the spawns are serialised from pipe() to the close of
     // the write end, so no other spawn_capture can run in the window.
 #if defined(__linux__) || defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__) || defined(__ANDROID__)
     if (pipe2(out_pipe, O_CLOEXEC) != 0) return nullptr;
+    if (input && pipe2(in_pipe, O_CLOEXEC) != 0) {
+        close(out_pipe[0]);
+        close(out_pipe[1]);
+        return nullptr;
+    }
 #else
     static std::mutex spawn_window;
     std::unique_lock<std::mutex> spawn_lock(spawn_window);
     if (pipe(out_pipe) != 0) return nullptr;
     fcntl(out_pipe[0], F_SETFD, FD_CLOEXEC);
     fcntl(out_pipe[1], F_SETFD, FD_CLOEXEC);
+    if (input) {
+        if (pipe(in_pipe) != 0) {
+            close(out_pipe[0]);
+            close(out_pipe[1]);
+            return nullptr;
+        }
+        fcntl(in_pipe[0], F_SETFD, FD_CLOEXEC);
+        fcntl(in_pipe[1], F_SETFD, FD_CLOEXEC);
+    }
 #endif
 
     posix_spawn_file_actions_t actions;
@@ -212,7 +273,8 @@ std::unique_ptr<ChildProcess> spawn_capture(const Args& args, bool merge_stderr)
     // Redirecting every child's stdin to /dev/null means no subprocess we
     // spawn can ever see or touch our terminal, regardless of what that
     // program's stdin behavior is.
-    posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0);
+    if (input) posix_spawn_file_actions_adddup2(&actions, in_pipe[0], STDIN_FILENO);   // (fed below, then closed)
+    else posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0);
     posix_spawn_file_actions_addclose(&actions, out_pipe[0]);
     posix_spawn_file_actions_adddup2(&actions, out_pipe[1], STDOUT_FILENO);
     if (merge_stderr) {
@@ -232,16 +294,22 @@ std::unique_ptr<ChildProcess> spawn_capture(const Args& args, bool merge_stderr)
     int rc = posix_spawnp(&pid, args[0].c_str(), &actions, nullptr, argv.data(), environ);
     posix_spawn_file_actions_destroy(&actions);
     close(out_pipe[1]);
+    if (input) close(in_pipe[0]);
+#if !(defined(__linux__) || defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__) || defined(__ANDROID__))
+    spawn_lock.unlock();   // (the write ends are closed: another spawn may start)
+#endif
 
     if (rc != 0) {
         close(out_pipe[0]);
+        if (input) close(in_pipe[1]);
         ConsoleLog::instance().log_command(command_text(args), std::string("spawn failed: ") + std::strerror(rc), -1);
         return nullptr;
     }
+    if (input) feed_and_close(in_pipe[1], *input);
 
     std::unique_ptr<ChildProcess> child(new ChildProcess());
     child->impl_->out_fd = out_pipe[0];
-    child->impl_->pid    = pid;
+    child->impl_->pid = pid;
     return child;
 }
 
@@ -256,14 +324,16 @@ namespace {
 // CreateProcessW hands the child. Backslashes are only special immediately
 // before a quote, where they must be doubled.
 std::string quote_arg(const std::string& arg, bool force) {
-    bool needs = force || arg.empty() ||
-                 arg.find_first_of(" \t\n\v\"") != std::string::npos;
+    bool needs = force || arg.empty() || arg.find_first_of(" \t\n\v\"") != std::string::npos;
     if (!needs) return arg;
 
     std::string out = "\"";
     size_t backslashes = 0;
     for (char c : arg) {
-        if (c == '\\') { ++backslashes; continue; }
+        if (c == '\\') {
+            ++backslashes;
+            continue;
+        }
         if (c == '"') {
             out.append(backslashes * 2 + 1, '\\');
             out += '"';
@@ -298,8 +368,7 @@ HANDLE open_nul(DWORD access) {
     SECURITY_ATTRIBUTES sa{};
     sa.nLength = sizeof(sa);
     sa.bInheritHandle = TRUE;
-    return CreateFileW(L"NUL", access, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                       &sa, OPEN_EXISTING, 0, nullptr);
+    return CreateFileW(L"NUL", access, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, nullptr);
 }
 
 
@@ -307,9 +376,9 @@ HANDLE open_nul(DWORD access) {
 
 struct ChildProcess::Impl {
     HANDLE out_read = INVALID_HANDLE_VALUE;
-    HANDLE process  = INVALID_HANDLE_VALUE;
-    int    exit_code = -1;
-    bool   reaped = false;
+    HANDLE process = INVALID_HANDLE_VALUE;
+    int exit_code = -1;
+    bool reaped = false;
 };
 
 ChildProcess::ChildProcess() : impl_(new Impl) {
@@ -359,7 +428,9 @@ int ChildProcess::wait() {
     return impl_->exit_code;
 }
 
-std::unique_ptr<ChildProcess> spawn_capture(const Args& args, bool merge_stderr) {
+std::unique_ptr<ChildProcess> spawn_capture(const Args& args, bool merge_stderr) { return detail::spawn_capture_with(args, merge_stderr, nullptr); }
+
+std::unique_ptr<ChildProcess> detail::spawn_capture_with(const Args& args, bool merge_stderr, const std::string* input) {
     if (args.empty() || args[0].empty()) return nullptr;
 
     // CreateProcess only ever appends ".exe" when resolving a bare name, so a
@@ -411,15 +482,25 @@ std::unique_ptr<ChildProcess> spawn_capture(const Args& args, bool merge_stderr)
     // open and ReadFile would block forever after the real writer exits.
     SetHandleInformation(out_read, HANDLE_FLAG_INHERIT, 0);
 
-    HANDLE nul_in  = open_nul(GENERIC_READ);
+    // stdin: the null device, or the read end of a pipe that is fed below (`input`); our write end is not inherited
+    HANDLE in_read = INVALID_HANDLE_VALUE, in_write = INVALID_HANDLE_VALUE;
+    if (input) {
+        if (!CreatePipe(&in_read, &in_write, &sa, 0)) {
+            CloseHandle(out_read);
+            CloseHandle(out_write);
+            return nullptr;
+        }
+        SetHandleInformation(in_write, HANDLE_FLAG_INHERIT, 0);
+    }
+    HANDLE nul_in = input ? in_read : open_nul(GENERIC_READ);
     HANDLE nul_err = merge_stderr ? INVALID_HANDLE_VALUE : open_nul(GENERIC_WRITE);
 
     STARTUPINFOEXW six{};
     six.StartupInfo.cb = sizeof(six);
     six.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
-    six.StartupInfo.hStdInput  = nul_in;
+    six.StartupInfo.hStdInput = nul_in;
     six.StartupInfo.hStdOutput = out_write;
-    six.StartupInfo.hStdError  = merge_stderr ? out_write : nul_err;
+    six.StartupInfo.hStdError = merge_stderr ? out_write : nul_err;
 
     // The list passed here must be exactly the set of handles this process
     // needs -- CreateProcess rejects the call if a STARTUPINFO std handle is
@@ -459,24 +540,35 @@ std::unique_ptr<ChildProcess> spawn_capture(const Args& args, bool merge_stderr)
     }
 
     BOOL ok = CreateProcessW(nullptr, &wcmdline[0], nullptr, nullptr,
-                             /*bInheritHandles=*/TRUE, flags,
-                             nullptr, nullptr, si_ptr, &pi);
+                             /*bInheritHandles=*/TRUE, flags, nullptr, nullptr, si_ptr, &pi);
 
     CloseHandle(out_write);
-    if (nul_in  != INVALID_HANDLE_VALUE) CloseHandle(nul_in);
+    if (nul_in != INVALID_HANDLE_VALUE) CloseHandle(nul_in);
     if (nul_err != INVALID_HANDLE_VALUE) CloseHandle(nul_err);
 
     if (!ok) {
+        const DWORD err = GetLastError();
         CloseHandle(out_read);
-        ConsoleLog::instance().log_command(
-            command_text(args), "spawn failed: CreateProcess error " + std::to_string(GetLastError()), -1);
+        if (in_write != INVALID_HANDLE_VALUE) CloseHandle(in_write);
+        ConsoleLog::instance().log_command(command_text(args), "spawn failed: CreateProcess error " + std::to_string(err), -1);
         return nullptr;
     }
     CloseHandle(pi.hThread);
+    if (input) {   // (nul_in was the read end: closed above) the input, then the end of it
+        const char* p = input->data();
+        size_t n = input->size();
+        while (n > 0) {
+            DWORD done = 0;
+            if (!WriteFile(in_write, p, static_cast<DWORD>(std::min<size_t>(n, 1u << 20)), &done, nullptr) || done == 0) break;
+            p += done;
+            n -= done;
+        }
+        CloseHandle(in_write);
+    }
 
     std::unique_ptr<ChildProcess> child(new ChildProcess());
     child->impl_->out_read = out_read;
-    child->impl_->process  = pi.hProcess;
+    child->impl_->process = pi.hProcess;
     return child;
 }
 
@@ -537,14 +629,26 @@ ProcResult run_capture(const Args& args, bool merge_stderr) {
     std::array<char, 4096> buf{};
     std::ostringstream oss;
     std::ptrdiff_t n;
-    while ((n = child->read(buf.data(), buf.size())) > 0) {
-        oss.write(buf.data(), static_cast<std::streamsize>(n));
-    }
+    while ((n = child->read(buf.data(), buf.size())) > 0) { oss.write(buf.data(), static_cast<std::streamsize>(n)); }
     result.out = oss.str();
     result.exit_code = child->wait();
 
     ConsoleLog::instance().log_command(command_text(args), result.out, result.exit_code);
     return result;
+}
+
+ProcResult run_capture_input(const Args& args, const std::string& input, std::size_t max_out) {
+    ProcResult result;
+    std::unique_ptr<ChildProcess> child = detail::spawn_capture_with(args, false, &input);
+    if (!child) return result;   // (exit_code -1; spawn_capture_with logged that the program could not be started -- no secret in that line)
+    std::array<char, 4096> buf{};
+    std::ptrdiff_t n;
+    while ((n = child->read(buf.data(), buf.size())) > 0) {
+        const size_t room = max_out > result.out.size() ? max_out - result.out.size() : 0;
+        result.out.append(buf.data(), std::min(room, static_cast<size_t>(n)));
+    }
+    result.exit_code = child->wait();
+    return result;   // (deliberately not in the console log: see process_util.h)
 }
 
 std::string resolve_program(const std::string& name, bool* from_relative_dir) {
@@ -585,7 +689,11 @@ long process_rss_kib() {
     long kib = -1;
     if (FILE* f = std::fopen("/proc/self/status", "r")) {
         char line[160];
-        while (std::fgets(line, sizeof line, f)) if (std::strncmp(line, "VmRSS:", 6) == 0) { kib = std::atol(line + 6); break; }
+        while (std::fgets(line, sizeof line, f))
+            if (std::strncmp(line, "VmRSS:", 6) == 0) {
+                kib = std::atol(line + 6);
+                break;
+            }
         std::fclose(f);
     }
     return kib;
@@ -595,10 +703,17 @@ long process_rss_kib() {
 }
 
 void log_tool_diagnostics() {
-    struct Tool { const char* name; const char* version_arg; bool optional; };
-    static const Tool kTools[] = {{"ffmpeg", "-version", false}, {"ffprobe", "-version", false}, {"yt-dlp", "--version", true},
+    struct Tool {
+        const char* name;
+        const char* version_arg;
+        bool optional;
+    };
+    static const Tool kTools[] = {
+        {"ffmpeg", "-version", false},
+        {"ffprobe", "-version", false},
+        {"yt-dlp", "--version", true},
 #if !defined(_WIN32)
-                                  {"python3", "--version", true},
+        {"python3", "--version", true},
 #endif
     };
     ConsoleLog& log = ConsoleLog::instance();
@@ -606,7 +721,8 @@ void log_tool_diagnostics() {
         bool rel = false;
         const std::string path = resolve_program(t.name, &rel);
         if (path.empty()) {
-            log.log_basic(std::string("tool ") + t.name + ": not found" + (t.optional ? " (optional: the features that need it are left out)" : " (Opus playback, metadata and conversion need it)"));
+            log.log_basic(std::string("tool ") + t.name + ": not found" +
+                          (t.optional ? " (optional: the features that need it are left out)" : " (Opus playback, metadata and conversion need it)"));
             continue;
         }
         std::string version;
@@ -629,8 +745,9 @@ void log_tool_diagnostics() {
         } else {
             version = "does not run (exit code " + std::to_string(r.exit_code) + ")";
         }
-        log.log_basic(std::string("tool ") + t.name + ": " + path + (version.empty() ? std::string() : "  --  " + version) +
-                      (rel ? "  [WARNING: found through the current folder or a relative PATH entry; it changes with where Mousiki is started]" : std::string()));
+        log.log_basic(
+            std::string("tool ") + t.name + ": " + path + (version.empty() ? std::string() : "  --  " + version) +
+            (rel ? "  [WARNING: found through the current folder or a relative PATH entry; it changes with where Mousiki is started]" : std::string()));
     }
 }
 
@@ -652,4 +769,4 @@ long long physical_memory_mb() {
 #endif
 }
 
-} // namespace muisc
+} // namespace mousiki

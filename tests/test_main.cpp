@@ -15,7 +15,10 @@ namespace mt {
 
 int g_failures = 0;
 
-std::vector<Case>& registry() { static std::vector<Case> r; return r; }
+std::vector<Case>& registry() {
+    static std::vector<Case> r;
+    return r;
+}
 
 void fail(const char* file, int line, const std::string& what) {
     ++g_failures;
@@ -23,7 +26,7 @@ void fail(const char* file, int line, const std::string& what) {
 }
 
 TempHome::TempHome() {
-    muisc::bg_idle_wait(20000);   // (a helper task of the test before still runs ffmpeg: the environment must not change under it)
+    mousiki::bg_idle_wait(20000);   // (a helper task of the test before still runs ffmpeg: the environment must not change under it)
     const char* h = std::getenv("HOME");
     had_home_ = h != nullptr;
     if (h) old_home_ = h;
@@ -49,13 +52,16 @@ TempHome::TempHome() {
 }
 
 TempHome::~TempHome() {
-    muisc::bg_idle_wait(20000);
+    mousiki::bg_idle_wait(20000);
 #if defined(_WIN32)
     _putenv_s("HOME", had_home_ ? old_home_.c_str() : "");
 #else
-    if (had_home_) setenv("HOME", old_home_.c_str(), 1); else unsetenv("HOME");
-    if (had_xdg_cfg_) setenv("XDG_CONFIG_HOME", old_xdg_cfg_.c_str(), 1); else unsetenv("XDG_CONFIG_HOME");
-    if (had_xdg_cache_) setenv("XDG_CACHE_HOME", old_xdg_cache_.c_str(), 1); else unsetenv("XDG_CACHE_HOME");
+    if (had_home_) setenv("HOME", old_home_.c_str(), 1);
+    else unsetenv("HOME");
+    if (had_xdg_cfg_) setenv("XDG_CONFIG_HOME", old_xdg_cfg_.c_str(), 1);
+    else unsetenv("XDG_CONFIG_HOME");
+    if (had_xdg_cache_) setenv("XDG_CACHE_HOME", old_xdg_cache_.c_str(), 1);
+    else unsetenv("XDG_CACHE_HOME");
 #endif
     std::error_code ec;
     if (!old_cwd_.empty()) std::filesystem::current_path(old_cwd_, ec);
@@ -81,15 +87,23 @@ int main(int argc, char** argv) {
         if (!filter.empty() && std::string(c.name).find(filter) == std::string::npos) continue;
         const int before = mt::g_failures;
         std::cerr << "[ RUN  ] " << c.name << "\n";
-        try { c.fn(); }
-        catch (const std::exception& e) { mt::fail(__FILE__, __LINE__, std::string("exception: ") + e.what()); }
-        catch (...) { mt::fail(__FILE__, __LINE__, "unknown exception"); }
+        try {
+            c.fn();
+        } catch (const std::exception& e) { mt::fail(__FILE__, __LINE__, std::string("exception: ") + e.what()); } catch (...) {
+            mt::fail(__FILE__, __LINE__, "unknown exception");
+        }
         ++ran;
-        if (mt::g_failures != before) { ++bad; bad_names.push_back(c.name); std::cerr << "[ NOT OK ] " << c.name << std::endl; }
-        else std::cerr << "[  OK  ] " << c.name << std::endl;
+        if (mt::g_failures != before) {
+            ++bad;
+            bad_names.push_back(c.name);
+            std::cerr << "[ NOT OK ] " << c.name << std::endl;
+        } else std::cerr << "[  OK  ] " << c.name << std::endl;
     }
     std::cerr << "\n" << ran << " tests, " << bad << " failed" << std::endl;
     for (const auto& n : bad_names) std::cerr << "  NOT OK: " << n << std::endl;
-    if (ran == 0) { std::cerr << "no test matches '" << filter << "'\n"; return 2; }
+    if (ran == 0) {
+        std::cerr << "no test matches '" << filter << "'\n";
+        return 2;
+    }
     return bad == 0 ? 0 : 1;
 }

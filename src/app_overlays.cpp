@@ -61,7 +61,7 @@
 #include <mach-o/dyld.h>
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 
 // The THEME overlays of the Settings screen (see theme_->ui in app.h): the theme picker (also used to choose a
@@ -89,8 +89,7 @@ namespace muisc {
 
 namespace {
 inline int list_total_for(ListSource src, size_t local, size_t online, size_t playlists, size_t folders) {
-    return static_cast<int>(src == ListSource::Local ? local : src == ListSource::Online ? online
-                          : src == ListSource::Folder ? folders : playlists);
+    return static_cast<int>(src == ListSource::Local ? local : src == ListSource::Online ? online : src == ListSource::Folder ? folders : playlists);
 }
 } // namespace
 
@@ -102,8 +101,28 @@ bool App::list_overlay_active() const {
     if (!list_overlay_open_) return false;
     if (mode_ == Mode::AudioDevice) return !adev_->from_settings;
     switch (mode_) {
-        case Mode::Browse: case Mode::Search: case Mode::BulkAdd:
-        case Mode::RetryLyrics: case Mode::ClearQueue: case Mode::UpdateNotice: case Mode::QueueToPlaylist: case Mode::OsciMenu: case Mode::SpectroMenu: case Mode::ChladniMenu: case Mode::NormMenu: case Mode::MilkdropMenu: case Mode::BarsMenu: case Mode::Equalizer: case Mode::SleepTimer: case Mode::MenuIndex: case Mode::Creator: case Mode::LyricsEdit: case Mode::BookOverlay: case Mode::VideoMenu: case Mode::VideoLink: case Mode::VideoSearch: return true;
+        case Mode::Browse:
+        case Mode::Search:
+        case Mode::BulkAdd:
+        case Mode::RetryLyrics:
+        case Mode::ClearQueue:
+        case Mode::UpdateNotice:
+        case Mode::QueueToPlaylist:
+        case Mode::OsciMenu:
+        case Mode::SpectroMenu:
+        case Mode::ChladniMenu:
+        case Mode::NormMenu:
+        case Mode::MilkdropMenu:
+        case Mode::BarsMenu:
+        case Mode::Equalizer:
+        case Mode::SleepTimer:
+        case Mode::MenuIndex:
+        case Mode::Creator:
+        case Mode::LyricsEdit:
+        case Mode::BookOverlay:
+        case Mode::VideoMenu:
+        case Mode::VideoLink:
+        case Mode::VideoSearch: return true;
         default: return false;
     }
 }
@@ -145,10 +164,12 @@ std::string join_keys(const std::string& a, const std::string& b) {
 std::vector<LegendRow> App::list_overlay_legend(int panel_w) const {
     const int max_lines = std::clamp(term_rows_ - kListOverlayChromeRows - 5, 1, 3);
     const std::vector<LegendGroup> groups = {
-        {"Queue", {"[" + hotkey_text("HKeyAddHoveringSongToQueue", "a") + "] Add to queue (next)\001Add next",
-                   "[" + hotkey_text("HKeyQueueAddEnd", "e") + "] Add to end of queue\001Add to end"}},
-        {"Switch", {"[" + hotkey_text("HKeyQueueOverlay", "K") + "] Queue overlay\001Queue",
-                    "[" + hotkey_text("HKeyFolderOverlay", "F") + "] Folder overlay\001Folders"}},
+        {"Queue",
+         {"[" + hotkey_text("HKeyAddHoveringSongToQueue", "a") + "] Add to queue (next)\001Add next",
+          "[" + hotkey_text("HKeyQueueAddEnd", "e") + "] Add to end of queue\001Add to end"}},
+        {"Switch",
+         {"[" + hotkey_text("HKeyQueueOverlay", "K") + "] Queue overlay\001Queue",
+          "[" + hotkey_text("HKeyFolderOverlay", "F") + "] Folder overlay\001Folders"}},
         {"Other", {"[SHIFT+\u2191\u2193] Next/Prev. page\001Page", "[CTRL+\u2191\u2193] Top/bottom\001Top/bot.", "[ESC] Close / Clear"}},
     };
     return layout_legend_tree(groups, std::max(0, panel_w), max_lines);
@@ -159,16 +180,19 @@ std::vector<LegendRow> App::queue_overlay_legend(int panel_w) const {
     const int max_lines = std::clamp(term_rows_ - kQueueOverlayChromeRows - 5, 1, 4);   // (four groups: Play, Edit, Order, Other)
     std::vector<LegendGroup> groups = {
         {"Play", {"[ENTER] Reposition queue state\001Reposition", "[SHIFT+ENTER] Requeue track and play\001Requeue + play"}},
-        {"Edit", {"[" + hotkey_text("HKeyRemoveHoveringSongFromQueue", "d") + "] Delete",
-                  "[" + hotkey_text("HKeyClearQueue", "X") + "] Clear all",
-                  "[" + hotkey_text("HKeyQueueUndoClear", "CTRL+SHIFT+Z") + "] Undo clear"}},
-        {"Order", {"[" + join_keys(hotkey_text("HKeyQueueMoveUp", "4"), hotkey_text("HKeyQueueMoveDown", "5")) + "] Move up/down",
-                   "[" + join_keys(hotkey_text("HKeyQueueMoveTop", "$"), hotkey_text("HKeyQueueMoveBottom", "%")) + "] Move to top/bottom\001Top/Bottom",
-                   "[" + hotkey_text("HKeyQueueLock", "!") + "] " + (qst_.locked ? "Unlock" : "Lock"),
-                   "[SHIFT+s] Shuffle order\001Shuffle", "[SHIFT+u] Undo shuffle\001Unshuffle"}},
-        {"Other", {"[" + hotkey_text("HKeyQueueToPlaylist", "CTRL+SHIFT+U") + "] Queue to playlist\001To playlist",
-                   "[" + join_keys(hotkey_text("HKeyListOverlay", "L"), hotkey_text("HKeyFolderOverlay", "F")) + "] List/Folder overlay\001List/Folders",
-                   "[SHIFT+\u2191\u2193] Next/Prev. page\001Page", "[CTRL+\u2191\u2193] Top/bottom\001Top/bot.", "[" + hotkey_text("HKeySearch", "/") + "] Search\001Search", "[ESC] Close"}},
+        {"Edit",
+         {"[" + hotkey_text("HKeyRemoveHoveringSongFromQueue", "d") + "] Delete", "[" + hotkey_text("HKeyClearQueue", "X") + "] Clear all",
+          "[" + hotkey_text("HKeyQueueUndoClear", "CTRL+SHIFT+Z") + "] Undo clear"}},
+        {"Order",
+         {"[" + join_keys(hotkey_text("HKeyQueueMoveUp", "4"), hotkey_text("HKeyQueueMoveDown", "5")) + "] Move up/down",
+          "[" + join_keys(hotkey_text("HKeyQueueMoveTop", "$"), hotkey_text("HKeyQueueMoveBottom", "%")) + "] Move to top/bottom\001Top/Bottom",
+          "[" + hotkey_text("HKeyQueueLock", "!") + "] " + (qst_.locked ? "Unlock" : "Lock"), "[SHIFT+s] Shuffle order\001Shuffle",
+          "[SHIFT+u] Undo shuffle\001Unshuffle"}},
+        {"Other",
+         {"[" + hotkey_text("HKeyQueueToPlaylist", "CTRL+SHIFT+U") + "] Queue to playlist\001To playlist",
+          "[" + join_keys(hotkey_text("HKeyListOverlay", "L"), hotkey_text("HKeyFolderOverlay", "F")) + "] List/Folder overlay\001List/Folders",
+          "[SHIFT+\u2191\u2193] Next/Prev. page\001Page", "[CTRL+\u2191\u2193] Top/bottom\001Top/bot.",
+          "[" + hotkey_text("HKeySearch", "/") + "] Search\001Search", "[ESC] Close"}},
     };
     return layout_legend_tree(groups, std::max(0, panel_w), max_lines);
 }
@@ -190,7 +214,11 @@ void App::list_overlay_geometry(int W, int& panel_w, int& list_rows) const {
 void App::list_overlay_fit_scroll(int rows) {
     rows = std::max(1, rows);
     const int total = list_total_for(list_source_, local_view_.size(), online_view_.size(), playlist_->view.size(), folder_view_.size());
-    if (total <= 0) { selected_ = 0; scroll_ = 0; return; }
+    if (total <= 0) {
+        selected_ = 0;
+        scroll_ = 0;
+        return;
+    }
     selected_ = std::clamp(selected_, 0, total - 1);
     scroll_ = std::clamp(scroll_, 0, std::max(0, total - rows));
     if (selected_ < scroll_) scroll_ = selected_;
@@ -259,8 +287,11 @@ std::vector<std::string> App::build_list_overlay_panel(int panel_w, int list_row
         std::vector<std::string> parts; // dropped from the back until it fits
         if (remaining > 0) parts.push_back("( " + std::to_string(remaining) + " more )");
         parts.push_back("page " + std::to_string(page) + "/" + std::to_string(pages));
-        const bool just_added = std::chrono::steady_clock::now() - queue_added_at_ < std::chrono::milliseconds(1800) && queue_added_at_.time_since_epoch().count() != 0;
-        parts.push_back("queue: " + std::to_string(queue_.size()) + (just_added ? " - " + ansi_for(settings_.header_color, false) + "track added" + ansi_for(settings_.border_color_bottom, false) : std::string()));
+        const bool just_added =
+            std::chrono::steady_clock::now() - queue_added_at_ < std::chrono::milliseconds(1800) && queue_added_at_.time_since_epoch().count() != 0;
+        parts.push_back(
+            "queue: " + std::to_string(queue_.size()) +
+            (just_added ? " - " + ansi_for(settings_.header_color, false) + "track added" + ansi_for(settings_.border_color_bottom, false) : std::string()));
         std::string footer;
         for (;;) {
             footer.clear();
@@ -273,7 +304,8 @@ std::vector<std::string> App::build_list_overlay_panel(int panel_w, int list_row
         // Key legend: below the frame, outside it, in the legend color.
         {
             const auto lrows = list_overlay_legend(panel_w);
-            for (size_t i = 0; i < lrows.size(); ++i) list.push_back(paint_legend(settings_, lrows, i, ansi_for(settings_.border_color, false), panel_w, false));
+            for (size_t i = 0; i < lrows.size(); ++i)
+                list.push_back(paint_legend(settings_, lrows, i, ansi_for(settings_.border_color, false), panel_w, false));
         }
     }
     out.insert(out.end(), list.begin(), list.end());
@@ -302,16 +334,18 @@ std::string fo_name_of(const std::string& p) {
     return n.empty() ? p : n;
 }
 
-bool App::folder_overlay_active() const {
-    return folder_overlay_open_ && mode_ == Mode::Browse;
-}
+bool App::folder_overlay_active() const { return folder_overlay_open_ && mode_ == Mode::Browse; }
 
 // Builds the folder tree from the scanned library: the roots are the configured local music folders (a folder holding
 // tracks outside every root becomes a root of its own); only folders with tracks at or below them are listed.
 void App::folder_overlay_build_tree() {
-    fo_->subdirs.clear(); fo_->files.clear(); fo_->count.clear(); fo_->roots.clear();
+    fo_->subdirs.clear();
+    fo_->files.clear();
+    fo_->count.clear();
+    fo_->roots.clear();
     std::vector<fs::path> roots;
-    for (const auto& r : library_roots()) if (!r.empty()) roots.push_back(fo_normal_root(r));
+    for (const auto& r : library_roots())
+        if (!r.empty()) roots.push_back(fo_normal_root(r));
 
     std::map<std::string, std::set<std::string>> sub;
     std::set<std::string> root_keys, seen;
@@ -328,7 +362,10 @@ void App::folder_overlay_build_tree() {
             if (!fo_is_under(dir, r)) continue;
             size_t n = 0;
             for (auto it = r.begin(); it != r.end(); ++it) ++n;
-            if (!best || n > best_len) { best = &r; best_len = n; }
+            if (!best || n > best_len) {
+                best = &r;
+                best_len = n;
+            }
         }
         const fs::path root = best ? *best : dir;
         root_keys.insert(path_utf8(root));
@@ -360,7 +397,8 @@ void App::folder_overlay_build_tree() {
         auto f = fo_->files.find(d);
         if (f != fo_->files.end()) n += static_cast<int>(f->second.size());
         auto s = fo_->subdirs.find(d);
-        if (s != fo_->subdirs.end()) for (const auto& sd : s->second) n += count(sd);
+        if (s != fo_->subdirs.end())
+            for (const auto& sd : s->second) n += count(sd);
         fo_->count[d] = n;
         return n;
     };
@@ -379,15 +417,20 @@ void App::FoState::folder_overlay_rebuild_view() {
     {
         std::string cur;
         for (char c : query) {
-            if (c == ' ') { if (!cur.empty()) { words.push_back(cur); cur.clear(); } }
-            else cur += c;
+            if (c == ' ') {
+                if (!cur.empty()) {
+                    words.push_back(cur);
+                    cur.clear();
+                }
+            } else cur += c;
         }
         if (!cur.empty()) words.push_back(cur);
     }
     const bool filtering = !words.empty();
     auto name_match = [&](const std::string& p) {
         const std::string n = fo_name_of(p);
-        for (const auto& w : words) if (!contains_ci(n, w)) return false;
+        for (const auto& w : words)
+            if (!contains_ci(n, w)) return false;
         return true;
     };
     std::map<std::string, bool> below;
@@ -396,10 +439,19 @@ void App::FoState::folder_overlay_rebuild_view() {
         if (c != below.end()) return c->second;
         bool hit = false;
         auto f = files.find(d);
-        if (f != files.end()) for (const auto& file : f->second) if (name_match(file)) { hit = true; break; }
+        if (f != files.end())
+            for (const auto& file : f->second)
+                if (name_match(file)) {
+                    hit = true;
+                    break;
+                }
         auto s = subdirs.find(d);
         if (!hit && s != subdirs.end())
-            for (const auto& sd : s->second) if (name_match(sd) || has_below(sd)) { hit = true; break; }
+            for (const auto& sd : s->second)
+                if (name_match(sd) || has_below(sd)) {
+                    hit = true;
+                    break;
+                }
         return below[d] = hit;
     };
 
@@ -437,7 +489,11 @@ void App::FoState::folder_overlay_rebuild_view() {
 
     sel = 0;
     if (!keep.empty())
-        for (size_t i = 0; i < view.size(); ++i) if (view[i].path == keep) { sel = static_cast<int>(i); break; }
+        for (size_t i = 0; i < view.size(); ++i)
+            if (view[i].path == keep) {
+                sel = static_cast<int>(i);
+                break;
+            }
 }
 
 void App::folder_overlay_open() {
@@ -452,8 +508,10 @@ void App::folder_overlay_open() {
     std::string target;
     fo_->marked.clear();
     if (audiobook_) {   // the audio book player: the open book (else the book under the cursor), with its chapters shown
-        if (!book_->dir.empty()) { target = book_->dir; fo_->expanded.insert(book_->dir); }
-        else if (selected_ >= 0 && selected_ < static_cast<int>(folder_view_.size())) target = folder_view_[static_cast<size_t>(selected_)].path;
+        if (!book_->dir.empty()) {
+            target = book_->dir;
+            fo_->expanded.insert(book_->dir);
+        } else if (selected_ >= 0 && selected_ < static_cast<int>(folder_view_.size())) target = folder_view_[static_cast<size_t>(selected_)].path;
         for (const auto& kv : fo_->files) {   // chapters with a bookmark get a mark
             BookCue cue;
             if (!cue.load(BookCue::path_for(path_from_utf8(kv.first)))) continue;
@@ -477,11 +535,15 @@ void App::folder_overlay_open() {
             k = path_utf8(par);
         }
     }
-    fo_->sel = 0; fo_->scroll = 0;
+    fo_->sel = 0;
+    fo_->scroll = 0;
     fo_->folder_overlay_rebuild_view();
     if (!target.empty())
         for (size_t i = 0; i < fo_->view.size(); ++i)
-            if (fo_->view[i].is_dir && fo_->view[i].path == target) { fo_->sel = static_cast<int>(i); break; }
+            if (fo_->view[i].is_dir && fo_->view[i].path == target) {
+                fo_->sel = static_cast<int>(i);
+                break;
+            }
 }
 
 void App::folder_overlay_close() {
@@ -497,8 +559,17 @@ void App::folder_overlay_filter() {
     const std::string dir = row.is_dir ? row.path : path_utf8(path_from_utf8(row.path).parent_path());
     if (audiobook_) {   // `f`: the book opens in the chapter pane
         folder_overlay_close();
-        if (!book_open_dir(dir)) { status_line_ = "that folder holds no audio files"; return; }
-        if (!row.is_dir) for (size_t i = 0; i < chapters_.size(); ++i) if (path_utf8(chapters_[i].path) == row.path) { qst_.selected = static_cast<int>(i); book_fit_scroll(); break; }
+        if (!book_open_dir(dir)) {
+            status_line_ = "that folder holds no audio files";
+            return;
+        }
+        if (!row.is_dir)
+            for (size_t i = 0; i < chapters_.size(); ++i)
+                if (path_utf8(chapters_[i].path) == row.path) {
+                    qst_.selected = static_cast<int>(i);
+                    book_fit_scroll();
+                    break;
+                }
         return;
     }
     folder_filter_ = dir;
@@ -508,7 +579,10 @@ void App::folder_overlay_filter() {
     refresh_local_view();
     if (!row.is_dir) {
         for (size_t i = 0; i < local_view_.size(); ++i)
-            if (path_utf8(local_view_[i].path) == row.path) { selected_ = static_cast<int>(i); break; }
+            if (path_utf8(local_view_[i].path) == row.path) {
+                selected_ = static_cast<int>(i);
+                break;
+            }
         scroll_ = std::max(0, selected_ - list_visible_rows_ / 2);
     }
     folder_overlay_close();
@@ -529,7 +603,10 @@ bool App::folder_overlay_key(int key) {
         const int rel = std::clamp(fo_->sel - fo_->scroll, 0, rows - 1);
         const int ns = std::clamp(fo_->scroll + dir * rows, 0, max_scroll);
         if (ns == fo_->scroll) fo_->sel = dir > 0 ? total - 1 : 0;
-        else { fo_->scroll = ns; fo_->sel = std::clamp(ns + rel, 0, total - 1); }
+        else {
+            fo_->scroll = ns;
+            fo_->sel = std::clamp(ns + rel, 0, total - 1);
+        }
     };
 
     // Up / Down work in the list and in the search field alike.
@@ -543,11 +620,18 @@ bool App::folder_overlay_key(int key) {
     const FoRow* cur = (fo_->sel >= 0 && fo_->sel < total) ? &fo_->view[static_cast<size_t>(fo_->sel)] : nullptr;
     if (key == kKeyCtrlP) {      // CTRL+p: play the hovered file; the overlay stays open
         if (!cur) return true;
-        if (cur->is_dir) { status_line_ = "CTRL+p plays a chapter -- open the book (ENTER) and pick one"; return true; }
+        if (cur->is_dir) {
+            status_line_ = "CTRL+p plays a chapter -- open the book (ENTER) and pick one";
+            return true;
+        }
         if (audiobook_) {   // plays from its start at once (no questions), the overlay stays
             if (!book_open_dir(path_utf8(path_from_utf8(cur->path).parent_path()))) return true;
             for (size_t i = 0; i < chapters_.size(); ++i)
-                if (path_utf8(chapters_[i].path) == cur->path) { book_->prompt_paused = false; book_play_chapter(static_cast<int>(i)); break; }
+                if (path_utf8(chapters_[i].path) == cur->path) {
+                    book_->prompt_paused = false;
+                    book_play_chapter(static_cast<int>(i));
+                    break;
+                }
             return true;
         }
         for (const auto& t : all_local_tracks_)
@@ -560,20 +644,37 @@ bool App::folder_overlay_key(int key) {
         return true;
     }
     if (fo_->search) {   // typing the query
-        if (key == 27 || key == '\r' || key == '\n' || key == 9) { fo_->search = false; return true; }
-        if (key == 127 || key == 8) { pop_utf8_char(fo_->query); fo_->folder_overlay_rebuild_view(); return true; }
+        if (key == 27 || key == '\r' || key == '\n' || key == 9) {
+            fo_->search = false;
+            return true;
+        }
+        if (key == 127 || key == 8) {
+            pop_utf8_char(fo_->query);
+            fo_->folder_overlay_rebuild_view();
+            return true;
+        }
         if (arrow) return true;
-        if (is_text_key(key) && fo_->query.size() < 100) { fo_->query += static_cast<char>(key); fo_->folder_overlay_rebuild_view(); }
+        if (is_text_key(key) && fo_->query.size() < 100) {
+            fo_->query += static_cast<char>(key);
+            fo_->folder_overlay_rebuild_view();
+        }
         return true;
     }
 
-    if (key == 27 || (audiobook_ && key == 'S')) { folder_overlay_close(); return true; }
-    if (key == '/' || key == 9) { fo_->search = true; return true; }
+    if (key == 27 || (audiobook_ && key == 'S')) {
+        folder_overlay_close();
+        return true;
+    }
+    if (key == '/' || key == 9) {
+        fo_->search = true;
+        return true;
+    }
 
     if (key == '\r' || key == '\n') {
         if (!cur) return true;
         if (cur->is_dir) {
-            if (fo_->expanded.count(cur->path)) fo_->expanded.erase(cur->path); else fo_->expanded.insert(cur->path);
+            if (fo_->expanded.count(cur->path)) fo_->expanded.erase(cur->path);
+            else fo_->expanded.insert(cur->path);
             fo_->folder_overlay_rebuild_view();
         } else if (audiobook_) {   // ENTER on a chapter: its book opens and the chapter plays (with the bookmark questions)
             const std::string file = cur->path;
@@ -585,7 +686,10 @@ bool App::folder_overlay_key(int key) {
         return true;
     }
     if (arrow && key == 'C') {   // Right: open
-        if (cur && cur->is_dir && !cur->expanded) { fo_->expanded.insert(cur->path); fo_->folder_overlay_rebuild_view(); }
+        if (cur && cur->is_dir && !cur->expanded) {
+            fo_->expanded.insert(cur->path);
+            fo_->folder_overlay_rebuild_view();
+        }
         return true;
     }
     if (arrow && key == 'D') {   // Left: close, or go up to the parent folder
@@ -595,7 +699,10 @@ bool App::folder_overlay_key(int key) {
             fo_->folder_overlay_rebuild_view();
         } else {
             for (int i = fo_->sel - 1; i >= 0; --i)
-                if (fo_->view[static_cast<size_t>(i)].is_dir && fo_->view[static_cast<size_t>(i)].depth < cur->depth) { fo_->sel = i; break; }
+                if (fo_->view[static_cast<size_t>(i)].is_dir && fo_->view[static_cast<size_t>(i)].depth < cur->depth) {
+                    fo_->sel = i;
+                    break;
+                }
         }
         return true;
     }
@@ -616,7 +723,8 @@ bool App::folder_overlay_key(int key) {
     if (action.empty() && lookup >= 'a' && lookup <= 'z') action = resolve_hotkey_action(lookup - 32);
     if (action.empty() && lookup >= 'A' && lookup <= 'Z') action = resolve_hotkey_action(lookup + 32);
     if (audiobook_ && !fo_->search && book_overlay_switch(key)) return true;   // SHIFT+k / m / l: the other audio book overlays
-    if (action == "HKeyToggleMetaOnly" && !audiobook_ && !fo_->search) {   // SHIFT+n: the files show their meta data (title, artist, album) instead of their names; the same switch as in the lists
+    if (action == "HKeyToggleMetaOnly" && !audiobook_ &&
+        !fo_->search) {   // SHIFT+n: the files show their meta data (title, artist, album) instead of their names; the same switch as in the lists
         settings_.meta_only = !settings_.meta_only;
         status_line_ = settings_.meta_only ? "lists: metadata only (no filename)" : "lists: filename + metadata";
         log_event(status_line_);
@@ -624,15 +732,29 @@ bool App::folder_overlay_key(int key) {
         force_redraw_ = true;
         return true;
     }
-    if (action == "HKeyFolderOverlay") { folder_overlay_close(); return true; }
-    if (action == "HKeyListOverlay") { folder_overlay_close(); list_overlay_open(); return true; }     // switch without closing first
-    if (action == "HKeyQueueOverlay") { folder_overlay_close(); queue_overlay_open(); return true; }
-    if (action == "HKeyFilterForFolder") { folder_overlay_filter(); return true; }
-    static const char* const kPass[] = {
-        "HKeyTogglePlayPause", "HKeyPlayNextSong", "HKeyPlayPreviousSong", "HKeyRestartTrack", "HKeyShuffleNext", "HKeyCyclePlayMode", "HKeyCyclePlayModeBack",
-        "HKeySeekForward", "HKeySeekBackward", "HKeyIncreaseVolume", "HKeyDecreaseVolume", "HKeyToggleMute",
-        "HKeyToggleNormalize", "HKeyQuit"};
-    for (const char* a : kPass) if (action == a) return false;
+    if (action == "HKeyFolderOverlay") {
+        folder_overlay_close();
+        return true;
+    }
+    if (action == "HKeyListOverlay") {
+        folder_overlay_close();
+        list_overlay_open();
+        return true;
+    }     // switch without closing first
+    if (action == "HKeyQueueOverlay") {
+        folder_overlay_close();
+        queue_overlay_open();
+        return true;
+    }
+    if (action == "HKeyFilterForFolder") {
+        folder_overlay_filter();
+        return true;
+    }
+    static const char* const kPass[] = {"HKeyTogglePlayPause", "HKeyPlayNextSong",      "HKeyPlayPreviousSong", "HKeyRestartTrack", "HKeyShuffleNext",
+                                        "HKeyCyclePlayMode",   "HKeyCyclePlayModeBack", "HKeySeekForward",      "HKeySeekBackward", "HKeyIncreaseVolume",
+                                        "HKeyDecreaseVolume",  "HKeyToggleMute",        "HKeyToggleNormalize",  "HKeyQuit"};
+    for (const char* a : kPass)
+        if (action == a) return false;
     return true;
 }
 
@@ -645,7 +767,9 @@ void App::folder_overlay_geometry(int W, int& panel_w, int& rows) const {
 // The legend of the library overlay of the audio book mode: a tree table in three groups (the legends of the meta editor look like this).
 std::vector<LegendRow> App::folder_overlay_book_legend(int panel_w) const {
     const std::vector<LegendGroup> groups = {
-        {"Open", {"[ENTER] Open the book / play the chapter\001Open", "[\u2190\u2192] Close/open a book\001Fold", "[" + hotkey_text("HKeyFilterForFolder", "f") + "] Book to the chapter pane\001To pane"}},
+        {"Open",
+         {"[ENTER] Open the book / play the chapter\001Open", "[\u2190\u2192] Close/open a book\001Fold",
+          "[" + hotkey_text("HKeyFilterForFolder", "f") + "] Book to the chapter pane\001To pane"}},
         {"Play", {"[CTRL+p] Play from the start (the overlay stays)\001Play"}},
         {"Find", {"[/] Search", "[SHIFT+\u2191\u2193] Page", "[CTRL+\u2191\u2193] Top/bottom\001Top/bot.", "[ESC] Close"}}};
     return layout_legend_tree(groups, std::max(0, panel_w), 3);
@@ -670,12 +794,17 @@ void App::folder_overlay_ensure_meta() {
     }
 }
 
-std::vector<LegendRow> App::folder_overlay_legend(int panel_w) const {   // (the music player's; the audio book has folder_overlay_book_legend())
+std::vector<LegendRow> App::folder_overlay_legend(int panel_w) const { // (the music player's; the audio book has folder_overlay_book_legend())
     const int max_lines = std::clamp(term_rows_ - kListOverlayChromeRows - 5, 1, 3);
     const std::vector<LegendGroup> groups = {
-        {"Open", {"[ENTER/\u2190\u2192] Open/close folder\001Open/close", "[" + hotkey_text("HKeyFilterForFolder", "f") + "] Folder to list\001To list", "[CTRL+p] Play"}},
-        {"Switch", {"[" + hotkey_text("HKeyListOverlay", "L") + "] List overlay\001List", "[" + hotkey_text("HKeyQueueOverlay", "K") + "] Queue overlay\001Queue"}},
-        {"Other", {"[/] Search", "[SHIFT+v] Audio/video", "[" + hotkey_text("HKeyToggleMetaOnly", "N") + "] Meta data\001Meta", "[SHIFT+\u2191\u2193] Page", "[CTRL+\u2191\u2193] Top/bottom\001Top/bot.", "[ESC] Close"}},
+        {"Open",
+         {"[ENTER/\u2190\u2192] Open/close folder\001Open/close", "[" + hotkey_text("HKeyFilterForFolder", "f") + "] Folder to list\001To list",
+          "[CTRL+p] Play"}},
+        {"Switch",
+         {"[" + hotkey_text("HKeyListOverlay", "L") + "] List overlay\001List", "[" + hotkey_text("HKeyQueueOverlay", "K") + "] Queue overlay\001Queue"}},
+        {"Other",
+         {"[/] Search", "[SHIFT+v] Audio/video", "[" + hotkey_text("HKeyToggleMetaOnly", "N") + "] Meta data\001Meta", "[SHIFT+\u2191\u2193] Page",
+          "[CTRL+\u2191\u2193] Top/bottom\001Top/bot.", "[ESC] Close"}},
     };
     return layout_legend_tree(groups, std::max(0, panel_w), max_lines);
 }
@@ -689,7 +818,8 @@ std::vector<std::string> App::build_folder_overlay_panel(int panel_w, int list_r
     // --- search bar (same look as the main one) ---
     {
         const int search_w = panel_w - play_mode_box_w();
-        std::string md; for (int i = 0; i < play_mode_box_w() - 2; ++i) md += "\u2500";
+        std::string md;
+        for (int i = 0; i < play_mode_box_w() - 2; ++i) md += "\u2500";
         out.push_back(box_top(audiobook_ ? "SEARCH BOOKS" : "SEARCH LOCAL FOLDERS", search_w, border_ansi) + border_ansi + "\u256d" + md + "\u256e\x1b[0m");
         const int inner = std::max(0, search_w - 4);
         const std::string pre = audiobook_ ? "/" : "/f:";
@@ -697,9 +827,8 @@ std::vector<std::string> App::build_folder_overlay_panel(int panel_w, int list_r
         const int room = std::max(0, inner - display_width(pre) - (fo_->search ? 1 : 0));
         if (display_width(q) > room) q = truncate_str(q, room);
         const int fill = std::max(0, inner - display_width(pre) - display_width(q) - (fo_->search ? 1 : 0));
-        std::string line = bar + " " + search_idle_sgr(settings_) + pre + search_run(settings_, q, !q.empty())
-                         + (fo_->search ? search_idle_sgr(settings_) + "█" : std::string())
-                         + std::string(static_cast<size_t>(fill), ' ') + "\x1b[0m " + bar;
+        std::string line = bar + " " + search_idle_sgr(settings_) + pre + search_run(settings_, q, !q.empty()) +
+            (fo_->search ? search_idle_sgr(settings_) + "█" : std::string()) + std::string(static_cast<size_t>(fill), ' ') + "\x1b[0m " + bar;
         out.push_back(line + border_ansi + settings_.box_vertical + play_mode_cell() + settings_.box_vertical + "\x1b[0m");
         out.push_back(box_bottom(search_w, "", border_ansi_bottom) + border_ansi_bottom + "\u2570" + md + "\u256f\x1b[0m");
     }
@@ -715,19 +844,25 @@ std::vector<std::string> App::build_folder_overlay_panel(int panel_w, int list_r
         if (idx < total) {
             const FoRow& r = fo_->view[static_cast<size_t>(idx)];
             const std::string indent(static_cast<size_t>(r.depth) * 2, ' ');
-            const std::string mark = r.is_dir ? (r.expanded ? "▾ " : "▸ ") : (audiobook_ && fo_->marked.count(r.path) ? "◆ " : "  ");   // (◆: a bookmark)
+            const std::string mark = r.is_dir ? (r.expanded ? "▾ " : "▸ ") : (audiobook_ && fo_->marked.count(r.path) ? "◆ " : "  "); // (◆: a bookmark)
             const std::string head = indent + mark;
             if (r.is_dir) {
-                const std::string cnt = std::to_string(r.count) + (audiobook_ ? (r.count == 1 ? " chapter" : " chapters") : (r.count == 1 ? " track" : " tracks"));
+                const std::string cnt =
+                    std::to_string(r.count) + (audiobook_ ? (r.count == 1 ? " chapter" : " chapters") : (r.count == 1 ? " track" : " tracks"));
                 const int name_w = std::max(5, inner - display_width(head) - 2 - static_cast<int>(cnt.size()));
                 content = head + pad_right(truncate_str(apply_font_map(r.label, settings_.font_map), name_w), name_w) + "  " + cnt;
             } else {
                 playing = has_track_ && path_utf8(current_.path) == r.path;
-                RowMeta rm; bool have = false;
-                if (settings_.meta_only && !audiobook_) {   // SHIFT+n: title | artist | album in columns that share the width (the artist grows with a wide window)
+                RowMeta rm;
+                bool have = false;
+                if (settings_.meta_only &&
+                    !audiobook_) { // SHIFT+n: title | artist | album in columns that share the width (the artist grows with a wide window)
                     std::lock_guard<std::mutex> lk(row_meta_mutex_);
                     const auto it = row_meta_cache_.find(r.path);
-                    if (it != row_meta_cache_.end()) { rm = it->second; have = true; }
+                    if (it != row_meta_cache_.end()) {
+                        rm = it->second;
+                        have = true;
+                    }
                 }
                 if (settings_.meta_only && !audiobook_ && inner >= 40) {
                     const int text_w = std::max(10, inner - display_width(head));
@@ -738,9 +873,11 @@ std::vector<std::string> App::build_folder_overlay_panel(int panel_w, int list_r
                     const int title_w = std::max(8, text_w - artist_w - (with_album ? album_w + gap : 0) - gap);
                     const std::string title = (have && !rm.title.empty()) ? rm.title : r.label;
                     const std::string artist = (have && !rm.artist.empty()) ? rm.artist : "-";
-                    content = head + pad_right(truncate_str(apply_font_map(title, settings_.font_map), title_w), title_w) + std::string(gap, ' ')
-                            + pad_right(truncate_str(apply_font_map(artist, settings_.font_map), artist_w), artist_w);
-                    if (with_album) content += std::string(gap, ' ') + pad_right(truncate_str(apply_font_map((have && !rm.album.empty()) ? rm.album : "-", settings_.font_map), album_w), album_w);
+                    content = head + pad_right(truncate_str(apply_font_map(title, settings_.font_map), title_w), title_w) + std::string(gap, ' ') +
+                        pad_right(truncate_str(apply_font_map(artist, settings_.font_map), artist_w), artist_w);
+                    if (with_album)
+                        content += std::string(gap, ' ') +
+                            pad_right(truncate_str(apply_font_map((have && !rm.album.empty()) ? rm.album : "-", settings_.font_map), album_w), album_w);
                 } else {
                     content = head + apply_font_map(settings_.meta_only && have && !rm.title.empty() && !audiobook_ ? rm.title : r.label, settings_.font_map);
                 }
@@ -751,8 +888,7 @@ std::vector<std::string> App::build_folder_overlay_panel(int panel_w, int list_r
             out.push_back(bar + " " + cursor_sgr(settings_.list_cursor_color, settings_.list_cursor_bg_color) + padded + "\x1b[0m " + bar);
         else if (playing)
             out.push_back(bar + " " + ansi_for(settings_.list_playing_color) + bg_ansi_for(settings_.list_playing_bg_color) + padded + "\x1b[0m " + bar);
-        else
-            out.push_back(bar + " " + ansi_for(settings_.list_color, false) + bg_ansi_for(settings_.list_inactive_bg_color) + padded + "\x1b[0m " + bar);
+        else out.push_back(bar + " " + ansi_for(settings_.list_color, false) + bg_ansi_for(settings_.list_inactive_bg_color) + padded + "\x1b[0m " + bar);
     }
     {
         const int rows = std::max(1, list_rows);
@@ -784,4 +920,4 @@ std::vector<std::string> App::build_folder_overlay_panel(int panel_w, int list_r
     return out;
 }
 
-} // namespace muisc
+} // namespace mousiki

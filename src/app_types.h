@@ -4,11 +4,11 @@
 #pragma once
 #include <cstdint>
 
-namespace muisc {
+namespace mousiki {
 namespace app_types {
 namespace fs = std::filesystem;
 
-using SearchIdx = ::muisc::SearchIdx;   // (library_search.h)
+using SearchIdx = ::mousiki::SearchIdx;   // (library_search.h)
 
 struct VideoDownload {
     bool active = false;
@@ -28,13 +28,13 @@ struct VideoDownload {
 struct VFEntry {
     fs::path path;
     std::string label, folder, hay;
-    std::string tags;                // title / artist / album of the song as far as its tags give them (shown under "Song:"; read when the cursor rests on it)
+    std::string tags; // title / artist / album of the song as far as its tags give them (shown under "Song:"; read when the cursor rests on it)
     double seconds = -1.0;
-    bool has_video = false;          // (only the playing song is listed with a video: it can be changed)
-    bool refetch = false;            // the re-fetch of a song with a video was confirmed (then it is searched like the others)
+    bool has_video = false; // (only the playing song is listed with a video: it can be changed)
+    bool refetch = false; // the re-fetch of a song with a video was confirmed (then it is searched like the others)
     bool searched = false, searching = false, queued = false;
     std::vector<OnlineResult> cands;
-    int choice = -1;                 // the active choice (index into cands), -1 = none
+    int choice = -1; // the active choice (index into cands), -1 = none
 };
 
 struct VideoFetchRun {
@@ -45,31 +45,31 @@ struct VideoFetchRun {
     bool running = false, finished = false;
     int total = 0, done = 0, ok = 0, failed = 0;
     std::string status, last_error;
-    std::vector<std::string> done_paths;               // songs that have their video now
+    std::vector<std::string> done_paths; // songs that have their video now
 };
 
 struct VMEntry {
     fs::path path;
     std::string label, folder, hay;
     std::uintmax_t bytes = 0;
-    std::vector<std::string> songs;      // the songs that show this video (a connection by hand, or the same file name beside it)
+    std::vector<std::string> songs; // the songs that show this video (a connection by hand, or the same file name beside it)
     bool coupled = false;
-    std::int64_t mtime = 0;              // last change of the file (seconds): newly added / downloaded files have the latest
+    std::int64_t mtime = 0; // last change of the file (seconds): newly added / downloaded files have the latest
 };
 
 struct FoRow {
-    std::string path;    // folder or file path (UTF-8)
+    std::string path; // folder or file path (UTF-8)
     std::string label;
     bool is_dir = false;
     bool expanded = false;
     int depth = 0;
-    int count = 0;       // tracks below a folder
+    int count = 0; // tracks below a folder
 };
 
 struct CvFile {
-    std::string path;    // UTF-8
-    std::string name;    // file name with extension
-    std::string ext;     // lower case, with the dot
+    std::string path; // UTF-8
+    std::string name; // file name with extension
+    std::string ext; // lower case, with the dot
     long long size = 0;
 };
 
@@ -86,19 +86,19 @@ struct PendingLoad {
     std::shared_ptr<StreamingPcm> pcm;
     size_t total_sec = 0;
     TrackMetadata metadata;
-    bool is_local = true;   // for snapshot/resume identity -- which of path/video_id is authoritative
-    std::string video_id;   // valid if !is_local
-    bool fresh = false;     // online: the file was made by this load (it was not in the download folder / cache before)
-    bool gapless = false;   // the player went into this track without a gap already (gapless_tick()): no device start for it
+    bool is_local = true; // for snapshot/resume identity -- which of path/video_id is authoritative
+    std::string video_id; // valid if !is_local
+    bool fresh = false; // online: the file was made by this load (it was not in the download folder / cache before)
+    bool gapless = false; // the player went into this track without a gap already (gapless_tick()): no device start for it
 };
 
 // Gapless playback: what one preload of the track that follows fills in (its thread holds a reference of its own, so dropping ours
 // simply lets its result go). mu guards everything.
 struct GapJob {
     std::mutex mu;
-    bool ready = false;      // pl is there (success, or why not)
+    bool ready = false; // pl is there (success, or why not)
     PendingLoad pl;
-    bool live = false;       // the track plays: a waveform that is still being made goes straight to the screen
+    bool live = false; // the track plays: a waveform that is still being made goes straight to the screen
     bool wave_ready = false; // ...else it waits here
     std::vector<float> wave;
 };
@@ -111,12 +111,12 @@ struct LoadJob {
     bool is_local = true;
     bool want_stereo = true;
     int sid_seconds = 0;
-    std::shared_ptr<GapJob> gap;   // set: a gapless preload
-    int force_rate = 0;            // the rate the device runs at
-    bool force_windowed = false;   // hold the track a window at a time (its file said it was shorter than it is)
-    bool album_only = false;       // Gapless "album": only a track of the same album with the same rate and channels
-    fs::path cur_path;             // the track that plays now ...
-    std::string cur_album, cur_artist;   // ... and its tags ("" / "-" = none)
+    std::shared_ptr<GapJob> gap; // set: a gapless preload
+    int force_rate = 0; // the rate the device runs at
+    bool force_windowed = false; // hold the track a window at a time (its file said it was shorter than it is)
+    bool album_only = false; // Gapless "album": only a track of the same album with the same rate and channels
+    fs::path cur_path; // the track that plays now ...
+    std::string cur_album, cur_artist; // ... and its tags ("" / "-" = none)
 };
 
 struct DevicePlayRequest {
@@ -124,29 +124,29 @@ struct DevicePlayRequest {
     int volume = 70;
     double start_sec = 0.0;
     int generation = 0;
-    bool start_paused = false;   // the track is loaded and stands at its place, paused (Auto-Play off at the program's start)
+    bool start_paused = false; // the track is loaded and stands at its place, paused (Auto-Play off at the program's start)
 };
 
 struct PathRow {
     enum class Kind { Path, AddPath, Header, Note };
     Kind kind = Kind::Path;
-    int sel = -1;              // selectable index, -1 for headers (unselectable)
-    int path_index = -1;       // Path: index inside the owning vector
+    int sel = -1; // selectable index, -1 for headers (unselectable)
+    int path_index = -1; // Path: index inside the owning vector
     bool playlist_path = false; // Path/AddPath: true = playlist paths, false = local music paths
     // Path: the single DOWNLOAD PATH field. It reads/writes
     // settings_.download_folder instead of either vector, hence the
     // path_index = -1 that never reaches them -- every consumer
     // switches on this flag first.
     bool download_folder = false;
-    bool history_folder = false;   // Path: the single HISTORY PATH field (settings_.history_path)
-    bool export_folder = false;    // Path: the single PLAYLIST EXPORT PATH field (settings_.playlist_export_path)
-    bool import_folder = false;    // Path: the single PLAYLIST IMPORT PATH field (settings_.playlist_import_path)
+    bool history_folder = false; // Path: the single HISTORY PATH field (settings_.history_path)
+    bool export_folder = false; // Path: the single PLAYLIST EXPORT PATH field (settings_.playlist_export_path)
+    bool import_folder = false; // Path: the single PLAYLIST IMPORT PATH field (settings_.playlist_import_path)
     bool conversion_folder = false; // Path: the single CONVERSION EXPORT PATH field (settings_.conversion_export_path)
-    bool milkdrop_main = false;     // Path: the first MILKDROP PRESET PATH row: the regular folder (settings_.milkdrop_presets; empty = the usual places)
-    bool milkdrop_path = false;     // Path/AddPath: a further MILKDROP PRESET PATH folder (settings_.milkdrop_extra_paths[path_index])
-    bool audiobook_folder = false;  // Path: the single AUDIO BOOK PATH field (settings_.audiobook_path)
-    const char* label = "";    // Header: section title; AddPath: "+ new path"
+    bool milkdrop_main = false; // Path: the first MILKDROP PRESET PATH row: the regular folder (settings_.milkdrop_presets; empty = the usual places)
+    bool milkdrop_path = false; // Path/AddPath: a further MILKDROP PRESET PATH folder (settings_.milkdrop_extra_paths[path_index])
+    bool audiobook_folder = false; // Path: the single AUDIO BOOK PATH field (settings_.audiobook_path)
+    const char* label = ""; // Header: section title; AddPath: "+ new path"
 };
 
 } // namespace app_types
-} // namespace muisc
+} // namespace mousiki

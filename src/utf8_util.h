@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <algorithm>
 
-namespace muisc {
+namespace mousiki {
 
 // ---------------------------------------------------------------------------
 // ASCII-only case folding.
@@ -22,13 +22,9 @@ namespace muisc {
 // Case-insensitive matching in this codebase only ever needs to fold ASCII
 // (hotkey names, file extensions, latin search terms). These leave every byte
 // >= 0x80 exactly as it was, so a UTF-8 string round-trips untouched.
-inline char ascii_lower(char c) {
-    return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
-}
+inline char ascii_lower(char c) { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; }
 
-inline char ascii_upper(char c) {
-    return (c >= 'a' && c <= 'z') ? static_cast<char>(c - 'a' + 'A') : c;
-}
+inline char ascii_upper(char c) { return (c >= 'a' && c <= 'z') ? static_cast<char>(c - 'a' + 'A') : c; }
 
 inline std::string ascii_lower_str(std::string s) {
     for (char& c : s) c = ascii_lower(c);
@@ -40,9 +36,7 @@ inline std::string ascii_upper_str(std::string s) {
     return s;
 }
 
-inline bool ascii_alnum(unsigned char c) {
-    return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
-}
+inline bool ascii_alnum(unsigned char c) { return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'); }
 
 inline int utf8_seq_len(unsigned char lead) {
     if ((lead & 0x80) == 0x00) return 1;
@@ -88,10 +82,16 @@ inline size_t utf8_valid_seq_len(const std::string& s, size_t i) {
     if (c < 0x80) return 1;
     size_t len;
     uint32_t min_cp;
-    if (c >= 0xC2 && c <= 0xDF) { len = 2; min_cp = 0x80; }
-    else if (c >= 0xE0 && c <= 0xEF) { len = 3; min_cp = 0x800; }
-    else if (c >= 0xF0 && c <= 0xF4) { len = 4; min_cp = 0x10000; }
-    else return 0;   // a continuation byte where a character should start, 0xC0/0xC1 (always overlong), 0xF5..0xFF
+    if (c >= 0xC2 && c <= 0xDF) {
+        len = 2;
+        min_cp = 0x80;
+    } else if (c >= 0xE0 && c <= 0xEF) {
+        len = 3;
+        min_cp = 0x800;
+    } else if (c >= 0xF0 && c <= 0xF4) {
+        len = 4;
+        min_cp = 0x10000;
+    } else return 0;   // a continuation byte where a character should start, 0xC0/0xC1 (always overlong), 0xF5..0xFF
     if (i + len > s.size()) return 0;   // cut short at the end of the text
     uint32_t cp = c & (0xFF >> (len + 1));
     for (size_t k = 1; k < len; ++k) {
@@ -106,7 +106,10 @@ inline size_t utf8_valid_seq_len(const std::string& s, size_t i) {
 inline bool utf8_is_valid(const std::string& s) {
     for (size_t i = 0; i < s.size();) {
         const unsigned char c = static_cast<unsigned char>(s[i]);
-        if (c < 0x80) { ++i; continue; }
+        if (c < 0x80) {
+            ++i;
+            continue;
+        }
         const size_t len = utf8_valid_seq_len(s, i);
         if (len == 0) return false;
         i += len;
@@ -121,8 +124,13 @@ inline std::string utf8_repair(const std::string& s) {
     out.reserve(s.size() + 8);
     for (size_t i = 0; i < s.size();) {
         const size_t len = utf8_valid_seq_len(s, i);
-        if (len == 0) { out += "\xEF\xBF\xBD"; ++i; }
-        else { out.append(s, i, len); i += len; }
+        if (len == 0) {
+            out += "\xEF\xBF\xBD";
+            ++i;
+        } else {
+            out.append(s, i, len);
+            i += len;
+        }
     }
     return out;
 }
@@ -147,13 +155,19 @@ inline std::string clean_tag_text(const std::string& raw) {
     out.reserve(s.size());
     for (size_t i = 0; i < s.size(); ++i) {
         const unsigned char c = static_cast<unsigned char>(s[i]);
-        if (c == '\t' || c == '\n' || c == '\r') { if (out.empty() || out.back() != ' ') out += ' '; continue; }
+        if (c == '\t' || c == '\n' || c == '\r') {
+            if (out.empty() || out.back() != ' ') out += ' ';
+            continue;
+        }
         if (c < 0x20 || c == 0x7F) continue;
         // C1 controls U+0080..U+009F (UTF-8 "\xC2\x80".."\xC2\x9F"); U+009B is a CSI in some terminals
-        if (c == 0xC2 && i + 1 < s.size() && static_cast<unsigned char>(s[i + 1]) <= 0x9F) { ++i; continue; }
+        if (c == 0xC2 && i + 1 < s.size() && static_cast<unsigned char>(s[i + 1]) <= 0x9F) {
+            ++i;
+            continue;
+        }
         out += static_cast<char>(c);
     }
     return out;
 }
 
-} // namespace muisc
+} // namespace mousiki

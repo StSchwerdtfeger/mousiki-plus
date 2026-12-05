@@ -2,7 +2,7 @@
 #include "terminal_font.h"
 #include "radio_ui_internal.h"
 
-namespace muisc::radio {
+namespace mousiki::radio {
 namespace detail {
 
 
@@ -36,8 +36,12 @@ std::string seg_line(const std::vector<Seg>& segs, int width) {
         if (used >= width) break;
         std::string t = s.text;
         int w = display_width(t);
-        if (used + w > width) { t = utf8_take(t, width - used); w = display_width(t); }
-        if (!s.ansi.empty() && !t.empty()) out += s.ansi + t + kReset; else out += t;
+        if (used + w > width) {
+            t = utf8_take(t, width - used);
+            w = display_width(t);
+        }
+        if (!s.ansi.empty() && !t.empty()) out += s.ansi + t + kReset;
+        else out += t;
         used += w;
     }
     if (used < width) out += std::string(static_cast<size_t>(width - used), ' ');
@@ -55,12 +59,11 @@ std::string repeat(const std::string& s, int n) {
 // The filled part of the VOLUME BAR as segments: one segment in the VOLUME CURRENT colour, or (Volume indicator -> gradient) one
 // per position in the colours of the oscilloscope gradient from left to right.
 std::vector<Seg> volume_fill_segs(const Style& s, int hashes, int total) {
-    const double angle = muisc::volume_clock_angle();
-    if (!s.c.volume_gradient) return {{s.vol_current, muisc::volume_bar_fill(s.c.volume_indicator, hashes, angle, total)}};
+    const double angle = mousiki::volume_clock_angle();
+    if (!s.c.volume_gradient) return {{s.vol_current, mousiki::volume_bar_fill(s.c.volume_indicator, hashes, angle, total)}};
     std::vector<Seg> out;
-    const auto cells = muisc::volume_bar_cells(s.c.volume_indicator, hashes, angle, total);
-    for (size_t i = 0; i < cells.size(); ++i)
-        out.push_back({s.osci_at(static_cast<float>(i) / (total - 1)), cells[i]});
+    const auto cells = mousiki::volume_bar_cells(s.c.volume_indicator, hashes, angle, total);
+    for (size_t i = 0; i < cells.size(); ++i) out.push_back({s.osci_at(static_cast<float>(i) / (total - 1)), cells[i]});
     return out;
 }
 
@@ -97,8 +100,7 @@ std::string box_edge(const Style& s, bool top, int w, const std::vector<Seg>& la
                 while (sp < g.text.size() && g.text[sp] == ' ') ++sp;
                 if (!s.c.box_horizontal.empty() && g.text.compare(sp, s.c.box_horizontal.size(), s.c.box_horizontal) == 0)
                     o += g.text.substr(0, sp) + ansi + g.text.substr(sp);
-                else
-                    o += g.text;
+                else o += g.text;
             } else o += kReset + g.ansi + g.text + kReset + ansi;
         }
         // The border colour goes straight in front of the dashes: the smooth border gradient only recolours a border escape
@@ -113,7 +115,7 @@ std::string box_edge(const Style& s, bool top, int w, const std::vector<Seg>& la
 }
 std::string box_top(const Style& s, int w, const std::string& label, const std::string& ansi, bool bold_ok) {
     std::vector<Seg> lab;
-    if (!label.empty()) lab.push_back({"", s.c.thick_borders > 0 && bold_ok ? muisc::bold_title(label) : label});
+    if (!label.empty()) lab.push_back({"", s.c.thick_borders > 0 && bold_ok ? mousiki::bold_title(label) : label});
     return box_edge(s, true, w, lab, ansi);
 }
 std::string box_bottom(const Style& s, int w, const std::string& label, const std::string& ansi) {
@@ -132,9 +134,8 @@ std::string box_line(const Style& s, const std::string& content, const std::stri
 // block, marked range in reverse video, window scrolled to the caret); otherwise it is plain text. A
 // `required` tail always gets its room (the field shrinks); an optional one only shows if it fits.
 // `base` is the SGR the field is drawn in -- re-emitted after every reverse-video run.
-std::string field_row(const std::string& base, const std::string& prefix, const std::string& text, const EditState& e,
-                      bool focused, int inner, const std::string& tail, const std::string& tail_ansi, bool required,
-                      const std::string& query_ansi) {
+std::string field_row(const std::string& base, const std::string& prefix, const std::string& text, const EditState& e, bool focused, int inner,
+                      const std::string& tail, const std::string& tail_ansi, bool required, const std::string& query_ansi) {
     const int pw = display_width(prefix);
     const int tw = display_width(tail);
     const int room = std::max(1, inner - pw - (required && tw > 0 ? tw + 1 : 0));
@@ -142,7 +143,8 @@ std::string field_row(const std::string& base, const std::string& prefix, const 
     int cols;
     if (focused) {
         const EditPaint p = paint_edit_field(text, e, room, (text.empty() || query_ansi.empty()) ? base : query_ansi, true);
-        body = p.s; cols = p.cols;
+        body = p.s;
+        cols = p.cols;
     } else {
         body = utf8_take(text, room);
         cols = display_width(body);
@@ -152,10 +154,8 @@ std::string field_row(const std::string& base, const std::string& prefix, const 
     const int used = pw + cols;
     // The filler stays inside `base`, so a background colour fills the whole bar.
     std::string out = base + prefix + body;
-    if (tw > 0 && (required || used + tw + 2 <= inner))
-        out += spaces(inner - used - tw) + kReset + tail_ansi + tail + kReset;
-    else
-        out += spaces(inner - used) + kReset;
+    if (tw > 0 && (required || used + tw + 2 <= inner)) out += spaces(inner - used - tw) + kReset + tail_ansi + tail + kReset;
+    else out += spaces(inner - used) + kReset;
     return out;
 }
 
@@ -190,7 +190,8 @@ float bezier_ease(float x) {
         t = 0.5f * (lo + hi);
         const float u = 1.0f - t;
         const float bx = 3.0f * u * u * t * x1 + 3.0f * u * t * t * x2 + t * t * t;
-        if (bx < x) lo = t; else hi = t;
+        if (bx < x) lo = t;
+        else hi = t;
     }
     const float u = 1.0f - t;
     return 3.0f * u * u * t * y1 + 3.0f * u * t * t * y2 + t * t * t;
@@ -203,12 +204,14 @@ std::vector<unsigned char> circle_burst_mask(int cols, int rows, float f) {
     const int dw = cols * 2, dh = rows * 4;
     const float k = static_cast<float>(dh) / 2160.0f;     // comp pixel -> dot (comp height fills the area)
     const float cx = dw * 0.5f, cy = dh * 0.5f;
-    struct Live { float r, half; };
-    Live live[4]; int n = 0;
+    struct Live {
+        float r, half;
+    };
+    Live live[4];
+    int n = 0;
     for (const CircleRing& c : kCircleRings) {
         if (f < c.visible_from) continue;
-        const float e = c.linear ? std::clamp((f - c.t0) / (c.t1 - c.t0), 0.0f, 1.0f)
-                                 : bezier_ease((f - c.t0) / (c.t1 - c.t0));
+        const float e = c.linear ? std::clamp((f - c.t0) / (c.t1 - c.t0), 0.0f, 1.0f) : bezier_ease((f - c.t0) / (c.t1 - c.t0));
         const float sc = (c.s0 + (c.s1 - c.s0) * e) / 100.0f;
         if (sc <= 0.0005f) continue;
         live[n].r = 846.67f * sc * k;
@@ -270,9 +273,15 @@ std::vector<std::string> build_left(const Style& s, const UiModel& m, const Radi
     // Appends the burst glyph for panel cell (col,row), or a blank. (sx,sy) = the same cell in sign coordinates.
     auto put_burst = [&](std::string& line, std::string& last, int col, int row, int sx, int sy) {
         const unsigned char b = burst_at(col, row);
-        if (b == 0) { line += ' '; return; }
+        if (b == 0) {
+            line += ' ';
+            return;
+        }
         const std::string a = dim_ansi(sign_colour(sx, sy), kCircleDim);
-        if (a != last) { line += a; last = a; }
+        if (a != last) {
+            line += a;
+            last = a;
+        }
         append_braille(line, b);
     };
     // Rows without any sign (top row, rows under the sign): burst only.
@@ -298,7 +307,10 @@ std::vector<std::string> build_left(const Style& s, const UiModel& m, const Radi
                 continue;
             }
             const std::string ansi = sign_colour(x, y);   // the OFF AIR sign wears the same colour wave (only the pulse wave stays off)
-            if (ansi != last) { line += ansi; last = ansi; }
+            if (ansi != last) {
+                line += ansi;
+                last = ansi;
+            }
             line += g;
         }
         if (!last.empty()) line += kReset;
@@ -309,15 +321,16 @@ std::vector<std::string> build_left(const Style& s, const UiModel& m, const Radi
     std::string cap;
     if (live) cap.clear();   // nothing under the sign while it is lit
     else switch (st.state) {
-        case StreamState::Connecting:   cap = "tuning ..."; break;
-        case StreamState::Buffering: {
-            const int pct = std::clamp(static_cast<int>(st.buffer_sec / 1.5 * 100.0), 0, 99);
-            cap = "buffering " + std::to_string(pct) + "%"; break;
+            case StreamState::Connecting: cap = "tuning ..."; break;
+            case StreamState::Buffering: {
+                const int pct = std::clamp(static_cast<int>(st.buffer_sec / 1.5 * 100.0), 0, 99);
+                cap = "buffering " + std::to_string(pct) + "%";
+                break;
+            }
+            case StreamState::Reconnecting: cap = "reconnecting (" + std::to_string(st.reconnects) + ")"; break;
+            case StreamState::Failed: cap = "no signal"; break;
+            default: cap.clear(); break;   // idle: the OFF AIR sign says it
         }
-        case StreamState::Reconnecting: cap = "reconnecting (" + std::to_string(st.reconnects) + ")"; break;
-        case StreamState::Failed:       cap = "no signal"; break;
-        default:                        cap.clear(); break;   // idle: the OFF AIR sign says it
-    }
     if (!live && s.c.on_air_ascii && !cap.empty()) {   // while live (or idle) the caption is empty and the bottom row keeps the burst
         const int pad = std::max(0, (kLeftW - display_width(cap)) / 2);
         rows[kPanelH - 1] = seg_line({{"", spaces(pad)}, {s.header, cap}}, kLeftW);
@@ -325,8 +338,7 @@ std::vector<std::string> build_left(const Style& s, const UiModel& m, const Radi
     return rows;
 }
 
-std::vector<std::string> build_meta(const Style& s, const RadioStatus& st, const std::vector<int>* viz_bars,
-                                    const std::vector<std::string>* hifi_lines) {
+std::vector<std::string> build_meta(const Style& s, const RadioStatus& st, const std::vector<int>* viz_bars, const std::vector<std::string>* hifi_lines) {
     const int bar_rows = hifi_lines ? static_cast<int>(hifi_lines->size()) : 2;   // text rows the spectrum takes at the bottom
     std::vector<std::string> rows(kPanelH, spaces(kMetaW));
     int cursor = 1;
@@ -337,8 +349,8 @@ std::vector<std::string> build_meta(const Style& s, const RadioStatus& st, const
         for (size_t i = 0; i < lines.size(); ++i) {
             if (cursor >= kPanelH - bar_rows) break; // never write over the spectrum rows
             const bool first = i == 0;
-            rows[static_cast<size_t>(cursor++)] = seg_line({{first ? s.key : "", pad_right(first ? label : "", 10)},
-                                                            {"", first ? ": " : "  "}, {s.val, lines[i]}}, kMetaW);
+            rows[static_cast<size_t>(cursor++)] =
+                seg_line({{first ? s.key : "", pad_right(first ? label : "", 10)}, {"", first ? ": " : "  "}, {s.val, lines[i]}}, kMetaW);
         }
     };
     const StreamInfo& in = st.info;
@@ -384,7 +396,8 @@ std::vector<std::string> build_meta(const Style& s, const RadioStatus& st, const
             bottom += ansi + fft_glyph(std::min(bars[static_cast<size_t>(i)], 4));
             top += ansi + fft_glyph(std::max(0, bars[static_cast<size_t>(i)] - 4));
         }
-        top += kReset; bottom += kReset;
+        top += kReset;
+        bottom += kReset;
         const std::string tail = spaces(kMetaW - n);
         rows[kPanelH - 2] = top + tail;
         rows[kPanelH - 1] = bottom + tail;
@@ -404,9 +417,7 @@ int follow_scroll(const void* key, int cursor, int rows, int total) {
 }
 
 
-bool parse_rgb(const std::string& ansi, int& r, int& g, int& b) {
-    return std::sscanf(ansi.c_str(), "\x1b[38;2;%d;%d;%dm", &r, &g, &b) == 3;
-}
+bool parse_rgb(const std::string& ansi, int& r, int& g, int& b) { return std::sscanf(ansi.c_str(), "\x1b[38;2;%d;%d;%dm", &r, &g, &b) == 3; }
 
 // Temperature / frequency colour: slow beam (low pitch) = deep red, through orange and yellow-white, to a cold blue for fast (high pitch).
 void temperature_rgb(float t, int& r, int& g, int& b) {
@@ -421,7 +432,9 @@ void temperature_rgb(float t, int& r, int& g, int& b) {
             return;
         }
     }
-    r = 90; g = 140; b = 255;
+    r = 90;
+    g = 140;
+    b = 255;
 }
 
 // Colour of palette `id` (see kOsciPaletteNames) at t = 0..1. 0 and 1 use the OSCI gradient of the COLORS tab (0 spreads it over the
@@ -438,8 +451,16 @@ void palette_rgb(const Style& s, int id, float t, int& r, int& g, int& b) {
         if (!parse_rgb(s.osci_at(t), r, g, b)) r = g = b = 220;
         return;
     }
-    if (id == 2) { temperature_rgb(t, r, g, b); return; }
-    if (id == 8) { r = 70; g = 255; b = 90; return; }   // classic green: the phosphor of an old scope, brightness alone makes the picture
+    if (id == 2) {
+        temperature_rgb(t, r, g, b);
+        return;
+    }
+    if (id == 8) {
+        r = 70;
+        g = 255;
+        b = 90;
+        return;
+    }   // classic green: the phosphor of an old scope, brightness alone makes the picture
     const int k = std::clamp(id - 3, 0, 4);
     const float f = t * 4.0f;
     const int i = std::min(3, static_cast<int>(f));
@@ -457,8 +478,14 @@ std::string rgb_seq(int r, int g, int b, float k) {
 std::string utf8_cp(int cp) {
     std::string o;
     if (cp < 0x80) o += static_cast<char>(cp);
-    else if (cp < 0x800) { o += static_cast<char>(0xC0 | (cp >> 6)); o += static_cast<char>(0x80 | (cp & 0x3F)); }
-    else { o += static_cast<char>(0xE0 | (cp >> 12)); o += static_cast<char>(0x80 | ((cp >> 6) & 0x3F)); o += static_cast<char>(0x80 | (cp & 0x3F)); }
+    else if (cp < 0x800) {
+        o += static_cast<char>(0xC0 | (cp >> 6));
+        o += static_cast<char>(0x80 | (cp & 0x3F));
+    } else {
+        o += static_cast<char>(0xE0 | (cp >> 12));
+        o += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+        o += static_cast<char>(0x80 | (cp & 0x3F));
+    }
     return o;
 }
 
@@ -478,7 +505,10 @@ RadioScope::Params scope_params(const RadioSettings& c, double dt, int style) { 
     p.mono_phase = o.mono_phase;
     p.glow = o.glow;
     p.mode = c.osci_mode;
-    if (o.music) { p.mono_phase = false; p.fixed_gain = true; }   // oscilloscope music mode: the exact figure
+    if (o.music) {
+        p.mono_phase = false;
+        p.fixed_gain = true;
+    }   // oscilloscope music mode: the exact figure
     p.crt = o.crt;
     p.low_rate_blank = o.low_rate;
     p.dwell = o.dwell;
@@ -498,18 +528,23 @@ bool build_scope_image(const Style& s, const UiModel& m, RadioEngine& engine, in
     // Image resolution (SHIFT+o): render 1/scale of it; Kitty scales the picture up itself, Sixel repeats its pixels up to
     // the real cell size (out_cw x out_ch). Less to render, encode and send per frame.
     g.scale = std::clamp(s.c.image_scale, 1, 3);
-    g.out_cw = cw0; g.out_ch = ch0;
+    g.out_cw = cw0;
+    g.out_ch = ch0;
     // 1/scale of the real cell pixels, but never more than the width cap above (cwq)
     const int cws = std::max(2, std::min(cwq, cw0 / g.scale));
     const int chs = std::max(4, static_cast<int>(std::lround(static_cast<double>(cws) * ch0 / cw0)));
-    g.cols = scope_w; g.rows = kPanelH; g.w = scope_w * cws; g.h = kPanelH * chs;
-    g.id = 0; g.grid.clear(); g.cut_w = 0;   // no grid on the main screen (the big overlay sets one on the same frame object)
+    g.cols = scope_w;
+    g.rows = kPanelH;
+    g.w = scope_w * cws;
+    g.h = kPanelH * chs;
+    g.id = 0;
+    g.grid.clear();
+    g.cut_w = 0;   // no grid on the main screen (the big overlay sets one on the same frame object)
     engine.scope().render_image(g.w, g.h, scope_params(s.c, m.dt), g.level, g.hue);
     const int pal = s.c.osci().palette;
     if (pal == 0) {   // OSCI gradient over the picture: the colour follows the horizontal position, like the braille scope
         for (int y = 0; y < g.h; ++y)
-            for (int x = 0; x < g.w; ++x)
-                g.hue[static_cast<size_t>(y) * g.w + x] = static_cast<uint8_t>(x * 255 / std::max(1, g.w - 1));
+            for (int x = 0; x < g.w; ++x) g.hue[static_cast<size_t>(y) * g.w + x] = static_cast<uint8_t>(x * 255 / std::max(1, g.w - 1));
     }
     for (int h = 0; h < 256; ++h) {
         int r = 255, gr = 255, b = 255;
@@ -534,14 +569,23 @@ std::vector<std::string> build_scope(const Style& s, const UiModel& m, RadioEngi
         std::string line, last;
         for (int x = 0; x < scope_w; ++x) {
             const auto& c = cells[static_cast<size_t>(i)][static_cast<size_t>(x)];
-            if (c.braille == 0) { line += ' '; continue; }
+            if (c.braille == 0) {
+                line += ' ';
+                continue;
+            }
             const float t = scope_w > 1 ? static_cast<float>(x) / static_cast<float>(scope_w - 1) : 0.0f;
             const float lvl = std::round(c.level / 255.0f * 7.0f) / 7.0f;
             int r = 255, g = 255, b = 255;
             std::string a;
             if (pal == 0) a = dim_ansi(s.osci_vivid_at(t), 0.30f + 0.70f * lvl);
-            else { palette_rgb(s, pal, c.hue / 255.0f, r, g, b); a = rgb_seq(r, g, b, 0.30f + 0.70f * lvl); }
-            if (a != last) { line += a; last = a; }
+            else {
+                palette_rgb(s, pal, c.hue / 255.0f, r, g, b);
+                a = rgb_seq(r, g, b, 0.30f + 0.70f * lvl);
+            }
+            if (a != last) {
+                line += a;
+                last = a;
+            }
             line += utf8_cp(0x2800 + c.braille);
         }
         rows[static_cast<size_t>(i)] = line + kReset;
@@ -559,14 +603,16 @@ std::vector<std::string> build_satellite(const Style& s, double t_sec, int w) {
     static std::vector<unsigned char> src;       // kSatRows*4 x kSatW*2 dots, 1 = set
     static int sw = 0, sh = 0;
     if (src.empty()) {
-        sw = kSatW * 2; sh = kSatRows * 4;
+        sw = kSatW * 2;
+        sh = kSatRows * 4;
         src.assign(static_cast<size_t>(sw * sh), 0);
         for (int cy = 0; cy < kSatRows; ++cy) {
             const auto cells = utf8_chars(kSatellite[cy]);
             for (int cx = 0; cx < kSatW && cx < static_cast<int>(cells.size()); ++cx) {
                 const std::string& g = cells[static_cast<size_t>(cx)];
                 if (g.size() != 3) continue;
-                const int cp = ((static_cast<unsigned char>(g[0]) & 0x0F) << 12) | ((static_cast<unsigned char>(g[1]) & 0x3F) << 6) | (static_cast<unsigned char>(g[2]) & 0x3F);
+                const int cp = ((static_cast<unsigned char>(g[0]) & 0x0F) << 12) | ((static_cast<unsigned char>(g[1]) & 0x3F) << 6) |
+                    (static_cast<unsigned char>(g[2]) & 0x3F);
                 const int bits = cp - 0x2800;
                 if (bits <= 0 || bits > 0xFF) continue;
                 // braille dot bits: 1,2,3 = left column rows 0-2; 4,5,6 = right column rows 0-2; 7 = left row 3; 8 = right row 3
@@ -585,7 +631,9 @@ std::vector<std::string> build_satellite(const Style& s, double t_sec, int w) {
     auto sample = [&](double x, double y) -> double {                   // bilinear, outside = 0
         const int x0 = static_cast<int>(std::floor(x)), y0 = static_cast<int>(std::floor(y));
         const double fx = x - x0, fy = y - y0;
-        auto at = [&](int xx, int yy) { return (xx < 0 || yy < 0 || xx >= sw || yy >= sh) ? 0.0 : static_cast<double>(src[static_cast<size_t>(yy * sw + xx)]); };
+        auto at = [&](int xx, int yy) {
+            return (xx < 0 || yy < 0 || xx >= sw || yy >= sh) ? 0.0 : static_cast<double>(src[static_cast<size_t>(yy * sw + xx)]);
+        };
         return at(x0, y0) * (1 - fx) * (1 - fy) + at(x0 + 1, y0) * fx * (1 - fy) + at(x0, y0 + 1) * (1 - fx) * fy + at(x0 + 1, y0 + 1) * fx * fy;
     };
     static const int bit_of[4][2] = {{0, 3}, {1, 4}, {2, 5}, {6, 7}};   // [dot row][dot col] -> braille bit
@@ -600,10 +648,16 @@ std::vector<std::string> build_satellite(const Style& s, double t_sec, int w) {
                     const double qx = ca * px + sa * py + scx - 0.5, qy = -sa * px + ca * py + scy - 0.5;
                     if (sample(qx, qy) >= 0.5) bits |= 1 << bit_of[dy][dx];
                 }
-            if (bits == 0) { line += ' '; continue; }
+            if (bits == 0) {
+                line += ' ';
+                continue;
+            }
             const float t = w > 1 ? static_cast<float>(cx) / static_cast<float>(w - 1) : 0.0f;
             const std::string a = s.osci_at(std::round(t * 32.0f) / 32.0f);
-            if (a != last) { line += a; last = a; }
+            if (a != last) {
+                line += a;
+                last = a;
+            }
             append_braille(line, static_cast<unsigned char>(bits));
         }
         rows[static_cast<size_t>(cy)] = line + kReset;
@@ -621,9 +675,7 @@ std::vector<std::string> build_sphere(const Style& s, const std::vector<int>& ba
     return rows;
 }
 
-int dial_x(double mhz, int w) {
-    return static_cast<int>(std::lround((mhz - kBandLo) / (kBandHi - kBandLo) * (w - 1)));
-}
+int dial_x(double mhz, int w) { return static_cast<int>(std::lround((mhz - kBandLo) / (kBandHi - kBandLo) * (w - 1))); }
 
 std::vector<std::string> build_tuner(const Style& s, const UiModel& m, const RadioStatus& st, int tuner_w) {
     const int inner = tuner_w - 4;
@@ -664,7 +716,8 @@ std::vector<std::string> build_tuner(const Style& s, const UiModel& m, const Rad
                 const unsigned char c0 = static_cast<unsigned char>(rest[0]);
                 const size_t n = c0 < 0x80 ? 1 : (c0 >> 5) == 6 ? 2 : (c0 >> 4) == 14 ? 3 : 4;
                 marks.put(cx, rest.substr(0, std::min(n, rest.size())), s.val);
-                cx += 1; rest.erase(0, std::min(n, rest.size()));
+                cx += 1;
+                rest.erase(0, std::min(n, rest.size()));
             }
         }
     }
@@ -681,14 +734,43 @@ std::vector<std::string> build_tuner(const Style& s, const UiModel& m, const Rad
     switch (st.state) {
         case StreamState::Live:
         case StreamState::Buffering:
-            if (st.timeshift_paused) { lamp = "\u2016"; state_txt = "PAUSED -" + fmt_hms(st.behind_sec); state_col = lampc; break; }
-            if (st.timeshift_shifted && st.behind_sec >= 2.5) { lamp = "\u25D1"; state_txt = "TIMESHIFT -" + fmt_hms(st.behind_sec); state_col = lampc; break; }
-            if (st.state == StreamState::Buffering) { lamp = "\u25D0"; state_txt = "BUFFERING"; break; }
-            lamp = blink ? "\u25CF" : "\u25CB"; state_txt = "LIVE " + fmt_hms(st.listening_sec); state_col = lampc; break;
-        case StreamState::Connecting:   lamp = "\u25CC"; state_txt = "CONNECTING"; break;
-        case StreamState::Reconnecting: lamp = "\u21BB"; state_txt = "RECONNECTING"; break;
-        case StreamState::Failed:       lamp = "\u2716"; state_txt = "OFFLINE"; break;
-        default:                        lamp = "\u25CB"; state_txt = "IDLE"; break;
+            if (st.timeshift_paused) {
+                lamp = "\u2016";
+                state_txt = "PAUSED -" + fmt_hms(st.behind_sec);
+                state_col = lampc;
+                break;
+            }
+            if (st.timeshift_shifted && st.behind_sec >= 2.5) {
+                lamp = "\u25D1";
+                state_txt = "TIMESHIFT -" + fmt_hms(st.behind_sec);
+                state_col = lampc;
+                break;
+            }
+            if (st.state == StreamState::Buffering) {
+                lamp = "\u25D0";
+                state_txt = "BUFFERING";
+                break;
+            }
+            lamp = blink ? "\u25CF" : "\u25CB";
+            state_txt = "LIVE " + fmt_hms(st.listening_sec);
+            state_col = lampc;
+            break;
+        case StreamState::Connecting:
+            lamp = "\u25CC";
+            state_txt = "CONNECTING";
+            break;
+        case StreamState::Reconnecting:
+            lamp = "\u21BB";
+            state_txt = "RECONNECTING";
+            break;
+        case StreamState::Failed:
+            lamp = "\u2716";
+            state_txt = "OFFLINE";
+            break;
+        default:
+            lamp = "\u25CB";
+            state_txt = "IDLE";
+            break;
     }
     const std::string ts = s.border;
     std::vector<Seg> foot;
@@ -718,9 +800,7 @@ std::vector<std::string> build_side(const Style& s, const RadioStatus& st) {
         const int pad = std::max(0, w - display_width(t));
         return spaces(pad / 2) + t + spaces(pad - pad / 2);
     };
-    auto mid = [&](const std::string& t) {
-        return box_line(s, s.border + center(t, bw - 4) + kReset, s.border);
-    };
+    auto mid = [&](const std::string& t) { return box_line(s, s.border + center(t, bw - 4) + kReset, s.border); };
     const std::string tail = spaces(kSideW - 3 * bw);
     std::vector<std::string> out(5);
     if (s.c.dummy_buttons) {
@@ -730,7 +810,8 @@ std::vector<std::string> build_side(const Style& s, const RadioStatus& st) {
     } else {
         out[0] = out[1] = out[2] = spaces(kSideW);
     }
-    const muisc::VolBarLook vlook = muisc::volume_bar_look(s.c.volume_indicator, kSideW);   // ("VOLUME:[bar] 100%"; the braille looks have no brackets and a longer bar)
+    const mousiki::VolBarLook vlook =
+        mousiki::volume_bar_look(s.c.volume_indicator, kSideW);   // ("VOLUME:[bar] 100%"; the braille looks have no brackets and a longer bar)
     const int hashes = (st.volume * vlook.cells) / 100;
     std::vector<Seg> vol_segs = {{s.border + "\x1b[1m", "VOLUME"}, {std::string("\x1b[22m") + s.border, vlook.brackets ? ":[" : ":"}};
     for (const Seg& g : volume_fill_segs(s, hashes, vlook.cells)) vol_segs.push_back(g);   // the look and the gradient of the Volume indicator
@@ -775,7 +856,10 @@ std::vector<std::string> build_search(const Style& s, const UiModel& m, const Ra
 // hold on the start for 1.2 s, then scroll 4 columns per second, looping with a 4-column gap.
 // Rows that fit, and every row that is not hovered, get the plain truncate_str() ("...") instead.
 std::string marquee_or_truncate(int& marquee_row, double& marquee_since, double now, const std::string& text, int width, int row_id) {
-    if (row_id != marquee_row) { marquee_row = row_id; marquee_since = now; }
+    if (row_id != marquee_row) {
+        marquee_row = row_id;
+        marquee_since = now;
+    }
     if (display_width(text) <= width || !marquee_enabled()) return pad_right(truncate_str(text, width), width);   // fits, or scrolling is off
     const double hold_secs = 1.2;
     const double cols_per_sec = 4.0;
@@ -816,7 +900,12 @@ std::vector<std::string> build_lists(const Style& s, const UiModel& m, const Rad
     const int tail_w = 8;   // "128k AAC"
     // While a station list is shown the rows are numbered by their position IN THE LIST, not by the station's number overall.
     const StationList* shown_list = nullptr;
-    if (!m.active_list.empty()) for (const auto& l : m.lists) if (l.name == m.active_list) { shown_list = &l; break; }
+    if (!m.active_list.empty())
+        for (const auto& l : m.lists)
+            if (l.name == m.active_list) {
+                shown_list = &l;
+                break;
+            }
     const int idx_w = static_cast<int>(std::to_string(std::max<size_t>(1, shown_list ? shown_list->items.size() : stations.size())).size()); // widest number
     const int flex = std::max(8, inner - (idx_w + 1 + 1 + 3 + 3 + tail_w));
     const int name_w = flex * 58 / 100;
@@ -825,11 +914,19 @@ std::vector<std::string> build_lists(const Style& s, const UiModel& m, const Rad
     const int lcursor = std::clamp(m.lcursor, 0, std::max(0, lvis_n - 1));
     const int lfirst = follow_scroll(scroll_id(2), lcursor, list_rows, lvis_n);
     for (int r = 0; r < list_rows; ++r) {
-        if (cli_pane) { left.push_back(box_line(s, cli_rows[static_cast<size_t>(r)], s.border)); continue; }
+        if (cli_pane) {
+            left.push_back(box_line(s, cli_rows[static_cast<size_t>(r)], s.border));
+            continue;
+        }
         if (m.search_lists) {   // "p:" -- the STATIONS pane lists the saved station lists instead
             const int li = lfirst + r;
             if (li >= lvis_n) {
-                left.push_back(box_line(s, seg_line({{s.header, lvis_n == 0 && r == 0 ? (m.lists.empty() ? "no station lists yet - SHIFT+k creates one" : "no station list matches") : ""}}, inner), s.border));
+                left.push_back(box_line(
+                    s,
+                    seg_line(
+                        {{s.header, lvis_n == 0 && r == 0 ? (m.lists.empty() ? "no station lists yet - SHIFT+k creates one" : "no station list matches") : ""}},
+                        inner),
+                    s.border));
                 continue;
             }
             const StationList& l = m.lists[static_cast<size_t>(m.lvisible[static_cast<size_t>(li)])];
@@ -837,14 +934,17 @@ std::vector<std::string> build_lists(const Style& s, const UiModel& m, const Rad
             const int cw = 13;
             const int iw = index_width(static_cast<size_t>(std::max(0, lvis_n)));
             const int nw = std::max(5, inner - iw - (2 * display_width(s.c.list_separator) + 3) - cw);
-            const std::string text = pad_right(std::to_string(li + 1), iw) + s.c.list_separator + " " + pad_right(truncate_str(shown_text(l.name), nw), nw)
-                                   + " " + s.c.list_separator + " " + pad_right(cnt, cw);
+            const std::string text = pad_right(std::to_string(li + 1), iw) + s.c.list_separator + " " + pad_right(truncate_str(shown_text(l.name), nw), nw) +
+                " " + s.c.list_separator + " " + pad_right(cnt, cw);
             const bool hov = li == lcursor && m.search_focus;
             left.push_back(box_line(s, seg_line({{hov ? s.list_cursor : s.list, text}}, inner), s.border));
             continue;
         }
         const int vi = first + r;
-        if (vi >= vis_n) { left.push_back(box_line(s, spaces(inner), s.border)); continue; }
+        if (vi >= vis_n) {
+            left.push_back(box_line(s, spaces(inner), s.border));
+            continue;
+        }
         const int idx = m.visible[static_cast<size_t>(vi)];
         const Station& stn = stations[static_cast<size_t>(idx)];
         std::string tail = stn.codec_hint;
@@ -859,8 +959,8 @@ std::vector<std::string> build_lists(const Style& s, const UiModel& m, const Rad
             const auto it = std::find(shown_list->items.begin(), shown_list->items.end(), idx);
             number = static_cast<int>(it - shown_list->items.begin()) + 1;
         }
-        const std::string text = pad_right(std::to_string(number), idx_w) + sep + " " + name_shown + " " + sep + " "
-                               + pad_right(truncate_str(stn.genre, genre_w), genre_w) + " " + sep + " " + pad_right(truncate_str(tail, tail_w), tail_w);
+        const std::string text = pad_right(std::to_string(number), idx_w) + sep + " " + name_shown + " " + sep + " " +
+            pad_right(truncate_str(stn.genre, genre_w), genre_w) + " " + sep + " " + pad_right(truncate_str(tail, tail_w), tail_w);
         std::string style = (idx == st.tuned_index && st.state != StreamState::Idle) ? s.list_playing : s.list;
         if (hovered) style = s.list_cursor;
         left.push_back(box_line(s, seg_line({{style, text}}, inner), s.border));
@@ -880,10 +980,16 @@ std::vector<std::string> build_lists(const Style& s, const UiModel& m, const Rad
         for (int c = 0; c < ncols; ++c) {
             const int colw = pinner / ncols + (c < pinner % ncols ? 1 : 0);
             const int slot = r * ncols + c; // 0-based
-            if (slot >= kPresetCount) { cols.push_back({"", spaces(colw)}); continue; }
+            if (slot >= kPresetCount) {
+                cols.push_back({"", spaces(colw)});
+                continue;
+            }
             const std::string key(1, kPresetKeys[slot]);
             const int idx = slot < static_cast<int>(m.presets.size()) ? m.presets[static_cast<size_t>(slot)] : -1;
-            if (idx < 0 || idx >= static_cast<int>(stations.size())) { cols.push_back({s.preset_inactive, pad_right(key + " -", colw)}); continue; }
+            if (idx < 0 || idx >= static_cast<int>(stations.size())) {
+                cols.push_back({s.preset_inactive, pad_right(key + " -", colw)});
+                continue;
+            }
             const bool on = idx == st.tuned_index && st.state != StreamState::Idle;
             const std::string& body = on ? s.list_playing : s.list;
             cols.push_back({s.preset_key + ansi_bg(s.c.list_bg), key});     // key letter in PRESETS KEY, station title like the list
@@ -891,8 +997,10 @@ std::vector<std::string> build_lists(const Style& s, const UiModel& m, const Rad
             const std::string lbl = shown_text(stations[static_cast<size_t>(idx)].preset_label());
             const int lw = std::max(1, colw - 3);
             std::string shown;
-            if (on && display_width(lbl) > lw) { shown = marquee_or_truncate(m.pmarquee_row, m.pmarquee_since, m.t_sec, lbl, lw, slot); tuned_scrolls = true; }
-            else shown = utf8_take(lbl, lw);
+            if (on && display_width(lbl) > lw) {
+                shown = marquee_or_truncate(m.pmarquee_row, m.pmarquee_since, m.t_sec, lbl, lw, slot);
+                tuned_scrolls = true;
+            } else shown = utf8_take(lbl, lw);
             cols.push_back({body, pad_right(" " + shown, colw - 1)});
         }
         right.push_back(box_line(s, seg_line(cols, pinner), s.border));
@@ -917,9 +1025,7 @@ std::vector<std::string> build_lists(const Style& s, const UiModel& m, const Rad
 // same border colour (the caller's `s.border`), the same way the player
 // recolours its own focus indicators (see focus_indicator() in app.cpp).
 // ===========================================================================================
-std::string pane_title(const Style& s, const std::string& t, bool focused) {
-    return focused ? t + " " + s.focus + "\u25C0" + kReset + s.border : t;
-}
+std::string pane_title(const Style& s, const std::string& t, bool focused) { return focused ? t + " " + s.focus + "\u25C0" + kReset + s.border : t; }
 
 // "SELECT PRESET": the user's named presets in a 4-column grid, scrolling by rows.
 std::vector<std::string> build_preset_pane(const Style& s, const UiModel& m, int W) {
@@ -927,20 +1033,19 @@ std::vector<std::string> build_preset_pane(const Style& s, const UiModel& m, int
     const int total = static_cast<int>(m.banks.size());
     const int pv = static_cast<int>(mn.pvisible.size());
     const int cursor = std::clamp(mn.pcursor, 0, std::max(0, pv - 1));
-    const bool hover_on = mn.focus == MenuFocus::Presets
-                       || (mn.focus == MenuFocus::Search && mn.target == SearchTarget::Presets);
+    const bool hover_on = mn.focus == MenuFocus::Presets || (mn.focus == MenuFocus::Search && mn.target == SearchTarget::Presets);
     const int R = kPresetPaneRows, C = kPresetPaneCols;
     const int grid_rows = (pv + C - 1) / C;
     const int first_row = follow_scroll(scroll_id(3), cursor / C, R, grid_rows);
     const int inner = W - 4;
 
     std::vector<std::string> out;
-    const std::string title = mn.psearch.empty() ? "SELECT PRESET"
-                                                 : "SELECT PRESET (results for: " + utf8_take(mn.psearch, 20) + ")";
+    const std::string title = mn.psearch.empty() ? "SELECT PRESET" : "SELECT PRESET (results for: " + utf8_take(mn.psearch, 20) + ")";
     out.push_back(box_top(s, W, pane_title(s, title, mn.focus == MenuFocus::Presets), s.border));
     for (int r = 0; r < R; ++r) {
         if (pv == 0) {
-            out.push_back(box_line(s, seg_line({{s.header, r == 0 ? (total == 0 ? "no presets yet - SHIFT+n creates one" : "no preset matches") : ""}}, inner), s.border));
+            out.push_back(box_line(s, seg_line({{s.header, r == 0 ? (total == 0 ? "no presets yet - SHIFT+n creates one" : "no preset matches") : ""}}, inner),
+                                   s.border));
             continue;
         }
         std::vector<Seg> cells;
@@ -948,7 +1053,10 @@ std::vector<std::string> build_preset_pane(const Style& s, const UiModel& m, int
             const int colw = inner / C + (c < inner % C ? 1 : 0);
             const int shown_w = c < C - 1 ? colw - 1 : colw;     // one plain gap between the cells
             const int vi = (first_row + r) * C + c;
-            if (vi >= pv) { cells.push_back({"", spaces(colw)}); continue; }
+            if (vi >= pv) {
+                cells.push_back({"", spaces(colw)});
+                continue;
+            }
             const int bi = mn.pvisible[static_cast<size_t>(vi)];
             const PresetBank& b = m.banks[static_cast<size_t>(bi)];
             std::string style = (bi == m.bank_active) ? s.list_playing : s.list;
@@ -989,10 +1097,13 @@ std::string splice_line(const std::string& base, int x, const std::string& panel
             const std::string esc = base.substr(i, j - i);
             if (col < x) {
                 out += esc;
-                if (esc == "\x1b[0m" || esc == "\x1b[m") active.clear(); else active += esc;
+                if (esc == "\x1b[0m" || esc == "\x1b[m") active.clear();
+                else active += esc;
+            } else if (col < xe) held += esc;
+            else {
+                emit_panel();
+                out += esc;
             }
-            else if (col < xe) held += esc;
-            else { emit_panel(); out += esc; }
             i = j;
             continue;
         }
@@ -1000,8 +1111,10 @@ std::string splice_line(const std::string& base, int x, const std::string& panel
         const std::string ch = base.substr(i, n);
         const int w = std::max(1, display_width(ch));
         if (col + w <= x) out += ch;
-        else if (col >= xe) { emit_panel(); out += ch; }
-        else {                                     // overlaps the panel: a wide glyph on an edge becomes blanks
+        else if (col >= xe) {
+            emit_panel();
+            out += ch;
+        } else {                                     // overlaps the panel: a wide glyph on an edge becomes blanks
             if (col < x) out += spaces(x - col);
             if (col + w > xe) straddle_right += spaces(col + w - xe);
         }
@@ -1018,8 +1131,7 @@ std::vector<std::string> build_name_overlay(const Style& s, const NameOverlay& n
     lines.push_back(box_top(s, W, n.rename ? "Rename preset" : "New preset", s.border));
     lines.push_back(row({}));
     lines.push_back(box_line(s, field_row("", "Name: ", n.text, n.edit, true, inner, "", "", false), s.border));
-    lines.push_back(row({{n.error.empty() ? s.header : s.legend,
-                          n.error.empty() ? "max " + std::to_string(kPresetNameMax) + " characters" : n.error}}));
+    lines.push_back(row({{n.error.empty() ? s.header : s.legend, n.error.empty() ? "max " + std::to_string(kPresetNameMax) + " characters" : n.error}}));
     lines.push_back(box_bottom(s, W, "[ENTER] OK  [ESC] cancel", s.border_bottom));
     return lines;
 }
@@ -1044,8 +1156,7 @@ std::vector<std::string> build_menu(const Style& s, const UiModel& m, const Radi
     const int cursor = std::clamp(mn.cursor, 0, std::max(0, vis_n - 1));
     const bool search_presets = mn.target == SearchTarget::Presets;
     // The station cursor row is lit while the STATIONS pane (or a station search) owns the keyboard.
-    const bool stations_hover = mn.focus == MenuFocus::Stations
-                             || (mn.focus == MenuFocus::Search && !search_presets);
+    const bool stations_hover = mn.focus == MenuFocus::Stations || (mn.focus == MenuFocus::Search && !search_presets);
     std::vector<std::string> out;
 
     // --- SEARCH STATION / SEARCH PRESET ---------------------------------------------------
@@ -1055,10 +1166,9 @@ std::vector<std::string> build_menu(const Style& s, const UiModel& m, const Radi
         const int all_n = search_presets ? static_cast<int>(m.banks.size()) : total;
         const std::string counter = std::to_string(shown_n) + " / " + std::to_string(all_n);
         const std::string list_ansi = s.search_idle;
-        const std::string row = field_row(list_ansi, search_presets ? "/p: " : "/s: ",
-                                          search_presets ? mn.psearch : mn.search,
-                                          search_presets ? mn.psearch_edit : mn.search_edit,
-                                          mn.focus == MenuFocus::Search, inner, counter, s.header, true, s.search);
+        const std::string row =
+            field_row(list_ansi, search_presets ? "/p: " : "/s: ", search_presets ? mn.psearch : mn.search, search_presets ? mn.psearch_edit : mn.search_edit,
+                      mn.focus == MenuFocus::Search, inner, counter, s.header, true, s.search);
         out.push_back(box_top(s, W, pane_title(s, search_presets ? "SEARCH PRESET" : "SEARCH STATION", mn.focus == MenuFocus::Search), s.border));
         out.push_back(box_line(s, row, s.border));
         out.push_back(box_bottom(s, W, "", s.border_bottom));
@@ -1080,8 +1190,9 @@ std::vector<std::string> build_menu(const Style& s, const UiModel& m, const Radi
 
     // --- STATIONS (full list, or the search results) ------------------------------------------
     std::vector<std::string> left;
-    left.push_back(box_top(s, left_w, pane_title(s, mn.search.empty() ? "STATIONS" : "STATIONS (results for: " + utf8_take(mn.search, 20) + ")",
-                                                 mn.focus == MenuFocus::Stations), s.border));
+    left.push_back(box_top(
+        s, left_w, pane_title(s, mn.search.empty() ? "STATIONS" : "STATIONS (results for: " + utf8_take(mn.search, 20) + ")", mn.focus == MenuFocus::Stations),
+        s.border));
     {
         const int inner = left_w - 4;
         const int idx_w = static_cast<int>(std::to_string(std::max(1, total)).size());
@@ -1091,7 +1202,10 @@ std::vector<std::string> build_menu(const Style& s, const UiModel& m, const Radi
         const int genre_w = flex - name_w;
         for (int r = 0; r < L; ++r) {
             const int vi = first + r;
-            if (vi >= vis_n) { left.push_back(box_line(s, spaces(inner), s.border)); continue; }
+            if (vi >= vis_n) {
+                left.push_back(box_line(s, spaces(inner), s.border));
+                continue;
+            }
             const int idx = mn.visible[static_cast<size_t>(vi)];
             const Station& stn = stations[static_cast<size_t>(idx)];
             std::string tail = stn.codec_hint;
@@ -1101,9 +1215,8 @@ std::vector<std::string> build_menu(const Style& s, const UiModel& m, const Radi
                                                    : pad_right(truncate_str(shown_text(stn.name), name_w), name_w);
             const int slot = preset_slot_of(m.presets, idx);
             const std::string key = slot >= 0 ? std::string(1, kPresetKeys[slot]) : " ";
-            const std::string text = pad_right(std::to_string(idx + 1), idx_w) + sep + " " + name_shown + " " + sep + " "
-                                   + pad_right(truncate_str(stn.genre, genre_w), genre_w) + " " + sep + " "
-                                   + pad_right(truncate_str(tail, tail_w), tail_w) + " ";
+            const std::string text = pad_right(std::to_string(idx + 1), idx_w) + sep + " " + name_shown + " " + sep + " " +
+                pad_right(truncate_str(stn.genre, genre_w), genre_w) + " " + sep + " " + pad_right(truncate_str(tail, tail_w), tail_w) + " ";
             std::string style = (idx == st.tuned_index && st.state != StreamState::Idle) ? s.list_playing : s.list;
             if (hovered) style = s.list_cursor;
             left.push_back(box_line(s, seg_line({{style, text}, {hovered || key == " " ? style : s.preset_key + ansi_bg(s.c.list_bg), key}}, inner), s.border));
@@ -1122,7 +1235,10 @@ std::vector<std::string> build_menu(const Style& s, const UiModel& m, const Radi
         const int name_w = flex * 58 / 100;
         const int genre_w = flex - name_w;
         for (int r = 0; r < L; ++r) {
-            if (r >= kPresetCount) { right.push_back(box_line(s, spaces(inner), s.border)); continue; }
+            if (r >= kPresetCount) {
+                right.push_back(box_line(s, spaces(inner), s.border));
+                continue;
+            }
             const std::string key(1, kPresetKeys[r]);
             const int idx = r < static_cast<int>(m.presets.size()) ? m.presets[static_cast<size_t>(r)] : -1;
             if (idx < 0 || idx >= total) {
@@ -1132,9 +1248,8 @@ std::vector<std::string> build_menu(const Style& s, const UiModel& m, const Radi
             const Station& stn = stations[static_cast<size_t>(idx)];
             std::string tail = stn.codec_hint;
             if (stn.bitrate_hint > 0) tail = std::to_string(stn.bitrate_hint) + "k " + stn.codec_hint;
-            const std::string text = sep + " " + pad_right(truncate_str(shown_text(stn.name), name_w), name_w) + " " + sep + " "
-                                   + pad_right(truncate_str(stn.genre, genre_w), genre_w) + " " + sep + " "
-                                   + pad_right(truncate_str(tail, tail_w), tail_w);
+            const std::string text = sep + " " + pad_right(truncate_str(shown_text(stn.name), name_w), name_w) + " " + sep + " " +
+                pad_right(truncate_str(stn.genre, genre_w), genre_w) + " " + sep + " " + pad_right(truncate_str(tail, tail_w), tail_w);
             const bool on = idx == st.tuned_index && st.state != StreamState::Idle;
             right.push_back(box_line(s, seg_line({{s.preset_key + ansi_bg(s.c.list_bg), key}, {on ? s.list_playing : s.list, text}}, inner), s.border));
         }
@@ -1143,11 +1258,15 @@ std::vector<std::string> build_menu(const Style& s, const UiModel& m, const Radi
     for (size_t i = 0; i < left.size(); ++i) out.push_back(left[i] + right[i]);
 
     // --- hints (same style as the playlist menu), status line, filler ---------------------------
-    push_legend(out, s, {
-        {"Move", {"[TAB] Pane", "[\u2191\u2193\u2190\u2192] Navi.", "[CTRL+\u2191\u2193] Top/bottom\001Top/bot.", "[ENTER] Tune / Open Preset\001Tune/Open", "[/] Search", "[p:] Search presets\001Presets", "[ESC] Clear / Exit\001Exit"}},
-        {"Stations", {std::string("[") + kPresetKeys + "] Set preset (same key again clears it)\001Set preset", "[DEL] Clear preset\001Clear"}},
-        {"Create/Edit", {"[SHIFT+n] New Preset\001New", "[SHIFT+c] Rename", "[SHIFT+d] Delete"}},
-    }, W, 3);
+    push_legend(out, s,
+                {
+                    {"Move",
+                     {"[TAB] Pane", "[\u2191\u2193\u2190\u2192] Navi.", "[CTRL+\u2191\u2193] Top/bottom\001Top/bot.", "[ENTER] Tune / Open Preset\001Tune/Open",
+                      "[/] Search", "[p:] Search presets\001Presets", "[ESC] Clear / Exit\001Exit"}},
+                    {"Stations", {std::string("[") + kPresetKeys + "] Set preset (same key again clears it)\001Set preset", "[DEL] Clear preset\001Clear"}},
+                    {"Create/Edit", {"[SHIFT+n] New Preset\001New", "[SHIFT+c] Rename", "[SHIFT+d] Delete"}},
+                },
+                W, 3);
     out.push_back(seg_line({{s.header, mn.flash}}, W));
     while (static_cast<int>(out.size()) < rows) out.push_back(spaces(W));
     out.resize(static_cast<size_t>(rows));
@@ -1175,9 +1294,9 @@ std::vector<std::string> build_menu(const Style& s, const UiModel& m, const Radi
 //   ┌─ TITLE ───────┐  CREATE / EDIT  ┌──┐  [OTHER]  ┌────────...─┐
 //   │               └─────────────────┘  └──────────┘          ... │
 // The current tab is "[NAME]" in tab_current, the others in tab_other. `top_ansi` / `bot_ansi` colour the two lines.
-std::vector<std::string> menu_tab_strip(const Style& s, int W, const std::string& title, const std::vector<std::string>& labels,
-                                        int cur, const std::string& top_ansi, const std::string& bot_ansi,
-                                        int min_inner, const std::vector<Seg>& line2, int line2_cols) {
+std::vector<std::string> menu_tab_strip(const Style& s, int W, const std::string& title, const std::vector<std::string>& labels, int cur,
+                                        const std::string& top_ansi, const std::string& bot_ansi, int min_inner, const std::vector<Seg>& line2,
+                                        int line2_cols) {
     const std::string tab_cur = ansi_fg(s.c.tab_current), tab_oth = ansi_fg(s.c.tab_other);
     const std::string V = "│", Hz = "─";
     std::vector<Seg> top, bot;
@@ -1194,14 +1313,19 @@ std::vector<std::string> menu_tab_strip(const Style& s, int W, const std::string
     top.push_back({top_ansi, s.c.box_upper_left + "─ " + title + " " + repeat(Hz, dashes) + "╮"});
     bot.push_back({bot_ansi, V});
     if (line2.empty()) bot.push_back({"", spaces(first_inner)});
-    else { for (const auto& g : line2) bot.push_back(g); bot.push_back({"", spaces(std::max(0, first_inner - line2_cols))}); }
+    else {
+        for (const auto& g : line2) bot.push_back(g);
+        bot.push_back({"", spaces(std::max(0, first_inner - line2_cols))});
+    }
     bot.push_back({bot_ansi, "╰"});
     int used = first_inner + 2;
     for (int i = 0; i < n; ++i) {
         const bool is_cur = i == cur;
         const std::string label = is_cur ? "[" + labels[static_cast<size_t>(i)] + "]" : labels[static_cast<size_t>(i)];
         const int tw = display_width(label) + 4;
-        top.push_back({"", "  "}); top.push_back({is_cur ? tab_cur : tab_oth, label}); top.push_back({"", "  "});
+        top.push_back({"", "  "});
+        top.push_back({is_cur ? tab_cur : tab_oth, label});
+        top.push_back({"", "  "});
         bot.push_back({bot_ansi, repeat(Hz, tw)});
         used += tw;
         if (i < n - 1) {
@@ -1220,10 +1344,9 @@ std::vector<std::string> menu_tab_strip(const Style& s, int W, const std::string
 // One station pane (STATIONS or LIST CONTENTS): "N | name | genre | 128k AAC  m". `rows` are station indices;
 // `numbers` = show the station's own number (library) or its position in the list (contents). `marks`
 // (nullable) lights a dot at the row end for stations that are already in the list being built.
-std::vector<std::string> lists_station_pane(const Style& s, const UiModel& m, const RadioStatus& st, int w, int L,
-                                            const std::string& title, const std::vector<int>& rows, int cursor,
-                                            bool hover, bool numbers, const std::vector<int>* marks,
-                                            int& mq_row, double& mq_since, const std::string& empty_msg) {
+std::vector<std::string> lists_station_pane(const Style& s, const UiModel& m, const RadioStatus& st, int w, int L, const std::string& title,
+                                            const std::vector<int>& rows, int cursor, bool hover, bool numbers, const std::vector<int>* marks, int& mq_row,
+                                            double& mq_since, const std::string& empty_msg) {
     const std::vector<Station> none;
     const auto& stations = m.stations ? *m.stations : none;
     const int n = static_cast<int>(rows.size());
@@ -1256,9 +1379,9 @@ std::vector<std::string> lists_station_pane(const Style& s, const UiModel& m, co
         const std::string name_shown = hovered ? marquee_or_truncate(mq_row, mq_since, m.t_sec, shown_text(stn.name), name_w, numbers ? idx : vi)
                                                : pad_right(truncate_str(shown_text(stn.name), name_w), name_w);
         const bool in_list = marks && std::find(marks->begin(), marks->end(), idx) != marks->end();
-        const std::string text = pad_right(std::to_string(numbers ? idx + 1 : vi + 1), idx_w) + sep + " " + name_shown + " " + sep + " "
-                               + pad_right(truncate_str(stn.genre, genre_w), genre_w) + " " + sep + " "
-                               + pad_right(truncate_str(tail, tail_w), tail_w) + " " + (in_list ? "•" : " ");
+        const std::string text = pad_right(std::to_string(numbers ? idx + 1 : vi + 1), idx_w) + sep + " " + name_shown + " " + sep + " " +
+            pad_right(truncate_str(stn.genre, genre_w), genre_w) + " " + sep + " " + pad_right(truncate_str(tail, tail_w), tail_w) + " " +
+            (in_list ? "•" : " ");
         std::string style = (idx == st.tuned_index && st.state != StreamState::Idle) ? s.list_playing : s.list;
         if (hovered) style = s.list_cursor;
         out.push_back(box_line(s, seg_line({{style, text}}, inner), s.border));
@@ -1289,16 +1412,20 @@ std::vector<std::string> build_lists_menu(const Style& s, const UiModel& m, cons
             cols += display_width(prefix);
             if (lm.focus == ListFocus::Name) {
                 const EditPaint p = paint_edit_field(lm.name, lm.name_edit, field_w, red, true);
-                segs.push_back({red, p.s}); cols += p.cols;
+                segs.push_back({red, p.s});
+                cols += p.cols;
             } else {
                 const std::string t = lm.name.empty() ? std::string("(untitled)") : utf8_take(lm.name, field_w);
-                segs.push_back({lm.name.empty() ? s.legend : list_ansi, t}); cols += display_width(t);
+                segs.push_back({lm.name.empty() ? s.legend : list_ansi, t});
+                cols += display_width(t);
             }
-            if (lm.dirty) { segs.push_back({s.legend, " *"}); cols += 2; }
+            if (lm.dirty) {
+                segs.push_back({s.legend, " *"});
+                cols += 2;
+            }
         }
         const int min_inner = static_cast<int>(prefix.size()) + field_w + 3;
-        const auto strip = menu_tab_strip(s, W, "STATION LISTS", {"CREATE / EDIT", "SAVED STATION LISTS"}, lm.tab, s.border, s.border,
-                                          min_inner, segs, cols);
+        const auto strip = menu_tab_strip(s, W, "STATION LISTS", {"CREATE / EDIT", "SAVED STATION LISTS"}, lm.tab, s.border, s.border, min_inner, segs, cols);
         out.push_back(strip[0]);
         out.push_back(strip[1]);
     }
@@ -1319,19 +1446,17 @@ std::vector<std::string> build_lists_menu(const Style& s, const UiModel& m, cons
         const int L = std::max(4, rows - top_rows - 3 - 2 - hint_rows);
         const int left_w = W / 2, right_w = W - left_w;
         const std::string sort = lm.sort_az ? "sort: A-Z" : "sort: list order";
-        const std::string ltitle = lm.search.empty() ? "STATIONS (" + sort + ")"
-                                                     : "STATIONS (results for: " + utf8_take(lm.search, 16) + ", " + sort + ")";
+        const std::string ltitle = lm.search.empty() ? "STATIONS (" + sort + ")" : "STATIONS (results for: " + utf8_take(lm.search, 16) + ", " + sort + ")";
         const bool stations_hover = lm.focus == ListFocus::Stations || lm.focus == ListFocus::Search;
-        const auto left = lists_station_pane(s, m, st, left_w, L, pane_title(s, ltitle, lm.focus == ListFocus::Stations),
-                                             lm.visible, lm.cursor, stations_hover, true, &lm.items,
-                                             lm.marquee_row, lm.marquee_since, "no station matches");
+        const auto left = lists_station_pane(s, m, st, left_w, L, pane_title(s, ltitle, lm.focus == ListFocus::Stations), lm.visible, lm.cursor, stations_hover,
+                                             true, &lm.items, lm.marquee_row, lm.marquee_since, "no station matches");
         const int n_items = static_cast<int>(lm.items.size());
         std::string rtitle = "LIST CONTENTS (" + std::to_string(n_items) + ")";
         if (lm.focus == ListFocus::Contents && n_items > 0)
             rtitle += "  " + std::to_string(std::clamp(lm.item_cursor, 0, n_items - 1) + 1) + "/" + std::to_string(n_items);
-        const auto right = lists_station_pane(s, m, st, right_w, L, pane_title(s, rtitle, lm.focus == ListFocus::Contents),
-                                              lm.items, lm.item_cursor, lm.focus == ListFocus::Contents, false, nullptr,
-                                              lm.marquee2_row, lm.marquee2_since, "empty - ENTER on a station adds it");
+        const auto right =
+            lists_station_pane(s, m, st, right_w, L, pane_title(s, rtitle, lm.focus == ListFocus::Contents), lm.items, lm.item_cursor,
+                               lm.focus == ListFocus::Contents, false, nullptr, lm.marquee2_row, lm.marquee2_since, "empty - ENTER on a station adds it");
         for (size_t i = 0; i < left.size(); ++i) out.push_back(left[i] + right[i]);
     } else {
         // --- SEARCH STATION LISTS -------------------------------------------------------------
@@ -1392,14 +1517,17 @@ std::vector<std::string> build_lists_menu(const Style& s, const UiModel& m, cons
     } else {
         // Left/Right and ESC say what they do right now: in a text box that was typed into they move the caret /
         // leave the box, everywhere else they switch the tab / clear the search or close the menu.
-        const bool box = lm.tab == 0 ? (lm.focus == ListFocus::Name || lm.focus == ListFocus::Search)
-                                     : lm.mfocus == ListManageFocus::Search;
+        const bool box = lm.tab == 0 ? (lm.focus == ListFocus::Name || lm.focus == ListFocus::Search) : lm.mfocus == ListManageFocus::Search;
         const bool in_text = box && lm.typing;
-        push_legend(out, s, {
-            {"Move", {in_text ? "[\u2190\u2192] Cursor" : "[\u2190\u2192] Switch Tab\001Tab", "[TAB] Focus", "[\u2191\u2193] Navi.", "[CTRL+\u2191\u2193] Top/bottom\001Top/bot.", "[ENTER] Add/Load\001Load", "[/] Search",
-                      in_text ? "[ESC] Leave field" : "[ESC] Clear / Exit\001Exit"}},
-            {"Stations", {"[DEL] Remove", "[4/5] Move \u2191\u2193", "[SHIFT+t] Sort", "[CTRL+s] Save"}},
-        }, W, 2);
+        push_legend(out, s,
+                    {
+                        {"Move",
+                         {in_text ? "[\u2190\u2192] Cursor" : "[\u2190\u2192] Switch Tab\001Tab", "[TAB] Focus", "[\u2191\u2193] Navi.",
+                          "[CTRL+\u2191\u2193] Top/bottom\001Top/bot.", "[ENTER] Add/Load\001Load", "[/] Search",
+                          in_text ? "[ESC] Leave field" : "[ESC] Clear / Exit\001Exit"}},
+                        {"Stations", {"[DEL] Remove", "[4/5] Move \u2191\u2193", "[SHIFT+t] Sort", "[CTRL+s] Save"}},
+                    },
+                    W, 2);
     }
     out.push_back(seg_line({{s.header, lm.flash}}, W));
     while (static_cast<int>(out.size()) < rows) out.push_back(spaces(W));
@@ -1408,4 +1536,4 @@ std::vector<std::string> build_lists_menu(const Style& s, const UiModel& m, cons
 }
 
 } // namespace detail
-} // namespace muisc::radio
+} // namespace mousiki::radio

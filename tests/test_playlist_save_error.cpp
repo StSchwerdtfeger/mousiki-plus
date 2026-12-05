@@ -4,7 +4,7 @@
 #include "playlist_manager.h"
 #include "path_utf8.h"
 #include "test_framework.h"
-using namespace muisc;
+using namespace mousiki;
 namespace fs = std::filesystem;
 TEST(playlist_save_error_names_the_folder) {
     mt::TempHome home;
@@ -35,7 +35,11 @@ TEST(playlist_copy_missing_copies_only_what_is_not_there) {
     CHECK(fs::exists(to / "a.txt"));
     CHECK(fs::exists(to / PlaylistManager::kImportedDir / "c.txt"));
     CHECK(!fs::exists(to / "notes.md"));
-    std::string b; { std::ifstream in(to / "b.txt"); std::getline(in, b); }
+    std::string b;
+    {
+        std::ifstream in(to / "b.txt");
+        std::getline(in, b);
+    }
     CHECK(b == "on the drive");                              // not overwritten
     CHECK(fs::exists(from / "a.txt"));                       // the source stays
     CHECK(PlaylistManager::copy_missing(from, to) == 0);     // a second run has nothing to do

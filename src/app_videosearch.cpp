@@ -26,12 +26,14 @@
 #include <cmath>
 #include <sstream>
 
-namespace muisc {
+namespace mousiki {
 
 namespace {
 // A name for a file made from text: no characters a file system refuses.
 std::string safe_file_name(std::string s) {
-    for (char& c : s) if (c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|' || static_cast<unsigned char>(c) < 32) c = '_';
+    for (char& c : s)
+        if (c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|' || static_cast<unsigned char>(c) < 32)
+            c = '_';
     while (!s.empty() && (s.back() == ' ' || s.back() == '.')) s.pop_back();
     while (!s.empty() && s.front() == ' ') s.erase(0, 1);
     if (s.size() > 150) s.resize(150);
@@ -70,24 +72,44 @@ std::string App::video_search_default_query() const {
 // The yt-dlp command for a download (a function of its own: tested without a network).
 std::vector<std::string> video_download_args(const std::string& id, const fs::path& dir, const std::string& base_name, int max_height) {
     const std::string h = std::to_string(std::clamp(max_height, 144, 2160));
-    return {"yt-dlp", "-4", "--no-warnings", "--no-playlist", "--newline", "--progress",
-            "--encoding", "utf-8", "-f", "bv*[height<=" + h + "]+ba/b[height<=" + h + "]/b", "--merge-output-format", "mp4",
-            "--progress-template", "download:PCT %(progress._percent_str)s",
-            "--print", "after_move:FILE:%(filepath)s",
-            "-o", ytdlp_template_literal(path_utf8(dir / path_from_utf8(base_name))) + ".%(ext)s",
+    return {"yt-dlp",
+            "-4",
+            "--no-warnings",
+            "--no-playlist",
+            "--newline",
+            "--progress",
+            "--encoding",
+            "utf-8",
+            "-f",
+            "bv*[height<=" + h + "]+ba/b[height<=" + h + "]/b",
+            "--merge-output-format",
+            "mp4",
+            "--progress-template",
+            "download:PCT %(progress._percent_str)s",
+            "--print",
+            "after_move:FILE:%(filepath)s",
+            "-o",
+            ytdlp_template_literal(path_utf8(dir / path_from_utf8(base_name))) + ".%(ext)s",
             "https://www.youtube.com/watch?v=" + id};
 }
 
 void App::VsState::video_search_start() {
     if (busy) return;
     const std::string q = trim_ws(query);
-    if (q.empty()) { msg = "type what to search for"; warn = true; return; }
+    if (q.empty()) {
+        msg = "type what to search for";
+        warn = true;
+        return;
+    }
     busy = true;
     warn = false;
     msg = "searching ...";
     results.clear();
     sel = 0;
-    future = std::async(std::launch::async, [q]() { OnlineSource src; return src.search_videos(q, 10); });
+    future = std::async(std::launch::async, [q]() {
+        OnlineSource src;
+        return src.search_videos(q, 10);
+    });
 }
 
 void App::video_search_open() {
@@ -116,7 +138,10 @@ void App::video_search_open(const std::string& query) {
     vs_->busy = false;
     mode_ = Mode::VideoSearch;
     force_redraw_ = true;
-    if (!vs_->query.empty()) { vs_->video_search_start(); vs_->pane = 1; }
+    if (!vs_->query.empty()) {
+        vs_->video_search_start();
+        vs_->pane = 1;
+    }
 }
 
 void App::video_search_close() {
@@ -138,7 +163,10 @@ static std::string vs_resolve_file(const std::string& printed, const fs::path& d
         if (path_utf8(p.stem()) != base || ext == ".part" || ext == ".ytdl" || ext == ".temp") continue;
         std::error_code e2;
         const auto tm = fs::last_write_time(p, e2);
-        if (file.empty() || tm > newest) { file = path_utf8(p); newest = tm; }
+        if (file.empty() || tm > newest) {
+            file = path_utf8(p);
+            newest = tm;
+        }
     }
     return file;
 }
@@ -154,8 +182,12 @@ std::string video_make_mp3_file(const std::string& video, const fs::path& dir, c
     for (int n = 2; fs::exists(out, ec) && n < 1000; ++n) out = dir / path_from_utf8(base + " (" + std::to_string(n) + ").mp3");
     const fs::path tmp = dir / path_from_utf8(base + ".making.mp3");
     fs::remove(tmp, ec);
-    std::vector<std::string> args = {"ffmpeg", "-nostdin", "-v", "error", "-y", "-i", video, "-vn", "-map", "0:a:0", "-c:a", "libmp3lame", "-q:a", "2", "-id3v2_version", "3"};
-    if (!title.empty()) { args.push_back("-metadata"); args.push_back("title=" + title); }
+    std::vector<std::string> args = {"ffmpeg",     "-nostdin", "-v", "error",          "-y", "-i", video, "-vn", "-map", "0:a:0", "-c:a",
+                                     "libmp3lame", "-q:a",     "2",  "-id3v2_version", "3"};
+    if (!title.empty()) {
+        args.push_back("-metadata");
+        args.push_back("title=" + title);
+    }
     args.push_back(path_utf8(tmp));
     const ProcResult r = run_capture(args, true);
     if (!r.ok() || !fs::exists(tmp, ec) || fs::file_size(tmp, ec) == 0) {
@@ -164,12 +196,20 @@ std::string video_make_mp3_file(const std::string& video, const fs::path& dir, c
         return std::string();
     }
     durable_rename(tmp, out, ec);
-    if (ec) { fs::remove(tmp, ec); err = "the mp3 could not be saved: " + ec.message(); return std::string(); }
+    if (ec) {
+        fs::remove(tmp, ec);
+        err = "the mp3 could not be saved: " + ec.message();
+        return std::string();
+    }
     return path_utf8(out);
 }
 
 void App::video_download_start(const OnlineResult& r) {
-    if (vd_.active) { vs_->msg = "a download is running already"; vs_->warn = true; return; }
+    if (vd_.active) {
+        vs_->msg = "a download is running already";
+        vs_->warn = true;
+        return;
+    }
     {   // this video was downloaded before (by Mousiki or by down_vid) and the file is still there: no second copy, just connect it
         const fs::path have = cache_.find_video_download(r.video_id);
         if (!have.empty() && !vs_->mp3) {
@@ -179,7 +219,8 @@ void App::video_download_start(const OnlineResult& r) {
                 video_for_track_.clear();
             }
             if (settings_.video_mode) rescan_now();
-            vs_->msg = "already downloaded: " + path_utf8(have) + (vs_->target.empty() ? std::string() : " -- connected to the song, nothing was fetched again");
+            vs_->msg =
+                "already downloaded: " + path_utf8(have) + (vs_->target.empty() ? std::string() : " -- connected to the song, nothing was fetched again");
             vs_->warn = false;
             status_line_ = vs_->msg;
             log_event(vs_->msg);
@@ -189,10 +230,15 @@ void App::video_download_start(const OnlineResult& r) {
     const fs::path dir = video_down_dir();
     std::error_code ec;
     fs::create_directories(dir, ec);
-    if (ec) { vs_->msg = "cannot create " + path_utf8(dir) + ": " + ec.message(); vs_->warn = true; return; }
+    if (ec) {
+        vs_->msg = "cannot create " + path_utf8(dir) + ": " + ec.message();
+        vs_->warn = true;
+        return;
+    }
     std::string base = vs_->target.empty() ? safe_file_name(r.title) : safe_file_name(path_utf8(vs_->target.stem()));
     if (base.empty()) base = r.video_id;
-    if (!vs_->target.empty() && vfs_->replace.count(path_utf8(vs_->target))) base += " [" + r.video_id + "]";   // (a refetch: not the name of the old file, or yt-dlp would keep that one)
+    if (!vs_->target.empty() && vfs_->replace.count(path_utf8(vs_->target)))
+        base += " [" + r.video_id + "]";   // (a refetch: not the name of the old file, or yt-dlp would keep that one)
     {
         std::lock_guard<std::mutex> lk(vd_.m);
         vd_.progress = "starting ...";
@@ -215,11 +261,18 @@ void App::video_download_start(const OnlineResult& r) {
     ConsoleLog::instance().log_basic("video download: " + command_text(args));
     vd_.thread = std::thread([this, args, have_file]() {
         if (!have_file.empty()) {   // no second download of the picture
-            { std::lock_guard<std::mutex> lk(vd_.m); vd_.file = path_utf8(have_file); vd_.progress = "making the mp3 ..."; }
+            {
+                std::lock_guard<std::mutex> lk(vd_.m);
+                vd_.file = path_utf8(have_file);
+                vd_.progress = "making the mp3 ...";
+            }
             std::string err;
-            const std::string mp3 = video_make_mp3_file(path_utf8(have_file), vd_.mp3_dir, safe_file_name(vd_.title).empty() ? vd_.base : safe_file_name(vd_.title), vd_.title, err);
+            const std::string mp3 = video_make_mp3_file(path_utf8(have_file), vd_.mp3_dir,
+                                                        safe_file_name(vd_.title).empty() ? vd_.base : safe_file_name(vd_.title), vd_.title, err);
             std::lock_guard<std::mutex> lk(vd_.m);
-            vd_.mp3_file = mp3; vd_.mp3_error = err; vd_.done = true;
+            vd_.mp3_file = mp3;
+            vd_.mp3_error = err;
+            vd_.done = true;
             return;
         }
         std::unique_ptr<ChildProcess> child = spawn_capture(args, true);
@@ -266,7 +319,8 @@ void App::video_download_start(const OnlineResult& r) {
         std::string got;
         {
             std::lock_guard<std::mutex> lk(vd_.m);
-            if (code != 0 || vd_.file.empty()) vd_.error = !last_error.empty() ? last_error.substr(0, 200) : "yt-dlp ended with exit code " + std::to_string(code);
+            if (code != 0 || vd_.file.empty())
+                vd_.error = !last_error.empty() ? last_error.substr(0, 200) : "yt-dlp ended with exit code " + std::to_string(code);
             got = vd_.file;
             if (vd_.error.empty() && vd_.want_mp3) vd_.progress = "making the mp3 ...";
         }
@@ -274,9 +328,11 @@ void App::video_download_start(const OnlineResult& r) {
             const std::string vfile = vs_resolve_file(got, vd_.dir, vd_.base);
             std::string err;
             std::string mp3;
-            if (!vfile.empty()) mp3 = video_make_mp3_file(vfile, vd_.mp3_dir, safe_file_name(vd_.title).empty() ? vd_.base : safe_file_name(vd_.title), vd_.title, err);
+            if (!vfile.empty())
+                mp3 = video_make_mp3_file(vfile, vd_.mp3_dir, safe_file_name(vd_.title).empty() ? vd_.base : safe_file_name(vd_.title), vd_.title, err);
             std::lock_guard<std::mutex> lk(vd_.m);
-            vd_.mp3_file = mp3; vd_.mp3_error = err;
+            vd_.mp3_file = mp3;
+            vd_.mp3_error = err;
         }
         std::lock_guard<std::mutex> lk(vd_.m);
         vd_.done = true;
@@ -289,18 +345,26 @@ void App::video_search_poll() {
         const auto res = vm_->mp3_fut.get();
         std::string msg;
         bool warn = false;
-        if (res.first.empty()) { msg = res.second.empty() ? std::string("the mp3 could not be made") : res.second; warn = true; }
-        else {
+        if (res.first.empty()) {
+            msg = res.second.empty() ? std::string("the mp3 could not be made") : res.second;
+            warn = true;
+        } else {
             VideoLinks::get().set(res.first, vm_->mp3_video);   // (the new song shows this video)
             ++video_rev_;
             video_for_track_.clear();
             rescan_now();
             msg = "mp3 saved: " + res.first + " -- connected to " + path_utf8(path_from_utf8(vm_->mp3_video).filename());
-            if (mode_ == Mode::VideoFetch && vfs_->tab == 1) { video_manage_rebuild(); video_fetch_rebuild_list(); }
+            if (mode_ == Mode::VideoFetch && vfs_->tab == 1) {
+                video_manage_rebuild();
+                video_fetch_rebuild_list();
+            }
         }
         status_line_ = msg;
         log_event(msg);
-        if (mode_ == Mode::VideoFetch) { vfs_->msg = msg; vfs_->warn = warn; }
+        if (mode_ == Mode::VideoFetch) {
+            vfs_->msg = msg;
+            vfs_->warn = warn;
+        }
         force_redraw_ = true;
     }
     if (vs_->busy && vs_->future.valid() && vs_->future.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
@@ -308,7 +372,8 @@ void App::video_search_poll() {
         vs_->busy = false;
         vs_->sel = 0;
         vs_->warn = vs_->results.empty();
-        vs_->msg = vs_->results.empty() ? "no videos found (is yt-dlp installed, and the computer online?)" : std::to_string(vs_->results.size()) + " videos found -- [ENTER] downloads the highlighted one";
+        vs_->msg = vs_->results.empty() ? "no videos found (is yt-dlp installed, and the computer online?)"
+                                        : std::to_string(vs_->results.size()) + " videos found -- [ENTER] downloads the highlighted one";
         force_redraw_ = true;
     }
     if (vd_.active) {
@@ -317,18 +382,28 @@ void App::video_search_poll() {
             std::lock_guard<std::mutex> lk(vd_.m);
             done = vd_.done;
         }
-        if (!done) { if (mode_ == Mode::VideoSearch) { std::lock_guard<std::mutex> lk(vd_.m); vs_->msg = vd_.title + ": " + vd_.progress; vs_->warn = false; } return; }
+        if (!done) {
+            if (mode_ == Mode::VideoSearch) {
+                std::lock_guard<std::mutex> lk(vd_.m);
+                vs_->msg = vd_.title + ": " + vd_.progress;
+                vs_->warn = false;
+            }
+            return;
+        }
         if (vd_.thread.joinable()) vd_.thread.join();
         vd_.active = false;
         std::string file, err, mp3, mp3_err;
         {
             std::lock_guard<std::mutex> lk(vd_.m);
-            file = vd_.file; err = vd_.error; mp3 = vd_.mp3_file; mp3_err = vd_.mp3_error;
+            file = vd_.file;
+            err = vd_.error;
+            mp3 = vd_.mp3_file;
+            mp3_err = vd_.mp3_error;
         }
         std::string msg;
         bool warn = false;
         std::error_code ec;
-        if (!fs::exists(path_from_utf8(file), ec)) {   // the printed path can be garbled by the console's code page: look for the file by the name it was given
+        if (!fs::exists(path_from_utf8(file), ec)) { // the printed path can be garbled by the console's code page: look for the file by the name it was given
             file = vs_resolve_file(std::string(), vd_.dir, vd_.base);
             if (!file.empty()) err.clear();
         }
@@ -336,8 +411,8 @@ void App::video_search_poll() {
             msg = "download failed: " + (err.empty() ? std::string("no file was written (see the console log, lines \"video download:\")") : err);
             warn = true;
         } else {
-            cache_.record_video_download(vd_.video_id, file);   // (down_vid and the next download of this video know it now)
-            if (!mp3.empty()) {   // the new song gets the video as its own (a connection by hand: the two are in different folders)
+            cache_.record_video_download(vd_.video_id, file); // (down_vid and the next download of this video know it now)
+            if (!mp3.empty()) { // the new song gets the video as its own (a connection by hand: the two are in different folders)
                 VideoLinks::get().set(mp3, file);
                 ++video_rev_;
                 video_for_track_.clear();
@@ -349,18 +424,28 @@ void App::video_search_poll() {
                 VideoLinks::get().set(tp, file);
                 ++video_rev_;
                 video_for_track_.clear();
-                if (!old.empty() && old != file) {   // "Refetch this Video": the old downloaded file goes
+                if (!old.empty() && old != file) { // "Refetch this Video": the old downloaded file goes
                     bool other_users = false;
-                    for (const std::string& t : VideoLinks::get().tracks_for(old)) if (t != tp) other_users = true;
+                    for (const std::string& t : VideoLinks::get().tracks_for(old))
+                        if (t != tp) other_users = true;
                     std::string dmsg;
                     if (!other_users) video_delete_file(old, dmsg, false);
                 }
             }
-            rescan_now();   // the new files are listed (also the mp3: it is a song of the library)
-            msg = "downloaded to " + file + (!mp3.empty() ? "; the sound is saved as " + mp3 + " and connected to the video" : vd_.track.empty() ? "" : " -- connected to the song");
-            if (vd_.want_mp3 && mp3.empty()) { msg += " (" + (mp3_err.empty() ? std::string("no mp3 was made") : mp3_err) + ")"; warn = true; }
+            rescan_now(); // the new files are listed (also the mp3: it is a song of the library)
+            msg = "downloaded to " + file +
+                (!mp3.empty()            ? "; the sound is saved as " + mp3 + " and connected to the video"
+                     : vd_.track.empty() ? ""
+                                         : " -- connected to the song");
+            if (vd_.want_mp3 && mp3.empty()) {
+                msg += " (" + (mp3_err.empty() ? std::string("no mp3 was made") : mp3_err) + ")";
+                warn = true;
+            }
         }
-        if (mode_ == Mode::VideoSearch) { vs_->msg = msg; vs_->warn = warn; }
+        if (mode_ == Mode::VideoSearch) {
+            vs_->msg = msg;
+            vs_->warn = warn;
+        }
         status_line_ = msg;
         log_event(msg);
         force_redraw_ = true;
@@ -372,7 +457,10 @@ void App::video_search_poll() {
 // one video at a time). A track that is not the playing one any more is not fetched.
 void App::bulk_video_pump() {
     if (!bulk_video_.set || vd_.active) return;
-    if (!has_track_ || current_.path != bulk_video_.target) { bulk_video_.set = false; return; }
+    if (!has_track_ || current_.path != bulk_video_.target) {
+        bulk_video_.set = false;
+        return;
+    }
     const OnlineResult r = bulk_video_.r;
     bulk_video_.set = false;
     const fs::path keep_target = vs_->target;
@@ -387,25 +475,43 @@ void App::bulk_video_pump() {
 
 void App::video_search_key(int key) {
     const bool arrow = last_key_was_arrow();
-    if (key == 27) { video_search_close(); return; }
-    if (!arrow && key == '\t') { vs_->pane = vs_->pane == 0 ? 1 : 0; if (vs_->pane == 1) text_disengage(); return; }
-    if (key == kKeyCtrlC && vd_.active && vs_->pane == 1) {   // (in the search field CTRL+c copies, as in every text field)
+    if (key == 27) {
+        video_search_close();
+        return;
+    }
+    if (!arrow && key == '\t') {
+        vs_->pane = vs_->pane == 0 ? 1 : 0;
+        if (vs_->pane == 1) text_disengage();
+        return;
+    }
+    if (key == kKeyCtrlC && vd_.active && vs_->pane == 1) { // (in the search field CTRL+c copies, as in every text field)
         std::lock_guard<std::mutex> lk(vd_.child_m);
         if (vd_.child) vd_.child->kill();
         vs_->msg = "download cancelled";
         vs_->warn = true;
         return;
     }
-    if (key == kKeyCtrlO) {   // CTRL+o: also make an mp3 of the sound (a song of its own in the download folder)
+    if (key == kKeyCtrlO) { // CTRL+o: also make an mp3 of the sound (a song of its own in the download folder)
         vs_->mp3 = !vs_->mp3;
         vs_->msg = vs_->mp3 ? "the sound is saved as an mp3 song too (in the download folder); the video is connected to it" : "only the video is downloaded";
         vs_->warn = false;
         return;
     }
     if (vs_->pane == 0) {
-        if (key == '\r' || key == '\n') { text_disengage(); vs_->video_search_start(); if (!vs_->results.empty() || vs_->busy) vs_->pane = 1; return; }
-        if (arrow && key == 'B') { if (!vs_->results.empty()) { text_disengage(); vs_->pane = 1; } return; }
-        if (key == kKeyCtrlT) {   // the query from the file name <-> from the tags (artist + title), in the search field
+        if (key == '\r' || key == '\n') {
+            text_disengage();
+            vs_->video_search_start();
+            if (!vs_->results.empty() || vs_->busy) vs_->pane = 1;
+            return;
+        }
+        if (arrow && key == 'B') {
+            if (!vs_->results.empty()) {
+                text_disengage();
+                vs_->pane = 1;
+            }
+            return;
+        }
+        if (key == kKeyCtrlT) { // the query from the file name <-> from the tags (artist + title), in the search field
             vs_->by_tags = !vs_->by_tags;
             vs_->query = video_search_default_query();
             edit_owner_.clear();
@@ -419,18 +525,28 @@ void App::video_search_key(int key) {
         text_engage("vs-search");
         std::string note;
         edit_text_key(vs_->query, edit_caret_, edit_anchor_, key, 300, &note);
-        if (!note.empty()) { vs_->msg = note; vs_->warn = false; }
+        if (!note.empty()) {
+            vs_->msg = note;
+            vs_->warn = false;
+        }
         return;
     }
     const int n = static_cast<int>(vs_->results.size());
-    if (arrow && key == 'A') { if (vs_->sel == 0) vs_->pane = 0; else --vs_->sel; return; }
-    if (arrow && key == 'B') { vs_->sel = std::min(std::max(0, n - 1), vs_->sel + 1); return; }
+    if (arrow && key == 'A') {
+        if (vs_->sel == 0) vs_->pane = 0;
+        else --vs_->sel;
+        return;
+    }
+    if (arrow && key == 'B') {
+        vs_->sel = std::min(std::max(0, n - 1), vs_->sel + 1);
+        return;
+    }
     if (key == '\r' || key == '\n') {
         if (n == 0) return;
         video_download_start(vs_->results[static_cast<size_t>(vs_->sel)]);
         return;
     }
-    if (!arrow && (key == 'o' || key == 'O') && n > 0) {   // the page in the browser
+    if (!arrow && (key == 'o' || key == 'O') && n > 0) { // the page in the browser
         open_url("https://www.youtube.com/watch?v=" + vs_->results[static_cast<size_t>(vs_->sel)].video_id);
         return;
     }
@@ -450,7 +566,8 @@ std::vector<std::string> App::video_search_preview(const OnlineResult& r, int co
     const int bw = cols * 2, bh = rows * 4;
     const CoverRgb& sc = cover_scaled_rgb(*img, bw, bh, 0);
     VideoFrame f;
-    f.w = bw; f.h = bh;
+    f.w = bw;
+    f.h = bh;
     f.rgb.assign(static_cast<size_t>(bw) * bh * 3, 0);
     const int ox = std::max(0, (bw - sc.w) / 2), oy = std::max(0, (bh - sc.h) / 2);
     for (int y = 0; y < sc.h && y + oy < bh; ++y)
@@ -461,7 +578,10 @@ std::vector<std::string> App::video_search_preview(const OnlineResult& r, int co
         std::string line;
         for (int c = 0; c < cols; ++c) {
             const auto& cell = cells[static_cast<size_t>(rr)][static_cast<size_t>(c)];
-            if (cell.mask == 0) { line += ' '; continue; }
+            if (cell.mask == 0) {
+                line += ' ';
+                continue;
+            }
             const float lvl = std::round(cell.level / 255.0f * 7.0f) / 7.0f;
             const float tt = cols > 1 ? static_cast<float>(c) / static_cast<float>(cols - 1) : 0.0f;
             line += osci_dim_ansi(gradient_ansi(settings_.visualizer_color, settings_.visualizer_color_end, tt), 0.30f + 0.70f * lvl);
@@ -487,10 +607,12 @@ std::vector<std::string> App::build_video_search_panel(int W) const {
     const std::string bar = border + settings_.box_vertical + R;
     const std::string hdr = header_sgr(settings_);
     const std::string leg = legend_sgr(settings_);
-    auto line = [&](const std::string& content, int used) { return bar + " " + content + std::string(static_cast<size_t>(std::max(0, inner - used)), ' ') + " " + bar; };
+    auto line = [&](const std::string& content, int used) {
+        return bar + " " + content + std::string(static_cast<size_t>(std::max(0, inner - used)), ' ') + " " + bar;
+    };
     std::vector<std::string> out;
     out.push_back(box_top(std::string("SEARCH YT") + (vs_->pane == 0 ? focus_indicator(settings_, border) : std::string()), PW, border));
-    {   // the query field: a regular text field (caret, selection, copy / paste, undo)
+    { // the query field: a regular text field (caret, selection, copy / paste, undo)
         const std::string label = "Search: ";
         const int room = std::max(1, inner - display_width(label) - 1);
         if (vs_->pane == 0) {
@@ -500,7 +622,8 @@ std::vector<std::string> App::build_video_search_panel(int W) const {
             out.push_back(line(search_idle_sgr(settings_) + label + search_run(settings_, p.s, !vs_->query.empty()) + R, display_width(label) + p.cols));
         } else {
             const std::string shown = truncate_str(vs_->query, room);
-            out.push_back(line(search_idle_sgr(settings_) + label + search_run(settings_, shown, !vs_->query.empty()) + R, display_width(label) + display_width(shown)));
+            out.push_back(
+                line(search_idle_sgr(settings_) + label + search_run(settings_, shown, !vs_->query.empty()) + R, display_width(label) + display_width(shown)));
         }
     }
     out.push_back(box_bottom(PW, "", border));
@@ -511,10 +634,10 @@ std::vector<std::string> App::build_video_search_panel(int W) const {
     vs_->pic = 0;
     std::vector<std::string> prev;
     if (cur && gfxs_.proto != GfxProto::None) {
-        const int panel_h = 19;   // (constant: the search box 3, the RESULTS pane 11, the SELECTED box 5)
+        const int panel_h = 19; // (constant: the search box 3, the RESULTS pane 11, the SELECTED box 5)
         const int start_col = 1 + std::max(0, (W - PW) / 2);
         const int start_row = std::clamp(1 + std::max(0, (term_rows_ - panel_h) / 2 - kFloatingPanelUpShift), 1, std::max(1, term_rows_ - panel_h));
-        const bool second = gfx_.active;   // the main screen's cover stays (the panel covers part of it): the thumbnail takes the second slot
+        const bool second = gfx_.active; // the main screen's cover stays (the panel covers part of it): the thumbnail takes the second slot
         const std::string url = "https://i.ytimg.com/vi/" + cur->video_id + "/mqdefault.jpg";
         if (cover_full_picture(url, false, prev_w, prev_rows, (start_col - 1) + list_w + 3, (start_row - 1) + 4, second)) {
             vs_->pic = second ? 2 : 1;
@@ -533,10 +656,12 @@ std::vector<std::string> App::build_video_search_panel(int W) const {
             const OnlineResult& it = vs_->results[static_cast<size_t>(i)];
             const std::string dur = vs_clock_text(it.duration_sec);
             const std::string right = (dur.empty() ? "" : " " + dur);
-            const std::string text = truncate_str((i == sel && vs_->pane == 1 ? "> " : "  ") + it.title + "  - " + it.uploader, std::max(4, list_w - display_width(right)));
+            const std::string text =
+                truncate_str((i == sel && vs_->pane == 1 ? "> " : "  ") + it.title + "  - " + it.uploader, std::max(4, list_w - display_width(right)));
             std::string padded = pad_right(text, list_w - display_width(right)) + right;
             used = list_w;
-            l = (i == sel && vs_->pane == 1) ? cursor_sgr(settings_.list_cursor_color, settings_.list_cursor_bg_color) + padded + R : (i == sel ? hdr + padded + R : padded);
+            l = (i == sel && vs_->pane == 1) ? cursor_sgr(settings_.list_cursor_color, settings_.list_cursor_bg_color) + padded + R
+                                             : (i == sel ? hdr + padded + R : padded);
         } else if (r == 0 && n == 0) {
             const std::string t = vs_->busy ? "searching ..." : "no results yet -- press [ENTER] in the search field";
             l = pad_right(truncate_str(t, list_w), list_w);
@@ -552,11 +677,14 @@ std::vector<std::string> App::build_video_search_panel(int W) const {
     out.push_back(box_bottom(PW, "", border));
     out.push_back(box_top("SELECTED", PW, border));
     {
-        const std::string info = cur ? truncate_str(cur->title + "  (" + cur->uploader + (cur->duration_sec >= 0 ? ", " + vs_clock_text(cur->duration_sec) : std::string()) + ")", inner) : std::string();
+        const std::string info = cur
+            ? truncate_str(cur->title + "  (" + cur->uploader + (cur->duration_sec >= 0 ? ", " + vs_clock_text(cur->duration_sec) : std::string()) + ")", inner)
+            : std::string();
         out.push_back(line(hdr + info + R, display_width(info)));
         const fs::path dir = video_down_dir();
         const std::string head = "Video to ";
-        const std::string tail = std::string(vs_->target.empty() ? "" : "  as  " + safe_file_name(path_utf8(vs_->target.stem())) + ".mp4") + (vs_->mp3 ? "  | mp3 too [CTRL+o]: on" : "  | mp3 too [CTRL+o]: off");
+        const std::string tail = std::string(vs_->target.empty() ? "" : "  as  " + safe_file_name(path_utf8(vs_->target.stem())) + ".mp4") +
+            (vs_->mp3 ? "  | mp3 too [CTRL+o]: on" : "  | mp3 too [CTRL+o]: off");
         std::string where = path_utf8(dir);
         // a path too long for the panel loses its beginning, not its end (the folder's name is what matters)
         const int room = std::max(8, inner - display_width(head) - display_width(tail));
@@ -576,8 +704,11 @@ std::vector<std::string> App::build_video_search_panel(int W) const {
         const std::string m = truncate_str(vs_->msg, inner);
         out.push_back(line((vs_->warn ? std::string("\x1b[31m") : leg) + m + R, display_width(m)));
     }
-    out.push_back(centred_bottom(settings_, PW, "[ENTER] search / download  [TAB] field/list  [o] open page  [CTRL+t] file name / artist+title  [CTRL+o] mp3 too  [CTRL+c] copy / cancel download  [ESC] close", border_bottom));
+    out.push_back(centred_bottom(settings_, PW,
+                                 "[ENTER] search / download  [TAB] field/list  [o] open page  [CTRL+t] file name / artist+title  [CTRL+o] mp3 too  [CTRL+c] "
+                                 "copy / cancel download  [ESC] close",
+                                 border_bottom));
     return out;
 }
 
-} // namespace muisc
+} // namespace mousiki

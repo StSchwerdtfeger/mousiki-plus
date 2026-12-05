@@ -11,7 +11,7 @@
 #include <cmath>
 #include <cstddef>
 
-namespace muisc {
+namespace mousiki {
 namespace fade {
 
 enum Curve { kLinear = 0, kExponential = 1, kLogarithmic = 2, kLogistic = 3, kCurveCount = 4 };
@@ -39,7 +39,10 @@ struct Table {
         }
     }
 };
-inline const Table& table() { static const Table t; return t; }
+inline const Table& table() {
+    static const Table t;
+    return t;
+}
 
 // The gain 0..1 of a fade that is `p` (0..1) of the way from silence to full level.
 inline float shape(int curve, float p) {
@@ -106,4 +109,4 @@ inline long long trimmed_end(long long tail_audible, size_t frames, int rate) {
 }
 
 }  // namespace fade
-}  // namespace muisc
+}  // namespace mousiki

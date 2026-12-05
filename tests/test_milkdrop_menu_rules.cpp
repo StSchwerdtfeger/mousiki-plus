@@ -3,8 +3,8 @@
 #include "settings.h"
 #include "test_framework.h"
 
-using namespace muisc;
-using namespace muisc::mdmenu;
+using namespace mousiki;
+using namespace mousiki::mdmenu;
 
 TEST(milkdrop_menu_steps_snap_and_stop) {
     CHECK_EQ(md_step(kMdDurSteps, 25, +1), 30);

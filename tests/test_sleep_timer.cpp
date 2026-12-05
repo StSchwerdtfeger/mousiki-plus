@@ -4,13 +4,17 @@
 #include "sleep_timer.h"
 #include "test_framework.h"
 
-using namespace muisc;
+using namespace mousiki;
 using Clock = SleepTimer::Clock;
 using std::chrono::minutes;
 using std::chrono::seconds;
 
 namespace {
-SleepTimer::Playback playing() { SleepTimer::Playback p; p.has_track = true; return p; }
+SleepTimer::Playback playing() {
+    SleepTimer::Playback p;
+    p.has_track = true;
+    return p;
+}
 }  // namespace
 
 TEST(sleep_timer_pauses_when_the_time_is_up_and_fades_before) {

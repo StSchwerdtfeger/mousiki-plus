@@ -7,15 +7,17 @@
 
 #include "path_utf8.h"
 
-namespace muisc {
+namespace mousiki {
 
 const MetaEditEntry* MetaState::entry(const std::string& path) const {
-    for (const auto& e : session) if (e.path == path) return &e;
+    for (const auto& e : session)
+        if (e.path == path) return &e;
     return nullptr;
 }
 
 MetaEditEntry& MetaState::touch_entry(const std::string& path) {
-    for (auto& e : session) if (e.path == path) return e;
+    for (auto& e : session)
+        if (e.path == path) return e;
     MetaEditEntry e;
     e.path = path;
     session.push_back(std::move(e));
@@ -48,7 +50,10 @@ std::vector<MetaFolderRow> MetaState::folder_rows() const {
     for (size_t i = 0; i < lib_view.size(); ++i) {
         const std::string dir = path_utf8(lib_view[i].path.parent_path());
         auto it = members.find(dir);
-        if (it == members.end()) { order.push_back(dir); it = members.emplace(dir, std::vector<int>()).first; }
+        if (it == members.end()) {
+            order.push_back(dir);
+            it = members.emplace(dir, std::vector<int>()).first;
+        }
         it->second.push_back(static_cast<int>(i));
     }
     std::vector<MetaFolderRow> rows;
@@ -78,11 +83,14 @@ std::vector<MetaFolderRow> MetaState::folder_rows() const {
 
 int MetaState::folder_cursor(const std::vector<MetaFolderRow>& rows) const {
     if (!folder_hover.empty())
-        for (size_t i = 0; i < rows.size(); ++i) if (rows[i].header && rows[i].folder == folder_hover) return static_cast<int>(i);
-    for (size_t i = 0; i < rows.size(); ++i) if (!rows[i].header && rows[i].lib == lib_selected) return static_cast<int>(i);
+        for (size_t i = 0; i < rows.size(); ++i)
+            if (rows[i].header && rows[i].folder == folder_hover) return static_cast<int>(i);
+    for (size_t i = 0; i < rows.size(); ++i)
+        if (!rows[i].header && rows[i].lib == lib_selected) return static_cast<int>(i);
     if (lib_selected >= 0 && lib_selected < static_cast<int>(lib_view.size())) {
         const std::string dir = path_utf8(lib_view[static_cast<size_t>(lib_selected)].path.parent_path());
-        for (size_t i = 0; i < rows.size(); ++i) if (rows[i].header && rows[i].folder == dir) return static_cast<int>(i);
+        for (size_t i = 0; i < rows.size(); ++i)
+            if (rows[i].header && rows[i].folder == dir) return static_cast<int>(i);
     }
     return 0;
 }
@@ -94,7 +102,10 @@ void MetaState::open_choice(const std::string& path) {
     choice_field = field;
     choice_sel = 0;
     for (size_t k = 0; k < e->choices[field].size(); ++k) {
-        if (e->choices[field][k] == e->value[field]) { choice_sel = static_cast<int>(k); break; }
+        if (e->choices[field][k] == e->value[field]) {
+            choice_sel = static_cast<int>(k);
+            break;
+        }
     }
 }
 
@@ -153,20 +164,26 @@ bool MetaState::queue_for_fetch(const std::string& path) {
 }
 
 bool MetaState::queue_view_for_fetch() {
-    if (lib_view.empty()) { status = "nothing to add -- the library pane is empty"; return false; }
+    if (lib_view.empty()) {
+        status = "nothing to add -- the library pane is empty";
+        return false;
+    }
     std::unordered_set<std::string> queued(fetch_list.begin(), fetch_list.end());
     size_t added = 0;
     for (const auto& t : lib_view) {
         std::string path = path_utf8(t.path);
-        if (queued.insert(path).second) { fetch_list.push_back(std::move(path)); ++added; }
+        if (queued.insert(path).second) {
+            fetch_list.push_back(std::move(path));
+            ++added;
+        }
     }
     if (added == 0) {
         status = "all " + std::to_string(lib_view.size()) + " titles are on the fetch list already (" + std::to_string(fetch_list.size()) + " queued)";
         return false;
     }
-    status = "added " + std::to_string(added) + (added == 1 ? " title" : " titles") + " to the fetch list"
-           + (added < lib_view.size() ? " (" + std::to_string(lib_view.size() - added) + " already on it)" : std::string())
-           + " -- " + std::to_string(fetch_list.size()) + " queued";
+    status = "added " + std::to_string(added) + (added == 1 ? " title" : " titles") + " to the fetch list" +
+        (added < lib_view.size() ? " (" + std::to_string(lib_view.size() - added) + " already on it)" : std::string()) + " -- " +
+        std::to_string(fetch_list.size()) + " queued";
     return true;
 }
 
@@ -177,12 +194,21 @@ bool MetaState::queue_folder_for_fetch(const std::string& folder) {
         if (path_utf8(t.path.parent_path()) != folder) continue;
         ++total;
         std::string path = path_utf8(t.path);
-        if (queued.insert(path).second) { fetch_list.push_back(std::move(path)); ++added; }
+        if (queued.insert(path).second) {
+            fetch_list.push_back(std::move(path));
+            ++added;
+        }
     }
-    if (total == 0) { status = "nothing to add -- no titles in this folder"; return false; }
-    if (added == 0) { status = "all " + std::to_string(total) + " titles of the folder are on the fetch list already (" + std::to_string(fetch_list.size()) + " queued)"; return false; }
-    status = "added " + std::to_string(added) + (added == 1 ? " title" : " titles") + " of the folder to the fetch list"
-           + (added < total ? " (" + std::to_string(total - added) + " already on it)" : std::string()) + " -- " + std::to_string(fetch_list.size()) + " queued";
+    if (total == 0) {
+        status = "nothing to add -- no titles in this folder";
+        return false;
+    }
+    if (added == 0) {
+        status = "all " + std::to_string(total) + " titles of the folder are on the fetch list already (" + std::to_string(fetch_list.size()) + " queued)";
+        return false;
+    }
+    status = "added " + std::to_string(added) + (added == 1 ? " title" : " titles") + " of the folder to the fetch list" +
+        (added < total ? " (" + std::to_string(total - added) + " already on it)" : std::string()) + " -- " + std::to_string(fetch_list.size()) + " queued";
     return true;
 }
 
@@ -201,10 +227,13 @@ bool MetaState::unqueue(const std::string& path) {
 void MetaState::toggle_fetch_opt(int i) {
     const unsigned before = fetch_opts;
     fetch_opts = meta_fetch_opt_toggle(fetch_opts, i);
-    if (fetch_opts == before) { status = "at least one fetch option has to stay ticked"; return; }
+    if (fetch_opts == before) {
+        status = "at least one fetch option has to stay ticked";
+        return;
+    }
     const bool overwrites = !(fetch_opts & 1u);
-    status = "fetches: " + meta_fetch_opt_summary(fetch_opts)
-           + (overwrites ? " (existing tags of those kinds are overwritten)" : " (existing tags stay as they are)");
+    status = "fetches: " + meta_fetch_opt_summary(fetch_opts) +
+        (overwrites ? " (existing tags of those kinds are overwritten)" : " (existing tags stay as they are)");
 }
 
 int MetaState::take_fetch_results(const std::vector<MetaFetchResult>& results) {
@@ -229,7 +258,10 @@ int MetaState::take_fetch_results(const std::vector<MetaFetchResult>& results) {
             any = true;
         }
         if (!r.note.empty() && fetch_note.empty()) fetch_note = r.note;
-        if (any) { ++applied; fetch_ok_paths.push_back(r.path); }
+        if (any) {
+            ++applied;
+            fetch_ok_paths.push_back(r.path);
+        }
     }
     return applied;
 }
@@ -250,7 +282,9 @@ bool MetaState::drop_fetched_from_list() {
 
 int MetaState::fields_needing_a_choice() const {
     int n = 0;
-    for (const auto& en : session) for (int i = 0; i < kMetaFieldCount; ++i) if (en.needs_choice(i)) ++n;
+    for (const auto& en : session)
+        for (int i = 0; i < kMetaFieldCount; ++i)
+            if (en.needs_choice(i)) ++n;
     return n;
 }
 
@@ -281,4 +315,4 @@ std::string MetaState::fetch_done_message(const MetaFetchOutcome& outcome) {
     return msg;
 }
 
-}  // namespace muisc
+}  // namespace mousiki

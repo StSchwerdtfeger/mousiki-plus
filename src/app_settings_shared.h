@@ -5,7 +5,7 @@
 #include <filesystem>
 #include <string>
 
-namespace muisc {
+namespace mousiki {
 
 std::string* color_cell(Settings& s, int row, int col);
 int color_row_of_tab(int t);
@@ -17,4 +17,4 @@ int colors_first_line(int settings_row, int visible);
 bool theme_matches(const Settings& s, const themes::Theme& t);
 std::filesystem::path theme_dir_path(std::string dir);
 
-} // namespace muisc
+} // namespace mousiki

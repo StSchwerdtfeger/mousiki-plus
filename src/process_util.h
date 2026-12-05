@@ -8,14 +8,17 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 // A file name or folder inside a yt-dlp output template (-o): a '%' there would be read as the start of a field (%(title)s), so each
 // one is written '%%'. Only the part that is added by hand (".%(ext)s") stays a field.
 inline std::string ytdlp_template_literal(const std::string& s) {
     std::string o;
     o.reserve(s.size() + 2);
-    for (char c : s) { o += c; if (c == '%') o += '%'; }
+    for (char c : s) {
+        o += c;
+        if (c == '%') o += '%';
+    }
     return o;
 }
 
@@ -63,6 +66,13 @@ Args python_command();
 // download, a translation or a lyrics lookup then returns at once, and no child is left running on its own after the player has quit.
 void kill_all_children();
 
+class ChildProcess;
+namespace detail {
+// spawn_capture() with the program's stdin fed from `input` (written, then closed) instead of the null device; nullptr input: the null
+// device (spawn_capture() itself). Used by run_capture_input().
+std::unique_ptr<ChildProcess> spawn_capture_with(const Args& args, bool merge_stderr, const std::string* input);
+}  // namespace detail
+
 class ChildProcess {
 public:
     ~ChildProcess();
@@ -87,13 +97,20 @@ public:
 
 private:
     ChildProcess();
-    friend std::unique_ptr<ChildProcess> spawn_capture(const Args&, bool);
+    friend std::unique_ptr<ChildProcess> detail::spawn_capture_with(const Args&, bool, const std::string*);
     struct Impl;
     std::unique_ptr<Impl> impl_;
 };
 
 // Returns nullptr if the process could not be started at all.
 std::unique_ptr<ChildProcess> spawn_capture(const Args& args, bool merge_stderr);
+
+// Like run_capture() (stderr discarded), but `input` is written to the program's stdin, which is then closed, and NOTHING goes into the
+// console log -- neither the output nor the command: for a program that is handed a secret on stdin (curl -K - for scrobbling, so the
+// secret is never in the argument list, which other users of the computer can read). At most `max_out` bytes of stdout are kept (the
+// rest is read and dropped). The input should be small: it is written in full before the output is read (curl reads its whole config
+// first, so that cannot block).
+ProcResult run_capture_input(const Args& args, const std::string& input, std::size_t max_out);
 
 #if !defined(_WIN32)
 // Runs the program with its stdin read from the file `stdin_path`, its stdout and stderr discarded, and waits for it.
@@ -119,4 +136,4 @@ long process_rss_kib();
 // The computer's installed RAM in MB (0 when it cannot be told).
 long long physical_memory_mb();
 
-} // namespace muisc
+} // namespace mousiki

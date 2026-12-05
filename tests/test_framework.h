@@ -12,9 +12,14 @@
 
 namespace mt {
 
-struct Case { const char* name; void (*fn)(); };
+struct Case {
+    const char* name;
+    void (*fn)();
+};
 std::vector<Case>& registry();
-struct Registrar { Registrar(const char* n, void (*f)()) { registry().push_back({n, f}); } };
+struct Registrar {
+    Registrar(const char* n, void (*f)()) { registry().push_back({n, f}); }
+};
 void fail(const char* file, int line, const std::string& what);
 
 // A throw-away HOME: settings, themes, remote-control files ... go to a fresh folder that is removed at the end. It is
@@ -26,6 +31,7 @@ public:
     ~TempHome();
     const std::filesystem::path& path() const { return dir_; }
     std::filesystem::path config_dir() const { return dir_ / ".config" / "mousiki"; }
+
 private:
     std::filesystem::path dir_, old_cwd_;
     std::string old_home_, old_xdg_cfg_, old_xdg_cache_;   // (XDG_*: a CI runner sets them; they would lead out of the throw-away HOME)
@@ -47,8 +53,18 @@ template <class A, class B> std::string show(const A& a, const B& b) {
     static ::mt::Registrar MT_CAT(mt_reg_, name)(#name, name); \
     static void name()
 
-#define CHECK(cond) do { if (!(cond)) ::mt::fail(__FILE__, __LINE__, #cond); } while (0)
-#define CHECK_EQ(a, b) do { const auto& mt_a = (a); const auto& mt_b = (b); \
-    if (!(mt_a == mt_b)) ::mt::fail(__FILE__, __LINE__, std::string(#a " == " #b "  ") + ::mt::show(mt_a, mt_b)); } while (0)
-#define CHECK_NEAR(a, b, eps) do { const double mt_a = (a), mt_b = (b); \
-    if (!(mt_a >= mt_b - (eps) && mt_a <= mt_b + (eps))) ::mt::fail(__FILE__, __LINE__, std::string(#a " ~ " #b "  ") + ::mt::show(mt_a, mt_b)); } while (0)
+#define CHECK(cond) \
+    do { \
+        if (!(cond)) ::mt::fail(__FILE__, __LINE__, #cond); \
+    } while (0)
+#define CHECK_EQ(a, b) \
+    do { \
+        const auto& mt_a = (a); \
+        const auto& mt_b = (b); \
+        if (!(mt_a == mt_b)) ::mt::fail(__FILE__, __LINE__, std::string(#a " == " #b "  ") + ::mt::show(mt_a, mt_b)); \
+    } while (0)
+#define CHECK_NEAR(a, b, eps) \
+    do { \
+        const double mt_a = (a), mt_b = (b); \
+        if (!(mt_a >= mt_b - (eps) && mt_a <= mt_b + (eps))) ::mt::fail(__FILE__, __LINE__, std::string(#a " ~ " #b "  ") + ::mt::show(mt_a, mt_b)); \
+    } while (0)

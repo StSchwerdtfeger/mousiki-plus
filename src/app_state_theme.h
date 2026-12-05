@@ -3,7 +3,7 @@
 #pragma once
 #include "app.h"
 
-namespace muisc {
+namespace mousiki {
 
 struct App::ThemeState {
     std::string name_initial;     // the NAME the creator opened with ("" for a new theme, the theme in use for [e])
@@ -31,4 +31,4 @@ struct App::ThemeState {
     void theme_io_rescan();
 };
 
-} // namespace muisc
+} // namespace mousiki

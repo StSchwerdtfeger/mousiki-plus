@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 // ---------------------------------------------------------------------------
 // Listening history (Mode::History, HKeyHistory = Shift+H)
@@ -184,8 +184,7 @@ private:
 // false is the `r` key's "least played on top" alternative.
 // Both take the store's archive so the numbers are lifetime totals, not just
 // "what is still in the window of individual records".
-std::vector<HistoryTopRow> history_top(const std::vector<HistoryPlay>& plays, bool most_first,
-                                       const HistoryArchive* archive = nullptr);
+std::vector<HistoryTopRow> history_top(const std::vector<HistoryPlay>& plays, bool most_first, const HistoryArchive* archive = nullptr);
 HistoryStats history_stats(const std::vector<HistoryPlay>& plays, const HistoryArchive* archive = nullptr);
 
 // --- Smart lists (the history overlay's ADD SMART HISTORY TO QUEUE pane) ---
@@ -194,8 +193,7 @@ HistoryStats history_stats(const std::vector<HistoryPlay>& plays, const HistoryA
 int history_tod_bucket(long long unix_sec);
 // Like history_top(), but only plays that started at or after `since` (unix
 // seconds; archived plays count by their calendar day).
-std::vector<HistoryTopRow> history_top_since(const std::vector<HistoryPlay>& plays, const HistoryArchive* archive,
-                                             long long since, bool most_first);
+std::vector<HistoryTopRow> history_top_since(const std::vector<HistoryPlay>& plays, const HistoryArchive* archive, long long since, bool most_first);
 // One row of the TOP PLAYLISTS tab: a saved playlist and how often tracks of it were played.
 struct HistoryPlaylistRow {
     std::string name;
@@ -204,14 +202,11 @@ struct HistoryPlaylistRow {
 };
 // The `n` most played playlists since `since` (unix seconds; 0 = overall). Plays count by the playlist
 // they were queued from, so only plays recorded since this feature exists carry a playlist.
-std::vector<HistoryPlaylistRow> history_top_playlists(const std::vector<HistoryPlay>& plays, const HistoryArchive* archive,
-                                                      long long since, size_t n);
+std::vector<HistoryPlaylistRow> history_top_playlists(const std::vector<HistoryPlay>& plays, const HistoryArchive* archive, long long since, size_t n);
 // Totals behind the tab's summary: distinct playlists, plays that came from a playlist.
-void history_playlist_totals(const std::vector<HistoryPlay>& plays, const HistoryArchive* archive,
-                             int& playlists, long long& playlist_plays);
+void history_playlist_totals(const std::vector<HistoryPlay>& plays, const HistoryArchive* archive, int& playlists, long long& playlist_plays);
 // Like history_top(), but only plays that started in time-of-day bucket `tod`.
-std::vector<HistoryTopRow> history_top_tod(const std::vector<HistoryPlay>& plays, const HistoryArchive* archive,
-                                           int tod, bool most_first);
+std::vector<HistoryTopRow> history_top_tod(const std::vector<HistoryPlay>& plays, const HistoryArchive* archive, int tod, bool most_first);
 
 // The key a play is recorded and aggregated under: a local file's path, or
 // "yt:<video id>" for a stream (so the same track reached two ways counts
@@ -224,4 +219,4 @@ std::string format_mmss(double sec);
 std::string format_len(double sec);
 std::string format_when(long long unix_sec);
 
-} // namespace muisc
+} // namespace mousiki

@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc::radio {
+namespace mousiki::radio {
 
 struct YtItem {
     std::string video_id, title, uploader;
@@ -46,4 +46,4 @@ private:
     std::shared_ptr<State> st_;
 };
 
-} // namespace muisc::radio
+} // namespace mousiki::radio

@@ -7,24 +7,34 @@
 #include <filesystem>
 #include <string>
 
-using namespace muisc;
+using namespace mousiki;
 
 namespace {
 void set_env(const char* k, const std::string& v) {
 #if defined(_WIN32)
     _putenv_s(k, v.c_str());
 #else
-    if (v.empty()) unsetenv(k); else setenv(k, v.c_str(), 1);
+    if (v.empty()) unsetenv(k);
+    else setenv(k, v.c_str(), 1);
 #endif
 }
 struct XdgGuard {   // restores the two variables
     std::string c, k;
     bool hc = false, hk = false;
     XdgGuard() {
-        if (const char* v = std::getenv("XDG_CONFIG_HOME")) { c = v; hc = true; }
-        if (const char* v = std::getenv("XDG_CACHE_HOME")) { k = v; hk = true; }
+        if (const char* v = std::getenv("XDG_CONFIG_HOME")) {
+            c = v;
+            hc = true;
+        }
+        if (const char* v = std::getenv("XDG_CACHE_HOME")) {
+            k = v;
+            hk = true;
+        }
     }
-    ~XdgGuard() { set_env("XDG_CONFIG_HOME", hc ? c : ""); set_env("XDG_CACHE_HOME", hk ? k : ""); }
+    ~XdgGuard() {
+        set_env("XDG_CONFIG_HOME", hc ? c : "");
+        set_env("XDG_CACHE_HOME", hk ? k : "");
+    }
 };
 }  // namespace
 

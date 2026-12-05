@@ -5,7 +5,7 @@
 
 #include "organigram.h"
 
-namespace muisc {
+namespace mousiki {
 namespace org {
 
 #if defined(__APPLE__)
@@ -156,4 +156,4 @@ inline Tree book_tree() { return make_tree(kBookTree); }
 inline Tree radio_tree() { return make_tree(kRadioTree); }
 
 }  // namespace org
-}  // namespace muisc
+}  // namespace mousiki

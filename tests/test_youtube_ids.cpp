@@ -2,7 +2,7 @@
 #include "test_framework.h"
 #include "youtube_source.h"
 
-using namespace muisc;
+using namespace mousiki;
 
 TEST(youtube_video_ids) {
     CHECK(valid_video_id("dQw4w9WgXcQ"));

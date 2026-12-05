@@ -3,7 +3,7 @@
 #pragma once
 #include <atomic>
 
-namespace muisc {
+namespace mousiki {
 struct VideoTiming {
     std::atomic<double> look_ms{0.0}, quant_ms{0.0}, encode_ms{0.0}, scope_ms{0.0};   // (scope_ms: the oscilloscope picture of the big video overlay)
     std::atomic<double> grade_ms{0.0}, fx_ms{0.0};   // the look split: the colour grade (contrast, colours, brightness, chromatic aberration) and the effect
@@ -14,4 +14,4 @@ inline VideoTiming& video_timing() {
     static VideoTiming t;
     return t;
 }
-}  // namespace muisc
+}  // namespace mousiki

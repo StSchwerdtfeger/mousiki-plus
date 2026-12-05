@@ -18,7 +18,7 @@
 #include <unistd.h>
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 namespace {
 
@@ -63,7 +63,7 @@ void close_probe(int fd) {
 // offsets only and never relies on the position.)
 long long pread_at(int fd, void* buf, size_t count, long long offset) {
 #if defined(_WIN32)
-    return static_cast<long long>(muisc::win_pread(fd, buf, count, offset));
+    return static_cast<long long>(mousiki::win_pread(fd, buf, count, offset));
 #else
     return static_cast<long long>(::pread(fd, buf, count, static_cast<off_t>(offset)));
 #endif
@@ -79,10 +79,8 @@ std::string year_from_tag(std::string v) {
     size_t start = v.find_first_not_of(" \t");
     if (start == std::string::npos) return std::string();
     v.erase(0, start);
-    if (v.size() >= 4 && std::isdigit(static_cast<unsigned char>(v[0])) &&
-        std::isdigit(static_cast<unsigned char>(v[1])) &&
-        std::isdigit(static_cast<unsigned char>(v[2])) &&
-        std::isdigit(static_cast<unsigned char>(v[3]))) {
+    if (v.size() >= 4 && std::isdigit(static_cast<unsigned char>(v[0])) && std::isdigit(static_cast<unsigned char>(v[1])) &&
+        std::isdigit(static_cast<unsigned char>(v[2])) && std::isdigit(static_cast<unsigned char>(v[3]))) {
         return v.substr(0, 4);
     }
     return v;
@@ -90,15 +88,86 @@ std::string year_from_tag(std::string v) {
 
 // A genre tag as the editor shows it. ID3 often holds "(17)", "(17)Rock" or a bare "17" (the ID3v1 list); those become the name.
 std::string genre_from_tag(std::string v) {
-    static const char* const kId3v1[] = {
-        "Blues", "Classic Rock", "Country", "Dance", "Disco", "Funk", "Grunge", "Hip-Hop", "Jazz", "Metal", "New Age", "Oldies",
-        "Other", "Pop", "R&B", "Rap", "Reggae", "Rock", "Techno", "Industrial", "Alternative", "Ska", "Death Metal", "Pranks",
-        "Soundtrack", "Euro-Techno", "Ambient", "Trip-Hop", "Vocal", "Jazz+Funk", "Fusion", "Trance", "Classical", "Instrumental",
-        "Acid", "House", "Game", "Sound Clip", "Gospel", "Noise", "Alternative Rock", "Bass", "Soul", "Punk", "Space", "Meditative",
-        "Instrumental Pop", "Instrumental Rock", "Ethnic", "Gothic", "Darkwave", "Techno-Industrial", "Electronic", "Pop-Folk",
-        "Eurodance", "Dream", "Southern Rock", "Comedy", "Cult", "Gangsta", "Top 40", "Christian Rap", "Pop/Funk", "Jungle",
-        "Native American", "Cabaret", "New Wave", "Psychedelic", "Rave", "Showtunes", "Trailer", "Lo-Fi", "Tribal", "Acid Punk",
-        "Acid Jazz", "Polka", "Retro", "Musical", "Rock & Roll", "Hard Rock"};
+    static const char* const kId3v1[] = {"Blues",
+                                         "Classic Rock",
+                                         "Country",
+                                         "Dance",
+                                         "Disco",
+                                         "Funk",
+                                         "Grunge",
+                                         "Hip-Hop",
+                                         "Jazz",
+                                         "Metal",
+                                         "New Age",
+                                         "Oldies",
+                                         "Other",
+                                         "Pop",
+                                         "R&B",
+                                         "Rap",
+                                         "Reggae",
+                                         "Rock",
+                                         "Techno",
+                                         "Industrial",
+                                         "Alternative",
+                                         "Ska",
+                                         "Death Metal",
+                                         "Pranks",
+                                         "Soundtrack",
+                                         "Euro-Techno",
+                                         "Ambient",
+                                         "Trip-Hop",
+                                         "Vocal",
+                                         "Jazz+Funk",
+                                         "Fusion",
+                                         "Trance",
+                                         "Classical",
+                                         "Instrumental",
+                                         "Acid",
+                                         "House",
+                                         "Game",
+                                         "Sound Clip",
+                                         "Gospel",
+                                         "Noise",
+                                         "Alternative Rock",
+                                         "Bass",
+                                         "Soul",
+                                         "Punk",
+                                         "Space",
+                                         "Meditative",
+                                         "Instrumental Pop",
+                                         "Instrumental Rock",
+                                         "Ethnic",
+                                         "Gothic",
+                                         "Darkwave",
+                                         "Techno-Industrial",
+                                         "Electronic",
+                                         "Pop-Folk",
+                                         "Eurodance",
+                                         "Dream",
+                                         "Southern Rock",
+                                         "Comedy",
+                                         "Cult",
+                                         "Gangsta",
+                                         "Top 40",
+                                         "Christian Rap",
+                                         "Pop/Funk",
+                                         "Jungle",
+                                         "Native American",
+                                         "Cabaret",
+                                         "New Wave",
+                                         "Psychedelic",
+                                         "Rave",
+                                         "Showtunes",
+                                         "Trailer",
+                                         "Lo-Fi",
+                                         "Tribal",
+                                         "Acid Punk",
+                                         "Acid Jazz",
+                                         "Polka",
+                                         "Retro",
+                                         "Musical",
+                                         "Rock & Roll",
+                                         "Hard Rock"};
     size_t start = v.find_first_not_of(" \t");
     if (start == std::string::npos) return std::string();
     v.erase(0, start);
@@ -115,7 +184,8 @@ std::string genre_from_tag(std::string v) {
         num = v;
     }
     bool digits = !num.empty();
-    for (char c : num) if (!std::isdigit(static_cast<unsigned char>(c))) digits = false;
+    for (char c : num)
+        if (!std::isdigit(static_cast<unsigned char>(c))) digits = false;
     if (digits && (v.empty() || v == num)) {
         const size_t n = static_cast<size_t>(std::atoi(num.c_str()));
         if (n < sizeof(kId3v1) / sizeof(kId3v1[0])) return kId3v1[n];
@@ -128,18 +198,10 @@ std::string genre_from_tag(std::string v) {
 
 namespace {
 
-uint32_t read_be32(const uint8_t* p) {
-    return (uint32_t(p[0]) << 24) | (uint32_t(p[1]) << 16) | (uint32_t(p[2]) << 8) | uint32_t(p[3]);
-}
-uint64_t read_be64(const uint8_t* p) {
-    return (uint64_t(read_be32(p)) << 32) | uint64_t(read_be32(p + 4));
-}
-uint32_t read_le32(const uint8_t* p) {
-    return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24);
-}
-uint64_t read_le64(const uint8_t* p) {
-    return uint64_t(read_le32(p)) | (uint64_t(read_le32(p + 4)) << 32);
-}
+uint32_t read_be32(const uint8_t* p) { return (uint32_t(p[0]) << 24) | (uint32_t(p[1]) << 16) | (uint32_t(p[2]) << 8) | uint32_t(p[3]); }
+uint64_t read_be64(const uint8_t* p) { return (uint64_t(read_be32(p)) << 32) | uint64_t(read_be32(p + 4)); }
+uint32_t read_le32(const uint8_t* p) { return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24); }
+uint64_t read_le64(const uint8_t* p) { return uint64_t(read_le32(p)) | (uint64_t(read_le32(p + 4)) << 32); }
 
 // MP4/M4A/AAC 'mvhd' atom.
 uint32_t parse_mp4_duration(int fd, long long file_size) {
@@ -215,8 +277,8 @@ uint32_t parse_ogg_duration(int fd, long long file_size) {
         if (got >= 64 && std::memcmp(head, "OggS", 4) == 0) {
             const size_t pkt = 27u + head[26];
             if (pkt + 16 <= static_cast<size_t>(got) && std::memcmp(head + pkt, "\x01vorbis", 7) == 0) {
-                rate = static_cast<uint64_t>(head[pkt + 12]) | (static_cast<uint64_t>(head[pkt + 13]) << 8) |
-                       (static_cast<uint64_t>(head[pkt + 14]) << 16) | (static_cast<uint64_t>(head[pkt + 15]) << 24);
+                rate = static_cast<uint64_t>(head[pkt + 12]) | (static_cast<uint64_t>(head[pkt + 13]) << 8) | (static_cast<uint64_t>(head[pkt + 14]) << 16) |
+                    (static_cast<uint64_t>(head[pkt + 15]) << 24);
                 if (rate < 8000 || rate > 400000) return 0;   // no sane header: the caller asks ffprobe
             } else if (pkt + 12 <= static_cast<size_t>(got) && std::memcmp(head + pkt, "OpusHead", 8) == 0) {
                 skip = static_cast<uint64_t>(head[pkt + 10]) | (static_cast<uint64_t>(head[pkt + 11]) << 8);
@@ -239,21 +301,18 @@ uint32_t parse_ogg_duration(int fd, long long file_size) {
 // MP3: first valid frame header, Xing/Info VBR field if present, else
 // bitrate-based estimate from remaining file size.
 uint32_t parse_mp3_duration(int fd, long long file_size) {
-    static const int bitrate_tbl[2][3][16] = {
-        {{0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448, 0},
-         {0, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384, 0},
-         {0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0}},
-        {{0, 32, 48, 56, 64, 80, 96, 112, 128, 144, 160, 176, 192, 224, 256, 0},
-         {0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0},
-         {0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0}}};
-    static const int freq_tbl[3][4] = {
-        {44100, 48000, 32000, 0}, {22050, 24000, 16000, 0}, {11025, 12000, 8000, 0}};
+    static const int bitrate_tbl[2][3][16] = {{{0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448, 0},
+                                               {0, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384, 0},
+                                               {0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0}},
+                                              {{0, 32, 48, 56, 64, 80, 96, 112, 128, 144, 160, 176, 192, 224, 256, 0},
+                                               {0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0},
+                                               {0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0}}};
+    static const int freq_tbl[3][4] = {{44100, 48000, 32000, 0}, {22050, 24000, 16000, 0}, {11025, 12000, 8000, 0}};
 
     long long offset = 0;
     uint8_t id3_hdr[10];
     if (pread_at(fd, id3_hdr, 10, 0) == 10 && std::memcmp(id3_hdr, "ID3", 3) == 0) {
-        uint32_t tag_size = ((id3_hdr[6] & 0x7F) << 21) | ((id3_hdr[7] & 0x7F) << 14) |
-                             ((id3_hdr[8] & 0x7F) << 7) | (id3_hdr[9] & 0x7F);
+        uint32_t tag_size = ((id3_hdr[6] & 0x7F) << 21) | ((id3_hdr[7] & 0x7F) << 14) | ((id3_hdr[8] & 0x7F) << 7) | (id3_hdr[9] & 0x7F);
         offset = 10 + tag_size;
     }
 
@@ -285,7 +344,9 @@ uint32_t parse_mp3_duration(int fd, long long file_size) {
                     uint32_t flags = read_be32(xing_ptr + 4);
                     if (flags & 0x01) {
                         uint32_t total_frames = read_be32(xing_ptr + 8);
-                        int samples_per_frame = (lay_idx == 3) ? 384 : ((lay_idx == 2 || ver_idx == 3) ? 1152 : 576);   // Layer I 384; Layer II always 1152; Layer III 1152 (MPEG-1) or 576
+                        int samples_per_frame = (lay_idx == 3)
+                            ? 384
+                            : ((lay_idx == 2 || ver_idx == 3) ? 1152 : 576);   // Layer I 384; Layer II always 1152; Layer III 1152 (MPEG-1) or 576
                         return static_cast<uint32_t>((uint64_t(total_frames) * samples_per_frame) / sample_rate);
                     }
                 }
@@ -302,8 +363,8 @@ uint32_t parse_flac_duration(int fd) {
     uint8_t buf[42];
     if (pread_at(fd, buf, 42, 0) != 42 || std::memcmp(buf, "fLaC", 4) != 0 || (buf[4] & 0x7F) != 0) return 0;
     uint32_t sample_rate = (uint32_t(buf[18]) << 12) | (uint32_t(buf[19]) << 4) | (uint32_t(buf[20]) >> 4);
-    uint64_t total_samples = (uint64_t(buf[20] & 0x0F) << 32) | (uint64_t(buf[21]) << 24) |
-                              (uint64_t(buf[22]) << 16) | (uint64_t(buf[23]) << 8) | uint64_t(buf[24]);
+    uint64_t total_samples =
+        (uint64_t(buf[20] & 0x0F) << 32) | (uint64_t(buf[21]) << 24) | (uint64_t(buf[22]) << 16) | (uint64_t(buf[23]) << 8) | uint64_t(buf[24]);
     return (sample_rate > 0) ? static_cast<uint32_t>(total_samples / sample_rate) : 0;
 }
 
@@ -315,7 +376,10 @@ std::string latin1_to_utf8(const uint8_t* p, size_t n) {
     for (size_t i = 0; i < n; ++i) {
         uint8_t c = p[i];
         if (c < 0x80) out += static_cast<char>(c);
-        else { out += static_cast<char>(0xC0 | (c >> 6)); out += static_cast<char>(0x80 | (c & 0x3F)); }
+        else {
+            out += static_cast<char>(0xC0 | (c >> 6));
+            out += static_cast<char>(0x80 | (c & 0x3F));
+        }
     }
     return out;
 }
@@ -325,9 +389,7 @@ std::string latin1_to_utf8(const uint8_t* p, size_t n) {
 // album tag needing a codepoint outside the BMP is essentially unheard of.
 std::string utf16_to_utf8(const uint8_t* p, size_t n, bool big_endian) {
     std::string out;
-    auto unit = [&](size_t i) -> uint32_t {
-        return big_endian ? (uint32_t(p[i]) << 8 | p[i + 1]) : (uint32_t(p[i + 1]) << 8 | p[i]);
-    };
+    auto unit = [&](size_t i) -> uint32_t { return big_endian ? (uint32_t(p[i]) << 8 | p[i + 1]) : (uint32_t(p[i + 1]) << 8 | p[i]); };
     size_t i = 0;
     while (i + 1 < n) {
         uint32_t cp = unit(i);
@@ -371,20 +433,27 @@ std::string decode_id3_text(const uint8_t* payload, size_t len) {
     std::string out;
     switch (encoding) {
         case 0x00: { // ISO-8859-1
-            size_t nul = 0; while (nul < text_len && text[nul] != 0) ++nul;
+            size_t nul = 0;
+            while (nul < text_len && text[nul] != 0) ++nul;
             out = latin1_to_utf8(text, nul);
             break;
         }
         case 0x03: { // UTF-8 (2.4 only)
-            size_t nul = 0; while (nul < text_len && text[nul] != 0) ++nul;
+            size_t nul = 0;
+            while (nul < text_len && text[nul] != 0) ++nul;
             out.assign(reinterpret_cast<const char*>(text), nul);
             break;
         }
         case 0x01: { // UTF-16 with BOM
             bool big_endian = false;
             size_t start = 0;
-            if (text_len >= 2 && text[0] == 0xFE && text[1] == 0xFF) { big_endian = true; start = 2; }
-            else if (text_len >= 2 && text[0] == 0xFF && text[1] == 0xFE) { big_endian = false; start = 2; }
+            if (text_len >= 2 && text[0] == 0xFE && text[1] == 0xFF) {
+                big_endian = true;
+                start = 2;
+            } else if (text_len >= 2 && text[0] == 0xFF && text[1] == 0xFE) {
+                big_endian = false;
+                start = 2;
+            }
             size_t nul = start;
             while (nul + 1 < text_len && !(text[nul] == 0 && text[nul + 1] == 0)) nul += 2;
             out = utf16_to_utf8(text + start, nul - start, big_endian);
@@ -396,8 +465,7 @@ std::string decode_id3_text(const uint8_t* payload, size_t len) {
             out = utf16_to_utf8(text, nul, /*big_endian=*/true);
             break;
         }
-        default:
-            return {}; // unknown encoding byte -- leave for ffprobe to sort out
+        default: return {}; // unknown encoding byte -- leave for ffprobe to sort out
     }
     return out;
 }
@@ -406,7 +474,8 @@ std::string decode_id3_text(const uint8_t* payload, size_t len) {
 
 // "-6.54 dB", "+3.2dB", "-6,54" -> dB; NaN if it is not a number in a sane range (a broken tag must not move the volume)
 static float parse_gain_db(std::string v) {
-    for (char& c : v) if (c == ',') c = '.';
+    for (char& c : v)
+        if (c == ',') c = '.';
     char* end = nullptr;
     const double d = std::strtod(v.c_str(), &end);
     if (end == v.c_str() || !std::isfinite(d) || d < -40.0 || d > 40.0) return std::numeric_limits<float>::quiet_NaN();
@@ -425,8 +494,7 @@ NativeId3Tags probe_id3v2_native(const fs::path& path) {
     }
     uint8_t major = hdr[3];
     uint8_t header_flags = hdr[5];
-    uint32_t tag_size = ((hdr[6] & 0x7F) << 21) | ((hdr[7] & 0x7F) << 14) |
-                         ((hdr[8] & 0x7F) << 7) | (hdr[9] & 0x7F);
+    uint32_t tag_size = ((hdr[6] & 0x7F) << 21) | ((hdr[7] & 0x7F) << 14) | ((hdr[8] & 0x7F) << 7) | (hdr[9] & 0x7F);
 
     // Bail on anything this simple walker doesn't handle rather than risk
     // misparsing: unsupported major version, whole-tag unsynchronisation
@@ -453,18 +521,19 @@ NativeId3Tags probe_id3v2_native(const fs::path& path) {
     while (off + 10 <= body.size()) {
         const uint8_t* fh = body.data() + off;
         if (fh[0] == 0) break; // padding reached
-        char frame_id[5] = {static_cast<char>(fh[0]), static_cast<char>(fh[1]),
-                             static_cast<char>(fh[2]), static_cast<char>(fh[3]), 0};
+        char frame_id[5] = {static_cast<char>(fh[0]), static_cast<char>(fh[1]), static_cast<char>(fh[2]), static_cast<char>(fh[3]), 0};
         uint32_t frame_size;
         if (major == 4) {
-            frame_size = ((fh[4] & 0x7F) << 21) | ((fh[5] & 0x7F) << 14) |
-                         ((fh[6] & 0x7F) << 7) | (fh[7] & 0x7F);
+            frame_size = ((fh[4] & 0x7F) << 21) | ((fh[5] & 0x7F) << 14) | ((fh[6] & 0x7F) << 7) | (fh[7] & 0x7F);
         } else {
             frame_size = read_be32(fh + 4);
         }
         uint8_t frame_flags2 = fh[9]; // format-flags byte (2.3 and 2.4 agree on which byte this is)
         off += 10;
-        if (frame_size == 0 || off + frame_size > body.size()) { truncated = frame_size != 0; break; } // malformed / truncated by the read cap
+        if (frame_size == 0 || off + frame_size > body.size()) {
+            truncated = frame_size != 0;
+            break;
+        } // malformed / truncated by the read cap
 
         // Compression (0x08) or encryption (0x04) rearrange or hide the
         // payload in ways worth just skipping rather than parsing wrong.
@@ -478,8 +547,10 @@ NativeId3Tags probe_id3v2_native(const fs::path& path) {
             size_t extra = 0;
             if (frame_flags2 & 0x40) extra += 1;
             if (major == 4 && (frame_flags2 & 0x01)) extra += 4;
-            if (extra < payload_len) { payload += extra; payload_len -= extra; }
-            else payload_len = 0;
+            if (extra < payload_len) {
+                payload += extra;
+                payload_len -= extra;
+            } else payload_len = 0;
 
             if (std::strcmp(frame_id, "TIT2") == 0) result.title = decode_id3_text(payload, payload_len);
             else if (std::strcmp(frame_id, "TPE1") == 0) result.artist = decode_id3_text(payload, payload_len);
@@ -500,13 +571,11 @@ NativeId3Tags probe_id3v2_native(const fs::path& path) {
                     if (d == "MOUSIKI_ID" && result.vid.empty() && !v.empty() && v.size() <= 40) result.vid = v;
                     else if (d == "REPLAYGAIN_TRACK_GAIN" && std::isnan(result.rg_gain_db)) result.rg_gain_db = parse_gain_db(v);
                 }
-            }
-            else if (std::strcmp(frame_id, "TCON") == 0 && result.genre.empty()) result.genre = genre_from_tag(decode_id3_text(payload, payload_len));
+            } else if (std::strcmp(frame_id, "TCON") == 0 && result.genre.empty()) result.genre = genre_from_tag(decode_id3_text(payload, payload_len));
             // TYER carries the year in ID3v2.3, TDRC the full recording
             // date in ID3v2.4 -- only one of the two is ever present, so
             // first-wins is the right merge rule here.
-            else if ((std::strcmp(frame_id, "TYER") == 0 || std::strcmp(frame_id, "TDRC") == 0) &&
-                     result.year.empty()) {
+            else if ((std::strcmp(frame_id, "TYER") == 0 || std::strcmp(frame_id, "TDRC") == 0) && result.year.empty()) {
                 result.year = year_from_tag(decode_id3_text(payload, payload_len));
             }
         }
@@ -530,14 +599,17 @@ namespace {
 bool parse_vorbis_comment_list(const uint8_t* data, size_t len, NativeId3Tags& out) {
     if (len < 4) return false;
     size_t off = 0;
-    uint32_t vendor_len = read_le32(data + off); off += 4;
+    uint32_t vendor_len = read_le32(data + off);
+    off += 4;
     if (off + vendor_len > len) return false;
     off += vendor_len;
     if (off + 4 > len) return false;
-    uint32_t count = read_le32(data + off); off += 4;
+    uint32_t count = read_le32(data + off);
+    off += 4;
     for (uint32_t i = 0; i < count; ++i) {
         if (off + 4 > len) return false;
-        uint32_t clen = read_le32(data + off); off += 4;
+        uint32_t clen = read_le32(data + off);
+        off += 4;
         if (off + clen > len) return false;
         const char* p = reinterpret_cast<const char*>(data + off);
         size_t eq = 0;
@@ -580,7 +652,10 @@ NativeId3Tags probe_flac_native(const fs::path& path) {
     long long offset = 4;
     for (int guard = 0; guard < 64; ++guard) { // sane bound on metadata block count
         uint8_t bhdr[4];
-        if (pread_at(fd, bhdr, 4, offset) != 4) { close_probe(fd); return result; } // truncated/corrupt
+        if (pread_at(fd, bhdr, 4, offset) != 4) {
+            close_probe(fd);
+            return result;
+        } // truncated/corrupt
         bool is_last = (bhdr[0] & 0x80) != 0;
         uint8_t block_type = bhdr[0] & 0x7F;
         uint32_t block_len = (uint32_t(bhdr[1]) << 16) | (uint32_t(bhdr[2]) << 8) | uint32_t(bhdr[3]);
@@ -616,8 +691,7 @@ namespace {
 // boundary. Returns false (bail to ffprobe) on anything that doesn't look
 // like a well-formed Ogg stream, or if two full packets aren't available
 // within the read cap.
-bool collect_first_two_ogg_packets(int fd, long long file_size,
-                                    std::vector<uint8_t>& packet0, std::vector<uint8_t>& packet1) {
+bool collect_first_two_ogg_packets(int fd, long long file_size, std::vector<uint8_t>& packet0, std::vector<uint8_t>& packet1) {
     constexpr long long kCap = 2 * 1024 * 1024;
     long long offset = 0;
     int packet_index = 0;
@@ -628,8 +702,7 @@ bool collect_first_two_ogg_packets(int fd, long long file_size,
         if (std::memcmp(page_hdr, "OggS", 4) != 0) return false;
         uint8_t num_segments = page_hdr[26];
         std::vector<uint8_t> seg_table(num_segments);
-        if (num_segments > 0 && pread_at(fd, seg_table.data(), num_segments, offset + 27) != num_segments)
-            return false;
+        if (num_segments > 0 && pread_at(fd, seg_table.data(), num_segments, offset + 27) != num_segments) return false;
         long long pos = offset + 27 + num_segments;
 
         size_t i = 0;
@@ -641,17 +714,25 @@ bool collect_first_two_ogg_packets(int fd, long long file_size,
                 uint8_t seg = seg_table[i++];
                 packet_len += seg;
                 pos += seg;
-                if (seg < 255) { terminated = true; break; }
+                if (seg < 255) {
+                    terminated = true;
+                    break;
+                }
             }
             if (packet_len > 0) {
                 size_t old_size = current.size();
                 current.resize(old_size + static_cast<size_t>(packet_len));
-                if (pread_at(fd, current.data() + old_size, static_cast<size_t>(packet_len), packet_start) != packet_len)
-                    return false;
+                if (pread_at(fd, current.data() + old_size, static_cast<size_t>(packet_len), packet_start) != packet_len) return false;
             }
             if (terminated) {
-                if (packet_index == 0) { packet0 = std::move(current); current.clear(); packet_index = 1; }
-                else if (packet_index == 1) { packet1 = std::move(current); return true; }
+                if (packet_index == 0) {
+                    packet0 = std::move(current);
+                    current.clear();
+                    packet_index = 1;
+                } else if (packet_index == 1) {
+                    packet1 = std::move(current);
+                    return true;
+                }
             }
             // else: packet continues on the next page -- keep accumulating into `current`
         }
@@ -667,7 +748,10 @@ NativeId3Tags probe_ogg_native(const fs::path& path) {
     int fd = open_for_probe(path);
     if (fd < 0) return result;
     long long file_size = file_size_of(fd);
-    if (file_size <= 0) { close_probe(fd); return result; }
+    if (file_size <= 0) {
+        close_probe(fd);
+        return result;
+    }
 
     std::vector<uint8_t> packet0, packet1;
     bool ok = collect_first_two_ogg_packets(fd, file_size, packet0, packet1);
@@ -681,8 +765,7 @@ NativeId3Tags probe_ogg_native(const fs::path& path) {
         return result;
     }
     if (packet0.size() >= 7 && packet0[0] == 0x01 && std::memcmp(packet0.data() + 1, "vorbis", 6) == 0) {
-        if (packet1.size() < 7 || packet1[0] != 0x03 || std::memcmp(packet1.data() + 1, "vorbis", 6) != 0)
-            return result;
+        if (packet1.size() < 7 || packet1[0] != 0x03 || std::memcmp(packet1.data() + 1, "vorbis", 6) != 0) return result;
         if (!parse_vorbis_comment_list(packet1.data() + 7, packet1.size() - 7, result)) return result;
         result.resolved = true;
         return result;
@@ -720,7 +803,7 @@ AtomRef find_atom(const uint8_t* buf, uint64_t len, const char name[4]) {
             atom_size = sz32;
         }
         if (atom_size < hdr_size || off + atom_size > len) break;
-        if (std::memcmp(buf + off + 4, name, 4) == 0) return { buf + off + hdr_size, atom_size - hdr_size };
+        if (std::memcmp(buf + off + 4, name, 4) == 0) return {buf + off + hdr_size, atom_size - hdr_size};
         off += atom_size;
     }
     return {};
@@ -733,7 +816,10 @@ NativeId3Tags probe_mp4_native(const fs::path& path) {
     int fd = open_for_probe(path);
     if (fd < 0) return result;
     long long file_size = file_size_of(fd);
-    if (file_size <= 0) { close_probe(fd); return result; }
+    if (file_size <= 0) {
+        close_probe(fd);
+        return result;
+    }
 
     // Walk top-level atoms looking for 'moov', skipping over everything
     // else (in particular 'mdat', the actual audio data, which can be the
@@ -763,13 +849,14 @@ NativeId3Tags probe_mp4_native(const fs::path& path) {
             uint64_t content_len = atom_size - hdr_size;
             uint64_t to_read = std::min<uint64_t>(content_len, kMoovCap);
             moov_buf.resize(to_read);
-            if (to_read > 0 &&
-                pread_at(fd, moov_buf.data(), to_read, offset + static_cast<long long>(hdr_size)) !=
-                    static_cast<long long>(to_read)) {
+            if (to_read > 0 && pread_at(fd, moov_buf.data(), to_read, offset + static_cast<long long>(hdr_size)) != static_cast<long long>(to_read)) {
                 close_probe(fd);
                 return result; // truncated read -- bail to ffprobe
             }
-            if (to_read < content_len) { close_probe(fd); return result; } // moov bigger than our cap -- bail
+            if (to_read < content_len) {
+                close_probe(fd);
+                return result;
+            } // moov bigger than our cap -- bail
             break;
         }
         offset += static_cast<long long>(atom_size);
@@ -778,12 +865,24 @@ NativeId3Tags probe_mp4_native(const fs::path& path) {
     if (moov_buf.empty()) return result; // no 'moov' found at all -- not a container we understand here
 
     AtomRef udta = find_atom(moov_buf.data(), moov_buf.size(), "udta");
-    if (!udta.data) { result.resolved = true; return result; } // valid moov, no iTunes-style tags at all
+    if (!udta.data) {
+        result.resolved = true;
+        return result;
+    } // valid moov, no iTunes-style tags at all
     AtomRef meta = find_atom(udta.data, udta.size, "meta");
-    if (!meta.data) { result.resolved = true; return result; }
-    if (meta.size < 4) { result.resolved = true; return result; } // 'meta' is a full box: 4 bytes version+flags first
+    if (!meta.data) {
+        result.resolved = true;
+        return result;
+    }
+    if (meta.size < 4) {
+        result.resolved = true;
+        return result;
+    } // 'meta' is a full box: 4 bytes version+flags first
     AtomRef ilst = find_atom(meta.data + 4, meta.size - 4, "ilst");
-    if (!ilst.data) { result.resolved = true; return result; }
+    if (!ilst.data) {
+        result.resolved = true;
+        return result;
+    }
 
     auto extract_text = [&](const char tag[4]) -> std::string {
         AtomRef item = find_atom(ilst.data, ilst.size, tag);
@@ -792,15 +891,19 @@ NativeId3Tags probe_mp4_native(const fs::path& path) {
         if (!data_atom.data || data_atom.size < 8) return {};
         uint32_t type_indicator = read_be32(data_atom.data);
         if (type_indicator != 1) return {}; // not plain UTF-8 text -- skip rather than misdecode
-        return std::string(reinterpret_cast<const char*>(data_atom.data + 8),
-                            static_cast<size_t>(data_atom.size - 8));
+        return std::string(reinterpret_cast<const char*>(data_atom.data + 8), static_cast<size_t>(data_atom.size - 8));
     };
 
-    result.title = extract_text("\xA9" "nam");
-    result.artist = extract_text("\xA9" "ART");
-    result.album = extract_text("\xA9" "alb");
-    result.genre = extract_text("\xA9" "gen");
-    result.year = year_from_tag(extract_text("\xA9" "day")); // MP4/M4A stores the year in ©day
+    result.title = extract_text("\xA9"
+                                "nam");
+    result.artist = extract_text("\xA9"
+                                 "ART");
+    result.album = extract_text("\xA9"
+                                "alb");
+    result.genre = extract_text("\xA9"
+                                "gen");
+    result.year = year_from_tag(extract_text("\xA9"
+                                             "day")); // MP4/M4A stores the year in ©day
     result.resolved = true;
     return result;
 }
@@ -884,7 +987,9 @@ uint32_t probe_duration_native(const fs::path& path) {
         close_probe(fd);
         return 0;
     }
-    struct { long long st_size; } st{size};   // keeps the parser calls below unchanged
+    struct {
+        long long st_size;
+    } st{size};   // keeps the parser calls below unchanged
 
     uint32_t duration = 0;
     std::string ext = ascii_lower_str(path_utf8(path.extension()));
@@ -926,4 +1031,4 @@ float replaygain_lufs_native(const fs::path& path) {
     return std::isnan(t.rg_gain_db) ? t.rg_gain_db : -18.0f - t.rg_gain_db;   // ReplayGain 2.0 reference: -18 LUFS
 }
 
-} // namespace muisc
+} // namespace mousiki

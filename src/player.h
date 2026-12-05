@@ -18,10 +18,15 @@
 #include "time_stretch.h"
 #include "audio_fade.h"
 
-namespace muisc {
+namespace mousiki {
 
 // The song fade options as the audio thread uses them (len in frames at the rate in use, thr linear).
-struct FadeSnap { bool on = false, in = false, out = false, cross = false, trim = false; int curve = 0, thr_db = -60; long long len = 0; float thr = 0.001f; };
+struct FadeSnap {
+    bool on = false, in = false, out = false, cross = false, trim = false;
+    int curve = 0, thr_db = -60;
+    long long len = 0;
+    float thr = 0.001f;
+};
 
 // Plays back a StreamingPcm buffer (mono or stereo) through a real audio device via
 // miniaudio, using the backend pinned in audio_backend.h
@@ -60,8 +65,8 @@ public:
     // time-domain feed for the lyrics panel's oscilloscope (independent
     // of fft_sink, so one can exist without the other).
     // `start_paused`: the device opens paused (silence from the first callback on; resume() starts it).
-    bool play(std::shared_ptr<StreamingPcm> pcm, double start_sec, int volume_pct,
-              FftVisualizer* fft_sink = nullptr, OscilloscopeVisualizer* scope_sink = nullptr, bool start_paused = false);
+    bool play(std::shared_ptr<StreamingPcm> pcm, double start_sec, int volume_pct, FftVisualizer* fft_sink = nullptr,
+              OscilloscopeVisualizer* scope_sink = nullptr, bool start_paused = false);
 
     void pause();
     void resume();
@@ -119,7 +124,10 @@ public:
     // track is handed over by the gapless machinery, App makes it prepare it whatever Gapless says); len_ms: how long a fade lasts; curve:
     // audio_fade.h Curve; trim: the silence at the start and the end of a track is cut (the fades and the crossfade then work on the audible
     // part), thr_db: what counts as silence (dBFS). Atomics only -- callable from any thread, takes effect within a block.
-    struct FadeOptions { bool enabled = false, in = false, out = false, cross = false, trim = false; int len_ms = 4000, curve = 0, thr_db = -60; };
+    struct FadeOptions {
+        bool enabled = false, in = false, out = false, cross = false, trim = false;
+        int len_ms = 4000, curve = 0, thr_db = -60;
+    };
     void set_fade_options(const FadeOptions& o);
     // Main thread, once per frame: measures the silence at the ends of the playing and the handed-over track as soon as their audio is decoded.
     void service_trim();
@@ -210,7 +218,8 @@ private:
     bool switch_unreported_ = false;            // a switch committed (by any of the calls) that take_switch() has not reported yet; mutex_
     static void render(Player* self, StreamingPcm* pcm, float* out, ma_uint32 frame_count, bool may_finish = true);
     FadeSnap fade_snap(int sr) const;   // the fade options as one snapshot for the audio thread
-    static float norm_target_for(const Player* self, const StreamingPcm& p, bool fold_to_mono);   // the loudness gain this track gets (1 without normalisation / measurement)
+    static float norm_target_for(const Player* self, const StreamingPcm& p,
+                                 bool fold_to_mono);   // the loudness gain this track gets (1 without normalisation / measurement)
     std::atomic<bool> fo_enabled_{false}, fo_in_{false}, fo_out_{false}, fo_cross_{false}, fo_trim_{false};
     std::atomic<int> fo_len_ms_{4000}, fo_curve_{0}, fo_thr_db_{-60};
     bool entered_by_xf_ = false;   // audio thread: the playing track came in through a crossfade (no fade in on top of it)
@@ -261,4 +270,4 @@ private:
     static void data_callback_impl(ma_device* device, void* output, const void* input, ma_uint32 frame_count);
 };
 
-} // namespace muisc
+} // namespace mousiki

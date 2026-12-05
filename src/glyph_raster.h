@@ -26,7 +26,7 @@
 // pixel font can draw itself.
 // ---------------------------------------------------------------------------
 
-namespace muisc {
+namespace mousiki {
 
 struct RasterGlyph {
     int w = 0;                    // cell width in dots (the advance, never 0 for a real character)
@@ -44,4 +44,4 @@ std::string glyph_font_path();
 // Results are cached per (code point, h).
 bool glyph_rasterize(char32_t cp, int h, RasterGlyph& out);
 
-}  // namespace muisc
+}  // namespace mousiki

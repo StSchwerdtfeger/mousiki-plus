@@ -1,0 +1,49 @@
+# The layout of the C++ sources (clang-format 18). Format a file you changed with:  clang-format -i --style=file <file>
+# Comments are not reflowed and includes are not sorted (some headers depend on their order). A table laid out in columns can
+# keep its columns between  // clang-format off  and  // clang-format on .
+Language: Cpp
+Standard: c++17
+BasedOnStyle: LLVM
+IndentWidth: 4
+ContinuationIndentWidth: 4
+ColumnLimit: 160
+AccessModifierOffset: -4
+NamespaceIndentation: None
+FixNamespaceComments: false
+PointerAlignment: Left
+DerivePointerAlignment: false
+ReferenceAlignment: Left
+ReflowComments: false
+SortIncludes: Never
+IncludeBlocks: Preserve
+AllowShortFunctionsOnASingleLine: All
+AllowShortBlocksOnASingleLine: Always
+AllowShortIfStatementsOnASingleLine: AllIfsAndElse
+AllowShortLoopsOnASingleLine: true
+AllowShortLambdasOnASingleLine: All
+AllowShortCaseLabelsOnASingleLine: true
+AllowShortEnumsOnASingleLine: true
+BreakBeforeBraces: Attach
+IndentCaseLabels: true
+AlignTrailingComments:
+  Kind: Leave
+SpacesBeforeTrailingComments: 1
+AlignConsecutiveAssignments: None
+AlignConsecutiveDeclarations: None
+AlignConsecutiveMacros: None
+AlignEscapedNewlines: DontAlign
+AlignOperands: DontAlign
+AlignAfterOpenBracket: Align
+BinPackArguments: true
+BinPackParameters: true
+Cpp11BracedListStyle: true
+MaxEmptyLinesToKeep: 2
+KeepEmptyLinesAtTheStartOfBlocks: true
+SpaceAfterTemplateKeyword: true
+AlwaysBreakTemplateDeclarations: MultiLine
+PenaltyBreakComment: 1000
+PenaltyExcessCharacter: 100
+PPIndentWidth: -1
+IndentPPDirectives: None
+InsertNewlineAtEOF: true
+LineEnding: LF

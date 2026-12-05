@@ -9,7 +9,7 @@
 #include <string>
 #include <system_error>
 
-namespace muisc {
+namespace mousiki {
 
 inline std::filesystem::path scripts_file_from_env(const std::string& filename) {
     namespace fs = std::filesystem;
@@ -18,7 +18,8 @@ inline std::filesystem::path scripts_file_from_env(const std::string& filename) 
     if (filename.empty() || filename.find_first_of("/\\") != std::string::npos || filename == "..") return {};
     const fs::path dir = path_from_utf8(env);
     if (!dir.is_absolute()) return {};
-    for (const fs::path& part : dir) if (part == "..") return {};
+    for (const fs::path& part : dir)
+        if (part == "..") return {};
     std::error_code ec;
     if (!fs::is_directory(dir, ec) || ec) return {};
     const fs::path file = dir / filename;
@@ -28,4 +29,4 @@ inline std::filesystem::path scripts_file_from_env(const std::string& filename) 
     return ec ? fs::path() : canon;
 }
 
-}  // namespace muisc
+}  // namespace mousiki

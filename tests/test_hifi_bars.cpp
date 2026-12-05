@@ -6,11 +6,12 @@
 #include <cmath>
 #include <thread>
 
-using namespace muisc;
+using namespace mousiki;
 
 static int argmax(const std::vector<float>& v) {
     int b = 0;
-    for (size_t i = 1; i < v.size(); ++i) if (v[i] > v[static_cast<size_t>(b)]) b = static_cast<int>(i);
+    for (size_t i = 1; i < v.size(); ++i)
+        if (v[i] > v[static_cast<size_t>(b)]) b = static_cast<int>(i);
     return b;
 }
 
@@ -42,7 +43,14 @@ TEST(hifi_rows_draw_braille_columns_with_the_bass_in_the_middle) {
     HifiBars h;
     feed_tones(h, 220.0, 0.0);   // only the left channel
     HifiView v;
-    v.cells = 40; v.rows = 4; v.resolution = 0; v.channels = 0; v.fluidity = 1; v.degradation = 10; v.viscosity = 0; v.dt = 0.5;
+    v.cells = 40;
+    v.rows = 4;
+    v.resolution = 0;
+    v.channels = 0;
+    v.fluidity = 1;
+    v.degradation = 10;
+    v.viscosity = 0;
+    v.dt = 0.5;
     const auto grad = [](float) { return std::string("\x1b[38;2;1;2;3m"); };
     const auto hei = [](float) { return std::string("\x1b[38;2;9;9;9m"); };
     auto rows = hifi_rows(h, v, grad, hei);
@@ -52,9 +60,25 @@ TEST(hifi_rows_draw_braille_columns_with_the_bass_in_the_middle) {
     int cell = 0, first = -1, last = -1;
     for (size_t i = 0; i < bottom.size();) {
         const unsigned char c = static_cast<unsigned char>(bottom[i]);
-        if (c == 0x1b) { while (i < bottom.size() && bottom[i] != 'm' && bottom[i] != '[') ++i; if (bottom[i] == '[') while (i < bottom.size() && bottom[i] != 'm') ++i; ++i; continue; }
-        if (c == ' ') { ++cell; ++i; continue; }
-        if (c >= 0xE0) { if (first < 0) first = cell; last = cell; ++cell; i += 3; continue; }
+        if (c == 0x1b) {
+            while (i < bottom.size() && bottom[i] != 'm' && bottom[i] != '[') ++i;
+            if (bottom[i] == '[')
+                while (i < bottom.size() && bottom[i] != 'm') ++i;
+            ++i;
+            continue;
+        }
+        if (c == ' ') {
+            ++cell;
+            ++i;
+            continue;
+        }
+        if (c >= 0xE0) {
+            if (first < 0) first = cell;
+            last = cell;
+            ++cell;
+            i += 3;
+            continue;
+        }
         ++i;
     }
     CHECK(first >= 0);
@@ -78,12 +102,15 @@ TEST(bars_behavior_presets_and_the_values_of_each_style) {
     CHECK_EQ(bars_preset_of(5, 5, 5), kBarsCustom);
     Settings s;
     s.bars_style = 0;
-    s.bar_fluidity() = 2; s.bar_degradation() = 9; s.bar_viscosity() = 1;   // Classic: lively
+    s.bar_fluidity() = 2;
+    s.bar_degradation() = 9;
+    s.bar_viscosity() = 1;   // Classic: lively
     CHECK_EQ(s.visualizer_fluidity, 2);
     CHECK_EQ(s.hifi_fluidity, 10);                          // Hi-Fi keeps its own values
     s.bars_style = 1;
     CHECK_EQ(bars_preset_of(s.bar_fluidity(), s.bar_degradation(), s.bar_viscosity()), 1);
-    s.bar_degradation() = 2; s.bar_viscosity() = 8;         // Hi-Fi: slow
+    s.bar_degradation() = 2;
+    s.bar_viscosity() = 8;         // Hi-Fi: slow
     CHECK_EQ(s.hifi_degradation, 2);
     CHECK_EQ(s.visualizer_degradation_speed, 9);            // Classic is untouched
 }

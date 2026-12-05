@@ -19,7 +19,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 class TimeStretch {
 public:
@@ -34,7 +34,8 @@ public:
         delta_ = std::max(8, static_cast<int>(0.012 * sr));         // how far a grain may move to fit
         win_.resize(static_cast<size_t>(n_));
         constexpr double kPi = 3.14159265358979323846;
-        for (int j = 0; j < n_; ++j) win_[static_cast<size_t>(j)] = static_cast<float>(0.5 - 0.5 * std::cos(2.0 * kPi * j / n_));   // periodic Hann: two at half overlap add up to 1
+        for (int j = 0; j < n_; ++j)
+            win_[static_cast<size_t>(j)] = static_cast<float>(0.5 - 0.5 * std::cos(2.0 * kPi * j / n_));   // periodic Hann: two at half overlap add up to 1
         ola_l_.assign(static_cast<size_t>(n_), 0.0f);
         ola_r_.assign(static_cast<size_t>(n_), 0.0f);
         nat_.assign(static_cast<size_t>(ha_), 0.0f);
@@ -55,16 +56,24 @@ public:
 
     // One output frame (left / right) at `speed`. False (and silence) when the source frames for the next grain are not
     // there yet: nothing moves on then, the same frame is asked for again later.
-    template <class Avail, class Sample>
-    bool next(double speed, Avail&& avail, Sample&& sample, float& l, float& r) {
-        if (n_ == 0) { l = r = 0.0f; return false; }
+    template <class Avail, class Sample> bool next(double speed, Avail&& avail, Sample&& sample, float& l, float& r) {
+        if (n_ == 0) {
+            l = r = 0.0f;
+            return false;
+        }
         if (out_ >= ha_) {
             speed = std::clamp(speed, kMinSpeed, kMaxSpeed);
             const long long target = static_cast<long long>(std::llround(nominal_));
             const long long nat = prev_ + ha_;   // where the previous grain would naturally go on
             long long lo = target - delta_, hi = target + delta_ + n_;
-            if (have_prev_) { lo = std::min(lo, nat); hi = std::max(hi, nat + ha_); }
-            if (!avail(lo, hi)) { l = r = 0.0f; return false; }
+            if (have_prev_) {
+                lo = std::min(lo, nat);
+                hi = std::max(hi, nat + ha_);
+            }
+            if (!avail(lo, hi)) {
+                l = r = 0.0f;
+                return false;
+            }
             const long long s = have_prev_ ? best_start(target, nat, sample) : target;
             // the second half of the last grain moves to the front; the new grain is added over it
             for (int j = 0; j < ha_; ++j) {
@@ -97,8 +106,7 @@ public:
 
 private:
     // The start within target +/- delta whose first half-grain looks most like the natural continuation of the previous grain.
-    template <class Sample>
-    long long best_start(long long target, long long nat, Sample& sample) {
+    template <class Sample> long long best_start(long long target, long long nat, Sample& sample) {
         auto mono = [&](long long i) { return 0.5f * (sample(i, 0) + sample(i, 1)); };
         for (int j = 0; j < ha_; ++j) nat_[static_cast<size_t>(j)] = mono(nat + j);
         const int span = ha_ + 2 * delta_;
@@ -119,14 +127,20 @@ private:
         double best_score = -1e300;
         for (int d = -delta_; d <= delta_; d += kCoarse) {
             const double sc = score(d, kCoarse);
-            if (sc > best_score) { best_score = sc; best = d; }
+            if (sc > best_score) {
+                best_score = sc;
+                best = d;
+            }
         }
         const int lo = std::max(-delta_, best - kCoarse + 1), hi = std::min(delta_, best + kCoarse - 1);
         best_score = -1e300;
         int fine = best;
         for (int d = lo; d <= hi; ++d) {
             const double sc = score(d, 2);
-            if (sc > best_score) { best_score = sc; fine = d; }
+            if (sc > best_score) {
+                best_score = sc;
+                fine = d;
+            }
         }
         return target + fine;
     }
@@ -148,4 +162,4 @@ inline std::string speed_label(double speed) {
     return s + "x";
 }
 
-} // namespace muisc
+} // namespace mousiki

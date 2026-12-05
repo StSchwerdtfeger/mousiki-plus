@@ -4,7 +4,7 @@
 #include <cmath>
 #include <cstring>
 
-namespace muisc {
+namespace mousiki {
 
 std::string strip_csi(const std::string& s) {
     std::string plain;
@@ -31,8 +31,8 @@ void preview_chord_frames(double& t, size_t n, std::vector<float>& lr) {
     }
 }
 
-PanePreview pane_preview(int style, int w, const char* name1, const char* name2, const char* name3, const panestyle::Glyphs& g,
-                         const std::string& border, const std::string& border_bottom, const std::string& label_on, const std::string& label_off) {
+PanePreview pane_preview(int style, int w, const char* name1, const char* name2, const char* name3, const panestyle::Glyphs& g, const std::string& border,
+                         const std::string& border_bottom, const std::string& label_on, const std::string& label_off) {
     PanePreview out;
     style = std::clamp(style, 0, panestyle::kStyles - 1);
     const bool split = panestyle::split(style);
@@ -41,18 +41,34 @@ PanePreview pane_preview(int style, int w, const char* name1, const char* name2,
     if (c1 >= 0) walls.push_back(c1);
     if (c2 >= 0) walls.push_back(c2);
     const std::string bar = panestyle::wall(g, border), mid = panestyle::wall(g, style, border);
-    const int b1 = split ? c1 : w / 4, b2 = c2 >= 0 ? c2 : (c1 >= 0 ? c1 + (w - 1 - c1) / 2 : w * 5 / 8);   // (where the names are centred: between the walls; two panes: meta data and lyrics / viz share the second box)
-    const struct { int from, to; const char* text; } names[] = {{1, b1, name1}, {b1 + 1, b2, name2}, {b2 + 1, w - 1, name3}};
+    const int b1 = split ? c1 : w / 4,
+              b2 = c2 >= 0
+        ? c2
+        : (c1 >= 0 ? c1 + (w - 1 - c1) / 2
+                   : w * 5 / 8);   // (where the names are centred: between the walls; two panes: meta data and lyrics / viz share the second box)
+    const struct {
+        int from, to;
+        const char* text;
+    } names[] = {{1, b1, name1}, {b1 + 1, b2, name2}, {b2 + 1, w - 1, name3}};
     out.rows.push_back(panestyle::row(g, style, true, w, walls, border));
     for (int r = 0; r < 3; ++r) {
         std::string line = bar;
         for (int c = 1; c < w - 1; ++c) {
-            if (c == c1 || c == c2) { line += mid; continue; }
-            bool placed = false;
-            if (r == 1) for (const auto& n : names) {
-                const int len = static_cast<int>(std::strlen(n.text)), start = n.from + std::max(0, (n.to - n.from - len) / 2);
-                if (c == start && start + len <= n.to) { line += label_on + n.text + label_off; c += len - 1; placed = true; break; }
+            if (c == c1 || c == c2) {
+                line += mid;
+                continue;
             }
+            bool placed = false;
+            if (r == 1)
+                for (const auto& n : names) {
+                    const int len = static_cast<int>(std::strlen(n.text)), start = n.from + std::max(0, (n.to - n.from - len) / 2);
+                    if (c == start && start + len <= n.to) {
+                        line += label_on + n.text + label_off;
+                        c += len - 1;
+                        placed = true;
+                        break;
+                    }
+                }
             if (!placed) line += ' ';
         }
         out.rows.push_back(line + bar);
@@ -63,4 +79,4 @@ PanePreview pane_preview(int style, int w, const char* name1, const char* name2,
     return out;
 }
 
-}  // namespace muisc
+}  // namespace mousiki

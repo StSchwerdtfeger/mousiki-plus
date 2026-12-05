@@ -21,7 +21,7 @@
 #include "process_util.h"
 #include "video_fx.h"
 
-namespace muisc {
+namespace mousiki {
 
 struct VideoFrame {
     int w = 0, h = 0;
@@ -76,7 +76,9 @@ public:
     // What the picture is doing while there is no frame: "starting ..." or why it failed ("ffmpeg: ..."); "" once a frame was shown.
     std::string status();
     size_t queued();                  // decoded pictures waiting to be shown (the buffer ahead of the picture)
-    uint64_t decoded_total() const { return decoded_total_.load(std::memory_order_relaxed); }   // pictures the decoder has delivered since the start of the program
+    uint64_t decoded_total() const {
+        return decoded_total_.load(std::memory_order_relaxed);
+    }   // pictures the decoder has delivered since the start of the program
     int frames_per_second() const;   // the rate the decoder runs at (25, or the video's own up to 60)
 
     // ---- turning a frame into something the terminal shows (pure functions, tested) ----
@@ -97,10 +99,15 @@ public:
     //              flash of inverted colours; in between a light scanline look
     // Deterministic for the same frame / time (tested); no allocations beyond one copy of the frame.
     // `prev`: the frame shown before this one (the interlace look combs where the two differ; nullptr = none).
-    static void apply_fx(VideoFrame& f, int fx, double t, bool braille = false, const VideoFxGradient* grad = nullptr, const VideoFrame* prev = nullptr, int dither = 0, int base = 0, int contrast = kFxContrastDefault);   // dither: 0 auto, else a pattern of video_fx.h; base: the base layer of the tube looks (video_fx.h); contrast: the Effect Contrast (video_fx.h; only the Gradient look reads it here, the tone of the others is applied by apply_look)
+    static void apply_fx(
+        VideoFrame& f, int fx, double t, bool braille = false, const VideoFxGradient* grad = nullptr, const VideoFrame* prev = nullptr, int dither = 0,
+        int base = 0,
+        int contrast =
+            kFxContrastDefault); // dither: 0 auto, else a pattern of video_fx.h; base: the base layer of the tube looks (video_fx.h); contrast: the Effect Contrast (video_fx.h; only the Gradient look reads it here, the tone of the others is applied by apply_look)
     // The grade: contrast (0..100 %: 0 = as it is, 100 = 2.5 times the distance from the middle grey), colours (0 = greyscale .. 100 = as they
     // are) and chromatic aberration (0 off .. 3 strong: red and blue are pushed apart, more towards the corners).
-    static void apply_grade(VideoFrame& f, int contrast, int colors, int chroma, int brightness = 50);   // brightness 0..100: 50 = as it is, lower darker, higher brighter (a gamma curve: black and white stay)
+    static void apply_grade(VideoFrame& f, int contrast, int colors, int chroma,
+                            int brightness = 50); // brightness 0..100: 50 = as it is, lower darker, higher brighter (a gamma curve: black and white stay)
     // The whole look: the grade, then the effect.
     // How many threads share the rows of the looks: 0 = automatic (half of the cores, at most 4; MOUSIKI_FX_THREADS= overrides), 1 = none.
     static void set_fx_threads(int n);
@@ -114,23 +121,26 @@ public:
     const VideoFrame* current_frame() const { return cur_valid_ && cur_.w > 0 ? &cur_ : nullptr; }
     // A test picture of w x h pixels (colour bars, a grey ramp, a hue sweep, a lit disc): what the effect preview shows when there is no video.
     static VideoFrame test_card(int w, int h);
-    static void quantize(const VideoFrame& f, std::vector<uint8_t>& hue, std::vector<uint8_t>& level, int dither = 0);   // (dither: see apply_fx)
+    static void quantize(const VideoFrame& f, std::vector<uint8_t>& hue, std::vector<uint8_t>& level, int dither = 0); // (dither: see apply_fx)
     static const std::vector<std::array<uint8_t, 3>>& palette();
     // Palette picture with the colours taken from the picture itself (the MilkDrop visuals on Sixel): up to `ncol` (<= 240) colours by
     // median cut over a 5-bit-per-channel histogram, written to `pal` (`hue` indexes it); each pixel takes the nearest of them after a
     // blue-noise nudge of half a histogram step (no bands). A picture of few hues gets them all, so its gradients stay smooth.
-    static void quantize_adaptive(const VideoFrame& f, std::vector<uint8_t>& hue, std::vector<uint8_t>& level,
-                                  std::array<std::array<uint8_t, 3>, 256>& pal, int ncol = 240);
+    static void quantize_adaptive(const VideoFrame& f, std::vector<uint8_t>& hue, std::vector<uint8_t>& level, std::array<std::array<uint8_t, 3>, 256>& pal,
+                                  int ncol = 240);
     // Braille: `cols` x `rows` cells from a frame that has (cols * 2) x (rows * 4) dots. Each cell: the dot mask (0x2800 + mask) and the
     // mean brightness 0..255 of its dots.
-    struct Cell { uint8_t mask = 0; uint8_t level = 0; };
+    struct Cell {
+        uint8_t mask = 0;
+        uint8_t level = 0;
+    };
     static std::vector<std::vector<Cell>> braille(const VideoFrame& f, int cols, int rows);
 
 private:
-    static constexpr int kFps = 25;   // (Video Frame Rate 25: the rate every video was decoded at before there was a choice)
+    static constexpr int kFps = 25; // (Video Frame Rate 25: the rate every video was decoded at before there was a choice)
     int rate_mode_ = 25, run_rate_mode_ = 25;
-    int src_num_ = 0, src_den_ = 0;     // the video's own rate (r_frame_rate; 0 = not known)
-    int run_num_ = 25, run_den_ = 1;    // the rate of the running decoder
+    int src_num_ = 0, src_den_ = 0; // the video's own rate (r_frame_rate; 0 = not known)
+    int run_num_ = 25, run_den_ = 1; // the rate of the running decoder
     void start(double from, bool keep_picture = false);
     void run(uint64_t gen, double from, int w, int h);
     void halt();
@@ -143,40 +153,40 @@ private:
     std::mutex m_;
     std::atomic<uint64_t> decoded_total_{0};
     std::condition_variable cv_;
-    std::deque<VideoFrame> q_;         // decoded, not shown yet
-    VideoFrame prev_;                  // the one before it (for the interlace look)
+    std::deque<VideoFrame> q_; // decoded, not shown yet
+    VideoFrame prev_; // the one before it (for the interlace look)
     bool prev_valid_ = false;
-    VideoFrame cur_;                   // the frame on screen
+    VideoFrame cur_; // the frame on screen
     bool cur_valid_ = false;
     bool cur_returned_ = false;
-    bool cur_stale_ = false;           // cur_ is the picture from before a restart: it stays on screen until the first new frame replaces it
-    uint64_t gen_ = 0;                 // a restart bumps it: a thread of an older generation ends
+    bool cur_stale_ = false; // cur_ is the picture from before a restart: it stays on screen until the first new frame replaces it
+    uint64_t gen_ = 0; // a restart bumps it: a thread of an older generation ends
     bool eof_ = false;
     std::thread th_;
     std::unique_ptr<ChildProcess> child_;
     std::mutex child_m_;
     int run_w_ = 0, run_h_ = 0;
     bool sharp_ = false, run_sharp_ = false;
-    size_t buffer_bytes_ = 32u << 20;   // (guarded by m_)
+    size_t buffer_bytes_ = 32u << 20; // (guarded by m_)
     double run_from_ = 0.0;
     // The decoder keeps the LARGEST size asked for (the big overlay after the main screen, or the other way round): a smaller size is
     // the same decoded frame averaged down (scaled_), so switching between the two needs no restart -- no wait for ffmpeg, no frame that
     // moves. Only when a much smaller size has been the only one asked for for a long time the decoder is started again at that size.
-    VideoFrame scaled_;                // cur_ averaged down to scaled_w_ x scaled_h_ (valid while scaled_valid_)
+    VideoFrame scaled_; // cur_ averaged down to scaled_w_ x scaled_h_ (valid while scaled_valid_)
     bool scaled_valid_ = false;
     std::chrono::steady_clock::time_point oversize_since_{};
     // After a restart that only changed the size (the picture stays): the frames of the new decoder start a little before the one on
     // screen and the one that looks most like it (a pixel compare at the smaller of the two sizes) takes its place, so a paused video does not move by a frame.
     bool match_active_ = false;
-    VideoFrame match_ref_;             // the picture that was on screen (compared with the first frames of the new decoder)
+    VideoFrame match_ref_; // the picture that was on screen (compared with the first frames of the new decoder)
     double match_pts_ = 0.0;
-    int pend_w_ = 0, pend_h_ = 0;      // a new size waiting to stay the same for a moment before the decoder restarts
+    int pend_w_ = 0, pend_h_ = 0; // a new size waiting to stay the same for a moment before the decoder restarts
     std::chrono::steady_clock::time_point pend_since_{};
     std::chrono::steady_clock::time_point restarted_at_{};
     bool running_ = false;
-    std::string note_;                 // (guarded by m_) why there is no frame
+    std::string note_; // (guarded by m_) why there is no frame
     uint64_t frames_decoded_ = 0;
     std::chrono::steady_clock::time_point started_at_;
 };
 
-}  // namespace muisc
+} // namespace mousiki

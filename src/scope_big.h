@@ -15,7 +15,7 @@
 #include <vector>
 #include "scope_metrics.h"
 
-namespace muisc {
+namespace mousiki {
 
 // kind 0 = XY, 1 = YT. The braille pattern of the grid for every cell of a cols x rows pane. `xdiv` / `ydiv` = the divisions
 // across the width / height (the lines between them are dotted); both pictures are drawn as a box with a solid frame:
@@ -37,15 +37,18 @@ inline std::vector<std::vector<uint8_t>> scope_grid_cells(int cols, int rows, in
     const float cx = (pw - 1) * 0.5f, cy = (ph - 1) * 0.5f;
     auto hline = [&](float y, int x0, int x1, bool solid) {
         const int yy = static_cast<int>(std::lround(y));
-        for (int x = x0; x <= x1; ++x) if (solid || (x % 4) == 0) dot(x, yy);
+        for (int x = x0; x <= x1; ++x)
+            if (solid || (x % 4) == 0) dot(x, yy);
     };
     auto vline = [&](float x, int y0, int y1, bool solid) {
         const int xx = static_cast<int>(std::lround(x));
-        for (int y = y0; y <= y1; ++y) if (solid || (y % 2) == 0) dot(xx, y);
+        for (int y = y0; y <= y1; ++y)
+            if (solid || (y % 2) == 0) dot(xx, y);
     };
     const float amp_y = (kind == 0 ? (std::min(pw, ph) - 1) : (ph - 1)) * 0.5f * 0.94f;
     float amp_x;
-    if (kind == 0) amp_x = amp_y; else amp_x = cx;   // XY: the square; YT: the whole width
+    if (kind == 0) amp_x = amp_y;
+    else amp_x = cx;   // XY: the square; YT: the whole width
     const int x0 = static_cast<int>(std::lround(cx - amp_x)), x1 = static_cast<int>(std::lround(cx + amp_x));
     const int y0 = static_cast<int>(std::lround(cy - amp_y)), y1 = static_cast<int>(std::lround(cy + amp_y));
     for (int i = 1; i < ydiv; ++i) hline(cy - amp_y + 2.0f * amp_y * static_cast<float>(i) / static_cast<float>(ydiv), x0, x1, false);
@@ -72,7 +75,9 @@ inline std::vector<uint8_t> scope_grid_pixels(int w, int h, int cols, int rows, 
     auto px_of = [&](float dot) { return static_cast<int>(std::lround((dot + 0.5f) * sx - 0.5f)); };
     auto py_of = [&](float dot) { return static_cast<int>(std::lround((dot + 0.5f) * sy - 0.5f)); };
     const int thick = h >= 240 ? 2 : 1;
-    auto put = [&](int x, int y) { if (x >= 0 && y >= 0 && x < w && y < h) g[static_cast<size_t>(y) * w + x] = 1; };
+    auto put = [&](int x, int y) {
+        if (x >= 0 && y >= 0 && x < w && y < h) g[static_cast<size_t>(y) * w + x] = 1;
+    };
     auto hline = [&](int y, int x0, int x1, bool solid) {
         const int t = solid ? thick : 1;
         for (int x = x0; x <= x1; ++x) {
@@ -112,8 +117,8 @@ inline void scope_put_braille(std::string& out, uint8_t pattern) {
 // One pane as `rows` lines of exactly `cols` columns. `p.mode` decides what it shows (the caller sets 1 for the YT pane, 0 for XY).
 // color_of(cell_x, cols, hue, k) returns the escape sequence for a trace cell: k = 0.30 .. 1.00 is its brightness.
 template <class Scope, class ColorFn>
-std::vector<std::string> scope_big_pane(Scope& sc, const typename Scope::Params& p, int cols, int rows, bool grid, int kind,
-                                        const std::string& grid_ansi, ColorFn color_of, int xdiv = 4, int ydiv = 4) {
+std::vector<std::string> scope_big_pane(Scope& sc, const typename Scope::Params& p, int cols, int rows, bool grid, int kind, const std::string& grid_ansi,
+                                        ColorFn color_of, int xdiv = 4, int ydiv = 4) {
     std::vector<std::string> out;
     if (cols <= 0 || rows <= 0) return out;
     const auto cells = sc.render(cols, rows, p);
@@ -125,10 +130,16 @@ std::vector<std::string> scope_big_pane(Scope& sc, const typename Scope::Params&
             if (c.braille != 0) {
                 const float lvl = std::round(c.level / 255.0f * 7.0f) / 7.0f;   // 8 brightness steps keep the escape traffic small
                 const std::string a = color_of(tx, cols, c.hue, 0.30f + 0.70f * lvl);
-                if (a != last) { line += a; last = a; }
+                if (a != last) {
+                    line += a;
+                    last = a;
+                }
                 scope_put_braille(line, c.braille);
             } else if (grid && gc[static_cast<size_t>(ty)][static_cast<size_t>(tx)] != 0) {
-                if (grid_ansi != last) { line += grid_ansi; last = grid_ansi; }
+                if (grid_ansi != last) {
+                    line += grid_ansi;
+                    last = grid_ansi;
+                }
                 scope_put_braille(line, gc[static_cast<size_t>(ty)][static_cast<size_t>(tx)]);
             } else line += ' ';
         }
@@ -228,7 +239,10 @@ inline std::string scope_xlabels(int cols, int kind, double ms, int xdiv = 8, in
             const int px = static_cast<int>(std::lround(cx - amp + 2.0f * amp * static_cast<float>(i) / static_cast<float>(xdiv)));
             const int start = std::clamp(px / 2 - len / 2, 0, std::max(0, cols - len));
             if (start < free_from || start + len > cols) fit = false;
-            else { marks.emplace_back(start, t); free_from = start + len + 1; }
+            else {
+                marks.emplace_back(start, t);
+                free_from = start + len + 1;
+            }
         }
         if (!fit && step < xdiv) continue;
         if (!fit) marks.clear();
@@ -250,7 +264,8 @@ struct ScopeBigInfo {
 
 // The first of `cands` (longest first) that fits in `w` columns; the last one cut when none does.
 inline std::string scope_pick_head(const std::vector<std::string>& cands, int w) {
-    for (const std::string& c : cands) if (static_cast<int>(c.size()) <= w) return c;
+    for (const std::string& c : cands)
+        if (static_cast<int>(c.size()) <= w) return c;
     return cands.empty() ? std::string() : cands.back().substr(0, static_cast<size_t>(std::max(0, w)));
 }
 
@@ -260,12 +275,15 @@ inline std::string scope_head_yt(const ScopeBigInfo& in, int w) {
     std::string main_t, paren;
     if (in.m.yt_time_unit == 1) {
         main_t = std::to_string(in.samples) + " samp.";
-        std::snprintf(b, sizeof b, " (%.1f ms)", in.ms); paren = b;
+        std::snprintf(b, sizeof b, " (%.1f ms)", in.ms);
+        paren = b;
     } else if (in.m.yt_time_unit == 2) {
-        std::snprintf(b, sizeof b, "%.2f ms/div", in.ms / std::max(1, in.m.yt_time_div)); main_t = b;
+        std::snprintf(b, sizeof b, "%.2f ms/div", in.ms / std::max(1, in.m.yt_time_div));
+        main_t = b;
         paren = " (" + std::to_string(in.m.yt_time_div) + " div)";
     } else {
-        std::snprintf(b, sizeof b, "%.1f ms", in.ms); main_t = b;
+        std::snprintf(b, sizeof b, "%.1f ms", in.ms);
+        main_t = b;
         paren = " (" + std::to_string(in.samples) + " samp.)";
     }
     std::string info;
@@ -277,7 +295,10 @@ inline std::string scope_head_yt(const ScopeBigInfo& in, int w) {
 inline std::string scope_head_xy(const ScopeBigInfo& in, int w) {
     std::string info;
     char b[48];
-    if (in.m.xy_info & 1) { std::snprintf(b, sizeof b, "  corr %+.1f", in.corr); info += b; }
+    if (in.m.xy_info & 1) {
+        std::snprintf(b, sizeof b, "  corr %+.1f", in.corr);
+        info += b;
+    }
     if (in.m.xy_info & 2) {
         if (in.bal_db > 0.5) std::snprintf(b, sizeof b, "  bal L+%.0f dB", in.bal_db);
         else if (in.bal_db < -0.5) std::snprintf(b, sizeof b, "  bal R+%.0f dB", -in.bal_db);
@@ -298,8 +319,8 @@ inline std::string scope_note_text(const ScopeBigInfo& in, int kind, int w) {
 // The body of the overlay: `avail` lines of exactly `inner` visible columns (blank rows, the picture names centred above their
 // boxes, the boxes with their y values, the row of x values). left/right are the two panes from scope_big_pane() at g.cols x g.rows.
 inline std::vector<std::string> scope_big_compose(const ScopeBigGeom& g, int inner, int avail, const std::vector<std::string>& left,
-                                                  const std::vector<std::string>& right, const std::string& head_ansi,
-                                                  const std::string& label_ansi, const ScopeBigInfo& in) {
+                                                  const std::vector<std::string>& right, const std::string& head_ansi, const std::string& label_ansi,
+                                                  const ScopeBigInfo& in) {
     const std::string R = "\x1b[0m";
     const std::string blank(static_cast<size_t>(std::max(0, inner)), ' ');
     const std::string gap(static_cast<size_t>(g.gap), ' ');
@@ -308,7 +329,9 @@ inline std::vector<std::string> scope_big_compose(const ScopeBigGeom& g, int inn
     const std::string rest(static_cast<size_t>(std::max(0, inner - g.margin - used_w)), ' ');
     const std::string pad_lab(static_cast<size_t>(g.lab), ' ');
     std::vector<std::string> out;
-    auto at = [&](const std::vector<std::string>& v, int i) { return i < static_cast<int>(v.size()) ? v[static_cast<size_t>(i)] : std::string(static_cast<size_t>(g.cols), ' '); };
+    auto at = [&](const std::vector<std::string>& v, int i) {
+        return i < static_cast<int>(v.size()) ? v[static_cast<size_t>(i)] : std::string(static_cast<size_t>(g.cols), ' ');
+    };
     for (int i = 0; i < g.top; ++i) out.push_back(blank);
     out.push_back(margin + pad_lab + head_ansi + scope_centered(scope_head_yt(in, g.cols), g.cols) + R + gap + pad_lab + head_ansi +
                   scope_centered(scope_head_xy(in, g.cols), g.cols) + R + rest);
@@ -320,17 +343,16 @@ inline std::vector<std::string> scope_big_compose(const ScopeBigGeom& g, int inn
         out.push_back(margin + ly + at(left, r) + gap + ry + at(right, r) + rest);
     }
     if (g.xrow) {
-        out.push_back(margin + pad_lab + label_ansi +
-                      scope_xlabels(g.cols, 1, in.ms, in.m.yt_time_div, in.m.yt_time_unit, in.samples) + R + gap +
-                      pad_lab + label_ansi + scope_xlabels(g.cols, 0, in.ms, in.m.xy_div) + R + rest);
+        out.push_back(margin + pad_lab + label_ansi + scope_xlabels(g.cols, 1, in.ms, in.m.yt_time_div, in.m.yt_time_unit, in.samples) + R + gap + pad_lab +
+                      label_ansi + scope_xlabels(g.cols, 0, in.ms, in.m.xy_div) + R + rest);
     }
     if (g.note) {
-        out.push_back(margin + pad_lab + label_ansi + scope_centered(scope_note_text(in, 1, g.cols), g.cols) + R + gap +
-                      pad_lab + label_ansi + scope_centered(scope_note_text(in, 0, g.cols), g.cols) + R + rest);
+        out.push_back(margin + pad_lab + label_ansi + scope_centered(scope_note_text(in, 1, g.cols), g.cols) + R + gap + pad_lab + label_ansi +
+                      scope_centered(scope_note_text(in, 0, g.cols), g.cols) + R + rest);
     }
     while (static_cast<int>(out.size()) < avail) out.push_back(blank);
     if (static_cast<int>(out.size()) > avail) out.resize(static_cast<size_t>(avail));
     return out;
 }
 
-} // namespace muisc
+} // namespace mousiki

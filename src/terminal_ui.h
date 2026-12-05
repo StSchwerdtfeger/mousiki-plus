@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 // Non-ASCII-range sentinel for the Home key (VT/xterm "\x1b[H", or
 // VK_HOME on Windows) -- returned by poll_key() same as any other key.
@@ -146,19 +146,19 @@ constexpr int kKeyDegree = 325;
 // legends use both: mixed case for hint lines ("Option+") and upper case for
 // the cheat sheet's key column ("OPTION+L"). String literals, so they
 // concatenate:
-//   "[" MUISC_ALT_NAME "+L]"
+//   "[" MOUSIKI_ALT_NAME "+L]"
 // Note: only the LABELS change -- the key handling itself is identical (the
 // terminal sends ESC-prefixed / modifier-flagged sequences either way).
 #if defined(__APPLE__)
-#  define MUISC_ALT_NAME      "Option"
-#  define MUISC_ALT_NAME_UC   "OPTION"
+#define MOUSIKI_ALT_NAME "Option"
+#define MOUSIKI_ALT_NAME_UC "OPTION"
 #else
-#  define MUISC_ALT_NAME      "Alt"
-#  define MUISC_ALT_NAME_UC   "ALT"
+#define MOUSIKI_ALT_NAME "Alt"
+#define MOUSIKI_ALT_NAME_UC "ALT"
 #endif
 
 // Label of the lyrics timing overlay key (Ctrl+L belongs to the READ LYRICS overlay).
-#define MUISC_LYRICS_KEY_UC MUISC_ALT_NAME_UC "+L"
+#define MOUSIKI_LYRICS_KEY_UC MOUSIKI_ALT_NAME_UC "+L"
 
 // Raw, non-canonical, no-echo terminal mode + non-blocking key reads.
 // Panel/box drawing lives in app.cpp; this is just the terminal plumbing.
@@ -345,7 +345,9 @@ inline std::vector<std::string> utf8_chars(const std::string& s) {
     for (size_t i = 0; i < s.size();) {
         const unsigned char c = static_cast<unsigned char>(s[i]);
         size_t n = 1;
-        if (c >= 0xF0) n = 4; else if (c >= 0xE0) n = 3; else if (c >= 0xC0) n = 2;
+        if (c >= 0xF0) n = 4;
+        else if (c >= 0xE0) n = 3;
+        else if (c >= 0xC0) n = 2;
         if (i + n > s.size()) n = s.size() - i;
         out.push_back(s.substr(i, n));
         i += n;
@@ -433,4 +435,4 @@ void set_emoji_mode(int mode);   // 0 off, 1 safe, 2 all
 void set_marquee_enabled(bool on);
 bool marquee_enabled();
 
-} // namespace muisc
+} // namespace mousiki

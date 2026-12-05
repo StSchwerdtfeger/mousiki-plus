@@ -6,12 +6,21 @@
 #include <fstream>
 #include <sstream>
 
-using namespace muisc;
+using namespace mousiki;
 namespace fs = std::filesystem;
 
 namespace {
-std::string read_all(const fs::path& p) { std::ifstream f(p); std::stringstream s; s << f.rdbuf(); return s.str(); }
-void write_all(const fs::path& p, const std::string& t) { fs::create_directories(p.parent_path()); std::ofstream f(p); f << t; }
+std::string read_all(const fs::path& p) {
+    std::ifstream f(p);
+    std::stringstream s;
+    s << f.rdbuf();
+    return s.str();
+}
+void write_all(const fs::path& p, const std::string& t) {
+    fs::create_directories(p.parent_path());
+    std::ofstream f(p);
+    f << t;
+}
 }
 
 TEST(config_backup_of_an_older_file) {
@@ -75,8 +84,15 @@ TEST(config_milkdrop_options_round_trip) {
     CHECK_EQ(s.milkdrop_win_res, 1280);           // the extra MilkDrop window's picture size
     CHECK(s.hotkeys.count("HKeyMilkdropWindow") == 1 && !s.hotkeys["HKeyMilkdropWindow"].empty());   // ";" or "|" by keyboard layout
     s.milkdrop_win_res = 960;
-    s.milkdrop_lock = true; s.milkdrop_extra_paths = {"/tmp/more presets", "/tmp/even more"};
-    s.milkdrop_hcd = 45; s.milkdrop_aspect = false; s.milkdrop_ratio = 3; s.milkdrop_mesh = 3; s.milkdrop_var = 10; s.milkdrop_clean = true; s.milkdrop_gpu = "renderD129";
+    s.milkdrop_lock = true;
+    s.milkdrop_extra_paths = {"/tmp/more presets", "/tmp/even more"};
+    s.milkdrop_hcd = 45;
+    s.milkdrop_aspect = false;
+    s.milkdrop_ratio = 3;
+    s.milkdrop_mesh = 3;
+    s.milkdrop_var = 10;
+    s.milkdrop_clean = true;
+    s.milkdrop_gpu = "renderD129";
     save_settings(s);
     const Settings t = load_settings();
     CHECK_EQ(t.milkdrop_hcd, 45);
@@ -101,7 +117,8 @@ TEST(config_files_are_written_for_their_owner_only) {
     mt::TempHome home;
     const fs::path cfg = config_path();
     write_all(cfg, "# Mousiki Configuration File\nRemoteAppPin=123456\n");
-    fs::permissions(cfg, fs::perms::owner_read | fs::perms::owner_write | fs::perms::group_read | fs::perms::others_read, fs::perm_options::replace);   // an old file: 0644
+    fs::permissions(cfg, fs::perms::owner_read | fs::perms::owner_write | fs::perms::group_read | fs::perms::others_read,
+                    fs::perm_options::replace);   // an old file: 0644
     Settings s = load_settings();
     save_settings(s);
     const fs::perms got = fs::status(cfg).permissions();

@@ -9,7 +9,7 @@
 #include <fstream>
 #include <sstream>
 
-namespace muisc {
+namespace mousiki {
 
 using namespace tinyjson;
 
@@ -20,7 +20,7 @@ fs::path snapshot_path() {
     // would re-read those bytes as ANSI, so a user profile with a
     // non-ASCII name produced a garbled base directory.
     fs::path base = home ? path_from_utf8(home) : fs::path(".");
-    return muisc::app_dirs::cache() / "snapshot" / "snapshot.json";
+    return mousiki::app_dirs::cache() / "snapshot" / "snapshot.json";
 }
 
 static Value track_to_json(const SnapshotTrack& t) {
@@ -117,9 +117,7 @@ void save_snapshot(const SnapshotData& data) {
     root.set("muted", Value::make_bool(data.muted));
     root.set("volume", Value::make_num(data.volume));
     root.set("position_sec", Value::make_num(data.position_sec));
-    if (data.has_now_playing) {
-        root.set("now_playing", track_to_json(data.now_playing));
-    }
+    if (data.has_now_playing) { root.set("now_playing", track_to_json(data.now_playing)); }
     Value qarr = Value::make_arr();
     for (const auto& t : data.queue) qarr.arr.push_back(track_to_json(t));
     root.set("queue", qarr);
@@ -141,4 +139,4 @@ void delete_snapshot() {
     if (ec) fs::remove(snapshot_path(), ec);
 }
 
-} // namespace muisc
+} // namespace mousiki

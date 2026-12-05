@@ -3,7 +3,7 @@
 #include "settings.h"
 #include "test_framework.h"
 
-using namespace muisc;
+using namespace mousiki;
 
 TEST(cover_style_step_rings_through_as_in_settings) {
     CHECK_EQ(cover_style_step(-1, +1, 100, 5), 0);
@@ -31,7 +31,8 @@ TEST(cover_style_rows_step_and_reset) {
 
 TEST(cover_style_zero_default_and_differs) {
     Settings s;
-    s.cover_mode = 2; s.cover_contrast = 30;
+    s.cover_mode = 2;
+    s.cover_contrast = 30;
     CoverStyle st;
     CHECK(!cover_style_differs(st, s));                // nothing of its own
     st.look = 2;
@@ -49,14 +50,16 @@ TEST(cover_style_zero_default_and_differs) {
 
 TEST(cover_undo_restores_the_settings_part) {
     Settings s;
-    s.cover_contrast = 55; s.cover_vivid = 20;
+    s.cover_contrast = 55;
+    s.cover_vivid = 20;
     CoverUndo u;
     cover_undo_take_settings(u, s);
     CoverUndo v = u;
     CHECK(cover_undo_same(u, v));
     v.st.look = 3;
     CHECK(!cover_undo_same(u, v));
-    s.cover_contrast = 0; s.cover_vivid = -1;
+    s.cover_contrast = 0;
+    s.cover_vivid = -1;
     cover_undo_restore_settings(u, s);
     CHECK_EQ(s.cover_contrast, 55);
     CHECK_EQ(s.cover_vivid, 20);

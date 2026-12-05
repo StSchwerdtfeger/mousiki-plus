@@ -52,7 +52,7 @@
 
 #include "app_internal.h"
 
-namespace muisc {
+namespace mousiki {
 
 int App::meta_nav(int selected, int total, bool up) const {
     if (total <= 0) return 0;
@@ -69,7 +69,10 @@ int App::meta_folder_cursor(const std::vector<MetaFolderRow>& rows) const { retu
 
 // Up / Down in the library pane: file to file, or (folder view) row to row, headers included.
 void App::meta_lib_move(bool up) {
-    if (!meta_->folder_view) { meta_->lib_selected = meta_nav(meta_->lib_selected, static_cast<int>(meta_->lib_view.size()), up); return; }
+    if (!meta_->folder_view) {
+        meta_->lib_selected = meta_nav(meta_->lib_selected, static_cast<int>(meta_->lib_view.size()), up);
+        return;
+    }
     const std::vector<MetaFolderRow> rows = meta_folder_rows();
     if (rows.empty()) return;
     const int to = meta_nav(meta_folder_cursor(rows), static_cast<int>(rows.size()), up);
@@ -114,7 +117,10 @@ void App::handle_meta_key(int key) {
         // (below, since the box isn't engaged any more) is what actually
         // exits now.
         // With a missing-tag filter (x / T / A / L / Y / G) on, the first ESC only takes the filter off ...
-        if (meta_->tab == 0 && meta_->focus == 1 && meta_->filter != 0) { meta_toggle_filter(meta_->filter); return; }
+        if (meta_->tab == 0 && meta_->focus == 1 && meta_->filter != 0) {
+            meta_toggle_filter(meta_->filter);
+            return;
+        }
         // ... the next ESC takes the sorts off ('r' edited first, 'n' added first), one step per ESC like the filter.
         if (meta_->tab == 0 && meta_->focus == 1 && (meta_->resort_edited || meta_->sort_added)) {
             meta_->resort_edited = false;
@@ -123,7 +129,10 @@ void App::handle_meta_key(int key) {
             meta_->status = "library order: alphabetical again";
             return;
         }
-        if (meta_->tab == 0 && meta_->focus == 1) { meta_->focus = 0; return; }
+        if (meta_->tab == 0 && meta_->focus == 1) {
+            meta_->focus = 0;
+            return;
+        }
         if (meta_->tab == 0 && meta_->focus == 0 && !meta_->query.empty()) {   // the first ESC in the search field clears the query ...
             meta_->query.clear();
             edit_caret_ = edit_anchor_ = 0;
@@ -132,17 +141,26 @@ void App::handle_meta_key(int key) {
             meta_refresh_lib_view();
             return;
         }
-        if (meta_->tab == 0 && meta_->focus == 0 && text_engaged("meta-search")) { text_disengage(); return; }   // ... the next one closes the editor
+        if (meta_->tab == 0 && meta_->focus == 0 && text_engaged("meta-search")) {
+            text_disengage();
+            return;
+        }   // ... the next one closes the editor
         mode_ = Mode::Browse;
         return;
     }
     if (key == kKeyCtrlS) {
-        if (meta_->session.empty()) { meta_->status = "nothing to save -- no pending edits"; return; }
+        if (meta_->session.empty()) {
+            meta_->status = "nothing to save -- no pending edits";
+            return;
+        }
         meta_->prompt = MetaPrompt::Save;
         return;
     }
     if (key == kKeyCtrlShiftX) {
-        if (meta_->session.empty() && meta_->fetch_list.empty()) { meta_->status = "nothing to discard"; return; }
+        if (meta_->session.empty() && meta_->fetch_list.empty()) {
+            meta_->status = "nothing to discard";
+            return;
+        }
         meta_->prompt = MetaPrompt::Discard;
         return;
     }
@@ -156,9 +174,15 @@ void App::handle_meta_key(int key) {
         return;
     }
     // SHIFT+c on the EDIT tab (library list): jump to the song that plays now, whatever was typed or filtered (all removed).
-    if (key == 'C' && !last_key_was_arrow() && meta_->tab == 0 && meta_->focus == 1) { meta_jump_to_current(); return; }
+    if (key == 'C' && !last_key_was_arrow() && meta_->tab == 0 && meta_->focus == 1) {
+        meta_jump_to_current();
+        return;
+    }
     // SHIFT+c on the Fetch List tab: stop the running fetch.
-    if (key == 'C' && !last_key_was_arrow() && meta_->tab == 1) { meta_cancel_fetch(); return; }
+    if (key == 'C' && !last_key_was_arrow() && meta_->tab == 1) {
+        meta_cancel_fetch();
+        return;
+    }
 
     // SHIFT+n: the same for ALL tags (overwrites the existing ones); same focus rule as SHIFT+b.
     if (key == 'N' && !last_key_was_arrow() && (meta_->tab == 1 || meta_->focus == 1)) {
@@ -169,7 +193,10 @@ void App::handle_meta_key(int key) {
     }
 
     // SHIFT+r: rescan the library (same rule as SHIFT+b: not while a text field has the caret).
-    if (key_is("HKeyRescan", key) && (key > 255 || meta_->tab == 1 || meta_->focus == 1)) { rescan_now(); return; }
+    if (key_is("HKeyRescan", key) && (key > 255 || meta_->tab == 1 || meta_->focus == 1)) {
+        rescan_now();
+        return;
+    }
 
     // Arrows collapse to 'A'..'D' app-wide; last_key_was_arrow() is what
     // tells a real arrow from a typed capital. Unlike the playlist editor
@@ -192,8 +219,8 @@ void App::handle_meta_key(int key) {
     // a merely-highlighted field still uses Left/Right to move the caret
     // once ENTER activates it, so bouncing to the other tab on a stray
     // arrow there would be surprising either way.
-    const bool block_tab_switch = (meta_->tab == 0 && (meta_->focus == 2 || (meta_->focus == 0 && text_engaged("meta-search"))))
-                               || (meta_->tab == 1 && meta_->fetch_focus == 1);   // the option line uses left/right itself
+    const bool block_tab_switch = (meta_->tab == 0 && (meta_->focus == 2 || (meta_->focus == 0 && text_engaged("meta-search")))) ||
+        (meta_->tab == 1 && meta_->fetch_focus == 1);   // the option line uses left/right itself
     if (key == kKeyAltLeft || key == kKeyAltRight || (arrow && (key == 'C' || key == 'D') && !block_tab_switch)) { // the only 2 tabs
         meta_->tab = (meta_->tab + 1) % 2;
         meta_->focus = 0;
@@ -213,22 +240,49 @@ void App::handle_meta_key(int key) {
 
     if (meta_->tab == 1) { // --- fetch list ---
         int total = static_cast<int>(meta_->fetch_list.size());
-        if (arrow && (key == 'A' || key == 'B')) { meta_->fetch_selected = meta_nav(meta_->fetch_selected, total, key == 'A'); return; }
-        if (meta_->fetch_focus == 1) {   // the option line: left / right move the cursor, SPACE or ENTER ticks the box under it
-            if (arrow && key == 'C') { meta_->opt_cursor = (meta_->opt_cursor + 1) % kMetaFetchOptCount; return; }
-            if (arrow && key == 'D') { meta_->opt_cursor = (meta_->opt_cursor + kMetaFetchOptCount - 1) % kMetaFetchOptCount; return; }
-            if (key == ' ' || key == '\r' || key == '\n') { meta_toggle_fetch_opt(meta_->opt_cursor); return; }   // (ENTER ticks too; the whole-list fetch is ENTER on the list)
+        if (arrow && (key == 'A' || key == 'B')) {
+            meta_->fetch_selected = meta_nav(meta_->fetch_selected, total, key == 'A');
+            return;
         }
-        if (key == '\r' || key == '\n') { meta_prompt_list_fetch(); return; } // "fetch metadata" over the whole list
-        if (key == 'P' && !arrow) { meta_play_hovering(); return; } // SHIFT+p: start the hovered track
+        if (meta_->fetch_focus == 1) {   // the option line: left / right move the cursor, SPACE or ENTER ticks the box under it
+            if (arrow && key == 'C') {
+                meta_->opt_cursor = (meta_->opt_cursor + 1) % kMetaFetchOptCount;
+                return;
+            }
+            if (arrow && key == 'D') {
+                meta_->opt_cursor = (meta_->opt_cursor + kMetaFetchOptCount - 1) % kMetaFetchOptCount;
+                return;
+            }
+            if (key == ' ' || key == '\r' || key == '\n') {
+                meta_toggle_fetch_opt(meta_->opt_cursor);
+                return;
+            }   // (ENTER ticks too; the whole-list fetch is ENTER on the list)
+        }
+        if (key == '\r' || key == '\n') {
+            meta_prompt_list_fetch();
+            return;
+        } // "fetch metadata" over the whole list
+        if (key == 'P' && !arrow) {
+            meta_play_hovering();
+            return;
+        } // SHIFT+p: start the hovered track
         // SHIFT+d / SHIFT+DEL: empty the whole list (asks first); DEL / d: only the hovered title
         if ((key == kKeyDelete && last_key_was_shifted()) || (key == 'D' && !arrow)) {
-            if (meta_->fetch_list.empty()) { meta_->status = "the fetch list is empty"; return; }
-            if (meta_->fetch_running.load()) { meta_->status = "a fetch is running: stop it first with SHIFT+c"; return; }
+            if (meta_->fetch_list.empty()) {
+                meta_->status = "the fetch list is empty";
+                return;
+            }
+            if (meta_->fetch_running.load()) {
+                meta_->status = "a fetch is running: stop it first with SHIFT+c";
+                return;
+            }
             meta_->prompt = MetaPrompt::ClearFetch;
             return;
         }
-        if (key == kKeyDelete || key == 127 || key == 'd') { meta_remove_hovering(); return; }
+        if (key == kKeyDelete || key == 127 || key == 'd') {
+            meta_remove_hovering();
+            return;
+        }
         return;
     }
 
@@ -237,35 +291,50 @@ void App::handle_meta_key(int key) {
         // convention as the main UI's "/" search); Left/Right are the caret
         // now, which is what makes marking -- and therefore copy/paste --
         // possible in here at all.
-        if (arrow && (key == 'A' || key == 'B')) { meta_lib_move(key == 'A'); return; }
+        if (arrow && (key == 'A' || key == 'B')) {
+            meta_lib_move(key == 'A');
+            return;
+        }
         if (key == '\r' || key == '\n') {
             // The hovered track (Up/Down already moved meta_->lib_selected
             // while this box had focus) goes straight to its fields --
             // no need to land on the library picker first just to press
             // ENTER a second time.
             text_disengage();
-            if (meta_->lib_view.empty()) { meta_->status = "no track selected"; meta_->focus = 1; return; }
+            if (meta_->lib_view.empty()) {
+                meta_->status = "no track selected";
+                meta_->focus = 1;
+                return;
+            }
             meta_->focus = 2;
             meta_->field_editing = false; // lands highlighted, not yet armed for typing
             return;
         }
         edit_focus("meta-search", meta_->query);
         text_engage("meta-search");
-        if (edit_text_key(meta_->query, edit_caret_, edit_anchor_, key, 120, &meta_->status))
-            meta_refresh_lib_view();
+        if (edit_text_key(meta_->query, edit_caret_, edit_anchor_, key, 120, &meta_->status)) meta_refresh_lib_view();
         return;
     }
 
     if (meta_->focus == 1) { // --- library picker ---
         int total = static_cast<int>(meta_->lib_view.size());
-        if (arrow && (key == 'A' || key == 'B')) { meta_lib_move(key == 'A'); return; }
+        if (arrow && (key == 'A' || key == 'B')) {
+            meta_lib_move(key == 'A');
+            return;
+        }
         if (meta_->folder_view && !meta_->folder_hover.empty() && !arrow) {   // a folder header is hovered
             if (key == '\r' || key == '\n') {   // open / close the folder
                 if (!meta_->folder_closed.erase(meta_->folder_hover)) meta_->folder_closed.insert(meta_->folder_hover);
                 return;
             }
-            if (key == 'a') { meta_add_folder_to_fetch(meta_->folder_hover); return; }
-            if (key == kKeyDelete || key == 127 || key == 'd' || key == 'P') { meta_->status = "a folder is hovered -- move onto a title first"; return; }
+            if (key == 'a') {
+                meta_add_folder_to_fetch(meta_->folder_hover);
+                return;
+            }
+            if (key == kKeyDelete || key == 127 || key == 'd' || key == 'P') {
+                meta_->status = "a folder is hovered -- move onto a title first";
+                return;
+            }
         }
         if (key == 'f' && !arrow) {   // folder view on / off
             meta_->folder_view = !meta_->folder_view;
@@ -275,13 +344,22 @@ void App::handle_meta_key(int key) {
             return;
         }
         if (key == '\r' || key == '\n') {
-            if (total == 0) { meta_->status = "no track selected"; return; }
+            if (total == 0) {
+                meta_->status = "no track selected";
+                return;
+            }
             meta_->focus = 2; // land on the hovered title's fields, highlighted
             meta_->field_editing = false; // not yet armed for typing -- ENTER arms it
             return;
         }
-        if (key == 'a') { meta_add_hovering_to_fetch(); return; } // queue it for AcoustID, like the main queue's 'a'
-        if (key == 'F' && !arrow) { meta_add_view_to_fetch(); return; } // SHIFT+f: the whole (filtered) pane
+        if (key == 'a') {
+            meta_add_hovering_to_fetch();
+            return;
+        } // queue it for AcoustID, like the main queue's 'a'
+        if (key == 'F' && !arrow) {
+            meta_add_view_to_fetch();
+            return;
+        } // SHIFT+f: the whole (filtered) pane
         if (key == 'V' && !arrow) {   // SHIFT+v: the pane lists audio / video + audio / video
             meta_->media = (meta_->media < 0 ? (settings_.video_mode ? 1 : 0) : meta_->media) + 1;
             if (meta_->media > 2) meta_->media = 0;
@@ -290,21 +368,54 @@ void App::handle_meta_key(int key) {
             meta_->status = std::string("library pane: ") + media_view_name(meta_->media) + " -- " + std::to_string(meta_->lib_view.size()) + " files";
             return;
         }
-        if (key == 'r') { meta_toggle_resort(); return; } // toggle: edited files on top vs. alphabetical order
-        if (key == 'n' && !arrow) { meta_toggle_sort_added(); return; } // toggle: recently added files first
+        if (key == 'r') {
+            meta_toggle_resort();
+            return;
+        } // toggle: edited files on top vs. alphabetical order
+        if (key == 'n' && !arrow) {
+            meta_toggle_sort_added();
+            return;
+        } // toggle: recently added files first
         // Missing-tag filters. 'T'/'Y' have no other meaning here; 'A' is
         // only the Up ARROW together with last_key_was_arrow(), which the
         // two navigation keys above already claimed -- so a plain Shift+A
         // typed here reaches this line.
-        if (key == 'x') { meta_toggle_filter(1); return; } // only files with no metadata at all
-        if (key == 'T') { meta_toggle_filter(2); return; } // SHIFT+t: missing title
-        if (key == 'A') { meta_toggle_filter(3); return; } // SHIFT+a: missing artist
-        if (key == 'Y') { meta_toggle_filter(4); return; } // SHIFT+y: missing year
-        if (key == 'G') { meta_toggle_filter(6); return; } // SHIFT+g: missing genre
-        if (key == 'L') { meta_toggle_filter(5); return; } // SHIFT+l: missing album
-        if (key == 'P') { meta_play_hovering(); return; } // SHIFT+p: start the hovered track
-        if (key == 't') { meta_toggle_cover_res(); return; } // the cover picture: ASCII / full resolution
-        if (key == kKeyDelete || key == 127 || key == 'd') { meta_remove_hovering(); return; }
+        if (key == 'x') {
+            meta_toggle_filter(1);
+            return;
+        } // only files with no metadata at all
+        if (key == 'T') {
+            meta_toggle_filter(2);
+            return;
+        } // SHIFT+t: missing title
+        if (key == 'A') {
+            meta_toggle_filter(3);
+            return;
+        } // SHIFT+a: missing artist
+        if (key == 'Y') {
+            meta_toggle_filter(4);
+            return;
+        } // SHIFT+y: missing year
+        if (key == 'G') {
+            meta_toggle_filter(6);
+            return;
+        } // SHIFT+g: missing genre
+        if (key == 'L') {
+            meta_toggle_filter(5);
+            return;
+        } // SHIFT+l: missing album
+        if (key == 'P') {
+            meta_play_hovering();
+            return;
+        } // SHIFT+p: start the hovered track
+        if (key == 't') {
+            meta_toggle_cover_res();
+            return;
+        } // the cover picture: ASCII / full resolution
+        if (key == kKeyDelete || key == 127 || key == 'd') {
+            meta_remove_hovering();
+            return;
+        }
         return; // every other printable key would be search input, and search lives in focus 0
     }
 
@@ -318,16 +429,33 @@ void App::handle_meta_key(int key) {
     // away again without leaving the field.
     {
         std::string path = meta_hovering_path();
-        if (path.empty()) { meta_->focus = 1; meta_->field_editing = false; return; }
+        if (path.empty()) {
+            meta_->focus = 1;
+            meta_->field_editing = false;
+            return;
+        }
         if (meta_->field >= kMetaFieldCount) {   // the "Cover Options" button below the fields
             meta_->field_editing = false;
-            if (arrow && (key == 'A' || key == 'B')) { meta_->field = meta_nav(meta_->field, kMetaFieldCount + 3, key == 'A'); return; }
-            if (arrow && (key == 'C' || key == 'D')) { meta_->field = kMetaFieldCount + ((meta_->field - kMetaFieldCount) + (key == 'C' ? 1 : 2)) % 3; return; }   // the three buttons side by side   // the two buttons side by side
-            if (key == '\r' || key == '\n') { if (meta_->field == kMetaFieldCount) meta_cov_open(); else if (meta_->field == kMetaFieldCount + 1) meta_sty_open(); else video_link_open(path_from_utf8(path), Mode::MetaEdit); }
+            if (arrow && (key == 'A' || key == 'B')) {
+                meta_->field = meta_nav(meta_->field, kMetaFieldCount + 3, key == 'A');
+                return;
+            }
+            if (arrow && (key == 'C' || key == 'D')) {
+                meta_->field = kMetaFieldCount + ((meta_->field - kMetaFieldCount) + (key == 'C' ? 1 : 2)) % 3;
+                return;
+            }   // the three buttons side by side   // the two buttons side by side
+            if (key == '\r' || key == '\n') {
+                if (meta_->field == kMetaFieldCount) meta_cov_open();
+                else if (meta_->field == kMetaFieldCount + 1) meta_sty_open();
+                else video_link_open(path_from_utf8(path), Mode::MetaEdit);
+            }
             return;
         }
 
-        if (key == 't' && !arrow && !meta_->field_editing) { meta_toggle_cover_res(); return; }   // (a field only takes letters once ENTER armed it)
+        if (key == 't' && !arrow && !meta_->field_editing) {
+            meta_toggle_cover_res();
+            return;
+        }   // (a field only takes letters once ENTER armed it)
 
         // The caret belongs to one specific (file, field) pair. If either
         // changed since the last keypress -- a field move, another row, the
@@ -347,7 +475,9 @@ void App::handle_meta_key(int key) {
         // bytes really changed -- moving the caret must not make a file
         // count as edited.
         const std::string orig = cur;
-        auto commit = [&]() { if (cur != orig) meta_set_field(path, meta_->field, cur); };
+        auto commit = [&]() {
+            if (cur != orig) meta_set_field(path, meta_->field, cur);
+        };
         const size_t limit = (meta_->field == static_cast<int>(MetaField::FileName)) ? 200 : 160;
 
         if (!meta_->field_editing) {
@@ -355,9 +485,15 @@ void App::handle_meta_key(int key) {
             // arms this one (caret starts at the end, same as a fresh
             // PATHS-row edit). Everything else is a no-op -- typing on a
             // merely-highlighted field would be surprising.
-            if (arrow && (key == 'A' || key == 'B')) { meta_->field = meta_nav(meta_->field, kMetaFieldCount + 3, key == 'A'); return; }
+            if (arrow && (key == 'A' || key == 'B')) {
+                meta_->field = meta_nav(meta_->field, kMetaFieldCount + 3, key == 'A');
+                return;
+            }
             if (key == '\r' || key == '\n') {
-                if (e && e->needs_choice(meta_->field)) { meta_choice_open(); return; }   // several candidates: pick one first
+                if (e && e->needs_choice(meta_->field)) {
+                    meta_choice_open();
+                    return;
+                }   // several candidates: pick one first
                 meta_->field_editing = true;
                 edit_owner_ = owner;
                 edit_caret_ = edit_anchor_ = cur.size();
@@ -387,13 +523,28 @@ void App::handle_meta_key(int key) {
         // typed 'c' inside a word.
         {   // CTRL+z / CTRL+y: undo (the history follows the field that is being edited)
             bool undone = false;
-            if (le_undo_key(&edit_owner_, cur, edit_caret_, edit_anchor_, key, &meta_->status, &undone)) { if (undone) commit(); return; }
+            if (le_undo_key(&edit_owner_, cur, edit_caret_, edit_anchor_, key, &meta_->status, &undone)) {
+                if (undone) commit();
+                return;
+            }
         }
         LeUndoScope undo_scope(&edit_owner_, cur, edit_caret_, key);
-        if (key == kKeyHome) { edit_caret_ = edit_anchor_ = 0; return; }
-        if (key == kKeyEnd) { edit_caret_ = edit_anchor_ = cur.size(); return; }
-        if (key == kKeyShiftLeft) { le_move(cur, edit_caret_, edit_anchor_, -1, true); return; }
-        if (key == kKeyShiftRight) { le_move(cur, edit_caret_, edit_anchor_, +1, true); return; }
+        if (key == kKeyHome) {
+            edit_caret_ = edit_anchor_ = 0;
+            return;
+        }
+        if (key == kKeyEnd) {
+            edit_caret_ = edit_anchor_ = cur.size();
+            return;
+        }
+        if (key == kKeyShiftLeft) {
+            le_move(cur, edit_caret_, edit_anchor_, -1, true);
+            return;
+        }
+        if (key == kKeyShiftRight) {
+            le_move(cur, edit_caret_, edit_anchor_, +1, true);
+            return;
+        }
         if (key == kKeyCtrlC) {
             size_t a = 0, b = 0;
             le_range(edit_caret_, edit_anchor_, a, b);
@@ -418,8 +569,16 @@ void App::handle_meta_key(int key) {
             meta_->status = "PASTED";
             return;
         }
-        if (key == kKeyDelete) { le_delete_forward(cur, edit_caret_, edit_anchor_); commit(); return; }
-        if (key == 127 || key == 8) { le_backspace(cur, edit_caret_, edit_anchor_); commit(); return; }
+        if (key == kKeyDelete) {
+            le_delete_forward(cur, edit_caret_, edit_anchor_);
+            commit();
+            return;
+        }
+        if (key == 127 || key == 8) {
+            le_backspace(cur, edit_caret_, edit_anchor_);
+            commit();
+            return;
+        }
         if (arrow && (key == 'C' || key == 'D')) { // plain Left/Right: move the caret, leave the tab alone
             le_move(cur, edit_caret_, edit_anchor_, key == 'D' ? -1 : +1, false);
             return;
@@ -463,9 +622,7 @@ std::vector<std::string> App::build_meta_library_panel(int total_width, int heig
         for (int row = 0; row < height; ++row) {
             std::string content;
             if (row == mid) {
-                std::string plain = (meta_->filter != 0) ? "NO TRACKS MATCH THE FILTER"
-                                    : meta_->query.empty() ? "NO TRACKS FOUND"
-                                    : "NO MATCHING TRACK";
+                std::string plain = (meta_->filter != 0) ? "NO TRACKS MATCH THE FILTER" : meta_->query.empty() ? "NO TRACKS FOUND" : "NO MATCHING TRACK";
                 std::string text = apply_font_map(plain, settings_.font_map);
                 int left = std::max(0, (inner - display_width(text)) / 2);
                 content = std::string(left, ' ') + text;
@@ -493,12 +650,13 @@ std::vector<std::string> App::build_meta_library_panel(int total_width, int heig
             if (ri < rtotal) {
                 const MetaFolderRow& r = rows[static_cast<size_t>(ri)];
                 if (r.header) {
-                    content = std::string(r.closed ? "\xe2\x96\xb8 " : "\xe2\x96\xbe ") + apply_font_map(r.name, settings_.font_map) + "  (" + std::to_string(r.count) + ")";
+                    content = std::string(r.closed ? "\xe2\x96\xb8 " : "\xe2\x96\xbe ") + apply_font_map(r.name, settings_.font_map) + "  (" +
+                        std::to_string(r.count) + ")";
                 } else {
                     const auto& t = meta_->lib_view[static_cast<size_t>(r.lib)];
                     const int title_w = std::max(5, inner - 2 - fidx_w - 2);
-                    content = "  " + pad_right(apply_font_map(std::to_string(r.num), settings_.font_map), fidx_w) + settings_.list_separator + " "
-                            + pad_right(truncate_str(apply_font_map(list_row_title(t.path, t.title), settings_.font_map), title_w), title_w);
+                    content = "  " + pad_right(apply_font_map(std::to_string(r.num), settings_.font_map), fidx_w) + settings_.list_separator + " " +
+                        pad_right(truncate_str(apply_font_map(list_row_title(t.path, t.title), settings_.font_map), title_w), title_w);
                     const MetaEditEntry* e = meta_entry(path_utf8(t.path));
                     edited = e && e->any_edited();
                     needs_choice = e && e->any_needs_choice();
@@ -508,7 +666,8 @@ std::vector<std::string> App::build_meta_library_panel(int total_width, int heig
             std::string base = is_sel ? cursor_sgr(settings_.list_cursor_color, settings_.list_cursor_bg_color)
                                       : (ansi_for(settings_.list_color, false) + bg_ansi_for(settings_.list_inactive_bg_color));
             if (is_header && !is_sel) base += header_sgr(settings_);   // folder headers stand out
-            if (edited) out.push_back(bar + " " + base + (needs_choice ? legend_sgr(settings_) : header_sgr(settings_)) + padded + "\x1b[0m" + base + "\x1b[0m " + bar);
+            if (edited)
+                out.push_back(bar + " " + base + (needs_choice ? legend_sgr(settings_) : header_sgr(settings_)) + padded + "\x1b[0m" + base + "\x1b[0m " + bar);
             else out.push_back(bar + " " + base + padded + "\x1b[0m " + bar);
         }
         std::string footer;
@@ -534,8 +693,7 @@ std::vector<std::string> App::build_meta_library_panel(int total_width, int heig
             int title_w = std::max(5, inner - idx_w - 2);
             std::string t_idx = apply_font_map(std::to_string(idx + 1), settings_.font_map);
             std::string t_title = apply_font_map(list_row_title(t.path, t.title), settings_.font_map);
-            content = pad_right(t_idx, idx_w) + settings_.list_separator + " "
-                    + pad_right(truncate_str(t_title, title_w), title_w);
+            content = pad_right(t_idx, idx_w) + settings_.list_separator + " " + pad_right(truncate_str(t_title, title_w), title_w);
             // Files carrying pending edits are painted in the header colour,
             // the same bold highlight an edited field gets in the FIELDS
             // panel -- so the list answers "which files is that panel talking
@@ -562,8 +720,7 @@ std::vector<std::string> App::build_meta_library_panel(int total_width, int heig
         // Colour AFTER padding: display_width() is UTF-8-aware but not
         // ANSI-aware, so a coloured row would otherwise measure wrong.
         if (edited) {
-            out.push_back(bar + " " + base + (needs_choice ? legend_sgr(settings_) : header_sgr(settings_)) + padded
-                          + "\x1b[0m" + base + "\x1b[0m " + bar);
+            out.push_back(bar + " " + base + (needs_choice ? legend_sgr(settings_) : header_sgr(settings_)) + padded + "\x1b[0m" + base + "\x1b[0m " + bar);
         } else {
             out.push_back(bar + " " + base + padded + "\x1b[0m " + bar);
         }
@@ -596,11 +753,11 @@ std::vector<std::string> App::build_meta_fields_panel(int total_width, int heigh
     std::string path = meta_hovering_path();
     std::string name = path.empty() ? std::string() : path_utf8(path_from_utf8(path).filename());
     std::string sel_pos;
-    if (!meta_->lib_view.empty()) {
-        sel_pos = "  " + std::to_string(meta_->lib_selected + 1) + "/" + std::to_string(meta_->lib_view.size());
-    }
-    std::string label = "EDIT" + sel_pos + (name.empty() ? std::string() : " " + truncate_str(apply_font_map(name, settings_.font_map), 40))   // (shown in Latin letters when that is switched on, like the lists)
-                      + (meta_->focus == 2 ? focus_indicator(settings_, border_ansi) : std::string());
+    if (!meta_->lib_view.empty()) { sel_pos = "  " + std::to_string(meta_->lib_selected + 1) + "/" + std::to_string(meta_->lib_view.size()); }
+    std::string label = "EDIT" + sel_pos +
+        (name.empty() ? std::string()
+                      : " " + truncate_str(apply_font_map(name, settings_.font_map), 40)) // (shown in Latin letters when that is switched on, like the lists)
+        + (meta_->focus == 2 ? focus_indicator(settings_, border_ansi) : std::string());
     out.push_back(box_top(label, total_width, border_ansi));
 
     if (path.empty()) {
@@ -630,14 +787,18 @@ std::vector<std::string> App::build_meta_fields_panel(int total_width, int heigh
             if (row == btn_row) {
                 const bool hov = (meta_->focus == 2) && meta_->field >= kMetaFieldCount;
                 std::string b1 = "[ Cover Options ]", b2 = "[ Cover Style ]", b3 = "[ Video Option ]";
-                if (display_width(b1) + display_width(b2) + display_width(b3) + 4 > inner) { b1 = "[ Cover ]"; b2 = "[ Style ]"; b3 = "[ Video ]"; }   // a narrow pane: short labels, still one line
+                if (display_width(b1) + display_width(b2) + display_width(b3) + 4 > inner) {
+                    b1 = "[ Cover ]";
+                    b2 = "[ Style ]";
+                    b3 = "[ Video ]";
+                } // a narrow pane: short labels, still one line
                 const int total = display_width(b1) + 2 + display_width(b2) + 2 + display_width(b3);
                 const int left = std::max(0, (inner - total) / 2);
                 const std::string lit = cursor_sgr(settings_.list_cursor_color, settings_.list_cursor_bg_color), plain = header_sgr(settings_);
                 const std::string base = ansi_for(settings_.list_color, false);
-                padded = std::string(static_cast<size_t>(left), ' ') + (hov && meta_->field == kMetaFieldCount ? lit : plain) + b1 + "\x1b[0m" + base + "  "
-                       + (hov && meta_->field == kMetaFieldCount + 1 ? lit : plain) + b2 + "\x1b[0m" + base + "  "
-                       + (hov && meta_->field == kMetaFieldCount + 2 ? lit : plain) + b3 + "\x1b[0m" + base;
+                padded = std::string(static_cast<size_t>(left), ' ') + (hov && meta_->field == kMetaFieldCount ? lit : plain) + b1 + "\x1b[0m" + base + "  " +
+                    (hov && meta_->field == kMetaFieldCount + 1 ? lit : plain) + b2 + "\x1b[0m" + base + "  " +
+                    (hov && meta_->field == kMetaFieldCount + 2 ? lit : plain) + b3 + "\x1b[0m" + base;
                 padded += std::string(static_cast<size_t>(std::max(0, inner - left - total)), ' ');
             } else if (row >= pic_first && pic_rows >= 3) {
                 if (row == pic_first) cover_pane_cache = meta_cover_pane(inner, pic_rows);
@@ -652,10 +813,7 @@ std::vector<std::string> App::build_meta_fields_panel(int total_width, int heigh
         int i = row;
         std::string lab = pad_right(meta_field_label(i), label_w);
         std::string val_raw = meta_->hover_values[i];
-        if (val_raw.empty()) {
-            val_raw = (i == 0) ? std::string("-")
-                    : (meta_->hover_resolved ? "(untagged)" : "(reading ...)");
-        }
+        if (val_raw.empty()) { val_raw = (i == 0) ? std::string("-") : (meta_->hover_resolved ? "(untagged)" : "(reading ...)"); }
         // Two states share the "hovered" row, matching the PATHS tab's
         // highlighted-vs-activated folder field: hovered alone just
         // highlights the tag (no caret, Up/Down move between tags);
@@ -668,7 +826,7 @@ std::vector<std::string> App::build_meta_fields_panel(int total_width, int heigh
         const int val_w = std::max(4, inner - label_w);
 
         std::string base = hovered ? cursor_sgr(settings_.list_cursor_color, settings_.list_cursor_bg_color)
-                               : (ansi_for(settings_.list_color, false) + bg_ansi_for(settings_.list_inactive_bg_color));
+                                   : (ansi_for(settings_.list_color, false) + bg_ansi_for(settings_.list_inactive_bg_color));
 
         std::string val;
         int used = 0;
@@ -686,7 +844,10 @@ std::vector<std::string> App::build_meta_fields_panel(int total_width, int heigh
             const std::string owner = path + "#" + std::to_string(i);
             size_t c = val_raw.size();
             size_t a = c;
-            if (edit_owner_ == owner) { c = edit_caret_; a = edit_anchor_; }
+            if (edit_owner_ == owner) {
+                c = edit_caret_;
+                a = edit_anchor_;
+            }
             const std::string restore = change_sgr(settings_) + (edited ? header_sgr(settings_) : std::string());
             EditPaint p = paint_edit_field(val_raw, c, a, val_w, restore, /*block=*/true);
             // paint_edit_field() only re-emits `restore` after a selection
@@ -696,7 +857,8 @@ std::vector<std::string> App::build_meta_fields_panel(int total_width, int heigh
             val = restore + p.s;
             used = display_width(lab) + p.cols; // p.cols already ignores the ANSI codes
         } else {
-            val = truncate_str(apply_font_map(val_raw, settings_.font_map), val_w);   // (Latin letters / font map like the lists; the text being edited is shown as it is)
+            val = truncate_str(apply_font_map(val_raw, settings_.font_map),
+                               val_w); // (Latin letters / font map like the lists; the text being edited is shown as it is)
             used = display_width(lab) + display_width(val);
         }
         std::string fill(std::max(0, inner - used), ' ');
@@ -713,8 +875,10 @@ std::vector<std::string> App::build_meta_fields_panel(int total_width, int heigh
 
     int n_edited = 0, n_choice = 0;
     if (entry) {
-        for (bool b : entry->edited) if (b) ++n_edited;
-        for (int i = 0; i < kMetaFieldCount; ++i) if (entry->needs_choice(i)) ++n_choice;
+        for (bool b : entry->edited)
+            if (b) ++n_edited;
+        for (int i = 0; i < kMetaFieldCount; ++i)
+            if (entry->needs_choice(i)) ++n_choice;
     }
     std::string footer = n_edited ? ("( " + std::to_string(n_edited) + " edited, pending )") : "";
     if (n_choice) footer += std::string(footer.empty() ? "( " : " ( ") + std::to_string(n_choice) + " to choose )";
@@ -729,8 +893,7 @@ std::vector<std::string> App::build_meta_fetch_panel(int total_width, int height
     std::string bar = border_ansi + settings_.box_vertical + "\x1b[0m";
     std::vector<std::string> out;
 
-    out.push_back(box_top("FETCH LIST (" + std::to_string(meta_->fetch_list.size()) + ")" + focus_indicator(settings_, border_ansi),
-                          total_width, border_ansi));
+    out.push_back(box_top("FETCH LIST (" + std::to_string(meta_->fetch_list.size()) + ")" + focus_indicator(settings_, border_ansi), total_width, border_ansi));
 
     int total = static_cast<int>(meta_->fetch_list.size());
     if (total == 0) {
@@ -738,8 +901,7 @@ std::vector<std::string> App::build_meta_fetch_panel(int total_width, int height
         for (int row = 0; row < height; ++row) {
             std::string content;
             if (row == mid) {
-                std::string text = apply_font_map("NOTHING QUEUED -- PRESS 'a' ON A TRACK IN THE EDIT TAB",
-                                                  settings_.font_map);
+                std::string text = apply_font_map("NOTHING QUEUED -- PRESS 'a' ON A TRACK IN THE EDIT TAB", settings_.font_map);
                 int left = std::max(0, (inner - display_width(text)) / 2);
                 content = std::string(left, ' ') + text;
             }
@@ -763,8 +925,7 @@ std::vector<std::string> App::build_meta_fetch_panel(int total_width, int height
             std::string shown = (e && e->any_edited()) ? (base + " [edited]") : base;
             std::string t_idx = apply_font_map(std::to_string(idx + 1), settings_.font_map);
             std::string t_title = apply_font_map(shown, settings_.font_map);
-            content = pad_right(t_idx, idx_w) + settings_.list_separator + " "
-                    + pad_right(truncate_str(t_title, title_w), title_w);
+            content = pad_right(t_idx, idx_w) + settings_.list_separator + " " + pad_right(truncate_str(t_title, title_w), title_w);
         }
         bool sel = (idx == meta_->fetch_selected);
         std::string padded = pad_right(truncate_str(content, inner), inner);
@@ -794,15 +955,16 @@ void App::build_meta_screen(std::ostringstream& frame, int W, int target_height)
     const std::string HI = "\x1b[7m", R = "\x1b[0m";
 
     int fixed_rows = 3; // the two strip lines + bottom border
-    {   // title on the border line + the settings-style tab strip (same as the playlist menu). On the EDIT tab the search
+    { // title on the border line + the settings-style tab strip (same as the playlist menu). On the EDIT tab the search
         // field sits on the strip's second line, left of the tab indicators (pushed right so 25 characters always fit).
         const int search_max = 25;
         const std::string prefix = " Search: ";
-        const int field_w = search_max + 1;                                    // 25 characters + the caret block
-        int fetch_line_w = 8 + 2;   // " Fetch: " + the focus mark
-        for (int m = 0; m < kMetaFetchOptCount; ++m) fetch_line_w += 4 + static_cast<int>(std::strlen(meta_fetch_opt_label(m))) + (m + 1 < kMetaFetchOptCount ? 1 : 0);
-        const int inner_w = meta_->tab == 1 ? fetch_line_w   // the FETCH LIST option line (" Fetch: " + the seven check boxes + focus mark)
-                          : static_cast<int>(prefix.size()) + field_w + 2 + 1; // + room for the focus mark
+        const int field_w = search_max + 1; // 25 characters + the caret block
+        int fetch_line_w = 8 + 2; // " Fetch: " + the focus mark
+        for (int m = 0; m < kMetaFetchOptCount; ++m)
+            fetch_line_w += 4 + static_cast<int>(std::strlen(meta_fetch_opt_label(m))) + (m + 1 < kMetaFetchOptCount ? 1 : 0);
+        const int inner_w = meta_->tab == 1 ? fetch_line_w // the FETCH LIST option line (" Fetch: " + the seven check boxes + focus mark)
+                                            : static_cast<int>(prefix.size()) + field_w + 2 + 1; // + room for the focus mark
         std::string line2;
         int line2_cols = 0;
         if (meta_->tab == 0) {
@@ -820,7 +982,10 @@ void App::build_meta_screen(std::ostringstream& frame, int W, int target_height)
             }
             std::string focus_mark;
             int focus_w = 0;
-            if (meta_->focus == 0) { focus_mark = " " + focus_sgr(settings_) + "\xe2\x97\x80" + "\x1b[0m"; focus_w = 2; }
+            if (meta_->focus == 0) {
+                focus_mark = " " + focus_sgr(settings_) + "\xe2\x97\x80" + "\x1b[0m";
+                focus_w = 2;
+            }
             line2 = search_idle_sgr(settings_) + prefix + field + "\x1b[0m" + focus_mark;
             line2_cols = static_cast<int>(prefix.size()) + field_cols + focus_w;
         }
@@ -839,17 +1004,22 @@ void App::build_meta_screen(std::ostringstream& frame, int W, int target_height)
                 else if (on) shown = header_sgr(settings_) + word + "\x1b[0m" + search_idle_sgr(settings_);
                 opts += shown;
                 opts_cols += static_cast<int>(word.size());
-                if (m + 1 < kMetaFetchOptCount) { opts += " "; opts_cols += 1; }   // (one space between the seven options: they have to fit the default 120-column terminal)
+                if (m + 1 < kMetaFetchOptCount) {
+                    opts += " ";
+                    opts_cols += 1;
+                } // (one space between the seven options: they have to fit the default 120-column terminal)
             }
             std::string focus_mark;
             int focus_w = 0;
-            if (meta_->fetch_focus == 1) { focus_mark = " " + focus_sgr(settings_) + "\xe2\x97\x80" + "\x1b[0m"; focus_w = 2; }
+            if (meta_->fetch_focus == 1) {
+                focus_mark = " " + focus_sgr(settings_) + "\xe2\x97\x80" + "\x1b[0m";
+                focus_w = 2;
+            }
             line2 = search_idle_sgr(settings_) + prefix + opts + "\x1b[0m" + focus_mark;
             line2_cols = static_cast<int>(prefix.size()) + opts_cols + focus_w;
         }
-        const auto strip = menu_tab_strip(W, "META EDITOR", {"EDIT", "FETCH LIST"}, meta_->tab, border, border,
-                                          settings_.box_upper_left, settings_.box_upper_right, settings_.box_vertical,
-                                          inner_w, line2, line2_cols,
+        const auto strip = menu_tab_strip(W, "META EDITOR", {"EDIT", "FETCH LIST"}, meta_->tab, border, border, settings_.box_upper_left,
+                                          settings_.box_upper_right, settings_.box_vertical, inner_w, line2, line2_cols,
                                           ansi_for(settings_.tab_current_color, false), ansi_for(settings_.tab_other_color, false));
         frame << strip.first << "\n" << strip.second << "\n";
     }
@@ -893,11 +1063,18 @@ void App::build_meta_screen(std::ostringstream& frame, int W, int target_height)
     const std::string rescan = "[" + hotkey_text("HKeyRescan", "R") + "] Rescan paths\001Rescan";
     const std::string fetch_missing = "[" + hotkey_text("HKeyFetchTags", "B") + "] Fetch missing\001Missing";
     if (meta_->tab == 0) {
-        groups.push_back({"Move", {lr, "[TAB] Focus", "[\u2191\u2193] Navi.", "[SHIFT+\u2191\u2193] Page\001Page", "[CTRL+\u2191\u2193] Top/bottom\001Top/bot.", enter_hint, "[SHIFT+p] Play", "[SHIFT+c] Current song\001Current"}});
-        groups.back().max_lines = 2;   // Move: a second row when SHIFT+c and the others do not fit one (120 columns)
-        groups.push_back({"Fetch", {"[a] To list", "[SHIFT+f] All searched to fetch list\001Searched to list", "\002Single track\003", fetch_missing, "[SHIFT+n] (Re-)fetch all\001(Re-)fetch all"}});
-        groups.push_back({"Filter", {"[SHIFT+v] Video only\001Video", "[f] Folder view\001Folders", "[r] Recently edited first\001Edited", "[n] Recently added first\001Added", "[x/T/A/L/Y/G] Specific missing tags\001Missing", rescan, "[t] ASCII / Full Resolution\001ASCII/Full"}});
-        groups.back().max_lines = 2;   // Filter: two rows too, broken between two commands
+        groups.push_back({"Move",
+                          {lr, "[TAB] Focus", "[\u2191\u2193] Navi.", "[SHIFT+\u2191\u2193] Page\001Page", "[CTRL+\u2191\u2193] Top/bottom\001Top/bot.",
+                           enter_hint, "[SHIFT+p] Play", "[SHIFT+c] Current song\001Current"}});
+        groups.back().max_lines = 2; // Move: a second row when SHIFT+c and the others do not fit one (120 columns)
+        groups.push_back({"Fetch",
+                          {"[a] To list", "[SHIFT+f] All searched to fetch list\001Searched to list", "\002Single track\003", fetch_missing,
+                           "[SHIFT+n] (Re-)fetch all\001(Re-)fetch all"}});
+        groups.push_back(
+            {"Filter",
+             {"[SHIFT+v] Video only\001Video", "[f] Folder view\001Folders", "[r] Recently edited first\001Edited", "[n] Recently added first\001Added",
+              "[x/T/A/L/Y/G] Specific missing tags\001Missing", rescan, "[t] ASCII / Full Resolution\001ASCII/Full"}});
+        groups.back().max_lines = 2; // Filter: two rows too, broken between two commands
     } else {
         LegendGroup mv{"Move", {meta_->fetch_focus == 1 ? std::string("[\u2190\u2192] Option") : lr, "[TAB] Focus"}};
         if (meta_->fetch_focus == 1) mv.cmds.push_back("[SPACE] Tick");
@@ -907,15 +1084,20 @@ void App::build_meta_screen(std::ostringstream& frame, int W, int target_height)
         mv.cmds.push_back("[SHIFT+p] Play");
         groups.push_back(mv);
         // \002...\003 marks a sub-heading: paint_legend_row() draws it in the header colour (the markers take no column)
-        groups.push_back({"Fetch", {"[ENTER] Fetch list\001Fetch list", "[SHIFT+c] Cancel fetch\001Cancel", "\002Single track\003", fetch_missing, "[SHIFT+n] (Re-)fetch all\001(Re-)fetch all"}});
+        groups.push_back({"Fetch",
+                          {"[ENTER] Fetch list\001Fetch list", "[SHIFT+c] Cancel fetch\001Cancel", "\002Single track\003", fetch_missing,
+                           "[SHIFT+n] (Re-)fetch all\001(Re-)fetch all"}});
         groups.push_back({"List", {"[DEL] Remove", "[SHIFT+d] Empty list\001Empty", rescan}});
     }
     groups.push_back({"Session", {"[CTRL+s] Save", "[CTRL+SHIFT+x] Discard", esc}});
     int budget = std::min(target_height, term_rows_ - 1);
     auto lrows = layout_legend_tree(groups, W - 1);
-    if (budget - fixed_rows - (2 + static_cast<int>(lrows.size()) + 1) < 8)   // a low terminal: no second legend rows, the panels keep their room
-        { for (auto& g : groups) g.max_lines = 1; lrows = layout_legend_tree(groups, W - 1); }
-    const int footer_rows = std::max(5, static_cast<int>(lrows.size()) + 1);   // the legend + the status row
+    if (budget - fixed_rows - (2 + static_cast<int>(lrows.size()) + 1) < 8) // a low terminal: no second legend rows, the panels keep their room
+    {
+        for (auto& g : groups) g.max_lines = 1;
+        lrows = layout_legend_tree(groups, W - 1);
+    }
+    const int footer_rows = std::max(5, static_cast<int>(lrows.size()) + 1); // the legend + the status row
     int panel_h = std::max(6, budget - fixed_rows - (2 + footer_rows));
     meta_->page_rows = std::max(1, panel_h - 3); // no upper cap: fills a maximised window (7 = 2 border rows + the 5-row footer)
     if (meta_->tab == 0) {
@@ -945,14 +1127,18 @@ void App::build_meta_screen(std::ostringstream& frame, int W, int target_height)
             colors = "\x1b[43;30m"; // yellow, same as the playlist editor's save prompt
         } else if (meta_->prompt == MetaPrompt::Save) {
             int open_choices = 0;
-            for (const auto& en : meta_->session) for (int i = 0; i < kMetaFieldCount; ++i) if (en.needs_choice(i)) ++open_choices;
-            text = "Want to save? Applies every pending edit to the files."
-                 + (open_choices ? " " + std::to_string(open_choices) + " fetched tag" + (open_choices == 1 ? "" : "s")
-                                       + " still ha" + (open_choices == 1 ? "s" : "ve") + " several options -- the first one is saved." : std::string())
-                 + "   [Y]es   [N]o   [ESC] cancel";
+            for (const auto& en : meta_->session)
+                for (int i = 0; i < kMetaFieldCount; ++i)
+                    if (en.needs_choice(i)) ++open_choices;
+            text = "Want to save? Applies every pending edit to the files." +
+                (open_choices ? " " + std::to_string(open_choices) + " fetched tag" + (open_choices == 1 ? "" : "s") + " still ha" +
+                         (open_choices == 1 ? "s" : "ve") + " several options -- the first one is saved."
+                              : std::string()) +
+                "   [Y]es   [N]o   [ESC] cancel";
             colors = "\x1b[43;30m";
         } else if (meta_->prompt == MetaPrompt::ClearFetch) {
-            text = "Empty the fetch list (" + std::to_string(meta_->fetch_list.size()) + " titles)? Pending edits, fetched tags included, are kept.   [Y]es   [N]o   [ESC] cancel";
+            text = "Empty the fetch list (" + std::to_string(meta_->fetch_list.size()) +
+                " titles)? Pending edits, fetched tags included, are kept.   [Y]es   [N]o   [ESC] cancel";
             colors = "\x1b[43;30m";
         } else {
             text = "Want to discard changes? The files themselves were never touched.   [Y]es   [N]o   [ESC] cancel";
@@ -1004,4 +1190,4 @@ void App::build_meta_screen(std::ostringstream& frame, int W, int target_height)
 // ---------------------------------------------------------------------------
 
 
-} // namespace muisc
+} // namespace mousiki

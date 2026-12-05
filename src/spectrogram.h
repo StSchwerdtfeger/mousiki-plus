@@ -23,7 +23,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 struct SpectroSettings {
     int style = 1;          // 0 = braille, 1 = image (Kitty graphics / Sixel; braille where the terminal has neither)
@@ -50,13 +50,36 @@ struct SpectroSettings {
     int wf_spacing = 120;   // waterfall: milliseconds between two graphs (20 .. 500)
     int wf_slant = 25;      // waterfall: how far the back graph is shifted to the right, % of the width (0 .. 40)
     int wf_height = 30;     // waterfall: height of the loudest peak, % of the picture (10 .. 60)
-    bool wf_smooth = false; // waterfall (not stored): the graphs move back continuously with the clock-driven position (the spectrogram window), not one slot at a time
+    bool wf_smooth =
+        false; // waterfall (not stored): the graphs move back continuously with the clock-driven position (the spectrogram window), not one slot at a time
     int wf_detail = 0;      // waterfall: 0 = normal, 1 = high (drawn at twice the resolution and scaled down: fine lines keep their place and shade)
 };
 
 // Overlay rows (SHIFT+i); the first row ("Display") belongs to the caller (it switches the visual itself).
-enum SpectroRow { kSrDisplay, kSrView, kSrStyle, kSrMotion, kSrScale, kSrMinFreq, kSrMaxFreq, kSrGain, kSrRange, kSrFreqGain,
-                  kSrWindow, kSrZeroPad, kSrScheme, kSrChannels, kSrSpan, kSrLabels, kSrWfGraphs, kSrWfSpacing, kSrWfSlant, kSrWfHeight, kSrWfDetail, kSpectroRowCount };
+enum SpectroRow {
+    kSrDisplay,
+    kSrView,
+    kSrStyle,
+    kSrMotion,
+    kSrScale,
+    kSrMinFreq,
+    kSrMaxFreq,
+    kSrGain,
+    kSrRange,
+    kSrFreqGain,
+    kSrWindow,
+    kSrZeroPad,
+    kSrScheme,
+    kSrChannels,
+    kSrSpan,
+    kSrLabels,
+    kSrWfGraphs,
+    kSrWfSpacing,
+    kSrWfSlant,
+    kSrWfHeight,
+    kSrWfDetail,
+    kSpectroRowCount
+};
 // The rows the overlay shows for the view in use (after "Display"): the waterfall has no motion / channels / time span, the
 // spectrogram no waterfall rows.
 bool spectro_row_visible(const SpectroSettings& s, int row);
@@ -136,12 +159,19 @@ public:
     void waterfall_raw(const SpectroSettings& s, int w, int h, int R, bool lines_only, std::vector<uint8_t>& img);
     // The same graphs as numbers, for a window that draws them on the graphics card: back to front, each with the row of its
     // baseline, the shift to the right, the row it is filled down to and the top edge of every column (and the loudness there).
-    struct WfGraph { int baseline = 0, ox = 0, bottom = 0; std::vector<int> top; std::vector<uint8_t> v; };
+    struct WfGraph {
+        int baseline = 0, ox = 0, bottom = 0;
+        std::vector<int> top;
+        std::vector<uint8_t> v;
+    };
     void waterfall_layout(const SpectroSettings& s, int w, int h, std::vector<WfGraph>& out, int& plot_w, int& amp);
     // (with the resolution "high" the picture uses the 64 colour registers of spectro_palette_view(): index = register * 4)
 
 private:
-    struct Shape { int rate = 0, fft = 0, win = 0, span = 0, ch = 0; bool wf = false; };
+    struct Shape {
+        int rate = 0, fft = 0, win = 0, span = 0, ch = 0;
+        bool wf = false;
+    };
     void resize_raw(size_t frames);                  // another length of the kept samples: the newest ones stay
     void configure(const SpectroSettings& s, int rate);
     void column(uint64_t c);                         // FFT column c (its window ends at sample (c + 1) * hop_)
@@ -152,7 +182,9 @@ private:
     // (calloc: the pages are not touched until the audio writes into them, so an analyzer that is never fed -- the settings preview's, the
     // creator's -- costs no memory)
     static constexpr size_t kFeed = 1u << 17;
-    struct FeedFree { void operator()(float* p) const { std::free(p); } };
+    struct FeedFree {
+        void operator()(float* p) const { std::free(p); }
+    };
     std::unique_ptr<float, FeedFree> feed_{static_cast<float*>(std::calloc(2 * kFeed, sizeof(float)))};
     std::atomic<size_t> fw_{0}, fr_{0};
     std::atomic<bool> on_{false};
@@ -209,7 +241,10 @@ SpectroAnalyzer& spectro();
 // is shown and for kSpectroIdleFreeSeconds after (a menu over it for a moment leaves no gap). The memory is released once no spectrogram has been
 // shown for that long and the analysis is not running.
 constexpr double kSpectroIdleFreeSeconds = 10.0;
-struct SpectroKeep { bool analyse; bool release; };
+struct SpectroKeep {
+    bool analyse;
+    bool release;
+};
 inline SpectroKeep spectro_keep_policy(bool has_track, bool history, bool on_screen, double hidden_s) {
     const bool grace = hidden_s < kSpectroIdleFreeSeconds;
     const bool analyse = has_track && (on_screen || history || grace);
@@ -228,11 +263,15 @@ class SpectroGfx {
 public:
     // proto: 0 none, 1 kitty, 2 sixel. Area in cells (0-based row/col) and the cell size in pixels. `skip_*`: a cell
     // rectangle an overlay covers (tiles touching it are left out). Returns the escape codes for this frame.
-    std::string emit(int proto, const SpectroSettings& s, SpectroAnalyzer& a, int row, int col, int cols, int rows,
-                     int cell_w, int cell_h, bool due, int skip_row, int skip_col, int skip_rows, int skip_cols);
+    std::string emit(int proto, const SpectroSettings& s, SpectroAnalyzer& a, int row, int col, int cols, int rows, int cell_w, int cell_h, bool due,
+                     int skip_row, int skip_col, int skip_rows, int skip_cols);
     std::string clear(int proto);       // take the picture away (Kitty deletes its images; Sixel needs nothing)
-    void invalidate() { all_dirty_ = true; urgent_ = true; }   // the screen was cleared / the picture must be drawn again completely
+    void invalidate() {
+        all_dirty_ = true;
+        urgent_ = true;
+    }   // the screen was cleared / the picture must be drawn again completely
     bool shown() const { return shown_; }
+
 private:
     static constexpr int kTileCols = 4;
     int row_ = -1, col_ = -1, cols_ = 0, rows_ = 0, cw_ = 0, ch_ = 0, proto_ = 0;
@@ -245,4 +284,4 @@ private:
     bool urgent_ = false;               // invalidate() asked for the whole picture now (no pacing wait)
 };
 
-} // namespace muisc
+} // namespace mousiki

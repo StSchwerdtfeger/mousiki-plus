@@ -34,7 +34,7 @@
 #pragma warning(pop)
 #endif
 
-namespace muisc {
+namespace mousiki {
 namespace fs = std::filesystem;
 
 namespace {
@@ -55,15 +55,18 @@ struct State {
     std::unordered_map<uint64_t, bool> missing;   // (cp) no loaded or loadable face has it
 };
 
-State& st() { static State s; return s; }
+State& st() {
+    static State s;
+    return s;
+}
 
 
 // Higher = better. Bold sans faces first; serif / thin / mono faces last.
 int score_font(const std::string& file_lower) {
     int s = 0;
-    if (file_lower.find("bold") != std::string::npos || file_lower.find("-w6") != std::string::npos ||
-        file_lower.find("yugothb") != std::string::npos || file_lower.find("msyhbd") != std::string::npos ||
-        file_lower.find("meiryob") != std::string::npos || file_lower.find("malgunbd") != std::string::npos) s += 4;
+    if (file_lower.find("bold") != std::string::npos || file_lower.find("-w6") != std::string::npos || file_lower.find("yugothb") != std::string::npos ||
+        file_lower.find("msyhbd") != std::string::npos || file_lower.find("meiryob") != std::string::npos || file_lower.find("malgunbd") != std::string::npos)
+        s += 4;
     if (file_lower.find("medium") != std::string::npos || file_lower.find("yugothm") != std::string::npos) s += 3;
     if (file_lower.find("regular") != std::string::npos) s += 2;
     if (file_lower.find("sans") != std::string::npos || file_lower.find("gothic") != std::string::npos) s += 1;
@@ -73,10 +76,10 @@ int score_font(const std::string& file_lower) {
 }
 
 bool wanted_font_name(const std::string& n) {
-    for (const char* k : {"notosanscjk", "notosansjp", "notosanssc", "notosanskr", "notosanstc", "sourcehansans", "sourcehan",
-                          "wqy", "droidsansfallback", "unifont", "ipag", "ipaex", "takao", "uming", "gothic", "yugoth",
-                          "msyh", "meiryo", "malgun", "simhei", "simsun", "hiragino", "pingfang", "applesdgothic",
-                          "stheiti", "arialuni", "arial unicode", "mingliu", "kozgo", "vlgothic", "sazanami", "fireflysung"})
+    for (const char* k : {"notosanscjk", "notosansjp", "notosanssc", "notosanskr", "notosanstc", "sourcehansans", "sourcehan", "wqy",      "droidsansfallback",
+                          "unifont",     "ipag",       "ipaex",      "takao",      "uming",      "gothic",        "yugoth",    "msyh",     "meiryo",
+                          "malgun",      "simhei",     "simsun",     "hiragino",   "pingfang",   "applesdgothic", "stheiti",   "arialuni", "arial unicode",
+                          "mingliu",     "kozgo",      "vlgothic",   "sazanami",   "fireflysung"})
         if (n.find(k) != std::string::npos) return true;
     return false;
 }
@@ -87,7 +90,10 @@ void scan_dir(const fs::path& dir, int depth, std::vector<std::pair<int, std::st
     for (fs::directory_iterator it(dir, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end; it.increment(ec)) {
         const fs::path p = it->path();
         std::error_code e2;
-        if (it->is_directory(e2)) { scan_dir(p, depth - 1, found); continue; }
+        if (it->is_directory(e2)) {
+            scan_dir(p, depth - 1, found);
+            continue;
+        }
         const std::string ext = ascii_lower_str(path_utf8(p.extension()));
         if (ext != ".ttc" && ext != ".otf" && ext != ".ttf" && ext != ".otc") continue;
         const std::string name = ascii_lower_str(path_utf8(p.filename()));
@@ -104,15 +110,15 @@ void build_candidates(State& s) {
 #ifdef _WIN32
     const char* wd = std::getenv("WINDIR");
     const std::string fonts = std::string(wd && *wd ? wd : "C:\\Windows") + "\\Fonts\\";
-    for (const char* f : {"YuGothB.ttc", "YuGothM.ttc", "meiryob.ttc", "msyhbd.ttc", "msyh.ttc", "meiryo.ttc", "msgothic.ttc",
-                          "malgunbd.ttf", "malgun.ttf", "simhei.ttf", "simsun.ttc"})
+    for (const char* f : {"YuGothB.ttc", "YuGothM.ttc", "meiryob.ttc", "msyhbd.ttc", "msyh.ttc", "meiryo.ttc", "msgothic.ttc", "malgunbd.ttf", "malgun.ttf",
+                          "simhei.ttf", "simsun.ttc"})
         s.candidates.push_back(fonts + f);
 #elif defined(__APPLE__)
-    for (const char* f : {"/System/Library/Fonts/\xE3\x83\x92\xE3\x83\xA9\xE3\x82\xAE\xE3\x83\x8E\xE8\xA7\x92\xE3\x82\xB4\xE3\x82\xB7\xE3\x83\x83\xE3\x82\xAF W6.ttc",
-                          "/System/Library/Fonts/\xE3\x83\x92\xE3\x83\xA9\xE3\x82\xAE\xE3\x83\x8E\xE8\xA7\x92\xE3\x82\xB4\xE3\x82\xB7\xE3\x83\x83\xE3\x82\xAF W3.ttc",
-                          "/System/Library/Fonts/Hiragino Sans GB.ttc", "/System/Library/Fonts/PingFang.ttc",
-                          "/System/Library/Fonts/AppleSDGothicNeo.ttc", "/System/Library/Fonts/STHeiti Medium.ttc",
-                          "/Library/Fonts/Arial Unicode.ttf", "/System/Library/Fonts/Supplemental/Arial Unicode.ttf"})
+    for (const char* f :
+         {"/System/Library/Fonts/\xE3\x83\x92\xE3\x83\xA9\xE3\x82\xAE\xE3\x83\x8E\xE8\xA7\x92\xE3\x82\xB4\xE3\x82\xB7\xE3\x83\x83\xE3\x82\xAF W6.ttc",
+          "/System/Library/Fonts/\xE3\x83\x92\xE3\x83\xA9\xE3\x82\xAE\xE3\x83\x8E\xE8\xA7\x92\xE3\x82\xB4\xE3\x82\xB7\xE3\x83\x83\xE3\x82\xAF W3.ttc",
+          "/System/Library/Fonts/Hiragino Sans GB.ttc", "/System/Library/Fonts/PingFang.ttc", "/System/Library/Fonts/AppleSDGothicNeo.ttc",
+          "/System/Library/Fonts/STHeiti Medium.ttc", "/Library/Fonts/Arial Unicode.ttf", "/System/Library/Fonts/Supplemental/Arial Unicode.ttf"})
         s.candidates.push_back(f);
 #endif
 #ifndef _WIN32
@@ -146,8 +152,8 @@ std::unique_ptr<Face> load_face(const std::string& path) {
     const int off = stbtt_GetFontOffsetForIndex(f->data.data(), 0);
     if (off < 0 || !stbtt_InitFont(&f->info, f->data.data(), off)) return nullptr;
     // A font is only useful if it draws Han characters (the reason for all this).
-    if (stbtt_FindGlyphIndex(&f->info, 0x4E2D) == 0 && stbtt_FindGlyphIndex(&f->info, 0x3042) == 0 &&
-        stbtt_FindGlyphIndex(&f->info, 0xD55C) == 0) return nullptr;
+    if (stbtt_FindGlyphIndex(&f->info, 0x4E2D) == 0 && stbtt_FindGlyphIndex(&f->info, 0x3042) == 0 && stbtt_FindGlyphIndex(&f->info, 0xD55C) == 0)
+        return nullptr;
     return f;
 }
 
@@ -157,9 +163,13 @@ bool load_next_face(State& s) {
     while (s.next_candidate < s.candidates.size()) {
         const std::string& path = s.candidates[s.next_candidate++];
         bool already = false;
-        for (const auto& f : s.faces) if (f->path == path) already = true;
+        for (const auto& f : s.faces)
+            if (f->path == path) already = true;
         if (already) continue;
-        if (auto f = load_face(path)) { s.faces.push_back(std::move(f)); return true; }
+        if (auto f = load_face(path)) {
+            s.faces.push_back(std::move(f));
+            return true;
+        }
     }
     return false;
 }
@@ -174,9 +184,8 @@ void ensure_searched(State& s) {
 // A character the further faces are worth loading for: East Asian blocks only, so an emoji
 // or a symbol line does not make the program read three 20 MB font files.
 bool east_asian(char32_t cp) {
-    return (cp >= 0x1100 && cp <= 0x11FF) || (cp >= 0x2E80 && cp <= 0x9FFF) || (cp >= 0xA960 && cp <= 0xA97F) ||
-           (cp >= 0xAC00 && cp <= 0xD7FF) || (cp >= 0xF900 && cp <= 0xFAFF) || (cp >= 0xFE30 && cp <= 0xFE4F) ||
-           (cp >= 0xFF00 && cp <= 0xFFEF) || (cp >= 0x20000 && cp <= 0x2FFFF);
+    return (cp >= 0x1100 && cp <= 0x11FF) || (cp >= 0x2E80 && cp <= 0x9FFF) || (cp >= 0xA960 && cp <= 0xA97F) || (cp >= 0xAC00 && cp <= 0xD7FF) ||
+        (cp >= 0xF900 && cp <= 0xFAFF) || (cp >= 0xFE30 && cp <= 0xFE4F) || (cp >= 0xFF00 && cp <= 0xFFEF) || (cp >= 0x20000 && cp <= 0x2FFFF);
 }
 
 Face* face_for(State& s, char32_t cp) {
@@ -209,10 +218,16 @@ bool glyph_rasterize(char32_t cp, int h, RasterGlyph& out) {
     ensure_searched(s);
     if (s.faces.empty() || h < 4) return false;
     const uint64_t key = (static_cast<uint64_t>(cp) << 16) | static_cast<uint64_t>(h);
-    if (auto it = s.cache.find(key); it != s.cache.end()) { out = it->second; return true; }
+    if (auto it = s.cache.find(key); it != s.cache.end()) {
+        out = it->second;
+        return true;
+    }
     if (s.missing.count(cp)) return false;
     Face* f = face_for(s, cp);
-    if (!f) { s.missing[cp] = true; return false; }
+    if (!f) {
+        s.missing[cp] = true;
+        return false;
+    }
 
     // The em square fills the cell, so a full-width character is h x h dots.
     const float scale = stbtt_ScaleForMappingEmToPixels(&f->info, static_cast<float>(h));
@@ -250,4 +265,4 @@ bool glyph_rasterize(char32_t cp, int h, RasterGlyph& out) {
     return true;
 }
 
-}  // namespace muisc
+}  // namespace mousiki

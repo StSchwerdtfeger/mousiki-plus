@@ -7,7 +7,7 @@ want to judge the risk before installing, and for reviewers who want to know whe
 ## What Mousiki is
 
 A terminal music, radio and audio-book player that runs as **you**, on **your computer**, with your user rights. It is not a
-service, has no account, no cloud part and no telemetry. A hobby project by one person: there is no audit, and the
+service, has no account of its own, no cloud part and no telemetry (scrobbling to *your* Last.fm / ListenBrainz account is opt-in, see below). A hobby project by one person: there is no audit, and the
 measures below are what is done, not a guarantee.
 
 ## What is protected
@@ -15,6 +15,7 @@ measures below are what is done, not a guarantee.
 - Your computer and your files (a crash, a write outside the library or cache, a started program that should not run).
 - Your music library and your settings (`config.txt`, playlists, history, cache).
 - The Remote app PIN, and who can control the player over the network.
+- The scrobbling credentials (a Last.fm session key, a ListenBrainz user token): someone holding one can post listens to your account.
 
 ## What is trusted
 
@@ -55,6 +56,36 @@ Off by default. When switched on it is a small web server for a phone app:
   on a computer that sits directly in a provider's network (a USB / mobile modem with a 100.64.x address).
 - The PIN is random, kept in `config.txt` (readable by your user account), and can be renewed in Settings.
 
+## Scrobbling (the one outgoing connection with your account)
+
+Off by default: nothing is sent before you connect an account in Settings → GENERAL → SCROBBLING (music player only).
+
+- **No password is ever asked for or stored.** Last.fm is connected with its desktop flow: Mousiki asks for a one-time request token,
+  you approve it on last.fm in your browser, Mousiki then receives a *session key*. ListenBrainz takes the *user token* you paste.
+- **Where the secret lives:** `scrobble.json` in the config folder, written atomically and durably (`durable_rename`), mode 0600 on
+  Linux / macOS (in your profile on Windows). Never in `config.txt`, never in the console log (the sending code may not call
+  `run_capture`, which logs; a test checks the source for it), shown only masked, not reachable through the CLI, `--cmd` or the
+  remote app. A file that holds a value that does not look like a key/token (a hand edit, damage) is ignored rather than sent.
+- **No secret on a command line:** the request goes to `curl` on its **stdin** (`curl -q ... --config -`), so other users of the
+  computer cannot read it from the process list. The safety options stay in the argument list, where no config can undo them:
+  `-q` (no `.curlrc`), `--proto =https`, no redirects followed, connect/total time limits, an answer size limit. TLS certificate
+  checks are curl's defaults and are never turned off. Every value in the config is quoted and escaped; a header or address with a
+  line break or a non-ASCII byte is refused, so a crafted tag cannot add a curl option or a header (tested).
+- **Only what is needed is sent:** artist, title, album, length and start time of a play that counted, only to the connected service.
+  Tags are cleaned (control characters, length capped at 512 bytes).
+- **Answers are untrusted:** parsed with the size-limited JSON reader (at most 256 KB read), numbers clamped, keys/tokens from the
+  server checked for their character set before they are kept, and any server text is reduced to printable characters before it
+  reaches the screen (no terminal escapes from a server).
+- **Behaviour on errors:** one request at a time, at most one a second; failures back off from 30 s to 30 minutes; a refused
+  request is dropped rather than repeated; a revoked access (Last.fm error 9, ListenBrainz 401) stops sending and deletes the
+  useless key. The queue of unsent scrobbles (`scrobble_queue.json`, 0600, at most 3,000) holds listening history but no secret.
+- **Disconnect** deletes the key/token from the file at once (and the scrobbles still waiting for that service). Neither service
+  offers a way to revoke from the client: the overlay tells you where to revoke it on the site.
+- **Limits you should know:** anyone with your user account can read `scrobble.json` (like your browser's cookies). A Last.fm API
+  key and secret built into a release are not secret in practice (anyone can extract them from the binary); they identify the
+  program, not you, and cannot reach your account without your session key. The browser approval page is shown as a QR code
+  too; it carries only the one-time request token, which is useless without your approval on last.fm.
+
 ## Out of scope
 
 - An attacker who already has your user account, or who can change files in the program folder.
@@ -65,5 +96,5 @@ Off by default. When switched on it is a small web server for a phone app:
 
 ## Where to look
 
-`src/remote_server.cpp` (network), `src/process_util.cpp` (starting programs), `src/tiny_json.h` and the tag readers in
+`src/remote_server.cpp` (network), `src/scrobble.cpp` / `src/scrobble_service.cpp` (scrobbling), `src/process_util.cpp` (starting programs), `src/tiny_json.h` and the tag readers in
 `src/` (parsers), `fuzz/` (fuzz targets), `.github/workflows/` (CodeQL, fuzz, pin and vendor watches, static analysis).

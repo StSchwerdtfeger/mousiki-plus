@@ -10,7 +10,7 @@
 #include <filesystem>
 #include <string>
 
-namespace muisc {
+namespace mousiki {
 
 namespace fs = std::filesystem;
 
@@ -44,4 +44,4 @@ bool ffmpeg_has_demuxer(const std::string& name);
 // is missing.
 std::string chiptune_support_problem(const fs::path& p);
 
-} // namespace muisc
+} // namespace mousiki

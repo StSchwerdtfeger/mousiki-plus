@@ -7,7 +7,7 @@
 
 #include "video_timing.h"
 
-namespace muisc {
+namespace mousiki {
 
 // The colours of an adaptive (MilkDrop, Sixel) picture. 240 were the most a palette picture could hold, 128 look the same on these pictures
 // (soft gradients: the median cut puts its colours where the picture needs them; the error against the original grows from 4.8 to 5.6 of 255)
@@ -20,7 +20,11 @@ void video_make_picture(const VideoFrame& src0, const VideoFrame* prev, const Vi
     VideoFrame fxf;
     const bool looked = p.look.active();
     const auto tm0 = Clock::now();
-    if (looked) { fxf = src0; VideoPlayer::apply_look(fxf, p.look, p.t, false, prev); src = &fxf; }
+    if (looked) {
+        fxf = src0;
+        VideoPlayer::apply_look(fxf, p.look, p.t, false, prev);
+        src = &fxf;
+    }
     const auto tm1 = Clock::now();
     out.w = src->w;
     out.h = src->h;
@@ -41,7 +45,8 @@ void video_make_picture(const VideoFrame& src0, const VideoFrame* prev, const Vi
     const int w = out.w, h = out.h;
     if (p.round_corners && w > 0 && h > 0) {   // the corners cut round, like the corners of the UI: a quarter circle of about one cell row
         const int hi = std::max(1, std::min(w, h) / 2);
-        const int rp = std::min(std::max(w / std::max(1, p.vcols) * 11 / 20, 2), hi);   // (the curve of a terminal corner such as "─╮": about half a cell width, a little more)
+        const int rp = std::min(std::max(w / std::max(1, p.vcols) * 11 / 20, 2),
+                                hi);   // (the curve of a terminal corner such as "─╮": about half a cell width, a little more)
         const float rf = static_cast<float>(rp);
         for (int y = 0; y < rp; ++y)
             for (int x = 0; x < rp; ++x) {
@@ -121,8 +126,10 @@ bool VideoPipe::submit(const std::string& key, const VideoFrame& f, int cx0, int
         pending_.key = key;
         if (whole) pending_.src = f;               // (assigned into the buffers of the last job: no allocation)
         else pending_.src = std::move(cut);
-        if (prev) { pending_.prev = *prev; pending_.has_prev = true; }
-        else pending_.has_prev = false;
+        if (prev) {
+            pending_.prev = *prev;
+            pending_.has_prev = true;
+        } else pending_.has_prev = false;
         pending_.p = p;
         pending_.gen = gen_;
         has_pending_ = true;
@@ -136,7 +143,8 @@ bool VideoPipe::take(const std::string& key, int w, int h, std::vector<uint8_t>&
     std::lock_guard<std::mutex> lk(m_);
     if (!has_result_) return false;
     has_result_ = false;
-    if (result_key_ != key || result_.w != w || result_.h != h || result_.level.size() != static_cast<size_t>(w) * h) return false;   // (made for a size / a look that is gone)
+    if (result_key_ != key || result_.w != w || result_.h != h || result_.level.size() != static_cast<size_t>(w) * h)
+        return false;   // (made for a size / a look that is gone)
     rgb.swap(result_.rgb);
     hue.swap(result_.hue);
     level.swap(result_.level);
@@ -173,4 +181,4 @@ void VideoPipe::loop() {
     }
 }
 
-}  // namespace muisc
+}  // namespace mousiki

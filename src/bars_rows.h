@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 enum BarsRow { kBmStyle, kBmRes, kBmChan, kBmGap, kBmHeight, kBmAdapt, kBmFScale, kBmGain, kBmRange, kBmColor, kBmBehavior, kBmFlu, kBmDeg, kBmVis };
 
@@ -32,7 +32,8 @@ inline const char* bars_row_label(int r) {
 // the rows in the order they are listed: Style, the Hi-Fi rows (only with that style), then the motion
 template <class S> std::vector<int> bars_rows(const S& s) {
     std::vector<int> r{kBmStyle};
-    if (s.bars_style == 1) for (int i : {kBmRes, kBmChan, kBmGap, kBmHeight, kBmAdapt, kBmFScale, kBmGain, kBmRange, kBmColor}) r.push_back(i);
+    if (s.bars_style == 1)
+        for (int i : {kBmRes, kBmChan, kBmGap, kBmHeight, kBmAdapt, kBmFScale, kBmGain, kBmRange, kBmColor}) r.push_back(i);
     for (int i : {kBmBehavior, kBmFlu, kBmDeg, kBmVis}) r.push_back(i);
     return r;
 }
@@ -74,7 +75,9 @@ template <class S> void bars_change(S& s, int r, int dir) {
         case kBmBehavior: {   // the next / previous preset (from "custom": the first / last)
             const int now = bars_preset_of(s.bar_fluidity(), s.bar_degradation(), s.bar_viscosity());
             const int to = now == kBarsCustom ? (dir > 0 ? 0 : 3) : ((now + dir) % 4 + 4) % 4;
-            s.bar_fluidity() = kBarsPresets[to].fluidity; s.bar_degradation() = kBarsPresets[to].degradation; s.bar_viscosity() = kBarsPresets[to].viscosity;
+            s.bar_fluidity() = kBarsPresets[to].fluidity;
+            s.bar_degradation() = kBarsPresets[to].degradation;
+            s.bar_viscosity() = kBarsPresets[to].viscosity;
             break;
         }
         case kBmFlu: s.bar_fluidity() = std::clamp(s.bar_fluidity() + dir, 1, 10); break;
@@ -86,14 +89,25 @@ template <class S> void bars_change(S& s, int r, int dir) {
 // R: the Hi-Fi values and the motion of the style in use back to the defaults (the style is left alone)
 template <class S> void bars_reset(S& s) {
     const S d{};
-    s.hifi_resolution = d.hifi_resolution; s.hifi_channels = d.hifi_channels; s.hifi_color = d.hifi_color;
-    s.hifi_scale = d.hifi_scale; s.hifi_adapt = d.hifi_adapt; s.hifi_split = d.hifi_split;
-    s.hifi_fscale = d.hifi_fscale; s.hifi_gain = d.hifi_gain; s.hifi_range = d.hifi_range;
-    s.bar_fluidity() = d.hifi_fluidity; s.bar_degradation() = d.hifi_degradation; s.bar_viscosity() = d.hifi_viscosity;
+    s.hifi_resolution = d.hifi_resolution;
+    s.hifi_channels = d.hifi_channels;
+    s.hifi_color = d.hifi_color;
+    s.hifi_scale = d.hifi_scale;
+    s.hifi_adapt = d.hifi_adapt;
+    s.hifi_split = d.hifi_split;
+    s.hifi_fscale = d.hifi_fscale;
+    s.hifi_gain = d.hifi_gain;
+    s.hifi_range = d.hifi_range;
+    s.bar_fluidity() = d.hifi_fluidity;
+    s.bar_degradation() = d.hifi_degradation;
+    s.bar_viscosity() = d.hifi_viscosity;
 }
 
 // The window of a list that is longer than the room: `cap` rows from `first`, and a scroll bar thumb (`thumb_at`, `thumb_len` rows).
-struct BarsWindow { int first = 0, cap = 0, thumb_at = 0, thumb_len = 0; bool scrolls = false; };
+struct BarsWindow {
+    int first = 0, cap = 0, thumb_at = 0, thumb_len = 0;
+    bool scrolls = false;
+};
 inline BarsWindow bars_window(int n, int selected, int& scroll, int room) {
     BarsWindow w;
     w.cap = std::clamp(room, 4, std::max(4, n));
@@ -108,4 +122,4 @@ inline BarsWindow bars_window(int n, int selected, int& scroll, int room) {
     return w;
 }
 
-}  // namespace muisc
+}  // namespace mousiki

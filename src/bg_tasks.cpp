@@ -8,7 +8,7 @@
 
 #include "console_log.h"
 
-namespace muisc {
+namespace mousiki {
 namespace {
 struct BgState {
     std::mutex mu;
@@ -62,4 +62,4 @@ BgSlot::~BgSlot() {
     s.cv.notify_all();
 }
 
-} // namespace muisc
+} // namespace mousiki

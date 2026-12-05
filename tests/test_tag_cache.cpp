@@ -5,7 +5,7 @@
 #include <filesystem>
 #include <fstream>
 
-using namespace muisc;
+using namespace mousiki;
 namespace fs = std::filesystem;
 
 TEST(tag_cache_round_trip_keeps_odd_text) {
@@ -46,25 +46,40 @@ TEST(tag_cache_ignores_other_formats_and_bad_lines) {
     mt::TempHome home;
     const fs::path f = tag_cache_path(true);
     fs::create_directories(f.parent_path());
-    { std::ofstream o(f); o << "# some other format\n/x\t1\t2\t3\ta\tb\tc\td\n"; }
+    {
+        std::ofstream o(f);
+        o << "# some other format\n/x\t1\t2\t3\ta\tb\tc\td\n";
+    }
     CHECK(tag_cache_load(f).empty());
-    { std::ofstream o(f); o << "# mousiki tag cache 2\nbroken line\n/ok\t1\t2\t3.0\tt\ta\tal\ty\tg\n/bad\tx\t2\t3\tt\ta\tal\ty\tg\n"; }
+    {
+        std::ofstream o(f);
+        o << "# mousiki tag cache 2\nbroken line\n/ok\t1\t2\t3.0\tt\ta\tal\ty\tg\n/bad\tx\t2\t3\tt\ta\tal\ty\tg\n";
+    }
     const TagCacheMap m = tag_cache_load(f);
     CHECK_EQ(m.size(), static_cast<size_t>(1));
     CHECK(m.count("/ok") == 1);
     CHECK_EQ(m.at("/ok").meta.genre, std::string("g"));
-    { std::ofstream o(f); o << "# mousiki tag cache 1\n/ok\t1\t2\t3.0\tt\ta\tal\ty\n"; }
+    {
+        std::ofstream o(f);
+        o << "# mousiki tag cache 1\n/ok\t1\t2\t3.0\tt\ta\tal\ty\n";
+    }
     CHECK(tag_cache_load(f).empty());   // (an old cache is read again: that pass reads the genre)
 }
 
 TEST(tag_stamp_sees_a_change) {
     mt::TempHome home;
     const fs::path f = fs::current_path() / "song.mp3";
-    { std::ofstream o(f, std::ios::binary); o << "abc"; }
+    {
+        std::ofstream o(f, std::ios::binary);
+        o << "abc";
+    }
     const TagStamp a = tag_stamp(f);
     CHECK(a.ok());
     CHECK_EQ(a.size, 3LL);
-    { std::ofstream o(f, std::ios::binary | std::ios::app); o << "defg"; }
+    {
+        std::ofstream o(f, std::ios::binary | std::ios::app);
+        o << "defg";
+    }
     const TagStamp b = tag_stamp(f);
     CHECK(!(a == b));
     CHECK(!tag_stamp(fs::current_path() / "missing.mp3").ok());

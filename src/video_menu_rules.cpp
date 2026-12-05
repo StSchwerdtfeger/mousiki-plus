@@ -6,7 +6,7 @@
 #include "settings.h"
 #include "video_fx.h"
 
-namespace muisc {
+namespace mousiki {
 
 int percent_ring(int v, int dir) { return (((std::clamp(v, 0, 100) / 5) + (dir < 0 ? 20 : 1)) % 21) * 5; }
 int choice_ring(int v, int n, int dir) { return (std::clamp(v, 0, n - 1) + (dir < 0 ? n - 1 : 1)) % n; }
@@ -64,8 +64,11 @@ const char* video_row_label(int id) {
 std::vector<int> video_rows(bool has_video, bool restricted, bool big, bool pair) {
     auto visible = [&](int id) {
         switch (id) {
-            case kVmCouple: case kVmQuickSearch: case kVmFetchMenu: return true;   // (Videos for songs: always -- with a video only the other groups are there too)
-            case kVmDeleteVideo: case kVmRefetchVideo: return has_video;           // (This track's video)
+            case kVmCouple:
+            case kVmQuickSearch:
+            case kVmFetchMenu: return true;   // (Videos for songs: always -- with a video only the other groups are there too)
+            case kVmDeleteVideo:
+            case kVmRefetchVideo: return has_video;           // (This track's video)
             case kVmFullScreen: return !big && !restricted;
             case kVmMp4AudioRow: return has_video && pair;                         // (a song paired with a video)
             default: return !restricted;
@@ -80,21 +83,22 @@ std::vector<int> video_rows(bool has_video, bool restricted, bool big, bool pair
 }
 
 bool video_row_per_track(int row) {
-    return row == kVmLyrics || row == kVmSize || row == kVmRounded || row == kVmEffect || row == kVmEffToggle || row == kVmBase || row == kVmFxContrast || row == kVmContrast ||
-           row == kVmBrightness || row == kVmColors || row == kVmChroma || row == kVmDither || row == kVmGradSat || row == kVmGradVivid || row == kVmResolution;
+    return row == kVmLyrics || row == kVmSize || row == kVmRounded || row == kVmEffect || row == kVmEffToggle || row == kVmBase || row == kVmFxContrast ||
+        row == kVmContrast || row == kVmBrightness || row == kVmColors || row == kVmChroma || row == kVmDither || row == kVmGradSat || row == kVmGradVivid ||
+        row == kVmResolution;
 }
 
 bool video_track_any(const VideoTrackOpts& o) {
     return o.on >= 0 || o.size >= 0 || o.fx >= 0 || o.contrast >= 0 || o.colors >= 0 || o.chroma >= 0 || o.res >= 0 || o.round >= 0 || o.lyrics >= 0 ||
-           o.brightness >= 0 || o.dither >= 0 || o.gsat >= 0 || o.gvivid >= 0 || o.base >= 0 || o.fxc >= 0;
+        o.brightness >= 0 || o.dither >= 0 || o.gsat >= 0 || o.gvivid >= 0 || o.base >= 0 || o.fxc >= 0;
 }
 
 bool video_values_default(const VideoTrackOpts& L, const Settings& s) {
     auto d = [](int own, int gen) { return own < 0 || own == gen; };
     return d(L.lyrics, s.video_lyrics) && d(L.size, s.video_size) && d(L.round, s.video_round ? 1 : 0) &&
-           (L.fx < 0 || video_fx_canon(L.fx) == video_fx_canon(s.video_fx)) && d(L.base, s.video_base) && d(L.fxc, s.video_fxc) &&
-           d(L.contrast, s.video_contrast) && d(L.brightness, s.video_brightness) && d(L.colors, s.video_colors) &&
-           d(L.chroma, s.video_chroma) && d(L.dither, s.video_dither) && d(L.gsat, s.video_grad_sat) && d(L.gvivid, s.video_grad_vivid) && d(L.res, s.video_res);
+        (L.fx < 0 || video_fx_canon(L.fx) == video_fx_canon(s.video_fx)) && d(L.base, s.video_base) && d(L.fxc, s.video_fxc) &&
+        d(L.contrast, s.video_contrast) && d(L.brightness, s.video_brightness) && d(L.colors, s.video_colors) && d(L.chroma, s.video_chroma) &&
+        d(L.dither, s.video_dither) && d(L.gsat, s.video_grad_sat) && d(L.gvivid, s.video_grad_vivid) && d(L.res, s.video_res);
 }
 
 bool video_temp_row_step(VideoTrackOpts& o, int row, int dir, bool reset, const Settings& s) {
@@ -131,9 +135,13 @@ std::string video_row_text(int row, const VideoTrackOpts& L, bool act, const Set
     auto pct = [&](int own, int gen) { return std::to_string(std::clamp(pick(own, gen), 0, 100)) + " %" + tag(own, gen); };
     switch (row) {
         case kVmLyrics: return std::string(lyr_mode_name(std::clamp(pick(L.lyrics, s.video_lyrics), 0, 3))) + tag(L.lyrics, s.video_lyrics);
-        case kVmSize: { const int v = pick(L.size, s.video_size); return std::string(v == 1 ? "cropped" : v == 2 ? "full" : v == 3 ? "framed" : "regular") + tag(L.size, s.video_size); }
+        case kVmSize: {
+            const int v = pick(L.size, s.video_size);
+            return std::string(v == 1 ? "cropped" : v == 2 ? "full" : v == 3 ? "framed" : "regular") + tag(L.size, s.video_size);
+        }
         case kVmRounded: return std::string((L.round >= 0 ? L.round == 1 : s.video_round) ? "on" : "off") + tag(L.round, s.video_round ? 1 : 0);
-        case kVmEffect: return std::string(video_fx_name(video_fx_canon(pick(L.fx, s.video_fx)))) + tag(L.fx >= 0 ? video_fx_canon(L.fx) : -1, video_fx_canon(s.video_fx));
+        case kVmEffect:
+            return std::string(video_fx_name(video_fx_canon(pick(L.fx, s.video_fx)))) + tag(L.fx >= 0 ? video_fx_canon(L.fx) : -1, video_fx_canon(s.video_fx));
         case kVmEffToggle: {
             const int fx = L.fx >= 0 ? video_fx_canon(L.fx) : (s.video_fx_on ? video_fx_canon(s.video_fx) : 0);
             return std::string(fx != 0 ? "on" : "off") + tag(L.fx >= 0 ? (fx != 0 ? 1 : 0) : -1, 1);
@@ -160,10 +168,20 @@ std::string video_row_text(int row, const VideoTrackOpts& L, bool act, const Set
 }
 
 void video_copy_defaults(VideoTrackOpts& o, const Settings& s) {
-    o.fx = video_fx_canon(s.video_fx); o.base = s.video_base; o.fxc = s.video_fxc;
-    o.contrast = s.video_contrast; o.brightness = s.video_brightness; o.colors = s.video_colors;
-    o.chroma = s.video_chroma; o.dither = s.video_dither; o.gsat = s.video_grad_sat; o.gvivid = s.video_grad_vivid;
-    o.res = s.video_res; o.round = s.video_round ? 1 : 0; o.size = s.video_size; o.lyrics = s.video_lyrics;
+    o.fx = video_fx_canon(s.video_fx);
+    o.base = s.video_base;
+    o.fxc = s.video_fxc;
+    o.contrast = s.video_contrast;
+    o.brightness = s.video_brightness;
+    o.colors = s.video_colors;
+    o.chroma = s.video_chroma;
+    o.dither = s.video_dither;
+    o.gsat = s.video_grad_sat;
+    o.gvivid = s.video_grad_vivid;
+    o.res = s.video_res;
+    o.round = s.video_round ? 1 : 0;
+    o.size = s.video_size;
+    o.lyrics = s.video_lyrics;
 }
 
 void video_make_default(const VideoTrackOpts& L, Settings& s) {
@@ -184,23 +202,52 @@ void video_make_default(const VideoTrackOpts& L, Settings& s) {
 }
 
 void vm_take_settings(VmSnap& v, const Settings& s) {
-    v.lyrics = s.video_lyrics; v.size = s.video_size; v.round = s.video_round; v.fx = s.video_fx; v.base_l = s.video_base;
-    v.fxc = s.video_fxc; v.contrast = s.video_contrast; v.brightness = s.video_brightness; v.colors = s.video_colors;
-    v.chroma = s.video_chroma; v.dither = s.video_dither; v.gsat = s.video_grad_sat; v.gvivid = s.video_grad_vivid; v.res = s.video_res; v.fps = s.video_fps;
-    v.buffer = s.video_buffer; v.clap = s.video_clap; v.cover_sat = s.cover_grad_sat;
+    v.lyrics = s.video_lyrics;
+    v.size = s.video_size;
+    v.round = s.video_round;
+    v.fx = s.video_fx;
+    v.base_l = s.video_base;
+    v.fxc = s.video_fxc;
+    v.contrast = s.video_contrast;
+    v.brightness = s.video_brightness;
+    v.colors = s.video_colors;
+    v.chroma = s.video_chroma;
+    v.dither = s.video_dither;
+    v.gsat = s.video_grad_sat;
+    v.gvivid = s.video_grad_vivid;
+    v.res = s.video_res;
+    v.fps = s.video_fps;
+    v.buffer = s.video_buffer;
+    v.clap = s.video_clap;
+    v.cover_sat = s.cover_grad_sat;
 }
 
 void vm_restore_settings(const VmSnap& v, Settings& s) {
-    s.video_lyrics = v.lyrics; s.video_size = v.size; s.video_round = v.round; s.video_fx = v.fx; s.video_base = v.base_l;
-    s.video_fxc = v.fxc; s.video_contrast = v.contrast; s.video_brightness = v.brightness; s.video_colors = v.colors;
-    s.video_chroma = v.chroma; s.video_dither = v.dither; s.video_grad_sat = v.gsat; s.video_grad_vivid = v.gvivid; s.video_res = v.res; s.video_fps = v.fps;
-    s.video_buffer = v.buffer; s.video_clap = v.clap; s.cover_grad_sat = v.cover_sat;
+    s.video_lyrics = v.lyrics;
+    s.video_size = v.size;
+    s.video_round = v.round;
+    s.video_fx = v.fx;
+    s.video_base = v.base_l;
+    s.video_fxc = v.fxc;
+    s.video_contrast = v.contrast;
+    s.video_brightness = v.brightness;
+    s.video_colors = v.colors;
+    s.video_chroma = v.chroma;
+    s.video_dither = v.dither;
+    s.video_grad_sat = v.gsat;
+    s.video_grad_vivid = v.gvivid;
+    s.video_res = v.res;
+    s.video_fps = v.fps;
+    s.video_buffer = v.buffer;
+    s.video_clap = v.clap;
+    s.cover_grad_sat = v.cover_sat;
 }
 
 bool vm_same(const VmSnap& a, const VmSnap& b) {
-    return a.tmp == b.tmp && a.base == b.base && a.tmp_on == b.tmp_on && a.lyrics == b.lyrics && a.size == b.size && a.round == b.round && a.fx == b.fx && a.base_l == b.base_l &&
-           a.fxc == b.fxc && a.contrast == b.contrast && a.brightness == b.brightness && a.colors == b.colors && a.chroma == b.chroma && a.dither == b.dither && a.gsat == b.gsat && a.gvivid == b.gvivid &&
-           a.res == b.res && a.fps == b.fps && a.buffer == b.buffer && a.clap == b.clap && a.cover_sat == b.cover_sat;
+    return a.tmp == b.tmp && a.base == b.base && a.tmp_on == b.tmp_on && a.lyrics == b.lyrics && a.size == b.size && a.round == b.round && a.fx == b.fx &&
+        a.base_l == b.base_l && a.fxc == b.fxc && a.contrast == b.contrast && a.brightness == b.brightness && a.colors == b.colors && a.chroma == b.chroma &&
+        a.dither == b.dither && a.gsat == b.gsat && a.gvivid == b.gvivid && a.res == b.res && a.fps == b.fps && a.buffer == b.buffer && a.clap == b.clap &&
+        a.cover_sat == b.cover_sat;
 }
 
-}  // namespace muisc
+}  // namespace mousiki

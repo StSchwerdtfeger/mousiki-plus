@@ -20,75 +20,91 @@
 #include <string>
 #include "spectrogram.h"
 
-namespace muisc {
+namespace mousiki {
 
 // Everything the window needs to look like the scope in the terminal (image style, or braille style: braille = 1). Sent as raw bytes: both ends are the same binary.
 struct ScopeWinConfig {
-    uint32_t magic = 0x4F43534D;   // "MSCO"
-    int32_t rate = 48000;          // sample rate of the samples that follow
-    float decay = 0.80f;           // afterglow per 1/30 s (the SHIFT+o "Decay")
-    float glow = 0.60f;            // bloom 0..1
+    uint32_t magic = 0x4F43534D; // "MSCO"
+    int32_t rate = 48000; // sample rate of the samples that follow
+    float decay = 0.80f; // afterglow per 1/30 s (the SHIFT+o "Decay")
+    float glow = 0.60f; // bloom 0..1
     float z_depth = 0.70f;
-    uint8_t z = 0;                 // beam intensity follows Z
-    uint8_t z_source = 0;          // 0 = beam speed, 1 = level
-    uint8_t rotate = 0;            // 45 degrees (mid / side)
-    uint8_t mono_phase = 1;        // near-mono signals become a phase portrait
-    uint8_t interp = 1;            // 1 = lines between the samples, 0 = dots
-    uint8_t color_by_x = 1;        // 1 = palette across the width (the "gradient" colour), 0 = by beam speed
-    uint8_t music = 0;             // oscilloscope music mode: fixed scale, finer beam, more smoothing, no phase portrait
-    uint8_t braille = 0;           // 1 = the braille style: the terminal scope's dot grid, scaled up (else the smooth image style)
-    uint8_t mode = 0;              // braille style: 0 = XY, 1 = YT, 2 = both overlapping, 3 = both in two rows (SHIFT+o "Scope mode"); modes other than XY are drawn as a fine dot picture in either style
-    uint8_t pad0_[3] = {};         // (explicit padding: the struct is compared and sent as raw bytes, so no byte may be left uninitialised)
-    float dot_threshold = 0.28f;   // braille: brightness a dot needs to light (SHIFT+o "Dot threshold")
-    float tail = 0.45f;            // braille: oldest sample of the trace relative to the newest (SHIFT+o "Tail")
-    int32_t trace = 1024;          // braille: samples drawn per frame (SHIFT+o "Trace Length")
-    uint8_t crt = 1;               // CRT beam (light by dwell time), with or without music mode; 0 = the classic look
-    uint8_t low_rate = 1;          // music mode, CRT beam: below 96 kHz the jumps between shapes are faded out
-    uint8_t dwell = 1;             // CRT beam: light by dwell time; 0 = every stroke equally bright
-    uint8_t rough = 0;             // not music mode: size from the previous frame's peak (loud beats clip along the edges)
-    uint8_t pal[256][3] = {};      // palette, index 0..255
-    char title[96] = {};           // window title (track / station)
+    uint8_t z = 0; // beam intensity follows Z
+    uint8_t z_source = 0; // 0 = beam speed, 1 = level
+    uint8_t rotate = 0; // 45 degrees (mid / side)
+    uint8_t mono_phase = 1; // near-mono signals become a phase portrait
+    uint8_t interp = 1; // 1 = lines between the samples, 0 = dots
+    uint8_t color_by_x = 1; // 1 = palette across the width (the "gradient" colour), 0 = by beam speed
+    uint8_t music = 0; // oscilloscope music mode: fixed scale, finer beam, more smoothing, no phase portrait
+    uint8_t braille = 0; // 1 = the braille style: the terminal scope's dot grid, scaled up (else the smooth image style)
+    uint8_t mode =
+        0; // braille style: 0 = XY, 1 = YT, 2 = both overlapping, 3 = both in two rows (SHIFT+o "Scope mode"); modes other than XY are drawn as a fine dot picture in either style
+    uint8_t pad0_[3] = {}; // (explicit padding: the struct is compared and sent as raw bytes, so no byte may be left uninitialised)
+    float dot_threshold = 0.28f; // braille: brightness a dot needs to light (SHIFT+o "Dot threshold")
+    float tail = 0.45f; // braille: oldest sample of the trace relative to the newest (SHIFT+o "Tail")
+    int32_t trace = 1024; // braille: samples drawn per frame (SHIFT+o "Trace Length")
+    uint8_t crt = 1; // CRT beam (light by dwell time), with or without music mode; 0 = the classic look
+    uint8_t low_rate = 1; // music mode, CRT beam: below 96 kHz the jumps between shapes are faded out
+    uint8_t dwell = 1; // CRT beam: light by dwell time; 0 = every stroke equally bright
+    uint8_t rough = 0; // not music mode: size from the previous frame's peak (loud beats clip along the edges)
+    uint8_t pal[256][3] = {}; // palette, index 0..255
+    char title[96] = {}; // window title (track / station)
 };
 static_assert(sizeof(ScopeWinConfig) == 912, "ScopeWinConfig must have no padding: it is compared and sent as raw bytes");
 
 // The spectrogram window's settings: the spectrogram options (SHIFT+i) as plain numbers, the colours of the scheme
 // in use (the "gradient" one included) and the title. Sent as raw bytes like ScopeWinConfig.
 struct SpectroWinConfig {
-    uint32_t magic = 0x5053534D;   // "MSSP"
-    int32_t rate = 48000;          // sample rate of the samples that follow
-    int32_t v[24] = {};            // SpectroSettings, see spectro_win_pack()
+    uint32_t magic = 0x5053534D; // "MSSP"
+    int32_t rate = 48000; // sample rate of the samples that follow
+    int32_t v[24] = {}; // SpectroSettings, see spectro_win_pack()
     uint8_t pal[256][3] = {};
     char title[96] = {};
 };
 static_assert(sizeof(SpectroWinConfig) == 968, "SpectroWinConfig must have no padding: it is compared and sent as raw bytes");
 inline void spectro_win_pack(const SpectroSettings& s, SpectroWinConfig& c) {
-    const int32_t x[24] = {s.style, s.motion, s.scale, s.min_freq, s.max_freq, s.gain, s.range, s.freq_gain, s.window_log2,
-                           s.window_type, s.zero_pad, s.scheme, s.channels, s.span, s.labels ? 1 : 0, s.view, s.wf_graphs, s.wf_spacing,
-                           s.wf_slant, s.wf_height, s.wf_detail, 0, 0, 0};
+    const int32_t x[24] = {s.style,     s.motion, s.scale,    s.min_freq, s.max_freq,       s.gain, s.range,     s.freq_gain,  s.window_log2, s.window_type,
+                           s.zero_pad,  s.scheme, s.channels, s.span,     s.labels ? 1 : 0, s.view, s.wf_graphs, s.wf_spacing, s.wf_slant,    s.wf_height,
+                           s.wf_detail, 0,        0,          0};
     for (int i = 0; i < 24; ++i) c.v[i] = x[i];
 }
 inline SpectroSettings spectro_win_unpack(const SpectroWinConfig& c) {
     SpectroSettings s;
-    s.style = c.v[0]; s.motion = c.v[1]; s.scale = c.v[2]; s.min_freq = c.v[3]; s.max_freq = c.v[4]; s.gain = c.v[5];
-    s.range = c.v[6]; s.freq_gain = c.v[7]; s.window_log2 = c.v[8]; s.window_type = c.v[9]; s.zero_pad = c.v[10];
-    s.scheme = c.v[11]; s.channels = c.v[12]; s.span = c.v[13]; s.labels = c.v[14] != 0;
+    s.style = c.v[0];
+    s.motion = c.v[1];
+    s.scale = c.v[2];
+    s.min_freq = c.v[3];
+    s.max_freq = c.v[4];
+    s.gain = c.v[5];
+    s.range = c.v[6];
+    s.freq_gain = c.v[7];
+    s.window_log2 = c.v[8];
+    s.window_type = c.v[9];
+    s.zero_pad = c.v[10];
+    s.scheme = c.v[11];
+    s.channels = c.v[12];
+    s.span = c.v[13];
+    s.labels = c.v[14] != 0;
     s.view = c.v[15] == 1 ? 1 : 0;
     if (s.view == 1) {
-        s.wf_graphs = std::clamp<int>(c.v[16], 8, 100); s.wf_spacing = std::clamp<int>(c.v[17], 20, 500);
-        s.wf_slant = std::clamp<int>(c.v[18], 0, 40); s.wf_height = std::clamp<int>(c.v[19], 10, 60);
+        s.wf_graphs = std::clamp<int>(c.v[16], 8, 100);
+        s.wf_spacing = std::clamp<int>(c.v[17], 20, 500);
+        s.wf_slant = std::clamp<int>(c.v[18], 0, 40);
+        s.wf_height = std::clamp<int>(c.v[19], 10, 60);
         s.wf_detail = c.v[20] == 1 ? 1 : 0;
-        s.wf_smooth = true;   // the window moves the graphs with the monitor's refresh
+        s.wf_smooth = true; // the window moves the graphs with the monitor's refresh
     }
     return s;
 }
 
 // The MilkDrop window's settings (sent like the others): only a title and how the picture fits; the pictures themselves come as their own packets.
 struct MilkWinConfig {
-    uint32_t magic = 0x4B4C494D;   // "MILK"
-    int32_t rate = 48000;          // (unused: the sender's generic header)
-    uint8_t stretch = 0;           // 1 = fill the window (the picture keeps its proportions and is cropped where it does not fit), 0 = keep the picture's proportions (black bars)
+    uint32_t magic = 0x4B4C494D; // "MILK"
+    int32_t rate = 48000; // (unused: the sender's generic header)
+    uint8_t stretch =
+        0; // 1 = fill the window (the picture keeps its proportions and is cropped where it does not fit), 0 = keep the picture's proportions (black bars)
     char title[96] = {};
-    uint8_t pad_[3] = {};          // (explicit padding, see ScopeWinConfig)
+    uint8_t pad_[3] = {}; // (explicit padding, see ScopeWinConfig)
 };
 static_assert(sizeof(MilkWinConfig) == 108, "MilkWinConfig must have no padding: it is compared and sent as raw bytes");
 
@@ -135,7 +151,7 @@ void milkdrop_window_set_look(const VideoLook& l);
 // The size the engine draws for the window (pixels across x down); cheap to call every frame.
 void milkdrop_window_set_size(int w, int h);
 // Entry point of the window process (`mousiki --milkdrop-window`).
-int milkdrop_window_main(int kind = 0);   // kind 1: the same window for the Chladni figures (`--chladni-window`), 2: for the video (`--video-window`)
+int milkdrop_window_main(int kind = 0); // kind 1: the same window for the Chladni figures (`--chladni-window`), 2: for the video (`--video-window`)
 
 // The Chladni window: the same picture window (milkdrop_window_main(true)); the player draws the figures and hands each finished RGB picture to
 // chladni_window_push() (the newest one waits for the sender, older ones are dropped).
@@ -155,4 +171,4 @@ std::string video_window_take_error();
 void video_window_set_config(const MilkWinConfig& c);
 void video_window_push(const uint8_t* rgb, int w, int h);
 
-} // namespace muisc
+} // namespace mousiki

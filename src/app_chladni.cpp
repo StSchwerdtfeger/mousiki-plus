@@ -10,7 +10,7 @@
 #include "video_fx.h"
 #include <sstream>
 
-namespace muisc {
+namespace mousiki {
 
 void App::chladni_menu_adjust(int dir) {
     ChladniSettings& s = settings_.chladni;
@@ -46,11 +46,15 @@ std::vector<std::string> App::build_chladni_menu_panel() const {
     auto leg_in = [&](const std::string& plain) {
         const std::string tx = truncate_str(plain, inner);
         const int left = std::max(0, (inner - display_width(tx)) / 2);
-        return bar + " " + border_bottom + std::string(static_cast<size_t>(left), ' ') + tx + std::string(static_cast<size_t>(std::max(0, inner - left - display_width(tx))), ' ') + "\x1b[0m" + " " + bar;
+        return bar + " " + border_bottom + std::string(static_cast<size_t>(left), ' ') + tx +
+            std::string(static_cast<size_t>(std::max(0, inner - left - display_width(tx))), ' ') + "\x1b[0m" + " " + bar;
     };
     auto leg_bot = [&](const std::string& tx) { return centred_bottom(settings_, W, tx, border_bottom); };
-    push_legend_block(lines, W, border_bottom, {"[\xe2\x86\x91\xe2\x86\x93] Select  [\xe2\x86\x90\xe2\x86\x92] Change  [R] Defaults", "[" + hotkey_text("HKeyChladniFull", "CTRL+G") + "] Full screen  [" + hotkey_text("HKeyChladniWindow", "CTRL+W") + "] Window",
-                                                "[" + hotkey_text("HKeyChladniMenu", ">") + " / ESC] Close"}, leg_in, leg_bot);
+    push_legend_block(lines, W, border_bottom,
+                      {"[\xe2\x86\x91\xe2\x86\x93] Select  [\xe2\x86\x90\xe2\x86\x92] Change  [R] Defaults",
+                       "[" + hotkey_text("HKeyChladniFull", "CTRL+G") + "] Full screen  [" + hotkey_text("HKeyChladniWindow", "CTRL+W") + "] Window",
+                       "[" + hotkey_text("HKeyChladniMenu", ">") + " / ESC] Close"},
+                      leg_in, leg_bot);
     return lines;
 }
 
@@ -62,16 +66,31 @@ std::vector<std::string> App::chladni_braille_rows(int cols, int rows, double dt
     for (int i = 0; i < rows; ++i) {
         std::string colored, last_ansi;
         for (int cell = 0; cell < cols; ++cell) {
-            if (i >= static_cast<int>(cells.size())) { colored += ' '; continue; }
+            if (i >= static_cast<int>(cells.size())) {
+                colored += ' ';
+                continue;
+            }
             const auto& c = cells[static_cast<size_t>(i)][static_cast<size_t>(cell)];
-            if (c.braille == 0) { colored += ' '; continue; }
+            if (c.braille == 0) {
+                colored += ' ';
+                continue;
+            }
             const float t = cols > 1 ? static_cast<float>(cell) / static_cast<float>(cols - 1) : 0.0f;
             const float lvl = std::round(c.level / 255.0f * 7.0f) / 7.0f;
             const float k = 0.30f + 0.70f * lvl;
             std::string ansi;
-            if (pal == 0) ansi = osci_dim_ansi(vivid_gradient_ansi(settings_.visualizer_color, settings_.visualizer_color_end, t, settings_.vivid_of(settings_.scope_vivid)), k);
-            else { int r = 255, g = 255, b = 255; osci_palette_rgb(settings_, pal, c.hue / 255.0f, r, g, b); ansi = osci_rgb_seq(r, g, b, k); }
-            if (ansi != last_ansi) { colored += ansi; last_ansi = ansi; }
+            if (pal == 0)
+                ansi = osci_dim_ansi(
+                    vivid_gradient_ansi(settings_.visualizer_color, settings_.visualizer_color_end, t, settings_.vivid_of(settings_.scope_vivid)), k);
+            else {
+                int r = 255, g = 255, b = 255;
+                osci_palette_rgb(settings_, pal, c.hue / 255.0f, r, g, b);
+                ansi = osci_rgb_seq(r, g, b, k);
+            }
+            if (ansi != last_ansi) {
+                colored += ansi;
+                last_ansi = ansi;
+            }
             const int cp = 0x2800 + c.braille;
             colored += static_cast<char>(0xE0 | (cp >> 12));
             colored += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
@@ -94,7 +113,10 @@ std::string App::build_chladni_full(int W, const char* clear_prefix) const {
             image1 = chladni_draw(pic, W, rows_all, 0, 0, false, 3, false, false);
             if (!image1) pic.clear();
         }
-        if (!image1) { const double dt1 = chladni_feed(); pic = chladni_braille_rows(W, rows_all, dt1); }
+        if (!image1) {
+            const double dt1 = chladni_feed();
+            pic = chladni_braille_rows(W, rows_all, dt1);
+        }
         std::ostringstream fo;
         fo << clear_prefix << "\x1b[?25l";
         for (int r = 0; r < rows_all; ++r) {
@@ -117,9 +139,15 @@ std::string App::build_chladni_full(int W, const char* clear_prefix) const {
         image = chladni_draw(body, cols, rows, 1, 1, false, 2, false, false);
         if (!image) body.clear();
     }
-    if (!image) { const double dt = chladni_feed(); body = chladni_braille_rows(cols, rows, dt); }
+    if (!image) {
+        const double dt = chladni_feed();
+        body = chladni_braille_rows(cols, rows, dt);
+    }
     std::string title = "CHLADNI";
-    if (has_track_) { const TrackMetadata dm = display_metadata(); title += "  |  " + (dm.artist.empty() || dm.artist == "-" ? dm.name : dm.artist + " - " + dm.name); }
+    if (has_track_) {
+        const TrackMetadata dm = display_metadata();
+        title += "  |  " + (dm.artist.empty() || dm.artist == "-" ? dm.name : dm.artist + " - " + dm.name);
+    }
     std::ostringstream f;
     f << clear_prefix << "\x1b[?25l";
     f << box_top(truncate_str(title, W - 6), W, border, false) << "\n";
@@ -129,7 +157,8 @@ std::string App::build_chladni_full(int W, const char* clear_prefix) const {
         else f << (r < static_cast<int>(body.size()) ? body[static_cast<size_t>(r)] : std::string(static_cast<size_t>(cols), ' '));
         f << bar << "\n";
     }
-    const std::string keys = "[" + hotkey_text("HKeyChladniMenu", ">") + "] Options  [f] Picture only  [" + hotkey_text("HKeyChladniWindow", "CTRL+W") + "] Window  [" + hotkey_text("HKeyChladniFull", "CTRL+G") + " / ESC] Close";
+    const std::string keys = "[" + hotkey_text("HKeyChladniMenu", ">") + "] Options  [f] Picture only  [" + hotkey_text("HKeyChladniWindow", "CTRL+W") +
+        "] Window  [" + hotkey_text("HKeyChladniFull", "CTRL+G") + " / ESC] Close";
     const std::string foot = scope_pick_head({"[←→] Image / Braille  " + keys, keys}, W - 6);
     f << centred_bottom(settings_, W, foot, border_bottom) << "\n";
     return clamp_output_rows(f.str(), term_rows_);
@@ -138,14 +167,24 @@ std::string App::build_chladni_full(int W, const char* clear_prefix) const {
 // The arrows inside the full screen: LEFT / RIGHT image <-> braille.
 bool App::chladni_full_key(int key) {
     if (key == 27 && !last_key_was_arrow()) {   // (ESC first brings the border back, then it closes)
-        if (chladni_only_) chladni_only_ = false; else chladni_full_ = false;
-        chladni_pic_key_.clear(); force_redraw_ = true; return true;
+        if (chladni_only_) chladni_only_ = false;
+        else chladni_full_ = false;
+        chladni_pic_key_.clear();
+        force_redraw_ = true;
+        return true;
     }
-    if (key == 'f' && !last_key_was_arrow()) { chladni_only_ = !chladni_only_; chladni_pic_key_.clear(); force_redraw_ = true; return true; }
+    if (key == 'f' && !last_key_was_arrow()) {
+        chladni_only_ = !chladni_only_;
+        chladni_pic_key_.clear();
+        force_redraw_ = true;
+        return true;
+    }
     if (!last_key_was_arrow() || (key != 'C' && key != 'D')) return false;
     ChladniSettings& s = settings_.chladni;
     chladni_adjust(s, kChStyle, 1);
-    status_line_ = s.style == 1 ? (gfxs_.proto == GfxProto::None ? "chladni style: image (this terminal has neither Kitty graphics nor Sixel: braille is drawn)" : "chladni style: image") : "chladni style: braille";
+    status_line_ = s.style == 1 ? (gfxs_.proto == GfxProto::None ? "chladni style: image (this terminal has neither Kitty graphics nor Sixel: braille is drawn)"
+                                                                 : "chladni style: image")
+                                : "chladni style: braille";
     chladni_pic_key_.clear();
     save_settings(settings_);
     force_redraw_ = true;
@@ -157,23 +196,55 @@ void App::handle_chladni_menu_key(int key) {
     if (arrow && (key == 'A' || key == 'B')) {
         const std::vector<int> vis = chladni_visible_rows(settings_.chladni);
         int at = 0;
-        for (size_t i = 0; i < vis.size(); ++i) if (vis[i] <= chladni_menu_row_) at = static_cast<int>(i);
+        for (size_t i = 0; i < vis.size(); ++i)
+            if (vis[i] <= chladni_menu_row_) at = static_cast<int>(i);
         const int n = static_cast<int>(vis.size());
         at = key == 'A' ? (at + n - 1) % n : (at + 1) % n;
         chladni_menu_row_ = vis[static_cast<size_t>(at)];
         return;
     }
-    if (arrow && key == 'D') { chladni_menu_adjust(-1); return; }
-    if (arrow && key == 'C') { chladni_menu_adjust(+1); return; }
-    if (!arrow && (key == 'r' || key == 'R')) { chladni_reset(settings_.chladni); chladni_pic_key_.clear(); return; }
+    if (arrow && key == 'D') {
+        chladni_menu_adjust(-1);
+        return;
+    }
+    if (arrow && key == 'C') {
+        chladni_menu_adjust(+1);
+        return;
+    }
+    if (!arrow && (key == 'r' || key == 'R')) {
+        chladni_reset(settings_.chladni);
+        chladni_pic_key_.clear();
+        return;
+    }
     std::string act = resolve_hotkey_action(key);
     if (act.empty() && key >= 'a' && key <= 'z') act = resolve_hotkey_action(key - 32);
     if (act.empty() && key >= 'A' && key <= 'Z') act = resolve_hotkey_action(key + 32);
-    if (!arrow && act == "HKeyChladniFull") { chladni_full_ = !chladni_full_; chladni_only_ = false; if (chladni_full_) { spectro_.full = false; scope_big_ = false; } force_redraw_ = true; return; }
-    if (!arrow && act == "HKeyChladniWindow") { chladni_window_toggle(); return; }
-    if (!arrow && act == "HKeyScopeWindow") { scope_window_toggle(); return; }
-    if (!arrow && act == "HKeySpectroWindow") { spectro_window_toggle(); return; }
-    if (!arrow && act == "HKeyMilkdropWindow") { milkdrop_window_toggle(); return; }
+    if (!arrow && act == "HKeyChladniFull") {
+        chladni_full_ = !chladni_full_;
+        chladni_only_ = false;
+        if (chladni_full_) {
+            spectro_.full = false;
+            scope_big_ = false;
+        }
+        force_redraw_ = true;
+        return;
+    }
+    if (!arrow && act == "HKeyChladniWindow") {
+        chladni_window_toggle();
+        return;
+    }
+    if (!arrow && act == "HKeyScopeWindow") {
+        scope_window_toggle();
+        return;
+    }
+    if (!arrow && act == "HKeySpectroWindow") {
+        spectro_window_toggle();
+        return;
+    }
+    if (!arrow && act == "HKeyMilkdropWindow") {
+        milkdrop_window_toggle();
+        return;
+    }
     if (!arrow && (key == 27 || act == "HKeyChladniMenu")) {
         mode_ = Mode::Browse;
         save_settings(settings_);
@@ -207,7 +278,10 @@ void App::chladni_window_toggle() {
 // at the window's size, the effect over it, off to the window).
 void App::chladni_window_sync(bool check_alive) {
     if (!chladni_win_on_ && check_alive && chladni_window_running()) chladni_win_on_ = true;   // opened in the radio
-    if (!chladni_win_on_) { chladni_wk_.reset(); return; }
+    if (!chladni_win_on_) {
+        chladni_wk_.reset();
+        return;
+    }
     if (check_alive && !chladni_window_running()) {   // closed from its side (its X, ESC, q) or failed
         chladni_win_on_ = false;
         chladni_wk_.reset();
@@ -221,11 +295,14 @@ void App::chladni_window_sync(bool check_alive) {
     MilkWinConfig c;
     c.stretch = settings_.chladni.layout == 1 ? 1 : 0;
     std::string title;
-    if (has_track_) { const TrackMetadata dm = display_metadata(); title = dm.artist.empty() ? dm.name : dm.artist + " - " + dm.name; }
+    if (has_track_) {
+        const TrackMetadata dm = display_metadata();
+        title = dm.artist.empty() ? dm.name : dm.artist + " - " + dm.name;
+    }
     std::snprintf(c.title, sizeof c.title, "%s", title.c_str());
     chladni_window_set_config(c);
     if (!check_alive) return;   // (first call, before the window exists: only the title)
     chladni_window_post();   // (the pictures are made by a thread of their own: the screen and the sound never wait for them)
 }
 
-} // namespace muisc
+} // namespace mousiki

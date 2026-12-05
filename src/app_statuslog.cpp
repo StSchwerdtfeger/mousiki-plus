@@ -10,7 +10,7 @@
 
 #include <ctime>
 
-namespace muisc {
+namespace mousiki {
 
 namespace {
 constexpr size_t kMaxStatusHistory = 500;
@@ -30,8 +30,16 @@ std::string stamp_now() {
 }  // namespace
 
 void App::capture_status() {
-    const std::string* const lines[] = {&status_line_, &meta_->status, &playlist_->status, &cf_->status, &hist_->status, &rd_->status,
-                                        &creator_->status, &eq_->status, &playlist_->export_status, &playlist_->import_status};
+    const std::string* const lines[] = {&status_line_,
+                                        &meta_->status,
+                                        &playlist_->status,
+                                        &cf_->status,
+                                        &hist_->status,
+                                        &rd_->status,
+                                        &creator_->status,
+                                        &eq_->status,
+                                        &playlist_->export_status,
+                                        &playlist_->import_status};
     constexpr size_t n = sizeof lines / sizeof lines[0];
     if (status_seen_.size() != n) status_seen_.assign(n, std::string());
     for (size_t i = 0; i < n; ++i) {
@@ -40,10 +48,12 @@ void App::capture_status() {
         status_seen_[i] = cur;
         if (cur.empty()) continue;
         std::string one = cur;
-        for (char& c : one) if (c == '\n' || c == '\r' || c == '\t') c = ' ';
+        for (char& c : one)
+            if (c == '\n' || c == '\r' || c == '\t') c = ' ';
         status_history_.push_back(stamp_now() + one);
-        if (status_history_.size() > kMaxStatusHistory) status_history_.erase(status_history_.begin(), status_history_.begin() + static_cast<std::ptrdiff_t>(status_history_.size() - kMaxStatusHistory));
+        if (status_history_.size() > kMaxStatusHistory)
+            status_history_.erase(status_history_.begin(), status_history_.begin() + static_cast<std::ptrdiff_t>(status_history_.size() - kMaxStatusHistory));
     }
 }
 
-}  // namespace muisc
+}  // namespace mousiki

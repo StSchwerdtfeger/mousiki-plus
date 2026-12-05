@@ -59,7 +59,7 @@
 #include <mach-o/dyld.h>
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 
 // ---------------------------------------------------------------------
@@ -188,8 +188,7 @@ void App::recompute_waveform_for_current_track() {
         if (pcm->windowed) {
             // a long track: from the figures of its analysis pass (the samples are not all held)
             if (!pcm->analysis_done.load(std::memory_order_acquire) || pcm->env_sumsq.empty()) return;
-            auto envelope = WaveformQuantizer::envelope_from_bins(pcm->env_sumsq, StreamingPcm::kEnvGran,
-                                                                  pcm->total_frames.load(), 4096, smooth);
+            auto envelope = WaveformQuantizer::envelope_from_bins(pcm->env_sumsq, StreamingPcm::kEnvGran, pcm->total_frames.load(), 4096, smooth);
             std::lock_guard<std::mutex> lk(waveform_.mutex);
             if (my_epoch != waveform_.epoch.load()) return;
             pending_waveform_envelope_ = std::move(envelope);
@@ -199,8 +198,7 @@ void App::recompute_waveform_for_current_track() {
         size_t n = pcm->available.load(std::memory_order_acquire);
         if (n == 0) return;
         // `n` counts frames; the buffer is interleaved, so copy n * channels floats.
-        std::vector<float> snapshot(pcm->data.begin(),
-                                    pcm->data.begin() + static_cast<long>(n * static_cast<size_t>(pcm->channels)));
+        std::vector<float> snapshot(pcm->data.begin(), pcm->data.begin() + static_cast<long>(n * static_cast<size_t>(pcm->channels)));
         auto envelope = WaveformQuantizer::generate_high_res_envelope(snapshot, 4096, smooth, pcm->channels);
         std::lock_guard<std::mutex> lk(waveform_.mutex);
         if (my_epoch != waveform_.epoch.load()) return; // superseded — discard
@@ -349,8 +347,7 @@ void App::launch_row_meta_resolver() {
                         emit(key, (*stamps)[i], it->second);
                     }
                 });
-                if (!saved)
-                    ConsoleLog::instance().log_basic("tag cache: could not write " + path_utf8(tag_cache_path(books)));
+                if (!saved) ConsoleLog::instance().log_basic("tag cache: could not write " + path_utf8(tag_cache_path(books)));
                 release_free_memory();
             });
         }
@@ -373,7 +370,8 @@ void App::poll_pending_row_meta_tags() {
     if (now - row_meta_refilter_at_ < std::chrono::milliseconds(250)) return;
     row_meta_refilter_at_ = now;
     row_meta_tags_seen_ = v;
-    if (mode_ == Mode::Playlist && playlist_->edit_sort == 6) playlist_refresh_lib_view();   // (a library filter in the playlist editor: files that were read now count)
+    if (mode_ == Mode::Playlist && playlist_->edit_sort == 6)
+        playlist_refresh_lib_view();   // (a library filter in the playlist editor: files that were read now count)
 
     if (list_source_ != ListSource::Local) return; // nothing local is even on screen right now
 
@@ -403,7 +401,10 @@ void App::poll_pending_row_meta_tags() {
     if (had_selection) {
         selected_ = 0;
         for (size_t i = 0; i < local_view_.size(); ++i) {
-            if (local_view_[i].path == prev_selected_path) { selected_ = static_cast<int>(i); break; }
+            if (local_view_[i].path == prev_selected_path) {
+                selected_ = static_cast<int>(i);
+                break;
+            }
         }
     }
     if (local_view_.empty()) selected_ = 0;
@@ -412,4 +413,4 @@ void App::poll_pending_row_meta_tags() {
     if (selected_ >= scroll_ + list_nav_rows()) scroll_ = selected_ - list_nav_rows() + 1;
 }
 
-} // namespace muisc
+} // namespace mousiki

@@ -34,7 +34,7 @@
 #include "process_util.h"
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 #if !defined(_WIN32)
 static struct termios g_orig_termios;
@@ -86,7 +86,10 @@ static void fatal_signal_handler(int sig) {
     if (g_signals_installed) {
         tcsetattr(STDIN_FILENO, TCSANOW, &g_orig_termios);
         static const char kLeave[] = "\x1b[?25h\x1b[?1049l";
-        if (g_bg_restore_armed) { ssize_t r = write(STDOUT_FILENO, g_bg_restore, g_bg_restore_len); (void)r; }
+        if (g_bg_restore_armed) {
+            ssize_t r = write(STDOUT_FILENO, g_bg_restore, g_bg_restore_len);
+            (void)r;
+        }
         ssize_t ignored = write(STDOUT_FILENO, kLeave, sizeof(kLeave) - 1);
         (void)ignored;
     }
@@ -166,7 +169,10 @@ static std::string bg_query() {
     std::string reply;
     for (int waited = 0; waited < 250;) {
         struct pollfd pfd = {STDIN_FILENO, POLLIN, 0};
-        if (::poll(&pfd, 1, 25) <= 0) { waited += 25; continue; }
+        if (::poll(&pfd, 1, 25) <= 0) {
+            waited += 25;
+            continue;
+        }
         char buf[256];
         const ssize_t n = ::read(STDIN_FILENO, buf, sizeof buf);
         if (n <= 0) break;
@@ -216,12 +222,15 @@ void terminal_black_background(bool on) {
 // The 256-colour palette as RGB, for 16-255 (the same in every terminal); "" for 0-15 / empty / anything else.
 static std::string palette_rgb(const std::string& v) {
     if (v.empty() || v.size() > 3) return "";
-    for (char c : v) if (c < '0' || c > '9') return "";
-    const int n = muisc::atoi_safe(v.c_str());
+    for (char c : v)
+        if (c < '0' || c > '9') return "";
+    const int n = mousiki::atoi_safe(v.c_str());
     int r, g, b;
     if (n >= 16 && n <= 231) {
         static const int lv[6] = {0, 95, 135, 175, 215, 255};
-        r = lv[(n - 16) / 36]; g = lv[(n - 16) / 6 % 6]; b = lv[(n - 16) % 6];
+        r = lv[(n - 16) / 36];
+        g = lv[(n - 16) / 6 % 6];
+        b = lv[(n - 16) % 6];
     } else if (n >= 232 && n <= 255) {
         r = g = b = 8 + (n - 232) * 10;
     } else return "";
@@ -273,7 +282,8 @@ static bool query_screen_chars(int& cols, int& rows) {
     int r = 0, c = 0;
     if (at == std::string::npos || std::sscanf(buf.c_str() + at, "\x1b[9;%d;%dt", &r, &c) != 2) return false;
     if (r < 10 || c < 20 || r > 2000 || c > 2000) return false;
-    rows = r; cols = c;
+    rows = r;
+    cols = c;
     return true;
 }
 #endif
@@ -284,16 +294,26 @@ void terminal_probe_screen() {
     done = true;
 #if defined(_WIN32)
     int c = 0, r = 0;
-    if (win_screen_chars_estimate(c, r)) { g_screen_cols = c; g_screen_rows = r; }
+    if (win_screen_chars_estimate(c, r)) {
+        g_screen_cols = c;
+        g_screen_rows = r;
+    }
 #else
     int c = 0, r = 0;
-    if (query_screen_chars(c, r)) { g_screen_cols = c; g_screen_rows = r; }
+    if (query_screen_chars(c, r)) {
+        g_screen_cols = c;
+        g_screen_rows = r;
+    }
 #endif
 }
 
 TerminalLimits terminal_size_limits() {
     TerminalLimits L;
-    if (g_screen_cols > 0 && g_screen_rows > 0) { L.max_cols = g_screen_cols; L.max_rows = g_screen_rows; L.screen_known = true; }
+    if (g_screen_cols > 0 && g_screen_rows > 0) {
+        L.max_cols = g_screen_cols;
+        L.max_rows = g_screen_rows;
+        L.screen_known = true;
+    }
     L.max_cols = std::max(L.max_cols, L.min_cols);
     L.max_rows = std::max(L.max_rows, L.min_rows);
     return L;
@@ -331,7 +351,7 @@ void terminal_apply_size(int cols, int rows, bool fullscreen) {
 #if defined(_WIN32)
     if (win_term_cols() == cols && win_term_rows() == rows) return;   // already that size: leave the window alone
 #else
-    struct winsize ws{};
+    struct winsize ws {};
     if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws) == 0 && ws.ws_col == cols && ws.ws_row == rows) return;
 #endif
     write_frame_drain();
@@ -342,7 +362,11 @@ static bool g_alt_screen_held = false;
 void terminal_hold_alt_screen() { g_alt_screen_held = true; }
 void terminal_release_alt_screen() {
     write_frame_drain();
-    if (g_alt_screen_held) { terminal_background_restore(); std::cout << "\x1b[?25h" << "\x1b[?1049l" << std::flush; g_alt_screen_held = false; }
+    if (g_alt_screen_held) {
+        terminal_background_restore();
+        std::cout << "\x1b[?25h" << "\x1b[?1049l" << std::flush;
+        g_alt_screen_held = false;
+    }
 }
 
 #if !defined(_WIN32)
@@ -366,7 +390,9 @@ TerminalIO::TerminalIO() {
     struct termios raw;
     tcgetattr(STDIN_FILENO, &g_orig_termios);
     raw = g_orig_termios;
-    raw.c_lflag &= ~(ECHO | ICANON | IEXTEN);   // (IEXTEN off: macOS' terminal driver eats Ctrl+V (literal-next) and Ctrl+O (discard) otherwise, so they never reached the app as keys)
+    raw.c_lflag &=
+        ~(ECHO | ICANON |
+          IEXTEN);   // (IEXTEN off: macOS' terminal driver eats Ctrl+V (literal-next) and Ctrl+O (discard) otherwise, so they never reached the app as keys)
     raw.c_iflag &= ~(IXON | IXOFF);   // Ctrl+S / Ctrl+Q reach the app as keys (Ctrl+S = save), not as flow control
 #ifdef _POSIX_VDISABLE
     raw.c_cc[VSUSP] = _POSIX_VDISABLE;   // Ctrl+Z is a key (the cover look), it does not stop the program
@@ -407,7 +433,8 @@ TerminalIO::TerminalIO() {
     }
 #if !defined(_WIN32)
     write_frame_drain();
-    std::cout << "\x1b[?1004h" << std::flush;   // focus reporting: ESC [ I when the window gains the focus, ESC [ O when it loses it (Reduce Motion When Unfocused)
+    std::cout << "\x1b[?1004h"
+              << std::flush;   // focus reporting: ESC [ I when the window gains the focus, ESC [ O when it loses it (Reduce Motion When Unfocused)
     std::cout << "\x1b[?2004h" << std::flush;   // bracketed paste: a pasted text is wrapped in ESC [ 200 ~ ... ESC [ 201 ~
 #endif
 }
@@ -454,7 +481,9 @@ void TerminalIO::reassert_raw_mode() {
     win_raw_mode_enter();
 #else
     struct termios raw = g_orig_termios;
-    raw.c_lflag &= ~(ECHO | ICANON | IEXTEN);   // (IEXTEN off: macOS' terminal driver eats Ctrl+V (literal-next) and Ctrl+O (discard) otherwise, so they never reached the app as keys)
+    raw.c_lflag &=
+        ~(ECHO | ICANON |
+          IEXTEN);   // (IEXTEN off: macOS' terminal driver eats Ctrl+V (literal-next) and Ctrl+O (discard) otherwise, so they never reached the app as keys)
     raw.c_iflag &= ~(IXON | IXOFF);   // see the constructor: Ctrl+S is a key here
 #ifdef _POSIX_VDISABLE
     raw.c_cc[VSUSP] = _POSIX_VDISABLE;   // see the constructor: Ctrl+Z is a key here
@@ -521,9 +550,7 @@ namespace {
 enum class ClipTool { Unknown, None, Pasteboard, Wayland, Xclip, Xsel, Termux };
 ClipTool g_clip_tool = ClipTool::Unknown;
 
-bool have_command(const char* name) {
-    return program_on_path(name);
-}
+bool have_command(const char* name) { return program_on_path(name); }
 
 ClipTool detect_clip_tool() {
 #if defined(__APPLE__)
@@ -550,22 +577,22 @@ ClipTool clip_tool() {
 Args clip_paste_command(ClipTool t) {
     switch (t) {
         case ClipTool::Pasteboard: return {"pbpaste"};
-        case ClipTool::Wayland:    return {"wl-paste", "--no-newline"};
-        case ClipTool::Xclip:      return {"xclip", "-selection", "clipboard", "-o"};
-        case ClipTool::Xsel:       return {"xsel", "--clipboard", "--output"};
-        case ClipTool::Termux:     return {"termux-clipboard-get"};
-        default:                   return {};
+        case ClipTool::Wayland: return {"wl-paste", "--no-newline"};
+        case ClipTool::Xclip: return {"xclip", "-selection", "clipboard", "-o"};
+        case ClipTool::Xsel: return {"xsel", "--clipboard", "--output"};
+        case ClipTool::Termux: return {"termux-clipboard-get"};
+        default: return {};
     }
 }
 
 Args clip_copy_command(ClipTool t) {
     switch (t) {
         case ClipTool::Pasteboard: return {"pbcopy"};
-        case ClipTool::Wayland:    return {"wl-copy"};
-        case ClipTool::Xclip:      return {"xclip", "-selection", "clipboard", "-i"};
-        case ClipTool::Xsel:       return {"xsel", "--clipboard", "--input"};
-        case ClipTool::Termux:     return {"termux-clipboard-set"};
-        default:                   return {};
+        case ClipTool::Wayland: return {"wl-copy"};
+        case ClipTool::Xclip: return {"xclip", "-selection", "clipboard", "-i"};
+        case ClipTool::Xsel: return {"xsel", "--clipboard", "--input"};
+        case ClipTool::Termux: return {"termux-clipboard-set"};
+        default: return {};
     }
 }
 
@@ -578,11 +605,18 @@ static std::string g_paste_queue;      // a paste that the program does not hand
 static size_t g_paste_queue_pos = 0;
 static std::string g_paste_override;
 #if defined(_WIN32)
-void set_paste_aware(bool on) { g_paste_aware = on; win_set_paste_aware(on); }
+void set_paste_aware(bool on) {
+    g_paste_aware = on;
+    win_set_paste_aware(on);
+}
 std::string take_paste_text() { return win_take_paste(); }
 #else
 void set_paste_aware(bool on) { g_paste_aware = on; }
-std::string take_paste_text() { std::string t; t.swap(g_paste_text); return t; }
+std::string take_paste_text() {
+    std::string t;
+    t.swap(g_paste_text);
+    return t;
+}
 #endif
 void set_paste_override(const std::string& text) { g_paste_override = text; }
 
@@ -603,7 +637,8 @@ std::string clipboard_get() {
     // clipboard" (empty, or an image) as well as "no display reachable"; either
     // way the text last copied inside this app is the best answer left.
     if (child->wait() != 0) return g_clipboard;
-    if (out.empty() && !g_clipboard.empty()) return g_clipboard;   // (a tool that took the copy without error but gives nothing back, as on a session without a desktop)
+    if (out.empty() && !g_clipboard.empty())
+        return g_clipboard;   // (a tool that took the copy without error but gives nothing back, as on a session without a desktop)
     return out;
 #endif
 }
@@ -645,7 +680,12 @@ void clipboard_set(const std::string& utf8) {
 // any other character that starts with C2 (§, ´, µ ...) comes out unchanged, one byte per call as before.
 int TerminalIO::poll_key() {
     static int held = -1;   // a byte read ahead that was not part of '°'
-    if (held >= 0) { const int k = held; held = -1; g_last_key_was_arrow = false; return k; }
+    if (held >= 0) {
+        const int k = held;
+        held = -1;
+        g_last_key_was_arrow = false;
+        return k;
+    }
     const int key = poll_key_raw();
     if (key != 0xC2 || g_text_entry_requested) return key;
     int next = 0;
@@ -653,7 +693,10 @@ int TerminalIO::poll_key() {
         next = poll_key_raw();
         if (next == 0) std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
-    if (next == 0xB0) { g_last_key_was_arrow = false; return kKeyDegree; }
+    if (next == 0xB0) {
+        g_last_key_was_arrow = false;
+        return kKeyDegree;
+    }
     if (next != 0) held = next;
     g_last_key_was_arrow = false;
     return key;
@@ -669,7 +712,9 @@ bool TerminalIO::wait_input(int ms) const {
     return true;
 #else
     struct pollfd p;
-    p.fd = STDIN_FILENO; p.events = POLLIN; p.revents = 0;
+    p.fd = STDIN_FILENO;
+    p.events = POLLIN;
+    p.revents = 0;
     const int r = ::poll(&p, 1, ms);
     if (r > 0 && (p.revents & POLLIN)) return true;
     if (r > 0) std::this_thread::sleep_for(std::chrono::milliseconds(ms));   // the input is closed or broken: it would return at once, again and again
@@ -703,14 +748,23 @@ int TerminalIO::poll_key_raw() {
     if (g_paste_queue_pos < g_paste_queue.size()) {   // a paste that is replayed as typed keys
         g_last_key_was_arrow = false;
         const unsigned char q = static_cast<unsigned char>(g_paste_queue[g_paste_queue_pos++]);
-        if (g_paste_queue_pos >= g_paste_queue.size()) { g_paste_queue.clear(); g_paste_queue_pos = 0; }
+        if (g_paste_queue_pos >= g_paste_queue.size()) {
+            g_paste_queue.clear();
+            g_paste_queue_pos = 0;
+        }
         return q == '\n' ? '\r' : q;
     }
-    if (read(STDIN_FILENO, &c, 1) != 1) { g_last_key_was_arrow = false; return 0; }
+    if (read(STDIN_FILENO, &c, 1) != 1) {
+        g_last_key_was_arrow = false;
+        return 0;
+    }
 
     if (c == '\x1b') {
         unsigned char seq[2] = {0, 0};
-        if (read(STDIN_FILENO, &seq[0], 1) != 1) { g_last_key_was_arrow = false; return 27; }
+        if (read(STDIN_FILENO, &seq[0], 1) != 1) {
+            g_last_key_was_arrow = false;
+            return 27;
+        }
         // APC string (ESC _ ... ESC \): the terminal's answer to a picture command (kitty graphics protocol, e.g. "ESC _ i=0;OK ESC \\", as
         // iTerm2 sends it). It is not a key. Swallow all of it, or its tail ("=0;OK") would arrive as typed keys -- the K of "OK" is SHIFT+k,
         // which toggled the big queue overlay open again right after ESC closed it (closing redraws the picture, which draws a new reply).
@@ -727,22 +781,52 @@ int TerminalIO::poll_key_raw() {
         }
         // Alt+L: terminals send ESC followed by the letter (a lone byte, so it
         // has to be recognised before the two-byte read below).
-        if (seq[0] == 'l' || seq[0] == 'L') { g_last_key_was_arrow = false; return kKeyAltL; }
-        if (seq[0] == 'c' || seq[0] == 'C') { g_last_key_was_arrow = false; return kKeyAltC; }   // Alt+C: the cover fetch overlay
-        if (seq[0] == 'v' || seq[0] == 'V') { g_last_key_was_arrow = false; return kKeyAltV; }   // Alt+V: the fetch videos overlay
-        if (seq[0] == 'g' || seq[0] == 'G') { g_last_key_was_arrow = false; return kKeyAltG; }   // Alt+G: the Chladni full screen
-        if (seq[0] == 'w' || seq[0] == 'W') { g_last_key_was_arrow = false; return kKeyAltW; }   // Alt+W: the Chladni window
+        if (seq[0] == 'l' || seq[0] == 'L') {
+            g_last_key_was_arrow = false;
+            return kKeyAltL;
+        }
+        if (seq[0] == 'c' || seq[0] == 'C') {
+            g_last_key_was_arrow = false;
+            return kKeyAltC;
+        }   // Alt+C: the cover fetch overlay
+        if (seq[0] == 'v' || seq[0] == 'V') {
+            g_last_key_was_arrow = false;
+            return kKeyAltV;
+        }   // Alt+V: the fetch videos overlay
+        if (seq[0] == 'g' || seq[0] == 'G') {
+            g_last_key_was_arrow = false;
+            return kKeyAltG;
+        }   // Alt+G: the Chladni full screen
+        if (seq[0] == 'w' || seq[0] == 'W') {
+            g_last_key_was_arrow = false;
+            return kKeyAltW;
+        }   // Alt+W: the Chladni window
         // Option/Alt+Left and +Right as macOS Terminal.app and iTerm2 send them
         // out of the box: the readline word-movement pair ESC b / ESC f rather
         // than xterm's "ESC [ 1 ; 3 D" / "ESC [ 1 ; 3 C" (still handled below).
         // Without this the playlist editor's tab switch was unreachable there.
-        if (seq[0] == 'b') { g_last_key_was_arrow = false; return kKeyAltLeft; }
-        if (seq[0] == 'f') { g_last_key_was_arrow = false; return kKeyAltRight; }
-        if (read(STDIN_FILENO, &seq[1], 1) != 1) { g_last_key_was_arrow = false; return 27; }
+        if (seq[0] == 'b') {
+            g_last_key_was_arrow = false;
+            return kKeyAltLeft;
+        }
+        if (seq[0] == 'f') {
+            g_last_key_was_arrow = false;
+            return kKeyAltRight;
+        }
+        if (read(STDIN_FILENO, &seq[1], 1) != 1) {
+            g_last_key_was_arrow = false;
+            return 27;
+        }
         if (seq[0] == '[') {
             switch (seq[1]) {
-                case 'I': g_term_focused.store(true, std::memory_order_relaxed); g_last_key_was_arrow = false; return 0;    // focus gained (not a key)
-                case 'O': g_term_focused.store(false, std::memory_order_relaxed); g_last_key_was_arrow = false; return 0;   // focus lost
+                case 'I':
+                    g_term_focused.store(true, std::memory_order_relaxed);
+                    g_last_key_was_arrow = false;
+                    return 0;    // focus gained (not a key)
+                case 'O':
+                    g_term_focused.store(false, std::memory_order_relaxed);
+                    g_last_key_was_arrow = false;
+                    return 0;   // focus lost
                 case 'A': g_last_key_was_arrow = true; return 'A';
                 case 'B': g_last_key_was_arrow = true; return 'B';
                 case 'C': g_last_key_was_arrow = true; return 'C';
@@ -788,22 +872,38 @@ int TerminalIO::poll_key_raw() {
                     const std::string end = "\x1b[201~";
                     while (idle < 2000) {   // (2 s without a byte: the end marker is lost, take what came)
                         unsigned char b = 0;
-                        if (read(STDIN_FILENO, &b, 1) != 1) { ++idle; std::this_thread::sleep_for(std::chrono::milliseconds(1)); continue; }
+                        if (read(STDIN_FILENO, &b, 1) != 1) {
+                            ++idle;
+                            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                            continue;
+                        }
                         idle = 0;
                         text.push_back(static_cast<char>(b));
-                        if (text.size() >= end.size() && text.compare(text.size() - end.size(), end.size(), end) == 0) { text.resize(text.size() - end.size()); break; }
+                        if (text.size() >= end.size() && text.compare(text.size() - end.size(), end.size(), end) == 0) {
+                            text.resize(text.size() - end.size());
+                            break;
+                        }
                     }
                     std::string norm;   // line breaks of any kind -> '\n'
                     for (size_t i = 0; i < text.size(); ++i) {
-                        if (text[i] == '\r') { norm.push_back('\n'); if (i + 1 < text.size() && text[i + 1] == '\n') ++i; }
-                        else norm.push_back(text[i]);
+                        if (text[i] == '\r') {
+                            norm.push_back('\n');
+                            if (i + 1 < text.size() && text[i + 1] == '\n') ++i;
+                        } else norm.push_back(text[i]);
                     }
                     g_last_key_was_arrow = false;
-                    if (g_paste_aware) { g_paste_text = norm; return kKeyPaste; }
-                    g_paste_queue = norm; g_paste_queue_pos = 0;
+                    if (g_paste_aware) {
+                        g_paste_text = norm;
+                        return kKeyPaste;
+                    }
+                    g_paste_queue = norm;
+                    g_paste_queue_pos = 0;
                     if (g_paste_queue.empty()) return 0;
                     const unsigned char q = static_cast<unsigned char>(g_paste_queue[g_paste_queue_pos++]);
-                    if (g_paste_queue_pos >= g_paste_queue.size()) { g_paste_queue.clear(); g_paste_queue_pos = 0; }
+                    if (g_paste_queue_pos >= g_paste_queue.size()) {
+                        g_paste_queue.clear();
+                        g_paste_queue_pos = 0;
+                    }
                     return q == '\n' ? '\r' : q;
                 }
                 // PgUp / PgDn ("ESC [ 5 ~" / "ESC [ 6 ~", with a modifier "ESC [ 5 ; <mod> ~"): reported exactly like SHIFT+Up /
@@ -812,7 +912,9 @@ int TerminalIO::poll_key_raw() {
                 if (tail == '~') {
                     int pg = 0;
                     if (std::sscanf(body.c_str(), "%d", &pg) == 1 && (pg == 5 || pg == 6)) {
-                        g_last_key_was_arrow = true; g_last_key_was_shifted = true; g_last_key_was_page = true;
+                        g_last_key_was_arrow = true;
+                        g_last_key_was_shifted = true;
+                        g_last_key_was_page = true;
                         return pg == 5 ? 'A' : 'B';
                     }
                 }
@@ -820,32 +922,96 @@ int TerminalIO::poll_key_raw() {
                 int code = 0, mod = 0;
                 if (body.rfind("27;", 0) == 0 && tail == '~') {
                     int m = 0, c = 0;
-                    if (std::sscanf(body.c_str(), "27;%d;%d~", &m, &c) == 2) { mod = m; code = c; }
+                    if (std::sscanf(body.c_str(), "27;%d;%d~", &m, &c) == 2) {
+                        mod = m;
+                        code = c;
+                    }
                 } else if (tail == 'u') {
                     int c = 0, m = 0;
-                    if (std::sscanf(body.c_str(), "%d;%d", &c, &m) >= 1) { code = c; mod = m; }
+                    if (std::sscanf(body.c_str(), "%d;%d", &c, &m) >= 1) {
+                        code = c;
+                        mod = m;
+                    }
                 }
                 if (mod == 6) { // Ctrl+Shift
-                    if (code == 'S' || code == 's') { g_last_key_was_arrow = false; return kKeyCtrlShiftS; }
-                    if (code == 'X' || code == 'x') { g_last_key_was_arrow = false; return kKeyCtrlShiftX; }
-                    if (code == 'U' || code == 'u') { g_last_key_was_arrow = false; return kKeyCtrlShiftU; }
-                    if (code == 'Z' || code == 'z') { g_last_key_was_arrow = false; return kKeyCtrlShiftZ; }
+                    if (code == 'S' || code == 's') {
+                        g_last_key_was_arrow = false;
+                        return kKeyCtrlShiftS;
+                    }
+                    if (code == 'X' || code == 'x') {
+                        g_last_key_was_arrow = false;
+                        return kKeyCtrlShiftX;
+                    }
+                    if (code == 'U' || code == 'u') {
+                        g_last_key_was_arrow = false;
+                        return kKeyCtrlShiftU;
+                    }
+                    if (code == 'Z' || code == 'z') {
+                        g_last_key_was_arrow = false;
+                        return kKeyCtrlShiftZ;
+                    }
                 }
-                if (mod == 2 && code == 13) { g_last_key_was_arrow = false; g_last_key_was_shifted = true; return 13; }   // SHIFT+ENTER (terminals that report it): Enter, with the shift flag
-                if (mod == 5 && (code == 's' || code == 'S')) { g_last_key_was_arrow = false; return kKeyCtrlS; } // Ctrl+S
-                if (mod == 5 && (code == 'p' || code == 'P')) { g_last_key_was_arrow = false; return kKeyCtrlP; } // Ctrl+P
-                if (mod == 5 && (code == 'l' || code == 'L')) { g_last_key_was_arrow = false; return kKeyCtrlL; } // Ctrl+L
-                if (mod == 5 && (code == 'n' || code == 'N')) { g_last_key_was_arrow = false; return kKeyCtrlN; } // Ctrl+N
-                if (mod == 5 && (code == 't' || code == 'T')) { g_last_key_was_arrow = false; return kKeyCtrlT; } // Ctrl+T
-                if (mod == 5 && (code == 'z' || code == 'Z')) { g_last_key_was_arrow = false; return kKeyCtrlZ; } // Ctrl+Z
-                if (mod == 5 && (code == 'y' || code == 'Y')) { g_last_key_was_arrow = false; return 25; } // Ctrl+Y (undo in a text field)
-                if (mod == 5 && (code == 'f' || code == 'F')) { g_last_key_was_arrow = false; return kKeyCtrlF; } // Ctrl+F
-                if (mod == 5 && (code == 'o' || code == 'O')) { g_last_key_was_arrow = false; return kKeyCtrlO; } // Ctrl+O
-                if (mod == 5 && (code == 'g' || code == 'G')) { g_last_key_was_arrow = false; return kKeyCtrlG; } // Ctrl+G
-                if (mod == 5 && (code == 'e' || code == 'E')) { g_last_key_was_arrow = false; return kKeyCtrlE; } // Ctrl+E
-                if (mod == 5 && (code == 'w' || code == 'W')) { g_last_key_was_arrow = false; return kKeyCtrlW; } // Ctrl+W
-                if (mod == 5 && code == '2') { g_last_key_was_arrow = false; return kKeyCtrl2; } // Ctrl+2
-                if (mod == 5 && code == '3') { g_last_key_was_arrow = false; return kKeyCtrl3; } // Ctrl+3
+                if (mod == 2 && code == 13) {
+                    g_last_key_was_arrow = false;
+                    g_last_key_was_shifted = true;
+                    return 13;
+                }   // SHIFT+ENTER (terminals that report it): Enter, with the shift flag
+                if (mod == 5 && (code == 's' || code == 'S')) {
+                    g_last_key_was_arrow = false;
+                    return kKeyCtrlS;
+                } // Ctrl+S
+                if (mod == 5 && (code == 'p' || code == 'P')) {
+                    g_last_key_was_arrow = false;
+                    return kKeyCtrlP;
+                } // Ctrl+P
+                if (mod == 5 && (code == 'l' || code == 'L')) {
+                    g_last_key_was_arrow = false;
+                    return kKeyCtrlL;
+                } // Ctrl+L
+                if (mod == 5 && (code == 'n' || code == 'N')) {
+                    g_last_key_was_arrow = false;
+                    return kKeyCtrlN;
+                } // Ctrl+N
+                if (mod == 5 && (code == 't' || code == 'T')) {
+                    g_last_key_was_arrow = false;
+                    return kKeyCtrlT;
+                } // Ctrl+T
+                if (mod == 5 && (code == 'z' || code == 'Z')) {
+                    g_last_key_was_arrow = false;
+                    return kKeyCtrlZ;
+                } // Ctrl+Z
+                if (mod == 5 && (code == 'y' || code == 'Y')) {
+                    g_last_key_was_arrow = false;
+                    return 25;
+                } // Ctrl+Y (undo in a text field)
+                if (mod == 5 && (code == 'f' || code == 'F')) {
+                    g_last_key_was_arrow = false;
+                    return kKeyCtrlF;
+                } // Ctrl+F
+                if (mod == 5 && (code == 'o' || code == 'O')) {
+                    g_last_key_was_arrow = false;
+                    return kKeyCtrlO;
+                } // Ctrl+O
+                if (mod == 5 && (code == 'g' || code == 'G')) {
+                    g_last_key_was_arrow = false;
+                    return kKeyCtrlG;
+                } // Ctrl+G
+                if (mod == 5 && (code == 'e' || code == 'E')) {
+                    g_last_key_was_arrow = false;
+                    return kKeyCtrlE;
+                } // Ctrl+E
+                if (mod == 5 && (code == 'w' || code == 'W')) {
+                    g_last_key_was_arrow = false;
+                    return kKeyCtrlW;
+                } // Ctrl+W
+                if (mod == 5 && code == '2') {
+                    g_last_key_was_arrow = false;
+                    return kKeyCtrl2;
+                } // Ctrl+2
+                if (mod == 5 && code == '3') {
+                    g_last_key_was_arrow = false;
+                    return kKeyCtrl3;
+                } // Ctrl+3
                 // "1;<mod> A" -- an arrow (or Home/End) pressed WITH a
                 // modifier, which is how xterm-style terminals report
                 // Shift+Left/Right: "ESC [ 1 ; 2 D". mod is
@@ -854,8 +1020,7 @@ int TerminalIO::poll_key_raw() {
                 // every other modified arrow keeps today's behaviour of
                 // falling through as a plain Escape rather than starting to
                 // navigate on Ctrl/Alt+Arrow.
-                if (tail == 'A' || tail == 'B' || tail == 'C' || tail == 'D' ||
-                    tail == 'H' || tail == 'F') {
+                if (tail == 'A' || tail == 'B' || tail == 'C' || tail == 'D' || tail == 'H' || tail == 'F') {
                     int csi = 0, m = 1;
                     if (std::sscanf(body.c_str(), "%d;%d", &csi, &m) == 2 && m >= 1) {
                         bool shift = (((m - 1) & 1) != 0);
@@ -870,20 +1035,48 @@ int TerminalIO::poll_key_raw() {
                         // shift flag set for the list overlay's page jumps.
                         // Used to fall through as a bare Escape.
                         if (((m - 1) & 4) != 0 && !shift && !alt && (tail == 'A' || tail == 'B')) {   // CTRL+Up / Down
-                            g_last_key_was_arrow = true; g_last_key_was_ctrl = true; return tail;
+                            g_last_key_was_arrow = true;
+                            g_last_key_was_ctrl = true;
+                            return tail;
                         }
                         if (((m - 1) & 4) != 0 && !alt && g_text_entry_requested && (tail == 'C' || tail == 'D')) {   // a word to the side / mark a word
                             g_last_key_was_arrow = false;
                             return tail == 'D' ? (shift ? kKeyCtrlShiftLeft : kKeyCtrlLeft) : (shift ? kKeyCtrlShiftRight : kKeyCtrlRight);
                         }
-                        if (shift && !alt && tail == 'A') { g_last_key_was_arrow = true; g_last_key_was_shifted = true; return 'A'; }
-                        if (shift && !alt && tail == 'B') { g_last_key_was_arrow = true; g_last_key_was_shifted = true; return 'B'; }
-                        if (shift && tail == 'D') { g_last_key_was_arrow = false; return kKeyShiftLeft; }
-                        if (shift && tail == 'C') { g_last_key_was_arrow = false; return kKeyShiftRight; }
-                        if (shift && tail == 'H') { g_last_key_was_arrow = false; return kKeyHome; }
-                        if (shift && tail == 'F') { g_last_key_was_arrow = false; return kKeyEnd; }
-                        if (alt && !shift && tail == 'D') { g_last_key_was_arrow = false; return kKeyAltLeft; }
-                        if (alt && !shift && tail == 'C') { g_last_key_was_arrow = false; return kKeyAltRight; }
+                        if (shift && !alt && tail == 'A') {
+                            g_last_key_was_arrow = true;
+                            g_last_key_was_shifted = true;
+                            return 'A';
+                        }
+                        if (shift && !alt && tail == 'B') {
+                            g_last_key_was_arrow = true;
+                            g_last_key_was_shifted = true;
+                            return 'B';
+                        }
+                        if (shift && tail == 'D') {
+                            g_last_key_was_arrow = false;
+                            return kKeyShiftLeft;
+                        }
+                        if (shift && tail == 'C') {
+                            g_last_key_was_arrow = false;
+                            return kKeyShiftRight;
+                        }
+                        if (shift && tail == 'H') {
+                            g_last_key_was_arrow = false;
+                            return kKeyHome;
+                        }
+                        if (shift && tail == 'F') {
+                            g_last_key_was_arrow = false;
+                            return kKeyEnd;
+                        }
+                        if (alt && !shift && tail == 'D') {
+                            g_last_key_was_arrow = false;
+                            return kKeyAltLeft;
+                        }
+                        if (alt && !shift && tail == 'C') {
+                            g_last_key_was_arrow = false;
+                            return kKeyAltRight;
+                        }
                     }
                 }
             }
@@ -895,22 +1088,67 @@ int TerminalIO::poll_key_raw() {
     // only ever gets here while text-entry mode has ISIG cleared (otherwise
     // the terminal itself turns it into SIGINT before we see a byte) --
     // see set_text_entry().
-    if (c == 0x03) { g_last_key_was_arrow = false; return kKeyCtrlC; }
-    if (c == 0x18) { g_last_key_was_arrow = false; return kKeyCtrlX; }
-    if (c == 0x16) { g_last_key_was_arrow = false; return kKeyCtrlV; }
-    if (c == 0x13) { g_last_key_was_arrow = false; return kKeyCtrlS; }   // Ctrl+S (IXON is off, see the constructor)
-    if (c == 0x10) { g_last_key_was_arrow = false; return kKeyCtrlP; }   // Ctrl+P
+    if (c == 0x03) {
+        g_last_key_was_arrow = false;
+        return kKeyCtrlC;
+    }
+    if (c == 0x18) {
+        g_last_key_was_arrow = false;
+        return kKeyCtrlX;
+    }
+    if (c == 0x16) {
+        g_last_key_was_arrow = false;
+        return kKeyCtrlV;
+    }
+    if (c == 0x13) {
+        g_last_key_was_arrow = false;
+        return kKeyCtrlS;
+    }   // Ctrl+S (IXON is off, see the constructor)
+    if (c == 0x10) {
+        g_last_key_was_arrow = false;
+        return kKeyCtrlP;
+    }   // Ctrl+P
     // Ctrl+L = the READ LYRICS overlay (the lyrics timing overlay is Alt+L).
-    if (c == 0x0c) { g_last_key_was_arrow = false; return kKeyCtrlL; }
-    if (c == 0x0e) { g_last_key_was_arrow = false; return kKeyCtrlN; }   // Ctrl+N (audio book mode: small note field <-> big notes overlay)
-    if (c == 0x14) { g_last_key_was_arrow = false; return kKeyCtrlT; }   // Ctrl+T: the cover look one step back
-    if (c == 0x06) { g_last_key_was_arrow = false; return kKeyCtrlF; }   // Ctrl+F
-    if (c == 0x0f) { g_last_key_was_arrow = false; return kKeyCtrlO; }   // Ctrl+O
-    if (c == 0x07) { g_last_key_was_arrow = false; return kKeyCtrlG; }   // Ctrl+G: the Chladni full screen
-    if (c == 0x17) { g_last_key_was_arrow = false; return kKeyCtrlW; }   // Ctrl+W: the Chladni window
-    if (c == 0x05) { g_last_key_was_arrow = false; return kKeyCtrlE; }   // Ctrl+E: the video window
-    if (c == 0x00) { g_last_key_was_arrow = false; return kKeyCtrl2; }   // Ctrl+2 (a terminal sends the NUL byte for it)
-    if (c == 0x1a) { g_last_key_was_arrow = false; return kKeyCtrlZ; }   // Ctrl+Z: one step forward (VSUSP is off, see below)
+    if (c == 0x0c) {
+        g_last_key_was_arrow = false;
+        return kKeyCtrlL;
+    }
+    if (c == 0x0e) {
+        g_last_key_was_arrow = false;
+        return kKeyCtrlN;
+    }   // Ctrl+N (audio book mode: small note field <-> big notes overlay)
+    if (c == 0x14) {
+        g_last_key_was_arrow = false;
+        return kKeyCtrlT;
+    }   // Ctrl+T: the cover look one step back
+    if (c == 0x06) {
+        g_last_key_was_arrow = false;
+        return kKeyCtrlF;
+    }   // Ctrl+F
+    if (c == 0x0f) {
+        g_last_key_was_arrow = false;
+        return kKeyCtrlO;
+    }   // Ctrl+O
+    if (c == 0x07) {
+        g_last_key_was_arrow = false;
+        return kKeyCtrlG;
+    }   // Ctrl+G: the Chladni full screen
+    if (c == 0x17) {
+        g_last_key_was_arrow = false;
+        return kKeyCtrlW;
+    }   // Ctrl+W: the Chladni window
+    if (c == 0x05) {
+        g_last_key_was_arrow = false;
+        return kKeyCtrlE;
+    }   // Ctrl+E: the video window
+    if (c == 0x00) {
+        g_last_key_was_arrow = false;
+        return kKeyCtrl2;
+    }   // Ctrl+2 (a terminal sends the NUL byte for it)
+    if (c == 0x1a) {
+        g_last_key_was_arrow = false;
+        return kKeyCtrlZ;
+    }   // Ctrl+Z: one step forward (VSUSP is off, see below)
     g_last_key_was_arrow = false;
     return c;
 #endif
@@ -918,8 +1156,15 @@ int TerminalIO::poll_key_raw() {
 
 int nearest_256(int r, int g, int b) {
     static const int kLevels[6] = {0, 95, 135, 175, 215, 255};   // the steps of the 6 x 6 x 6 colour cube (16..231)
-    auto step = [](int v) { int best = 0; for (int i = 1; i < 6; ++i) if (std::abs(kLevels[i] - v) < std::abs(kLevels[best] - v)) best = i; return best; };
-    r = std::clamp(r, 0, 255); g = std::clamp(g, 0, 255); b = std::clamp(b, 0, 255);
+    auto step = [](int v) {
+        int best = 0;
+        for (int i = 1; i < 6; ++i)
+            if (std::abs(kLevels[i] - v) < std::abs(kLevels[best] - v)) best = i;
+        return best;
+    };
+    r = std::clamp(r, 0, 255);
+    g = std::clamp(g, 0, 255);
+    b = std::clamp(b, 0, 255);
     const int ri = step(r), gi = step(g), bi = step(b);
     auto dist = [&](int R, int G, int B) { return (R - r) * (R - r) * 3 + (G - g) * (G - g) * 4 + (B - b) * (B - b) * 2; };
     const int cube = 16 + 36 * ri + 6 * gi + bi;
@@ -936,18 +1181,32 @@ std::string to_256_colours(const std::string& in) {
     out.reserve(in.size());
     size_t i = 0;
     while (i < in.size()) {
-        if (in[i] != '\x1b' || i + 1 >= in.size() || in[i + 1] != '[') { out += in[i++]; continue; }
+        if (in[i] != '\x1b' || i + 1 >= in.size() || in[i + 1] != '[') {
+            out += in[i++];
+            continue;
+        }
         // a CSI sequence: parameters (digits and ';') up to the final byte
         size_t j = i + 2;
         while (j < in.size() && ((in[j] >= '0' && in[j] <= '9') || in[j] == ';')) ++j;
-        if (j >= in.size() || in[j] != 'm') { out.append(in, i, (j < in.size() ? j + 1 : j) - i); i = j < in.size() ? j + 1 : j; continue; }
+        if (j >= in.size() || in[j] != 'm') {
+            out.append(in, i, (j < in.size() ? j + 1 : j) - i);
+            i = j < in.size() ? j + 1 : j;
+            continue;
+        }
         std::vector<int> p;
         {
             int cur = 0;
             bool any = false;
             for (size_t k = i + 2; k < j; ++k) {
-                if (in[k] == ';') { p.push_back(any ? cur : 0); cur = 0; any = false; }
-                else { cur = cur * 10 + (in[k] - '0'); any = true; if (cur > 100000) cur = 100000; }
+                if (in[k] == ';') {
+                    p.push_back(any ? cur : 0);
+                    cur = 0;
+                    any = false;
+                } else {
+                    cur = cur * 10 + (in[k] - '0');
+                    any = true;
+                    if (cur > 100000) cur = 100000;
+                }
             }
             p.push_back(any ? cur : 0);
         }
@@ -980,7 +1239,7 @@ bool truecolor_ok() {
         if (prog && std::string(prog) == "Apple_Terminal") {
             // macOS Terminal knows 24-bit colours from macOS 26 (Darwin 25) on
             struct utsname u {};
-            if (uname(&u) == 0) return muisc::atoi_safe(u.release) >= 25;
+            if (uname(&u) == 0) return mousiki::atoi_safe(u.release) >= 25;
             return false;
         }
 #endif
@@ -1020,7 +1279,10 @@ static void write_frame_now(const std::string& frame_in) {
     size_t off = 0;
     while (off < buf.size()) {
         ssize_t n = ::write(STDOUT_FILENO, buf.data() + off, buf.size() - off);
-        if (n > 0) { off += static_cast<size_t>(n); continue; }
+        if (n > 0) {
+            off += static_cast<size_t>(n);
+            continue;
+        }
         if (n < 0 && errno == EINTR) continue;
         if (n < 0 && errno == EAGAIN) { // non-blocking tty: wait until it can take more
             struct pollfd pfd = {STDOUT_FILENO, POLLOUT, 0};
@@ -1088,7 +1350,10 @@ void write_frame(const std::string& frame) {
 }
 
 bool write_frame_async_allowed() {
-    static const bool off = [] { const char* e = std::getenv("MOUSIKI_SYNC_WRITE"); return e && *e && *e != '0'; }();
+    static const bool off = [] {
+        const char* e = std::getenv("MOUSIKI_SYNC_WRITE");
+        return e && *e && *e != '0';
+    }();
     return !off;
 }
 
@@ -1100,7 +1365,10 @@ double write_frame_async(std::string frame, int has_picture) {
     const bool pic = has_picture >= 0 ? has_picture != 0 : frame.size() >= 32 * 1024;
     {
         std::unique_lock<std::mutex> lk(w.mu);
-        if (!w.started) { w.started = true; std::thread([&w] { w.loop(); }).detach(); }   // detached on purpose (task_owner.h): the terminal writer lives as long as the process
+        if (!w.started) {
+            w.started = true;
+            std::thread([&w] { w.loop(); }).detach();
+        }   // detached on purpose (task_owner.h): the terminal writer lives as long as the process
         // (the frames that wait are text and the odd picture that had to go with them; should a terminal stop reading altogether, the loop waits
         // here rather than heaping up frames without end)
         w.cv.wait(lk, [&] { return w.pending.size() < (8u << 20); });
@@ -1125,7 +1393,7 @@ int TerminalIO::rows() const {
 #if defined(_WIN32)
     return win_term_rows();
 #else
-    struct winsize ws{};
+    struct winsize ws {};
     if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws) == 0 && ws.ws_row > 0) return ws.ws_row;
     return 40;
 #endif
@@ -1135,7 +1403,7 @@ int TerminalIO::cols() const {
 #if defined(_WIN32)
     return win_term_cols();
 #else
-    struct winsize ws{};
+    struct winsize ws {};
     if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws) == 0 && ws.ws_col > 0) return ws.ws_col;
     return 155;
 #endif
@@ -1175,29 +1443,27 @@ bool marquee_enabled() { return g_marquee; }
 
 namespace {
 
-struct CpRange { uint32_t lo, hi; };
+struct CpRange {
+    uint32_t lo, hi;
+};
 
 // Codepoints below U+1F000 with Emoji_Presentation=Yes, i.e. ones that are
 // emoji even without a variation selector (sorted, binary-searched).
 constexpr CpRange kBmpEmoji[] = {
-    {0x231A, 0x231B}, {0x23E9, 0x23EC}, {0x23F0, 0x23F0}, {0x23F3, 0x23F3},
-    {0x25FD, 0x25FE}, {0x2614, 0x2615}, {0x2648, 0x2653}, {0x267F, 0x267F},
-    {0x2693, 0x2693}, {0x26A1, 0x26A1}, {0x26AA, 0x26AB}, {0x26BD, 0x26BE},
-    {0x26C4, 0x26C5}, {0x26CE, 0x26CE}, {0x26D4, 0x26D4}, {0x26EA, 0x26EA},
-    {0x26F2, 0x26F3}, {0x26F5, 0x26F5}, {0x26FA, 0x26FA}, {0x26FD, 0x26FD},
-    {0x2705, 0x2705}, {0x270A, 0x270B}, {0x2728, 0x2728}, {0x274C, 0x274C},
-    {0x274E, 0x274E}, {0x2753, 0x2755}, {0x2757, 0x2757}, {0x2795, 0x2797},
-    {0x27B0, 0x27B0}, {0x27BF, 0x27BF}, {0x2B1B, 0x2B1C}, {0x2B50, 0x2B50},
-    {0x2B55, 0x2B55},
+    {0x231A, 0x231B}, {0x23E9, 0x23EC}, {0x23F0, 0x23F0}, {0x23F3, 0x23F3}, {0x25FD, 0x25FE}, {0x2614, 0x2615}, {0x2648, 0x2653},
+    {0x267F, 0x267F}, {0x2693, 0x2693}, {0x26A1, 0x26A1}, {0x26AA, 0x26AB}, {0x26BD, 0x26BE}, {0x26C4, 0x26C5}, {0x26CE, 0x26CE},
+    {0x26D4, 0x26D4}, {0x26EA, 0x26EA}, {0x26F2, 0x26F3}, {0x26F5, 0x26F5}, {0x26FA, 0x26FA}, {0x26FD, 0x26FD}, {0x2705, 0x2705},
+    {0x270A, 0x270B}, {0x2728, 0x2728}, {0x274C, 0x274C}, {0x274E, 0x274E}, {0x2753, 0x2755}, {0x2757, 0x2757}, {0x2795, 0x2797},
+    {0x27B0, 0x27B0}, {0x27BF, 0x27BF}, {0x2B1B, 0x2B1C}, {0x2B50, 0x2B50}, {0x2B55, 0x2B55},
 };
 
 bool cp_in_table(uint32_t cp, const CpRange* t, size_t n) {
     size_t lo = 0, hi = n;
     while (lo < hi) {
         size_t mid = lo + (hi - lo) / 2;
-        if (cp < t[mid].lo)      hi = mid;
+        if (cp < t[mid].lo) hi = mid;
         else if (cp > t[mid].hi) lo = mid + 1;
-        else                     return true;
+        else return true;
     }
     return false;
 }
@@ -1209,8 +1475,8 @@ bool is_emoji_base(uint32_t cp) {
 }
 
 bool is_regional_indicator(uint32_t cp) { return cp >= 0x1F1E6 && cp <= 0x1F1FF; }
-bool is_emoji_modifier(uint32_t cp)     { return cp >= 0x1F3FB && cp <= 0x1F3FF; } // skin tones
-bool is_emoji_tag(uint32_t cp)          { return cp >= 0xE0020 && cp <= 0xE007F; } // flag subdivisions
+bool is_emoji_modifier(uint32_t cp) { return cp >= 0x1F3FB && cp <= 0x1F3FF; } // skin tones
+bool is_emoji_tag(uint32_t cp) { return cp >= 0xE0020 && cp <= 0xE007F; } // flag subdivisions
 
 std::string replace_emoji_valid(const std::string& s) {
     if (g_emoji_mode == 0) return s;
@@ -1225,11 +1491,15 @@ std::string replace_emoji_valid(const std::string& s) {
     for (size_t k = 0; k < n && !maybe; ++k) {
         const unsigned char c = static_cast<unsigned char>(s[k]);
         if (c < 0xE2) continue;
-        if (c >= 0xF0) { maybe = true; break; }
+        if (c >= 0xF0) {
+            maybe = true;
+            break;
+        }
         const unsigned char b1 = k + 1 < n ? static_cast<unsigned char>(s[k + 1]) : 0;
         const unsigned char b2 = k + 2 < n ? static_cast<unsigned char>(s[k + 2]) : 0;
-        if (c == 0xEF) { if (b1 == 0xB8 && b2 == 0x8F) maybe = true; }
-        else if (c == 0xE2) {
+        if (c == 0xEF) {
+            if (b1 == 0xB8 && b2 == 0x8F) maybe = true;
+        } else if (c == 0xE2) {
             if (b1 == 0x8C || b1 == 0x8F || (b1 >= 0x97 && b1 <= 0x9E) || b1 == 0xAC || b1 == 0xAD || (b1 == 0x83 && b2 == 0xA3)) maybe = true;
         }   // (other 3-byte characters: CJK, Hangul, Indic ... are never emoji)
     }
@@ -1263,8 +1533,7 @@ std::string replace_emoji_valid(const std::string& s) {
         while (i < s.size()) {
             size_t j = i;
             uint32_t next = utf8_decode(s, j);
-            if (next == 0xFE0F || next == 0xFE0E || next == 0x20E3
-                || is_emoji_modifier(next) || is_emoji_tag(next)) {
+            if (next == 0xFE0F || next == 0xFE0E || next == 0x20E3 || is_emoji_modifier(next) || is_emoji_tag(next)) {
                 i = j;
             } else if (first_is_ri && is_regional_indicator(next)) {
                 i = j;
@@ -1272,7 +1541,11 @@ std::string replace_emoji_valid(const std::string& s) {
             } else if (next == 0x200D && j < s.size()) {
                 size_t k = j;
                 uint32_t after = utf8_decode(s, k);
-                if (is_emoji_base(after)) { i = k; } else { break; }
+                if (is_emoji_base(after)) {
+                    i = k;
+                } else {
+                    break;
+                }
             } else {
                 break;
             }
@@ -1299,7 +1572,10 @@ std::string replace_emoji_valid(const std::string& s) {
 // markers STX / ETX that the legend rows use to highlight a word. (A name can recolour its row with those, nothing more: every row ends with a reset.)
 // `s` is valid UTF-8.
 std::string scrub_controls(const std::string& s) {
-    auto c1 = [&](size_t k) { return static_cast<unsigned char>(s[k]) == 0xC2 && k + 1 < s.size() && static_cast<unsigned char>(s[k + 1]) >= 0x80 && static_cast<unsigned char>(s[k + 1]) <= 0x9F; };
+    auto c1 = [&](size_t k) {
+        return static_cast<unsigned char>(s[k]) == 0xC2 && k + 1 < s.size() && static_cast<unsigned char>(s[k + 1]) >= 0x80 &&
+            static_cast<unsigned char>(s[k + 1]) <= 0x9F;
+    };
     bool dirty = false;
     for (size_t k = 0; k < s.size() && !dirty; ++k) {
         const unsigned char c = static_cast<unsigned char>(s[k]);
@@ -1314,13 +1590,23 @@ std::string scrub_controls(const std::string& s) {
             if (k + 1 < s.size() && s[k + 1] == '[') {
                 size_t j = k + 2;
                 while (j < s.size() && j < k + 42 && ((s[j] >= '0' && s[j] <= '9') || s[j] == ';' || s[j] == ':')) ++j;
-                if (j < s.size() && s[j] == 'm') { out.append(s, k, j - k + 1); k = j; continue; }
+                if (j < s.size() && s[j] == 'm') {
+                    out.append(s, k, j - k + 1);
+                    k = j;
+                    continue;
+                }
             }
             continue;
         }
-        if (c == '\t' || c == '\n' || c == '\r') { out += ' '; continue; }   // (a line break in a row would break the frame)
+        if (c == '\t' || c == '\n' || c == '\r') {
+            out += ' ';
+            continue;
+        }   // (a line break in a row would break the frame)
         if ((c < 0x20 && c != 0x02 && c != 0x03) || c == 0x7F) continue;
-        if (c1(k)) { ++k; continue; }
+        if (c1(k)) {
+            ++k;
+            continue;
+        }
         out += static_cast<char>(c);
     }
     return out;
@@ -1348,11 +1634,11 @@ static int codepoint_width(uint32_t cp) {
 // w
 // int display_width(const std::string& s) {
 //     std::string clean = sanitize_lyric_text(s);
-// 
+//
 //     int cols = 0;
 //     size_t i = 0;
 //     uint32_t prev_cp = 0;
-// 
+//
 //     while (i < clean.size()) {
 //         uint32_t cp = utf8_decode(clean, i);
 //         int w = codepoint_width(cp);
@@ -1363,7 +1649,10 @@ namespace {
 // A line is cut into units: a glyph that takes exactly one column (kind 0: printable ASCII, box drawing and block elements, braille -- every
 // glyph of the animations), an SGR sequence (kind 1), any other glyph (kind 2) or a glyph that joins the one before it (kind 3: width 0, Indic).
 // A line with anything else in it (another escape sequence, a control character, malformed UTF-8) is not cut: it is sent whole, as before.
-struct FrameUnit { size_t pos, len; uint8_t kind; };
+struct FrameUnit {
+    size_t pos, len;
+    uint8_t kind;
+};
 struct FrameTok {
     std::vector<FrameUnit> u;
     bool ok = false;
@@ -1387,7 +1676,11 @@ void frame_tokenize(const std::string& s, FrameTok& t) {
             continue;
         }
         if (c < 0x20 || c == 0x7F) return;
-        if (c < 0x80) { t.u.push_back({i, 1, 0}); ++i; continue; }
+        if (c < 0x80) {
+            t.u.push_back({i, 1, 0});
+            ++i;
+            continue;
+        }
         const size_t len = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC0 ? 2 : 0;
         if (len == 0 || i + len > s.size()) return;
         uint32_t cp = len == 2 ? (c & 0x1Fu) : len == 3 ? (c & 0x0Fu) : (c & 0x07u);
@@ -1432,7 +1725,8 @@ bool frame_diff_line(const std::string& a, const std::string& b, FrameTok& ta, F
     while (k < na && k < nb && ta.u[k].kind <= 1 && same(k, k)) ++k;
     // a mark that joins the glyph before it is sent with that glyph (a mark sent alone would pile up on the old one)
     auto first_glyph = [](const FrameTok& t, size_t from) -> int {
-        for (size_t j = from; j < t.u.size(); ++j) if (t.u[j].kind != 1) return t.u[j].kind;
+        for (size_t j = from; j < t.u.size(); ++j)
+            if (t.u[j].kind != 1) return t.u[j].kind;
         return -1;
     };
     while (k > 0 && (first_glyph(ta, k) == 3 || first_glyph(tb, k) == 3)) {
@@ -1446,10 +1740,16 @@ bool frame_diff_line(const std::string& a, const std::string& b, FrameTok& ta, F
         // reach the first of them are the same
         bool fit = true;
         size_t wa = 0, wb = 0;
-        for (size_t j = k; j < na - m && fit; ++j) { if (ta.u[j].kind >= 2) fit = false; else if (ta.u[j].kind == 0) ++wa; }
-        for (size_t j = k; j < nb - m && fit; ++j) { if (tb.u[j].kind >= 2) fit = false; else if (tb.u[j].kind == 0) ++wb; }
+        for (size_t j = k; j < na - m && fit; ++j) {
+            if (ta.u[j].kind >= 2) fit = false;
+            else if (ta.u[j].kind == 0) ++wa;
+        }
+        for (size_t j = k; j < nb - m && fit; ++j) {
+            if (tb.u[j].kind >= 2) fit = false;
+            else if (tb.u[j].kind == 0) ++wb;
+        }
         if (fit && wa != wb) fit = false;
-        if (fit) {   // the colours in force at the first glyph of the shared end (a reset in front of it makes them the same whatever came before)
+        if (fit) { // the colours in force at the first glyph of the shared end (a reset in front of it makes them the same whatever came before)
             size_t sa = na - m;
             while (sa < na && ta.u[sa].kind == 1) ++sa;
             if (sa < na && frame_sgr_state(a, ta, sa) != frame_sgr_state(b, tb, nb - m + (sa - (na - m)))) fit = false;
@@ -1459,18 +1759,22 @@ bool frame_diff_line(const std::string& a, const std::string& b, FrameTok& ta, F
     if (k == 0 && m == 0) return false;
     const size_t base = out.size();
     size_t columns = 0;
-    for (size_t j = 0; j < k; ++j) if (tb.u[j].kind == 0) ++columns;
+    for (size_t j = 0; j < k; ++j)
+        if (tb.u[j].kind == 0) ++columns;
     const size_t from = k < nb ? tb.u[k].pos : b.size();
     const size_t to = m > 0 ? tb.u[nb - m].pos : b.size();
     out += "\x1b[" + row + ';' + std::to_string(columns + 1) + "H\x1b[0m";
     out += frame_sgr_state(b, tb, k);
     out.append(b, from, to - from);
     if (m > 0) out += "\x1b[0m";
-    if (out.size() - base >= row.size() + 9 + b.size()) { out.resize(base); return false; }   // (no shorter than the whole line: send that)
+    if (out.size() - base >= row.size() + 9 + b.size()) {
+        out.resize(base);
+        return false;
+    } // (no shorter than the whole line: send that)
     return true;
 }
 
-}  // namespace
+} // namespace
 
 bool diff_frame_lines(const std::string& body, std::vector<std::string>& prev, std::string& out, bool whole_lines) {
     std::vector<std::string> lines;
@@ -1510,15 +1814,14 @@ static int width_clean(const std::string& s) {
         // Virama conjunct subtraction: if previous char was a Virama and current is a consonant (width 1),
         // they form a conjunct ligature that fits in the same cell. Subtract 1 to compensate.
         if (is_indic_codepoint(cp)) {
-            if (prev_cp == 0x094D || prev_cp == 0x09CD || prev_cp == 0x0A4D || 
-                prev_cp == 0x0ACD || prev_cp == 0x0B4D || prev_cp == 0x0BCD || 
+            if (prev_cp == 0x094D || prev_cp == 0x09CD || prev_cp == 0x0A4D || prev_cp == 0x0ACD || prev_cp == 0x0B4D || prev_cp == 0x0BCD ||
                 prev_cp == 0x0C4D || prev_cp == 0x0CCD || prev_cp == 0x0D4D) {
                 if (w == 1) {
                     cols -= 1; // Merge with previous cell
                 }
             }
         }
-        
+
         cols += w;
         prev_cp = cp;
     }
@@ -1536,17 +1839,16 @@ static std::string take_clean(const std::string& s, int width) {
         size_t start = i;
         uint32_t cp = utf8_decode(s, i);
         int w = codepoint_width(cp);
-        
+
         if (is_indic_codepoint(cp)) {
-            if (prev_cp == 0x094D || prev_cp == 0x09CD || prev_cp == 0x0A4D || 
-                prev_cp == 0x0ACD || prev_cp == 0x0B4D || prev_cp == 0x0BCD || 
+            if (prev_cp == 0x094D || prev_cp == 0x09CD || prev_cp == 0x0A4D || prev_cp == 0x0ACD || prev_cp == 0x0B4D || prev_cp == 0x0BCD ||
                 prev_cp == 0x0C4D || prev_cp == 0x0CCD || prev_cp == 0x0D4D) {
                 if (w == 1) {
                     used -= 1; // Merge with previous cell
                 }
             }
         }
-        
+
         if (used + w > width) {
             if (w == 0) {
                 out += s.substr(start, i - start);
@@ -1583,24 +1885,30 @@ std::string utf8_skip_take(const std::string& raw, int skip_cols, int take_cols)
         while (i < s.size()) {
             size_t j = i;
             const uint32_t cp = utf8_decode(s, j);
-            if (codepoint_width(cp) != 0 || cp < 0x300) break;   // only real combining marks, not control characters
+            if (codepoint_width(cp) != 0 || cp < 0x300) break; // only real combining marks, not control characters
             i = j;
         }
     }
     int taken = 0;
-    bool cut = false;   // a double-width character did not fit at the right edge
+    bool cut = false; // a double-width character did not fit at the right edge
     while (i < s.size() && taken < take_cols) {
         size_t start = i;
         uint32_t cp = utf8_decode(s, i);
         int w = codepoint_width(cp);
-        if (taken + w > take_cols) { cut = true; break; }
+        if (taken + w > take_cols) {
+            cut = true;
+            break;
+        }
         out += s.substr(start, i - start);
         taken += w;
     }
     // A double-width character cut by either edge of the window is left out whole; its lost column is made up
     // with a blank so the slice keeps exactly `take_cols` columns while there is text (a marquee frame that came
     // out one column short moved everything right of it, the border included).
-    if (skipped > skip_cols && taken < take_cols) { out.insert(0, " "); ++taken; }
+    if (skipped > skip_cols && taken < take_cols) {
+        out.insert(0, " ");
+        ++taken;
+    }
     if (cut && taken < take_cols) out.append(static_cast<size_t>(take_cols - taken), ' ');
     return out;
 }
@@ -1624,7 +1932,7 @@ std::string pad_left(const std::string& raw, int width) {
     const std::string s = replace_emoji(raw);
     int w = width_clean(s);
     if (w >= width) {
-        std::string t = take_clean(s, width);   // may stop one column short before a double-width character, see pad_right()
+        std::string t = take_clean(s, width); // may stop one column short before a double-width character, see pad_right()
         const int tw = width_clean(t);
         return tw < width ? std::string(static_cast<size_t>(width - tw), ' ') + t : t;
     }
@@ -1660,8 +1968,12 @@ std::vector<std::string> wrap_lines(const std::string& raw, int width, int max_l
     {
         std::string cur;
         for (char c : s) {
-            if (c == ' ') { if (!cur.empty()) { words.push_back(cur); cur.clear(); } }
-            else cur += c;
+            if (c == ' ') {
+                if (!cur.empty()) {
+                    words.push_back(cur);
+                    cur.clear();
+                }
+            } else cur += c;
         }
         if (!cur.empty()) words.push_back(cur);
     }
@@ -1678,19 +1990,32 @@ std::vector<std::string> wrap_lines(const std::string& raw, int width, int max_l
                 // Doesn't fit on a line by itself. If this line already has
                 // something on it, close it out so the oversized word gets
                 // its own fresh line(s) to be chunked across.
-                if (!line.empty()) { line_done = true; break; }
+                if (!line.empty()) {
+                    line_done = true;
+                    break;
+                }
                 std::string piece = utf8_take(w, width);
-                if (piece.empty()) { ++wi; continue; } // width too small for even one codepoint; skip rather than loop forever
+                if (piece.empty()) {
+                    ++wi;
+                    continue;
+                } // width too small for even one codepoint; skip rather than loop forever
                 line = piece;
                 line_w = display_width(piece);
                 std::string rest = w.substr(piece.size());
-                if (rest.empty()) ++wi; else w = rest;
+                if (rest.empty()) ++wi;
+                else w = rest;
                 line_done = true;
                 break;
             }
             int add_w = ww + (line.empty() ? 0 : 1);
-            if (line_w + add_w > width) { line_done = true; break; }
-            if (!line.empty()) { line += ' '; line_w += 1; }
+            if (line_w + add_w > width) {
+                line_done = true;
+                break;
+            }
+            if (!line.empty()) {
+                line += ' ';
+                line_w += 1;
+            }
             line += w;
             line_w += ww;
             ++wi;
@@ -1722,7 +2047,10 @@ std::vector<LegendRow> layout_legend_tree(std::vector<LegendGroup> groups, int w
     // "[key] Long\x01Short" -> the long and the short form
     const auto split_cmd = [](const std::string& c, std::string& lng, std::string& shrt) {
         const size_t sep = c.find('\x01');
-        if (sep == std::string::npos) { lng = shrt = c; return; }
+        if (sep == std::string::npos) {
+            lng = shrt = c;
+            return;
+        }
         lng = c.substr(0, sep);
         const size_t close = lng.find("] ");
         shrt = (close == std::string::npos ? std::string() : lng.substr(0, close + 2)) + c.substr(sep + 1);
@@ -1737,28 +2065,39 @@ std::vector<LegendRow> layout_legend_tree(std::vector<LegendGroup> groups, int w
         }
         std::string cmds;
         bool fitted = false;
-        std::string second;   // the second row of a group that may use two (max_lines > 1)
+        std::string second; // the second row of a group that may use two (max_lines > 1)
         const auto joined_of = [](const std::vector<std::string>& v, size_t from, size_t to) {
             std::string j;
             for (size_t i = from; i < to; ++i) j += (i > from ? " " : "") + v[i];
             return j;
         };
-        const auto try_two_rows = [&](const std::vector<std::string>* list) {   // the break goes between two commands, as even as possible
+        const auto try_two_rows = [&](const std::vector<std::string>* list) { // the break goes between two commands, as even as possible
             int best = -1, best_w = 1 << 30;
             for (size_t k = 1; k < list->size(); ++k) {
                 const int w1 = display_width(joined_of(*list, 0, k)), w2 = display_width(joined_of(*list, k, list->size()));
-                if (w1 <= cmd_w && w2 <= cmd_w && std::max(w1, w2) < best_w) { best = static_cast<int>(k); best_w = std::max(w1, w2); }
+                if (w1 <= cmd_w && w2 <= cmd_w && std::max(w1, w2) < best_w) {
+                    best = static_cast<int>(k);
+                    best_w = std::max(w1, w2);
+                }
             }
             if (best <= 0) return false;
-            cmds = joined_of(*list, 0, static_cast<size_t>(best)); second = joined_of(*list, static_cast<size_t>(best), list->size());
+            cmds = joined_of(*list, 0, static_cast<size_t>(best));
+            second = joined_of(*list, static_cast<size_t>(best), list->size());
             return true;
         };
         for (const std::vector<std::string>* list : {&lng, &shrt}) {
-            if (list == &shrt && groups[gi].max_lines > 1 && try_two_rows(&lng)) { fitted = true; break; }   // two rows with the long labels beat one row of short ones
-            for (int gap : {1}) {   // one space between commands, everywhere (a long legend must fit a 120-column line)
+            if (list == &shrt && groups[gi].max_lines > 1 && try_two_rows(&lng)) {
+                fitted = true;
+                break;
+            } // two rows with the long labels beat one row of short ones
+            for (int gap : {1}) { // one space between commands, everywhere (a long legend must fit a 120-column line)
                 std::string joined;
                 for (size_t ci = 0; ci < list->size(); ++ci) joined += (ci ? std::string(static_cast<size_t>(gap), ' ') : std::string()) + (*list)[ci];
-                if (display_width(joined) <= cmd_w) { cmds = joined; fitted = true; break; }
+                if (display_width(joined) <= cmd_w) {
+                    cmds = joined;
+                    fitted = true;
+                    break;
+                }
             }
             if (fitted) break;
         }
@@ -1776,7 +2115,7 @@ std::vector<LegendRow> layout_legend_tree(std::vector<LegendGroup> groups, int w
         r.label = pad_right(groups[gi].label, label_w);
         r.cmds = cmds;
         rows.push_back(std::move(r));
-        if (!second.empty()) {   // the continuation: the tree line goes on (not after the last group), the label stays blank
+        if (!second.empty()) { // the continuation: the tree line goes on (not after the last group), the label stays blank
             LegendRow c;
             c.tree = gi + 1 == groups.size() ? "   " : "\u2502  ";
             c.label = pad_right(std::string(), label_w);
@@ -1795,7 +2134,7 @@ std::string paint_legend_row(const LegendRow& row, const std::string& border, co
         std::string plain = row.cmds;
         plain.erase(std::remove_if(plain.begin(), plain.end(), [](char c) { return c == '\x02' || c == '\x03'; }), plain.end());
         body = legend + plain + R;
-    } else {   // keys in [brackets] in the legend colour, the rest (descriptions, the closing "...") in the command colour
+    } else { // keys in [brackets] in the legend colour, the rest (descriptions, the closing "...") in the command colour
         size_t i = 0;
         while (i < row.cmds.size()) {
             if (row.cmds[i] == '[') {
@@ -1812,7 +2151,10 @@ std::string paint_legend_row(const LegendRow& row, const std::string& border, co
                 size_t k = 0;
                 while (k < seg.size()) {
                     const size_t open = seg.find('\x02', k);
-                    if (open == std::string::npos) { body += cmd + seg.substr(k) + R; break; }
+                    if (open == std::string::npos) {
+                        body += cmd + seg.substr(k) + R;
+                        break;
+                    }
                     if (open > k) body += cmd + seg.substr(k, open - k) + R;
                     size_t close = seg.find('\x03', open + 1);
                     if (close == std::string::npos) close = seg.size();
@@ -1830,4 +2172,4 @@ std::string paint_legend_row(const LegendRow& row, const std::string& border, co
     return out;
 }
 
-} // namespace muisc
+} // namespace mousiki

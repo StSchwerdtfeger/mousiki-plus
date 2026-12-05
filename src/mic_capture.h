@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 // A lock-free ring of stereo frames (interleaved L, R) for ONE producer thread (the audio callback) and ONE consumer (the UI).
 // The producer never waits: when the consumer is too slow the newest frames are dropped and counted.
@@ -19,6 +19,7 @@ public:
     size_t available() const;                       // frames waiting
     size_t dropped() const { return dropped_.load(std::memory_order_relaxed); }
     size_t capacity() const { return cap_ - 1; }
+
 private:
     std::vector<float> buf_;
     size_t cap_;                                    // frames in buf_ (one stays free to tell full from empty)
@@ -41,9 +42,10 @@ public:
     std::string device_name() const;
     // New frames since the last call, interleaved L/R, appended to `out` (at most `max_frames`). Returns the frames added.
     size_t read(std::vector<float>& out, size_t max_frames = 1u << 16);
+
 private:
     struct Impl;
     std::unique_ptr<Impl> impl_;
 };
 
-} // namespace muisc
+} // namespace mousiki

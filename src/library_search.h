@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 // One row of the search index (parallel to the list of local tracks): the strings a search compares, already lowercased / separator-folded,
 // (the cache key of the file is its path in the list of local tracks, at the same position). The tag fields are filled in as the background sweep resolves them (tags_seen).
@@ -24,8 +24,8 @@ struct SearchIdx {
 struct PreparedQuery {
     std::string q;
     std::vector<std::string> words;
-    std::vector<uint64_t> masks;   // per word: which characters it contains (hashed to 64 bits)
-    std::string compact;           // the words run together (for the abbreviation match)
+    std::vector<uint64_t> masks; // per word: which characters it contains (hashed to 64 bits)
+    std::string compact; // the words run together (for the abbreviation match)
 };
 PreparedQuery prepare_query(const std::string& query);
 
@@ -42,4 +42,4 @@ double score_track(const PreparedQuery& pq, const SearchIdx& e, int scope);
 std::vector<std::pair<double, uint32_t>> score_library(const std::vector<SearchIdx>& idx, const PreparedQuery& pq, int scope, int threads = 0);
 constexpr size_t kSearchParallelMin = 6000;
 
-}  // namespace muisc
+} // namespace mousiki

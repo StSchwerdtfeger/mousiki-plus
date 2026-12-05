@@ -12,7 +12,7 @@
 #include "task_owner.h"
 #include "test_framework.h"
 
-using namespace muisc;
+using namespace mousiki;
 using namespace std::chrono_literals;
 
 TEST(task_owner_joins_finished_tasks) {
@@ -32,7 +32,9 @@ TEST(task_owner_stops_a_loop_and_names_a_stuck_task) {
         while (!stop.stop_requested()) std::this_thread::sleep_for(1ms);
         loop_ended = true;
     }));
-    CHECK(o.spawn("a stuck call", [&release] { while (!release.load()) std::this_thread::sleep_for(1ms); }));
+    CHECK(o.spawn("a stuck call", [&release] {
+        while (!release.load()) std::this_thread::sleep_for(1ms);
+    }));
     CHECK_EQ(o.running(), 2);
     const auto left = o.stop_and_join(300);   // the loop ends, the stuck one does not look at the token
     CHECK(loop_ended.load());
@@ -53,7 +55,10 @@ TEST(task_owner_lets_a_stuck_task_outlive_it) {
     std::atomic<bool> ended{false};
     {
         TaskOwner o;
-        o.spawn("outlives its owner", [&release, &ended] { while (!release.load()) std::this_thread::sleep_for(1ms); ended = true; });
+        o.spawn("outlives its owner", [&release, &ended] {
+            while (!release.load()) std::this_thread::sleep_for(1ms);
+            ended = true;
+        });
     }   // (the owner goes; the task is let go, it holds nothing of the owner)
     release = true;
     for (int i = 0; i < 2000 && !ended.load(); ++i) std::this_thread::sleep_for(1ms);

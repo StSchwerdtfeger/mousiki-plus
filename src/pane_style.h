@@ -33,8 +33,12 @@ constexpr int kStyles = 7;
 inline bool split(int style) { return style >= 1 && style <= 6; }
 inline bool has_walls(int style) { return style != 5; }
 
-struct Glyphs { std::string ul, ur, ll, lr, h, v; };
-inline Glyphs glyphs(const muisc::Settings& s) { return {s.box_upper_left, s.box_upper_right, s.box_lower_left, s.box_lower_right, s.box_horizontal, s.box_vertical}; }
+struct Glyphs {
+    std::string ul, ur, ll, lr, h, v;
+};
+inline Glyphs glyphs(const mousiki::Settings& s) {
+    return {s.box_upper_left, s.box_upper_right, s.box_lower_left, s.box_lower_right, s.box_horizontal, s.box_vertical};
+}
 
 // half-height wall stub ending at the level of the horizontal line: down (top row) or up (bottom row)
 inline std::string half(const std::string& v, bool down) {
@@ -53,31 +57,53 @@ inline std::string tee(const Glyphs& g, bool top) {
 // the top (top == true) or bottom border row; `walls`: the columns of the walls between the panes
 inline std::string row(const Glyphs& g, int style, bool top, int w, const std::vector<int>& walls, const std::string& ansi) {
     std::vector<std::string> cell(static_cast<size_t>(std::max(0, w)), g.h);
-    auto put = [&](int c, const std::string& s) { if (c >= 0 && c < w) cell[static_cast<size_t>(c)] = s; };
+    auto put = [&](int c, const std::string& s) {
+        if (c >= 0 && c < w) cell[static_cast<size_t>(c)] = s;
+    };
     if (style == 0) {
-        put(0, top ? g.ul : g.ll); put(w - 1, top ? g.ur : g.lr);
+        put(0, top ? g.ul : g.ll);
+        put(w - 1, top ? g.ur : g.lr);
     } else if (style == 6) {
-        put(0, top ? g.ul : g.ll); put(w - 1, top ? g.ur : g.lr);
+        put(0, top ? g.ul : g.ll);
+        put(w - 1, top ? g.ur : g.lr);
         for (int c : walls) put(c, tee(g, top));
     } else if (style == 5) {
-        put(0, top ? g.ul : g.ll); put(w - 1, top ? g.ur : g.lr);
+        put(0, top ? g.ul : g.ll);
+        put(w - 1, top ? g.ur : g.lr);
         // one blank each: at the left wall the disk's line reaches over the wall (the blank is after it), at the right wall the line of the
         // field reaches back over it (the blank is on it)
         for (size_t i = 0; i < walls.size(); ++i) put(walls[i] + ((walls.size() == 2 && i == 0) ? 1 : 0), " ");
     } else if (style == 1 || style == 4) {
-        put(0, top ? g.ul : g.ll); put(w - 1, top ? g.ur : g.lr);
-        for (int c : walls) { put(c, top ? g.ur : g.ll); put(top ? c + 1 : c - 1, " "); }
+        put(0, top ? g.ul : g.ll);
+        put(w - 1, top ? g.ur : g.lr);
+        for (int c : walls) {
+            put(c, top ? g.ur : g.ll);
+            put(top ? c + 1 : c - 1, " ");
+        }
     } else if (style == 2) {
-        put(0, top ? g.ul : g.ll); put(w - 1, top ? g.ur : g.lr);
+        put(0, top ? g.ul : g.ll);
+        put(w - 1, top ? g.ur : g.lr);
         int k = 0;
         for (int c : walls) {
             const bool odd = (k++ % 2) == 0;   // (the first wall: ╭ on top and ╯ at the bottom; the second: ╮ and ╰)
             put(c, top ? (odd ? g.ul : g.ur) : (odd ? g.lr : g.ll));
-            if (top) put(odd ? c - 1 : c + 1, " "); else put(odd ? c + 1 : c - 1, " ");
+            if (top) put(odd ? c - 1 : c + 1, " ");
+            else put(odd ? c + 1 : c - 1, " ");
         }
     } else {
-        if (top) { put(0, half(g.v, true)); put(1, " "); put(w - 1, g.ur); } else { put(0, g.ll); put(w - 1, half(g.v, false)); put(w - 2, " "); }
-        for (int c : walls) { put(c, top ? g.ul : g.lr); put(top ? c - 1 : c + 1, " "); }
+        if (top) {
+            put(0, half(g.v, true));
+            put(1, " ");
+            put(w - 1, g.ur);
+        } else {
+            put(0, g.ll);
+            put(w - 1, half(g.v, false));
+            put(w - 2, " ");
+        }
+        for (int c : walls) {
+            put(c, top ? g.ul : g.lr);
+            put(top ? c - 1 : c + 1, " ");
+        }
     }
     std::string r = ansi;
     for (const std::string& s : cell) r += s;

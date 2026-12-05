@@ -69,7 +69,7 @@
 #include <mach-o/dyld.h>
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 // The key handlers of the overlays that used to be inline in App::handle_key (src/app_keys.cpp): one function per mode.
 
@@ -80,26 +80,35 @@ void App::handle_console_key(int key) {
     const bool arrow = last_key_was_arrow();
     if (console_pane_ == 2 && console_has_[2]) {
         if (!arrow && key == 27) {
-            if (!cli_buf_.empty()) { cli_buf_.clear(); cli_caret_ = cli_anchor_ = 0; cli_hist_pos_ = -1; }
-            else mode_ = Mode::Browse;
+            if (!cli_buf_.empty()) {
+                cli_buf_.clear();
+                cli_caret_ = cli_anchor_ = 0;
+                cli_hist_pos_ = -1;
+            } else mode_ = Mode::Browse;
         } else if (!arrow && key == 9) {
             console_pane_ = console_has_[0] ? 0 : 1;
         } else if (!arrow && (key == '\r' || key == '\n')) {
             cli_run(cli_buf_);
-            cli_buf_.clear(); cli_caret_ = cli_anchor_ = 0;
+            cli_buf_.clear();
+            cli_caret_ = cli_anchor_ = 0;
         } else if (arrow && (key == 'A' || key == 'B') && last_key_was_shifted()) {   // SHIFT+UP / DOWN: scroll the replies
             console_cli_up_ = std::max(0, console_cli_up_ + (key == 'A' ? 3 : -3));
         } else if (arrow && (key == 'A' || key == 'B')) {
             if (!cli_hist_.empty()) {
                 const int n = static_cast<int>(cli_hist_.size());
                 cli_hist_pos_ = key == 'A' ? (cli_hist_pos_ < 0 ? n - 1 : std::max(0, cli_hist_pos_ - 1))
-                                           : (cli_hist_pos_ < 0 ? -1 : cli_hist_pos_ + 1 >= n ? -1 : cli_hist_pos_ + 1);
+                                           : (cli_hist_pos_ < 0            ? -1
+                                                  : cli_hist_pos_ + 1 >= n ? -1
+                                                                           : cli_hist_pos_ + 1);
                 cli_buf_ = cli_hist_pos_ < 0 ? std::string() : cli_hist_[static_cast<size_t>(cli_hist_pos_)];
                 cli_caret_ = cli_anchor_ = cli_buf_.size();
             }
         } else if (key == kKeyCtrlRight) {   // complete (not TAB: that changes the pane)
             const std::string done = cli_complete(cli_buf_);
-            if (!done.empty()) { cli_buf_ = done; cli_caret_ = cli_anchor_ = cli_buf_.size(); }
+            if (!done.empty()) {
+                cli_buf_ = done;
+                cli_caret_ = cli_anchor_ = cli_buf_.size();
+            }
             if (!cli_reply_.empty()) cli_out_.push_back("  " + cli_reply_);
         } else {
             edit_focus("console-cli", cli_buf_);
@@ -109,9 +118,17 @@ void App::handle_console_key(int key) {
         return;
     }
     if (!arrow && (key == 27 || key == 't' || key == 'T')) mode_ = Mode::Browse;
-    else if (!arrow && key == 9) { int p = console_pane_; for (int i = 0; i < 3; ++i) { p = (p + 1) % 3; if (console_has_[p]) break; } console_pane_ = p; }
-    else if (!arrow && (key == 'v' || key == 'V')) { ConsoleLog::instance().toggle_level(); status_line_ = ConsoleLog::instance().level() == LogVerbosity::Verbose ? "verbose log: on (this session)" : "verbose log: off"; }
-    else if (arrow && (key == 'A' || key == 'B')) {
+    else if (!arrow && key == 9) {
+        int p = console_pane_;
+        for (int i = 0; i < 3; ++i) {
+            p = (p + 1) % 3;
+            if (console_has_[p]) break;
+        }
+        console_pane_ = p;
+    } else if (!arrow && (key == 'v' || key == 'V')) {
+        ConsoleLog::instance().toggle_level();
+        status_line_ = ConsoleLog::instance().level() == LogVerbosity::Verbose ? "verbose log: on (this session)" : "verbose log: off";
+    } else if (arrow && (key == 'A' || key == 'B')) {
         const int step = last_key_was_shifted() ? 8 : 1;
         console_up_[console_pane_] = std::max(0, console_up_[console_pane_] + (key == 'A' ? step : -step));   // (the upper end is clamped while drawing)
     } else if (key == kKeyHome) console_up_[console_pane_] = 1 << 20;
@@ -141,24 +158,53 @@ void App::handle_qtp_key(int key) {
     const bool arrow = last_key_was_arrow();
     force_redraw_ = true;
     if (qtp_->stage == 0) {   // New playlist | Existing playlist
-        if (!arrow && key == 27) { mode_ = Mode::Browse; qtp_->track = false; return; }
-        if ((arrow && (key == 'C' || key == 'D')) || (!arrow && key == 9)) { qtp_->choice ^= 1; return; }
-        if (!arrow && (key == 'n' || key == 'N')) { qtp_->choice = 0; key = '\r'; }
-        else if (!arrow && (key == 'e' || key == 'E')) { qtp_->choice = 1; key = '\r'; }
+        if (!arrow && key == 27) {
+            mode_ = Mode::Browse;
+            qtp_->track = false;
+            return;
+        }
+        if ((arrow && (key == 'C' || key == 'D')) || (!arrow && key == 9)) {
+            qtp_->choice ^= 1;
+            return;
+        }
+        if (!arrow && (key == 'n' || key == 'N')) {
+            qtp_->choice = 0;
+            key = '\r';
+        } else if (!arrow && (key == 'e' || key == 'E')) {
+            qtp_->choice = 1;
+            key = '\r';
+        }
         if (!arrow && (key == '\r' || key == '\n')) {
-            if (qtp_->choice == 0 && qtp_->track) { qtp_->stage = 2; qtp_->new_name.clear(); edit_owner_.clear(); }
-            else if (qtp_->choice == 0) { mode_ = Mode::Browse; queue_to_playlist_apply(""); }
-            else { qtp_->stage = 1; qtp_->query.clear(); qtp_->selected = 0; edit_owner_.clear(); qtp_refresh(); }
+            if (qtp_->choice == 0 && qtp_->track) {
+                qtp_->stage = 2;
+                qtp_->new_name.clear();
+                edit_owner_.clear();
+            } else if (qtp_->choice == 0) {
+                mode_ = Mode::Browse;
+                queue_to_playlist_apply("");
+            } else {
+                qtp_->stage = 1;
+                qtp_->query.clear();
+                qtp_->selected = 0;
+                edit_owner_.clear();
+                qtp_refresh();
+            }
         }
         return;
     }
     if (qtp_->stage == 2) {   // SHIFT+a, new playlist: its name
-        if (!arrow && key == 27) { qtp_->stage = 0; return; }
+        if (!arrow && key == 27) {
+            qtp_->stage = 0;
+            return;
+        }
         if (!arrow && (key == '\r' || key == '\n')) {
             std::string name = qtp_->new_name;
             while (!name.empty() && name.front() == ' ') name.erase(name.begin());
             while (!name.empty() && name.back() == ' ') name.pop_back();
-            if (name.empty()) { status_line_ = "type a name first"; return; }
+            if (name.empty()) {
+                status_line_ = "type a name first";
+                return;
+            }
             track_to_playlist_apply(name);
             return;
         }
@@ -168,15 +214,27 @@ void App::handle_qtp_key(int key) {
         return;
     }
     // stage 1: the search field (typing filters) and the list of saved playlists
-    if (!arrow && key == 27) { qtp_->stage = 0; return; }
+    if (!arrow && key == 27) {
+        qtp_->stage = 0;
+        return;
+    }
     const int total = static_cast<int>(qtp_->view.size());
-    if (arrow && key == 'A') { if (qtp_->selected > 0) --qtp_->selected; return; }
-    if (arrow && key == 'B') { if (qtp_->selected < total - 1) ++qtp_->selected; return; }
+    if (arrow && key == 'A') {
+        if (qtp_->selected > 0) --qtp_->selected;
+        return;
+    }
+    if (arrow && key == 'B') {
+        if (qtp_->selected < total - 1) ++qtp_->selected;
+        return;
+    }
     if (!arrow && (key == '\r' || key == '\n')) {
         if (total > 0) {
             const std::string name = qtp_->view[static_cast<size_t>(std::clamp(qtp_->selected, 0, total - 1))].name;
             if (qtp_->track) track_to_playlist_apply(name);
-            else { mode_ = Mode::Browse; queue_to_playlist_apply(name); }
+            else {
+                mode_ = Mode::Browse;
+                queue_to_playlist_apply(name);
+            }
         }
         return;
     }
@@ -193,9 +251,19 @@ void App::handle_clear_queue_key(int key) {
     // be a place where keys vanish silently, or a popup that is hard to
     // see would look like a frozen UI. Cancelling is always the safe side.
     const bool arrow = last_key_was_arrow();
-    if (arrow && (key == 'C' || key == 'D')) { clear_queue_choice_ = (key == 'D') ? 0 : 1; return; } // Left=Yes, Right=No
-    if (!arrow && key == 9) { clear_queue_choice_ ^= 1; return; }
-    if (!arrow && (key == 'y' || key == 'Y')) { mode_ = Mode::Browse; queue_clear(); return; }
+    if (arrow && (key == 'C' || key == 'D')) {
+        clear_queue_choice_ = (key == 'D') ? 0 : 1;
+        return;
+    } // Left=Yes, Right=No
+    if (!arrow && key == 9) {
+        clear_queue_choice_ ^= 1;
+        return;
+    }
+    if (!arrow && (key == 'y' || key == 'Y')) {
+        mode_ = Mode::Browse;
+        queue_clear();
+        return;
+    }
     if (!arrow && (key == '\r' || key == '\n')) {
         mode_ = Mode::Browse;
         if (clear_queue_choice_ == 0) queue_clear();
@@ -213,35 +281,79 @@ void App::handle_spectro_menu_key(int key) {
     if (arrow && (key == 'A' || key == 'B')) {   // only the rows of the view in use (the waterfall has others than the spectrogram)
         const std::vector<int> vis = spectro_visible_rows(video_layout_menu() ? layout_spectro_view() : settings_.spectro);
         int at = 0;
-        for (size_t i = 0; i < vis.size(); ++i) if (vis[i] <= spectro_.menu_row) at = static_cast<int>(i);
+        for (size_t i = 0; i < vis.size(); ++i)
+            if (vis[i] <= spectro_.menu_row) at = static_cast<int>(i);
         const int n = static_cast<int>(vis.size());
         at = key == 'A' ? (at + n - 1) % n : (at + 1) % n;
         spectro_.menu_row = vis[static_cast<size_t>(at)];
         return;
     }
-    if (arrow && key == 'D') { spectro_menu_adjust(-1); return; }
-    if (arrow && key == 'C') { spectro_menu_adjust(+1); return; }
+    if (arrow && key == 'D') {
+        spectro_menu_adjust(-1);
+        return;
+    }
+    if (arrow && key == 'C') {
+        spectro_menu_adjust(+1);
+        return;
+    }
     if (!arrow && (key == 'r' || key == 'R')) {
-        if (video_layout_menu()) { settings_.vl_spec_view = settings_.vl_spec_style = -1; return; }   // the layout's choices back to "as in the options"
-        spectro_reset(settings_.spectro); settings_.spectro_sync(); return;
+        if (video_layout_menu()) {
+            settings_.vl_spec_view = settings_.vl_spec_style = -1;
+            return;
+        }   // the layout's choices back to "as in the options"
+        spectro_reset(settings_.spectro);
+        settings_.spectro_sync();
+        return;
     }
     std::string act = resolve_hotkey_action(key);
     if (act.empty() && key >= 'a' && key <= 'z') act = resolve_hotkey_action(key - 32);
     if (act.empty() && key >= 'A' && key <= 'Z') act = resolve_hotkey_action(key + 32);
     if (video_full_ && (act == "HKeySpectroFull" || act == "HKeyScopeBig")) return;   // (not out of the video layout)
-    if (video_full_ && act == "HKeyOscMenu") { if (!vfull_layout().has_o) return; save_settings(settings_); osci_menu_row_ = 0; mode_ = Mode::OsciMenu; force_redraw_ = true; return; }
-    if (!arrow && act == "HKeySpectroFull") {
-        spectro_.full = !spectro_.full; if (spectro_.full) scope_big_ = false; force_redraw_ = true; return;
+    if (video_full_ && act == "HKeyOscMenu") {
+        if (!vfull_layout().has_o) return;
+        save_settings(settings_);
+        osci_menu_row_ = 0;
+        mode_ = Mode::OsciMenu;
+        force_redraw_ = true;
+        return;
     }
-    if (!arrow && act == "HKeyScopeWindow") { scope_window_toggle(); return; }     // the windows: always
-    if (!arrow && act == "HKeySpectroWindow") { spectro_window_toggle(); return; }
-    if (!arrow && act == "HKeyMilkdropWindow") { milkdrop_window_toggle(); return; }
+    if (!arrow && act == "HKeySpectroFull") {
+        spectro_.full = !spectro_.full;
+        if (spectro_.full) scope_big_ = false;
+        force_redraw_ = true;
+        return;
+    }
+    if (!arrow && act == "HKeyScopeWindow") {
+        scope_window_toggle();
+        return;
+    }     // the windows: always
+    if (!arrow && act == "HKeySpectroWindow") {
+        spectro_window_toggle();
+        return;
+    }
+    if (!arrow && act == "HKeyMilkdropWindow") {
+        milkdrop_window_toggle();
+        return;
+    }
     // the oscilloscope's overlays take over without closing this one first
-    if (!arrow && act == "HKeyOscMenu") { save_settings(settings_); spectro_.full = false; osci_menu_row_ = 0; mode_ = Mode::OsciMenu; force_redraw_ = true; return; }
+    if (!arrow && act == "HKeyOscMenu") {
+        save_settings(settings_);
+        spectro_.full = false;
+        osci_menu_row_ = 0;
+        mode_ = Mode::OsciMenu;
+        force_redraw_ = true;
+        return;
+    }
     if (!arrow && act == "HKeyScopeBig") {
         save_settings(settings_);
-        scope_big_ = true; spectro_.full = false; scope_big_color_edit_ = false; scope_metrics_open_ = false;
-        osci_menu_row_ = 0; mode_ = Mode::OsciMenu; force_redraw_ = true; return;
+        scope_big_ = true;
+        spectro_.full = false;
+        scope_big_color_edit_ = false;
+        scope_metrics_open_ = false;
+        osci_menu_row_ = 0;
+        mode_ = Mode::OsciMenu;
+        force_redraw_ = true;
+        return;
     }
     if (!arrow && (key == 27 || act == "HKeySpectroMenu")) {
         mode_ = Mode::Browse;
@@ -256,12 +368,27 @@ void App::handle_osci_menu_key(int key) {
     // lists every key), ESC or the overlay hotkey again closes and saves.
     const bool arrow = last_key_was_arrow();
     const int osci_n = std::max(1, static_cast<int>(osci_menu_rows().size()));
-    if (arrow && key == 'A') { osci_menu_row_ = (osci_menu_row_ + osci_n - 1) % osci_n; return; } // up
-    if (arrow && key == 'B') { osci_menu_row_ = (osci_menu_row_ + 1) % osci_n; return; }          // down
-    if (arrow && key == 'D') { osci_menu_adjust(-1); return; }                      // left
-    if (arrow && key == 'C') { osci_menu_adjust(+1); return; }                      // right
+    if (arrow && key == 'A') {
+        osci_menu_row_ = (osci_menu_row_ + osci_n - 1) % osci_n;
+        return;
+    } // up
+    if (arrow && key == 'B') {
+        osci_menu_row_ = (osci_menu_row_ + 1) % osci_n;
+        return;
+    }          // down
+    if (arrow && key == 'D') {
+        osci_menu_adjust(-1);
+        return;
+    }                      // left
+    if (arrow && key == 'C') {
+        osci_menu_adjust(+1);
+        return;
+    }                      // right
     if (!arrow && (key == 'r' || key == 'R')) {
-        if (video_layout_menu()) { settings_.vl_osci_style = settings_.vl_osci_mode = -1; return; }   // the layout's choices back to "as in the options"
+        if (video_layout_menu()) {
+            settings_.vl_osci_style = settings_.vl_osci_mode = -1;
+            return;
+        }   // the layout's choices back to "as in the options"
         osci_reset(settings_);
         return;
     }
@@ -269,17 +396,52 @@ void App::handle_osci_menu_key(int key) {
     if (osc_action.empty() && key >= 'a' && key <= 'z') osc_action = resolve_hotkey_action(key - 32);
     if (osc_action.empty() && key >= 'A' && key <= 'Z') osc_action = resolve_hotkey_action(key + 32);
     if (video_full_ && (osc_action == "HKeyScopeBig" || osc_action == "HKeySpectroFull")) return;   // (not out of the video layout)
-    if (video_full_ && osc_action == "HKeySpectroMenu") { if (vfull_layout().has_s) { save_settings(settings_); spectro_.menu_row = kSrView; mode_ = Mode::SpectroMenu; force_redraw_ = true; } return; }
-    if (!arrow && osc_action == "HKeyScopeWindow") { scope_window_toggle(); return; }     // the windows: always
-    if (!arrow && osc_action == "HKeySpectroWindow") { spectro_window_toggle(); return; }
-    if (!arrow && osc_action == "HKeyMilkdropWindow") { milkdrop_window_toggle(); return; }
-    if (!arrow && osc_action == "HKeyScopeBig") { scope_big_ = !scope_big_; spectro_.full = false; scope_big_color_edit_ = false; scope_metrics_open_ = false; force_redraw_ = true; return; }
+    if (video_full_ && osc_action == "HKeySpectroMenu") {
+        if (vfull_layout().has_s) {
+            save_settings(settings_);
+            spectro_.menu_row = kSrView;
+            mode_ = Mode::SpectroMenu;
+            force_redraw_ = true;
+        }
+        return;
+    }
+    if (!arrow && osc_action == "HKeyScopeWindow") {
+        scope_window_toggle();
+        return;
+    }     // the windows: always
+    if (!arrow && osc_action == "HKeySpectroWindow") {
+        spectro_window_toggle();
+        return;
+    }
+    if (!arrow && osc_action == "HKeyMilkdropWindow") {
+        milkdrop_window_toggle();
+        return;
+    }
+    if (!arrow && osc_action == "HKeyScopeBig") {
+        scope_big_ = !scope_big_;
+        spectro_.full = false;
+        scope_big_color_edit_ = false;
+        scope_metrics_open_ = false;
+        force_redraw_ = true;
+        return;
+    }
     // the spectrogram's overlays take over without closing this one first
-    if (!arrow && osc_action == "HKeySpectroMenu") { save_settings(settings_); scope_big_ = false; spectro_.menu_row = kSrView; mode_ = Mode::SpectroMenu; force_redraw_ = true; return; }
+    if (!arrow && osc_action == "HKeySpectroMenu") {
+        save_settings(settings_);
+        scope_big_ = false;
+        spectro_.menu_row = kSrView;
+        mode_ = Mode::SpectroMenu;
+        force_redraw_ = true;
+        return;
+    }
     if (!arrow && osc_action == "HKeySpectroFull") {
         save_settings(settings_);
-        spectro_.full = true; scope_big_ = false;
-        spectro_.menu_row = kSrView; mode_ = Mode::SpectroMenu; force_redraw_ = true; return;
+        spectro_.full = true;
+        scope_big_ = false;
+        spectro_.menu_row = kSrView;
+        mode_ = Mode::SpectroMenu;
+        force_redraw_ = true;
+        return;
     }
     if (!arrow && (key == 27 || osc_action == "HKeyOscMenu")) {
         mode_ = Mode::Browse;
@@ -294,11 +456,24 @@ void App::handle_bars_menu_key(int key) {
     const std::vector<int> rows = bars_menu_rows();
     const int n = static_cast<int>(rows.size());
     int at = 0;
-    for (int i = 0; i < n; ++i) if (rows[static_cast<size_t>(i)] == bars_menu_row_) at = i;   // exact match: the list order need not follow the ids
-    if (arrow && key == 'A') { bars_menu_row_ = rows[static_cast<size_t>((at + n - 1) % n)]; return; }
-    if (arrow && key == 'B') { bars_menu_row_ = rows[static_cast<size_t>((at + 1) % n)]; return; }
-    if (arrow && key == 'D') { bars_menu_adjust(-1); return; }
-    if (arrow && key == 'C') { bars_menu_adjust(+1); return; }
+    for (int i = 0; i < n; ++i)
+        if (rows[static_cast<size_t>(i)] == bars_menu_row_) at = i;   // exact match: the list order need not follow the ids
+    if (arrow && key == 'A') {
+        bars_menu_row_ = rows[static_cast<size_t>((at + n - 1) % n)];
+        return;
+    }
+    if (arrow && key == 'B') {
+        bars_menu_row_ = rows[static_cast<size_t>((at + 1) % n)];
+        return;
+    }
+    if (arrow && key == 'D') {
+        bars_menu_adjust(-1);
+        return;
+    }
+    if (arrow && key == 'C') {
+        bars_menu_adjust(+1);
+        return;
+    }
     if (!arrow && (key == 'r' || key == 'R')) {   // the Hi-Fi values and the motion back to the defaults; the style is left alone
         bars_reset(settings_);
         return;
@@ -319,10 +494,22 @@ void App::handle_norm_menu_key(int key) {
     // keys. Unknown keys are ignored (the footer lists every key), ESC or
     // the overlay hotkey again closes and saves.
     const bool arrow = last_key_was_arrow();
-    if (arrow && key == 'A') { norm_menu_row_ = (norm_menu_row_ + 2) % 3; return; } // up
-    if (arrow && key == 'B') { norm_menu_row_ = (norm_menu_row_ + 1) % 3; return; } // down
-    if (arrow && key == 'D') { norm_menu_adjust(-1); return; }                      // left
-    if (arrow && key == 'C') { norm_menu_adjust(+1); return; }                      // right
+    if (arrow && key == 'A') {
+        norm_menu_row_ = (norm_menu_row_ + 2) % 3;
+        return;
+    } // up
+    if (arrow && key == 'B') {
+        norm_menu_row_ = (norm_menu_row_ + 1) % 3;
+        return;
+    } // down
+    if (arrow && key == 'D') {
+        norm_menu_adjust(-1);
+        return;
+    }                      // left
+    if (arrow && key == 'C') {
+        norm_menu_adjust(+1);
+        return;
+    }                      // right
     if (!arrow && key == ' ') {
         settings_.normalize = !settings_.normalize;
         norm_apply();
@@ -352,14 +539,32 @@ void App::handle_lyrics_edit_key(int key) {
     // Lyrics timing. Playback keeps running underneath; only this overlay
     // takes keys. Unknown keys are ignored (the footer lists every key).
     const bool arrow = last_key_was_arrow();
-    if (arrow && key == 'C') { lyrics_.lyrics_edit_adjust(+0.1); return; } // right: lyrics later
-    if (arrow && key == 'D') { lyrics_.lyrics_edit_adjust(-0.1); return; } // left: lyrics earlier
-    if (arrow && key == 'A') { lyrics_.lyrics_edit_adjust(+0.5); return; } // up
-    if (arrow && key == 'B') { lyrics_.lyrics_edit_adjust(-0.5); return; } // down
+    if (arrow && key == 'C') {
+        lyrics_.lyrics_edit_adjust(+0.1);
+        return;
+    } // right: lyrics later
+    if (arrow && key == 'D') {
+        lyrics_.lyrics_edit_adjust(-0.1);
+        return;
+    } // left: lyrics earlier
+    if (arrow && key == 'A') {
+        lyrics_.lyrics_edit_adjust(+0.5);
+        return;
+    } // up
+    if (arrow && key == 'B') {
+        lyrics_.lyrics_edit_adjust(-0.5);
+        return;
+    } // down
     // SHIFT+Left/Right seek the running track (5 s, like the normal seek keys) so a line can be heard again
     // while it is being re-timed.
-    if (key == kKeyShiftLeft)  { if (has_track_) player_.seek_relative(-5.0); return; }
-    if (key == kKeyShiftRight) { if (has_track_) player_.seek_relative(5.0);  return; }
+    if (key == kKeyShiftLeft) {
+        if (has_track_) player_.seek_relative(-5.0);
+        return;
+    }
+    if (key == kKeyShiftRight) {
+        if (has_track_) player_.seek_relative(5.0);
+        return;
+    }
     if (arrow) return;
     if (key == 'r' || key == 'R') {
         std::lock_guard<std::mutex> lk(lyrics_.mutex);
@@ -368,7 +573,10 @@ void App::handle_lyrics_edit_key(int key) {
     }
     if (key == '\r' || key == '\n' || key == 's' || key == 'S') {
         double d = 0.0;
-        { std::lock_guard<std::mutex> lk(lyrics_.mutex); d = lyrics_.result.delay; }
+        {
+            std::lock_guard<std::mutex> lk(lyrics_.mutex);
+            d = lyrics_.result.delay;
+        }
         char num[24];
         std::snprintf(num, sizeof num, "%+.1f s", d);
         if (lyrics_.edit_from_reader) rd_->delay = d;   // (the reader's lines keep the new offset)
@@ -378,7 +586,10 @@ void App::handle_lyrics_edit_key(int key) {
         return;
     }
     if (key == 27 || key_is("HKeyLyricsTiming", key)) { // cancel: the value from before the overlay opened comes back
-        { std::lock_guard<std::mutex> lk(lyrics_.mutex); lyrics_.result.delay = lyrics_.edit_orig_delay; }
+        {
+            std::lock_guard<std::mutex> lk(lyrics_.mutex);
+            lyrics_.result.delay = lyrics_.edit_orig_delay;
+        }
         lyrics_edit_close();
     }
     return;
@@ -389,8 +600,14 @@ void App::handle_sleep_timer_key(int key) {
     // keys. Unknown keys are ignored (the footer lists every key).
     const int rows = SleepTimer::kRows; // 15 / 30 / 60 / 90 / 120 min, stop after song, fade out, off
     const bool arrow = last_key_was_arrow();
-    if (arrow && key == 'A') { sleep_->menu_row = (sleep_->menu_row + rows - 1) % rows; return; } // up
-    if (arrow && key == 'B') { sleep_->menu_row = (sleep_->menu_row + 1) % rows; return; }        // down
+    if (arrow && key == 'A') {
+        sleep_->menu_row = (sleep_->menu_row + rows - 1) % rows;
+        return;
+    } // up
+    if (arrow && key == 'B') {
+        sleep_->menu_row = (sleep_->menu_row + 1) % rows;
+        return;
+    }        // down
     if (!arrow && (key == '\r' || key == '\n') && sleep_->menu_row == 6) {   // Fade out: a toggle, the overlay stays open
         settings_.sleep_fade = !settings_.sleep_fade;
         if (!settings_.sleep_fade) player_.set_fade(1.0f);
@@ -425,7 +642,10 @@ void App::handle_equalizer_key(int key) {
             eq_->status = "Save cancelled";
             return;
         }
-        if (!arrow && (key == '\r' || key == '\n')) { eq_commit_name(); return; }
+        if (!arrow && (key == '\r' || key == '\n')) {
+            eq_commit_name();
+            return;
+        }
         edit_focus("eq-name", eq_->name_buf);
         edit_text_key(eq_->name_buf, edit_caret_, edit_anchor_, key, kEqNameMaxBytes, nullptr);
         return;
@@ -435,13 +655,34 @@ void App::handle_equalizer_key(int key) {
     eq_->delete_armed = false;
     eq_->status.clear();
 
-    if (arrow && key == 'C') { eq_->band = (eq_->band + 1) % kEqBands; return; }               // right
-    if (arrow && key == 'D') { eq_->band = (eq_->band + kEqBands - 1) % kEqBands; return; }    // left
-    if (arrow && key == 'A') { eq_set_gain(eq_->band, settings_.eq_gains[eq_->band] + 1.0f); return; } // up
-    if (arrow && key == 'B') { eq_set_gain(eq_->band, settings_.eq_gains[eq_->band] - 1.0f); return; } // down
-    if (!arrow && (key == ',' || key == '<')) { eq_select_preset(-1); return; }
-    if (!arrow && (key == '.' || key == '>' || key == 9)) { eq_select_preset(+1); return; }
-    if (!arrow && key == '0') { eq_set_gain(eq_->band, 0.0f); return; }
+    if (arrow && key == 'C') {
+        eq_->band = (eq_->band + 1) % kEqBands;
+        return;
+    }               // right
+    if (arrow && key == 'D') {
+        eq_->band = (eq_->band + kEqBands - 1) % kEqBands;
+        return;
+    }    // left
+    if (arrow && key == 'A') {
+        eq_set_gain(eq_->band, settings_.eq_gains[eq_->band] + 1.0f);
+        return;
+    } // up
+    if (arrow && key == 'B') {
+        eq_set_gain(eq_->band, settings_.eq_gains[eq_->band] - 1.0f);
+        return;
+    } // down
+    if (!arrow && (key == ',' || key == '<')) {
+        eq_select_preset(-1);
+        return;
+    }
+    if (!arrow && (key == '.' || key == '>' || key == 9)) {
+        eq_select_preset(+1);
+        return;
+    }
+    if (!arrow && key == '0') {
+        eq_set_gain(eq_->band, 0.0f);
+        return;
+    }
     if (!arrow && key == ' ') {
         settings_.eq_enabled = !settings_.eq_enabled;
         eq_apply();
@@ -457,7 +698,10 @@ void App::handle_equalizer_key(int key) {
     if (eq_action.empty() && key >= 'a' && key <= 'z') eq_action = resolve_hotkey_action(key - 32);
     if (eq_action.empty() && key >= 'A' && key <= 'Z') eq_action = resolve_hotkey_action(key + 32);
     const bool eq_close_key = !arrow && (key == 27 || eq_action == "HKeyEqualizer");
-    if (!eq_close_key && !arrow && (key == 's' || key == 'S')) { eq_begin_naming(); return; }
+    if (!eq_close_key && !arrow && (key == 's' || key == 'S')) {
+        eq_begin_naming();
+        return;
+    }
     if (!eq_close_key && !arrow && (key == kKeyDelete || key == 'x' || key == 'X')) {
         eq_delete_custom(delete_was_armed);
         return;
@@ -476,15 +720,33 @@ void App::handle_karaoke_key(int key) {
     const bool arrow = last_key_was_arrow();
     auto karaoke_close = [this]() {
         mode_ = Mode::Browse;
-        if (karaoke_size_dirty_) { save_settings(settings_); karaoke_size_dirty_ = false; }   // the lyrics size sticks
+        if (karaoke_size_dirty_) {
+            save_settings(settings_);
+            karaoke_size_dirty_ = false;
+        }   // the lyrics size sticks
     };
-    if (key == 27) { karaoke_close(); return; }
-    if (!arrow && key_is("HKeyTranslit", key)) { toggle_latin_letters(); return; }
+    if (key == 27) {
+        karaoke_close();
+        return;
+    }
+    if (!arrow && key_is("HKeyTranslit", key)) {
+        toggle_latin_letters();
+        return;
+    }
     // The lyrics timing overlay opens over the karaoke screen (judging an offset is easiest against the big lyrics); closing it
     // brings the karaoke screen back.
-    if (!arrow && key_is("HKeyLyricsTiming", key)) { lyrics_edit_open_over_karaoke(); return; }
-    if (key == kKeyCtrlN || (!arrow && (key == 'a' || key == 'A'))) { readlyrics_add_open_from_playing(); return; }   // add a lyrics file by hand (READ LYRICS, overlay open)
-    if (!arrow && key_is("HKeyRetryLyrics", key)) { rl_open_over_karaoke(); return; }   // the re-fetch / version control overlay, as on the main screen
+    if (!arrow && key_is("HKeyLyricsTiming", key)) {
+        lyrics_edit_open_over_karaoke();
+        return;
+    }
+    if (key == kKeyCtrlN || (!arrow && (key == 'a' || key == 'A'))) {
+        readlyrics_add_open_from_playing();
+        return;
+    }   // add a lyrics file by hand (READ LYRICS, overlay open)
+    if (!arrow && key_is("HKeyRetryLyrics", key)) {
+        rl_open_over_karaoke();
+        return;
+    }   // the re-fetch / version control overlay, as on the main screen
     if (arrow && (key == 'A' || key == 'B')) return;
     // SHIFT and + / SHIFT and - (the characters '*' and '_'): lyrics size 1..5. Fixed keys -- on a US keyboard
     // '*' is SHIFT+8. Only the lyrics change size, the pictures stay as they are.
@@ -503,13 +765,17 @@ void App::handle_karaoke_key(int key) {
         if (act.empty() && lk >= 'a' && lk <= 'z') act = resolve_hotkey_action(lk - 32);
         if (act.empty() && lk >= 'A' && lk <= 'Z') act = resolve_hotkey_action(lk + 32);
     }
-    if (act == "HKeyKaraoke") { karaoke_close(); return; }
+    if (act == "HKeyKaraoke") {
+        karaoke_close();
+        return;
+    }
     static const char* const kPassThrough[] = {
-        "HKeyTogglePlayPause", "HKeyPlayNextSong", "HKeyPlayPreviousSong", "HKeyRestartTrack", "HKeyShuffleNext",
-        "HKeyIncreaseVolume", "HKeyDecreaseVolume", "HKeyToggleMute", "HKeyCyclePlayMode", "HKeyCyclePlayModeBack", "HKeyToggleNormalize",
+        "HKeyTogglePlayPause", "HKeyPlayNextSong", "HKeyPlayPreviousSong", "HKeyRestartTrack",      "HKeyShuffleNext",     "HKeyIncreaseVolume",
+        "HKeyDecreaseVolume",  "HKeyToggleMute",   "HKeyCyclePlayMode",    "HKeyCyclePlayModeBack", "HKeyToggleNormalize",
     };
     bool pass = arrow && (key == 'C' || key == 'D');   // Left/Right: seek
-    for (const char* a : kPassThrough) if (act == a) pass = true;
+    for (const char* a : kPassThrough)
+        if (act == a) pass = true;
     if (pass) {
         mode_ = Mode::Browse;
         handle_key(key);
@@ -524,25 +790,44 @@ void App::handle_cheatsheet_key(int key) {
     if (cheat_->searching) {   // SHIFT+s: the search field has the keyboard
         const int n = static_cast<int>(cheat_->result_rows.size());
         if (!arrow && key == 27) {   // ESC clears the query first, then leaves the search
-            if (!cheat_->query.empty()) { cheat_->query.clear(); cheat_->sel = 0; cheat_->first = 0; edit_owner_.clear(); }
-            else cheat_->searching = false;
+            if (!cheat_->query.empty()) {
+                cheat_->query.clear();
+                cheat_->sel = 0;
+                cheat_->first = 0;
+                edit_owner_.clear();
+            } else cheat_->searching = false;
         } else if (arrow && (key == 'A' || key == 'B')) {
             const int step = last_key_was_shifted() ? 5 : 1;
             cheat_->sel = std::clamp(cheat_->sel + (key == 'B' ? step : -step), 0, std::max(0, n - 1));
         } else if (!arrow && (key == '\r' || key == '\n')) {
-            if (n > 0) { cheat_->jump_row = cheat_->result_rows[static_cast<size_t>(std::clamp(cheat_->sel, 0, n - 1))]; cheat_->tab = 0; }   // the result's row is a row of the Full tab
+            if (n > 0) {
+                cheat_->jump_row = cheat_->result_rows[static_cast<size_t>(std::clamp(cheat_->sel, 0, n - 1))];
+                cheat_->tab = 0;
+            }   // the result's row is a row of the Full tab
             cheat_->searching = false;
         } else {
             edit_focus("cheat-search", cheat_->query);
-            if (edit_text_key(cheat_->query, edit_caret_, edit_anchor_, key, 80, nullptr)) { cheat_->sel = 0; cheat_->first = 0; }
+            if (edit_text_key(cheat_->query, edit_caret_, edit_anchor_, key, 80, nullptr)) {
+                cheat_->sel = 0;
+                cheat_->first = 0;
+            }
         }
         return;
     }
-    if (!arrow && key_is("HKeySearch", key)) { cheat_->searching = true; cheat_->query.clear(); cheat_->sel = 0; cheat_->first = 0; edit_owner_.clear(); }
-    else if (key == 27 || key_is("HKeyCheatsheet", key)) mode_ = Mode::Browse;
-    else if (arrow && (key == 'C' || key == 'D')) { cheat_->tab = cheat_tabs::step(cheat_->tab, cheat_->tab_count, key == 'C' ? 1 : -1, false); cheatsheet_scroll_ = 0; }
-    else if (!arrow && key == '\t') { cheat_->tab = cheat_tabs::step(cheat_->tab, cheat_->tab_count, last_key_was_shifted() ? -1 : 1, true); cheatsheet_scroll_ = 0; }
-    else if (key == 'A') cheatsheet_scroll_ -= nav_jump(10); // up (SHIFT / PgUp: a page) -- the table is longer than the screen
+    if (!arrow && key_is("HKeySearch", key)) {
+        cheat_->searching = true;
+        cheat_->query.clear();
+        cheat_->sel = 0;
+        cheat_->first = 0;
+        edit_owner_.clear();
+    } else if (key == 27 || key_is("HKeyCheatsheet", key)) mode_ = Mode::Browse;
+    else if (arrow && (key == 'C' || key == 'D')) {
+        cheat_->tab = cheat_tabs::step(cheat_->tab, cheat_->tab_count, key == 'C' ? 1 : -1, false);
+        cheatsheet_scroll_ = 0;
+    } else if (!arrow && key == '\t') {
+        cheat_->tab = cheat_tabs::step(cheat_->tab, cheat_->tab_count, last_key_was_shifted() ? -1 : 1, true);
+        cheatsheet_scroll_ = 0;
+    } else if (key == 'A') cheatsheet_scroll_ -= nav_jump(10); // up (SHIFT / PgUp: a page) -- the table is longer than the screen
     else if (key == 'B') cheatsheet_scroll_ += nav_jump(10); // down (clamped while rendering)
     return;
 }
@@ -553,7 +838,10 @@ void App::handle_wizard_key(int key) {
     // simply keeps running.
     if (!wizard_->st.searching) home_end_as_ctrl_arrow(key);   // HOME / END: the start / end of a page, the first / last entry of the contents
     const bool arrow = last_key_was_arrow();
-    if (wizard_->st.searching) { wizard::search_key(wizard_->st, key, arrow, arrow && last_key_was_shifted()); return; }   // SHIFT+s: the query has the keyboard
+    if (wizard_->st.searching) {
+        wizard::search_key(wizard_->st, key, arrow, arrow && last_key_was_shifted());
+        return;
+    }   // SHIFT+s: the query has the keyboard
     wizard::Key wk = wizard::Key::None;
     if (arrow) {
         const bool shifted = last_key_was_shifted();
@@ -615,8 +903,14 @@ void App::handle_bulk_add_key(int key) {
             }
             return;
         }
-        if (key == 'a') { commit_bulk_add(/*all=*/true); return; }        // "ALL"
-        if (key == '\r' || key == '\n') { commit_bulk_add(/*all=*/false); return; } // "[SELECT]"
+        if (key == 'a') {
+            commit_bulk_add(/*all=*/true);
+            return;
+        }        // "ALL"
+        if (key == '\r' || key == '\n') {
+            commit_bulk_add(/*all=*/false);
+            return;
+        } // "[SELECT]"
         return;
     }
 
@@ -637,12 +931,20 @@ void App::handle_bulk_add_key(int key) {
 
 void App::handle_retry_lyrics_key(int key) {
     if (rl_->confirm_delete) {   // "delete these lyrics for good?" -- only y confirms, anything else backs out
-        if (key == 'y' || key == 'Y') { rl_->confirm_delete = false; rl_delete_version(); }
-        else rl_->confirm_delete = false;
+        if (key == 'y' || key == 'Y') {
+            rl_->confirm_delete = false;
+            rl_delete_version();
+        } else rl_->confirm_delete = false;
         return;
     }
-    if (key == 27) { rl_close(); return; } // cancel entirely, nothing submitted
-    if (key == kKeyCtrlN) { readlyrics_add_open_from_playing(); return; }   // CTRL+n: add a lyrics file by hand (plain letters go into the text fields)
+    if (key == 27) {
+        rl_close();
+        return;
+    } // cancel entirely, nothing submitted
+    if (key == kKeyCtrlN) {
+        readlyrics_add_open_from_playing();
+        return;
+    }   // CTRL+n: add a lyrics file by hand (plain letters go into the text fields)
 
     std::vector<RLField> fields = rl_->rl_visible_fields();
     auto cur_pos = std::find(fields.begin(), fields.end(), rl_->focus);
@@ -650,9 +952,20 @@ void App::handle_retry_lyrics_key(int key) {
 
     const int nver = static_cast<int>(rl_->versions.size());
     if (rl_->focus == RLField::Source) {   // the version list: up / down walk the rows, SPACE picks one, d deletes one
-        if (key == 'B' && last_key_was_arrow() && rl_->src_sel < nver - 1) { ++rl_->src_sel; rl_->rl_fix_scroll(); return; }
-        if (key == 'A' && last_key_was_arrow() && rl_->src_sel > 0) { --rl_->src_sel; rl_->rl_fix_scroll(); return; }
-        if (key == ' ') { rl_choose_version(); return; }
+        if (key == 'B' && last_key_was_arrow() && rl_->src_sel < nver - 1) {
+            ++rl_->src_sel;
+            rl_->rl_fix_scroll();
+            return;
+        }
+        if (key == 'A' && last_key_was_arrow() && rl_->src_sel > 0) {
+            --rl_->src_sel;
+            rl_->rl_fix_scroll();
+            return;
+        }
+        if (key == ' ') {
+            rl_choose_version();
+            return;
+        }
         if (key == 'd' && !last_key_was_arrow()) {
             if (rl_->src_sel < 0 || rl_->src_sel >= nver) return;
             if (rl_->versions[static_cast<size_t>(rl_->src_sel)].kind == LyricsVersion::Kind::Embedded) {
@@ -666,16 +979,25 @@ void App::handle_retry_lyrics_key(int key) {
     if (key == 9 || (key == 'B' && last_key_was_arrow())) { // Tab / down -- next field (a typed capital B goes into the text)
         idx = (idx + 1) % static_cast<int>(fields.size());
         rl_->focus = fields[idx];
-        if (rl_->focus == RLField::Source) { rl_->src_sel = 0; rl_->rl_fix_scroll(); }
+        if (rl_->focus == RLField::Source) {
+            rl_->src_sel = 0;
+            rl_->rl_fix_scroll();
+        }
         return;
     }
     if (key == 'A' && last_key_was_arrow()) { // up -- previous field
         idx = (idx - 1 + static_cast<int>(fields.size())) % static_cast<int>(fields.size());
         rl_->focus = fields[idx];
-        if (rl_->focus == RLField::Source) { rl_->src_sel = std::max(0, nver - 1); rl_->rl_fix_scroll(); }   // arrived from below: the last row
+        if (rl_->focus == RLField::Source) {
+            rl_->src_sel = std::max(0, nver - 1);
+            rl_->rl_fix_scroll();
+        }   // arrived from below: the last row
         return;
     }
-    if (key == '\r' || key == '\n') { rl_submit(); return; } // [ENTER] Refetch, works from any field (the old copy is kept)
+    if (key == '\r' || key == '\n') {
+        rl_submit();
+        return;
+    } // [ENTER] Refetch, works from any field (the old copy is kept)
     if (rl_->focus == RLField::Source) return;                // nothing to type into the list
 
     if (bool* b = rl_->rl_bool_ptr(rl_->focus)) {
@@ -740,7 +1062,9 @@ void App::handle_search_key(int key) {
             if (!cli_hist_.empty()) {
                 const int n = static_cast<int>(cli_hist_.size());
                 cli_hist_pos_ = key == 'A' ? (cli_hist_pos_ < 0 ? n - 1 : std::max(0, cli_hist_pos_ - 1))
-                                           : (cli_hist_pos_ < 0 ? -1 : cli_hist_pos_ + 1 >= n ? -1 : cli_hist_pos_ + 1);
+                                           : (cli_hist_pos_ < 0            ? -1
+                                                  : cli_hist_pos_ + 1 >= n ? -1
+                                                                           : cli_hist_pos_ + 1);
                 search_.buffer = "c:" + (cli_hist_pos_ < 0 ? std::string() : cli_hist_[static_cast<size_t>(cli_hist_pos_)]);
                 edit_caret_ = edit_anchor_ = search_.buffer.size();
             }
@@ -748,12 +1072,20 @@ void App::handle_search_key(int key) {
         }
         if (key == kKeyCtrlRight) {   // complete the command word / the title (CTRL+RIGHT, not TAB)
             const std::string done = cli_complete(search_.buffer.substr(search_.buffer.find(':') + 1));
-            if (!done.empty()) { search_.buffer = "c:" + done; edit_caret_ = edit_anchor_ = search_.buffer.size(); force_redraw_ = true; return; }
+            if (!done.empty()) {
+                search_.buffer = "c:" + done;
+                edit_caret_ = edit_anchor_ = search_.buffer.size();
+                force_redraw_ = true;
+                return;
+            }
             force_redraw_ = true;
             return;   // (candidates or a "no match" note are in the bar's border; CTRL+RIGHT is not a word jump here)
         }
         edit_focus("browse-search", search_.buffer);
-        if (edit_text_key(search_.buffer, edit_caret_, edit_anchor_, key, 120, &status_line_)) { if (!cli_in_search()) request_live_search_preview(); cli_hist_pos_ = -1; }
+        if (edit_text_key(search_.buffer, edit_caret_, edit_anchor_, key, 120, &status_line_)) {
+            if (!cli_in_search()) request_live_search_preview();
+            cli_hist_pos_ = -1;
+        }
         return;
     }
     if (cs_in_search() && (key == '\r' || key == '\n')) {   // "/cs:words" -- ENTER opens the script overlay with that search
@@ -774,8 +1106,9 @@ void App::handle_search_key(int key) {
         submit_search();
         if (mode_ == Mode::Search) mode_ = Mode::Browse;   // ("/yv:" opened SEARCH YT: that stays)
         const size_t len = (list_source_ == ListSource::Local) ? local_view_.size()
-                         : (list_source_ == ListSource::Folder) ? folder_view_.size()
-                         : (list_source_ == ListSource::Playlist) ? playlist_->view.size() : 0;
+            : (list_source_ == ListSource::Folder)             ? folder_view_.size()
+            : (list_source_ == ListSource::Playlist)           ? playlist_->view.size()
+                                                               : 0;
         if (picked && list_source_ == src && sel >= 0 && static_cast<size_t>(sel) < len) {
             selected_ = sel;
             scroll_ = std::clamp(scr, std::max(0, sel - list_nav_rows() + 1), sel);
@@ -794,8 +1127,14 @@ void App::handle_search_key(int key) {
     if (last_key_was_arrow() && (key == 'A' || key == 'B')) { // up / down
         search_.nav_moved = true;
         // SHIFT+Up/Down: whole page at a time while the big list overlay is open.
-        if (list_overlay_active() && last_key_was_ctrl()) { list_overlay_edge(key == 'A' ? -1 : 1); return; }
-        if (list_overlay_active() && last_key_was_shifted()) { list_overlay_page(key == 'A' ? -1 : 1); return; }
+        if (list_overlay_active() && last_key_was_ctrl()) {
+            list_overlay_edge(key == 'A' ? -1 : 1);
+            return;
+        }
+        if (list_overlay_active() && last_key_was_shifted()) {
+            list_overlay_page(key == 'A' ? -1 : 1);
+            return;
+        }
         if (key == 'A') {
             if (selected_ > 0) --selected_;
             if (selected_ < scroll_) scroll_ = selected_;
@@ -806,16 +1145,19 @@ void App::handle_search_key(int key) {
         // -- navigate that instead of local_view_ in that case, same
         // as Enter/submit_search() would commit to.
         size_t list_len = (list_source_ == ListSource::Playlist) ? playlist_->view.size()
-                        : (list_source_ == ListSource::Folder) ? folder_view_.size()
-                        : local_view_.size();
+            : (list_source_ == ListSource::Folder)               ? folder_view_.size()
+                                                                 : local_view_.size();
         if (list_len > 0 && selected_ < static_cast<int>(list_len) - 1) ++selected_;
         if (selected_ >= scroll_ + list_nav_rows()) scroll_ = selected_ - list_nav_rows() + 1;
         return;
     }
     edit_focus("browse-search", search_.buffer);
     const bool search_changed = edit_text_key(search_.buffer, edit_caret_, edit_anchor_, key, 120, &status_line_);
-    if (search_changed) { request_live_search_preview(); search_.nav_moved = false; }
+    if (search_changed) {
+        request_live_search_preview();
+        search_.nav_moved = false;
+    }
     return;
 }
 
-} // namespace muisc
+} // namespace mousiki

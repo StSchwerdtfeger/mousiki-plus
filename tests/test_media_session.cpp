@@ -4,12 +4,18 @@
 
 #include <algorithm>
 
-using namespace muisc;
+using namespace mousiki;
 using KV = std::vector<std::pair<std::string, std::string>>;
 
 TEST(media_info_from_player_status) {
-    const media::Info i = media::info_from_status(KV{{"mode", "player"}, {"state", "playing"}, {"title", "Song"}, {"artist", "Band"},
-                                                     {"album", "LP"}, {"position_sec", "12.5"}, {"duration_sec", "200"}, {"volume", "70"}});
+    const media::Info i = media::info_from_status(KV{{"mode", "player"},
+                                                     {"state", "playing"},
+                                                     {"title", "Song"},
+                                                     {"artist", "Band"},
+                                                     {"album", "LP"},
+                                                     {"position_sec", "12.5"},
+                                                     {"duration_sec", "200"},
+                                                     {"volume", "70"}});
     CHECK_EQ(i.state, std::string("playing"));
     CHECK_EQ(i.title, std::string("Song"));
     CHECK_EQ(i.artist, std::string("Band"));
@@ -77,7 +83,11 @@ TEST(media_command_volume_is_percent) {
 }
 
 TEST(media_info_text_is_made_well_formed) {
-    const media::Info i = media::info_from_status(KV{{"state", "playing"}, {"title", "ab\xff" "cd\x1b[31m"}, {"artist", "x\ty"}});
+    const media::Info i = media::info_from_status(KV{{"state", "playing"},
+                                                     {"title",
+                                                      "ab\xff"
+                                                      "cd\x1b[31m"},
+                                                     {"artist", "x\ty"}});
     CHECK(i.title.find('\xff') == std::string::npos);
     CHECK(i.title.find('\x1b') == std::string::npos);
     CHECK_EQ(i.artist, std::string("x y"));

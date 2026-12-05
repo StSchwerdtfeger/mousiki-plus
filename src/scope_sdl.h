@@ -15,13 +15,25 @@
 #include <dlfcn.h>
 #endif
 
-namespace muisc::sdl {
+namespace mousiki::sdl {
 
-struct Window; struct Renderer; struct Texture;
-struct Rect { int x, y, w, h; };
-struct Point { int x, y; };
-struct Vertex { float x, y; uint8_t r, g, b, a; float u, v; };   // SDL_Vertex: SDL_FPoint, SDL_Color, SDL_FPoint
-struct Version { uint8_t major, minor, patch; };
+struct Window;
+struct Renderer;
+struct Texture;
+struct Rect {
+    int x, y, w, h;
+};
+struct Point {
+    int x, y;
+};
+struct Vertex {
+    float x, y;
+    uint8_t r, g, b, a;
+    float u, v;
+};   // SDL_Vertex: SDL_FPoint, SDL_Color, SDL_FPoint
+struct Version {
+    uint8_t major, minor, patch;
+};
 
 constexpr uint32_t kInitVideo = 0x20;
 constexpr uint32_t kWinFullscreenDesktop = 0x1001, kWinResizable = 0x20, kWinHighDpi = 0x2000, kWinShown = 0x4;
@@ -93,8 +105,8 @@ inline void* lib_open() {
     if (HMODULE h = LoadLibraryA("SDL2.dll")) return reinterpret_cast<void*>(h);
     return nullptr;
 #elif defined(__APPLE__)
-    for (const char* n : {"libSDL2-2.0.0.dylib", "libSDL2.dylib", "/opt/homebrew/lib/libSDL2-2.0.0.dylib",
-                          "/usr/local/lib/libSDL2-2.0.0.dylib", "/opt/local/lib/libSDL2-2.0.0.dylib"})
+    for (const char* n : {"libSDL2-2.0.0.dylib", "libSDL2.dylib", "/opt/homebrew/lib/libSDL2-2.0.0.dylib", "/usr/local/lib/libSDL2-2.0.0.dylib",
+                          "/opt/local/lib/libSDL2-2.0.0.dylib"})
         if (void* h = dlopen(n, RTLD_NOW | RTLD_LOCAL)) return h;
     return nullptr;
 #else
@@ -132,34 +144,62 @@ inline const char* missing_hint() {
 // Loads SDL2 and every function. False (with `err`) when the library or a required function is missing.
 inline bool load(Api& a, std::string* err) {
     a.lib = lib_open();
-    if (!a.lib) { if (err) *err = missing_hint(); return false; }
+    if (!a.lib) {
+        if (err) *err = missing_hint();
+        return false;
+    }
     bool ok = true;
     std::string missing;
     auto get = [&](auto& fn, const char* name, bool required) {
         fn = reinterpret_cast<std::remove_reference_t<decltype(fn)>>(lib_sym(a.lib, name));
-        if (!fn && required) { ok = false; if (missing.empty()) missing = name; }
+        if (!fn && required) {
+            ok = false;
+            if (missing.empty()) missing = name;
+        }
     };
-    get(a.Init, "SDL_Init", true); get(a.Quit, "SDL_Quit", true); get(a.GetError, "SDL_GetError", true);
-    get(a.SetHint, "SDL_SetHint", true); get(a.GetVersion, "SDL_GetVersion", true);
-    get(a.CreateWin, "SDL_CreateWindow", true); get(a.DestroyWindow, "SDL_DestroyWindow", true);
-    get(a.SetWindowFullscreen, "SDL_SetWindowFullscreen", true); get(a.GetWindowFlags, "SDL_GetWindowFlags", true);
-    get(a.GetWindowPosition, "SDL_GetWindowPosition", true); get(a.GetWindowSize, "SDL_GetWindowSize", true); get(a.SetWindowSize, "SDL_SetWindowSize", false);
-    get(a.SetWindowTitle, "SDL_SetWindowTitle", true); get(a.SetWindowAlwaysOnTop, "SDL_SetWindowAlwaysOnTop", false);
-    get(a.CreateRenderer, "SDL_CreateRenderer", true); get(a.DestroyRenderer, "SDL_DestroyRenderer", true);
-    get(a.GetRendererOutputSize, "SDL_GetRendererOutputSize", true); get(a.GetRendererInfo, "SDL_GetRendererInfo", true);
-    get(a.CreateTexture, "SDL_CreateTexture", true); get(a.DestroyTexture, "SDL_DestroyTexture", true);
-    get(a.UpdateTexture, "SDL_UpdateTexture", true); get(a.SetTextureBlendMode, "SDL_SetTextureBlendMode", true);
-    get(a.SetTextureAlphaMod, "SDL_SetTextureAlphaMod", true); get(a.SetTextureScaleMode, "SDL_SetTextureScaleMode", false);
-    get(a.SetRenderTarget, "SDL_SetRenderTarget", true); get(a.SetRenderDrawColor, "SDL_SetRenderDrawColor", true);
-    get(a.SetRenderDrawBlendMode, "SDL_SetRenderDrawBlendMode", true); get(a.RenderClear, "SDL_RenderClear", true);
-    get(a.RenderFillRect, "SDL_RenderFillRect", true); get(a.RenderDrawLines, "SDL_RenderDrawLines", true); get(a.RenderCopy, "SDL_RenderCopy", true);
-    get(a.RenderGeometry, "SDL_RenderGeometry", true); get(a.RenderPresent, "SDL_RenderPresent", true);
-    get(a.RenderReadPixels, "SDL_RenderReadPixels", true); get(a.ComposeCustomBlendMode, "SDL_ComposeCustomBlendMode", true);
+    get(a.Init, "SDL_Init", true);
+    get(a.Quit, "SDL_Quit", true);
+    get(a.GetError, "SDL_GetError", true);
+    get(a.SetHint, "SDL_SetHint", true);
+    get(a.GetVersion, "SDL_GetVersion", true);
+    get(a.CreateWin, "SDL_CreateWindow", true);
+    get(a.DestroyWindow, "SDL_DestroyWindow", true);
+    get(a.SetWindowFullscreen, "SDL_SetWindowFullscreen", true);
+    get(a.GetWindowFlags, "SDL_GetWindowFlags", true);
+    get(a.GetWindowPosition, "SDL_GetWindowPosition", true);
+    get(a.GetWindowSize, "SDL_GetWindowSize", true);
+    get(a.SetWindowSize, "SDL_SetWindowSize", false);
+    get(a.SetWindowTitle, "SDL_SetWindowTitle", true);
+    get(a.SetWindowAlwaysOnTop, "SDL_SetWindowAlwaysOnTop", false);
+    get(a.CreateRenderer, "SDL_CreateRenderer", true);
+    get(a.DestroyRenderer, "SDL_DestroyRenderer", true);
+    get(a.GetRendererOutputSize, "SDL_GetRendererOutputSize", true);
+    get(a.GetRendererInfo, "SDL_GetRendererInfo", true);
+    get(a.CreateTexture, "SDL_CreateTexture", true);
+    get(a.DestroyTexture, "SDL_DestroyTexture", true);
+    get(a.UpdateTexture, "SDL_UpdateTexture", true);
+    get(a.SetTextureBlendMode, "SDL_SetTextureBlendMode", true);
+    get(a.SetTextureAlphaMod, "SDL_SetTextureAlphaMod", true);
+    get(a.SetTextureScaleMode, "SDL_SetTextureScaleMode", false);
+    get(a.SetRenderTarget, "SDL_SetRenderTarget", true);
+    get(a.SetRenderDrawColor, "SDL_SetRenderDrawColor", true);
+    get(a.SetRenderDrawBlendMode, "SDL_SetRenderDrawBlendMode", true);
+    get(a.RenderClear, "SDL_RenderClear", true);
+    get(a.RenderFillRect, "SDL_RenderFillRect", true);
+    get(a.RenderDrawLines, "SDL_RenderDrawLines", true);
+    get(a.RenderCopy, "SDL_RenderCopy", true);
+    get(a.RenderGeometry, "SDL_RenderGeometry", true);
+    get(a.RenderPresent, "SDL_RenderPresent", true);
+    get(a.RenderReadPixels, "SDL_RenderReadPixels", true);
+    get(a.ComposeCustomBlendMode, "SDL_ComposeCustomBlendMode", true);
     get(a.PollEvent, "SDL_PollEvent", true);
-    get(a.GetPerformanceCounter, "SDL_GetPerformanceCounter", true); get(a.GetPerformanceFrequency, "SDL_GetPerformanceFrequency", true);
+    get(a.GetPerformanceCounter, "SDL_GetPerformanceCounter", true);
+    get(a.GetPerformanceFrequency, "SDL_GetPerformanceFrequency", true);
     get(a.Delay, "SDL_Delay", true);
-    get(a.GetNumVideoDisplays, "SDL_GetNumVideoDisplays", true); get(a.GetDisplayBounds, "SDL_GetDisplayBounds", true);
-    get(a.SetWindowBordered, "SDL_SetWindowBordered", false); get(a.SetWindowPosition, "SDL_SetWindowPosition", false);
+    get(a.GetNumVideoDisplays, "SDL_GetNumVideoDisplays", true);
+    get(a.GetDisplayBounds, "SDL_GetDisplayBounds", true);
+    get(a.SetWindowBordered, "SDL_SetWindowBordered", false);
+    get(a.SetWindowPosition, "SDL_SetWindowPosition", false);
     get(a.GetGlobalMouseState, "SDL_GetGlobalMouseState", false);
     if (!ok) {
         if (err) *err = "SDL2 is too old (" + missing + " is missing); " + missing_hint();
@@ -187,15 +227,21 @@ struct Chrome {
     void init(Api& A, Window* win, const std::string& value) {
         mode = parse(value);
         if (const char* e = std::getenv("MOUSIKI_WINDOW_BAR")) mode = parse(e);
-        if (mode != 0 && A.SetWindowBordered) { A.SetWindowBordered(win, 0); shown = false; }
-        else { mode = 0; shown = true; }
+        if (mode != 0 && A.SetWindowBordered) {
+            A.SetWindowBordered(win, 0);
+            shown = false;
+        } else {
+            mode = 0;
+            shown = true;
+        }
     }
     void mouse_down(Api& A, Window* win, const unsigned char* ev) {   // the left button once: a drag may start
         if (ev[16] != 1 || ev[18] != 1 || !A.GetGlobalMouseState || !A.SetWindowPosition) return;
         if ((A.GetWindowFlags(win) & kWinFullscreenDesktop) == kWinFullscreenDesktop) return;
         A.GetGlobalMouseState(&gx0, &gy0);
         A.GetWindowPosition(win, &wx0, &wy0);
-        drag = true; moved = false;
+        drag = true;
+        moved = false;
     }
     void update(Api& A, Window* win, uint64_t now, double freq) {
         if (!A.GetGlobalMouseState) return;
@@ -205,7 +251,10 @@ struct Chrome {
         const uint32_t btn = A.GetGlobalMouseState(&gx, &gy);
         if (drag) {
             if (!(btn & 1) || full) drag = false;
-            else if (moved || std::abs(gx - gx0) + std::abs(gy - gy0) >= 4) { moved = true; A.SetWindowPosition(win, wx0 + gx - gx0, wy0 + gy - gy0); }
+            else if (moved || std::abs(gx - gx0) + std::abs(gy - gy0) >= 4) {
+                moved = true;
+                A.SetWindowPosition(win, wx0 + gx - gx0, wy0 + gy - gy0);
+            }
         }
         if (mode != 1 || full || !A.SetWindowBordered) return;
         int wx = 0, wy = 0, ww = 0, wh = 0;
@@ -213,14 +262,22 @@ struct Chrome {
         A.GetWindowSize(win, &ww, &wh);
         const bool in_x = gx >= wx && gx < wx + ww;
         if (!shown) {
-            if (!drag && (fl & kWinMouseFocus) && in_x && gy >= wy && gy < wy + 6) { A.SetWindowBordered(win, 1); shown = true; away = 0; }
+            if (!drag && (fl & kWinMouseFocus) && in_x && gy >= wy && gy < wy + 6) {
+                A.SetWindowBordered(win, 1);
+                shown = true;
+                away = 0;
+            }
         } else {
             const bool close_by = in_x && gy >= wy - 80 && gy < wy + 80;   // (the bar sits above the picture; 80 px covers it and a little of the picture)
             if (close_by || (btn & 1)) away = 0;
             else if (!away) away = now;
-            else if (static_cast<double>(now - away) / freq > 0.7) { A.SetWindowBordered(win, 0); shown = false; away = 0; }
+            else if (static_cast<double>(now - away) / freq > 0.7) {
+                A.SetWindowBordered(win, 0);
+                shown = false;
+                away = 0;
+            }
         }
     }
 };
 
-} // namespace muisc::sdl
+} // namespace mousiki::sdl

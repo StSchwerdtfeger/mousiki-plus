@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 class ShuffleBag {
 public:
@@ -17,11 +17,15 @@ public:
         if (len <= 1) return 0;
         auto candidates = [&]() {
             std::vector<int> c;
-            for (int i = 0; i < len; ++i) if (i != base && heard_.count(keys[static_cast<size_t>(i)]) == 0) c.push_back(i);
+            for (int i = 0; i < len; ++i)
+                if (i != base && heard_.count(keys[static_cast<size_t>(i)]) == 0) c.push_back(i);
             return c;
         };
         std::vector<int> c = candidates();
-        if (c.empty()) { heard_.clear(); c = candidates(); }   // the round is over
+        if (c.empty()) {
+            heard_.clear();
+            c = candidates();
+        }   // the round is over
         if (base >= 0 && base < len) heard_.insert(keys[static_cast<size_t>(base)]);   // what plays now counts as heard
         const int next = c[std::uniform_int_distribution<size_t>(0, c.size() - 1)(rng)];
         heard_.insert(keys[static_cast<size_t>(next)]);
@@ -34,4 +38,4 @@ private:
     std::set<std::string> heard_;
 };
 
-} // namespace muisc
+} // namespace mousiki

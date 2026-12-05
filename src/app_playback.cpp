@@ -64,18 +64,17 @@
 #include <mach-o/dyld.h>
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 
 // ---------------------------------------------------------------------
 // Playback start
 // ---------------------------------------------------------------------
 
-void App::write_load_timing_log(const std::string& title, bool is_local, double t_resolve,
-                                 double t_probe, double t_total, const std::string& error) {
+void App::write_load_timing_log(const std::string& title, bool is_local, double t_resolve, double t_probe, double t_total, const std::string& error) {
     const char* home = std::getenv("HOME");
     if (!home) return;
-    fs::path dir = muisc::app_dirs::cache();
+    fs::path dir = mousiki::app_dirs::cache();
     std::error_code ec;
     fs::create_directories(dir, ec);
     std::ofstream log(dir / "load_timing.log", std::ios::app);
@@ -95,8 +94,7 @@ void App::write_load_timing_log(const std::string& title, bool is_local, double 
     log << "\n";
 }
 
-void App::launch_load_async(fs::path local_path, std::string title, std::string artist,
-                             std::string location_label, bool is_local, std::string video_id) {
+void App::launch_load_async(fs::path local_path, std::string title, std::string artist, std::string location_label, bool is_local, std::string video_id) {
     if (load_thread_.joinable()) load_thread_.join(); // previous job already signaled done, safe to reap
     swap_pending_ = false;   // (reload_current_audio() sets it again right after this call)
     load_in_progress_ = true;
@@ -120,13 +118,24 @@ void App::launch_load_async(fs::path local_path, std::string title, std::string 
     if (is_local && settings_.video_mode && !LocalSource::is_video_file(local_path) && video_own(path_utf8(local_path)).mp4audio == 1)
         video_audio = video_source_for(local_path);
     LoadJob job;
-    job.local_path = local_path; job.title = title; job.artist = artist; job.location_label = location_label; job.is_local = is_local;
-    job.force_windowed = next_load_windowed_; next_load_windowed_ = false;
-    job.video_id = video_id; job.want_stereo = want_stereo; job.sid_seconds = sid_seconds; job.video_audio = video_audio;
+    job.local_path = local_path;
+    job.title = title;
+    job.artist = artist;
+    job.location_label = location_label;
+    job.is_local = is_local;
+    job.force_windowed = next_load_windowed_;
+    next_load_windowed_ = false;
+    job.video_id = video_id;
+    job.want_stereo = want_stereo;
+    job.sid_seconds = sid_seconds;
+    job.video_audio = video_audio;
     // Gapless: the audio thread went into this very track already (gapless_tick()); what the preload made is the load
     if (gap_.switched && is_local && gap_.switched_job && local_path == path_from_utf8(gap_.path)) {
         PendingLoad pl;
-        { std::lock_guard<std::mutex> lk(gap_.switched_job->mu); pl = std::move(gap_.switched_job->pl); }
+        {
+            std::lock_guard<std::mutex> lk(gap_.switched_job->mu);
+            pl = std::move(gap_.switched_job->pl);
+        }
         pl.gapless = true;
         gap_.switched = false;
         gap_.taken_job = std::move(gap_.switched_job);   // (its waveform is handed over once the track is in: poll_pending_load())
@@ -153,7 +162,10 @@ void App::load_publish(const LoadJob& j, PendingLoad pl) {
 }
 
 bool App::load_published(const LoadJob& j) {
-    if (j.gap) { std::lock_guard<std::mutex> lk(j.gap->mu); return j.gap->ready; }
+    if (j.gap) {
+        std::lock_guard<std::mutex> lk(j.gap->mu);
+        return j.gap->ready;
+    }
     return load_ready_.load();
 }
 
@@ -169,12 +181,10 @@ void App::load_job(const LoadJob& j) {
     const std::string& video_audio = j.video_audio;
     const bool preload = static_cast<bool>(j.gap);
     std::shared_ptr<GapJob> gapjob = j.gap;   // (the decode threads below hand the waveform to it while the track does not play yet)
-      run_guarded("track load", [&] {
+    run_guarded("track load", [&] {
         using clock = std::chrono::steady_clock;
         auto t_start = clock::now();
-        auto elapsed_s = [](clock::time_point from) {
-            return std::chrono::duration<double>(clock::now() - from).count();
-        };
+        auto elapsed_s = [](clock::time_point from) { return std::chrono::duration<double>(clock::now() - from).count(); };
 
         PendingLoad pl;
         pl.title = title;
@@ -230,20 +240,17 @@ void App::load_job(const LoadJob& j) {
         if (!preload) load_stage_ = 4;
         auto t2 = clock::now();
         pl.metadata = probe_metadata(path, pl.title, pl.artist, pl.location_label);
-        
+
         // Ensure lyrics fetch uses the real metadata tags instead of the filename/folder
         if (is_local) {
-            if (!pl.metadata.name.empty() && pl.metadata.name != "-") {
-                pl.title = pl.metadata.name;
-            }
-            if (!pl.metadata.artist.empty() && pl.metadata.artist != "-") {
-                pl.artist = pl.metadata.artist;
-            }
+            if (!pl.metadata.name.empty() && pl.metadata.name != "-") { pl.title = pl.metadata.name; }
+            if (!pl.metadata.artist.empty() && pl.metadata.artist != "-") { pl.artist = pl.metadata.artist; }
         }
-        
+
         double duration = probe_duration_seconds(decode_from);
         t_probe = elapsed_s(t2);
-        pl.total_sec = (duration > 0 && !j.force_windowed) ? static_cast<size_t>(duration) : 0;   // (forced windowed: the real length is known once the decoder has been through the file)
+        pl.total_sec = (duration > 0 && !j.force_windowed) ? static_cast<size_t>(duration)
+                                                           : 0;   // (forced windowed: the real length is known once the decoder has been through the file)
 
         // the file's own sample rate: no resampling on the way to the device
         int rate = native_sample_rate(decode_from, video_audio.empty() ? pl.metadata.sampling : rate_hint, duration, settings_.rate_cap_96);
@@ -261,9 +268,11 @@ void App::load_job(const LoadJob& j) {
             rate = j.force_rate;
         }
         pl.pcm = std::make_shared<StreamingPcm>();
-        if (is_local) pl.pcm->loudness_tag_lufs.store(replaygain_lufs_native(decode_from), std::memory_order_relaxed);   // ReplayGain tag: the loudness is known at once
+        if (is_local)
+            pl.pcm->loudness_tag_lufs.store(replaygain_lufs_native(decode_from), std::memory_order_relaxed); // ReplayGain tag: the loudness is known at once
         pl.pcm->reserve_for_seconds(duration > 0 ? duration : 300.0, rate, want_stereo ? 2 : 1,
-                                    static_cast<double>(std::min(settings_.effective_track_buffer_mb(), Settings::track_buffer_cap_mb())) * 1024.0 * 1024.0, duration <= 0 || j.force_windowed);
+                                    static_cast<double>(std::min(settings_.effective_track_buffer_mb(), Settings::track_buffer_cap_mb())) * 1024.0 * 1024.0,
+                                    duration <= 0 || j.force_windowed);
         pl.success = true;
 
         if (!preload) write_load_timing_log(pl.title, is_local, t_resolve, t_probe, elapsed_s(t_start), "");
@@ -291,17 +300,17 @@ void App::load_job(const LoadJob& j) {
                 std::weak_ptr<StreamingPcm> watch = pcm;
                 StreamingPcm* raw = pcm.get();
                 auto abandoned = [watch, raw]() { return raw->cancelled.load() || watch.use_count() <= raw->internal_refs.load(); };
-                raw->internal_refs.store(1);   // this thread's `pcm`
+                raw->internal_refs.store(1); // this thread's `pcm`
                 spawn_bg("track analysis", [this, decode_path, keep = pcm, waveform_smooth, abandoned, gapjob]() {
                     analyse_track(decode_path, *keep, abandoned);
                     if (!abandoned() && !keep->env_sumsq.empty()) {
-                        auto envelope = WaveformQuantizer::envelope_from_bins(keep->env_sumsq, StreamingPcm::kEnvGran,
-                                                                              keep->total_frames.load(), 4096, waveform_smooth);
+                        auto envelope =
+                            WaveformQuantizer::envelope_from_bins(keep->env_sumsq, StreamingPcm::kEnvGran, keep->total_frames.load(), 4096, waveform_smooth);
                         publish_waveform(gapjob, std::move(envelope));
                     }
-                    keep->internal_refs.fetch_sub(1);   // before `keep` itself goes (never counted low)
+                    keep->internal_refs.fetch_sub(1); // before `keep` itself goes (never counted low)
                 });
-                raw->internal_refs.fetch_add(1);   // the analysis thread's `keep` (it exists already: never counted high)
+                raw->internal_refs.fetch_add(1); // the analysis thread's `keep` (it exists already: never counted high)
                 stream_decode_windowed(decode_path, *pcm, abandoned);
                 return;
             }
@@ -321,21 +330,21 @@ void App::load_job(const LoadJob& j) {
                 publish_waveform(gapjob, std::move(envelope));
             }
         });
-      });
+    });
 
-      // If the guard above swallowed an exception, nothing published a
-      // result -- and poll_pending_load() is the only thing that clears
-      // load_in_progress_, so the app would refuse to start any track for
-      // the rest of the session ("still loading the previous track ...").
-      // Publish a failed load instead so the UI recovers and says why.
-      if (!load_published(j)) {
-          PendingLoad failed;
-          failed.title = title;
-          failed.is_local = is_local;
-          failed.success = false;
-          failed.error = "couldn't load \"" + title + "\" -- see the console log (t)";
-          load_publish(j, std::move(failed));
-      }
+    // If the guard above swallowed an exception, nothing published a
+    // result -- and poll_pending_load() is the only thing that clears
+    // load_in_progress_, so the app would refuse to start any track for
+    // the rest of the session ("still loading the previous track ...").
+    // Publish a failed load instead so the UI recovers and says why.
+    if (!load_published(j)) {
+        PendingLoad failed;
+        failed.title = title;
+        failed.is_local = is_local;
+        failed.success = false;
+        failed.error = "couldn't load \"" + title + "\" -- see the console log (t)";
+        load_publish(j, std::move(failed));
+    }
 }
 
 // The waveform of a finished decode: shown at once -- or, for a gapless preload whose track does not play yet, kept in its GapJob
@@ -343,7 +352,11 @@ void App::load_job(const LoadJob& j) {
 void App::publish_waveform(const std::shared_ptr<GapJob>& gap, std::vector<float> envelope) {
     if (gap) {
         std::lock_guard<std::mutex> lk(gap->mu);
-        if (!gap->live) { gap->wave = std::move(envelope); gap->wave_ready = true; return; }
+        if (!gap->live) {
+            gap->wave = std::move(envelope);
+            gap->wave_ready = true;
+            return;
+        }
     }
     std::lock_guard<std::mutex> lk(waveform_.mutex);
     pending_waveform_envelope_ = std::move(envelope);
@@ -374,22 +387,32 @@ void App::launch_lyrics_fetch(std::string title, std::string artist, fs::path pa
 // reached; the pause stays. The listening history, the lyrics and the video view are not touched: it is the same play.
 void App::reload_current_audio(bool windowed) {
     if (!has_track_ || !current_.is_local || current_.path.empty()) return;
-    if (load_in_progress_.load()) { status_line_ = "still loading -- the audio choice applies when the song starts the next time"; return; }
+    if (load_in_progress_.load()) {
+        status_line_ = "still loading -- the audio choice applies when the song starts the next time";
+        return;
+    }
     const fs::path path = current_.path;
     const double pos = player_.poll_elapsed();
     const bool paused = player_.is_paused();
     next_load_windowed_ = windowed;
     launch_load_async(path, path_utf8(path.stem()), "", path_utf8(path.parent_path().filename()) + "/", /*is_local=*/true, /*video_id=*/"");
-    swap_pending_ = true; swap_pos_ = pos; swap_paused_ = paused; swap_path_ = path;
+    swap_pending_ = true;
+    swap_pos_ = pos;
+    swap_paused_ = paused;
+    swap_path_ = path;
 }
 
 void App::poll_pending_load() {
-    if (!fxpick_video_src_.empty() && std::chrono::steady_clock::now() - fxpick_video_seen_ > std::chrono::milliseconds(800)) {   // the effect list's preview is not drawn any more
+    if (!fxpick_video_src_.empty() &&
+        std::chrono::steady_clock::now() - fxpick_video_seen_ > std::chrono::milliseconds(800)) { // the effect list's preview is not drawn any more
         fxpick_video_.set_source("");
         fxpick_video_.stop();
         fxpick_video_src_.clear();
     }
-    if (swap_repause_ && device_->play_pending_gen.load() == 0) { swap_repause_ = false; player_.pause(); }   // (the new audio is in: a paused song stays paused)
+    if (swap_repause_ && device_->play_pending_gen.load() == 0) {
+        swap_repause_ = false;
+        player_.pause();
+    } // (the new audio is in: a paused song stays paused)
     if (!load_ready_.load()) return;
     PendingLoad pl;
     {
@@ -397,19 +420,19 @@ void App::poll_pending_load() {
         // The flag is cleared while load_mutex_ is still held, so the load thread cannot write
         // pending_load_ again between the copy and the reset.
         if (!load_ready_.load()) return; // re-check under lock (spurious wakeup guard)
-        pl = std::move(pending_load_);   // moved, not copied: a copy left here kept the track's audio alive
+        pl = std::move(pending_load_); // moved, not copied: a copy left here kept the track's audio alive
         pending_load_ = PendingLoad{};
         load_ready_ = false;
     }
     load_in_progress_ = false;
     load_stage_ = 0;
-    const bool hold_paused = autoplay_hold_;   // Auto-Play off: the track the program opened with (only this first load; a failed one drops it)
+    const bool hold_paused = autoplay_hold_; // Auto-Play off: the track the program opened with (only this first load; a failed one drops it)
     autoplay_hold_ = false;
     const bool was_advancing = advancing_;
     advancing_ = false;
 
     if (!pl.success) {
-        swap_pending_ = false;   // (a failed reload leaves the audio that plays as it is)
+        swap_pending_ = false; // (a failed reload leaves the audio that plays as it is)
         status_line_ = pl.error;
         // An automatic advance whose next track failed to load: the previous
         // track is over, so stop treating it as current (otherwise its
@@ -426,7 +449,7 @@ void App::poll_pending_load() {
         return;
     }
 
-    if (swap_pending_ && pl.is_local && pl.path == swap_path_ && pl.path == current_.path) {   // the same song, other audio: nothing else changes
+    if (swap_pending_ && pl.is_local && pl.path == swap_path_ && pl.path == current_.path) { // the same song, other audio: nothing else changes
         swap_pending_ = false;
         current_.pcm = pl.pcm;
         total_sec_ = pl.total_sec;
@@ -485,7 +508,7 @@ void App::poll_pending_load() {
     // is opened AFTER current_* have been reassigned (they are what
     // history_begin_current_play() records). No history record exists for a
     // failed load -- see the branch above.
-    if (pl.gapless) history_force_complete_ = true;   // (heard to its last sample: the player went on into this one without a gap)
+    if (pl.gapless) history_force_complete_ = true; // (heard to its last sample: the player went on into this one without a gap)
     history_end_current_play();
     history_force_complete_ = false;
     player_.clear_finished(); // see clear_finished()'s comment — closes the race that caused the double-skip bug
@@ -494,7 +517,7 @@ void App::poll_pending_load() {
     waveform_.ready = false;
     waveform_.pending_ready = false;
     ++waveform_.epoch; // any waveform still being computed for the previous track is now stale
-    if (pl.gapless && gap_.taken_job) {   // the waveform the preload made (or goes on making) is this track's
+    if (pl.gapless && gap_.taken_job) { // the waveform the preload made (or goes on making) is this track's
         std::lock_guard<std::mutex> lk(gap_.taken_job->mu);
         gap_.taken_job->live = true;
         if (gap_.taken_job->wave_ready) {
@@ -509,22 +532,23 @@ void App::poll_pending_load() {
     fft_.reset(); // don't let the previous track's spectrum tail linger into this one's first frame
     scope_.reset(); // ...and don't let the previous track's waveform linger in the oscilloscope either
 
-    video_auto_apply();   // (Video overlay: Auto Video) before the lyrics are fetched, they depend on the view
-    milkdrop_auto_apply();   // (the visuals overlay: Auto MilkDrop -- Auto Video is off meanwhile)
-    milkdrop_track_apply();   // (Style Option: MilkDrop for this track / its preset) after it: the track's own choice wins
-    vtmp_on_ = false; vm_undo_.clear();   // (the temporary layer of the video menus: the individual settings reappear when a track is loaded)
+    video_auto_apply(); // (Video overlay: Auto Video) before the lyrics are fetched, they depend on the view
+    milkdrop_auto_apply(); // (the visuals overlay: Auto MilkDrop -- Auto Video is off meanwhile)
+    milkdrop_track_apply(); // (Style Option: MilkDrop for this track / its preset) after it: the track's own choice wins
+    vtmp_on_ = false;
+    vm_undo_.clear(); // (the temporary layer of the video menus: the individual settings reappear when a track is loaded)
     // "Lyrics Engine" (settings_.element_lyrics) off means no lyrics work at all: nothing is
     // fetched, no Python is started and there is no network access.
     // The video view of a track WITHOUT a video that shows a visual ("When No Video Shows" is not the lyrics) needs no lyrics: nothing is fetched
     // (the "." key fetches them when you cycle to the lyrics view).
     const bool video_placeholder = settings_.video_mode && settings_.video_view && settings_.novideo_viz != 4 && video_shown_for(pl.path).empty();
-    if (settings_.lyrics_on() && !audiobook_ && !video_placeholder) {   // (no lyrics for audio books)
+    if (settings_.lyrics_on() && !audiobook_ && !video_placeholder) { // (no lyrics for audio books)
         launch_lyrics_fetch(pl.title, pl.artist, pl.path);
     } else {
         // nothing fetched for this track: the lyrics of the last one must not count as its own (the karaoke
         // overlay fetches them itself when it opens, see karaoke_ensure_lyrics())
         std::lock_guard<std::mutex> lock(lyrics_.mutex);
-        ++lyrics_.epoch;   // a fetch still running for the last track is discarded
+        ++lyrics_.epoch; // a fetch still running for the last track is discarded
         lyrics_.path.clear();
         lyrics_.result = LyricsResult{};
         lyrics_.ready = false;
@@ -536,7 +560,7 @@ void App::poll_pending_load() {
     // self-corrects the instant more arrives — so sound starts the
     // moment decode produces its first chunk, not after the whole track.
     // Dispatched off the main thread — see launch_device_play_async().
-    if (!pl.gapless) launch_device_play_async();   // (gapless: it plays already, the device stayed open)
+    if (!pl.gapless) launch_device_play_async(); // (gapless: it plays already, the device stayed open)
     status_line_.clear();
 }
 
@@ -557,7 +581,7 @@ void App::launch_device_play_async() {
     // obvious rather than implicit.
     double start_sec = resume_start_sec_;
     resume_start_sec_ = 0.0;
-    const bool start_paused = device_start_paused_;   // (one-shot as well: Auto-Play off at the start)
+    const bool start_paused = device_start_paused_; // (one-shot as well: Auto-Play off at the start)
     device_start_paused_ = false;
 
     // Post to device_worker_loop() rather than spawning a thread here.
@@ -602,7 +626,7 @@ void App::device_run(const std::function<void()>& fn) {
             done.reset();
         }
     }
-    if (!done) {   // no worker: here, as before
+    if (!done) { // no worker: here, as before
         std::lock_guard<std::mutex> lk(player_mutex_);
         run_guarded("audio device", fn);
         return;
@@ -612,7 +636,7 @@ void App::device_run(const std::function<void()>& fn) {
 }
 
 void App::device_stop() {
-    {   // a switch that has not reached the worker yet would start the track that is being stopped again
+    { // a switch that has not reached the worker yet would start the track that is being stopped again
         std::lock_guard<std::mutex> lk(device_->request_mutex);
         if (device_->request_ready) {
             device_->request_ready = false;
@@ -638,11 +662,14 @@ void App::device_worker_loop() {
         {
             std::unique_lock<std::mutex> lk(device_->request_mutex);
             device_->request_cv.wait(lk, [this] { return device_->request_ready || device_->worker_stop || !device_->tasks.empty(); });
-            if (!device_->tasks.empty()) {   // a stop / device move first (also on the way out: the caller waits for it)
+            if (!device_->tasks.empty()) { // a stop / device move first (also on the way out: the caller waits for it)
                 task = std::move(device_->tasks.front());
                 device_->tasks.pop_front();
             } else {
-                if (device_->worker_stop) { device_->worker_running = false; return; }   // quitting -- don't start one more track on the way out
+                if (device_->worker_stop) {
+                    device_->worker_running = false;
+                    return;
+                } // quitting -- don't start one more track on the way out
                 req = device_->request;
                 device_->request_ready = false;
             }
@@ -693,13 +720,14 @@ void App::launch_search_async(const std::string& query, int source) {
     status_line_ = std::string("searching ") + kWhere[std::clamp(source, 0, 2)] + " for \"" + query + "\" ...";
     const std::string bc_script = path_utf8(locate_script("bandcamp_search.py"));
 
-    search_.thread = std::thread([this, query, source, bc_script]() { run_guarded("online search", [&] {
-        auto results = source == 1 ? online_.search_soundcloud(query, 15)
-                     : source == 2 ? online_.search_bandcamp(query, 15, bc_script)
-                     : online_.search(query, /*count=*/15, path_utf8(fast_search_script_));
-        std::lock_guard<std::mutex> lk(search_.mutex);
-        pending_search_results_ = std::move(results);
-    }); 
+    search_.thread = std::thread([this, query, source, bc_script]() {
+        run_guarded("online search", [&] {
+            auto results = source == 1 ? online_.search_soundcloud(query, 15)
+                : source == 2          ? online_.search_bandcamp(query, 15, bc_script)
+                                       : online_.search(query, /*count=*/15, path_utf8(fast_search_script_));
+            std::lock_guard<std::mutex> lk(search_.mutex);
+            pending_search_results_ = std::move(results);
+        });
         // Set outside the guard: poll_pending_search() waits on this flag,
         // so it has to be raised even when the search threw, or the UI sits
         // on "searching ..." forever.
@@ -728,9 +756,15 @@ void App::play_selected() {
     // start. Enter on a playlist row queues everything in it instead
     // (see playlist_add_selected_to_queue()), same as the user pressing
     // "a" on it would.
-    if (list_source_ == ListSource::Playlist) { playlist_add_selected_to_queue(); return; }
+    if (list_source_ == ListSource::Playlist) {
+        playlist_add_selected_to_queue();
+        return;
+    }
     // Folders aren't played either -- Enter opens the folder's files.
-    if (list_source_ == ListSource::Folder) { open_selected_folder(); return; }
+    if (list_source_ == ListSource::Folder) {
+        open_selected_folder();
+        return;
+    }
     size_t list_len = (list_source_ == ListSource::Local) ? local_view_.size() : online_view_.size();
     if (list_len == 0 || selected_ < 0 || selected_ >= static_cast<int>(list_len)) return;
     if (list_source_ == ListSource::Local) start_local_track(local_view_[selected_]);
@@ -792,7 +826,11 @@ void App::play_relative_random() {
     if (list_source_ == ListSource::Playlist || list_source_ == ListSource::Folder) return;
     size_t list_len = (list_source_ == ListSource::Local) ? local_view_.size() : online_view_.size();
     if (list_len == 0) return;
-    if (list_len == 1) { selected_ = 0; play_selected(); return; }
+    if (list_len == 1) {
+        selected_ = 0;
+        play_selected();
+        return;
+    }
     int base = current_track_list_index();
     if (base < 0) base = selected_;
     int next;
@@ -800,8 +838,7 @@ void App::play_relative_random() {
     if (list_source_ == ListSource::Local && gap_.shuffle_pick >= 0 && gap_.shuffle_pick < static_cast<int>(list_len) &&
         path_utf8(local_view_[gap_.shuffle_pick].path) == gap_.shuffle_path)
         next = gap_.shuffle_pick;
-    else
-        next = shuffle_pick_next(static_cast<int>(list_len), base);
+    else next = shuffle_pick_next(static_cast<int>(list_len), base);
     gap_.shuffle_pick = -1;
     selected_ = next;
     if (selected_ >= scroll_ + list_nav_rows()) scroll_ = selected_ - list_nav_rows() + 1;
@@ -831,8 +868,9 @@ void App::play_next_from_queue(bool random) {
     const bool lap_mode = qst_.locked && (settings_.play_mode == 4 || settings_.play_mode == 2);
     if (lap_mode) {
         std::vector<int> fresh;
-        for (int i = 0; i < static_cast<int>(queue_.size()); ++i) if (!queue_[static_cast<size_t>(i)].played) fresh.push_back(i);
-        if (fresh.empty()) {   // the pass / round was over (a manual skip after it, or the next round of shuffle queue): start again
+        for (int i = 0; i < static_cast<int>(queue_.size()); ++i)
+            if (!queue_[static_cast<size_t>(i)].played) fresh.push_back(i);
+        if (fresh.empty()) { // the pass / round was over (a manual skip after it, or the next round of shuffle queue): start again
             queue_reset_lap();
             for (int i = 0; i < static_cast<int>(queue_.size()); ++i) fresh.push_back(i);
         }
@@ -856,8 +894,9 @@ void App::play_next_from_queue(bool random) {
 // with `move_along` (SHIFT+ENTER) the items in front of it move to the end of the queue first).
 void App::play_queue_item(int idx, bool move_along) {
     if (idx < 0 || idx >= static_cast<int>(queue_.size())) return;
-    const bool queue_once = qst_.locked && (settings_.play_mode == 4 || settings_.play_mode == 2);   // (flag the items that were played: pass of queue-then-stop, round of shuffle with a queue)
-    if (move_along && idx > 0) {   // ENTER (Reposition Queue State): the items in front of it are passed over -- they go to the end in their order
+    const bool queue_once = qst_.locked &&
+        (settings_.play_mode == 4 || settings_.play_mode == 2); // (flag the items that were played: pass of queue-then-stop, round of shuffle with a queue)
+    if (move_along && idx > 0) { // ENTER (Reposition Queue State): the items in front of it are passed over -- they go to the end in their order
         // (as if they had been played). Not locked as well: they were not played, so they are not dropped -- they wait at the end, as in a locked queue.
         std::rotate(queue_.begin(), queue_.begin() + idx, queue_.end());
         for (size_t i = queue_.size() - static_cast<size_t>(idx); i < queue_.size(); ++i) queue_[i].played = queue_once;
@@ -866,14 +905,14 @@ void App::play_queue_item(int idx, bool move_along) {
     }
     QueueItem item = queue_[idx];
     queue_.erase(queue_.begin() + idx);
-    if (qst_.locked) {                       // played track -> end of the list
+    if (qst_.locked) { // played track -> end of the list
         QueueItem back = item;
         back.played = queue_once;
         queue_.push_back(std::move(back));
     }
     if (qst_.selected >= idx && qst_.selected > 0) --qst_.selected; // index shifted down by the erase
     clamp_queue_selected();
-    current_.pending_queue_playlist = item.playlist;   // consumed by start_*_track() below; any other start leaves it empty
+    current_.pending_queue_playlist = item.playlist; // consumed by start_*_track() below; any other start leaves it empty
     current_.pending_play_only = item.play_only && !item.is_local;
     current_.pending_video = item.want_video && !item.is_local;
     if (item.is_local) {
@@ -883,7 +922,7 @@ void App::play_queue_item(int idx, bool move_along) {
         OnlineResult r{item.video_id, item.title, item.artist};
         start_online_track(r);
     }
-    queue_item_playing_ = true;   // (start_*_track() cleared it: this track came from the queue)
+    queue_item_playing_ = true; // (start_*_track() cleared it: this track came from the queue)
 }
 
 void App::advance_track() {
@@ -913,8 +952,12 @@ void App::advance_track() {
         return;
     }
     if (settings_.play_mode == 1 /*loop*/) {
-        if (gap_.switched) { gap_.switched = false; gap_.switched_job.reset(); }   // gapless: the player is at its start again already
-        else launch_device_play_async(); // same track, already fully decoded, no reload needed
+        if (gap_.switched) {
+            gap_.switched = false;
+            gap_.switched_job.reset();
+        } // gapless: the player is at its start again already
+        else
+            launch_device_play_async(); // same track, already fully decoded, no reload needed
         has_track_ = true;
         // One play of it just ended and looping it starts another one -- the
         // record is closed (verdict still readable: clear_finished() is
@@ -942,7 +985,7 @@ void App::advance_track() {
             pass_over = std::none_of(queue_.begin(), queue_.end(), [](const QueueItem& q) { return !q.played; });
         }
         if (pass_over) {
-            queue_reset_lap();  // the next pass starts fresh
+            queue_reset_lap(); // the next pass starts fresh
             has_track_ = false;
             history_end_current_play(); // playback really ends here: nothing follows it
             log_event("queue finished: stopped");
@@ -960,20 +1003,23 @@ void App::advance_track() {
         return;
     }
 
-    if (audiobook_) { book_advance(); return; }   // the next chapter (or the end of the book)
+    if (audiobook_) {
+        book_advance();
+        return;
+    } // the next chapter (or the end of the book)
 
     // The queue always takes priority over the library — it's an
     // explicit user-built-up-next list.
     advancing_ = true; // suppress re-entry until poll_pending_load() reports back
     if (!queue_.empty()) {
-        play_next_from_queue(settings_.play_mode == 2);   // shuffle with titles in the queue (SQ): a random title of it; every other mode: the next in order
+        play_next_from_queue(settings_.play_mode == 2); // shuffle with titles in the queue (SQ): a random title of it; every other mode: the next in order
     } else {
         switch (settings_.play_mode) {
             case 2: // shuffle (with the queue used up)
                 play_relative_random();
                 break;
             default: // list (sequential); queue-then-stop (4) never gets here,
-                     // it stopped above once the queue was used up
+                // it stopped above once the queue was used up
                 play_relative(1);
                 break;
         }
@@ -1033,10 +1079,10 @@ std::string App::play_mode_flash_text() const {
 
 char App::play_mode_letter() const {
     switch (settings_.play_mode) {
-        case 1: return 'R';  // repeat (loop current track)
-        case 2: return 'S';  // shuffle
-        case 3: return 'O';  // stop (play, then stop -- not "S", shuffle already owns that)
-        case 4: return 'Q';  // queue, then stop
+        case 1: return 'R'; // repeat (loop current track)
+        case 2: return 'S'; // shuffle
+        case 3: return 'O'; // stop (play, then stop -- not "S", shuffle already owns that)
+        case 4: return 'Q'; // queue, then stop
         default: return 'L'; // list (normal sequential)
     }
 }
@@ -1052,8 +1098,14 @@ void App::queue_add_selected_end() { queue_add_selected_impl(true); }
 void App::queue_add_selected_impl(bool at_end) {
     // A playlist row queues the whole playlist; that always appends (there is
     // no meaningful "next" for a block of tracks), for "a" and "e" alike.
-    if (list_source_ == ListSource::Playlist) { playlist_add_selected_to_queue(); return; }
-    if (list_source_ == ListSource::Folder) { status_line_ = "Enter opens the folder -- then add its tracks"; return; }
+    if (list_source_ == ListSource::Playlist) {
+        playlist_add_selected_to_queue();
+        return;
+    }
+    if (list_source_ == ListSource::Folder) {
+        status_line_ = "Enter opens the folder -- then add its tracks";
+        return;
+    }
     size_t list_len = (list_source_ == ListSource::Local) ? local_view_.size() : online_view_.size();
     if (list_len == 0 || selected_ < 0 || selected_ >= static_cast<int>(list_len)) return;
     QueueItem item;
@@ -1061,7 +1113,10 @@ void App::queue_add_selected_impl(bool at_end) {
         const auto& t = local_view_[selected_];
         item = {true, t.title, t.folder_artist, t.path, "", false, ""};
         std::string note;
-        if (!queue_pair_filter(item, &note)) { status_line_ = note; return; }   // (a video of a song is queued as the song)
+        if (!queue_pair_filter(item, &note)) {
+            status_line_ = note;
+            return;
+        } // (a video of a song is queued as the song)
     } else {
         const auto& r = online_view_[selected_];
         item = {false, r.title, r.uploader, {}, r.video_id, false, ""};
@@ -1092,18 +1147,24 @@ std::string App::queue_playlist(const std::string& name) {
     if (!pl) return "could not load \"" + name + "\"";
     int added = 0, skipped = 0, skipped_pairs = 0;
     for (auto& t : pl->tracks) {
-        if (t.missing) { ++skipped; continue; }
+        if (t.missing) {
+            ++skipped;
+            continue;
+        }
         QueueItem qi{true, t.title, t.artist, t.path, "", false, name};
-        if (!queue_pair_filter(qi)) { ++skipped_pairs; continue; }
+        if (!queue_pair_filter(qi)) {
+            ++skipped_pairs;
+            continue;
+        }
         queue_.push_back(std::move(qi));
         ++added;
     }
     if (added > 0) queue_added_at_ = std::chrono::steady_clock::now();
     clamp_queue_selected();
     queue_reveal(static_cast<int>(queue_.size()) - 1);
-    return "queued " + std::to_string(added) + " track" + (added == 1 ? "" : "s") + " from \"" + name + "\""
-         + (skipped > 0 ? " (" + std::to_string(skipped) + " missing, skipped)" : "")
-         + (skipped_pairs > 0 ? " (" + std::to_string(skipped_pairs) + " video" + (skipped_pairs == 1 ? "" : "s") + " of songs already queued, left out)" : "");
+    return "queued " + std::to_string(added) + " track" + (added == 1 ? "" : "s") + " from \"" + name + "\"" +
+        (skipped > 0 ? " (" + std::to_string(skipped) + " missing, skipped)" : "") +
+        (skipped_pairs > 0 ? " (" + std::to_string(skipped_pairs) + " video" + (skipped_pairs == 1 ? "" : "s") + " of songs already queued, left out)" : "");
 }
 
 void App::queue_remove_last() {
@@ -1124,7 +1185,11 @@ void App::queue_reveal(int idx) {
 }
 
 void App::clamp_queue_selected() {
-    if (queue_.empty()) { qst_.selected = 0; qst_.scroll = 0; return; }
+    if (queue_.empty()) {
+        qst_.selected = 0;
+        qst_.scroll = 0;
+        return;
+    }
     qst_.selected = std::clamp(qst_.selected, 0, static_cast<int>(queue_.size()) - 1);
     // queue_nav_rows() is the big overlay's row count while it is open, the
     // small pane's otherwise. The window is also kept inside the queue so
@@ -1152,14 +1217,17 @@ void App::queue_clear() {
     qst_.next_run = 0;
     clamp_queue_selected(); // empty queue -> cursor and scroll back to 0
     const std::string undo_key = hotkey_text("HKeyQueueUndoClear", "CTRL+SHIFT+Z");
-    log_event("queue cleared (" + std::to_string(n) + " track" + (n == 1 ? "" : "s") + " removed)"
-              + (undo_key == "-" ? std::string() : " -- " + undo_key + " undoes it"));
+    log_event("queue cleared (" + std::to_string(n) + " track" + (n == 1 ? "" : "s") + " removed)" +
+              (undo_key == "-" ? std::string() : " -- " + undo_key + " undoes it"));
 }
 
 // Ctrl+Shift+Z. Puts the last cleared queue back in FRONT of whatever was
 // queued since, then forgets the backup (single level).
 void App::queue_undo_clear() {
-    if (qst_.undo.empty()) { status_line_ = "nothing to undo -- the queue has not been cleared"; return; }
+    if (qst_.undo.empty()) {
+        status_line_ = "nothing to undo -- the queue has not been cleared";
+        return;
+    }
     const int n = static_cast<int>(qst_.undo.size());
     queue_.insert(queue_.begin(), qst_.undo.begin(), qst_.undo.end());
     qst_.undo.clear();
@@ -1175,15 +1243,12 @@ void App::queue_toggle_lock() {
     lock_toggled_at_ = std::chrono::steady_clock::now();
     qst_.next_run = 0;
     queue_reset_lap();
-    log_event(qst_.locked ? "queue locked: played tracks move to the end of the queue"
-                            : "queue unlocked: played tracks leave the queue");
+    log_event(qst_.locked ? "queue locked: played tracks move to the end of the queue" : "queue unlocked: played tracks leave the queue");
 }
 
 // The head of the queue is always what plays next, so a manual move only has
 // to end the current "a" run.
-void App::QueueState::queue_after_move(int /*from*/, int /*to*/) {
-    next_run = 0;
-}
+void App::QueueState::queue_after_move(int /*from*/, int /*to*/) { next_run = 0; }
 
 void App::queue_move_hovering(int dir) {
     if (queue_.empty()) return;
@@ -1204,10 +1269,13 @@ bool App::queue_playing_is_last() const {
 }
 
 void App::queue_shuffle_order() {
-    if (queue_.size() < 2) { status_line_ = "shuffle order: the queue needs at least two items"; return; }
+    if (queue_.size() < 2) {
+        status_line_ = "shuffle order: the queue needs at least two items";
+        return;
+    }
     size_t n = queue_.size();
     if (queue_playing_is_last()) --n;
-    qst_.shuffle_undo = queue_;   // one level of undo (SHIFT+u)
+    qst_.shuffle_undo = queue_; // one level of undo (SHIFT+u)
     qst_.shuffle_undo_sel = qst_.selected;
     std::random_device rd;
     std::mt19937 rng(rd());
@@ -1222,17 +1290,22 @@ void App::queue_shuffle_order() {
 // place behind the others, tracks that were removed or played are simply gone from it; the track that plays now (locked queue)
 // stays at the end. One level: the backup is forgotten afterwards.
 void App::queue_undo_shuffle() {
-    if (qst_.shuffle_undo.empty()) { status_line_ = "nothing to undo -- the queue has not been shuffled"; return; }
+    if (qst_.shuffle_undo.empty()) {
+        status_line_ = "nothing to undo -- the queue has not been shuffled";
+        return;
+    }
     auto key_of = [](const QueueItem& q) { return q.is_local ? "L" + path_utf8(q.local_path) : "V" + q.video_id; };
-    std::unordered_map<std::string, std::vector<int>> ranks;   // per track: its places in the old order (the first is used first)
+    std::unordered_map<std::string, std::vector<int>> ranks; // per track: its places in the old order (the first is used first)
     for (int i = static_cast<int>(qst_.shuffle_undo.size()) - 1; i >= 0; --i) ranks[key_of(qst_.shuffle_undo[static_cast<size_t>(i)])].push_back(i);
     const size_t n = queue_.size() - (queue_playing_is_last() ? 1 : 0);
     std::vector<std::pair<int, size_t>> order;
     for (size_t j = 0; j < n; ++j) {
         auto it = ranks.find(key_of(queue_[j]));
         int r;
-        if (it != ranks.end() && !it->second.empty()) { r = it->second.back(); it->second.pop_back(); }
-        else r = static_cast<int>(qst_.shuffle_undo.size() + j);   // new since the shuffle
+        if (it != ranks.end() && !it->second.empty()) {
+            r = it->second.back();
+            it->second.pop_back();
+        } else r = static_cast<int>(qst_.shuffle_undo.size() + j); // new since the shuffle
         order.emplace_back(r, j);
     }
     std::stable_sort(order.begin(), order.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
@@ -1270,9 +1343,17 @@ std::vector<PlaylistTrack> App::queue_local_tracks(int& skipped) const {
     std::vector<PlaylistTrack> tracks;
     skipped = 0;
     for (const auto& q : queue_) {
-        if (!q.is_local) { ++skipped; continue; }
+        if (!q.is_local) {
+            ++skipped;
+            continue;
+        }
         bool dup = false;
-        for (const auto& t : tracks) { if (t.path == q.local_path) { dup = true; break; } }
+        for (const auto& t : tracks) {
+            if (t.path == q.local_path) {
+                dup = true;
+                break;
+            }
+        }
         if (dup) continue;
         PlaylistTrack pt;
         pt.title = q.title;
@@ -1286,9 +1367,15 @@ std::vector<PlaylistTrack> App::queue_local_tracks(int& skipped) const {
 
 // The small overlay first (Mode::QueueToPlaylist); the work is queue_to_playlist_apply().
 void App::queue_to_playlist() {
-    if (queue_.empty()) { status_line_ = "the queue is empty -- nothing to save as a playlist"; return; }
+    if (queue_.empty()) {
+        status_line_ = "the queue is empty -- nothing to save as a playlist";
+        return;
+    }
     int skipped = 0;
-    if (queue_local_tracks(skipped).empty()) { status_line_ = "no local tracks in the queue (playlists hold local files only)"; return; }
+    if (queue_local_tracks(skipped).empty()) {
+        status_line_ = "no local tracks in the queue (playlists hold local files only)";
+        return;
+    }
     qtp_->track = false;
     qtp_->stage = 0;
     qtp_->choice = 0;
@@ -1303,19 +1390,40 @@ void App::queue_to_playlist() {
 // ---------------------------------------------------------------------
 
 void App::track_to_playlist() {
-    if (qst_.focus) { status_line_ = "focus the library pane first (TAB), then press this key on a track"; return; }
-    if (list_source_ == ListSource::Playlist) { status_line_ = "a playlist can't be added to a playlist -- pick a track"; return; }
-    if (list_source_ == ListSource::Folder) { status_line_ = "a folder can't be added to a playlist -- open it and pick a track"; return; }
+    if (qst_.focus) {
+        status_line_ = "focus the library pane first (TAB), then press this key on a track";
+        return;
+    }
+    if (list_source_ == ListSource::Playlist) {
+        status_line_ = "a playlist can't be added to a playlist -- pick a track";
+        return;
+    }
+    if (list_source_ == ListSource::Folder) {
+        status_line_ = "a folder can't be added to a playlist -- open it and pick a track";
+        return;
+    }
     const size_t len = (list_source_ == ListSource::Local) ? local_view_.size() : online_view_.size();
-    if (len == 0 || selected_ < 0 || selected_ >= static_cast<int>(len)) { status_line_ = "no track highlighted"; return; }
-    if (atp_busy_.load()) { status_line_ = "still downloading the last track for a playlist -- wait for it"; return; }
+    if (len == 0 || selected_ < 0 || selected_ >= static_cast<int>(len)) {
+        status_line_ = "no track highlighted";
+        return;
+    }
+    if (atp_busy_.load()) {
+        status_line_ = "still downloading the last track for a playlist -- wait for it";
+        return;
+    }
     AtpTrack t;
     if (list_source_ == ListSource::Local) {
         const auto& r = local_view_[static_cast<size_t>(selected_)];
-        t.title = r.title; t.artist = r.folder_artist; t.path = r.path; t.is_local = true;
+        t.title = r.title;
+        t.artist = r.folder_artist;
+        t.path = r.path;
+        t.is_local = true;
     } else {
         const auto& r = online_view_[static_cast<size_t>(selected_)];
-        t.title = r.title; t.artist = r.uploader; t.video_id = r.video_id; t.is_local = false;
+        t.title = r.title;
+        t.artist = r.uploader;
+        t.video_id = r.video_id;
+        t.is_local = false;
     }
     atp_track_ = std::move(t);
     qtp_->track = true;
@@ -1332,32 +1440,49 @@ void App::track_to_playlist() {
 void App::atp_add_file(const std::string& playlist, const std::string& title, const std::string& artist, const fs::path& file) {
     Playlist pl;
     bool existed = false;
-    if (auto loaded = PlaylistManager::load(playlists_dir(), playlist)) { pl = std::move(*loaded); existed = true; }
-    else pl.name = playlist;
+    if (auto loaded = PlaylistManager::load(playlists_dir(), playlist)) {
+        pl = std::move(*loaded);
+        existed = true;
+    } else pl.name = playlist;
     const std::string p = path_utf8(file);
     for (const auto& t : pl.tracks) {
-        if (t.path == p) { status_line_ = "\"" + title + "\" is already in \"" + playlist + "\""; return; }
+        if (t.path == p) {
+            status_line_ = "\"" + title + "\" is already in \"" + playlist + "\"";
+            return;
+        }
     }
     PlaylistTrack pt;
-    pt.title = title; pt.artist = artist; pt.path = p; pt.missing = false;
+    pt.title = title;
+    pt.artist = artist;
+    pt.path = p;
+    pt.missing = false;
     pl.tracks.push_back(std::move(pt));
     std::string err;
-    if (!PlaylistManager::save(playlists_dir(), pl, &err)) { status_line_ = "could not save \"" + playlist + "\": " + err; return; }
-    status_line_ = "added \"" + title + "\" to " + std::string(existed ? "" : "the new playlist ") + "\"" + playlist + "\" (" + std::to_string(pl.tracks.size()) + " tracks, saved)";
-    if (list_source_ == ListSource::Playlist) playlist_->view = filter_playlists(last_playlist_query_);   // a shown /p: list gets the new count
+    if (!PlaylistManager::save(playlists_dir(), pl, &err)) {
+        status_line_ = "could not save \"" + playlist + "\": " + err;
+        return;
+    }
+    status_line_ = "added \"" + title + "\" to " + std::string(existed ? "" : "the new playlist ") + "\"" + playlist + "\" (" +
+        std::to_string(pl.tracks.size()) + " tracks, saved)";
+    if (list_source_ == ListSource::Playlist) playlist_->view = filter_playlists(last_playlist_query_); // a shown /p: list gets the new count
 }
 
 void App::track_to_playlist_apply(const std::string& playlist) {
     mode_ = Mode::Browse;
     qtp_->track = false;
-    if (atp_track_.is_local) { atp_add_file(playlist, atp_track_.title, atp_track_.artist, atp_track_.path); return; }
+    if (atp_track_.is_local) {
+        atp_add_file(playlist, atp_track_.title, atp_track_.artist, atp_track_.path);
+        return;
+    }
     // An online track: download it into the download folder in the background, then add the file it became.
     status_line_ = "downloading \"" + atp_track_.title + "\" for \"" + playlist + "\" ...";
     atp_busy_ = true;
     AtpTrack t = atp_track_;
     spawn_bg("playlist download", [this, t, playlist]() {
         AtpJob job;
-        job.playlist = playlist; job.title = t.title; job.artist = t.artist;
+        job.playlist = playlist;
+        job.title = t.title;
+        job.artist = t.artist;
         std::string err;
         auto got = youtube_.resolve_by_id(t.video_id, t.title, t.artist, &err);
         if (!got) {
@@ -1371,7 +1496,8 @@ void App::track_to_playlist_apply(const std::string& playlist) {
             };
             if (got->from_cache && !inside(got->cached_path, dest_dir) && !inside(got->cached_path, cache_.cache_dir())) {
                 // already a file of the library (moved out of the download folder): that file goes into the playlist as it is -- no copy, and it is never removed
-                job.ok = true; job.file = got->cached_path;
+                job.ok = true;
+                job.file = got->cached_path;
                 std::lock_guard<std::mutex> lk(atp_mutex_);
                 atp_done_ = std::move(job);
                 atp_ready_ = true;
@@ -1380,16 +1506,22 @@ void App::track_to_playlist_apply(const std::string& playlist) {
             fs::create_directories(dest_dir, ec);
             std::string safe_name = got->title.empty() ? t.title : got->title;
             std::string safe_artist = got->artist.empty() ? t.artist : got->artist;
-            for (char& c : safe_name) if (c == '/' || c == '\\') c = '_';
-            for (char& c : safe_artist) if (c == '/' || c == '\\') c = '_';
+            for (char& c : safe_name)
+                if (c == '/' || c == '\\') c = '_';
+            for (char& c : safe_artist)
+                if (c == '/' || c == '\\') c = '_';
             const std::string stem = safe_artist.empty() ? safe_name : safe_name + " - " + safe_artist;
             const fs::path dest = dest_dir / path_from_utf8(stem + path_utf8(got->cached_path.extension()));
             if (fs::exists(dest, ec)) {
-                job.ok = true; job.file = dest;           // downloaded before: use that file
+                job.ok = true;
+                job.file = dest; // downloaded before: use that file
             } else {
                 fs::copy_file(got->cached_path, dest, fs::copy_options::overwrite_existing, ec);
                 if (ec) job.error = "could not save the download: " + ec.message();
-                else { job.ok = true; job.file = dest; }
+                else {
+                    job.ok = true;
+                    job.file = dest;
+                }
             }
             // the cache copy goes (the file lives in the download folder now) unless it is the track being played
             if (job.ok) {
@@ -1414,50 +1546,58 @@ void App::poll_pending_atp() {
         atp_ready_ = false;
     }
     atp_busy_ = false;
-    if (!job.ok) { status_line_ = job.error.empty() ? "download failed" : job.error; return; }
-    refresh_local_view();   // the new file is part of the library now
+    if (!job.ok) {
+        status_line_ = job.error.empty() ? "download failed" : job.error;
+        return;
+    }
+    refresh_local_view(); // the new file is part of the library now
     atp_add_file(job.playlist, job.title, job.artist, job.file);
 }
 
 void App::qtp_refresh() {
-    qtp_->view = filter_playlists(qtp_->query);   // empty query = all of them
+    qtp_->view = filter_playlists(qtp_->query); // empty query = all of them
     qtp_->selected = std::clamp(qtp_->selected, 0, std::max(0, static_cast<int>(qtp_->view.size()) - 1));
 }
 
 void App::queue_to_playlist_apply(const std::string& existing) {
     int skipped = 0;
     std::vector<PlaylistTrack> tracks = queue_local_tracks(skipped);
-    if (tracks.empty()) { status_line_ = "no local tracks in the queue (playlists hold local files only)"; return; }
+    if (tracks.empty()) {
+        status_line_ = "no local tracks in the queue (playlists hold local files only)";
+        return;
+    }
     const int n = static_cast<int>(tracks.size());
     const std::string skipped_note = skipped > 0 ? " (" + std::to_string(skipped) + " online skipped)" : std::string();
-    playlist_open_editor();           // fresh editor, tab 0
+    playlist_open_editor(); // fresh editor, tab 0
     if (existing.empty()) {
         playlist_->edit_tracks = std::move(tracks);
         resolve_playlist_tracks_async();
         playlist_->edit_track_selected = 0;
-        playlist_->edit_focus = 0;         // the name field
+        playlist_->edit_focus = 0; // the name field
         playlist_->edit_dirty = true;
-        playlist_->status = "queue -> playlist: " + std::to_string(n) + " track" + (n == 1 ? "" : "s") + skipped_note
-                         + " -- type a name, Ctrl+S saves";
+        playlist_->status = "queue -> playlist: " + std::to_string(n) + " track" + (n == 1 ? "" : "s") + skipped_note + " -- type a name, Ctrl+S saves";
         return;
     }
     playlist_load_into_editor(existing);
-    if (playlist_->edit_name != existing) return;   // could not be loaded: the status line says so
+    if (playlist_->edit_name != existing) return; // could not be loaded: the status line says so
     const int first_new = static_cast<int>(playlist_->edit_tracks.size());
     int added = 0;
     for (auto& t : tracks) {
         bool dup = false;
-        for (const auto& e : playlist_->edit_tracks) if (e.path == t.path) { dup = true; break; }
+        for (const auto& e : playlist_->edit_tracks)
+            if (e.path == t.path) {
+                dup = true;
+                break;
+            }
         if (dup) continue;
         playlist_->edit_tracks.push_back(std::move(t));
         ++added;
     }
     playlist_->edit_track_selected = std::min(first_new, std::max(0, static_cast<int>(playlist_->edit_tracks.size()) - 1));
-    playlist_->edit_focus = 2;          // the track list, on the first added track
+    playlist_->edit_focus = 2; // the track list, on the first added track
     playlist_->edit_dirty = added > 0;
-    playlist_->status = "queue -> \"" + existing + "\": " + std::to_string(added) + " track" + (added == 1 ? "" : "s") + " added"
-                     + (n - added > 0 ? ", " + std::to_string(n - added) + " already in it" : std::string()) + skipped_note
-                     + (added > 0 ? " -- Ctrl+S saves" : "");
+    playlist_->status = "queue -> \"" + existing + "\": " + std::to_string(added) + " track" + (added == 1 ? "" : "s") + " added" +
+        (n - added > 0 ? ", " + std::to_string(n - added) + " already in it" : std::string()) + skipped_note + (added > 0 ? " -- Ctrl+S saves" : "");
 }
 
 // Word-wraps `text` into lines of at most `width` columns (a longer single word is cut).
@@ -1468,8 +1608,11 @@ std::vector<std::string> wrap_words(const std::string& text, int width) {
     while (i <= text.size()) {
         const size_t j = text.find(' ', i);
         std::string word = text.substr(i, j == std::string::npos ? std::string::npos : j - i);
-        while (width > 0 && display_width(word) > width) {      // one word longer than the line: cut it
-            if (!cur.empty()) { out.push_back(cur); cur.clear(); }
+        while (width > 0 && display_width(word) > width) { // one word longer than the line: cut it
+            if (!cur.empty()) {
+                out.push_back(cur);
+                cur.clear();
+            }
             const std::string head = truncate_str(word, width);
             if (head.empty()) break;
             out.push_back(head);
@@ -1477,7 +1620,10 @@ std::vector<std::string> wrap_words(const std::string& text, int width) {
         }
         if (cur.empty()) cur = word;
         else if (display_width(cur) + 1 + display_width(word) <= width) cur += " " + word;
-        else { out.push_back(cur); cur = word; }
+        else {
+            out.push_back(cur);
+            cur = word;
+        }
         if (j == std::string::npos) break;
         i = j + 1;
     }
@@ -1486,13 +1632,15 @@ std::vector<std::string> wrap_words(const std::string& text, int width) {
 }
 
 
-
 void App::start_local_track(const LocalTrack& track) {
-    queue_item_playing_ = false;   // (play_queue_item() sets it again when the queue started this one)
+    queue_item_playing_ = false; // (play_queue_item() sets it again when the queue started this one)
     const std::string playlist_ctx = std::move(current_.pending_queue_playlist);
     current_.pending_queue_playlist.clear();
     current_.pending_play_only = current_.pending_video = false;
-    if (load_in_progress_.load()) { status_line_ = "still loading the previous track ..."; return; }
+    if (load_in_progress_.load()) {
+        status_line_ = "still loading the previous track ...";
+        return;
+    }
     current_.load_playlist_ctx = playlist_ctx;
     current_.load_play_only = current_.load_video = false;
     fs::path parent = track.path.parent_path().filename();
@@ -1504,8 +1652,7 @@ void App::start_local_track(const LocalTrack& track) {
     // as "Location". Pass "" instead: probe_metadata() already falls back
     // to "-" when there's no real artist tag, same as start_online_track
     // does for YouTube tracks below.
-    launch_load_async(track.path, track.title, "",
-                       path_utf8(parent) + "/", /*is_local=*/true, /*video_id=*/"");
+    launch_load_async(track.path, track.title, "", path_utf8(parent) + "/", /*is_local=*/true, /*video_id=*/"");
 }
 
 void App::start_online_track(const OnlineResult& result) {
@@ -1514,7 +1661,10 @@ void App::start_online_track(const OnlineResult& result) {
     current_.pending_queue_playlist.clear();
     const bool play_only = current_.pending_play_only, want_video = current_.pending_video;
     current_.pending_play_only = current_.pending_video = false;
-    if (load_in_progress_.load()) { status_line_ = "still loading the previous track ..."; return; }
+    if (load_in_progress_.load()) {
+        status_line_ = "still loading the previous track ...";
+        return;
+    }
     current_.load_playlist_ctx = playlist_ctx;
     current_.load_play_only = play_only;
     current_.load_video = want_video;
@@ -1522,9 +1672,8 @@ void App::start_online_track(const OnlineResult& result) {
     // (which usually contains "Artist - Song Name" perfectly), instead of appending the channel name.
     // where it comes from (the meta data panel's Location; also what the download key looks at)
     const std::string& id = result.video_id;
-    const char* where = id.find("soundcloud.com") != std::string::npos ? "soundcloud"
-                      : id.find("bandcamp.com") != std::string::npos ? "bandcamp" : "youtube";
+    const char* where = id.find("soundcloud.com") != std::string::npos ? "soundcloud" : id.find("bandcamp.com") != std::string::npos ? "bandcamp" : "youtube";
     launch_load_async({}, result.title, "", where, /*is_local=*/false, result.video_id);
 }
 
-} // namespace muisc
+} // namespace mousiki

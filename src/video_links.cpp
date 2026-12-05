@@ -12,7 +12,7 @@
 #include "path_utf8.h"
 #include "settings.h"
 
-namespace muisc {
+namespace mousiki {
 namespace fs = std::filesystem;
 
 struct VideoLinks::Impl {
@@ -53,13 +53,20 @@ void VideoLinks::save_locked() const {
     fs::path f = d_->file.empty() ? config_path().parent_path() / "video_links.txt" : d_->file;
     std::error_code ec;
     fs::create_directories(f.parent_path(), ec);
-    if (d_->links.empty()) { fs::remove(f, ec); return; }
+    if (d_->links.empty()) {
+        fs::remove(f, ec);
+        return;
+    }
     fs::path tmp = f;
     tmp += ".tmp";
     {
         std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
         for (const auto& kv : d_->links) out << kv.first << '\t' << kv.second << '\n';
-        if (!out.good()) { out.close(); fs::remove(tmp, ec); return; }
+        if (!out.good()) {
+            out.close();
+            fs::remove(tmp, ec);
+            return;
+        }
     }
     durable_rename(tmp, f, ec);
     if (ec) fs::remove(tmp, ec);
@@ -102,7 +109,8 @@ std::vector<std::string> VideoLinks::tracks_for(const std::string& video) const 
     std::lock_guard<std::mutex> lk(d_->m);
     if (!d_->loaded) const_cast<VideoLinks*>(this)->load_locked();
     std::vector<std::string> out;
-    for (const auto& kv : d_->links) if (kv.second == video && kv.second != "-") out.push_back(kv.first);
+    for (const auto& kv : d_->links)
+        if (kv.second == video && kv.second != "-") out.push_back(kv.first);
     return out;
 }
 
@@ -110,7 +118,8 @@ std::vector<std::pair<std::string, std::string>> VideoLinks::all() const {
     std::lock_guard<std::mutex> lk(d_->m);
     if (!d_->loaded) const_cast<VideoLinks*>(this)->load_locked();
     std::vector<std::pair<std::string, std::string>> out;
-    for (const auto& kv : d_->links) if (kv.second != "-") out.push_back(kv);
+    for (const auto& kv : d_->links)
+        if (kv.second != "-") out.push_back(kv);
     return out;
 }
 
@@ -146,7 +155,8 @@ int VideoLinks::rename_paths(const std::vector<std::pair<std::string, std::strin
     std::map<std::string, std::string> out;
     int changed = 0;
     auto map_one = [&](const std::string& p) {
-        for (const auto& r : renames) if (r.first == p) return r.second;
+        for (const auto& r : renames)
+            if (r.first == p) return r.second;
         return p;
     };
     for (const auto& kv : d_->links) {
@@ -154,7 +164,10 @@ int VideoLinks::rename_paths(const std::vector<std::pair<std::string, std::strin
         if (t != kv.first || v != kv.second) ++changed;
         out[t] = v;
     }
-    if (changed) { d_->links = std::move(out); save_locked(); }
+    if (changed) {
+        d_->links = std::move(out);
+        save_locked();
+    }
     return changed;
 }
 
@@ -162,7 +175,9 @@ int VideoLinks::rename_folder(const std::string& from, const std::string& to) {
     if (from.empty() || from == to) return 0;
     std::lock_guard<std::mutex> lk(d_->m);
     if (!d_->loaded) load_locked();
-    auto below = [&](const std::string& p) { return p.size() > from.size() && p.compare(0, from.size(), from) == 0 && (p[from.size()] == '/' || p[from.size()] == '\\'); };
+    auto below = [&](const std::string& p) {
+        return p.size() > from.size() && p.compare(0, from.size(), from) == 0 && (p[from.size()] == '/' || p[from.size()] == '\\');
+    };
     std::map<std::string, std::string> out;
     int changed = 0;
     for (const auto& kv : d_->links) {
@@ -172,7 +187,10 @@ int VideoLinks::rename_folder(const std::string& from, const std::string& to) {
         if (t != kv.first || v != kv.second) ++changed;
         out[t] = v;
     }
-    if (changed) { d_->links = std::move(out); save_locked(); }
+    if (changed) {
+        d_->links = std::move(out);
+        save_locked();
+    }
     return changed;
 }
 
@@ -217,4 +235,4 @@ int VideoLinks::mend_tracks(const std::vector<std::string>& existing_tracks) {
     return changed;
 }
 
-}  // namespace muisc
+}  // namespace mousiki

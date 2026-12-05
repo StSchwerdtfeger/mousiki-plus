@@ -2,7 +2,7 @@
 #include "test_framework.h"
 #include "settings.h"
 
-using namespace muisc;
+using namespace mousiki;
 
 TEST(same_folder_path_ignores_spelling) {
     CHECK(same_folder_path("/a/b", "/a/b/"));

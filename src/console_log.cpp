@@ -13,7 +13,7 @@
 #include <fstream>
 #include <sstream>
 
-namespace muisc {
+namespace mousiki {
 
 static fs::path log_dir() {
     const char* home = std::getenv("HOME");
@@ -22,7 +22,7 @@ static fs::path log_dir() {
     // would re-read those bytes as ANSI, so a user profile with a
     // non-ASCII name produced a garbled base directory.
     fs::path base = home ? path_from_utf8(home) : fs::path(".");
-    return muisc::app_dirs::cache() / "logs";
+    return mousiki::app_dirs::cache() / "logs";
 }
 
 static std::string now_hms() {
@@ -74,8 +74,8 @@ void ConsoleLog::init(LogVerbosity level) {
 
     // A fresh file for this session.
     std::ofstream out(log_path_, std::ios::trunc);
-    const std::string head = "===== mousiki session started " + now_hms() + " (level=" +
-                             std::string(level_ == LogVerbosity::Verbose ? "verbose" : "basic") + ") =====";
+    const std::string head =
+        "===== mousiki session started " + now_hms() + " (level=" + std::string(level_ == LogVerbosity::Verbose ? "verbose" : "basic") + ") =====";
     if (out.is_open()) out << head << "\n";
     lines_.push_back(head);
 }
@@ -92,8 +92,7 @@ LogVerbosity ConsoleLog::toggle_level() {
         level_ = level_ == LogVerbosity::Verbose ? LogVerbosity::Basic : LogVerbosity::Verbose;
         now = level_;
     }
-    log_basic(now == LogVerbosity::Verbose ? "verbose log: on for this session (internal and OS-level events are logged too)"
-                                           : "verbose log: off");
+    log_basic(now == LogVerbosity::Verbose ? "verbose log: on for this session (internal and OS-level events are logged too)" : "verbose log: off");
     return now;
 }
 
@@ -172,4 +171,4 @@ std::vector<std::string> ConsoleLog::lines() const {
     return all;
 }
 
-} // namespace muisc
+} // namespace mousiki

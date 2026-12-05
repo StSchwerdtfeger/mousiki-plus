@@ -24,11 +24,12 @@
 #include "meta_editor.h"
 #include "metadata_probe.h"
 
-namespace muisc {
+namespace mousiki {
 
 
 // The sound of a video file as an mp3 (ffmpeg) in `dir` (src/app_videosearch.cpp); "" and `err` set when it fails.
-std::string video_make_mp3_file(const std::string& video, const std::filesystem::path& dir, const std::string& base, const std::string& title, std::string& err);
+std::string video_make_mp3_file(const std::string& video, const std::filesystem::path& dir, const std::string& base, const std::string& title,
+                                std::string& err);
 
 
 // When a file arrived in the library (later of modification and creation / change time); 0 when unreadable. app_history.cpp.
@@ -36,13 +37,10 @@ long long file_added_time(const fs::path& p);
 
 // Worker-thread exception guard: whatever a background task throws is turned into a log line and that task alone fails
 // (an exception that escapes a std::thread would call std::terminate() and end the whole program).
-template <class F>
-inline void run_guarded(const char* what, F&& body) noexcept {
+template <class F> inline void run_guarded(const char* what, F&& body) noexcept {
     try {
         body();
-    } catch (const std::exception& e) {
-        ConsoleLog::instance().log_basic(std::string("internal error in ") + what + ": " + e.what());
-    } catch (...) {
+    } catch (const std::exception& e) { ConsoleLog::instance().log_basic(std::string("internal error in ") + what + ": " + e.what()); } catch (...) {
         ConsoleLog::instance().log_basic(std::string("internal error in ") + what + " (unknown exception)");
     }
 }
@@ -74,19 +72,18 @@ std::string legend_colored(const Settings& s, const std::string& text);
 std::string paint_legend(const Settings& s, const std::vector<LegendRow>& rows, size_t i, const std::string& border, int pad_to, bool fade);
 std::string change_sgr(const Settings& s);
 // The tab strip of a menu overlay: two lines (the top border with the title and the tabs, the line below).
-std::pair<std::string, std::string> menu_tab_strip(int W, const std::string& title, const std::vector<std::string>& labels,
-                                                   int cur, const std::string& top_ansi, const std::string& bot_ansi,
-                                                   const std::string& corner_ul, const std::string& corner_ur,
-                                                   const std::string& vertical, int min_inner = 0,
-                                                   const std::string& line2 = "", int line2_cols = 0,
-                                                   const std::string& tab_cur = "", const std::string& tab_oth = "");
+std::pair<std::string, std::string> menu_tab_strip(int W, const std::string& title, const std::vector<std::string>& labels, int cur,
+                                                   const std::string& top_ansi, const std::string& bot_ansi, const std::string& corner_ul,
+                                                   const std::string& corner_ur, const std::string& vertical, int min_inner = 0, const std::string& line2 = "",
+                                                   int line2_cols = 0, const std::string& tab_cur = "", const std::string& tab_oth = "");
 // Word-wraps one lyric line to `width` columns with the words already sung highlighted (defined in app.cpp).
 fs::path find_preview_video();   // scripts/preview_video.mp4 next to the program (the Settings preview of Use Video)
 std::vector<std::string> render_lyric_line_wrapped(const LyricLine& line, double elapsed, int width, bool is_active, const Settings& settings);
 // The rows of the lyric block of line `act`: mode 1 the lyric line, 2 the lyric line and its translation under it, 3 the translation only.
 // `tr` (one text per line of `lines`, may be null) is shown the way the lyrics are: its letters / words appear while the line is sung (spread over the
 // line's time), not as a dark line. A line without a translation shows its lyric line.
-std::vector<std::string> lyric_translation_rows(const std::vector<LyricLine>& lines, const std::vector<std::string>* tr, int act, double lt, int width, int mode, const Settings& settings);
+std::vector<std::string> lyric_translation_rows(const std::vector<LyricLine>& lines, const std::vector<std::string>* tr, int act, double lt, int width,
+                                                int mode, const Settings& settings);
 // A key as it is shown to the user ("ALT+L" -> the label of this platform), and word wrapping for the help texts (app.cpp).
 std::string pretty_key(const std::string& k);
 std::vector<std::string> wrap_words(const std::string& text, int width);
@@ -108,7 +105,8 @@ std::string normalize_hotkey_string(std::string s);   // what was typed into a k
 // Floating-panel legends (defined here so every panel file uses the same ones; used by the EQ / oscilloscope / spectrogram panels and the
 // audio book tag editor).
 // A bottom border with its text centred in it (the dashes are split evenly on both sides).
-std::vector<std::string> video_download_args(const std::string& id, const std::filesystem::path& dir, const std::string& base_name, int max_height);   // the yt-dlp command of a video download (app_videosearch.cpp)
+std::vector<std::string> video_download_args(const std::string& id, const std::filesystem::path& dir, const std::string& base_name,
+                                             int max_height);   // the yt-dlp command of a video download (app_videosearch.cpp)
 inline std::string centred_bottom(const Settings& s, int W, const std::string& text, const std::string& colour) {
     const std::string t = " " + truncate_str(text, W - 6) + " ";
     const int dashes = std::max(0, W - 2 - display_width(t));
@@ -128,15 +126,15 @@ constexpr int kMaxTermCols = 1000;
 // border line (rows/2 rows inside the panel, the rest hanging below it), so the block is centred on that line. `inside(text)` makes
 // a framed row, `bottom(text)` the bottom border carrying a text.
 template <class Inside, class Bottom>
-void push_legend_block(std::vector<std::string>& lines, int W, const std::string& colour, const std::vector<std::string>& rows,
-                       Inside inside, Bottom bottom) {
+void push_legend_block(std::vector<std::string>& lines, int W, const std::string& colour, const std::vector<std::string>& rows, Inside inside, Bottom bottom) {
     const size_t before = rows.size() / 2;
     for (size_t i = 0; i < before; ++i) lines.push_back(inside(rows[i]));
     lines.push_back(bottom(rows[before]));
     for (size_t i = before + 1; i < rows.size(); ++i) {
         const std::string tx = truncate_str(rows[i], W - 4);
         const int left = std::max(0, (W - display_width(tx)) / 2);
-        lines.push_back(colour + std::string(static_cast<size_t>(left), ' ') + tx + std::string(static_cast<size_t>(std::max(0, W - left - display_width(tx))), ' ') + "\x1b[0m");
+        lines.push_back(colour + std::string(static_cast<size_t>(left), ' ') + tx +
+                        std::string(static_cast<size_t>(std::max(0, W - left - display_width(tx))), ' ') + "\x1b[0m");
     }
 }
 
@@ -155,7 +153,7 @@ struct Framer {
 
 // mm:ss, or h:mm:ss from an hour on
 inline std::string clock_text(double sec) {
-    const long long t = static_cast<long long>(std::min(1e9, std::max(0.0, sec)) + 0.5);   // (min / max keep a huge figure from a file out of the integer cast)
+    const long long t = static_cast<long long>(std::min(1e9, std::max(0.0, sec)) + 0.5); // (min / max keep a huge figure from a file out of the integer cast)
     char b[32];
     if (t >= 3600) std::snprintf(b, sizeof b, "%lld:%02lld:%02lld", t / 3600, (t / 60) % 60, t % 60);
     else std::snprintf(b, sizeof b, "%02lld:%02lld", t / 60, t % 60);
@@ -164,16 +162,18 @@ inline std::string clock_text(double sec) {
 
 
 // ---- small helpers shared by the files that were split out of app.cpp ----
-inline bool contains_ci(const std::string& hay, const std::string& needle) {
-    return ascii_lower_str(hay).find(ascii_lower_str(needle)) != std::string::npos;
-}
+inline bool contains_ci(const std::string& hay, const std::string& needle) { return ascii_lower_str(hay).find(ascii_lower_str(needle)) != std::string::npos; }
 
 inline std::string fmt_mmss(double seconds) {
-    if (!(seconds >= 0)) return "--:--";   // (also a NaN)
-    int total = static_cast<int>(std::min(seconds, 5.9e6));   // (a huge figure from a file stays out of the integer cast)
+    if (!(seconds >= 0)) return "--:--"; // (also a NaN)
+    int total = static_cast<int>(std::min(seconds, 5.9e6)); // (a huge figure from a file stays out of the integer cast)
     std::ostringstream oss;
-    oss.width(2); oss.fill('0'); oss << (total / 60) << ":";
-    oss.width(2); oss.fill('0'); oss << (total % 60);
+    oss.width(2);
+    oss.fill('0');
+    oss << (total / 60) << ":";
+    oss.width(2);
+    oss.fill('0');
+    oss << (total % 60);
     return oss.str();
 }
 
@@ -222,19 +222,28 @@ inline int local_query_scope(const std::string& query, std::string& rest) {
 inline int online_prefix(const std::string& buf, size_t& len) {
     std::string l = buf.substr(0, 3);
     for (char& c : l) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    if (l.compare(0, 3, "sc:") == 0) { len = 3; return 1; }
-    if (l.compare(0, 2, "y:") == 0) { len = 2; return 0; }
-    if (l.compare(0, 2, "b:") == 0) { len = 2; return 2; }
+    if (l.compare(0, 3, "sc:") == 0) {
+        len = 3;
+        return 1;
+    }
+    if (l.compare(0, 2, "y:") == 0) {
+        len = 2;
+        return 0;
+    }
+    if (l.compare(0, 2, "b:") == 0) {
+        len = 2;
+        return 2;
+    }
     return -1;
 }
 
 // Oscilloscope / spectrogram colours and parameters (app_panels.cpp)
 void osci_palette_rgb(const Settings& s, int id, float t, int& r, int& g, int& b);
 void spectro_gradient_from(const Settings& st);
-VideoFxGradient video_fx_gradient(const Settings& st);   // the visualizer gradient (left / centre / right) for the video look "gradient"
+VideoFxGradient video_fx_gradient(const Settings& st); // the visualizer gradient (left / centre / right) for the video look "gradient"
 std::string osci_rgb_seq(int r, int g, int b, float k);
 std::string osci_dim_ansi(const std::string& ansi, float k);
-OscilloscopeVisualizer::Params osci_scope_params(const Settings& s, double dt, int style = -1);   // style: 0 braille, 1 image, -1 the one in use
+OscilloscopeVisualizer::Params osci_scope_params(const Settings& s, double dt, int style = -1); // style: 0 braille, 1 image, -1 the one in use
 // The pending meta-editor edits laid over the metadata of a file (app_panels.cpp); the tags of one file read without ffprobe (app_rowmeta.cpp)
 void overlay_meta_entry(TrackMetadata& md, const MetaEditEntry& e, const fs::path& cur);
 RowMeta try_native_row_meta(const fs::path& path);
@@ -243,4 +252,4 @@ bool fo_is_under(const fs::path& dir, const fs::path& root);
 fs::path fo_normal_root(const std::string& s);
 std::string fo_name_of(const std::string& p);
 
-} // namespace muisc
+} // namespace mousiki

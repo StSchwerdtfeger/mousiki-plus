@@ -25,7 +25,7 @@ RadioApp::RadioApp() {
     ui.model.shuffle = cfg.playback_shuffle;
     // Where the stations / presets / station lists live: ~/.config/mousiki by default, or what the PATHS tab says.
     storage = resolve_storage_paths(cfg);
-    set_storage_files(muisc::path_utf8(storage.stations_file), muisc::path_utf8(storage.lists_file), muisc::path_utf8(storage.presets_file));
+    set_storage_files(mousiki::path_utf8(storage.stations_file), mousiki::path_utf8(storage.lists_file), mousiki::path_utf8(storage.presets_file));
     load_storage();
     ui.refilter();
     ui.refilter_menu();
@@ -38,277 +38,377 @@ RadioApp::RadioApp() {
     // Timeshift buffer (pause / rewind): a ring file in the cache folder, sized by the GENERAL tab's "Timeshift buffer".
     const char* ts_home = std::getenv("HOME");
     if (!ts_home || !*ts_home) ts_home = std::getenv("USERPROFILE");
-    timeshift_file = muisc::path_utf8(muisc::app_dirs::cache() / "radio_timeshift.pcm");
+    timeshift_file = mousiki::path_utf8(mousiki::app_dirs::cache() / "radio_timeshift.pcm");
     apply_timeshift();
     rhist.open(storage.history_dir);
     yt.set_download_dir(storage.download_dir);
     // (MOUSIKI_RADIO_SEED: a fixed seed for the tests, so that "shuffle" picks the same stations every time)
-    rng.seed(std::getenv("MOUSIKI_RADIO_SEED") ? static_cast<unsigned>(muisc::atoi_safe(std::getenv("MOUSIKI_RADIO_SEED"))) : std::random_device{}());
+    rng.seed(std::getenv("MOUSIKI_RADIO_SEED") ? static_cast<unsigned>(mousiki::atoi_safe(std::getenv("MOUSIKI_RADIO_SEED"))) : std::random_device{}());
 }
 
 // The headless modes (--dump ..., --selftest) print one frame, or run for a few seconds, and end the program: one method each (headless_*).
 // --dump
 int RadioApp::headless_dump(int argc, char** argv) {
-    (void)argc; (void)argv;
-        apply_test_size(ui.model);
-        auto frame = render_radio_frame(ui.model, engine.status(), engine, cfg);
-        print_plain(frame);
-        return check_geometry(frame, ui.model) ? 0 : 2;
+    (void)argc;
+    (void)argv;
+    apply_test_size(ui.model);
+    auto frame = render_radio_frame(ui.model, engine.status(), engine, cfg);
+    print_plain(frame);
+    return check_geometry(frame, ui.model) ? 0 : 2;
 }
 
 // --dump-menu
 int RadioApp::headless_dump_menu(int argc, char** argv) {
-    (void)argc; (void)argv;
+    (void)argc;
+    (void)argv;
         // The PRESETS menu as plain text; an optional second argument is typed into its search box.
-        apply_test_size(ui.model);
+    apply_test_size(ui.model);
         // --dump-menu [text] [p|new|rename]: text goes into the station search; "p" puts it into the preset
         // search instead; "new" / "rename" show the name overlay with `text` typed into it.
-        ui.model.menu.open = true;
-        const std::string how = argc > 3 ? argv[3] : "";
-        if (argc > 2 && how == "p") {
-            ui.model.menu.psearch = argv[2]; ui.model.menu.target = SearchTarget::Presets; ui.refilter_presets();
-        } else if (argc > 2 && (how == "new" || how == "rename")) {
-            ui.model.menu.focus = MenuFocus::Presets;
-            ui.model.menu.name.open = true;
-            ui.model.menu.name.rename = how == "rename";
-            ui.model.menu.name.target = ui.model.bank_active;
-            ui.model.menu.name.text = argv[2];
-        } else if (argc > 2) { ui.model.menu.search = argv[2]; ui.refilter_menu(); }
-        ui.model.menu.search_edit.to_end(ui.model.menu.search);
-        ui.model.menu.psearch_edit.to_end(ui.model.menu.psearch);
-        ui.model.menu.name.edit.to_end(ui.model.menu.name.text);
-        auto frame = render_radio_frame(ui.model, engine.status(), engine, cfg);
-        print_plain(frame);
-        return check_geometry(frame, ui.model) ? 0 : 2;
+    ui.model.menu.open = true;
+    const std::string how = argc > 3 ? argv[3] : "";
+    if (argc > 2 && how == "p") {
+        ui.model.menu.psearch = argv[2];
+        ui.model.menu.target = SearchTarget::Presets;
+        ui.refilter_presets();
+    } else if (argc > 2 && (how == "new" || how == "rename")) {
+        ui.model.menu.focus = MenuFocus::Presets;
+        ui.model.menu.name.open = true;
+        ui.model.menu.name.rename = how == "rename";
+        ui.model.menu.name.target = ui.model.bank_active;
+        ui.model.menu.name.text = argv[2];
+    } else if (argc > 2) {
+        ui.model.menu.search = argv[2];
+        ui.refilter_menu();
+    }
+    ui.model.menu.search_edit.to_end(ui.model.menu.search);
+    ui.model.menu.psearch_edit.to_end(ui.model.menu.psearch);
+    ui.model.menu.name.edit.to_end(ui.model.menu.name.text);
+    auto frame = render_radio_frame(ui.model, engine.status(), engine, cfg);
+    print_plain(frame);
+    return check_geometry(frame, ui.model) ? 0 : 2;
 }
 
 // --dump-lists
 int RadioApp::headless_dump_lists(int argc, char** argv) {
-    (void)argc; (void)argv;
+    (void)argc;
+    (void)argv;
         // The STATION LISTS menu with sample data (never touches stationlists.txt): tab 1, tab 2 ("2") or the
         // unsaved-changes prompt ("prompt").
-        apply_test_size(ui.model);
-        const std::string how = argc > 2 ? argv[2] : "";
-        ListMenuModel& lm = ui.model.lmenu;
-        lm.open = true;
-        lm.name = "Morning drive";
-        lm.name_edit.to_end(lm.name);
-        for (size_t i = 0; i < ui.stations.size() && i < 4; i += 2) lm.items.push_back(static_cast<int>(i));
-        lm.dirty = how == "prompt";
-        lm.confirm_exit = how == "prompt";
-        lm.focus = ListFocus::Stations;
-        lm.sort_az = true;
-        StationList a; a.name = "Morning drive"; a.items = lm.items;
-        StationList b; b.name = "Chill"; b.items = {1, 2};
-        StationList c; c.name = "Test signals"; c.items = {4, 5, 6};
-        ui.model.lists = {a, b, c};
-        if (how == "2") lm.tab = 1;
-        ui.refilter_lists_stations();
-        ui.refilter_saved_lists();
-        auto frame = render_radio_frame(ui.model, engine.status(), engine, cfg);
-        print_plain(frame);
-        return check_geometry(frame, ui.model) ? 0 : 2;
+    apply_test_size(ui.model);
+    const std::string how = argc > 2 ? argv[2] : "";
+    ListMenuModel& lm = ui.model.lmenu;
+    lm.open = true;
+    lm.name = "Morning drive";
+    lm.name_edit.to_end(lm.name);
+    for (size_t i = 0; i < ui.stations.size() && i < 4; i += 2) lm.items.push_back(static_cast<int>(i));
+    lm.dirty = how == "prompt";
+    lm.confirm_exit = how == "prompt";
+    lm.focus = ListFocus::Stations;
+    lm.sort_az = true;
+    StationList a;
+    a.name = "Morning drive";
+    a.items = lm.items;
+    StationList b;
+    b.name = "Chill";
+    b.items = {1, 2};
+    StationList c;
+    c.name = "Test signals";
+    c.items = {4, 5, 6};
+    ui.model.lists = {a, b, c};
+    if (how == "2") lm.tab = 1;
+    ui.refilter_lists_stations();
+    ui.refilter_saved_lists();
+    auto frame = render_radio_frame(ui.model, engine.status(), engine, cfg);
+    print_plain(frame);
+    return check_geometry(frame, ui.model) ? 0 : 2;
 }
 
 // --dump-stations
 int RadioApp::headless_dump_stations(int argc, char** argv) {
-    (void)argc; (void)argv;
+    (void)argc;
+    (void)argv;
         // The big STATIONS overlay: --dump-stations [search [add|edit|delete]]
-        apply_test_size(ui.model);
-        ui.model.stov.open = true;
-        if (argc > 2) { ui.model.search = argv[2]; ui.refilter(); }
-        const std::string how = argc > 3 ? argv[3] : "";
-        if (how == "add") { ui.model.stov.add_open = true; ui.model.stov.add_url = "https://example.org/stream.mp3"; ui.model.stov.add_edit[0].to_end(ui.model.stov.add_url); }
-        if (how == "edit" && !ui.stations.empty()) {
-            StationsOverlay& so = ui.model.stov;
-            const Station& st0 = ui.stations[0];
-            so.edit_open = true; so.edit_idx = 0;
-            const std::string v[StationsOverlay::kEditFields] = {st0.name, st0.preset_name, st0.url, st0.genre, st0.country, st0.codec_hint, std::to_string(st0.bitrate_hint)};
-            for (int f = 0; f < StationsOverlay::kEditFields; ++f) { so.edit_text[f] = v[f]; so.edit_ed[f].to_end(v[f]); }
+    apply_test_size(ui.model);
+    ui.model.stov.open = true;
+    if (argc > 2) {
+        ui.model.search = argv[2];
+        ui.refilter();
+    }
+    const std::string how = argc > 3 ? argv[3] : "";
+    if (how == "add") {
+        ui.model.stov.add_open = true;
+        ui.model.stov.add_url = "https://example.org/stream.mp3";
+        ui.model.stov.add_edit[0].to_end(ui.model.stov.add_url);
+    }
+    if (how == "edit" && !ui.stations.empty()) {
+        StationsOverlay& so = ui.model.stov;
+        const Station& st0 = ui.stations[0];
+        so.edit_open = true;
+        so.edit_idx = 0;
+        const std::string v[StationsOverlay::kEditFields] = {
+            st0.name, st0.preset_name, st0.url, st0.genre, st0.country, st0.codec_hint, std::to_string(st0.bitrate_hint)};
+        for (int f = 0; f < StationsOverlay::kEditFields; ++f) {
+            so.edit_text[f] = v[f];
+            so.edit_ed[f].to_end(v[f]);
         }
-        if (how == "delete" && !ui.stations.empty()) ui.model.stov.del_idx = 0;
-        auto frame = render_radio_frame(ui.model, engine.status(), engine, cfg);
-        print_plain(frame);
-        return check_geometry(frame, ui.model) ? 0 : 2;
+    }
+    if (how == "delete" && !ui.stations.empty()) ui.model.stov.del_idx = 0;
+    auto frame = render_radio_frame(ui.model, engine.status(), engine, cfg);
+    print_plain(frame);
+    return check_geometry(frame, ui.model) ? 0 : 2;
 }
 
 // --dump-history
 int RadioApp::headless_dump_history(int argc, char** argv) {
-    (void)argc; (void)argv;
+    (void)argc;
+    (void)argv;
         // The LISTENING HISTORY: --dump-history [tab 0-2 [yt]]  (reads the real history folder; "yt" shows the overlay with sample results)
-        apply_test_size(ui.model);
-        HistoryModel& hm = ui.model.hmenu;
-        hm.open = true; hm.hist = &rhist; hm.now = static_cast<long long>(std::time(nullptr));
-        hm.tab = std::clamp(argc > 2 ? muisc::atoi_safe(argv[2]) : 0, 0, 2);
-        if (argc > 3 && std::string(argv[3]) == "yt") {
-            hm.yt_open = true; hm.yt_text = "Daft Punk One More Time"; hm.yt_edit.to_end(hm.yt_text); hm.yt_in_field = false;
-            hm.yt_dir = muisc::path_utf8(storage.download_dir); hm.yt.searched = true;
-            const char* titles[4] = {"Daft Punk - One More Time (Official Video)", "One More Time", "Daft Punk - One More Time (Live)", "One More Time (Radio Edit)"};
-            for (int i = 0; i < 4; ++i) {
-                YtItem it; it.video_id = "id" + std::to_string(i); it.title = titles[i]; it.uploader = "Daft Punk"; it.duration_sec = 320.0 - i * 20;
-                it.state = i == 1 ? 2 : i == 2 ? 1 : i == 3 ? 3 : 0; it.note = i == 1 ? "One_More_Time.opus" : "yt-dlp not found";
-                hm.yt.items.push_back(it);
-            }
-            hm.yt_cursor = 1;
+    apply_test_size(ui.model);
+    HistoryModel& hm = ui.model.hmenu;
+    hm.open = true;
+    hm.hist = &rhist;
+    hm.now = static_cast<long long>(std::time(nullptr));
+    hm.tab = std::clamp(argc > 2 ? mousiki::atoi_safe(argv[2]) : 0, 0, 2);
+    if (argc > 3 && std::string(argv[3]) == "yt") {
+        hm.yt_open = true;
+        hm.yt_text = "Daft Punk One More Time";
+        hm.yt_edit.to_end(hm.yt_text);
+        hm.yt_in_field = false;
+        hm.yt_dir = mousiki::path_utf8(storage.download_dir);
+        hm.yt.searched = true;
+        const char* titles[4] = {"Daft Punk - One More Time (Official Video)", "One More Time", "Daft Punk - One More Time (Live)",
+                                 "One More Time (Radio Edit)"};
+        for (int i = 0; i < 4; ++i) {
+            YtItem it;
+            it.video_id = "id" + std::to_string(i);
+            it.title = titles[i];
+            it.uploader = "Daft Punk";
+            it.duration_sec = 320.0 - i * 20;
+            it.state = i == 1 ? 2 : i == 2 ? 1 : i == 3 ? 3 : 0;
+            it.note = i == 1 ? "One_More_Time.opus" : "yt-dlp not found";
+            hm.yt.items.push_back(it);
         }
-        auto frame = render_radio_frame(ui.model, engine.status(), engine, cfg);
-        print_plain(frame);
-        return check_geometry(frame, ui.model) ? 0 : 2;
+        hm.yt_cursor = 1;
+    }
+    auto frame = render_radio_frame(ui.model, engine.status(), engine, cfg);
+    print_plain(frame);
+    return check_geometry(frame, ui.model) ? 0 : 2;
 }
 
 // --dump-settings
 int RadioApp::headless_dump_settings(int argc, char** argv) {
-    (void)argc; (void)argv;
+    (void)argc;
+    (void)argv;
         // The RADIO SETTINGS screen: --dump-settings [row [col]] puts the cursor there ("edit" as 4th arg opens the cell).
-        apply_test_size(ui.model);
-        SettingsModel& sm = ui.model.settings;
-        sm.open = true;
-        const std::string a2 = argc > 2 ? argv[2] : "";
-        if (a2 == "onoff" || a2 == "anim" || a2 == "paths" || a2 == "ref" || a2 == "about") {   // --dump-settings onoff|anim|paths|ref|about [row [edit]]
-            const bool anim = a2 == "anim", paths = a2 == "paths", ref = a2 == "ref", about = a2 == "about";
-            sm.tab = about ? 5 : ref ? 4 : paths ? 3 : anim ? 2 : 1;
-            const int maxrow = about ? static_cast<int>(about_app_text().size()) : ref ? kKeyActionCount + 1 : paths ? kPathRowCount : anim ? rs_row_count(2) : kOnOffRowCount;
-            sm.row = std::clamp(argc > 3 ? muisc::atoi_safe(argv[3]) : 0, 0, maxrow - 1);
-            if (ref && argc > 4 && std::string(argv[4]) == "edit") { sm.editing = true; sm.buffer = "u"; sm.edit.to_end(sm.buffer); }
-            if (paths && argc > 4 && std::string(argv[4]) == "edit") { sm.editing = true; sm.buffer = "/home/me/radio files"; sm.edit.to_end(sm.buffer); }
-        } else {
-            sm.row = std::clamp(argc > 2 ? muisc::atoi_safe(argv[2]) : 0, 0, color_tab_row_count() - 1);
-            if (a2 == "pick" || a2 == "create") {   // --dump-settings pick|create: the THEME overlays
-                sm.theme_list = themes::load_all();
-                sm.theme_sel = 2; sm.theme_draft = cfg; sm.theme_base = sm.theme_list[0]; sm.theme_name = "My Theme";
-                sm.theme_ui = a2 == "pick" ? 1 : 2; sm.theme_row = argc > 3 ? muisc::atoi_safe(argv[3]) : -1;
-            } else sm.theme_list = themes::load_all();
-            sm.col = argc > 3 ? muisc::atoi_safe(argv[3]) : 0;
-            if (argc > 4 && std::string(argv[4]) == "edit") { sm.editing = true; sm.buffer = "21"; }
+    apply_test_size(ui.model);
+    SettingsModel& sm = ui.model.settings;
+    sm.open = true;
+    const std::string a2 = argc > 2 ? argv[2] : "";
+    if (a2 == "onoff" || a2 == "anim" || a2 == "paths" || a2 == "ref" || a2 == "about") {   // --dump-settings onoff|anim|paths|ref|about [row [edit]]
+        const bool anim = a2 == "anim", paths = a2 == "paths", ref = a2 == "ref", about = a2 == "about";
+        sm.tab = about ? 5 : ref ? 4 : paths ? 3 : anim ? 2 : 1;
+        const int maxrow = about ? static_cast<int>(about_app_text().size())
+            : ref                ? kKeyActionCount + 1
+            : paths              ? kPathRowCount
+            : anim               ? rs_row_count(2)
+                                 : kOnOffRowCount;
+        sm.row = std::clamp(argc > 3 ? mousiki::atoi_safe(argv[3]) : 0, 0, maxrow - 1);
+        if (ref && argc > 4 && std::string(argv[4]) == "edit") {
+            sm.editing = true;
+            sm.buffer = "u";
+            sm.edit.to_end(sm.buffer);
         }
-        auto frame = render_radio_frame(ui.model, engine.status(), engine, cfg);
-        print_plain(frame);
-        return check_geometry(frame, ui.model) ? 0 : 2;
+        if (paths && argc > 4 && std::string(argv[4]) == "edit") {
+            sm.editing = true;
+            sm.buffer = "/home/me/radio files";
+            sm.edit.to_end(sm.buffer);
+        }
+    } else {
+        sm.row = std::clamp(argc > 2 ? mousiki::atoi_safe(argv[2]) : 0, 0, color_tab_row_count() - 1);
+        if (a2 == "pick" || a2 == "create") {   // --dump-settings pick|create: the THEME overlays
+            sm.theme_list = themes::load_all();
+            sm.theme_sel = 2;
+            sm.theme_draft = cfg;
+            sm.theme_base = sm.theme_list[0];
+            sm.theme_name = "My Theme";
+            sm.theme_ui = a2 == "pick" ? 1 : 2;
+            sm.theme_row = argc > 3 ? mousiki::atoi_safe(argv[3]) : -1;
+        } else sm.theme_list = themes::load_all();
+        sm.col = argc > 3 ? mousiki::atoi_safe(argv[3]) : 0;
+        if (argc > 4 && std::string(argv[4]) == "edit") {
+            sm.editing = true;
+            sm.buffer = "21";
+        }
+    }
+    auto frame = render_radio_frame(ui.model, engine.status(), engine, cfg);
+    print_plain(frame);
+    return check_geometry(frame, ui.model) ? 0 : 2;
 }
 
 // --dump-overlay
 int RadioApp::headless_dump_overlay(int argc, char** argv) {
-    (void)argc; (void)argv;
+    (void)argc;
+    (void)argv;
     // --dump-overlay [1|2]: the main screen with the SHIFT+o / SHIFT+v overlay
-        apply_test_size(ui.model);
-        ui.model.overlay = argc > 2 ? muisc::atoi_safe(argv[2]) : 1;
-        auto frame = render_radio_frame(ui.model, engine.status(), engine, cfg);
-        print_plain(frame);
-        return check_geometry(frame, ui.model) ? 0 : 2;
+    apply_test_size(ui.model);
+    ui.model.overlay = argc > 2 ? mousiki::atoi_safe(argv[2]) : 1;
+    auto frame = render_radio_frame(ui.model, engine.status(), engine, cfg);
+    print_plain(frame);
+    return check_geometry(frame, ui.model) ? 0 : 2;
 }
 
 // --dump-cheat
 int RadioApp::headless_dump_cheat(int argc, char** argv) {
-    (void)argc; (void)argv;
-        apply_test_size(ui.model);
-        ui.model.cheat_open = true;
-        ui.model.cheat_scroll = argc > 2 ? muisc::atoi_safe(argv[2]) : 0;
-        auto frame = render_radio_frame(ui.model, engine.status(), engine, cfg);
-        print_plain(frame);
-        return check_geometry(frame, ui.model) ? 0 : 2;
+    (void)argc;
+    (void)argv;
+    apply_test_size(ui.model);
+    ui.model.cheat_open = true;
+    ui.model.cheat_scroll = argc > 2 ? mousiki::atoi_safe(argv[2]) : 0;
+    auto frame = render_radio_frame(ui.model, engine.status(), engine, cfg);
+    print_plain(frame);
+    return check_geometry(frame, ui.model) ? 0 : 2;
 }
 
 // --dump-browse
 int RadioApp::headless_dump_browse(int argc, char** argv) {
-    (void)argc; (void)argv;
+    (void)argc;
+    (void)argv;
         // The RADIO BROWSER menu with made-up results (no network needed): shows the layout.
-        apply_test_size(ui.model);
-        BrowseModel& bm = ui.model.browse;
-        bm.open = true;
-        bm.text[0] = "jazz"; bm.text[1] = "smooth, lounge"; bm.text[2] = "DE"; bm.text[5] = "128-320";
-        for (int i = 0; i < kBrowseFields; ++i) bm.edit[i].to_end(bm.text[i]);
-        bm.focus = argc > 2 && std::string(argv[2]) == "fields" ? BrowseFocus::Tags : BrowseFocus::Results;
-        auto v = std::make_shared<std::vector<BrowseStation>>();
-        auto add = [&](const char* name, const char* cc, const char* country, const char* tags, const char* codec, int br, bool on) {
-            BrowseStation b; b.uuid = "960e57c5-0601-11e8-ae97-52543be04c81"; b.name = name; b.countrycode = cc; b.country = country;
-            b.tags = tags; b.codec = codec; b.bitrate = br; b.online = on; b.language = "german,english"; b.state = "Berlin";
-            b.url = "http://example.com/stream.pls"; b.url_resolved = std::string("https://stream.example.com/") + codec + "/" + std::to_string(br);
-            b.homepage = "https://www.example.com/radio"; b.votes = 1234; b.clickcount = 87; b.lastchecktime = "2026-10-05 18:16:35";
-            v->push_back(b);
-        };
-        add("Smooth Jazz Lounge Berlin", "DE", "Germany", "jazz,smooth jazz,lounge,easy listening", "MP3", 128, true);
-        add("Jazz Radio - The Very Long Name Of A Station That Needs A Marquee To Be Read", "DE", "Germany", "jazz,swing", "AAC", 192, true);
-        add("Nightflight Lounge", "DE", "Germany", "lounge,chillout", "MP3", 320, false);
-        add("Radio Paradise", "US", "United States", "eclectic,rock", "AAC", 128, true);
-        bm.results = v; bm.state = BrowseState::Done; bm.server = "de1.api.radio-browser.info";
-        bm.cursor = 1;
-        ui.model.t_sec = 3.0;
-        RadioStatus fake = engine.status();   // pretend the 4th result is tuned in, to show the highlight and the "Tuned in" line
-        fake.state = StreamState::Live; fake.listening_sec = 872; fake.tuned_name = "Radio Paradise";
-        fake.tuned_url = "https://stream.example.com/AAC/128"; fake.info.artist = "Twisted Sister"; fake.info.title = "I Wanna Rock";
-        auto frame = render_radio_frame(ui.model, fake, engine, cfg);
-        print_plain(frame);
-        return check_geometry(frame, ui.model) ? 0 : 2;
+    apply_test_size(ui.model);
+    BrowseModel& bm = ui.model.browse;
+    bm.open = true;
+    bm.text[0] = "jazz";
+    bm.text[1] = "smooth, lounge";
+    bm.text[2] = "DE";
+    bm.text[5] = "128-320";
+    for (int i = 0; i < kBrowseFields; ++i) bm.edit[i].to_end(bm.text[i]);
+    bm.focus = argc > 2 && std::string(argv[2]) == "fields" ? BrowseFocus::Tags : BrowseFocus::Results;
+    auto v = std::make_shared<std::vector<BrowseStation>>();
+    auto add = [&](const char* name, const char* cc, const char* country, const char* tags, const char* codec, int br, bool on) {
+        BrowseStation b;
+        b.uuid = "960e57c5-0601-11e8-ae97-52543be04c81";
+        b.name = name;
+        b.countrycode = cc;
+        b.country = country;
+        b.tags = tags;
+        b.codec = codec;
+        b.bitrate = br;
+        b.online = on;
+        b.language = "german,english";
+        b.state = "Berlin";
+        b.url = "http://example.com/stream.pls";
+        b.url_resolved = std::string("https://stream.example.com/") + codec + "/" + std::to_string(br);
+        b.homepage = "https://www.example.com/radio";
+        b.votes = 1234;
+        b.clickcount = 87;
+        b.lastchecktime = "2026-10-05 18:16:35";
+        v->push_back(b);
+    };
+    add("Smooth Jazz Lounge Berlin", "DE", "Germany", "jazz,smooth jazz,lounge,easy listening", "MP3", 128, true);
+    add("Jazz Radio - The Very Long Name Of A Station That Needs A Marquee To Be Read", "DE", "Germany", "jazz,swing", "AAC", 192, true);
+    add("Nightflight Lounge", "DE", "Germany", "lounge,chillout", "MP3", 320, false);
+    add("Radio Paradise", "US", "United States", "eclectic,rock", "AAC", 128, true);
+    bm.results = v;
+    bm.state = BrowseState::Done;
+    bm.server = "de1.api.radio-browser.info";
+    bm.cursor = 1;
+    ui.model.t_sec = 3.0;
+    RadioStatus fake = engine.status();   // pretend the 4th result is tuned in, to show the highlight and the "Tuned in" line
+    fake.state = StreamState::Live;
+    fake.listening_sec = 872;
+    fake.tuned_name = "Radio Paradise";
+    fake.tuned_url = "https://stream.example.com/AAC/128";
+    fake.info.artist = "Twisted Sister";
+    fake.info.title = "I Wanna Rock";
+    auto frame = render_radio_frame(ui.model, fake, engine, cfg);
+    print_plain(frame);
+    return check_geometry(frame, ui.model) ? 0 : 2;
 }
 
 // --rb-search
 int RadioApp::headless_rb_search(int argc, char** argv) {
-    (void)argc; (void)argv;
+    (void)argc;
+    (void)argv;
         // One real search, results as plain text. key=value arguments: name tags country state language bitrate.
-        BrowseQuery q;
-        for (int i = 2; i < argc; ++i) {
-            const std::string a = argv[i];
-            const size_t eq = a.find('=');
-            if (eq == std::string::npos) continue;
-            const std::string k = a.substr(0, eq), v = a.substr(eq + 1);
-            if (k == "name") q.name = v; else if (k == "tags" || k == "tag") q.tags = v; else if (k == "country") q.country = v;
-            else if (k == "state") q.state = v; else if (k == "language") q.language = v; else if (k == "bitrate") q.bitrate = v;
-        }
-        std::vector<std::pair<std::string, std::string>> args;
-        std::string err;
-        if (!build_browse_args(q, args, &err)) { std::fprintf(stderr, "%s\n", err.c_str()); return 2; }
-        std::cout << "query:";
-        for (const auto& kv : args) std::cout << " " << kv.first << "=" << kv.second;
-        std::cout << "\n";
-        RadioBrowser rb;
-        rb.search(q);
-        rb.wait();
-        const BrowseSnapshot snap = rb.snapshot();
-        if (snap.state != BrowseState::Done) { std::cout << "FAILED: " << snap.message << "\n"; return 3; }
-        const size_t n = snap.results ? snap.results->size() : 0;
-        std::cout << n << " stations from " << snap.server << "\n";
-        for (size_t i = 0; i < n && i < 15; ++i) {
-            const BrowseStation& b = (*snap.results)[i];
-            std::cout << "  " << b.name << " | " << b.countrycode << " | " << b.bitrate << "k " << b.codec << " | " << b.tags << " | " << b.stream_url() << "\n";
-        }
-        return 0;
+    BrowseQuery q;
+    for (int i = 2; i < argc; ++i) {
+        const std::string a = argv[i];
+        const size_t eq = a.find('=');
+        if (eq == std::string::npos) continue;
+        const std::string k = a.substr(0, eq), v = a.substr(eq + 1);
+        if (k == "name") q.name = v;
+        else if (k == "tags" || k == "tag") q.tags = v;
+        else if (k == "country") q.country = v;
+        else if (k == "state") q.state = v;
+        else if (k == "language") q.language = v;
+        else if (k == "bitrate") q.bitrate = v;
+    }
+    std::vector<std::pair<std::string, std::string>> args;
+    std::string err;
+    if (!build_browse_args(q, args, &err)) {
+        std::fprintf(stderr, "%s\n", err.c_str());
+        return 2;
+    }
+    std::cout << "query:";
+    for (const auto& kv : args) std::cout << " " << kv.first << "=" << kv.second;
+    std::cout << "\n";
+    RadioBrowser rb;
+    rb.search(q);
+    rb.wait();
+    const BrowseSnapshot snap = rb.snapshot();
+    if (snap.state != BrowseState::Done) {
+        std::cout << "FAILED: " << snap.message << "\n";
+        return 3;
+    }
+    const size_t n = snap.results ? snap.results->size() : 0;
+    std::cout << n << " stations from " << snap.server << "\n";
+    for (size_t i = 0; i < n && i < 15; ++i) {
+        const BrowseStation& b = (*snap.results)[i];
+        std::cout << "  " << b.name << " | " << b.countrycode << " | " << b.bitrate << "k " << b.codec << " | " << b.tags << " | " << b.stream_url() << "\n";
+    }
+    return 0;
 }
 
 // --selftest
 int RadioApp::headless_selftest(int argc, char** argv) {
-    (void)argc; (void)argv;
-        const double secs = argc > 2 ? std::atof(argv[2]) : 6.0;
+    (void)argc;
+    (void)argv;
+    const double secs = argc > 2 ? std::atof(argv[2]) : 6.0;
 #if !defined(_WIN32)
-        setenv("MOUSIKI_RADIO_NULL", "1", 1);
+    setenv("MOUSIKI_RADIO_NULL", "1", 1);
 #endif
-        std::string err;
-        if (!engine.open_device(&err)) std::fprintf(stderr, "device: %s\n", err.c_str());
-        int idx = 0;
-        for (size_t i = 0; i < ui.stations.size(); ++i) if (ui.stations[i].synthetic()) { idx = static_cast<int>(i); break; }
-        engine.tune(ui.stations[static_cast<size_t>(idx)], idx);
-        apply_test_size(ui.model);
-        const auto t0 = Clock::now();
-        auto last = t0;
-        std::vector<std::string> frame;
-        StreamState seen_live = StreamState::Idle;
-        while (std::chrono::duration<double>(Clock::now() - t0).count() < secs) {
-            const auto now = Clock::now();
-            ui.model.dt = std::chrono::duration<double>(now - last).count();
-            ui.model.t_sec = std::chrono::duration<double>(now - t0).count();
-            last = now;
-            RadioStatus st = engine.status();
-            if (st.state == StreamState::Live) seen_live = StreamState::Live;
-            frame = render_radio_frame(ui.model, st, engine, cfg);
-            std::this_thread::sleep_for(std::chrono::milliseconds(33));
+    std::string err;
+    if (!engine.open_device(&err)) std::fprintf(stderr, "device: %s\n", err.c_str());
+    int idx = 0;
+    for (size_t i = 0; i < ui.stations.size(); ++i)
+        if (ui.stations[i].synthetic()) {
+            idx = static_cast<int>(i);
+            break;
         }
-        print_plain(frame);
+    engine.tune(ui.stations[static_cast<size_t>(idx)], idx);
+    apply_test_size(ui.model);
+    const auto t0 = Clock::now();
+    auto last = t0;
+    std::vector<std::string> frame;
+    StreamState seen_live = StreamState::Idle;
+    while (std::chrono::duration<double>(Clock::now() - t0).count() < secs) {
+        const auto now = Clock::now();
+        ui.model.dt = std::chrono::duration<double>(now - last).count();
+        ui.model.t_sec = std::chrono::duration<double>(now - t0).count();
+        last = now;
         RadioStatus st = engine.status();
-        std::fprintf(stderr, "state=%d buffer=%.2fs listening=%.1fs reconnects=%d reached_live=%s\n",
-                     static_cast<int>(st.state), st.buffer_sec, st.listening_sec, st.reconnects,
-                     seen_live == StreamState::Live ? "yes" : "no");
-        const bool geo = check_geometry(frame, ui.model);
-        engine.stop();
-        return (geo && seen_live == StreamState::Live) ? 0 : 2;
+        if (st.state == StreamState::Live) seen_live = StreamState::Live;
+        frame = render_radio_frame(ui.model, st, engine, cfg);
+        std::this_thread::sleep_for(std::chrono::milliseconds(33));
+    }
+    print_plain(frame);
+    RadioStatus st = engine.status();
+    std::fprintf(stderr, "state=%d buffer=%.2fs listening=%.1fs reconnects=%d reached_live=%s\n", static_cast<int>(st.state), st.buffer_sec, st.listening_sec,
+                 st.reconnects, seen_live == StreamState::Live ? "yes" : "no");
+    const bool geo = check_geometry(frame, ui.model);
+    engine.stop();
+    return (geo && seen_live == StreamState::Live) ? 0 : 2;
 }
 
 // The headless modes (--dump ..., --selftest): they print one frame, or run for a few seconds, and end the program. -1: `mode` is none of them.
@@ -342,60 +442,88 @@ void RadioApp::interactive_setup() {
     sleep_unit = std::getenv("MOUSIKI_RADIO_SLEEP_UNIT") ? std::max(0.1, std::atof(std::getenv("MOUSIKI_RADIO_SLEEP_UNIT"))) : 60.0;
     if (cfg.auto_play && !cfg.last_station.empty()) {   // GENERAL "Auto-Play": the station that was tuned last plays at once
         for (size_t i = 0; i < ui.stations.size(); ++i)
-            if (ui.stations[i].name == cfg.last_station) { tune_to(static_cast<int>(i), false); break; }
+            if (ui.stations[i].name == cfg.last_station) {
+                tune_to(static_cast<int>(i), false);
+                break;
+            }
     }
 }
 
 // What happens once per frame before the keys are read.
 void RadioApp::frame_tick() {
-    muisc::remote::tick("radio");
-    for (const muisc::remote::Command& rc : muisc::remote::poll()) {
-        if (rc.name != "wizard") { remote_apply(rc); continue; }
+    mousiki::remote::tick("radio");
+    for (const mousiki::remote::Command& rc : mousiki::remote::poll()) {
+        if (rc.name != "wizard") {
+            remote_apply(rc);
+            continue;
+        }
         if (!ui.model.wizard_open) wizard_open_now();   // SHIFT+w from the remote: open / close the help wizard
-        else { ui.model.wizard_open = false; out_clear_next = true; wizard_seen_save(); }
+        else {
+            ui.model.wizard_open = false;
+            out_clear_next = true;
+            wizard_seen_save();
+        }
     }
     cli_tick();   // timers and waiting scripts of the command line
     capture_status();   // a new status line is one more message in the console
     // the remote app's web server follows the Remote App switch (cheap when nothing changed)
-    muisc::remote::net::configure({cfg.remote_app, cfg.remote_port, cfg.remote_pin, cfg.remote_hosts, cfg.remote_cli, cfg.remote_shared});
+    mousiki::remote::net::configure({cfg.remote_app, cfg.remote_port, cfg.remote_pin, cfg.remote_hosts, cfg.remote_cli, cfg.remote_shared});
     {   // ... and its phone screen, when a phone asks for it (at most ~14 a second)
         static std::chrono::steady_clock::time_point phone_built{};
         int pc = 0, pr = 0;
         const auto pnow = std::chrono::steady_clock::now();
-        if (muisc::remote::net::screen_wanted(pc, pr) && pnow - phone_built >= std::chrono::milliseconds(70)) {
+        if (mousiki::remote::net::screen_wanted(pc, pr) && pnow - phone_built >= std::chrono::milliseconds(70)) {
             phone_built = pnow;
-            std::vector<muisc::remote::net::Zone> zones;
+            std::vector<mousiki::remote::net::Zone> zones;
             const std::vector<std::string> lines = build_phone_screen(ui.model, engine.status(), cfg, pc, pr, zones);
-            muisc::remote::net::set_screen("radio", pc, pr, lines, zones, cfg.list_fg);
+            mousiki::remote::net::set_screen("radio", pc, pr, lines, zones, cfg.list_fg);
         }
     }
     {   // "a newer version is out": once, as a small overlay once the main screen is showing
-        muisc::update_check::Notice n;
-        if (!update_pending && muisc::update_check::take(n)) {
-            ui.model.update_latest = n.latest; ui.model.update_current = n.current;
-            ui.model.update_url = muisc::update_check::release_url(n);
+        mousiki::update_check::Notice n;
+        if (!update_pending && mousiki::update_check::take(n)) {
+            ui.model.update_latest = n.latest;
+            ui.model.update_current = n.current;
+            ui.model.update_url = mousiki::update_check::release_url(n);
             update_pending = true;
         }
         const UiModel& um = ui.model;
         const bool main_screen = um.overlay == 0 && !um.cheat_open && !um.wizard_open && !um.scope_big && !um.spectro_full && !um.chladni_full &&
-                                 !um.menu.open && !um.browse.open && !um.settings.open && !um.lmenu.open && !um.hmenu.open && !um.stov.open;
-        if (update_pending && main_screen) { update_pending = false; ui.model.overlay = 8; }
+            !um.menu.open && !um.browse.open && !um.settings.open && !um.lmenu.open && !um.hmenu.open && !um.stov.open;
+        if (update_pending && main_screen) {
+            update_pending = false;
+            ui.model.overlay = 8;
+        }
     }
     {   // what `mousiki --status` prints
         const RadioStatus rs = engine.status();
-        const char* st = rs.state == StreamState::Idle ? "stopped" : rs.state == StreamState::Failed ? "failed"
-                       : rs.timeshift_paused ? "paused" : rs.muted ? "muted" : "playing";
-        muisc::remote::publish_status({{"mode", "radio"}, {"state", st}, {"station", rs.tuned_name.empty() ? rs.info.station : rs.tuned_name},
-                                       {"artist", rs.info.artist}, {"title", rs.info.title}, {"volume", std::to_string(rs.volume)},
-                                       {"muted", rs.muted ? "yes" : "no"}, {"behind_live_sec", std::to_string(static_cast<int>(rs.behind_sec))}});
+        const char* st = rs.state == StreamState::Idle ? "stopped"
+            : rs.state == StreamState::Failed          ? "failed"
+            : rs.timeshift_paused                      ? "paused"
+            : rs.muted                                 ? "muted"
+                                                       : "playing";
+        mousiki::remote::publish_status({{"mode", "radio"},
+                                         {"state", st},
+                                         {"station", rs.tuned_name.empty() ? rs.info.station : rs.tuned_name},
+                                         {"artist", rs.info.artist},
+                                         {"title", rs.info.title},
+                                         {"volume", std::to_string(rs.volume)},
+                                         {"muted", rs.muted ? "yes" : "no"},
+                                         {"behind_live_sec", std::to_string(static_cast<int>(rs.behind_sec))}});
     }
     // search results arrive on a worker thread: copy the newest snapshot into the model, once per frame
     {
         const BrowseSnapshot snap = browser.snapshot();
         BrowseModel& bm = ui.model.browse;
-        bm.results = snap.results; bm.state = snap.state; bm.message = snap.message; bm.server = snap.server;
+        bm.results = snap.results;
+        bm.state = snap.state;
+        bm.message = snap.message;
+        bm.server = snap.server;
         const unsigned st_now = static_cast<unsigned>(snap.state);
-        if (snap.generation != browse_gen_seen) { browse_gen_seen = snap.generation; bm.cursor = 0; }
+        if (snap.generation != browse_gen_seen) {
+            browse_gen_seen = snap.generation;
+            bm.cursor = 0;
+        }
         if (st_now != browse_state_seen) {
             browse_state_seen = st_now;
             if (snap.state == BrowseState::Done && bm.open && browse_jump_to_results && snap.results && !snap.results->empty())
@@ -407,10 +535,13 @@ void RadioApp::frame_tick() {
     }
     if (sleep_minutes > 0) {                                           // sleep timer: fade, then stop
         const double left = std::chrono::duration<double>(sleep_deadline - Clock::now()).count();
-        ui.model.sleep_running = sleep_minutes; ui.model.sleep_left = left;
+        ui.model.sleep_running = sleep_minutes;
+        ui.model.sleep_left = left;
         if (left <= 0.0) {
-            engine.stop(); sleep_cancel();
-            ui.model.notice = "sleep timer: stream stopped"; notice_until = ui.model.t_sec + 10;
+            engine.stop();
+            sleep_cancel();
+            ui.model.notice = "sleep timer: stream stopped";
+            notice_until = ui.model.t_sec + 10;
         } else if (cfg.sleep_fade && left < sleep_fade_len) {
             const double t = left / sleep_fade_len;
             engine.set_fade(static_cast<float>(t * t));
@@ -457,8 +588,8 @@ void RadioApp::frame_tick() {
         }
         milkdrop_win_was = running_md;
     }
-    muisc::VideoPlayer::set_fx_threads(cfg.proc_threads);   // Processing Threads (Settings): the pictures of the figures and the Sixel encoding
-    muisc::gfx_set_threads(cfg.proc_threads);
+    mousiki::VideoPlayer::set_fx_threads(cfg.proc_threads);   // Processing Threads (Settings): the pictures of the figures and the Sixel encoding
+    mousiki::gfx_set_threads(cfg.proc_threads);
     {   // the Chladni window: its title, one picture a frame, and a window closed from its own side
         const bool running_ch = chladni_window_running();
         if (running_ch) {
@@ -499,19 +630,24 @@ void RadioApp::frame_tick() {
         const long long now_unix = static_cast<long long>(std::time(nullptr));
         rhist.tick(rs, ui.model.dt, now_unix);
         HistoryModel& hm = ui.model.hmenu;
-        hm.hist = &rhist; hm.now = now_unix;
+        hm.hist = &rhist;
+        hm.now = now_unix;
         ui.model.hmenu.hist = &rhist;
         if (hm.yt_open) {
             hm.yt = yt.snapshot();
             if (yt_jump && !hm.yt.searching) {
                 yt_jump = false;
-                if (!hm.yt.items.empty()) { hm.yt_in_field = false; set_text_entry(false); }
+                if (!hm.yt.items.empty()) {
+                    hm.yt_in_field = false;
+                    set_text_entry(false);
+                }
             }
             hm.yt_cursor = std::clamp(hm.yt_cursor, 0, std::max(0, static_cast<int>(hm.yt.items.size()) - 1));
         }
         if (rs.record_serial != record_serial_seen) {
             record_serial_seen = rs.record_serial;
-            ui.model.notice = rs.record_note; notice_until = ui.model.t_sec + 10;
+            ui.model.notice = rs.record_note;
+            notice_until = ui.model.t_sec + 10;
         }
         if (!ui.model.notice.empty() && ui.model.t_sec > notice_until) ui.model.notice.clear();
     }
@@ -526,17 +662,23 @@ int RadioApp::interactive() {
     next_frame = Clock::now();
     last_input = next_frame;
     reduce_motion = player_reduce_motion();   // ReduceMotionWhenPaused= in the player's config.txt, read once
-    low_resource = player_low_resource(); reduce_unfocused = player_reduce_unfocused(); reduce_delay = player_reduce_delay();   // (and the rest of the RESOURCES category)
+    low_resource = player_low_resource();
+    reduce_unfocused = player_reduce_unfocused();
+    reduce_delay = player_reduce_delay();   // (and the rest of the RESOURCES category)
     if (low_resource) reduce_motion = true;
     t0 = Clock::now();
     last = t0;
     // First start of the radio after an install: greet with the help wizard,
     // the same way the music player does. Closing it writes WizardSeen=true.
     if (wizard::kEnabled && !cfg.wizard_seen) wizard_open_now();
-    if (!muisc::ConsoleLog::instance().initialized()) muisc::ConsoleLog::instance().init(muisc::LogVerbosity::Basic);   // (the console overlay shows this log)
-    muisc::remote::start("radio");
+    if (!mousiki::ConsoleLog::instance().initialized())
+        mousiki::ConsoleLog::instance().init(mousiki::LogVerbosity::Basic);   // (the console overlay shows this log)
+    mousiki::remote::start("radio");
     while (running) {
-        if (terminal_quit_signalled()) { running = false; break; }   // SIGTERM / SIGHUP: the normal way out, so everything is saved
+        if (terminal_quit_signalled()) {
+            running = false;
+            break;
+        }   // SIGTERM / SIGHUP: the normal way out, so everything is saved
         frame_tick();
         int k;
         const auto input_before = last_input;
@@ -547,22 +689,9 @@ int RadioApp::interactive() {
             const bool arrow = last_key_was_arrow();
             const int nvis = static_cast<int>(ui.model.visible.size());
             KeyCtx kc{k, arrow, nvis, menus_inject};
-            if (key_wizard(kc) ||
-                key_cheat(kc) ||
-                key_cliov(kc) ||
-                key_console(kc) ||
-                key_adev(kc) ||
-                key_settings(kc) ||
-                key_history(kc) ||
-                key_overlay_switch(kc) ||
-                key_stations_dialogs(kc) ||
-                key_overlays_a(kc) ||
-                key_overlays_b(kc) ||
-                key_browse(kc) ||
-                key_lists_menu(kc) ||
-                key_presets_menu(kc) ||
-                key_search(kc) ||
-                key_stations_overlay(kc))
+            if (key_wizard(kc) || key_cheat(kc) || key_cliov(kc) || key_console(kc) || key_adev(kc) || key_settings(kc) || key_history(kc) ||
+                key_overlay_switch(kc) || key_stations_dialogs(kc) || key_overlays_a(kc) || key_overlays_b(kc) || key_browse(kc) || key_lists_menu(kc) ||
+                key_presets_menu(kc) || key_search(kc) || key_stations_overlay(kc))
                 continue;
             key_main(kc);
         }
@@ -578,19 +707,27 @@ int RadioApp::interactive() {
         // The wizard's welcome disk: a fixed 0.10, the same speed the player
         // spins it at, and turning whether or not a station is playing.
         if (ui.model.wizard_open)
-            ui.model.wizard_angle = std::fmod(ui.model.wizard_angle + (2.0 * 3.14159265358979323846 / 48.0) / 0.035 * 0.10 * ui.model.dt,
-                                              2.0 * 3.14159265358979323846);
+            ui.model.wizard_angle =
+                std::fmod(ui.model.wizard_angle + (2.0 * 3.14159265358979323846 / 48.0) / 0.035 * 0.10 * ui.model.dt, 2.0 * 3.14159265358979323846);
 
         const int rows = term.rows(), cols = term.cols();
         std::string out;
-        if (rows != last_rows || cols != last_cols || out_clear_next) { out += "\x1b[2J"; last_rows = rows; last_cols = cols; out_clear_next = false; }
+        if (rows != last_rows || cols != last_cols || out_clear_next) {
+            out += "\x1b[2J";
+            last_rows = rows;
+            last_cols = cols;
+            out_clear_next = false;
+        }
         if (cols < kUiCols || rows < kUiRows) {
             last_too_small = true;
-            const std::string msg = "Terminal too small: radio mode needs " + std::to_string(kUiCols) + "x" + std::to_string(kUiRows)
-                                  + " (this one is " + std::to_string(cols) + "x" + std::to_string(rows) + ")";
+            const std::string msg = "Terminal too small: radio mode needs " + std::to_string(kUiCols) + "x" + std::to_string(kUiRows) + " (this one is " +
+                std::to_string(cols) + "x" + std::to_string(rows) + ")";
             out += "\x1b[H\x1b[2J" + msg;
         } else {
-            if (last_too_small) { out += "\x1b[2J"; last_too_small = false; }
+            if (last_too_small) {
+                out += "\x1b[2J";
+                last_too_small = false;
+            }
             out += "\x1b[H";
             ui.model.cols = cols;
             ui.model.rows = rows;
@@ -614,13 +751,19 @@ int RadioApp::interactive() {
                 const bool cleared = out.find("\x1b[2J") != std::string::npos;
                 const bool heal = now - last_full_frame > std::chrono::seconds(2);
                 std::string body;
-                for (size_t i = 0; i < frame.size(); ++i) { body += frame[i]; if (i + 1 < frame.size()) body += "\r\n"; }
-                still_frames = (body == last_body && !ui.model.gfx.active && !ui.model.gfx2.active && ui.model.spectro_area[0] < 0)
-                                   ? std::min(still_frames + 1, 1000) : 0;
+                for (size_t i = 0; i < frame.size(); ++i) {
+                    body += frame[i];
+                    if (i + 1 < frame.size()) body += "\r\n";
+                }
+                still_frames =
+                    (body == last_body && !ui.model.gfx.active && !ui.model.gfx2.active && ui.model.spectro_area[0] < 0) ? std::min(still_frames + 1, 1000) : 0;
                 last_body = body;
                 std::string d;
                 if (diff_frame_lines(body, prev_lines, d) && !cleared && !heal) out += d;
-                else { out += body; last_full_frame = now; }
+                else {
+                    out += body;
+                    last_full_frame = now;
+                }
             }
             // Sixel: the text skips the picture's cells, so the picture on screen stays and is only sent when there is a new
             // one -- or when it is not on screen yet / the screen was cleared (then the current one is sent at once).
@@ -630,8 +773,8 @@ int RadioApp::interactive() {
                 // while one is shown and ten seconds after. Not running and none shown for ten seconds: the memory goes back.
                 if (ui.model.spectro_used) spectro_shown_at = now;
                 const bool tuned = engine.status().state != StreamState::Idle;
-                const muisc::SpectroKeep keep = muisc::spectro_keep_policy(tuned, cfg.spectro_history, ui.model.spectro_used,
-                                                                            std::chrono::duration<double>(now - spectro_shown_at).count());
+                const mousiki::SpectroKeep keep = mousiki::spectro_keep_policy(tuned, cfg.spectro_history, ui.model.spectro_used,
+                                                                               std::chrono::duration<double>(now - spectro_shown_at).count());
                 if (!ui.model.spectro_used) {
                     if (keep.analyse) spectro().update(cfg.spectro);
                     else spectro().set_visible(false);
@@ -639,27 +782,45 @@ int RadioApp::interactive() {
                 if (keep.release) spectro().release();
             }
             const bool pv_img = ui.model.pv_spectro_area[0] >= 0 && sp_proto != 0 && ui.model.pv_spectro != nullptr;   // (the settings preview's spectrogram)
-            if (out.find("\x1b[2J") != std::string::npos) { spectro_gfx.invalidate(); pv_spectro_gfx.invalidate(); }
+            if (out.find("\x1b[2J") != std::string::npos) {
+                spectro_gfx.invalidate();
+                pv_spectro_gfx.invalidate();
+            }
             const bool sixel_on = (gfx == GfxProto::Sixel && ui.model.gfx.active) || (sp_img && sp_proto == 2) || (pv_img && sp_proto == 2);
-            if (sixel_on && (!gfx_shown || out.find("\x1b[2J") != std::string::npos)) { ui.model.gfx.fresh = true; ui.model.gfx2.fresh = true; }
+            if (sixel_on && (!gfx_shown || out.find("\x1b[2J") != std::string::npos)) {
+                ui.model.gfx.fresh = true;
+                ui.model.gfx2.fresh = true;
+            }
             gfx_fill_holes(out, sixel_on);
             // the image goes after the text (Sixel replaces the cells; a Kitty image sits under the text and is replaced in place)
-            if (ui.model.gfx.active && gfx != GfxProto::None) { out += gfx_emit(gfx, ui.model.gfx); gfx_shown = ui.model.gfx.crop < ui.model.gfx.cols; }
-            else if (gfx_shown) { out += gfx_clear(gfx); gfx_shown = false; }
+            if (ui.model.gfx.active && gfx != GfxProto::None) {
+                out += gfx_emit(gfx, ui.model.gfx);
+                gfx_shown = ui.model.gfx.crop < ui.model.gfx.cols;
+            } else if (gfx_shown) {
+                out += gfx_clear(gfx);
+                gfx_shown = false;
+            }
             if (gfx == GfxProto::None && gfx_shown) gfx_shown = false;
             if (ui.model.gfx.active && ui.model.gfx2.active && gfx != GfxProto::None) {
-                if (ui.model.gfx2.fresh || !gfx2_shown) { out += gfx_emit(gfx, ui.model.gfx2); gfx2_shown = true; }
+                if (ui.model.gfx2.fresh || !gfx2_shown) {
+                    out += gfx_emit(gfx, ui.model.gfx2);
+                    gfx2_shown = true;
+                }
             } else if (gfx2_shown) {
-                out += gfx_clear(gfx, 1); gfx2_shown = false;
+                out += gfx_clear(gfx, 1);
+                gfx2_shown = false;
                 // Sixel cannot delete a picture: the overlay's pictures stay until their cells are written over, so the next
                 // frame is a full one and the main picture is sent again
-                if (gfx == GfxProto::Sixel) { prev_lines.clear(); gfx_shown = false; }
+                if (gfx == GfxProto::Sixel) {
+                    prev_lines.clear();
+                    gfx_shown = false;
+                }
             }
             if (sp_img) {
                 const int* a = ui.model.spectro_area;
                 const int* sk = ui.model.spectro_skip;
-                out += spectro_gfx.emit(sp_proto, cfg.spectro, spectro(), a[0], a[1], a[2], a[3], std::max(1, ui.model.cell_w),
-                                        std::max(1, ui.model.cell_h), true, sk[0], sk[1], sk[2], sk[3]);
+                out += spectro_gfx.emit(sp_proto, cfg.spectro, spectro(), a[0], a[1], a[2], a[3], std::max(1, ui.model.cell_w), std::max(1, ui.model.cell_h),
+                                        true, sk[0], sk[1], sk[2], sk[3]);
             } else if (spectro_gfx.shown()) out = spectro_gfx.clear(sp_proto) + out;   // before the new screen's text
             if (pv_img) {
                 const int* a = ui.model.pv_spectro_area;
@@ -678,29 +839,38 @@ int RadioApp::interactive() {
         term_focus_prev = focused;
         if (low_resource) fps = std::min(fps, 15);
         const bool quiet = !ui.model.wizard_open && Clock::now() - last_input > std::chrono::seconds(reduce_delay) &&
-                           ((reduce_motion && off_air_now) || (reduce_unfocused && !focused));
+            ((reduce_motion && off_air_now) || (reduce_unfocused && !focused));
         if (quiet) fps = std::min(fps, still_frames >= 20 ? 4 : 10);
         next_frame += std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(1.0 / fps));
         const auto after = Clock::now();
         if (next_frame < after) next_frame = after;
-        if (quiet && false_wakes < 3) {   // (the input signalling although there is no key: sleep, as before)
+        if (quiet && false_wakes < 3) { // (the input signalling although there is no key: sleep, as before)
             while (Clock::now() < next_frame) {
                 const int left = static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(next_frame - Clock::now()).count()) + 1;
-                if (term.wait_input(std::min(left, 50))) { woke_for_input = true; break; }
+                if (term.wait_input(std::min(left, 50))) {
+                    woke_for_input = true;
+                    break;
+                }
                 false_wakes = 0;
             }
         } else std::this_thread::sleep_until(next_frame);
     }
-    muisc::remote::stop();
+    mousiki::remote::stop();
     set_text_entry(false);
     if (ui.model.settings.dirty) settings_save();
     engine.stop();
-    rhist.tick(engine.status(), 0.0, static_cast<long long>(std::time(nullptr)));   // closes the live line
+    rhist.tick(engine.status(), 0.0, static_cast<long long>(std::time(nullptr))); // closes the live line
     rhist.close_live();
-    if (gfx_shown) { write_frame(gfx_clear(gfx)); gfx_shown = false; }
-    if (gfx2_shown) { write_frame(gfx_clear(gfx, 1)); gfx2_shown = false; }
-    if (spectro_gfx.shown()) write_frame(spectro_gfx.clear(gfx == GfxProto::Kitty ? 1 : 2));   // nothing of it may outlive the radio
+    if (gfx_shown) {
+        write_frame(gfx_clear(gfx));
+        gfx_shown = false;
+    }
+    if (gfx2_shown) {
+        write_frame(gfx_clear(gfx, 1));
+        gfx2_shown = false;
+    }
+    if (spectro_gfx.shown()) write_frame(spectro_gfx.clear(gfx == GfxProto::Kitty ? 1 : 2)); // nothing of it may outlive the radio
     if (pv_spectro_gfx.shown()) write_frame(pv_spectro_gfx.clear(gfx == GfxProto::Kitty ? 1 : 2));
-    if (switch_mode) terminal_hold_alt_screen();   // the player takes the screen over: no flash of the shell in between
+    if (switch_mode) terminal_hold_alt_screen(); // the player takes the screen over: no flash of the shell in between
     return switch_mode ? mode_switch_exit(switch_dir) : 0;
 }

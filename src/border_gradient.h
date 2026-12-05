@@ -9,8 +9,8 @@
 
 namespace border_gradient {
 
-std::string apply(const std::string& frame, const std::string& top_esc, const std::string& bottom_esc,
-                  const std::vector<std::string>& glyphs, const std::function<std::string(float)>& color_at);
+std::string apply(const std::string& frame, const std::string& top_esc, const std::string& bottom_esc, const std::vector<std::string>& glyphs,
+                  const std::function<std::string(float)>& color_at);
 
 std::vector<std::string> apply(const std::vector<std::string>& lines, const std::string& top_esc, const std::string& bottom_esc,
                                const std::vector<std::string>& glyphs, const std::function<std::string(float)>& color_at);

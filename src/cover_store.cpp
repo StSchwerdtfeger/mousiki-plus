@@ -29,7 +29,7 @@
 #include "win_compat.h"
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 namespace fs = std::filesystem;
 
@@ -37,9 +37,16 @@ std::string cover_name_key(const std::string& s) {
     std::string o;
     bool space = true;
     for (unsigned char c : s) {
-        if (c >= 0x80) { o += static_cast<char>(c); space = false; }
-        else if (std::isalnum(c)) { o += static_cast<char>(std::tolower(c)); space = false; }
-        else if (!space) { o += ' '; space = true; }
+        if (c >= 0x80) {
+            o += static_cast<char>(c);
+            space = false;
+        } else if (std::isalnum(c)) {
+            o += static_cast<char>(std::tolower(c));
+            space = false;
+        } else if (!space) {
+            o += ' ';
+            space = true;
+        }
     }
     while (!o.empty() && o.back() == ' ') o.pop_back();
     return o;
@@ -50,7 +57,11 @@ std::string cover_file_name(const std::string& album) {
     for (unsigned char c : album) o += (c < 32 || std::string("<>:\"/\\|?*").find(static_cast<char>(c)) != std::string::npos) ? '_' : static_cast<char>(c);
     while (!o.empty() && (o.back() == ' ' || o.back() == '.')) o.pop_back();
     while (!o.empty() && o.front() == ' ') o.erase(o.begin());
-    if (o.size() > 100) { o.resize(100); while (!o.empty() && (static_cast<unsigned char>(o.back()) & 0xC0) == 0x80) o.pop_back(); if (!o.empty()) o.pop_back(); }
+    if (o.size() > 100) {
+        o.resize(100);
+        while (!o.empty() && (static_cast<unsigned char>(o.back()) & 0xC0) == 0x80) o.pop_back();
+        if (!o.empty()) o.pop_back();
+    }
     return o.empty() ? std::string("album") : o;
 }
 
@@ -64,7 +75,8 @@ std::string lower_ext(const fs::path& f) {
 
 bool is_picture(const fs::path& f) {
     const std::string e = lower_ext(f);
-    for (const char* x : kCoverPictureExtensions) if (e == x) return true;
+    for (const char* x : kCoverPictureExtensions)
+        if (e == x) return true;
     return false;
 }
 
@@ -79,9 +91,7 @@ std::vector<fs::path> pictures_in(const fs::path& dir) {
 
 } // namespace
 
-fs::path fetched_cover_stem(const fs::path& folder, const std::string& album) {
-    return folder / kFetchedCoversDir / path_from_utf8(cover_file_name(album));
-}
+fs::path fetched_cover_stem(const fs::path& folder, const std::string& album) { return folder / kFetchedCoversDir / path_from_utf8(cover_file_name(album)); }
 
 namespace {
 // An index of the fetched_covers folders of the library: the album's name key -> a picture. Built in the background.
@@ -121,7 +131,8 @@ bool cover_outside_library(const fs::path& folder) {
     LibCovers& l = lib_covers();
     std::lock_guard<std::mutex> lk(l.mu);
     if (l.roots.empty()) return false;   // (not known yet)
-    for (const fs::path& r : l.roots) if (under(folder, r)) return false;
+    for (const fs::path& r : l.roots)
+        if (under(folder, r)) return false;
     return true;
 }
 
@@ -141,29 +152,36 @@ fs::path fetched_cover_in_library(const std::string& album, bool wait) {
             const std::vector<fs::path> roots = l.roots;
             auto prom = std::make_shared<std::promise<std::map<std::string, fs::path>>>();
             l.fut = prom->get_future().share();
-            background_tasks().spawn("the index of fetched covers", [roots, prom]() {   // (a task of the process, not std::async: its future would wait for the walk when the program ends)
-              std::map<std::string, fs::path> idx;
-              try {
-                const auto t_start = std::chrono::steady_clock::now();
-                size_t seen = 0;
-                for (const fs::path& root : roots) {
-                    std::error_code ec;
-                    fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end;
-                    for (; !ec && it != end; it.increment(ec)) {
-                        if ((++seen & 1023) == 0 && std::chrono::steady_clock::now() - t_start > std::chrono::seconds(20)) break;   // (a huge library: what is found so far is used)
-                        if (seen > 400000) break;
-                        std::error_code e2;
-                        if (!it->is_directory(e2)) continue;
-                        if (it.depth() >= 6) { it.disable_recursion_pending(); continue; }
-                        if (it->path().filename() != kFetchedCoversDir) continue;
-                        it.disable_recursion_pending();
-                        for (const fs::path& f : pictures_in(it->path())) idx.emplace(cover_name_key(path_utf8(f.stem())), f);
-                    }
-                }
-              } catch (...) { idx.clear(); }   // (an exception out of this thread would end the program: no index then, the covers are looked for the old way)
-                prom->set_value(std::move(idx));
-                cover_store_touch();   // (the covers that were looked for before it was ready are asked for again)
-            });
+            background_tasks().spawn("the index of fetched covers",
+                                     [roots, prom]() {   // (a task of the process, not std::async: its future would wait for the walk when the program ends)
+                                         std::map<std::string, fs::path> idx;
+                                         try {
+                                             const auto t_start = std::chrono::steady_clock::now();
+                                             size_t seen = 0;
+                                             for (const fs::path& root : roots) {
+                                                 std::error_code ec;
+                                                 fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end;
+                                                 for (; !ec && it != end; it.increment(ec)) {
+                                                     if ((++seen & 1023) == 0 && std::chrono::steady_clock::now() - t_start > std::chrono::seconds(20))
+                                                         break;   // (a huge library: what is found so far is used)
+                                                     if (seen > 400000) break;
+                                                     std::error_code e2;
+                                                     if (!it->is_directory(e2)) continue;
+                                                     if (it.depth() >= 6) {
+                                                         it.disable_recursion_pending();
+                                                         continue;
+                                                     }
+                                                     if (it->path().filename() != kFetchedCoversDir) continue;
+                                                     it.disable_recursion_pending();
+                                                     for (const fs::path& f : pictures_in(it->path())) idx.emplace(cover_name_key(path_utf8(f.stem())), f);
+                                                 }
+                                             }
+                                         } catch (...) {
+                                             idx.clear();
+                                         }   // (an exception out of this thread would end the program: no index then, the covers are looked for the old way)
+                                         prom->set_value(std::move(idx));
+                                         cover_store_touch();   // (the covers that were looked for before it was ready are asked for again)
+                                     });
         }
         fut = l.fut;
     }
@@ -226,7 +244,7 @@ Choices& choices() {
 fs::path choices_file() {
     const char* home = std::getenv("HOME");
     const fs::path base = home ? path_from_utf8(home) : fs::path(".");
-    return muisc::app_dirs::cache() / "covers" / "choices.txt";
+    return mousiki::app_dirs::cache() / "covers" / "choices.txt";
 }
 
 // Reads choices.txt once (later calls return at once). Each line is a tab-separated record with a one-letter tag:
@@ -248,10 +266,9 @@ void load_locked(Choices& c) {
             // (an earlier version kept the video choice as a picture choice: "@cover" / "@thumbnail" -- that is a mode of its own now)
             if (val == "@cover") c.vmode[key] = "1";
             else if (val == "@thumbnail") c.vmode[key] = "2";
-            else if (val == "-") c.vmode[key] = "3";   // "No cover" of a track is the plain disk now ("The disk shows")
+            else if (val == "-") c.vmode[key] = "3"; // "No cover" of a track is the plain disk now ("The disk shows")
             else c.track[key] = val;
-        }
-        else if (line[0] == 'V') c.vmode[key] = val;
+        } else if (line[0] == 'V') c.vmode[key] = val;
         else if (line[0] == 'A') c.album[key] = val;
         else if (line[0] == 'F') c.failed[key] = val;
         else if (line[0] == 'R') c.fetched[key] = val;
@@ -266,7 +283,7 @@ void load_locked(Choices& c) {
 void save_locked(Choices& c) {
     const fs::path p = choices_file();
     std::error_code ec;
-    fs::create_directories(p.parent_path(), ec);   // errors are ignored here; if the folder could not be created, the write below simply fails
+    fs::create_directories(p.parent_path(), ec); // errors are ignored here; if the folder could not be created, the write below simply fails
     std::ostringstream out;
     for (const auto& kv : c.track) out << "T\t" << kv.first << "\t" << kv.second << "\n";
     for (const auto& kv : c.album) out << "A\t" << kv.first << "\t" << kv.second << "\n";
@@ -277,7 +294,7 @@ void save_locked(Choices& c) {
     for (const auto& kv : c.vopts) out << "W\t" << kv.first << "\t" << kv.second << "\n";
     for (const auto& kv : c.mdopts) out << "D\t" << kv.first << "\t" << kv.second << "\n";
     for (const auto& kv : c.style) out << "S\t" << kv.first << "\t" << kv.second << "\n";
-    write_text_atomic(p, out.str());   // (never a cut-off file: every choice is in it)
+    write_text_atomic(p, out.str()); // (never a cut-off file: every choice is in it)
 }
 
 } // namespace
@@ -302,7 +319,8 @@ void mark_cover_fetched(const std::string& album, const std::string& info) {
     const std::string key = cover_name_key(album);
     if (key.empty()) return;
     std::string t = info;
-    for (char& ch : t) if (ch == '\t' || ch == '\n' || ch == '\r') ch = ' ';
+    for (char& ch : t)
+        if (ch == '\t' || ch == '\n' || ch == '\r') ch = ' ';
     c.fetched[key] = std::to_string(static_cast<long long>(std::time(nullptr))) + "|" + t;
     save_locked(c);
 }
@@ -314,7 +332,7 @@ std::string look_key(const std::string& album, const std::string& folder) {
     const std::string k = cover_name_key(a);
     return k.empty() ? (folder.empty() ? std::string() : "dir:" + folder) : k;
 }
-}  // namespace
+} // namespace
 
 int cover_album_look(const std::string& album, const std::string& folder) {
     const std::string key = look_key(album, folder);
@@ -324,7 +342,7 @@ int cover_album_look(const std::string& album, const std::string& folder) {
     load_locked(c);
     const auto it = c.look.find(key);
     if (it == c.look.end()) return -1;
-    const int v = muisc::atoi_safe(it->second.c_str());
+    const int v = mousiki::atoi_safe(it->second.c_str());
     return v >= 0 && v <= kCoverLookCount - 1 ? v : -1;
 }
 
@@ -335,10 +353,11 @@ void set_cover_album_look(const std::string& album, const std::string& folder, i
     {
         std::lock_guard<std::mutex> lk(c.mu);
         load_locked(c);
-        if (look < 0 || look >= kCoverLookCount) c.look.erase(key); else c.look[key] = std::to_string(look);
+        if (look < 0 || look >= kCoverLookCount) c.look.erase(key);
+        else c.look[key] = std::to_string(look);
         save_locked(c);
     }
-    choices().style_revision.fetch_add(1);   // (not cover_store_touch(): the picture itself is the same, reading it again made it blink away)
+    choices().style_revision.fetch_add(1); // (not cover_store_touch(): the picture itself is the same, reading it again made it blink away)
 }
 
 CoverStyle cover_track_style(const std::string& track_path) {
@@ -349,12 +368,12 @@ CoverStyle cover_track_style(const std::string& track_path) {
     load_locked(c);
     const auto it = c.style.find(track_path);
     if (it == c.style.end()) return st;
-    int v[7] = {-1, -1, -1, -1, -1, -1, -1};   // (older files have five or six numbers: no gradient saturation / vividness of its own)
+    int v[7] = {-1, -1, -1, -1, -1, -1, -1}; // (older files have five or six numbers: no gradient saturation / vividness of its own)
     std::istringstream in(it->second);
     std::string part;
-    for (int i = 0; i < 7 && std::getline(in, part, ','); ++i) v[i] = muisc::atoi_safe(part.c_str());
+    for (int i = 0; i < 7 && std::getline(in, part, ','); ++i) v[i] = mousiki::atoi_safe(part.c_str());
     st.look = v[0] >= 0 && v[0] < kCoverLookCount ? v[0] : -1;
-    st.contrast = v[1] >= 0 && v[1] <= 200 ? v[1] : -1;   // (a contrast of 0 .. 200 %; the colours and the brightness go up to 100)
+    st.contrast = v[1] >= 0 && v[1] <= 200 ? v[1] : -1; // (a contrast of 0 .. 200 %; the colours and the brightness go up to 100)
     st.brightness = v[2] >= 0 && v[2] <= 100 ? v[2] : -1;
     st.colors = v[3] >= 0 && v[3] <= 100 ? v[3] : -1;
     st.chroma = v[4] >= 0 && v[4] < kChromaLevels ? v[4] : -1;
@@ -370,10 +389,12 @@ void set_cover_track_style(const std::string& track_path, const CoverStyle& st) 
         std::lock_guard<std::mutex> lk(c.mu);
         load_locked(c);
         if (st.look < 0 && st.contrast < 0 && st.brightness < 0 && st.colors < 0 && st.chroma < 0 && st.gsat < 0 && st.vivid < 0) c.style.erase(track_path);
-        else c.style[track_path] = std::to_string(st.look) + "," + std::to_string(st.contrast) + "," + std::to_string(st.brightness) + "," + std::to_string(st.colors) + "," + std::to_string(st.chroma) + "," + std::to_string(st.gsat) + "," + std::to_string(st.vivid);
+        else
+            c.style[track_path] = std::to_string(st.look) + "," + std::to_string(st.contrast) + "," + std::to_string(st.brightness) + "," +
+                std::to_string(st.colors) + "," + std::to_string(st.chroma) + "," + std::to_string(st.gsat) + "," + std::to_string(st.vivid);
         save_locked(c);
     }
-    choices().style_revision.fetch_add(1);   // (not cover_store_touch(): the picture itself is the same, reading it again made it blink away)
+    choices().style_revision.fetch_add(1); // (not cover_store_touch(): the picture itself is the same, reading it again made it blink away)
 }
 
 namespace {
@@ -393,12 +414,13 @@ int move_track_choices_locked(Choices& c, const std::map<std::string, std::strin
     if (!moved.empty()) save_locked(c);
     return static_cast<int>(moved.size());
 }
-}  // namespace
+} // namespace
 
 int cover_store_rename_paths(const std::vector<std::pair<std::string, std::string>>& renames) {
     if (renames.empty()) return 0;
     std::map<std::string, std::string> moves;
-    for (const auto& r : renames) if (!r.first.empty() && !r.second.empty() && r.first != r.second) moves[r.first] = r.second;
+    for (const auto& r : renames)
+        if (!r.first.empty() && !r.second.empty() && r.first != r.second) moves[r.first] = r.second;
     Choices& c = choices();
     int n = 0;
     {
@@ -406,7 +428,10 @@ int cover_store_rename_paths(const std::vector<std::pair<std::string, std::strin
         load_locked(c);
         n = move_track_choices_locked(c, moves);
     }
-    if (n > 0) { c.style_revision.fetch_add(1); c.revision.fetch_add(1); }
+    if (n > 0) {
+        c.style_revision.fetch_add(1);
+        c.revision.fetch_add(1);
+    }
     return n;
 }
 
@@ -415,7 +440,8 @@ std::set<std::string> cover_store_track_keys() {
     std::lock_guard<std::mutex> lk(c.mu);
     load_locked(c);
     std::set<std::string> keys;
-    for (const auto* m : {&c.track, &c.style, &c.vopts, &c.vmode, &c.mdopts}) for (const auto& kv : *m) keys.insert(kv.first);
+    for (const auto* m : {&c.track, &c.style, &c.vopts, &c.vmode, &c.mdopts})
+        for (const auto& kv : *m) keys.insert(kv.first);
     return keys;
 }
 
@@ -426,11 +452,15 @@ int cover_store_mend_tracks(const std::vector<std::string>& existing_tracks) {
         std::lock_guard<std::mutex> lk(c.mu);
         load_locked(c);
         std::set<std::string> keys;
-        for (const auto* m : {&c.track, &c.style, &c.vopts, &c.vmode, &c.mdopts}) for (const auto& kv : *m) keys.insert(kv.first);
-        const std::map<std::string, std::string> moves = muisc::find_moved(keys, existing_tracks);
+        for (const auto* m : {&c.track, &c.style, &c.vopts, &c.vmode, &c.mdopts})
+            for (const auto& kv : *m) keys.insert(kv.first);
+        const std::map<std::string, std::string> moves = mousiki::find_moved(keys, existing_tracks);
         if (!moves.empty()) n = move_track_choices_locked(c, moves);
     }
-    if (n > 0) { c.style_revision.fetch_add(1); c.revision.fetch_add(1); }
+    if (n > 0) {
+        c.style_revision.fetch_add(1);
+        c.revision.fetch_add(1);
+    }
     return n;
 }
 
@@ -449,9 +479,11 @@ void set_cover_fetch_failure(const std::string& album, const std::string& reason
     const std::string key = cover_name_key(album);
     if (key.empty()) return;
     std::string r = reason;
-    for (char& ch : r) if (ch == '\t' || ch == '\n' || ch == '\r') ch = ' ';
-    if (reason.empty()) { if (c.failed.erase(key) == 0) return; }
-    else c.failed[key] = r.empty() ? std::string("not found") : r;
+    for (char& ch : r)
+        if (ch == '\t' || ch == '\n' || ch == '\r') ch = ' ';
+    if (reason.empty()) {
+        if (c.failed.erase(key) == 0) return;
+    } else c.failed[key] = r.empty() ? std::string("not found") : r;
     save_locked(c);
 }
 
@@ -466,7 +498,7 @@ VideoTrackOpts cover_track_video_opts(const std::string& track_path) {
     int v[17] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
     std::istringstream in(it->second);
     std::string part;
-    for (int i = 0; i < 17 && std::getline(in, part, ','); ++i) v[i] = muisc::atoi_safe(part.c_str());
+    for (int i = 0; i < 17 && std::getline(in, part, ','); ++i) v[i] = mousiki::atoi_safe(part.c_str());
     o.on = v[0] == 0 ? 0 : -1;
     o.size = v[1] >= 0 && v[1] <= 3 ? v[1] : -1;
     o.fx = v[2] >= 0 && v[2] < kVideoFxCount ? video_fx_canon(v[2]) : -1;
@@ -475,17 +507,17 @@ VideoTrackOpts cover_track_video_opts(const std::string& track_path) {
     o.chroma = v[5] >= 0 && v[5] < kChromaLevels ? v[5] : -1;
     o.res = v[6] >= 0 && v[6] <= 2 ? v[6] : -1;
     o.round = v[7] == 0 || v[7] == 1 ? v[7] : -1;
-    o.lyrics = v[8] >= 0 && v[8] <= 3 ? v[8] : -1;   // 0 none, 1 lyrics, 2 lyrics + translation, 3 translation only
+    o.lyrics = v[8] >= 0 && v[8] <= 3 ? v[8] : -1; // 0 none, 1 lyrics, 2 lyrics + translation, 3 translation only
     o.brightness = v[9] >= 0 && v[9] <= 100 ? v[9] : -1;
-    o.mp4audio = v[10] == 1 ? 1 : -1;   // (only "true" is kept: false is the default)
-    o.dither = v[11] >= 0 && v[11] < kDitherPatterns ? v[11] : -1;   // (an older entry has no 12th field: as in Settings)
-    o.gsat = v[12] >= 0 && v[12] <= 100 ? v[12] : -1;   // (an older entry has no 13th field: as in Settings)
-    o.base = v[13] >= 0 && v[13] < kBaseLayers ? v[13] : -1;   // (an older entry has no 14th field: as in Settings)
+    o.mp4audio = v[10] == 1 ? 1 : -1; // (only "true" is kept: false is the default)
+    o.dither = v[11] >= 0 && v[11] < kDitherPatterns ? v[11] : -1; // (an older entry has no 12th field: as in Settings)
+    o.gsat = v[12] >= 0 && v[12] <= 100 ? v[12] : -1; // (an older entry has no 13th field: as in Settings)
+    o.base = v[13] >= 0 && v[13] < kBaseLayers ? v[13] : -1; // (an older entry has no 14th field: as in Settings)
     // (an older entry has no 15th field: as in Settings. The field counts from 1: 1 full, 2 reduced, 3 low; 0 is what the "auto" of the first
     // version of this setting wrote -- that is "as in Settings" now, as there is no auto any more)
     o.fxc = video_fxc_from_store(v[14]);
-    o.ioff = v[15] == 1 ? 1 : -1;   // (an older entry has no 16th field: on)
-    o.gvivid = v[16] >= 0 && v[16] <= 100 ? v[16] : -1;   // (an older entry has no 17th field: as in Settings)
+    o.ioff = v[15] == 1 ? 1 : -1; // (an older entry has no 16th field: on)
+    o.gvivid = v[16] >= 0 && v[16] <= 100 ? v[16] : -1; // (an older entry has no 17th field: as in Settings)
     return o;
 }
 
@@ -496,11 +528,19 @@ void set_cover_track_video_opts(const std::string& track_path, const VideoTrackO
     {
         std::lock_guard<std::mutex> lk(c.mu);
         load_locked(c);
-        if (o.on != 0 && o.size < 0 && o.fx < 0 && o.contrast < 0 && o.colors < 0 && o.chroma < 0 && o.res < 0 && o.round < 0 && o.lyrics < 0 && o.brightness < 0 && o.mp4audio < 0 && o.dither < 0 && o.gsat < 0 && o.base < 0 && o.fxc < 0 && o.ioff < 0 && o.gvivid < 0) c.vopts.erase(track_path);
-        else c.vopts[track_path] = std::to_string(o.on == 0 ? 0 : -1) + "," + std::to_string(o.size) + "," + std::to_string(o.fx) + "," + std::to_string(o.contrast) + "," + std::to_string(o.colors) + "," + std::to_string(o.chroma) + "," + std::to_string(o.res) + "," + std::to_string(o.round) + "," + std::to_string(o.lyrics) + "," + std::to_string(o.brightness) + "," + std::to_string(o.mp4audio) + "," + std::to_string(o.dither) + "," + std::to_string(o.gsat) + "," + std::to_string(o.base) + "," + std::to_string(video_fxc_to_store(o.fxc)) + "," + std::to_string(o.ioff == 1 ? 1 : -1) + "," + std::to_string(o.gvivid);
+        if (o.on != 0 && o.size < 0 && o.fx < 0 && o.contrast < 0 && o.colors < 0 && o.chroma < 0 && o.res < 0 && o.round < 0 && o.lyrics < 0 &&
+            o.brightness < 0 && o.mp4audio < 0 && o.dither < 0 && o.gsat < 0 && o.base < 0 && o.fxc < 0 && o.ioff < 0 && o.gvivid < 0)
+            c.vopts.erase(track_path);
+        else
+            c.vopts[track_path] = std::to_string(o.on == 0 ? 0 : -1) + "," + std::to_string(o.size) + "," + std::to_string(o.fx) + "," +
+                std::to_string(o.contrast) + "," + std::to_string(o.colors) + "," + std::to_string(o.chroma) + "," + std::to_string(o.res) + "," +
+                std::to_string(o.round) + "," + std::to_string(o.lyrics) + "," + std::to_string(o.brightness) + "," + std::to_string(o.mp4audio) + "," +
+                std::to_string(o.dither) + "," + std::to_string(o.gsat) + "," + std::to_string(o.base) + "," + std::to_string(video_fxc_to_store(o.fxc)) + "," +
+                std::to_string(o.ioff == 1 ? 1 : -1) + "," + std::to_string(o.gvivid);
         save_locked(c);
     }
-    if (old_on != o.on) cover_store_touch();   // (only "video of this track" can change what the disk shows; a look change must not make the cover load again: it blinked away)
+    if (old_on != o.on)
+        cover_store_touch(); // (only "video of this track" can change what the disk shows; a look change must not make the cover load again: it blinked away)
 }
 
 MilkdropTrackOpts cover_track_milkdrop(const std::string& track_path) {
@@ -511,7 +551,7 @@ MilkdropTrackOpts cover_track_milkdrop(const std::string& track_path) {
     const auto it = c.mdopts.find(track_path);
     if (it == c.mdopts.end()) return o;
     const size_t bar = it->second.find('|');
-    const int on = muisc::atoi_safe(it->second.substr(0, bar).c_str());
+    const int on = mousiki::atoi_safe(it->second.substr(0, bar).c_str());
     o.on = on == 0 || on == 1 ? on : -1;
     if (bar != std::string::npos) o.preset = it->second.substr(bar + 1);
     // "<on>|<preset>[\t<keep>\t<fx>[\t<dur>\t<shuf>\t<favs>\t<cuts>\t<hcs>\t<trans>\t<fxon>\t<name>\t<ioff>]]" (what follows a tab came later; a preset never has a tab)
@@ -523,13 +563,14 @@ MilkdropTrackOpts cover_track_milkdrop(const std::string& track_path) {
         size_t k = 0;
         while (k < sizeof f / sizeof f[0]) {
             const size_t t = rest.find('\t');
-            const int v = muisc::atoi_safe(rest.substr(0, t).c_str());
+            const int v = mousiki::atoi_safe(rest.substr(0, t).c_str());
             *f[k++] = std::max(-1, v);
             if (t == std::string::npos) break;
             rest = rest.substr(t + 1);
         }
         if (o.keep > 1) o.keep = -1;
-        for (int* q : {&o.shuf, &o.favs, &o.cuts, &o.fxon, &o.name, &o.ioff}) if (*q > 1) *q = -1;
+        for (int* q : {&o.shuf, &o.favs, &o.cuts, &o.fxon, &o.name, &o.ioff})
+            if (*q > 1) *q = -1;
     }
     return o;
 }
@@ -540,14 +581,16 @@ void set_cover_track_milkdrop(const std::string& track_path, const MilkdropTrack
     std::lock_guard<std::mutex> lk(c.mu);
     load_locked(c);
     std::string p = o.preset;
-    for (char& ch : p) if (ch == '\t' || ch == '\n' || ch == '\r') ch = ' ';
+    for (char& ch : p)
+        if (ch == '\t' || ch == '\n' || ch == '\r') ch = ' ';
     MilkdropTrackOpts q = o;
     q.keep = o.keep == 0 || o.keep == 1 ? o.keep : -1;
     for (int* v : {&q.fx, &q.dur, &q.hcs, &q.trans}) *v = std::max(-1, *v);
     for (int* v : {&q.shuf, &q.favs, &q.cuts, &q.fxon, &q.name, &q.ioff}) *v = *v == 0 || *v == 1 ? *v : -1;
     const int* all[] = {&q.keep, &q.fx, &q.dur, &q.shuf, &q.favs, &q.cuts, &q.hcs, &q.trans, &q.fxon, &q.name, &q.ioff};
-    int last = -1;   // (the fields are written up to the last one that is set: older versions read the first two)
-    for (int i = 0; i < 11; ++i) if (*all[i] >= 0) last = i;
+    int last = -1; // (the fields are written up to the last one that is set: older versions read the first two)
+    for (int i = 0; i < 11; ++i)
+        if (*all[i] >= 0) last = i;
     if (o.on < 0 && p.empty() && last < 0) c.mdopts.erase(track_path);
     else {
         std::string v = std::to_string(o.on == 0 || o.on == 1 ? o.on : -1) + "|" + p;
@@ -564,8 +607,8 @@ int cover_track_video_mode(const std::string& track_path) {
     load_locked(c);
     const auto it = c.vmode.find(track_path);
     if (it == c.vmode.end()) return 0;
-    const int v = muisc::atoi_safe(it->second.c_str());
-    return v >= 1 && v <= 4 ? v : 0;   // 1 cover, 2 thumbnail, 3 plain disk, 4 thumbnail fallback
+    const int v = mousiki::atoi_safe(it->second.c_str());
+    return v >= 1 && v <= 4 ? v : 0; // 1 cover, 2 thumbnail, 3 plain disk, 4 thumbnail fallback
 }
 
 void set_cover_track_video_mode(const std::string& track_path, int mode) {
@@ -574,7 +617,8 @@ void set_cover_track_video_mode(const std::string& track_path, int mode) {
     {
         std::lock_guard<std::mutex> lk(c.mu);
         load_locked(c);
-        if (mode < 1 || mode > 4) c.vmode.erase(track_path); else c.vmode[track_path] = std::to_string(mode);
+        if (mode < 1 || mode > 4) c.vmode.erase(track_path);
+        else c.vmode[track_path] = std::to_string(mode);
         save_locked(c);
     }
     cover_store_touch();
@@ -593,7 +637,8 @@ void set_cover_track_choice(const std::string& track_path, const std::string& ch
     {
         std::lock_guard<std::mutex> lk(c.mu);
         load_locked(c);
-        if (choice.empty()) c.track.erase(track_path); else c.track[track_path] = choice;
+        if (choice.empty()) c.track.erase(track_path);
+        else c.track[track_path] = choice;
         save_locked(c);
     }
     cover_store_touch();
@@ -616,7 +661,8 @@ void set_cover_album_choice(const std::string& album, const std::string& choice)
     {
         std::lock_guard<std::mutex> lk(c.mu);
         load_locked(c);
-        if (choice.empty()) c.album.erase(key); else c.album[key] = choice;
+        if (choice.empty()) c.album.erase(key);
+        else c.album[key] = choice;
         save_locked(c);
     }
     cover_store_touch();
@@ -675,7 +721,8 @@ AlbumCovers album_covers(const fs::path& folder, const std::string& album, const
     AlbumCovers a;
     auto add = [&](const fs::path& f) {
         if (f.empty()) return;
-        for (const fs::path& g : a.files) if (g == f) return;
+        for (const fs::path& g : a.files)
+            if (g == f) return;
         a.files.push_back(f);
     };
     // Candidate order: embedded art (if probed), the fetched cover, then picture files whose names match the album.
@@ -687,14 +734,19 @@ AlbumCovers album_covers(const fs::path& folder, const std::string& album, const
     const std::string want = cover_name_key(album);
     for (const fs::path& f : pictures_in(folder)) {
         const std::string stem = cover_name_key(path_utf8(f.stem()));
-        if (!stem.empty() && !want.empty() && (stem == want || stem.find(want) != std::string::npos || want.find(stem) != std::string::npos) && stem.size() >= 3) add(f);
+        if (!stem.empty() && !want.empty() && (stem == want || stem.find(want) != std::string::npos || want.find(stem) != std::string::npos) &&
+            stem.size() >= 3)
+            add(f);
         else if (only_album && (stem == "cover" || stem == "folder" || stem == "front" || stem == "albumart" || stem == "album" || stem == "thumb")) add(f);
     }
     // Choices the user made earlier (per track, then per album) are added last, if the file still exists.
     const std::string tc = first_track.empty() ? std::string() : cover_track_choice(path_utf8(first_track));
     const std::string ac = cover_album_choice(album);
     for (const std::string& c : {tc, ac})
-        if (!c.empty() && c != kCoverNone && c != kCoverEmbedded) { std::error_code ec; if (fs::exists(path_from_utf8(c), ec)) add(path_from_utf8(c)); }
+        if (!c.empty() && c != kCoverNone && c != kCoverEmbedded) {
+            std::error_code ec;
+            if (fs::exists(path_from_utf8(c), ec)) add(path_from_utf8(c));
+        }
     return a;
 }
 
@@ -715,27 +767,42 @@ CoverFetchResult parse_cover_fetch_line(const std::string& line) {
         if (auto* a = v.find("artist")) r.artist = a->as_string();
         if (auto* m = v.find("match")) r.match = m->as_number(0.0);
         if (auto* c = v.find("confirmed")) r.confirmed = c->as_bool(false);
-        if (r.file.empty()) { r.ok = false; r.error = "no file"; }
+        if (r.file.empty()) {
+            r.ok = false;
+            r.error = "no file";
+        }
     } else if (auto* e = v.find("error")) r.error = e->as_string();
     if (!r.ok && r.error.empty()) r.error = "no cover found";
     return r;
 }
 
-CoverFetchResult fetch_album_cover(const fs::path& script, const std::string& album, const std::string& artist, const fs::path& stem,
-                                   MetaFetchCancel* cancel, const std::vector<std::string>& titles) {
+CoverFetchResult fetch_album_cover(const fs::path& script, const std::string& album, const std::string& artist, const fs::path& stem, MetaFetchCancel* cancel,
+                                   const std::vector<std::string>& titles) {
     CoverFetchResult r;
     std::error_code ec;
-    if (!fs::exists(script, ec)) { r.script_missing = true; r.error = "fetch script not found: " + path_utf8(script); return r; }
+    if (!fs::exists(script, ec)) {
+        r.script_missing = true;
+        r.error = "fetch script not found: " + path_utf8(script);
+        return r;
+    }
     Args cmd = python_command();
-    if (cmd.empty()) { r.python_missing = true; r.error = "python not found (Python 3 is required to fetch covers)"; return r; }
+    if (cmd.empty()) {
+        r.python_missing = true;
+        r.error = "python not found (Python 3 is required to fetch covers)";
+        return r;
+    }
     fs::create_directories(stem.parent_path(), ec);
     cmd.push_back(path_utf8(script));
     cmd.push_back(album);
     cmd.push_back(artist);
     cmd.push_back(path_utf8(stem));
-    for (const std::string& t : titles) if (!t.empty()) cmd.push_back(t);   // song titles of the album: they confirm the right release
+    for (const std::string& t : titles)
+        if (!t.empty()) cmd.push_back(t); // song titles of the album: they confirm the right release
     auto child = spawn_capture(cmd, /*merge_stderr=*/false);
-    if (!child) { r.error = "could not start " + command_text(cmd); return r; }
+    if (!child) {
+        r.error = "could not start " + command_text(cmd);
+        return r;
+    }
     if (cancel) cancel->attach(child.get());
     std::string buffer;
     char chunk[2048];
@@ -746,12 +813,21 @@ CoverFetchResult fetch_album_cover(const fs::path& script, const std::string& al
     }
     child->wait();
     if (cancel) cancel->attach(nullptr);
-    if (cancel && cancel->requested()) { r.error = "cancelled"; return r; }
+    if (cancel && cancel->requested()) {
+        r.error = "cancelled";
+        return r;
+    }
     std::istringstream in(buffer);
     std::string line, last;
-    while (std::getline(in, line)) { while (!line.empty() && (line.back() == '\r')) line.pop_back(); if (!line.empty() && line[0] == '{') last = line; }
-    if (last.empty()) { r.error = "no answer from the fetch script"; return r; }
+    while (std::getline(in, line)) {
+        while (!line.empty() && (line.back() == '\r')) line.pop_back();
+        if (!line.empty() && line[0] == '{') last = line;
+    }
+    if (last.empty()) {
+        r.error = "no answer from the fetch script";
+        return r;
+    }
     return parse_cover_fetch_line(last);
 }
 
-} // namespace muisc
+} // namespace mousiki

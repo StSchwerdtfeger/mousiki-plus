@@ -7,7 +7,7 @@
 #include <fstream>
 #include <sstream>
 
-using namespace muisc;
+using namespace mousiki;
 
 TEST(dump_default_settings_when_asked) {
     const char* target = std::getenv("DUMP_DEFAULTS");

@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 // One bookmark: REM BOOKMARK "<file name>" <seconds> <when set, seconds since 1970> (the last number is missing in old files = 0).
 struct BookMark {
@@ -55,4 +55,4 @@ private:
     static bool is_key(const std::string& line, const std::string& key);
 };
 
-} // namespace muisc
+} // namespace mousiki

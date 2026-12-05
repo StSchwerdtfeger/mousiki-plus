@@ -8,7 +8,7 @@
 #include <utility>
 #include <cmath>
 
-namespace muisc {
+namespace mousiki {
 
 namespace {
 #include "book_art_data.inc"
@@ -22,13 +22,12 @@ int hex2(const char* p) {
 } // namespace
 
 const BookArt& BookArt::get(Which which) {
-    static const BookArt book(kBookPalette, kBookData, kBookFrames, kBookW, kBookH, 25.0);   // (the Lottie files' own frame rates)
+    static const BookArt book(kBookPalette, kBookData, kBookFrames, kBookW, kBookH, 25.0); // (the Lottie files' own frame rates)
     static const BookArt stack(kStackPalette, kStackData, kStackFrames, kStackW, kStackH, 30.0);
     return which == Which::Book ? book : stack;
 }
 
-BookArt::BookArt(const char* palette, const char* const* data, int frames, int w, int h, double fps)
-    : frames_(frames), w_(w), h_(h), fps_(fps) {
+BookArt::BookArt(const char* palette, const char* const* data, int frames, int w, int h, double fps) : frames_(frames), w_(w), h_(h), fps_(fps) {
     const size_t pn = std::strlen(palette) / 6;
     rgb_.assign((pn + 1) * 3, 0);
     for (size_t i = 0; i < pn; ++i)
@@ -37,11 +36,12 @@ BookArt::BookArt(const char* palette, const char* const* data, int frames, int w
     px_.reserve(static_cast<size_t>(frames));
     std::vector<unsigned char> prev(n, 0);
     for (int f = 0; f < frames; ++f) {
-        std::vector<unsigned char> cur = prev;   // the data is a delta against the previous frame
+        std::vector<unsigned char> cur = prev; // the data is a delta against the previous frame
         size_t pos = 0;
         for (const char* p = data[f]; p[0] && p[1] && p[2] && p[3]; p += 4) {
             const int idx = hex2(p), len = hex2(p + 2);
-            for (int i = 0; i < len && pos < n; ++i, ++pos) if (idx != 255) cur[pos] = static_cast<unsigned char>(idx);
+            for (int i = 0; i < len && pos < n; ++i, ++pos)
+                if (idx != 255) cur[pos] = static_cast<unsigned char>(idx);
         }
         px_.push_back(cur);
         prev = cur;
@@ -62,17 +62,18 @@ std::vector<unsigned char> BookArt::braille_cells(int frame, std::vector<unsigne
     std::vector<unsigned char> out(static_cast<size_t>(cols() * rows()), 0);
     if (shade) shade->assign(out.size(), 0);
     const auto& px = px_[static_cast<size_t>(((frame % frames_) + frames_) % frames_)];
-    static const int bit[4][2] = {{0, 3}, {1, 4}, {2, 5}, {6, 7}};   // braille dot numbers by row / column
+    static const int bit[4][2] = {{0, 3}, {1, 4}, {2, 5}, {6, 7}}; // braille dot numbers by row / column
     static const int bayer[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
     for (int y = 0; y < h_; ++y)
         for (int x = 0; x < w_; ++x) {
             const unsigned char i = px[static_cast<size_t>(y * w_ + x)];
             if (!i) continue;
-            const double lum = (0.299 * rgb_[static_cast<size_t>(i) * 3] + 0.587 * rgb_[static_cast<size_t>(i) * 3 + 1] +
-                                0.114 * rgb_[static_cast<size_t>(i) * 3 + 2]) / 255.0;
+            const double lum =
+                (0.299 * rgb_[static_cast<size_t>(i) * 3] + 0.587 * rgb_[static_cast<size_t>(i) * 3 + 1] + 0.114 * rgb_[static_cast<size_t>(i) * 3 + 2]) /
+                255.0;
             // 0.18 .. 1.0 -> 0 .. 16: the darkest colours (outlines) never light a dot
             const double t = (lum - 0.18) / 0.82 * 16.0;
-            if (t <= bayer[y & 3][x & 3] + 0.5 && lum < 0.93) continue;   // (near-white is always lit: solid pages)
+            if (t <= bayer[y & 3][x & 3] + 0.5 && lum < 0.93) continue; // (near-white is always lit: solid pages)
             const size_t cell = static_cast<size_t>((y / 4) * cols() + x / 2);
             out[cell] |= static_cast<unsigned char>(1u << bit[y % 4][x % 2]);
             if (shade) (*shade)[cell] = std::max((*shade)[cell], static_cast<unsigned char>(lum * 255.0 + 0.5));
@@ -80,9 +81,9 @@ std::vector<unsigned char> BookArt::braille_cells(int frame, std::vector<unsigne
     return out;
 }
 
-} // namespace muisc
+} // namespace mousiki
 
-namespace muisc {
+namespace mousiki {
 
 // The picture scaled to fit max_w x max_h: the grey picture is unpacked once (zlib, hex text in the data file), an integral image of it,
 // then the mean of the source box of every target pixel.
@@ -106,7 +107,7 @@ std::vector<unsigned char> BookArt::scale_grey(const std::vector<unsigned char>&
         for (int x = 0; x < out_w; ++x) {
             const int x0 = x * W / out_w, x1 = std::max(x0 + 1, (x + 1) * W / out_w);
             const unsigned int sum = integral[static_cast<size_t>(y1) * (W + 1) + x1] - integral[static_cast<size_t>(y0) * (W + 1) + x1] -
-                                     integral[static_cast<size_t>(y1) * (W + 1) + x0] + integral[static_cast<size_t>(y0) * (W + 1) + x0];
+                integral[static_cast<size_t>(y1) * (W + 1) + x0] + integral[static_cast<size_t>(y0) * (W + 1) + x0];
             out[static_cast<size_t>(y) * out_w + x] = static_cast<unsigned char>(sum / static_cast<unsigned>((x1 - x0) * (y1 - y0)));
         }
     }
@@ -115,7 +116,7 @@ std::vector<unsigned char> BookArt::scale_grey(const std::vector<unsigned char>&
 
 const std::vector<unsigned char>& BookArt::picture(int max_w, int max_h, int& out_w, int& out_h) {
     static std::map<std::pair<int, int>, std::vector<unsigned char>> cache;
-    static std::vector<unsigned int> integral;   // (W + 1) x (H + 1)
+    static std::vector<unsigned int> integral; // (W + 1) x (H + 1)
     const int W = kBookPicW, H = kBookPicH;
     const double sc = std::min(std::max(8, max_w) / static_cast<double>(W), std::max(8, max_h) / static_cast<double>(H));
     out_w = std::clamp(static_cast<int>(std::lround(W * sc)), 8, 2000);
@@ -145,11 +146,11 @@ const std::vector<unsigned char>& BookArt::picture(int max_w, int max_h, int& ou
         for (int x = 0; x < out_w; ++x) {
             const int x0 = x * W / out_w, x1 = std::max(x0 + 1, (x + 1) * W / out_w);
             const unsigned int sum = integral[static_cast<size_t>(y1) * (W + 1) + x1] - integral[static_cast<size_t>(y0) * (W + 1) + x1] -
-                                     integral[static_cast<size_t>(y1) * (W + 1) + x0] + integral[static_cast<size_t>(y0) * (W + 1) + x0];
+                integral[static_cast<size_t>(y1) * (W + 1) + x0] + integral[static_cast<size_t>(y0) * (W + 1) + x0];
             out[static_cast<size_t>(y) * out_w + x] = static_cast<unsigned char>(sum / static_cast<unsigned>((x1 - x0) * (y1 - y0)));
         }
     }
     return cache.emplace(std::make_pair(out_w, out_h), std::move(out)).first->second;
 }
 
-} // namespace muisc
+} // namespace mousiki

@@ -49,7 +49,7 @@ Switch on **Settings → GENERAL → CLI / REMOTE / UPDATES → Remote App, scan
 
 Mousiki is three programs in one: a terminal music (-video) player (chapters 1 to 10), an online radio (chapter 11) and an audio book player (chapter 12). The player also has an oscilloscope, a spectrogram, a karaoke mode and many more features. Press `SHIFT` and `+` on a German keyboard (the `'` key on an English one) to switch to the next mode and `SHIFT` and `-` (the `;` key on an English one) to go back to the previous one (see [Three modes in one program](#three-player-modes-in-one-program) and [Keyboard layouts](#keyboard-layouts-german-and-english)).
 
-Chapter 13 describes the phone remote and the command-line remote, chapter 14 the automated tests and chapter 15 how upgrades treat your settings.
+Chapter 13 describes the phone remote, the command-line remote and scrobbling to Last.fm / ListenBrainz, chapter 14 the automated tests and chapter 15 how upgrades treat your settings.
 
 The music player chapters walk through **every entry of the in-app cheat sheet** (`?`) and explain what each command does. Some settings that can only be changed in the config.txt are also discussed at the end of chapter 10. The radio chapter only describes what is new in the radio; everything both modes have in common (equalizer, oscilloscope, loudness normalization, sleep timer …) is explained once in the player chapters.
 The key shown for each command is the **default binding**. Your own bindings may differ if you changed them in `config.txt` or under **Settings → Reference**; the cheat sheet always shows the keys you actually have. Not every key is rebindable. Since the default keys were set using a German keyboard, I would love to here your opinion on "Discussions" in my Github repo in order to improve the use of the app in the future for Users outside Germany.
@@ -191,6 +191,7 @@ The key shown for each command is the **default binding**. Your own bindings may
 - **[13. Remote & CLI Control](#13-remote--cli-control)**
   - [The remote app (Android / phone browser)](#the-remote-app-android--phone-browser)
   - [System media controls: media keys and now playing (Windows, Linux, macOS)](#system-media-controls-media-keys-and-now-playing-windows-linux-macos)
+  - [Scrobbling to Last.fm and ListenBrainz](#scrobbling-to-lastfm-and-listenbrainz)
 - **[14. Automated tests](#14-automated-tests)**
 - **[15. Upgrades and your settings](#15-upgrades-and-your-settings)**
 - **[16. Default values](#16-default-values)**
@@ -2524,6 +2525,14 @@ With the default thin borders, **three panes I** looks like this:
 | Media Keys | true, false | Default **true**. **Windows:** the media pop-up of the volume flyout / lock screen and the media keys. **Linux:** Mousiki appears in the desktop's media widgets (MPRIS: the volume pop-up, a panel applet, the lock screen, `playerctl`) and its media keys, headphone buttons and sliders control it. **macOS:** Now Playing and the media keys. See [System media controls](#system-media-controls-media-keys-and-now-playing-windows-linux-macos). Read at the next start; player and radio. (`MediaKeys=`) |
 
 
+**SCROBBLING** (music player only)
+
+| Setting | Values | What it does |
+|---|---|---|
+| Last.fm | `[ENTER] connect` / `on (name)` | Opens the **SCROBBLING** overlay on its Last.fm row ([Scrobbling](#scrobbling-to-lastfm-and-listenbrainz)): connect the account in the browser (no password is typed into Mousiki), switch scrobbling on / off, disconnect. Off until you connect. Kept in `scrobble.json`, not in `config.txt`; changes apply at once (`s` is not needed). |
+| ListenBrainz | `[ENTER] connect` / `on (name)` | The same overlay on its ListenBrainz row: paste your user token, switch on / off, disconnect. |
+
+
 **TEXT AND TRANSLITERATION (JAP./KOR./CHIN.)** (its category at the bottom of the GENERAL tab; *Font* is its first row)
 
 | Setting | Values | What it does |
@@ -3850,6 +3859,31 @@ Mousiki (player **and** radio) shows what is playing to the operating system and
 In the radio, a live station has no length, so the position slider is off; the song is the title and the station is shown as album (or as the title when the station sends no song name). Switch the feature off with Settings -> GENERAL → CLI / REMOTE / UPDATES → Media Keys or `MediaKeys=false` in `config.txt` (read at the next start). If another Mousiki is already running, the second one registers under its own name (`org.mpris.MediaPlayer2.mousiki.instance<pid>`).
 
 *Good to know (macOS):* the system sends the media keys to the app it considers "the" Now Playing app. A program started from a terminal is not always picked for that; when the keys still go to Music, start playback in Mousiki first (so it becomes the last app that played), or use the `mousiki --cmd` bindings above.
+
+### Scrobbling to Last.fm and ListenBrainz
+
+The music player can tell [Last.fm](https://www.last.fm) and [ListenBrainz](https://listenbrainz.org) what you listened to ("scrobbling"), so your listening statistics there include what you hear in Mousiki. It is **off** until you connect an account; the radio and the audio books are never scrobbled.
+
+**Connecting:** Settings (`s`) → GENERAL → SCROBBLING → **Last.fm** or **ListenBrainz** → `ENTER` opens the **SCROBBLING** overlay:
+
+| Row | What it does |
+|---|---|
+| LAST.FM | `ENTER` connects: Mousiki asks Last.fm for a one-time request and opens the **Last.fm page in your browser**. You log in there (on last.fm -- Mousiki never sees your password) and allow *Mousiki*; the overlay notices it by itself within a few seconds and shows *connected as <name>*. No browser on this computer (SSH, a server)? The overlay shows the address and a **QR code**: approve on the phone or on another computer. You have 15 minutes; `DEL` cancels. When connected, `DEL` disconnects (it asks first: `y`). |
+| Scrobble (Last.fm) | on / off: off sends nothing (the account stays connected). Shows how many scrobbles wait to be sent. |
+| LISTENBRAINZ | `ENTER` opens a field for your **user token**: copy it from *listenbrainz.org → Settings → User token* and paste it (`CTRL+v` or the terminal's paste). It is shown as dots with the last four characters in clear. `ENTER` checks it with ListenBrainz (*connected as <name>*, or *the token is not valid*). When connected, `DEL` disconnects (asks first). |
+| Scrobble (ListenBrainz) | on / off, like Last.fm. |
+| NOW PLAYING | on / off (default on): also tells both services what is playing right now (shown on your profile while it plays; not stored as a listen). |
+| LAST.FM API KEY | Last.fm requires an *API key* of the program. A release of Mousiki may have one built in (*built in*); otherwise (*none*) create your own, free, at [last.fm/api/account/create](https://www.last.fm/api/account/create) (any name, no callback address needed) and enter its **API key** and **shared secret** here (32 characters each; shown masked). `DEL` deletes your own key. Changing the key disconnects Last.fm (a connection belongs to the key it was made with). |
+
+**When a track counts:** the track is **longer than 30 seconds** and you heard **half of it or 4 minutes** -- whichever comes first (the rule of Last.fm, which ListenBrainz follows). Only time really heard counts (the same measure as the listening history: pause time and seeking do not count). Then the scrobble is sent with the time the track **began**. A track needs an **artist and a title tag**; untagged files and most online streams (no artist tag) are not sent.
+
+**What is sent:** artist, title, album, length and when it began playing -- nothing else, and only to the services you connected. Mousiki identifies itself as *Mousiki <version>*.
+
+**No network?** Scrobbles wait in a queue (`scrobble_queue.json`, up to 3,000) and are sent later, oldest first, up to 50 at a time; after a failure Mousiki waits 30 seconds, then 1, 2, 4 ... minutes (at most 30) before it tries again. Last.fm ignores scrobbles older than about two weeks. Scrobbles the service refuses as such (a broken tag, say) are dropped so they cannot block the rest.
+
+**Disconnecting** deletes the session key (Last.fm) or the token (ListenBrainz) from your computer **at once**, and the scrobbles still waiting for that service. To end the access completely, also revoke it on the site: Last.fm → *Settings → Applications*; ListenBrainz → *Settings* → reset the token. If an access is revoked on the site while connected, the overlay says *access revoked: connect again* and nothing more is sent.
+
+**Safety:** the key / token is kept in `scrobble.json` in the config folder (readable only by you on Linux / macOS; in your user profile on Windows), never in `config.txt`, never in the console log, never on a program's command line (curl reads the request from its input), and it cannot be read or changed through the command line, `--cmd` or the remote app. Everything goes over **HTTPS** with the certificate checked. Sending uses **curl** (built into Windows 10 and later and macOS; on Linux install `curl` if the overlay says it is missing).
 
 ## 14. Automated tests
 

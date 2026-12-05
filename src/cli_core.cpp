@@ -8,7 +8,7 @@
 #include <fstream>
 #include <sstream>
 
-namespace muisc::cli {
+namespace mousiki::cli {
 
 namespace fs = std::filesystem;
 
@@ -25,7 +25,12 @@ std::vector<std::string> split_chain(const std::string& line) {
     bool q = false;
     for (char c : line) {
         if (c == '"') q = !q;
-        if (c == ';' && !q) { const std::string t = trim(cur); if (!t.empty()) out.push_back(t); cur.clear(); continue; }
+        if (c == ';' && !q) {
+            const std::string t = trim(cur);
+            if (!t.empty()) out.push_back(t);
+            cur.clear();
+            continue;
+        }
         cur += c;
     }
     const std::string t = trim(cur);
@@ -38,8 +43,17 @@ std::vector<std::string> split_words(const std::string& s) {
     std::string cur;
     bool q = false, any = false;
     for (char c : s) {
-        if (c == '"') { q = !q; any = true; continue; }
-        if ((c == ' ' || c == '\t') && !q) { if (any || !cur.empty()) out.push_back(cur); cur.clear(); any = false; continue; }
+        if (c == '"') {
+            q = !q;
+            any = true;
+            continue;
+        }
+        if ((c == ' ' || c == '\t') && !q) {
+            if (any || !cur.empty()) out.push_back(cur);
+            cur.clear();
+            any = false;
+            continue;
+        }
         cur += c;
     }
     if (any || !cur.empty()) out.push_back(cur);
@@ -51,8 +65,14 @@ size_t word_start(const std::string& s, size_t index) {
     size_t n = 0;
     for (size_t i = 0; i < s.size(); ++i) {
         const char c = s[i];
-        if ((c == ' ' || c == '\t') && !q) { in_word = false; continue; }
-        if (!in_word) { in_word = true; if (n++ == index) return i; }
+        if ((c == ' ' || c == '\t') && !q) {
+            in_word = false;
+            continue;
+        }
+        if (!in_word) {
+            in_word = true;
+            if (n++ == index) return i;
+        }
         if (c == '"') q = !q;
     }
     return std::string::npos;
@@ -74,14 +94,20 @@ bool parse_duration(const std::string& in, double& sec, double max_sec) {
         char* end = nullptr;
         const double v = std::strtod(s.c_str() + i, &end);
         if (end == s.c_str() + i) return false;
-        num = v; have_num = true;
+        num = v;
+        have_num = true;
         i = static_cast<size_t>(end - s.c_str());
         if (i < s.size() && (s[i] == 's' || s[i] == 'm' || s[i] == 'h')) {
             total += num * (s[i] == 's' ? 1.0 : s[i] == 'm' ? 60.0 : 3600.0);
-            any_unit = true; have_num = false; ++i;
+            any_unit = true;
+            have_num = false;
+            ++i;
         } else if (i < s.size()) return false;
     }
-    if (have_num) { if (any_unit) return false; total += num; }   // "90" is seconds; "1h30" is not allowed
+    if (have_num) {
+        if (any_unit) return false;
+        total += num;
+    }   // "90" is seconds; "1h30" is not allowed
     if (!(total > 0) || total > max_sec) return false;
     sec = total;
     return true;
@@ -100,7 +126,8 @@ fs::path dir() { return config_path().parent_path() / "cli"; }
 
 bool valid_name(const std::string& n) {
     if (n.empty() || n.size() > 48 || n[0] == '.') return false;
-    for (char c : n) if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '-' || c == '_' || c == '.')) return false;
+    for (char c : n)
+        if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '-' || c == '_' || c == '.')) return false;
     return n.find("..") == std::string::npos;
 }
 
@@ -120,9 +147,15 @@ std::vector<std::string> script_names() {
 
 bool read_script(const std::string& name, std::vector<std::string>& lines, std::string& error) {
     lines.clear();
-    if (!valid_name(name)) { error = "not a script name: " + name; return false; }
+    if (!valid_name(name)) {
+        error = "not a script name: " + name;
+        return false;
+    }
     std::ifstream f(script_path(name), std::ios::binary);
-    if (!f) { error = "no script called \"" + name + "\" (scripts: " + path_utf8(dir()) + ")"; return false; }
+    if (!f) {
+        error = "no script called \"" + name + "\" (scripts: " + path_utf8(dir()) + ")";
+        return false;
+    }
     std::string l;
     while (std::getline(f, l) && lines.size() < 500) {
         if (!l.empty() && l.back() == '\r') l.pop_back();
@@ -133,41 +166,73 @@ bool read_script(const std::string& name, std::vector<std::string>& lines, std::
 }
 
 bool write_script(const std::string& name, const std::vector<std::string>& lines, std::string& error) {
-    if (!valid_name(name)) { error = "a script name has letters, digits, - _ . only"; return false; }
+    if (!valid_name(name)) {
+        error = "a script name has letters, digits, - _ . only";
+        return false;
+    }
     std::error_code ec;
     fs::create_directories(dir(), ec);
     const fs::path p = script_path(name);
-    fs::path tmp = p; tmp += ".tmp";
+    fs::path tmp = p;
+    tmp += ".tmp";
     {
         std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
-        if (!f) { error = "cannot write " + path_utf8(p); return false; }
+        if (!f) {
+            error = "cannot write " + path_utf8(p);
+            return false;
+        }
         for (const std::string& l : lines) f << l << "\n";
-        if (!f) { error = "cannot write " + path_utf8(p); return false; }
+        if (!f) {
+            error = "cannot write " + path_utf8(p);
+            return false;
+        }
     }
     durable_rename(tmp, p, ec);
-    if (ec) { fs::remove(tmp, ec); error = "cannot write " + path_utf8(p); return false; }
+    if (ec) {
+        fs::remove(tmp, ec);
+        error = "cannot write " + path_utf8(p);
+        return false;
+    }
     return true;
 }
 
 bool is_special_script(const std::string& name) { return name == "startup" || name == "aliases"; }
 
 bool rename_script(const std::string& from, const std::string& to, std::string& error, std::string* note) {
-    if (!valid_name(from) || !valid_name(to)) { error = "a script name has letters, digits, - _ . only"; return false; }
+    if (!valid_name(from) || !valid_name(to)) {
+        error = "a script name has letters, digits, - _ . only";
+        return false;
+    }
     std::error_code ec;
-    if (!fs::exists(script_path(from), ec)) { error = "no script called \"" + from + "\""; return false; }
-    if (from == to) { error = "\"" + to + "\" is the name it has"; return false; }
+    if (!fs::exists(script_path(from), ec)) {
+        error = "no script called \"" + from + "\"";
+        return false;
+    }
+    if (from == to) {
+        error = "\"" + to + "\" is the name it has";
+        return false;
+    }
     std::string kept;   // the file that was in the way of a special name
     if (fs::exists(script_path(to), ec)) {
-        if (!is_special_script(to)) { error = "\"" + to + "\" exists already"; return false; }
+        if (!is_special_script(to)) {
+            error = "\"" + to + "\" exists already";
+            return false;
+        }
         for (int i = 1; i < 10000; ++i) {
             kept = to + "_old" + std::to_string(i);
             if (!fs::exists(script_path(kept), ec)) break;
         }
         fs::rename(script_path(to), script_path(kept), ec);
-        if (ec) { error = "could not keep the current " + to + " as " + kept; return false; }
+        if (ec) {
+            error = "could not keep the current " + to + " as " + kept;
+            return false;
+        }
     }
     fs::rename(script_path(from), script_path(to), ec);
-    if (ec) { error = "could not rename it"; return false; }
+    if (ec) {
+        error = "could not rename it";
+        return false;
+    }
     std::string msg;
     if (!kept.empty()) msg = "the former " + to + " is now " + kept;
     if (is_special_script(from)) {   // Mousiki looks for this name: a fresh, empty file stays behind
@@ -179,22 +244,35 @@ bool rename_script(const std::string& from, const std::string& to, std::string& 
 }
 
 bool trash_script(const std::string& name, std::string& error) {
-    if (!valid_name(name)) { error = "not a script name"; return false; }
+    if (!valid_name(name)) {
+        error = "not a script name";
+        return false;
+    }
     std::error_code ec;
-    if (!fs::exists(script_path(name), ec)) { error = "no script called \"" + name + "\""; return false; }
+    if (!fs::exists(script_path(name), ec)) {
+        error = "no script called \"" + name + "\"";
+        return false;
+    }
     const fs::path trash = dir() / "deleted";
     fs::create_directories(trash, ec);
     fs::path to = trash / (name + ".cli");
     for (int i = 1; fs::exists(to, ec) && i < 1000; ++i) to = trash / (name + "." + std::to_string(i) + ".cli");
     fs::rename(script_path(name), to, ec);
-    if (ec) { error = "could not move it to " + path_utf8(trash); return false; }
+    if (ec) {
+        error = "could not move it to " + path_utf8(trash);
+        return false;
+    }
     return true;
 }
 
 bool script_matches(const std::string& name, const std::string& text, const std::string& query) {
-    auto lower = [](std::string s) { for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c))); return s; };
+    auto lower = [](std::string s) {
+        for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        return s;
+    };
     const std::string hay = lower(name) + "\n" + lower(text);
-    for (const std::string& w : split_words(lower(query))) if (!w.empty() && hay.find(w) == std::string::npos) return false;
+    for (const std::string& w : split_words(lower(query)))
+        if (!w.empty() && hay.find(w) == std::string::npos) return false;
     return true;
 }
 
@@ -217,7 +295,8 @@ bool save_aliases(const std::map<std::string, std::string>& a) {
     std::error_code ec;
     fs::create_directories(dir(), ec);
     const fs::path p = dir() / "aliases.cli";
-    fs::path tmp = p; tmp += ".tmp";
+    fs::path tmp = p;
+    tmp += ".tmp";
     {
         std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
         if (!f) return false;
@@ -226,7 +305,10 @@ bool save_aliases(const std::map<std::string, std::string>& a) {
         if (!f) return false;
     }
     durable_rename(tmp, p, ec);
-    if (ec) { fs::remove(tmp, ec); return false; }
+    if (ec) {
+        fs::remove(tmp, ec);
+        return false;
+    }
     return true;
 }
 
@@ -235,8 +317,16 @@ bool eval_condition(const std::string& in, const State& st, bool& ok) {
     std::string c = trim(in);
     bool neg = false;
     for (;;) {
-        if (!c.empty() && c[0] == '!') { neg = !neg; c = trim(c.substr(1)); continue; }
-        if (c.size() > 4 && c.compare(0, 4, "not ") == 0) { neg = !neg; c = trim(c.substr(4)); continue; }
+        if (!c.empty() && c[0] == '!') {
+            neg = !neg;
+            c = trim(c.substr(1));
+            continue;
+        }
+        if (c.size() > 4 && c.compare(0, 4, "not ") == 0) {
+            neg = !neg;
+            c = trim(c.substr(4));
+            continue;
+        }
         break;
     }
     std::string l;
@@ -251,17 +341,26 @@ bool eval_condition(const std::string& in, const State& st, bool& ok) {
     else if (l == "queue-nonempty" || l == "queue") r = st.queue > 0;
     else {
         const size_t op = l.find_first_of("<>=");
-        if (op == std::string::npos || op + 1 >= l.size()) { ok = false; return false; }
+        if (op == std::string::npos || op + 1 >= l.size()) {
+            ok = false;
+            return false;
+        }
         const std::string what = trim(l.substr(0, op)), num = trim(l.substr(op + 1));
         char* end = nullptr;
         const double v = std::strtod(num.c_str(), &end);
-        if (end == num.c_str() || *end) { ok = false; return false; }
+        if (end == num.c_str() || *end) {
+            ok = false;
+            return false;
+        }
         double have;
         if (what == "volume") have = st.volume;
         else if (what == "queue") have = static_cast<double>(st.queue);
         else if (what == "position") have = st.position;
         else if (what == "duration") have = st.duration;
-        else { ok = false; return false; }
+        else {
+            ok = false;
+            return false;
+        }
         r = l[op] == '>' ? have > v : l[op] == '<' ? have < v : have == v;
     }
     return neg ? !r : r;
@@ -271,7 +370,10 @@ std::string script_line(const std::string& raw, bool& soft) {
     soft = false;
     std::string l = trim(raw);
     if (l.empty() || l[0] == '#') return "";
-    if (l[0] == '-') { soft = true; l = trim(l.substr(1)); }
+    if (l[0] == '-') {
+        soft = true;
+        l = trim(l.substr(1));
+    }
     return l;
 }
 
@@ -281,7 +383,8 @@ bool is_alias_definition(const std::string& line) {
     const std::string l = trim(line);
     if (l.size() < 7 || std::tolower(static_cast<unsigned char>(l[0])) != 'a' || std::tolower(static_cast<unsigned char>(l[1])) != 'l' ||
         std::tolower(static_cast<unsigned char>(l[2])) != 'i' || std::tolower(static_cast<unsigned char>(l[3])) != 'a' ||
-        std::tolower(static_cast<unsigned char>(l[4])) != 's' || (l[5] != ' ' && l[5] != '\t')) return false;
+        std::tolower(static_cast<unsigned char>(l[4])) != 's' || (l[5] != ' ' && l[5] != '\t'))
+        return false;
     return l.find('=') != std::string::npos;
 }
 
@@ -296,7 +399,9 @@ std::vector<Hook> parse_hooks(const std::vector<std::string>& lines, bool radio)
     for (const std::string& raw : lines) {
         std::string l = trim(raw);
         if (l.empty() || l[0] == '#') continue;
-        if (l.size() < 3 || std::tolower(static_cast<unsigned char>(l[0])) != 'o' || std::tolower(static_cast<unsigned char>(l[1])) != 'n' || (l[2] != ' ' && l[2] != '\t')) continue;
+        if (l.size() < 3 || std::tolower(static_cast<unsigned char>(l[0])) != 'o' || std::tolower(static_cast<unsigned char>(l[1])) != 'n' ||
+            (l[2] != ' ' && l[2] != '\t'))
+            continue;
         l = trim(l.substr(3));
         size_t sp = l.find_first_of(" \t=");
         if (sp == std::string::npos) continue;
@@ -305,7 +410,8 @@ std::vector<Hook> parse_hooks(const std::vector<std::string>& lines, bool radio)
         std::string rest = trim(l.substr(sp));
         if (!rest.empty() && rest[0] == '=') rest = trim(rest.substr(1));
         bool known = false;
-        for (const std::string& k : hook_events(radio)) if (k == ev) known = true;
+        for (const std::string& k : hook_events(radio))
+            if (k == ev) known = true;
         if (!known || rest.empty()) continue;
         out.push_back({ev, rest});
     }
@@ -315,8 +421,14 @@ std::vector<Hook> parse_hooks(const std::vector<std::string>& lines, bool radio)
 std::string hook_safe_value(const std::string& v) {
     std::string r;
     for (unsigned char c : v) {
-        if (c < 32 || c == 127 || c == ';') { r += c == ';' ? ',' : ' '; continue; }
-        if (c == '"') { r += '\''; continue; }   // (a double quote would open / close a quoted word of the hook line: the title would change how it splits)
+        if (c < 32 || c == 127 || c == ';') {
+            r += c == ';' ? ',' : ' ';
+            continue;
+        }
+        if (c == '"') {
+            r += '\'';
+            continue;
+        }   // (a double quote would open / close a quoted word of the hook line: the title would change how it splits)
         r += static_cast<char>(c);
         if (r.size() >= 120) break;
     }
@@ -330,7 +442,11 @@ std::string expand_hook(const std::string& chain, const std::map<std::string, st
             const size_t e = chain.find('}', i);
             if (e != std::string::npos) {
                 const auto it = values.find(chain.substr(i + 1, e - i - 1));
-                if (it != values.end()) { out += hook_safe_value(it->second); i = e + 1; continue; }
+                if (it != values.end()) {
+                    out += hook_safe_value(it->second);
+                    i = e + 1;
+                    continue;
+                }
             }
         }
         out += chain[i++];
@@ -345,4 +461,4 @@ bool HookLimiter::allow(std::chrono::steady_clock::time_point now, int max_fires
     return true;
 }
 
-}  // namespace muisc::cli
+}  // namespace mousiki::cli

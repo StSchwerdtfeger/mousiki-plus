@@ -18,45 +18,42 @@
 #endif
 #include "miniz.h"
 
-namespace muisc {
+namespace mousiki {
 
 namespace {
 
 // ---- colour maps ------------------------------------------------------------------------------------------------------
 // "Color (Roseus)", Audacity's default spectrogram colours (https://github.com/dofuuz/roseus, CC0), 256 steps.
 const uint8_t kRoseus[256][3] = {
-    {1,1,1}, {1,2,2}, {2,2,2}, {2,3,3}, {2,3,4}, {2,4,5}, {2,5,6}, {3,6,7},
-    {3,7,8}, {3,8,10}, {3,9,12}, {3,10,14}, {3,12,16}, {3,13,17}, {3,14,19}, {2,15,21},
-    {2,16,23}, {2,17,25}, {2,18,27}, {2,19,30}, {1,20,32}, {1,21,34}, {1,22,36}, {1,23,38},
-    {1,24,40}, {0,25,43}, {0,26,45}, {0,27,47}, {0,27,50}, {0,28,52}, {0,29,54}, {0,30,57},
-    {0,30,59}, {1,31,62}, {1,32,64}, {1,32,67}, {2,33,69}, {3,33,72}, {4,34,74}, {5,35,77},
-    {6,35,79}, {8,35,82}, {9,36,84}, {11,36,86}, {13,37,89}, {15,37,91}, {17,37,94}, {19,37,96},
-    {21,38,99}, {23,38,101}, {25,38,104}, {27,38,106}, {29,38,108}, {31,38,111}, {33,38,113}, {35,38,115},
-    {38,38,118}, {40,38,120}, {42,38,122}, {44,38,124}, {46,38,126}, {49,38,128}, {51,38,130}, {53,37,132},
-    {55,37,134}, {58,37,136}, {60,36,138}, {62,36,139}, {65,36,141}, {67,35,143}, {69,35,144}, {72,35,146},
-    {74,34,147}, {76,34,149}, {79,33,150}, {81,33,151}, {84,32,152}, {86,32,153}, {88,31,154}, {91,31,155},
-    {93,30,156}, {95,29,157}, {98,29,158}, {100,28,159}, {103,28,159}, {105,27,160}, {107,27,160}, {110,26,161},
-    {112,26,161}, {114,25,161}, {117,25,162}, {119,24,162}, {121,24,162}, {124,23,162}, {126,23,162}, {128,23,162},
-    {131,22,161}, {133,22,161}, {135,22,161}, {137,22,161}, {140,22,160}, {142,22,160}, {144,22,159}, {146,22,159},
-    {148,22,158}, {150,22,157}, {153,22,157}, {155,23,156}, {157,23,155}, {159,23,154}, {161,24,153}, {163,24,152},
-    {165,25,151}, {167,26,150}, {169,26,149}, {171,27,148}, {173,28,147}, {175,29,146}, {177,29,145}, {179,30,144},
-    {181,31,142}, {183,32,141}, {184,33,140}, {186,34,139}, {188,35,137}, {190,36,136}, {192,37,135}, {193,39,133},
-    {195,40,132}, {197,41,130}, {198,42,129}, {200,43,128}, {202,45,126}, {203,46,125}, {205,47,123}, {206,48,122},
-    {208,50,120}, {209,51,119}, {211,52,117}, {212,54,116}, {214,55,114}, {215,57,113}, {217,58,111}, {218,60,110},
-    {219,61,109}, {221,63,107}, {222,64,106}, {223,66,104}, {225,67,103}, {226,69,101}, {227,70,100}, {228,72,99},
-    {229,73,97}, {230,75,96}, {231,77,94}, {233,78,93}, {234,80,92}, {235,82,91}, {236,83,89}, {237,85,88},
-    {237,87,87}, {238,89,86}, {239,90,84}, {240,92,83}, {241,94,82}, {242,96,81}, {242,97,80}, {243,99,79},
-    {244,101,78}, {245,103,77}, {245,105,76}, {246,107,75}, {246,108,74}, {247,110,74}, {248,112,73}, {248,114,72},
-    {248,116,72}, {249,118,71}, {249,120,71}, {250,122,70}, {250,124,70}, {250,126,70}, {251,128,70}, {251,130,69},
-    {251,132,70}, {251,134,70}, {251,136,70}, {252,138,70}, {252,140,70}, {252,142,71}, {252,144,72}, {252,146,72},
-    {252,148,73}, {252,150,74}, {251,152,75}, {251,154,76}, {251,156,77}, {251,158,78}, {251,160,80}, {251,162,81},
-    {250,164,83}, {250,166,85}, {250,168,87}, {249,170,88}, {249,172,90}, {248,174,93}, {248,176,95}, {248,178,97},
-    {247,180,99}, {247,182,102}, {246,184,104}, {246,186,107}, {245,188,110}, {244,190,112}, {244,192,115}, {243,194,118},
-    {243,195,121}, {242,197,124}, {242,199,127}, {241,201,131}, {240,203,134}, {240,205,137}, {239,207,140}, {239,208,144},
-    {238,210,147}, {238,212,151}, {237,213,154}, {237,215,158}, {236,217,161}, {236,218,165}, {236,220,169}, {236,222,172},
-    {235,223,176}, {235,225,180}, {235,226,183}, {235,228,187}, {235,229,191}, {235,230,194}, {236,232,198}, {236,233,201},
-    {236,234,205}, {237,236,208}, {237,237,212}, {238,238,215}, {239,239,219}, {240,240,222}, {241,242,225}, {242,243,228},
-    {243,244,231}, {244,245,234}, {246,246,237}, {247,247,240}, {249,248,242}, {251,249,245}, {253,250,247}, {254,251,249},
+    {1, 1, 1},       {1, 2, 2},       {2, 2, 2},       {2, 3, 3},       {2, 3, 4},       {2, 4, 5},       {2, 5, 6},       {3, 6, 7},       {3, 7, 8},
+    {3, 8, 10},      {3, 9, 12},      {3, 10, 14},     {3, 12, 16},     {3, 13, 17},     {3, 14, 19},     {2, 15, 21},     {2, 16, 23},     {2, 17, 25},
+    {2, 18, 27},     {2, 19, 30},     {1, 20, 32},     {1, 21, 34},     {1, 22, 36},     {1, 23, 38},     {1, 24, 40},     {0, 25, 43},     {0, 26, 45},
+    {0, 27, 47},     {0, 27, 50},     {0, 28, 52},     {0, 29, 54},     {0, 30, 57},     {0, 30, 59},     {1, 31, 62},     {1, 32, 64},     {1, 32, 67},
+    {2, 33, 69},     {3, 33, 72},     {4, 34, 74},     {5, 35, 77},     {6, 35, 79},     {8, 35, 82},     {9, 36, 84},     {11, 36, 86},    {13, 37, 89},
+    {15, 37, 91},    {17, 37, 94},    {19, 37, 96},    {21, 38, 99},    {23, 38, 101},   {25, 38, 104},   {27, 38, 106},   {29, 38, 108},   {31, 38, 111},
+    {33, 38, 113},   {35, 38, 115},   {38, 38, 118},   {40, 38, 120},   {42, 38, 122},   {44, 38, 124},   {46, 38, 126},   {49, 38, 128},   {51, 38, 130},
+    {53, 37, 132},   {55, 37, 134},   {58, 37, 136},   {60, 36, 138},   {62, 36, 139},   {65, 36, 141},   {67, 35, 143},   {69, 35, 144},   {72, 35, 146},
+    {74, 34, 147},   {76, 34, 149},   {79, 33, 150},   {81, 33, 151},   {84, 32, 152},   {86, 32, 153},   {88, 31, 154},   {91, 31, 155},   {93, 30, 156},
+    {95, 29, 157},   {98, 29, 158},   {100, 28, 159},  {103, 28, 159},  {105, 27, 160},  {107, 27, 160},  {110, 26, 161},  {112, 26, 161},  {114, 25, 161},
+    {117, 25, 162},  {119, 24, 162},  {121, 24, 162},  {124, 23, 162},  {126, 23, 162},  {128, 23, 162},  {131, 22, 161},  {133, 22, 161},  {135, 22, 161},
+    {137, 22, 161},  {140, 22, 160},  {142, 22, 160},  {144, 22, 159},  {146, 22, 159},  {148, 22, 158},  {150, 22, 157},  {153, 22, 157},  {155, 23, 156},
+    {157, 23, 155},  {159, 23, 154},  {161, 24, 153},  {163, 24, 152},  {165, 25, 151},  {167, 26, 150},  {169, 26, 149},  {171, 27, 148},  {173, 28, 147},
+    {175, 29, 146},  {177, 29, 145},  {179, 30, 144},  {181, 31, 142},  {183, 32, 141},  {184, 33, 140},  {186, 34, 139},  {188, 35, 137},  {190, 36, 136},
+    {192, 37, 135},  {193, 39, 133},  {195, 40, 132},  {197, 41, 130},  {198, 42, 129},  {200, 43, 128},  {202, 45, 126},  {203, 46, 125},  {205, 47, 123},
+    {206, 48, 122},  {208, 50, 120},  {209, 51, 119},  {211, 52, 117},  {212, 54, 116},  {214, 55, 114},  {215, 57, 113},  {217, 58, 111},  {218, 60, 110},
+    {219, 61, 109},  {221, 63, 107},  {222, 64, 106},  {223, 66, 104},  {225, 67, 103},  {226, 69, 101},  {227, 70, 100},  {228, 72, 99},   {229, 73, 97},
+    {230, 75, 96},   {231, 77, 94},   {233, 78, 93},   {234, 80, 92},   {235, 82, 91},   {236, 83, 89},   {237, 85, 88},   {237, 87, 87},   {238, 89, 86},
+    {239, 90, 84},   {240, 92, 83},   {241, 94, 82},   {242, 96, 81},   {242, 97, 80},   {243, 99, 79},   {244, 101, 78},  {245, 103, 77},  {245, 105, 76},
+    {246, 107, 75},  {246, 108, 74},  {247, 110, 74},  {248, 112, 73},  {248, 114, 72},  {248, 116, 72},  {249, 118, 71},  {249, 120, 71},  {250, 122, 70},
+    {250, 124, 70},  {250, 126, 70},  {251, 128, 70},  {251, 130, 69},  {251, 132, 70},  {251, 134, 70},  {251, 136, 70},  {252, 138, 70},  {252, 140, 70},
+    {252, 142, 71},  {252, 144, 72},  {252, 146, 72},  {252, 148, 73},  {252, 150, 74},  {251, 152, 75},  {251, 154, 76},  {251, 156, 77},  {251, 158, 78},
+    {251, 160, 80},  {251, 162, 81},  {250, 164, 83},  {250, 166, 85},  {250, 168, 87},  {249, 170, 88},  {249, 172, 90},  {248, 174, 93},  {248, 176, 95},
+    {248, 178, 97},  {247, 180, 99},  {247, 182, 102}, {246, 184, 104}, {246, 186, 107}, {245, 188, 110}, {244, 190, 112}, {244, 192, 115}, {243, 194, 118},
+    {243, 195, 121}, {242, 197, 124}, {242, 199, 127}, {241, 201, 131}, {240, 203, 134}, {240, 205, 137}, {239, 207, 140}, {239, 208, 144}, {238, 210, 147},
+    {238, 212, 151}, {237, 213, 154}, {237, 215, 158}, {236, 217, 161}, {236, 218, 165}, {236, 220, 169}, {236, 222, 172}, {235, 223, 176}, {235, 225, 180},
+    {235, 226, 183}, {235, 228, 187}, {235, 229, 191}, {235, 230, 194}, {236, 232, 198}, {236, 233, 201}, {236, 234, 205}, {237, 236, 208}, {237, 237, 212},
+    {238, 238, 215}, {239, 239, 219}, {240, 240, 222}, {241, 242, 225}, {242, 243, 228}, {243, 244, 231}, {244, 245, 234}, {246, 246, 237}, {247, 247, 240},
+    {249, 248, 242}, {251, 249, 245}, {253, 250, 247}, {254, 251, 249},
 };
 
 std::array<std::array<uint8_t, 3>, 256> make_palette(int scheme) {
@@ -119,11 +116,16 @@ const char* const kSchemeNames[4] = {"roseus", "classic", "grayscale", "gradient
 
 template <size_t N> int step_list(const int (&list)[N], int cur, int dir) {
     int i = 0;
-    for (size_t k = 0; k < N; ++k) if (list[k] <= cur) i = static_cast<int>(k);
+    for (size_t k = 0; k < N; ++k)
+        if (list[k] <= cur) i = static_cast<int>(k);
     i = std::clamp(i + (dir > 0 ? 1 : -1), 0, static_cast<int>(N) - 1);
     return list[i];
 }
-int to_int(const std::string& v, int def) { char* e = nullptr; const long x = std::strtol(v.c_str(), &e, 10); return e && e != v.c_str() ? static_cast<int>(x) : def; }
+int to_int(const std::string& v, int def) {
+    char* e = nullptr;
+    const long x = std::strtol(v.c_str(), &e, 10);
+    return e && e != v.c_str() ? static_cast<int>(x) : def;
+}
 
 // dB values are kept as 8 bit: -140 .. +10 dB
 inline uint8_t q_db(float db) { return static_cast<uint8_t>(std::clamp(std::lround((db + 140.0f) * (255.0f / 150.0f)), 0L, 255L)); }
@@ -133,9 +135,10 @@ inline float dq_db(uint8_t q) { return static_cast<float>(q) * (150.0f / 255.0f)
 
 // ---- settings ------------------------------------------------------------------------------------------------------
 const char* spectro_row_label(int row) {
-    static const char* const L[kSpectroRowCount] = {"Display", "View", "Style", "Motion", "Scale", "Min frequency", "Max frequency",
-        "Gain (dB)", "Range (dB)", "Frequency gain", "Window size", "Zero padding", "Colors", "Channels",
-        "Time span", "Frequency labels", "Graphs", "Graph spacing", "Slant", "Peak height", "Resolution"};
+    static const char* const L[kSpectroRowCount] = {"Display",       "View",        "Style",      "Motion",           "Scale",       "Min frequency",
+                                                    "Max frequency", "Gain (dB)",   "Range (dB)", "Frequency gain",   "Window size", "Zero padding",
+                                                    "Colors",        "Channels",    "Time span",  "Frequency labels", "Graphs",      "Graph spacing",
+                                                    "Slant",         "Peak height", "Resolution"};
     return row >= 0 && row < kSpectroRowCount ? L[row] : "";
 }
 
@@ -201,7 +204,8 @@ bool spectro_row_visible(const SpectroSettings& s, int row) {
 
 std::vector<int> spectro_visible_rows(const SpectroSettings& s) {
     std::vector<int> r;
-    for (int i = kSrView; i < kSpectroRowCount; ++i) if (spectro_row_visible(s, i)) r.push_back(i);
+    for (int i = kSrView; i < kSpectroRowCount; ++i)
+        if (spectro_row_visible(s, i)) r.push_back(i);
     return r;
 }
 
@@ -219,7 +223,8 @@ bool spectro_config_key(SpectroSettings& s, const std::string& key, const std::s
     const std::string n = lk.substr(7);
     const std::string v = ascii_lower_str(value);
     auto pick = [&](const char* const* names, int count, int def) {
-        for (int i = 0; i < count; ++i) if (v == names[i]) return i;
+        for (int i = 0; i < count; ++i)
+            if (v == names[i]) return i;
         return def;
     };
     if (n == "style") s.style = v == "braille" ? 0 : 1;
@@ -230,10 +235,17 @@ bool spectro_config_key(SpectroSettings& s, const std::string& key, const std::s
     else if (n == "gain") s.gain = std::clamp(to_int(v, s.gain), -20, 100);
     else if (n == "range") s.range = std::clamp(to_int(v, s.range), 10, 200);
     else if (n == "frequencygain") s.freq_gain = std::clamp(to_int(v, s.freq_gain), 0, 60);
-    else if (n == "windowsize") { const int w = to_int(v, 2048); int l = 8; while (l < 13 && (1 << l) < w) ++l; s.window_log2 = l; }
-    else if (n == "windowtype") {}   // no longer an option: always hann
-    else if (n == "zeropadding") { const int z = to_int(v, 2); s.zero_pad = z >= 8 ? 8 : z >= 4 ? 4 : z >= 2 ? 2 : 1; }
-    else if (n == "colors") s.scheme = v == "inverse grayscale" ? 2 : pick(kSchemeNames, 4, s.scheme);
+    else if (n == "windowsize") {
+        const int w = to_int(v, 2048);
+        int l = 8;
+        while (l < 13 && (1 << l) < w) ++l;
+        s.window_log2 = l;
+    } else if (n == "windowtype") {
+    }   // no longer an option: always hann
+    else if (n == "zeropadding") {
+        const int z = to_int(v, 2);
+        s.zero_pad = z >= 8 ? 8 : z >= 4 ? 4 : z >= 2 ? 2 : 1;
+    } else if (n == "colors") s.scheme = v == "inverse grayscale" ? 2 : pick(kSchemeNames, 4, s.scheme);
     else if (n == "channels") s.channels = v == "mix" ? 1 : 0;
     else if (n == "timespan") s.span = std::clamp((to_int(v, s.span) + 2) / 5 * 5, 5, 60);   // 5 .. 60 in steps of 5
     else if (n == "view") s.view = v == "waterfall" ? 1 : 0;
@@ -250,33 +262,36 @@ bool spectro_config_key(SpectroSettings& s, const std::string& key, const std::s
 void spectro_config_write(std::ostream& out, const SpectroSettings& s, const char* c, const char* p) {
     std::ostringstream o;
     o << c << " Spectrogram (SHIFT+i overlay, SHIFT+u full screen). The defaults are Audacity's: mel scale 0-20000 Hz, gain 20,\n"
-        << c << " range 80, window 2048 (hann), zero padding 2, colors roseus. Style braille|image, Motion sweep|scroll,\n"
-        << c << " Scale linear|logarithmic|mel|bark|erb|period, Colors roseus|classic|grayscale|gradient, Channels both|mix, TimeSpan 5-60 s (steps of 5)\n";
+      << c << " range 80, window 2048 (hann), zero padding 2, colors roseus. Style braille|image, Motion sweep|scroll,\n"
+      << c << " Scale linear|logarithmic|mel|bark|erb|period, Colors roseus|classic|grayscale|gradient, Channels both|mix, TimeSpan 5-60 s (steps of 5)\n";
     o << p << "Style=" << (s.style == 1 ? "image" : "braille") << "\n"
-        << p << "Motion=" << (s.motion == 1 ? "scroll" : "sweep") << "\n"
-        << p << "Scale=" << kScaleNames[std::clamp(s.scale, 0, 5)] << "\n"
-        << p << "MinFreq=" << s.min_freq << "\n"
-        << p << "MaxFreq=" << s.max_freq << "\n"
-        << p << "Gain=" << s.gain << "\n"
-        << p << "Range=" << s.range << "\n"
-        << p << "FrequencyGain=" << s.freq_gain << "\n"
-        << p << "WindowSize=" << (1 << std::clamp(s.window_log2, 8, 13)) << "\n"
-        << p << "ZeroPadding=" << s.zero_pad << "\n"
-        << p << "Colors=" << kSchemeNames[std::clamp(s.scheme, 0, 3)] << "\n"
-        << p << "Channels=" << (s.channels == 1 ? "mix" : "both") << "\n"
-        << p << "TimeSpan=" << s.span << "\n"
-        << p << "Labels=" << (s.labels ? "true" : "false") << "\n"
-        << c << " View spectrogram|waterfall: the waterfall is a stack of spectra (newest in front, each graph outlined in black). Graphs 8-100,\n"
-        << c << " Spacing 20-500 ms between two graphs, Slant 0-40 % of the width, Height 10-60 % of the picture\n"
-        << p << "View=" << (s.view == 1 ? "waterfall" : "spectrogram") << "\n"
-        << p << "WaterfallGraphs=" << s.wf_graphs << "\n"
-        << p << "WaterfallSpacing=" << s.wf_spacing << "\n"
-        << p << "WaterfallSlant=" << s.wf_slant << "\n"
-        << p << "WaterfallHeight=" << s.wf_height << "\n"
-        << c << " WaterfallResolution normal|high: high draws the graphs at twice the resolution and scales them down (finer, shaded outlines; more work)\n"
-        << p << "WaterfallResolution=" << (s.wf_detail == 1 ? "high" : "normal") << "\n";
+      << p << "Motion=" << (s.motion == 1 ? "scroll" : "sweep") << "\n"
+      << p << "Scale=" << kScaleNames[std::clamp(s.scale, 0, 5)] << "\n"
+      << p << "MinFreq=" << s.min_freq << "\n"
+      << p << "MaxFreq=" << s.max_freq << "\n"
+      << p << "Gain=" << s.gain << "\n"
+      << p << "Range=" << s.range << "\n"
+      << p << "FrequencyGain=" << s.freq_gain << "\n"
+      << p << "WindowSize=" << (1 << std::clamp(s.window_log2, 8, 13)) << "\n"
+      << p << "ZeroPadding=" << s.zero_pad << "\n"
+      << p << "Colors=" << kSchemeNames[std::clamp(s.scheme, 0, 3)] << "\n"
+      << p << "Channels=" << (s.channels == 1 ? "mix" : "both") << "\n"
+      << p << "TimeSpan=" << s.span << "\n"
+      << p << "Labels=" << (s.labels ? "true" : "false") << "\n"
+      << c << " View spectrogram|waterfall: the waterfall is a stack of spectra (newest in front, each graph outlined in black). Graphs 8-100,\n"
+      << c << " Spacing 20-500 ms between two graphs, Slant 0-40 % of the width, Height 10-60 % of the picture\n"
+      << p << "View=" << (s.view == 1 ? "waterfall" : "spectrogram") << "\n"
+      << p << "WaterfallGraphs=" << s.wf_graphs << "\n"
+      << p << "WaterfallSpacing=" << s.wf_spacing << "\n"
+      << p << "WaterfallSlant=" << s.wf_slant << "\n"
+      << p << "WaterfallHeight=" << s.wf_height << "\n"
+      << c << " WaterfallResolution normal|high: high draws the graphs at twice the resolution and scales them down (finer, shaded outlines; more work)\n"
+      << p << "WaterfallResolution=" << (s.wf_detail == 1 ? "high" : "normal") << "\n";
     // a profile's block (SpectroProfile<n>...) carries no comments
-    if (std::strcmp(p, "Spectro") == 0) { out << o.str(); return; }
+    if (std::strcmp(p, "Spectro") == 0) {
+        out << o.str();
+        return;
+    }
     std::istringstream in(o.str());
     for (std::string line; std::getline(in, line);)
         if (line.compare(0, std::strlen(c), c) != 0) out << line << "\n";
@@ -346,7 +361,8 @@ double spectro_freq_at(const SpectroSettings& s, int rate, double y01) {
     double f0 = lo, f1 = hi;   // every scale rises with the frequency: bisection
     for (int i = 0; i < 48; ++i) {
         const double m = 0.5 * (f0 + f1);
-        if (scale_value(s.scale, m) < want) f0 = m; else f1 = m;
+        if (scale_value(s.scale, m) < want) f0 = m;
+        else f1 = m;
     }
     return 0.5 * (f0 + f1);
 }
@@ -385,7 +401,8 @@ std::vector<std::pair<int, std::string>> spectro_axis(const SpectroSettings& s, 
             const int r = y / std::max(1, unit_px);
             if (r < 0 || r >= rows) continue;
             bool free = true;
-            for (int k = std::max(0, r - 1); k <= std::min(rows - 1, r + 1); ++k) if (used[static_cast<size_t>(k)]) free = false;
+            for (int k = std::max(0, r - 1); k <= std::min(rows - 1, r + 1); ++k)
+                if (used[static_cast<size_t>(k)]) free = false;
             if (!free) continue;
             used[static_cast<size_t>(r)] = 1;
             out.push_back({r, std::to_string(static_cast<long long>(f))});
@@ -445,7 +462,10 @@ void SpectroAnalyzer::configure(const SpectroSettings& s, int rate) {
     window_.assign(static_cast<size_t>(win), 1.0f);
     const double pi = 3.14159265358979323846;
     double sum = 0.0;
-    for (int i = 0; i < win; ++i) { window_[static_cast<size_t>(i)] = static_cast<float>(0.5 - 0.5 * std::cos(2.0 * pi * i / win)); sum += window_[static_cast<size_t>(i)]; }
+    for (int i = 0; i < win; ++i) {
+        window_[static_cast<size_t>(i)] = static_cast<float>(0.5 - 0.5 * std::cos(2.0 * pi * i / win));
+        sum += window_[static_cast<size_t>(i)];
+    }
     for (float& v : window_) v = static_cast<float>(v * 2.0 / sum);
     if (fft_cfg_) kiss_fftr_free(static_cast<kiss_fftr_cfg>(fft_cfg_));
     fft_cfg_ = kiss_fftr_alloc(fft, 0, nullptr, nullptr);
@@ -505,7 +525,10 @@ void SpectroAnalyzer::release() {
     std::vector<float>().swap(fft_out_);
     std::vector<int>().swap(row_lo_);
     std::vector<int>().swap(row_hi_);
-    if (fft_cfg_) { kiss_fftr_free(static_cast<kiss_fftr_cfg>(fft_cfg_)); fft_cfg_ = nullptr; }
+    if (fft_cfg_) {
+        kiss_fftr_free(static_cast<kiss_fftr_cfg>(fft_cfg_));
+        fft_cfg_ = nullptr;
+    }
     raw_cap_ = 0;
     raw_total_ = 0;
     cap_ = 0;
@@ -514,7 +537,9 @@ void SpectroAnalyzer::release() {
     cache_h_ = 0;
     cache_key_.clear();
     wf_key_.clear();
-    cw_last_w_ = 0; cw_last_cols_ = 0; cw_last_off_ = 0;
+    cw_last_w_ = 0;
+    cw_last_cols_ = 0;
+    cw_last_off_ = 0;
     disp_cols_ = 0;
     rebuilt_ = true;
     ++gen_;
@@ -525,7 +550,7 @@ void SpectroAnalyzer::release() {
 
 size_t SpectroAnalyzer::memory_bytes() const {
     return raw_.capacity() * sizeof(int16_t) + hist_.capacity() + cache_.capacity() + cache_tag_.capacity() * sizeof(uint64_t) + wf_img_.capacity() +
-           (window_.capacity() + fft_in_.capacity() + fft_out_.capacity()) * sizeof(float);
+        (window_.capacity() + fft_in_.capacity() + fft_out_.capacity()) * sizeof(float);
 }
 
 void SpectroAnalyzer::column(uint64_t c) {
@@ -579,9 +604,15 @@ bool SpectroAnalyzer::update(const SpectroSettings& s_in) {
     }
     const size_t w = fw_.load(std::memory_order_acquire);
     size_t r = fr_.load(std::memory_order_relaxed);
-    if (w == r && cap_ == 0) { advance_display(); return false; }   // no sample has arrived yet: nothing is allocated (a spectrogram on a screen with no track costs no memory)
+    if (w == r && cap_ == 0) {
+        advance_display();
+        return false;
+    }   // no sample has arrived yet: nothing is allocated (a spectrogram on a screen with no track costs no memory)
     configure(s, std::max(8000, feed_rate_.load(std::memory_order_relaxed)));
-    if (w == r) { advance_display(); return false; }
+    if (w == r) {
+        advance_display();
+        return false;
+    }
     const uint64_t before = ncols_;
     for (; r != w; ++r) {
         const size_t at = r & (kFeed - 1);
@@ -678,7 +709,9 @@ void SpectroAnalyzer::render(const SpectroSettings& s, int w, int h, int x0, int
         for (int y = 0; y < h; ++y)
             for (int xi = 0; xi < cols; ++xi) {
                 const int x = x0 + xi;
-                if (x >= 0 && x < w) idx[static_cast<size_t>(y) * static_cast<size_t>(cols) + static_cast<size_t>(xi)] = whole[static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x)];
+                if (x >= 0 && x < w)
+                    idx[static_cast<size_t>(y) * static_cast<size_t>(cols) + static_cast<size_t>(xi)] =
+                        whole[static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x)];
             }
         return;
     }
@@ -704,7 +737,8 @@ void SpectroAnalyzer::render(const SpectroSettings& s, int w, int h, int x0, int
             col = p < 0 ? -1 : static_cast<long long>(static_cast<uint64_t>(p) * cpp / static_cast<uint64_t>(w));
         } else {
             const uint64_t k = static_cast<uint64_t>(x) * cpp / static_cast<uint64_t>(w);
-            col = k < head ? static_cast<long long>(page_start + k) : static_cast<long long>(page_start) - static_cast<long long>(cpp) + static_cast<long long>(k);
+            col = k < head ? static_cast<long long>(page_start + k)
+                           : static_cast<long long>(page_start) - static_cast<long long>(cpp) + static_cast<long long>(k);
         }
         const bool line = s.motion == 0 && playhead && x == head_x && ncols_ > 0;
         // sweep: a short dark gap ahead of the playhead separates the new page from the old one
@@ -770,13 +804,20 @@ std::vector<std::string> SpectroAnalyzer::braille(const SpectroSettings& s, int 
                     mx = std::max(mx, val);
                     if (wf ? val > 0 : val > kThr[dy][dx]) bits |= kBit[dy][dx];
                 }
-            if (bits == 0) { line += ' '; continue; }
+            if (bits == 0) {
+                line += ' ';
+                continue;
+            }
             int sum = 0;
             for (int dy = 0; dy < 4; ++dy)
                 for (int dx = 0; dx < 2; ++dx) sum += v[static_cast<size_t>(r * 4 + dy) * static_cast<size_t>(W) + static_cast<size_t>(c * 2 + dx)];
-            const auto& p = pal[static_cast<size_t>(wf ? mx : (mx + sum / 8) / 2)];   // between the loudest and the average dot (waterfall: the line's own colour)
+            const auto& p =
+                pal[static_cast<size_t>(wf ? mx : (mx + sum / 8) / 2)];   // between the loudest and the average dot (waterfall: the line's own colour)
             const std::string a = "\x1b[38;2;" + std::to_string(p[0]) + ";" + std::to_string(p[1]) + ";" + std::to_string(p[2]) + "m";
-            if (a != last) { line += a; last = a; }
+            if (a != last) {
+                line += a;
+                last = a;
+            }
             const int cp = 0x2800 + bits;
             line += static_cast<char>(0xE0 | (cp >> 12));
             line += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
@@ -799,12 +840,23 @@ void SpectroAnalyzer::changed_columns(const SpectroSettings& s, int w, int& firs
     if (w <= 0) return;
     if (s.view == 1) {   // waterfall: every new column moves the front graph, the others when a step is full: all of it
         const bool changed = w != cw_last_w_ || ncols_ != cw_last_cols_ || rebuilt_;
-        cw_last_w_ = w; cw_last_cols_ = ncols_; rebuilt_ = false;
-        if (changed) { first = 0; last = w; }
+        cw_last_w_ = w;
+        cw_last_cols_ = ncols_;
+        rebuilt_ = false;
+        if (changed) {
+            first = 0;
+            last = w;
+        }
         return;
     }
     if (w != cw_last_w_ || ncols_ < cw_last_cols_ || rebuilt_) {
-        cw_last_w_ = w; cw_last_cols_ = ncols_; cw_last_off_ = scroll_offset(w); rebuilt_ = false; first = 0; last = w; return;
+        cw_last_w_ = w;
+        cw_last_cols_ = ncols_;
+        cw_last_off_ = scroll_offset(w);
+        rebuilt_ = false;
+        first = 0;
+        last = w;
+        return;
     }
     const uint64_t cpp = static_cast<uint64_t>(cols_per_page_);
     if (s.motion != 1 && ncols_ == cw_last_cols_) return;
@@ -812,9 +864,12 @@ void SpectroAnalyzer::changed_columns(const SpectroSettings& s, int w, int& firs
         // scroll: only when the picture has moved on by (a step of) whole pixels -- then all of it
         if (scroll_offset(w) == cw_last_off_) return;
         cw_last_off_ = scroll_offset(w);
-        first = 0; last = w;
-    } else if (ncols_ / cpp != cw_last_cols_ / cpp || ncols_ - cw_last_cols_ >= cpp) { first = 0; last = w; }
-    else {
+        first = 0;
+        last = w;
+    } else if (ncols_ / cpp != cw_last_cols_ / cpp || ncols_ - cw_last_cols_ >= cpp) {
+        first = 0;
+        last = w;
+    } else {
         const int x_old = static_cast<int>((cw_last_cols_ % cpp) * static_cast<uint64_t>(w) / cpp);
         const int x_new = static_cast<int>((ncols_ % cpp) * static_cast<uint64_t>(w) / cpp);
         first = std::max(0, x_old - 1);
@@ -846,11 +901,13 @@ std::vector<std::pair<int, std::string>> spectro_axis_x(const SpectroSettings& s
         if (f < lo || f > hi) continue;
         const int x = static_cast<int>(std::lround(spectro_pos_of(s, rate, f) * (fw - 1)));
         const int c = x / std::max(1, unit_px);
-        const std::string t = f >= 1000 && std::fmod(f, 1000.0) == 0.0 ? std::to_string(static_cast<long long>(f / 1000)) + "k" : std::to_string(static_cast<long long>(f));
+        const std::string t =
+            f >= 1000 && std::fmod(f, 1000.0) == 0.0 ? std::to_string(static_cast<long long>(f / 1000)) + "k" : std::to_string(static_cast<long long>(f));
         const int tw = static_cast<int>(t.size());
         if (c < 0 || c + tw > cells) continue;
         bool free = true;
-        for (int k = std::max(0, c - 1); k <= std::min(cells - 1, c + tw); ++k) if (used[static_cast<size_t>(k)]) free = false;
+        for (int k = std::max(0, c - 1); k <= std::min(cells - 1, c + tw); ++k)
+            if (used[static_cast<size_t>(k)]) free = false;
         if (!free) continue;
         for (int k = c; k < c + tw; ++k) used[static_cast<size_t>(k)] = 1;
         out.push_back({c, t});
@@ -885,7 +942,9 @@ void SpectroAnalyzer::waterfall_raw(const SpectroSettings& s, int w, int h, int 
         base = static_cast<long long>(std::floor(nf / step)) * step;
         phase = std::clamp((nf - static_cast<double>(base)) / step, 0.0, 0.999);
     }
-    auto put = [&](int x, int y, uint8_t v) { if (x >= 0 && x < w && y >= 0 && y < h) img[static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x)] = v; };
+    auto put = [&](int x, int y, uint8_t v) {
+        if (x >= 0 && x < w && y >= 0 && y < h) img[static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x)] = v;
+    };
     auto line = [&](int x0, int y0, int x1, int y1, uint8_t v) {   // Bresenham
         const int dx = std::abs(x1 - x0), dy = -std::abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
         int err = dx + dy;
@@ -893,8 +952,14 @@ void SpectroAnalyzer::waterfall_raw(const SpectroSettings& s, int w, int h, int 
             put(x0, y0, v);
             if (x0 == x1 && y0 == y1) break;
             const int e2 = 2 * err;
-            if (e2 >= dy) { err += dy; x0 += sx; }
-            if (e2 <= dx) { err += dx; y0 += sy; }
+            if (e2 >= dy) {
+                err += dy;
+                x0 += sx;
+            }
+            if (e2 <= dx) {
+                err += dx;
+                y0 += sy;
+            }
         }
     };
     std::vector<int> top(static_cast<size_t>(fw)), vv(static_cast<size_t>(fw));
@@ -928,7 +993,9 @@ void SpectroAnalyzer::waterfall_raw(const SpectroSettings& s, int w, int h, int 
             }
         }
         // the outline: a fine black line along the curve and down both ends (braille: lit dots in the colour of their height)
-        auto ink = [&](int x) { return lines_only ? static_cast<uint8_t>(std::max(48, 48 + vv[static_cast<size_t>(x)] * 207 / 255)) : static_cast<uint8_t>(1); };
+        auto ink = [&](int x) {
+            return lines_only ? static_cast<uint8_t>(std::max(48, 48 + vv[static_cast<size_t>(x)] * 207 / 255)) : static_cast<uint8_t>(1);
+        };
         for (int x = 0; x + 1 < fw; ++x) line(ox + x, top[static_cast<size_t>(x)], ox + x + 1, top[static_cast<size_t>(x + 1)], ink(x));
         line(ox, top[0], ox, bottom, ink(0));
         line(ox + fw - 1, top[static_cast<size_t>(fw - 1)], ox + fw - 1, bottom, ink(fw - 1));
@@ -938,7 +1005,8 @@ void SpectroAnalyzer::waterfall_raw(const SpectroSettings& s, int w, int h, int 
 
 void SpectroAnalyzer::waterfall_layout(const SpectroSettings& s, int w, int h, std::vector<WfGraph>& out, int& plot_w, int& amp) {
     out.clear();
-    plot_w = 0; amp = 1;
+    plot_w = 0;
+    amp = 1;
     if (w < 16 || h < 8 || cap_ == 0 || ncols_ == 0) return;
     const int R = 1;
     const int N0 = std::clamp(s.wf_graphs, 8, 100);
@@ -958,7 +1026,8 @@ void SpectroAnalyzer::waterfall_layout(const SpectroSettings& s, int w, int h, s
         base = static_cast<long long>(std::floor(nf / step)) * step;
         phase = std::clamp((nf - static_cast<double>(base)) / step, 0.0, 0.999);
     }
-    plot_w = fw; amp = A;
+    plot_w = fw;
+    amp = A;
     for (int g = N - 1; g >= 0; --g) {
         const long long col = g == 0 ? newest : base - static_cast<long long>(g - 1) * step;
         if (col < 0 || static_cast<uint64_t>(newest - col) + 2 >= cap_) continue;
@@ -984,9 +1053,13 @@ void SpectroAnalyzer::waterfall_layout(const SpectroSettings& s, int w, int h, s
 void SpectroAnalyzer::waterfall(const SpectroSettings& s, int w, int h, bool lines_only, std::vector<uint8_t>& img) {
     const bool hi = s.wf_detail == 1 && !lines_only;   // braille already has 2 x 4 dots to a cell
     std::ostringstream k;
-    k << ncols_ << "," << w << "," << h << "," << lines_only << "," << s.scale << "," << s.min_freq << "," << s.max_freq << "," << s.gain << "," << s.range << ","
-      << s.freq_gain << "," << s.wf_graphs << "," << s.wf_spacing << "," << s.wf_slant << "," << s.wf_height << "," << hi << "," << gen_ << "," << rate_ << "," << (s.wf_smooth ? static_cast<long long>(disp_cols_ * 64.0) : -1LL);
-    if (k.str() == wf_key_ && wf_img_.size() == static_cast<size_t>(w) * static_cast<size_t>(h)) { img = wf_img_; return; }
+    k << ncols_ << "," << w << "," << h << "," << lines_only << "," << s.scale << "," << s.min_freq << "," << s.max_freq << "," << s.gain << "," << s.range
+      << "," << s.freq_gain << "," << s.wf_graphs << "," << s.wf_spacing << "," << s.wf_slant << "," << s.wf_height << "," << hi << "," << gen_ << "," << rate_
+      << "," << (s.wf_smooth ? static_cast<long long>(disp_cols_ * 64.0) : -1LL);
+    if (k.str() == wf_key_ && wf_img_.size() == static_cast<size_t>(w) * static_cast<size_t>(h)) {
+        img = wf_img_;
+        return;
+    }
     if (!hi) waterfall_raw(s, w, h, 1, lines_only, img);
     else {
         // twice the resolution, scaled down: every output pixel is 2 x 2 samples. The outline lies in one sample row / column, so it
@@ -1002,7 +1075,12 @@ void SpectroAnalyzer::waterfall(const SpectroSettings& s, int w, int h, bool lin
                 for (int dy = 0; dy < 2; ++dy)
                     for (int dx = 0; dx < 2; ++dx) {
                         const uint8_t v = big[(static_cast<size_t>(y) * 2 + dy) * bw + static_cast<size_t>(x) * 2 + dx];
-                        if (v == 0) ++nb; else if (v == 1) ++no; else { ++nf; lv += v - 48; }
+                        if (v == 0) ++nb;
+                        else if (v == 1) ++no;
+                        else {
+                            ++nf;
+                            lv += v - 48;
+                        }
                     }
                 int r = 0;
                 if (nb >= 3) r = 0;                                  // the background
@@ -1019,8 +1097,14 @@ void SpectroAnalyzer::waterfall(const SpectroSettings& s, int w, int h, bool lin
     wf_img_ = img;
 }
 
-SpectroAnalyzer& spectro() { static SpectroAnalyzer a; return a; }
-void spectro_feed_push(const float* lr, size_t frames, int rate) { spectro().push(lr, frames, rate); hifi_feed_push(lr, frames, rate); }   // (the Hi-Fi bars take the same stereo feed)
+SpectroAnalyzer& spectro() {
+    static SpectroAnalyzer a;
+    return a;
+}
+void spectro_feed_push(const float* lr, size_t frames, int rate) {
+    spectro().push(lr, frames, rate);
+    hifi_feed_push(lr, frames, rate);
+}   // (the Hi-Fi bars take the same stereo feed)
 bool spectro_feed_active() { return spectro().visible() || hifi_feed_active(); }
 
 // ---- the picture in the terminal --------------------------------------------------------------------------------------
@@ -1033,10 +1117,23 @@ std::string b64(const uint8_t* d, size_t n) {
     size_t i = 0;
     for (; i + 2 < n; i += 3) {
         const uint32_t v = (static_cast<uint32_t>(d[i]) << 16) | (static_cast<uint32_t>(d[i + 1]) << 8) | d[i + 2];
-        o += T[(v >> 18) & 63]; o += T[(v >> 12) & 63]; o += T[(v >> 6) & 63]; o += T[v & 63];
+        o += T[(v >> 18) & 63];
+        o += T[(v >> 12) & 63];
+        o += T[(v >> 6) & 63];
+        o += T[v & 63];
     }
-    if (i + 1 == n) { const uint32_t v = static_cast<uint32_t>(d[i]) << 16; o += T[(v >> 18) & 63]; o += T[(v >> 12) & 63]; o += "=="; }
-    else if (i + 2 == n) { const uint32_t v = (static_cast<uint32_t>(d[i]) << 16) | (static_cast<uint32_t>(d[i + 1]) << 8); o += T[(v >> 18) & 63]; o += T[(v >> 12) & 63]; o += T[(v >> 6) & 63]; o += '='; }
+    if (i + 1 == n) {
+        const uint32_t v = static_cast<uint32_t>(d[i]) << 16;
+        o += T[(v >> 18) & 63];
+        o += T[(v >> 12) & 63];
+        o += "==";
+    } else if (i + 2 == n) {
+        const uint32_t v = (static_cast<uint32_t>(d[i]) << 16) | (static_cast<uint32_t>(d[i + 1]) << 8);
+        o += T[(v >> 18) & 63];
+        o += T[(v >> 12) & 63];
+        o += T[(v >> 6) & 63];
+        o += '=';
+    }
     return o;
 }
 
@@ -1050,15 +1147,19 @@ std::string kitty_tile(int id, int row, int col, int cells_w, int cells_h, const
     std::vector<uint8_t> rgb(static_cast<size_t>(w) * h * 3);
     for (size_t i = 0; i < static_cast<size_t>(w) * h; ++i) {
         const auto& p = pal[idx[i]];
-        rgb[3 * i] = p[0]; rgb[3 * i + 1] = p[1]; rgb[3 * i + 2] = p[2];
+        rgb[3 * i] = p[0];
+        rgb[3 * i + 1] = p[1];
+        rgb[3 * i + 2] = p[2];
     }
     std::string payload, comp;
     mz_ulong n = mz_compressBound(static_cast<mz_ulong>(rgb.size()));
     std::vector<uint8_t> z(n);
-    if (mz_compress2(z.data(), &n, rgb.data(), static_cast<mz_ulong>(rgb.size()), 1) == MZ_OK) { payload = b64(z.data(), n); comp = ",o=z"; }
-    else payload = b64(rgb.data(), rgb.size());
-    const std::string keys = "a=T,f=24,s=" + std::to_string(w) + ",v=" + std::to_string(h) + ",i=" + std::to_string(id) +
-                             ",p=1,z=-1,C=1,q=2" + comp + ",c=" + std::to_string(cells_w) + ",r=" + std::to_string(cells_h);
+    if (mz_compress2(z.data(), &n, rgb.data(), static_cast<mz_ulong>(rgb.size()), 1) == MZ_OK) {
+        payload = b64(z.data(), n);
+        comp = ",o=z";
+    } else payload = b64(rgb.data(), rgb.size());
+    const std::string keys = "a=T,f=24,s=" + std::to_string(w) + ",v=" + std::to_string(h) + ",i=" + std::to_string(id) + ",p=1,z=-1,C=1,q=2" + comp +
+        ",c=" + std::to_string(cells_w) + ",r=" + std::to_string(cells_h);
     std::string o = cup(row, col);
     constexpr size_t kChunk = 4096;
     for (size_t off = 0; off < payload.size() || off == 0; off += kChunk) {
@@ -1083,7 +1184,8 @@ std::string sixel_tile(int row, int col, const std::vector<uint8_t>& idx, int w,
     o += "\x1bP0;1;0q\"" + std::to_string(pan) + ";1;" + std::to_string(w) + ";" + std::to_string(H);
     for (int c = 0; c < 64; ++c) {
         const auto& p = pal[static_cast<size_t>(c * 4 + 2)];
-        o += "#" + std::to_string(c) + ";2;" + std::to_string(p[0] * 100 / 255) + ";" + std::to_string(p[1] * 100 / 255) + ";" + std::to_string(p[2] * 100 / 255);
+        o += "#" + std::to_string(c) + ";2;" + std::to_string(p[0] * 100 / 255) + ";" + std::to_string(p[1] * 100 / 255) + ";" +
+            std::to_string(p[2] * 100 / 255);
     }
     std::vector<uint8_t> bits(static_cast<size_t>(64) * w, 0);
     std::vector<int> mx(64, -1);
@@ -1112,11 +1214,20 @@ std::string sixel_tile(int row, int col, const std::vector<uint8_t>& idx, int w,
             o += "#" + std::to_string(c);
             int run = 0;
             char prev = 0;
-            auto flush = [&]() { if (run > 3) o += "!" + std::to_string(run) + prev; else o.append(static_cast<size_t>(run), prev); run = 0; };
+            auto flush = [&]() {
+                if (run > 3) o += "!" + std::to_string(run) + prev;
+                else o.append(static_cast<size_t>(run), prev);
+                run = 0;
+            };
             for (int x = 0; x <= mx[static_cast<size_t>(c)]; ++x) {
                 const char ch = static_cast<char>(63 + b[x]);
                 b[x] = 0;
-                if (run > 0 && ch == prev) ++run; else { if (run) flush(); prev = ch; run = 1; }
+                if (run > 0 && ch == prev) ++run;
+                else {
+                    if (run) flush();
+                    prev = ch;
+                    run = 1;
+                }
             }
             if (run) flush();
             mx[static_cast<size_t>(c)] = -1;
@@ -1131,7 +1242,8 @@ std::string sixel_tile(int row, int col, const std::vector<uint8_t>& idx, int w,
 } // namespace
 
 bool spectro_rect_copy() {
-    if (const char* e = std::getenv("MOUSIKI_SIXEL_SHIFT")) if (*e) return *e == '1';
+    if (const char* e = std::getenv("MOUSIKI_SIXEL_SHIFT"))
+        if (*e) return *e == '1';
     // Windows Terminal (also from WSL, which passes WT_SESSION on): its DECCRA copies the Sixel picture along. Other
     // terminals that have DECCRA (xterm ...) keep Sixel graphics apart from the text cells, so it would not move them.
     static const bool wt = std::getenv("WT_SESSION") != nullptr;
@@ -1159,17 +1271,17 @@ std::string SpectroGfx::clear(int proto) {
     return o;
 }
 
-std::string SpectroGfx::emit(int proto, const SpectroSettings& s_in, SpectroAnalyzer& a, int row, int col, int cols, int rows,
-                             int cell_w, int cell_h, bool due, int skip_row, int skip_col, int skip_rows, int skip_cols) {
+std::string SpectroGfx::emit(int proto, const SpectroSettings& s_in, SpectroAnalyzer& a, int row, int col, int cols, int rows, int cell_w, int cell_h, bool due,
+                             int skip_row, int skip_col, int skip_rows, int skip_cols) {
     SpectroSettings s = s_in;
     if (s.view == 1) s.motion = 0;   // the waterfall has no sweep / scroll: it is sent in tiles like a sweep
     std::string o;
     if (proto == 0 || cols <= 0 || rows <= 0) return o;
     std::ostringstream k;
-    k << proto << "," << row << "," << col << "," << cols << "," << rows << "," << cell_w << "," << cell_h << "," << s.scheme << ","
-      << s.scale << "," << s.min_freq << "," << s.max_freq << "," << s.gain << "," << s.range << "," << s.freq_gain << ","
-      << s.motion << "," << s.channels << "," << s.span << "," << s.window_log2 << "," << s.zero_pad << "," << (s.scheme == 3 ? g_grad_gen : 0)
-      << "," << s.view << "," << s.wf_graphs << "," << s.wf_spacing << "," << s.wf_slant << "," << s.wf_height << "," << s.wf_detail;
+    k << proto << "," << row << "," << col << "," << cols << "," << rows << "," << cell_w << "," << cell_h << "," << s.scheme << "," << s.scale << ","
+      << s.min_freq << "," << s.max_freq << "," << s.gain << "," << s.range << "," << s.freq_gain << "," << s.motion << "," << s.channels << "," << s.span
+      << "," << s.window_log2 << "," << s.zero_pad << "," << (s.scheme == 3 ? g_grad_gen : 0) << "," << s.view << "," << s.wf_graphs << "," << s.wf_spacing
+      << "," << s.wf_slant << "," << s.wf_height << "," << s.wf_detail;
     const int n = (cols + kTileCols - 1) / kTileCols;
     if (k.str() != key_) {
         if (proto_ == 1) o += clear(1);
@@ -1180,12 +1292,19 @@ std::string SpectroGfx::emit(int proto, const SpectroSettings& s_in, SpectroAnal
         all_dirty_ = true;
     }
     proto_ = proto;
-    row_ = row; col_ = col; cols_ = cols; rows_ = rows; cw_ = cell_w; ch_ = cell_h;
+    row_ = row;
+    col_ = col;
+    cols_ = cols;
+    rows_ = rows;
+    cw_ = cell_w;
+    ch_ = cell_h;
     const int W = cols * cell_w, H = rows * cell_h;
     // Which part of a tile an overlay covers: the rest of the tile is still drawn (pieces above, below, left and right
     // of it), so the spectrogram keeps running all around the overlay -- also in the columns of a tile that the overlay
     // only partly covers (those keep moving too).
-    struct Piece { int r0, r1, c0, c1; };   // cells, relative to the tile
+    struct Piece {
+        int r0, r1, c0, c1;
+    };   // cells, relative to the tile
     auto pieces_of = [&](int t, std::vector<Piece>& ps) {
         const int c0 = t * kTileCols, cw = std::min(kTileCols, cols - c0);
         ps.clear();
@@ -1196,7 +1315,10 @@ std::string SpectroGfx::emit(int proto, const SpectroSettings& s_in, SpectroAnal
             a = std::clamp(skip_col - (col + c0), 0, cw);
             b = std::clamp(skip_col + skip_cols - (col + c0), 0, cw);
         }
-        if (r1 <= r0 || b <= a) { ps.push_back({0, rows, 0, cw}); return 0; }
+        if (r1 <= r0 || b <= a) {
+            ps.push_back({0, rows, 0, cw});
+            return 0;
+        }
         if (r0 > 0) ps.push_back({0, r0, 0, cw});
         if (r1 < rows) ps.push_back({r1, rows, 0, cw});
         if (a > 0) ps.push_back({r0, r1, 0, a});
@@ -1229,7 +1351,11 @@ std::string SpectroGfx::emit(int proto, const SpectroSettings& s_in, SpectroAnal
     } else a.set_scroll_step(1);
     int f = 0, l = 0;
     if (!shift) a.changed_columns(s, W, f, l);
-    if (all_dirty_) { std::fill(dirty_.begin(), dirty_.end(), 1); all_dirty_ = false; have_off_ = false; }
+    if (all_dirty_) {
+        std::fill(dirty_.begin(), dirty_.end(), 1);
+        all_dirty_ = false;
+        have_off_ = false;
+    }
     if (l > f)
         for (int t = f / (kTileCols * cell_w); t <= std::min(n - 1, (l - 1) / (kTileCols * cell_w)); ++t) dirty_[static_cast<size_t>(t)] = 1;
     std::vector<Piece> ps;
@@ -1270,8 +1396,10 @@ std::string SpectroGfx::emit(int proto, const SpectroSettings& s_in, SpectroAnal
             std::vector<Piece> area;
             int r0 = 0, r1 = 0, ca = 0, cb = 0;
             if (skip_rows > 0 && skip_cols > 0) {
-                r0 = std::clamp(skip_row - row, 0, rows); r1 = std::clamp(skip_row + skip_rows - row, 0, rows);
-                ca = std::clamp(skip_col - col, 0, cols); cb = std::clamp(skip_col + skip_cols - col, 0, cols);
+                r0 = std::clamp(skip_row - row, 0, rows);
+                r1 = std::clamp(skip_row + skip_rows - row, 0, rows);
+                ca = std::clamp(skip_col - col, 0, cols);
+                cb = std::clamp(skip_col + skip_cols - col, 0, cols);
             }
             if (r1 <= r0 || cb <= ca) area.push_back({0, rows, 0, cols});
             else {
@@ -1284,9 +1412,8 @@ std::string SpectroGfx::emit(int proto, const SpectroSettings& s_in, SpectroAnal
                 const int wc = p.c1 - p.c0;
                 if (k < wc) {
                     // DECCRA: copy rows r0..r1, columns c0 + k .. c1 to column c0 (1-based, page 1)
-                    o += "\x1b[" + std::to_string(row + p.r0 + 1) + ";" + std::to_string(col + p.c0 + k + 1) + ";" +
-                         std::to_string(row + p.r1) + ";" + std::to_string(col + p.c1) + ";1;" + std::to_string(row + p.r0 + 1) + ";" +
-                         std::to_string(col + p.c0 + 1) + ";1$v";
+                    o += "\x1b[" + std::to_string(row + p.r0 + 1) + ";" + std::to_string(col + p.c0 + k + 1) + ";" + std::to_string(row + p.r1) + ";" +
+                        std::to_string(col + p.c1) + ";1;" + std::to_string(row + p.r0 + 1) + ";" + std::to_string(col + p.c0 + 1) + ";1$v";
                     draw_rect(p.r0, p.r1, p.c1 - k, p.c1);
                 } else draw_rect(p.r0, p.r1, p.c0, p.c1);
             }
@@ -1296,7 +1423,10 @@ std::string SpectroGfx::emit(int proto, const SpectroSettings& s_in, SpectroAnal
         have_off_ = true;
     }
     for (int t = 0; t < n; ++t) {
-        if (!dirty_[static_cast<size_t>(t)] && on_screen_[static_cast<size_t>(t)]) { whole = false; continue; }
+        if (!dirty_[static_cast<size_t>(t)] && on_screen_[static_cast<size_t>(t)]) {
+            whole = false;
+            continue;
+        }
         const int c0 = t * kTileCols, cw = std::min(kTileCols, cols - c0);
         const int tw = cw * cell_w;
         a.render(s, W, H, c0 * cell_w, tw, idx, true);
@@ -1326,4 +1456,4 @@ std::string SpectroGfx::emit(int proto, const SpectroSettings& s_in, SpectroAnal
     return o;
 }
 
-} // namespace muisc
+} // namespace mousiki

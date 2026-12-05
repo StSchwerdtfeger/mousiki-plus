@@ -50,6 +50,9 @@ jobs:
         shell: bash
     env:
       GH_TOKEN: ${{ github.token }}
+      # scrobbling: the Last.fm API key built into the release (empty when the secrets are not set: users enter their own key)
+      MOUSIKI_LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+      MOUSIKI_LASTFM_API_SECRET: ${{ secrets.LASTFM_API_SECRET }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0   # v7.1.0
@@ -174,6 +177,9 @@ jobs:
     runs-on: ubuntu-22.04
     env:
       GH_TOKEN: ${{ github.token }}
+      # scrobbling: the Last.fm API key built into the release (empty when the secrets are not set: users enter their own key)
+      MOUSIKI_LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+      MOUSIKI_LASTFM_API_SECRET: ${{ secrets.LASTFM_API_SECRET }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
       - name: Source selection
@@ -201,6 +207,9 @@ jobs:
     runs-on: macos-latest
     env:
       GH_TOKEN: ${{ github.token }}
+      # scrobbling: the Last.fm API key built into the release (empty when the secrets are not set: users enter their own key)
+      MOUSIKI_LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+      MOUSIKI_LASTFM_API_SECRET: ${{ secrets.LASTFM_API_SECRET }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
       - name: Source selection

@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 struct TranslitPreviewIn {
     int kind = 2;                 // 0 Latin Macrons, 1 Latin Wo, 2 Translit. Kanji, 3 Latin Name Lookup (the player only)
@@ -23,4 +23,4 @@ struct TranslitPreviewOut {
 
 TranslitPreviewOut translit_preview(const TranslitPreviewIn& in);
 
-}  // namespace muisc
+}  // namespace mousiki

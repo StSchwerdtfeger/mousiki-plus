@@ -31,7 +31,7 @@
 #include "remote_server.h"
 #include "remote_overlay.h"
 
-namespace muisc::radio {
+namespace mousiki::radio {
 
 // Minimum terminal size. The frame is exactly as tall as the terminal (30 lines at 30 rows); its last
 // line is written WITHOUT a trailing newline, so it can never scroll. Wider terminals only widen the
@@ -199,12 +199,12 @@ struct SettingsModel {
     // --- colour themes (COLORS tab, last row: THEME | CREATE THEME) ---
     // theme_ui: 0 = the plain tab | 1 = pick a theme to apply | 2 = the CREATE THEME overlay | 3 = pick a template
     int theme_ui = 0;
-    muisc::remote_ui::State remote_ov;   // GENERAL -> REMOTE / UPDATES -> Remote App: the REMOTE APP overlay
+    mousiki::remote_ui::State remote_ov;   // GENERAL -> REMOTE / UPDATES -> Remote App: the REMOTE APP overlay
     // CHOOSE AUDIO DEVICE: from GENERAL -> AUDIO ([ENTER]; drawn over the settings) or from the main screen (its key, overlay 9).
     bool adev_open = false;
     bool adev_from_settings = false;
     int adev_sel = 0;                                 // 0 = System Default, 1.. = adev_list
-    std::vector<muisc::AudioOutputDevice> adev_list;  // read when it opens ([r] reads it again)
+    std::vector<mousiki::AudioOutputDevice> adev_list;  // read when it opens ([r] reads it again)
     std::string adev_err;
     std::string adev_active;                          // the output the engine has open (for the "in use" mark)
     bool theme_peek = false;      // SHIFT+p in the picker: the main screen in the highlighted theme (any key closes it)
@@ -215,15 +215,16 @@ struct SettingsModel {
     std::string theme_name;       // 25 characters at most
     std::string theme_name_initial;                                       // the NAME the creator opened with ("" new, the theme in use for [e])
     std::vector<std::pair<std::string, std::string>> theme_initial_kv;    // the draft as the creator opened (to see whether anything changed)
-    int leave_prompt = 0;         // 1: "unsaved settings" question on ESC, 2: "unsaved theme" question (CREATE THEME), 3: "overwrite the theme?", 4: "delete the theme?" (CHOOSE THEME)
-    int theme_row = -1;           // creator: -1 = the NAME / TEMPLATE row, else the COLORS row
+    int leave_prompt =
+        0; // 1: "unsaved settings" question on ESC, 2: "unsaved theme" question (CREATE THEME), 3: "overwrite the theme?", 4: "delete the theme?" (CHOOSE THEME)
+    int theme_row = -1; // creator: -1 = the NAME / TEMPLATE row, else the COLORS row
     int theme_col = 0;
     // SHIFT+e / SHIFT+i: theme_ui 4 = export the current colours as a theme file, 5 = import theme files
     std::string theme_io_name, theme_io_dir;
-    int theme_io_row = 0;         // export: 0 name, 1 folder | import: 0 folder, 1 file list
+    int theme_io_row = 0; // export: 0 name, 1 folder | import: 0 folder, 1 file list
     int theme_io_sel = 0;
     std::vector<std::filesystem::path> theme_io_files;
-    SettingsSearch search;   // "/": the search of the settings
+    SettingsSearch search; // "/": the search of the settings
 };
 
 // ---- LISTENING HISTORY menu (Shift+H): 1 HISTORY | 2 TOP CHANNELS | 3 HABITS ----------------------------------
@@ -231,22 +232,22 @@ struct SettingsModel {
 // can be downloaded into the download folder (the music player's own search + yt-dlp download, see radio_yt.h).
 struct HistoryModel {
     bool open = false;
-    int tab = 0;                          // 0 = HISTORY, 1 = TOP CHANNELS, 2 = HABITS
-    int cursor = 0;                       // HISTORY: hovered line (0 = newest)
-    int top_cursor = 0;                   // TOP CHANNELS: hovered row
-    bool most_first = true;               // TOP CHANNELS order (r flips it)
-    mutable int scroll = 0;               // HABITS: first visible line (clamped while rendering)
-    std::string flash;                    // status line
-    const RadioHistory* hist = nullptr;   // the store (owned by main)
-    long long now = 0;                    // unix seconds, for "today" and the busiest-hour figures
+    int tab = 0; // 0 = HISTORY, 1 = TOP CHANNELS, 2 = HABITS
+    int cursor = 0; // HISTORY: hovered line (0 = newest)
+    int top_cursor = 0; // TOP CHANNELS: hovered row
+    bool most_first = true; // TOP CHANNELS order (r flips it)
+    mutable int scroll = 0; // HABITS: first visible line (clamped while rendering)
+    std::string flash; // status line
+    const RadioHistory* hist = nullptr; // the store (owned by main)
+    long long now = 0; // unix seconds, for "today" and the busiest-hour figures
     // --- the YouTube overlay
     bool yt_open = false;
-    std::string yt_text;                  // the query (prefilled with "artist title")
+    std::string yt_text; // the query (prefilled with "artist title")
     EditState yt_edit;
-    bool yt_in_field = true;              // false: the results list has the keys
+    bool yt_in_field = true; // false: the results list has the keys
     int yt_cursor = 0;
-    YtSnapshot yt;                        // refreshed from RadioYt::snapshot() before every frame
-    std::string yt_dir;                   // where a download goes (shown in the overlay)
+    YtSnapshot yt; // refreshed from RadioYt::snapshot() before every frame
+    std::string yt_dir; // where a download goes (shown in the overlay)
 };
 
 // ---- the big STATIONS overlay (key L) ----------------------------------------------------------------
@@ -274,7 +275,7 @@ struct StationsOverlay {
     std::string edit_error;
     // DEL: the warning before a station is removed (-1 = none)
     int del_idx = -1;
-    int undo_count = 0;   // how many deletions / edits SHIFT+u can take back (shown in the legend)
+    int undo_count = 0; // how many deletions / edits SHIFT+u can take back (shown in the legend)
 };
 
 // ---- the command line (cli_core.h) in the radio: "c:" / "cs:" in the SEARCH box, the console (SHIFT+c), the script overlay ---------
@@ -289,38 +290,38 @@ struct CliTyped {
 struct ConsoleModel {
     bool open = false;
     int pane = 0;
-    mutable int up[3] = {0, 0, 0};   // lines scrolled up from the newest, per pane (0 = following the newest)
-    mutable bool has[3] = {true, false, false};   // which boxes the last frame had room for (a small window leaves the status pane / the command line out)
-    std::vector<std::string> status;   // the status messages so far, "[hh:mm:ss] text" (500 at most)
-    std::vector<std::string> seen;     // the last value of each status line that is watched (a new value is one message)
-    std::string buf;             // the command line being typed (pane 1)
+    mutable int up[3] = {0, 0, 0}; // lines scrolled up from the newest, per pane (0 = following the newest)
+    mutable bool has[3] = {true, false, false}; // which boxes the last frame had room for (a small window leaves the status pane / the command line out)
+    std::vector<std::string> status; // the status messages so far, "[hh:mm:ss] text" (500 at most)
+    std::vector<std::string> seen; // the last value of each status line that is watched (a new value is one message)
+    std::string buf; // the command line being typed (pane 1)
     EditState edit;
     std::string note;
 };
 // The script overlay: the library of the scripts on the left, a multi-line editor on the right (the player has the same one).
 struct CliOvModel {
     bool open = false;
-    bool from_settings = false;   // opened from Settings: ESC goes back there
-    std::vector<std::string> names, texts;   // the scripts of the cli folder (+ startup and aliases) and their text, for the search
-    std::vector<int> shown;       // the indices of `names` that match the filter
+    bool from_settings = false; // opened from Settings: ESC goes back there
+    std::vector<std::string> names, texts; // the scripts of the cli folder (+ startup and aliases) and their text, for the search
+    std::vector<int> shown; // the indices of `names` that match the filter
     int sel = 0;
     mutable int scroll = 0;
     std::string filter;
     bool filtering = false;
     EditState fedit;
-    int focus = 0;                // 0 the library, 1 the editor
-    std::string cur;              // the script in the editor ("" = none)
+    int focus = 0; // 0 the library, 1 the editor
+    std::string cur; // the script in the editor ("" = none)
     std::vector<std::string> lines{""};
     int cy = 0;
     size_t cx = 0, anchor = 0;
     mutable int top = 0;
     mutable int rows = 10;
     bool dirty = false, discard_armed = false;
-    int mark = -1;                // marked lines: from this line to the caret's line (-1 = none); SHIFT+UP / DOWN
-    bool help_open = false;       // [h] in the library: the list of all commands replaces the editor
+    int mark = -1; // marked lines: from this line to the caret's line (-1 = none); SHIFT+UP / DOWN
+    bool help_open = false; // [h] in the library: the list of all commands replaces the editor
     int help_sel = 0;
     mutable int help_top = 0;
-    int prompt = 0;               // 1 new script (a name), 2 rename, 3 delete (y / n)
+    int prompt = 0; // 1 new script (a name), 2 rename, 3 delete (y / n)
     std::string name_buf;
     EditState nedit;
     std::vector<std::string> out; // what the last runs answered
@@ -347,17 +348,26 @@ inline constexpr int kRecordBack[] = {0, 60, 300, 600, 900, 1800, -1};
 
 // The preset overlay of the MilkDrop visuals (overlay 12, radio_milkdrop.cpp): the preset folder (and the extra ones) with Favourites and
 // Recommended on top, a search over every preset; the preset under the cursor plays at once.
-struct MdBrowseItem { int kind = 3; std::string name, path, extra; };   // kind: 0 "..", 1 Favourites, 2 folder, 3 preset, 5 Recommended (extra = how many), 6 a folder of the user (extra = how many)
-struct MdUndo { int kind = 0; std::string folder, preset; std::vector<std::string> paths; size_t index = 0; bool was_shuffle = false; };   // SHIFT+U: 1 a folder, 2 a preset out of a folder, 3 a preset out of the favourites
+struct MdBrowseItem {
+    int kind = 3;
+    std::string name, path, extra;
+}; // kind: 0 "..", 1 Favourites, 2 folder, 3 preset, 5 Recommended (extra = how many), 6 a folder of the user (extra = how many)
+struct MdUndo {
+    int kind = 0;
+    std::string folder, preset;
+    std::vector<std::string> paths;
+    size_t index = 0;
+    bool was_shuffle = false;
+}; // SHIFT+U: 1 a folder, 2 a preset out of a folder, 3 a preset out of the favourites
 struct MdBrowse {
     bool typing = false, searching = false, in_favs = false, in_recs = false, moved = false, prev_locked = false;
-    bool from_settings = false, default_pick = false;   // opened from the RADIO SETTINGS (ESC comes back there); ENTER on a preset makes it the Default Preset
-    std::string in_user;   // the folder of the user that is shown ("" = none; kind 6 items)
-    bool pick_open = false, naming = false, new_add = false;   // SHIFT+A: the folder a preset goes into; the name of a new folder
+    bool from_settings = false, default_pick = false; // opened from the RADIO SETTINGS (ESC comes back there); ENTER on a preset makes it the Default Preset
+    std::string in_user; // the folder of the user that is shown ("" = none; kind 6 items)
+    bool pick_open = false, naming = false, new_add = false; // SHIFT+A: the folder a preset goes into; the name of a new folder
     int pick_sel = 0;
     std::vector<std::string> pick_names;
-    std::string pick_preset, pick_title, new_name, del_ask;   // del_ask: the folder that [D] asked to delete (a warning asks first)
-    std::vector<MdUndo> undo;                                  // SHIFT+U brings back what [D] deleted last (the newest at the end)
+    std::string pick_preset, pick_title, new_name, del_ask; // del_ask: the folder that [D] asked to delete (a warning asks first)
+    std::vector<MdUndo> undo; // SHIFT+U brings back what [D] deleted last (the newest at the end)
     std::string root, dir, prev_path, query;
     std::vector<MdBrowseItem> items;
     int sel = 0, top = 0;
@@ -370,16 +380,16 @@ struct UiModel {
     int cell_w = 10, cell_h = 20;
     bool gfx_due = true;
     mutable GfxFrame gfx;
-    mutable GfxFrame gfx2;   // the big oscilloscope overlay shows two pictures (gfx = YT, gfx2 = XY)
+    mutable GfxFrame gfx2; // the big oscilloscope overlay shows two pictures (gfx = YT, gfx2 = XY)
     mutable int scope_cut_last[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
     mutable int gfx_last_crop = -1;
     const std::vector<Station>* stations = nullptr;
-    std::vector<int> presets;     // the ACTIVE preset's slots: kPresetCount station indices (-1 = empty), slot i <-> kPresetKeys[i]
-    std::vector<PresetBank> banks;// all presets (names + slots); banks[bank_active].slots is only refreshed from `presets` on save/switch
+    std::vector<int> presets; // the ACTIVE preset's slots: kPresetCount station indices (-1 = empty), slot i <-> kPresetKeys[i]
+    std::vector<PresetBank> banks; // all presets (names + slots); banks[bank_active].slots is only refreshed from `presets` on save/switch
     int bank_active = 0;
     MenuModel menu;
     BrowseModel browse;
-    std::vector<StationList> lists;   // the saved station lists (stationlists.txt)
+    std::vector<StationList> lists; // the saved station lists (stationlists.txt)
     ListMenuModel lmenu;
     SettingsModel settings;
     HistoryModel hmenu;
@@ -387,54 +397,55 @@ struct UiModel {
     ConsoleModel con;
     CliOvModel cliov;
     StationsOverlay stov;
-    mutable int pmarquee_row = -1;       // the tuned preset entry whose name scrolls in the PRESETS pane (-1 = none)
+    mutable int pmarquee_row = -1; // the tuned preset entry whose name scrolls in the PRESETS pane (-1 = none)
     mutable double pmarquee_since = 0.0;
     // Small overlay over the main screen: 1 = oscilloscope tuning (SHIFT+o), 2 = loudness normalisation (SHIFT+v).
-    int overlay = 0;                // 8 = "a newer version is out" (update_check.h), 3 = sleep timer (SHIFT+z), 4 = equaliser (SHIFT+e), 5 = record (y), 6 = spectrogram (SHIFT+i), 7 = the MENUS index (<)
+    int overlay =
+        0; // 8 = "a newer version is out" (update_check.h), 3 = sleep timer (SHIFT+z), 4 = equaliser (SHIFT+e), 5 = record (y), 6 = spectrogram (SHIFT+i), 7 = the MENUS index (<)
     // Spectrogram: full screen (SHIFT+u); where this frame put its picture (row, col, cols, rows; row -1 = none), the
     // cell rectangle an overlay covers, and whether one was drawn at all (else the feed is switched off).
     bool spectro_full = false;
-    bool chladni_full = false;            // the Chladni figures over the whole screen (key action ChladniFull)
-    bool chladni_only = false;            // [f] in that full screen: the picture alone over the whole window (no border, legend or title); not kept
-    bool scope_big = false;                // SHIFT+0: the big oscilloscope overlay (YT left, XY right)
-    bool scope_metrics_open = false;       // SHIFT+p: the grid metrics window
+    bool chladni_full = false; // the Chladni figures over the whole screen (key action ChladniFull)
+    bool chladni_only = false; // [f] in that full screen: the picture alone over the whole window (no border, legend or title); not kept
+    bool scope_big = false; // SHIFT+0: the big oscilloscope overlay (YT left, XY right)
+    bool scope_metrics_open = false; // SHIFT+p: the grid metrics window
     int scope_metrics_row = 0;
-    bool scope_big_color_edit = false;     // SHIFT+c: the grid colour is being typed
+    bool scope_big_color_edit = false; // SHIFT+c: the grid colour is being typed
     std::string scope_big_color_buf;
     mutable int spectro_area[4] = {-1, 0, 0, 0};
     mutable int spectro_skip[4] = {0, 0, 0, 0};
     mutable bool spectro_used = false;
-    mutable int pv_spectro_area[4] = {-1, 0, 0, 0};   // the settings preview's spectrogram picture: where (row, column, width, height in cells; -1 = none)
-    mutable SpectroSettings pv_spectro_set;            // ... its settings (the plain defaults) and its own analyzer (radio_settings_preview.cpp)
+    mutable int pv_spectro_area[4] = {-1, 0, 0, 0}; // the settings preview's spectrogram picture: where (row, column, width, height in cells; -1 = none)
+    mutable SpectroSettings pv_spectro_set; // ... its settings (the plain defaults) and its own analyzer (radio_settings_preview.cpp)
     mutable SpectroAnalyzer* pv_spectro = nullptr;
     // Record overlay (y): the stream position and the buffered time when it opened, so "from now on" is exactly then.
     long long rec_anchor = 0;
-    double rec_avail_sec = 0.0;     // how far back from rec_anchor the buffer reaches
+    double rec_avail_sec = 0.0; // how far back from rec_anchor the buffer reaches
     // Timeshift jumps: a short note at the bottom of the scope block ("-30 s  |  2:30 behind live"), 4 s.
     std::string scope_notice;
     double scope_notice_until = 0.0;
-    EqUi eq;                        // the equaliser overlay's own state
-    int sleep_running = 0;          // the minute choice that is running (0 = no timer)
-    double sleep_left = 0.0;        // seconds until it stops
-    double sleep_fade_sec = 0.0;    // length of the fade-out of the running / selected timer (0 = fade off)
+    EqUi eq; // the equaliser overlay's own state
+    int sleep_running = 0; // the minute choice that is running (0 = no timer)
+    double sleep_left = 0.0; // seconds until it stops
+    double sleep_fade_sec = 0.0; // length of the fade-out of the running / selected timer (0 = fade off)
     int overlay_row = 0;
-    MdBrowse mdb;                   // overlay 12: the MilkDrop preset overlay
-    int bars_scroll = 0;            // overlay 10 (spectrum bars): the first row shown
-    std::string update_latest, update_current, update_url;   // overlay 8: the new version, the one in use, the release page
-    bool sort_az = false;         // SHIFT+t: the main STATIONS pane (and its search results) sorted by name A-Z instead of list order
-    bool shuffle = true;          // station-surf mode shown in the small box next to SEARCH: true = "S" (shuffle), false = "L" (list); toggled with M
-    std::string notice;           // one status line in the SEARCH box's hint spot ("recording saved ..."); main clears it after a few seconds
-    bool cheat_open = false;      // the full-screen CHEATSHEET ('?'); drawn instead of the radio screen / menu
+    MdBrowse mdb; // overlay 12: the MilkDrop preset overlay
+    int bars_scroll = 0; // overlay 10 (spectrum bars): the first row shown
+    std::string update_latest, update_current, update_url; // overlay 8: the new version, the one in use, the release page
+    bool sort_az = false; // SHIFT+t: the main STATIONS pane (and its search results) sorted by name A-Z instead of list order
+    bool shuffle = true; // station-surf mode shown in the small box next to SEARCH: true = "S" (shuffle), false = "L" (list); toggled with M
+    std::string notice; // one status line in the SEARCH box's hint spot ("recording saved ..."); main clears it after a few seconds
+    bool cheat_open = false; // the full-screen CHEATSHEET ('?'); drawn instead of the radio screen / menu
     mutable int cheat_scroll = 0; // in display lines; clamped while rendering (the renderer is const)
     // SHIFT+s in the cheat sheet: search the commands (src/help_search.h), as in the music player.
-    int cheat_tab = 0;            // the selected tab of the cheat sheet (0 Full, 1 Most important, then the topics)
+    int cheat_tab = 0; // the selected tab of the cheat sheet (0 Full, 1 Most important, then the topics)
     mutable int cheat_tab_count = 1;
     bool cheat_searching = false;
     std::string cheat_query;
     size_t cheat_qcaret = 0, cheat_qanchor = 0;
     mutable int cheat_sel = 0, cheat_first = 0;
-    mutable std::vector<int> cheat_result_rows;   // the table row of each result, best first (rebuilt by every frame)
-    mutable int cheat_jump_row = -1;              // set by ENTER: the next frame scrolls the table to this row
+    mutable std::vector<int> cheat_result_rows; // the table row of each result, best first (rebuilt by every frame)
+    mutable int cheat_jump_row = -1; // set by ENTER: the next frame scrolls the table to this row
     // The help wizard (SHIFT+w), the same one the music player has: the text, the layout, the page / part / contents
     // state and the key handling come from src/wizard.h, the colours from the PLAYER's config.txt (see
     // player_wizard_palette()), so it looks identical in both modes. Drawn instead of the radio screen, like the cheat
@@ -445,28 +456,28 @@ struct UiModel {
     int phone_page = 0;
     std::string phone_note;
     mutable wizard::State wizard; // clamped while rendering (the renderer is const)
-    double wizard_angle = 0.0;    // the first page's disk, turned at 0.10 by the main loop
-    std::vector<int> visible;     // station indices that pass the search filter, in list order
-    int cursor = 0;               // position within `visible`
+    double wizard_angle = 0.0; // the first page's disk, turned at 0.10 by the main loop
+    std::vector<int> visible; // station indices that pass the search filter, in list order
+    int cursor = 0; // position within `visible`
     // Main search box: "p:" typed into the empty box (or "/p:") searches the STATION LISTS instead of the stations; the
     // STATIONS pane then shows the matching lists (`lvisible`, indices into `lists`). ENTER on one shows its stations in
     // the pane (`active_list`) until ESC; "s:" switches the box back to stations.
     bool search_lists = false;
     std::vector<int> lvisible;
     int lcursor = 0;
-    std::string active_list;      // name of the station list the STATIONS pane shows ("" = all stations)
+    std::string active_list; // name of the station list the STATIONS pane shows ("" = all stations)
     std::string search;
-    EditState search_edit;        // caret + marked range inside `search` (only drawn while search_focus)
+    EditState search_edit; // caret + marked range inside `search` (only drawn while search_focus)
     bool search_focus = false;
-    int cols = kUiCols;           // real terminal size (the frame adapts to it, see above)
+    int cols = kUiCols; // real terminal size (the frame adapts to it, see above)
     int rows = kUiRows;
     // Marquee state for the hovered station row (same idea as the player's list): which row the scroll
     // follows and when it started, so moving the cursor restarts the scroll from the beginning.
     mutable int marquee_row = -1;
     mutable double marquee_since = 0.0;
-    double t_sec = 0.0;           // animation clock (lamp blink)
+    double t_sec = 0.0; // animation clock (lamp blink)
     SignWave wave;
-    double dt = 0.033;            // seconds since the previous frame (visualizer motion)
+    double dt = 0.033; // seconds since the previous frame (visualizer motion)
 };
 
 // The scope window's settings, colours and title for the radio (src/scope_window.h).
@@ -474,13 +485,12 @@ void fill_scope_window_config(const RadioSettings& cfg, const RadioStatus& st, S
 // The spectrogram window's settings, colours and title for the radio.
 void fill_spectro_window_config(const RadioSettings& cfg, const RadioStatus& st, SpectroWinConfig& c);
 
-std::vector<std::string> render_radio_frame(const UiModel& m, const RadioStatus& st,
-                                            RadioEngine& engine, const RadioSettings& cfg);
+std::vector<std::string> render_radio_frame(const UiModel& m, const RadioStatus& st, RadioEngine& engine, const RadioSettings& cfg);
 
 // The remote app's phone screen (src/remote_server.h): the ON AIR sign, the station, working dummy buttons and boxes with
 // the radio's main commands, in the radio's colours. `zones`: where a tap sends which command.
 std::vector<std::string> build_phone_screen(const UiModel& m, const RadioStatus& st, const RadioSettings& cfg, int W, int H,
-                                            std::vector<muisc::remote::net::Zone>& zones);
+                                            std::vector<mousiki::remote::net::Zone>& zones);
 
 // The MENUS index overlay (key "<", UiModel::overlay == 7): the organigram of src/organigram_trees.h over the whole screen
 // (UiModel::overlay_row = the selected node; the node's action is the id of a key action of the radio's REFERENCE table, kKeyActions,
@@ -489,23 +499,50 @@ std::vector<std::string> build_phone_screen(const UiModel& m, const RadioStatus&
 // The MilkDrop visuals overlay (":", overlay 11; radio_milkdrop.cpp): its rows (0 Preset .. 11 Show in the Scope Block); a change of one
 // (dir -1 / +1; `notice` gets the status text when there is one).
 inline constexpr int kMdRowCount = 29;
-enum MdRow { kMdPreset, kMdBrowse, kMdRandom, kMdLock, kMdName, kMdUseFx, kMdFx, kMdScope,
-             kMdBright, kMdSat, kMdContrast, kMdDither,
-             kMdDuration, kMdShuffle, kMdFolder, kMdFavShuffle, kMdHardCuts, kMdCutSens, kMdTransition, kMdHcd, kMdVar,
-             kMdFps, kMdRes, kMdGpu, kMdColors, kMdMesh, kMdAspect, kMdRatio, kMdClean };
+enum MdRow {
+    kMdPreset,
+    kMdBrowse,
+    kMdRandom,
+    kMdLock,
+    kMdName,
+    kMdUseFx,
+    kMdFx,
+    kMdScope,
+    kMdBright,
+    kMdSat,
+    kMdContrast,
+    kMdDither,
+    kMdDuration,
+    kMdShuffle,
+    kMdFolder,
+    kMdFavShuffle,
+    kMdHardCuts,
+    kMdCutSens,
+    kMdTransition,
+    kMdHcd,
+    kMdVar,
+    kMdFps,
+    kMdRes,
+    kMdGpu,
+    kMdColors,
+    kMdMesh,
+    kMdAspect,
+    kMdRatio,
+    kMdClean
+};
 void md_overlay_adjust(RadioSettings& c, int row, int dir, std::string& notice);
-void chladni_overlay_adjust(RadioSettings& c, int row, int dir, std::string& note);   // the Chladni options overlay (overlay 13)
-void chladni_window_frame(const RadioSettings& c, RadioEngine& engine, int w, int h, std::vector<uint8_t>& rgb);   // one picture for the extra window
-VideoLook radio_milkdrop_look(const RadioSettings& c);   // the effect over the pictures (also the MilkDrop window's)
+void chladni_overlay_adjust(RadioSettings& c, int row, int dir, std::string& note); // the Chladni options overlay (overlay 13)
+void chladni_window_frame(const RadioSettings& c, RadioEngine& engine, int w, int h, std::vector<uint8_t>& rgb); // one picture for the extra window
+VideoLook radio_milkdrop_look(const RadioSettings& c); // the effect over the pictures (also the MilkDrop window's)
 // The preset overlay (overlay 12): open it (false + notice when there is no preset folder), a key (true = handled; `close` = leave it), the text a search needs.
 bool md_browse_open(RadioSettings& c, UiModel& m, std::string& notice);
 // The same, from the RADIO SETTINGS: ESC comes back there; with `pick_default` ENTER on a preset makes it the Default Preset.
 bool md_browse_open_from_settings(RadioSettings& c, UiModel& m, std::string& notice, bool pick_default);
 bool md_browse_key(RadioSettings& c, UiModel& m, int k, bool arrow, std::string& notice, bool& close);
-void md_favs_reload();   // after the favourites file changed (the engine's list follows)
+void md_favs_reload(); // after the favourites file changed (the engine's list follows)
 int menus_move(int sel, int dir, bool classic = false);
-int menus_classic_sel(int sel);   // the classic view has no choosable category headers
-const ::muisc::org::Node& menus_node(int sel);
+int menus_classic_sel(int sel); // the classic view has no choosable category headers
+const ::mousiki::org::Node& menus_node(int sel);
 
 // Name of the active preset ("Default" when none is loaded).
 std::string active_preset_name(const UiModel& m);
@@ -513,4 +550,4 @@ std::string active_preset_name(const UiModel& m);
 // Station index -> first preset slot holding it, or -1.
 int preset_slot_of(const std::vector<int>& presets, int station_index);
 
-} // namespace muisc::radio
+} // namespace mousiki::radio

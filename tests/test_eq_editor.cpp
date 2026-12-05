@@ -3,7 +3,7 @@
 #include "settings.h"
 #include "test_framework.h"
 
-using namespace muisc;
+using namespace mousiki;
 
 TEST(eq_editor_cycles_presets_and_turns_the_eq_on) {
     Settings s;

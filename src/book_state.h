@@ -24,7 +24,7 @@
 #include "book_split.h"
 #include "local_source.h"
 
-namespace muisc {
+namespace mousiki {
 
 namespace fs = std::filesystem;
 
@@ -73,46 +73,46 @@ struct BookState {
     double cm_dur = 0.0;                // its length in seconds (0 = unknown)
     std::vector<ChapterMark> cm;        // its chapter marks, by time (kept in the .cue as REM CHAPTER lines)
     int cm_sel = 0;
-    int cm_mode = 0;                    // 0 the list, 1 title field, 2 time field, 3 time field of a new mark, 4 delete the mark?, 5 cut?, 6 delete the backups?
-    std::string cm_text;                // the field
-    int cm_edit = -1;                   // index of the mark whose title / time is typed
+    int cm_mode = 0; // 0 the list, 1 title field, 2 time field, 3 time field of a new mark, 4 delete the mark?, 5 cut?, 6 delete the backups?
+    std::string cm_text; // the field
+    int cm_edit = -1; // index of the mark whose title / time is typed
     BookCutJob cut;
-    std::vector<BookNote> notes;        // the open book's notes (<folder>_notes.txt)
-    std::function<void()> then;         // what happens after the answer
-    bool prompt_paused = false;         // the question paused a running chapter
-    std::string ask_file;               // where the question is about
+    std::vector<BookNote> notes; // the open book's notes (<folder>_notes.txt)
+    std::function<void()> then; // what happens after the answer
+    bool prompt_paused = false; // the question paused a running chapter
+    std::string ask_file; // where the question is about
     double ask_sec = 0.0;
     int resume_idx = -1, resume_sel = 0;
-    std::string ask_what;               // the line under the question: what the user is about to do
-    std::string note_dir;               // the folder of the book the note editor writes to
+    std::string ask_what; // the line under the question: what the user is about to do
+    std::string note_dir; // the folder of the book the note editor writes to
     std::chrono::steady_clock::time_point seek_at{};
-    BookMark del_mark;                  // the bookmark that the question is about
-    bool seek_pending = false;          // a chapter is loading and has to go to seek_sec when it is ready
+    BookMark del_mark; // the bookmark that the question is about
+    bool seek_pending = false; // a chapter is loading and has to go to seek_sec when it is ready
     std::string seek_file;
     double seek_sec = 0.0;
-    int part_row = -1;                  // the embedded chapter (row of chapters_) the position was in at the last frame, -1 none
-    double part_el = 0.0;               //   and the position then
-    double prev_elapsed = 0.0;          // for noticing that playback passed a note
+    int part_row = -1; // the embedded chapter (row of chapters_) the position was in at the last frame, -1 none
+    double part_el = 0.0; //   and the position then
+    double prev_elapsed = 0.0; // for noticing that playback passed a note
     bool note_edit = false;
-    bool note_typing = true;            // true: keys type; false: SHIFT+s saves, ENTER types again, ESC discards
+    bool note_typing = true; // true: keys type; false: SHIFT+s saves, ENTER types again, ESC discards
     bool note_discard_ask = false;
-    std::vector<std::string> note_lines;   // [0] the title, then the text lines
+    std::vector<std::string> note_lines; // [0] the title, then the text lines
     std::string note_file;
     double note_sec = 0.0;
-    int note_row = 0;                   // the line with the caret (edit_caret_ = the byte in it)
-    int note_arow = 0;                  // the line with the other end of the marked text (edit_anchor_ = the byte in it)
-    int note_vscroll = 0;       // the first visible row of the (soft-wrapped) text
-    int note_wrap_w = 40;       // the width the text was wrapped to last (Up / Down move by those rows)
-    int note_replace = -1;              // index in notes when an existing note is edited
+    int note_row = 0; // the line with the caret (edit_caret_ = the byte in it)
+    int note_arow = 0; // the line with the other end of the marked text (edit_anchor_ = the byte in it)
+    int note_vscroll = 0; // the first visible row of the (soft-wrapped) text
+    int note_wrap_w = 40; // the width the text was wrapped to last (Up / Down move by those rows)
+    int note_replace = -1; // index in notes when an existing note is edited
     std::string note_status;
-    bool note_shown = false;            // the field shows a note (not the visualization)
+    bool note_shown = false; // the field shows a note (not the visualization)
     BookNote note_view;
-    bool note_auto = false;             // shown by playback passing it (goes away by itself)
+    bool note_auto = false; // shown by playback passing it (goes away by itself)
     std::chrono::steady_clock::time_point note_auto_at{};
-    int viz_before = -1;                // the view of the field (0 sphere, 1 oscilloscope, 2 spectrogram, 3 lyrics) before a note took its place
+    int viz_before = -1; // the view of the field (0 sphere, 1 oscilloscope, 2 spectrogram, 3 lyrics) before a note took its place
     int notes_sel = 0, notes_scroll = 0;
-    int notes_mode = 0;                 // 0 the list, 1 export path, 2 import path, 3 delete question, 4 a note is written / changed in the right pane
+    int notes_mode = 0; // 0 the list, 1 export path, 2 import path, 3 delete question, 4 a note is written / changed in the right pane
     std::string notes_path;
 };
 
-} // namespace muisc
+} // namespace mousiki

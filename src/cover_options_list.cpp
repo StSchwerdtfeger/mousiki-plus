@@ -8,7 +8,7 @@
 #include "picture_formats.h"
 #include "utf8_util.h"
 
-namespace muisc {
+namespace mousiki {
 
 namespace fs = std::filesystem;
 
@@ -24,13 +24,13 @@ CoverCandidate::Kind kind_of(const fs::path& f) {
 
 const char* cover_mode_label(int mode) {
     static const char* const labels[kCoverModeRows] = {"As in the settings (default)", "The cover", "The video thumbnail, else the cover", "The plain disk",
-                                                        "The cover, else the video thumbnail"};
+                                                       "The cover, else the video thumbnail"};
     return labels[std::clamp(mode, 0, kCoverModeRows - 1)];
 }
 
 const char* cover_mode_status(int mode) {
     static const char* const names[kCoverModeRows] = {"as in the VIDEO SETTINGS", "the cover", "a frame of its video, else the cover", "the plain disk",
-                                                       "the cover, a frame of its video when it has no cover"};
+                                                      "the cover, a frame of its video when it has no cover"};
     return names[std::clamp(mode, 0, kCoverModeRows - 1)];
 }
 
@@ -44,7 +44,8 @@ std::string cover_options_choice(const MetaCovItem& it) {
 
 bool cover_is_picture_name(const fs::path& p) {
     const std::string e = ascii_lower_str(path_utf8(p.extension()));
-    for (const char* x : kCoverPictureExtensions) if (e == x) return true;
+    for (const char* x : kCoverPictureExtensions)
+        if (e == x) return true;
     return false;
 }
 
@@ -76,7 +77,10 @@ CoverListFound cover_options_gather(const fs::path& track, const std::string& pa
     ec.clear();
     fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end;
     for (; !ec && it != end && f.nearby.size() < keep; it.increment(ec)) {
-        if (it.depth() > 2) { it.disable_recursion_pending(); continue; }
+        if (it.depth() > 2) {
+            it.disable_recursion_pending();
+            continue;
+        }
         std::error_code e2;
         if (!it->is_regular_file(e2) || !cover_is_picture_name(it->path())) continue;
         if (ascii_lower_str(path_utf8(it->path().filename())).find(q) == std::string::npos) continue;
@@ -89,7 +93,7 @@ std::vector<MetaCovItem> cover_options_items(const std::string& query, const std
     const std::string q = ascii_lower_str(query);
     std::vector<MetaCovItem> items;
     if (q.empty()) {
-        for (int m = 0; m < kCoverModeRows; ++m) items.push_back({kCoverModeFirst + m, {}});   // what the disk shows of a track with a video (a mode of its own)
+        for (int m = 0; m < kCoverModeRows; ++m) items.push_back({kCoverModeFirst + m, {}}); // what the disk shows of a track with a video (a mode of its own)
         items.push_back({1, {}});
     }
     std::vector<fs::path> seen;
@@ -118,7 +122,7 @@ std::vector<MetaCovItem> cover_options_items(const std::string& query, const std
         add(c);
     }
     if (!q.empty()) {
-        if (!found.typed.empty() && !is_seen(found.typed)) {   // (whatever its name: it was typed)
+        if (!found.typed.empty() && !is_seen(found.typed)) { // (whatever its name: it was typed)
             seen.push_back(found.typed);
             CoverCandidate c;
             c.file = found.typed;
@@ -140,8 +144,8 @@ std::vector<MetaCovItem> cover_options_items(const std::string& query, const std
         }
     }
     const bool shows_none = q.empty() && choice == kCoverNone;
-    if (shows_none) items.insert(items.begin() + 5, MetaCovItem{2, {}});   // (listed only while it is the choice: [DEL] on Automatic sets it)
-    {   // the picture in use goes to the top of the pictures: the way to the options above it is short
+    if (shows_none) items.insert(items.begin() + 5, MetaCovItem{2, {}}); // (listed only while it is the choice: [DEL] on Automatic sets it)
+    { // the picture in use goes to the top of the pictures: the way to the options above it is short
         const size_t top = q.empty() ? (shows_none ? 6 : 5) : 0;
         if (!choice.empty()) {
             for (size_t i = top + 1; i < items.size(); ++i) {
@@ -153,9 +157,13 @@ std::vector<MetaCovItem> cover_options_items(const std::string& query, const std
             }
         }
     }
-    if (q.empty() && msg) {   // nothing to pick from: say how to get a picture in
+    if (q.empty() && msg) { // nothing to pick from: say how to get a picture in
         bool any = false;
-        for (const MetaCovItem& it : items) if (it.special == 0) { any = true; break; }
+        for (const MetaCovItem& it : items)
+            if (it.special == 0) {
+                any = true;
+                break;
+            }
         if (!any) *msg = "no picture found near this track: [/] and type the full path of a picture file (it is listed, ENTER picks it)";
     }
     return items;
@@ -164,7 +172,8 @@ std::vector<MetaCovItem> cover_options_items(const std::string& query, const std
 int cover_options_open_row(const std::vector<MetaCovItem>& items, const std::string& choice) {
     for (size_t i = 0; i < items.size(); ++i) {
         const MetaCovItem& it = items[i];
-        if ((choice.empty() && it.special == 1) || (choice == kCoverNone && it.special == 2) || (it.special == 0 && cover_choice_of(it.c) == choice)) return static_cast<int>(i);
+        if ((choice.empty() && it.special == 1) || (choice == kCoverNone && it.special == 2) || (it.special == 0 && cover_choice_of(it.c) == choice))
+            return static_cast<int>(i);
     }
     return 0;
 }
@@ -175,7 +184,8 @@ int cover_options_picture_row(const std::vector<MetaCovItem>& items, const std::
         const MetaCovItem& it = items[static_cast<size_t>(i)];
         if ((it.special == 1 && choice.empty()) || (it.special == 0 && !choice.empty() && cover_choice_of(it.c) == choice)) return i;
     }
-    for (int i = 0; i < n; ++i) if (items[static_cast<size_t>(i)].special < kCoverModeFirst) return i;
+    for (int i = 0; i < n; ++i)
+        if (items[static_cast<size_t>(i)].special < kCoverModeFirst) return i;
     return -1;
 }
 
@@ -188,4 +198,4 @@ CoverDelete cover_options_delete(const MetaCovItem& it) {
     return cover_deletable(it.c) ? CoverDelete::Ask : CoverDelete::NotDeletable;
 }
 
-}  // namespace muisc
+} // namespace mousiki

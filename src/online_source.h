@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 struct OnlineResult {
     // A YouTube video id, or -- for SoundCloud / Bandcamp results -- the track's page URL ("https://soundcloud.com/...",
@@ -44,8 +44,7 @@ public:
     // may occasionally surface a non-music video yt-dlp would have
     // filtered out; it will not surface shorts or live streams, both of
     // which are dropped by duration in the script itself.
-    std::vector<OnlineResult> search(const std::string& query, int count = 15,
-                                      const std::string& fast_script_path = "");
+    std::vector<OnlineResult> search(const std::string& query, int count = 15, const std::string& fast_script_path = "");
 
     // Lists every video in a YouTube playlist (or, harmlessly, just the
     // one video if given a plain video URL) via yt-dlp --flat-playlist,
@@ -66,4 +65,4 @@ public:
     std::vector<OnlineResult> search_bandcamp(const std::string& query, int count, const std::string& script_path);
 };
 
-} // namespace muisc
+} // namespace mousiki

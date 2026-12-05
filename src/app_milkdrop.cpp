@@ -24,7 +24,7 @@
 #include <fstream>
 #include <sstream>
 
-namespace muisc {
+namespace mousiki {
 
 using namespace mdmenu;   // (the overlay's rows and steps: milkdrop_menu_rules.h)
 
@@ -32,11 +32,15 @@ App::MdEff App::milkdrop_eff(const MilkdropTrackOpts& t) const { return md_eff(t
 
 void App::milkdrop_apply_settings() const {
     static bool lock_given = false;   // (the saved lock is put on once, when the visuals are first configured)
-    if (!lock_given) { lock_given = true; Milkdrop::instance().set_locked(settings_.milkdrop_lock); }
+    if (!lock_given) {
+        lock_given = true;
+        Milkdrop::instance().set_locked(settings_.milkdrop_lock);
+    }
     const MdEff e = milkdrop_eff();
     MilkdropOptions o;
     o.presets_dir = settings_.milkdrop_presets;
-    for (const std::string& e : settings_.milkdrop_extra_paths) if (!e.empty()) o.extra_dirs.push_back(e);
+    for (const std::string& e : settings_.milkdrop_extra_paths)
+        if (!e.empty()) o.extra_dirs.push_back(e);
     o.fps = md_calm_ ? 10 : std::clamp(settings_.milkdrop_fps, 10, 60);   // (Reduce Motion When Paused / Low Resource Mode: 10 while paused and untouched)
     o.max_width = std::clamp(settings_.milkdrop_res, 160, 1920);
     o.preset_seconds = e.dur;
@@ -48,7 +52,12 @@ void App::milkdrop_apply_settings() const {
     o.gpu = settings_.milkdrop_gpu;
     o.hard_cut_secs = std::clamp(settings_.milkdrop_hcd, 3, 120);
     o.aspect = settings_.milkdrop_aspect;
-    { static const int mw[] = {16, 32, 64, 96}, mh[] = {12, 24, 48, 72}; const int mi = std::clamp(settings_.milkdrop_mesh, 0, 3); o.mesh_w = mw[mi]; o.mesh_h = mh[mi]; }
+    {
+        static const int mw[] = {16, 32, 64, 96}, mh[] = {12, 24, 48, 72};
+        const int mi = std::clamp(settings_.milkdrop_mesh, 0, 3);
+        o.mesh_w = mw[mi];
+        o.mesh_h = mh[mi];
+    }
     o.variance = std::clamp(settings_.milkdrop_var, 0, 30);
     o.clean_start = settings_.milkdrop_clean;
     o.favourites_only = e.favs;
@@ -93,15 +102,19 @@ void App::milkdrop_track_live(const MilkdropTrackOpts& mo_in) {
     md_track_fx_ = mo.fx >= 0 && mo.fx < kVideoFxCount ? mo.fx : -1;
     Milkdrop& m = Milkdrop::instance();
     const bool want = md_track_wants_lock(mo);
-    if (want && !md_track_locked_) { md_user_locked_ = m.locked(); m.set_locked(true); md_track_locked_ = true; }
-    else if (!want && md_track_locked_) { m.set_locked(md_user_locked_); md_track_locked_ = false; }
+    if (want && !md_track_locked_) {
+        md_user_locked_ = m.locked();
+        m.set_locked(true);
+        md_track_locked_ = true;
+    } else if (!want && md_track_locked_) {
+        m.set_locked(md_user_locked_);
+        md_track_locked_ = false;
+    }
     milkdrop_pic_key_.clear();
     milkdrop_apply_settings();
 }
 
-bool App::milkdrop_shown_in_field() const {
-    return settings_.milkdrop_view && !milkdrop_win_on_ && milkdrop_usable();
-}
+bool App::milkdrop_shown_in_field() const { return settings_.milkdrop_view && !milkdrop_win_on_ && milkdrop_usable(); }
 
 void App::milkdrop_effect_step(int dir, bool global) {
     const bool own = !global && !md_individual_off() && !audiobook_ && has_track_ && current_.is_local && !current_.path.empty();
@@ -153,7 +166,10 @@ void App::milkdrop_track_apply() {
     const bool want_lock = md_track_wants_lock(mo);
     // first give back what was done for the track before (unless the view was changed by hand meanwhile)
     // (the lock as it was before the track before locked its preset: what was set by hand comes back, not "unlocked")
-    if (md_track_locked_ && !want_lock) { Milkdrop::instance().set_locked(md_user_locked_); md_track_locked_ = false; }
+    if (md_track_locked_ && !want_lock) {
+        Milkdrop::instance().set_locked(md_user_locked_);
+        md_track_locked_ = false;
+    }
     md_track_fx_ = mo.fx >= 0 && mo.fx < kVideoFxCount ? mo.fx : -1;
     if (md_track_view_ && mo.on != 1) {
         md_track_view_ = false;
@@ -175,7 +191,9 @@ void App::milkdrop_track_apply() {
     }
     if (mo.on == 1 && !settings_.milkdrop_view && settings_.element_vizfield && milkdrop_usable()) {
         md_track_view_ = true;
-        md_prev_lyrics_ = settings_.element_lyrics; md_prev_video_ = settings_.video_view; md_prev_viz_ = settings_.lyric_viz;
+        md_prev_lyrics_ = settings_.element_lyrics;
+        md_prev_video_ = settings_.video_view;
+        md_prev_viz_ = settings_.lyric_viz;
         settings_.element_lyrics = false;
         settings_.video_view = false;
         settings_.milkdrop_view = true;
@@ -183,7 +201,10 @@ void App::milkdrop_track_apply() {
         md_track_off_ = true;
         settings_.milkdrop_view = false;   // (the visual under it shows: the sphere, the oscilloscope or the spectrogram)
     }
-    if (mo.on < 0 && mo.preset.empty() && !want_lock) { milkdrop_apply_settings(); return; }   // (nothing of its own to load)
+    if (mo.on < 0 && mo.preset.empty() && !want_lock) {
+        milkdrop_apply_settings();
+        return;
+    }   // (nothing of its own to load)
     if (settings_.use_milkdrop && milkdrop_usable()) {
         Milkdrop& m = Milkdrop::instance();
         if (!mo.preset.empty()) {
@@ -212,7 +233,10 @@ void App::milkdrop_auto_set(bool on) {
     }
     settings_.milkdrop_auto = on;
     if (on) {
-        if (settings_.video_auto) { settings_.video_auto = false; settings_.milkdrop_auto_video_was = true; }
+        if (settings_.video_auto) {
+            settings_.video_auto = false;
+            settings_.milkdrop_auto_video_was = true;
+        }
         settings_.video_view = false;
         settings_.milkdrop_view = true;
         status_line_ = std::string("auto milkdrop: the visuals for every track") + (settings_.milkdrop_auto_video_was ? " (Auto Video is off meanwhile)" : "");
@@ -221,7 +245,10 @@ void App::milkdrop_auto_set(bool on) {
         const bool back = settings_.milkdrop_auto_video_was;
         settings_.milkdrop_auto_video_was = false;
         status_line_ = std::string("auto milkdrop off") + (back ? ": Auto Video is on again" : "");
-        if (back) { settings_.video_auto = true; video_auto_apply(); }
+        if (back) {
+            settings_.video_auto = true;
+            video_auto_apply();
+        }
     }
     settings_dirty_ = true;
     force_redraw_ = true;
@@ -236,9 +263,11 @@ void App::milkdrop_auto_apply() {
 // ---- the overlay ----
 
 bool App::md_row_shown(int row) const {
-    if (row == kMdIndSet || row == kMdIndRevert) return md_scope_track_.empty() && !md_target_track().empty();   // (the temporary layer: only in the menu of the playing track)
+    if (row == kMdIndSet || row == kMdIndRevert)
+        return md_scope_track_.empty() && !md_target_track().empty();   // (the temporary layer: only in the menu of the playing track)
     if (row == kMdUndo) return md_scope_track_.empty();
-    if (row == kMdIndOn || row == kMdIndCopy || row == kMdIndReset) return !md_target_track().empty();   // (these act on one track: the one the menu is for, or the one that plays)
+    if (row == kMdIndOn || row == kMdIndCopy || row == kMdIndReset)
+        return !md_target_track().empty();   // (these act on one track: the one the menu is for, or the one that plays)
     return true;
 }
 
@@ -263,17 +292,20 @@ bool App::md_ind_active() const {
     return r.ioff != 1 && md_track_any(r);
 }
 
-bool App::md_changed() const {   // the temporary layer differs from what the track has stored (Set current values / Reset to individual settings are for that case)
+bool App::md_changed()
+    const {   // the temporary layer differs from what the track has stored (Set current values / Reset to individual settings are for that case)
     if (!md_ind_active()) return false;
     return md_trk_ != cover_track_milkdrop(path_utf8(current_.path)) || md_preset_changed_;
 }
 
-bool App::md_values_default(const MilkdropTrackOpts& r) const { return muisc::md_values_default(r, settings_); }
+bool App::md_values_default(const MilkdropTrackOpts& r) const { return mousiki::md_values_default(r, settings_); }
 
 App::MdSnap App::md_snap() const {
     MdSnap s;
-    s.trk = md_trk_; s.preset_changed = md_preset_changed_;
-    s.preset = Milkdrop::instance().preset_path(); s.locked = Milkdrop::instance().locked();
+    s.trk = md_trk_;
+    s.preset_changed = md_preset_changed_;
+    s.preset = Milkdrop::instance().preset_path();
+    s.locked = Milkdrop::instance().locked();
     md_take_settings(s, settings_);
     return s;
 }
@@ -308,7 +340,11 @@ std::string App::milkdrop_row_value(int row, const MilkdropTrackOpts* rec) const
     const bool ts = rec != nullptr;
     auto secs = [](int v) { return v <= 0 ? std::string("off") : std::to_string(v) + " s"; };
     auto onoff = [](bool b) { return std::string(b ? "on" : "off"); };
-    auto tenths = [](int v) { char b[8]; std::snprintf(b, sizeof b, "%.1f", v / 10.0); return std::string(b); };
+    auto tenths = [](int v) {
+        char b[8];
+        std::snprintf(b, sizeof b, "%.1f", v / 10.0);
+        return std::string(b);
+    };
     auto cut = [](int v) { return v <= 0 ? std::string("cut") : std::to_string(v) + " s"; };
     auto own = [&](int v, const std::string& mine, const std::string& dflt) { return !ts || v >= 0 ? mine : "as Settings (" + dflt + ")"; };
     const int sd = std::max(0, settings_.milkdrop_preset_secs);
@@ -335,7 +371,9 @@ std::string App::milkdrop_row_value(int row, const MilkdropTrackOpts* rec) const
             auto fav = [&](bool b) { return !b ? std::string("off") : nf == 0 ? std::string("on (none yet: all)") : "on (" + std::to_string(nf) + ")"; };
             return own(ts ? rec->favs : 0, fav(ts ? rec->favs == 1 : settings_.milkdrop_fav_shuffle), fav(settings_.milkdrop_fav_shuffle));
         }
-        case kMdCutSens: return own(ts ? rec->hcs : 0, tenths(ts ? rec->hcs : std::clamp(settings_.milkdrop_cut_sens, 5, 60)), tenths(std::clamp(settings_.milkdrop_cut_sens, 5, 60)));
+        case kMdCutSens:
+            return own(ts ? rec->hcs : 0, tenths(ts ? rec->hcs : std::clamp(settings_.milkdrop_cut_sens, 5, 60)),
+                       tenths(std::clamp(settings_.milkdrop_cut_sens, 5, 60)));
         case kMdHardCuts: return own(ts ? rec->cuts : 0, onoff(ts ? rec->cuts == 1 : settings_.milkdrop_hard_cuts), onoff(settings_.milkdrop_hard_cuts));
         case kMdTransition: return own(ts ? rec->trans : 0, cut(ts ? rec->trans : settings_.milkdrop_transition), cut(settings_.milkdrop_transition));
         case kMdFps: return std::to_string(settings_.milkdrop_fps) + " fps";
@@ -343,7 +381,7 @@ std::string App::milkdrop_row_value(int row, const MilkdropTrackOpts* rec) const
         case kMdGpu: {
             std::string g = milkdrop_gpu_label(settings_.milkdrop_gpu);
             const std::string r = m.renderer();
-            if (settings_.milkdrop_gpu.empty() && !r.empty()) g += " (" + r + ")";   // (what draws now, next to "automatic")
+            if (settings_.milkdrop_gpu.empty() && !r.empty()) g += " (" + r + ")"; // (what draws now, next to "automatic")
             return g;
         }
         case kMdUseFx: return own(ts ? rec->fxon : 0, onoff(ts ? rec->fxon == 1 : settings_.milkdrop_fx_on), onoff(settings_.milkdrop_fx_on));
@@ -390,26 +428,32 @@ std::vector<std::string> App::build_milkdrop_menu_panel(bool fill) const {
     md_favs_load();
     std::vector<std::string> lines;
     lines.push_back(box_top(ts ? "Visuals: MilkDrop (this track)" : "Visuals: MilkDrop", W, border));
-    if (ts) {   // (the note in the highlight colours, as in the video options)
+    if (ts) { // (the note in the highlight colours, as in the video options)
         const std::string t = truncate_str("Only for this track: " + md_scope_title_, inner);
         lines.push_back(bar + " " + ansi_for(settings_.header_color, false) + pad_right(t, inner) + R + " " + bar);
     }
     std::vector<std::string> body;
     int sel_line = 0;
-    if (md_browse_pending_ && !mdb_open_) {   // (back from the Preset Overlay: a preset chosen there is a change of the temporary layer)
+    if (md_browse_pending_ && !mdb_open_) { // (back from the Preset Overlay: a preset chosen there is a change of the temporary layer)
         md_browse_pending_ = false;
-        if (m.preset_path() != md_browse_from_) { if (!ts && md_ind_active()) md_preset_changed_ = true; }
-        else if (!md_undo_.empty()) md_undo_.pop_back();   // (nothing was chosen in the Preset Overlay: the snapshot taken when it was opened is not a change)
+        if (m.preset_path() != md_browse_from_) {
+            if (!ts && md_ind_active()) md_preset_changed_ = true;
+        } else if (!md_undo_.empty()) md_undo_.pop_back(); // (nothing was chosen in the Preset Overlay: the snapshot taken when it was opened is not a change)
     }
-    const bool act = !ts && md_ind_active();   // (the playing track has individual settings: the menu shows them, and what is changed is only temporary)
+    const bool act = !ts && md_ind_active(); // (the playing track has individual settings: the menu shows them, and what is changed is only temporary)
     const std::string target = md_target_track();
     const MilkdropTrackOpts target_rec = target.empty() ? MilkdropTrackOpts() : cover_track_milkdrop(target);
     const bool changed = act && (md_trk_ != target_rec || md_preset_changed_);
-    auto enabled = [&](int i) {   // an action row that has nothing to do is drawn in the legend colours
+    auto enabled = [&](int i) { // an action row that has nothing to do is drawn in the legend colours
         switch (i) {
-            case kMdIndSet: case kMdIndRevert: return changed;
-            case kMdIndReset: return target_rec.ioff == 1 || (md_track_any(target_rec) && !(act ? md_values_default(md_trk_) && !md_preset_changed_ : md_values_default(target_rec)));
-            case kMdIndCopy: return target_rec.ioff != 1 && md_track_any(target_rec) && (act ? !md_values_default(md_trk_) || md_preset_changed_ : !md_values_default(target_rec));
+            case kMdIndSet:
+            case kMdIndRevert: return changed;
+            case kMdIndReset:
+                return target_rec.ioff == 1 ||
+                    (md_track_any(target_rec) && !(act ? md_values_default(md_trk_) && !md_preset_changed_ : md_values_default(target_rec)));
+            case kMdIndCopy:
+                return target_rec.ioff != 1 && md_track_any(target_rec) &&
+                    (act ? !md_values_default(md_trk_) || md_preset_changed_ : !md_values_default(target_rec));
             case kMdUndo: return !md_undo_.empty();
             default: return true;
         }
@@ -418,7 +462,7 @@ std::vector<std::string> App::build_milkdrop_menu_panel(bool fill) const {
     std::string last_cat;
     for (int i = 0; i < kMdRows; ++i) {
         if (!md_row_shown(i)) continue;
-        if (last_cat != md_category(i)) {   // (a heading above each group, in the header colour)
+        if (last_cat != md_category(i)) { // (a heading above each group, in the header colour)
             if (!last_cat.empty()) body.push_back(row("", false));
             const std::string hc = ansi_for(settings_.header_color, false);
             body.push_back(bar + " " + hc + pad_right(std::string(md_category(i)), inner) + R + " " + bar);
@@ -426,7 +470,7 @@ std::vector<std::string> App::build_milkdrop_menu_panel(bool fill) const {
         }
         const bool sel = i == md_menu_row_;
         if (sel) sel_line = static_cast<int>(body.size());
-        if (md_action_row(i)) {   // (a row that does something: the label, and [ENTER] on the right -- in the legend colours while there is nothing to do)
+        if (md_action_row(i)) { // (a row that does something: the label, and [ENTER] on the right -- in the legend colours while there is nothing to do)
             const std::string lab = truncate_str(std::string(sel ? "> " : "  ") + md_label(i, ts), inner - 9);
             const std::string left = pad_right(lab, inner - 8);
             const bool on = enabled(i);
@@ -435,28 +479,28 @@ std::vector<std::string> App::build_milkdrop_menu_panel(bool fill) const {
             continue;
         }
         std::string val;
-        if (i == kMdIndOn) {   // (the individual settings of the track: kept when off, the general ones are in force then)
+        if (i == kMdIndOn) { // (the individual settings of the track: kept when off, the general ones are in force then)
             val = target_rec.ioff == 1 ? "off" : md_track_any(target_rec) ? "on" : "off (none set)";
-        } else if (act && md_rec_row(i)) {   // (the value in force: the track's own when it has one, else Settings)
+        } else if (act && md_rec_row(i)) { // (the value in force: the track's own when it has one, else Settings)
             const bool mine = md_track_has(i, md_trk_);
             const std::string dv = milkdrop_row_value(i, nullptr);
             val = mine ? milkdrop_row_value(i, &md_trk_) : dv;
-            if (i == kMdLock) {   // (the lock is what the visuals do right now; the default is the setting)
+            if (i == kMdLock) { // (the lock is what the visuals do right now; the default is the setting)
                 const bool locked = Milkdrop::instance().locked();
                 val = locked ? "on" : "off";
                 if (locked == settings_.milkdrop_lock) val += "  (default)";
-            } else if (i != kMdPreset && (!mine || val == dv)) val += "  (default)";   // (a default value is marked, whether the track has it set or not)
+            } else if (i != kMdPreset && (!mine || val == dv)) val += "  (default)"; // (a default value is marked, whether the track has it set or not)
         } else {
             val = milkdrop_row_value(i, ts ? &rec : nullptr);
             if ((ts || act) && md_global_row(i)) val += "  (all tracks)";
         }
         const std::string lab_text = i == kMdFavShuffle ? "Shuffle " + md_shuffle_label() : std::string(md_label(i, ts));
         std::string plain;
-        if (i == kMdPreset) {   // the preset's name gets the room the label leaves
+        if (i == kMdPreset) { // the preset's name gets the room the label leaves
             const std::string lab = std::string(sel ? "> " : "  ") + pad_right(lab_text, 10);
             plain = lab + "< " + truncate_str(val, std::max(4, inner - display_width(lab) - 4)) + " >";
         } else {
-            const int lw = std::clamp(display_width(lab_text) + 1, 30, std::max(30, inner - 12));   // (a long label gets the room it needs)
+            const int lw = std::clamp(display_width(lab_text) + 1, 30, std::max(30, inner - 12)); // (a long label gets the room it needs)
             const int vw = std::max(1, inner - 2 - lw);
             const std::string tv = display_width(val) > vw ? truncate_str(val, vw) : val;
             plain = std::string(sel ? "> " : "  ") + pad_right(lab_text, lw) + pad_left(tv, vw);
@@ -471,23 +515,35 @@ std::vector<std::string> App::build_milkdrop_menu_panel(bool fill) const {
     auto leg_in = [&](const std::string& plain) {
         const std::string tx = truncate_str(plain, inner);
         const int left = std::max(0, (inner - display_width(tx)) / 2);
-        return bar + " " + border_bottom + std::string(static_cast<size_t>(left), ' ') + tx + std::string(static_cast<size_t>(std::max(0, inner - left - display_width(tx))), ' ') + "\x1b[0m" + " " + bar;
+        return bar + " " + border_bottom + std::string(static_cast<size_t>(left), ' ') + tx +
+            std::string(static_cast<size_t>(std::max(0, inner - left - display_width(tx))), ' ') + "\x1b[0m" + " " + bar;
     };
     auto leg_bot = [&](const std::string& tx) { return centred_bottom(settings_, W, tx, border_bottom); };
     const std::string close_keys = (hotkey_text("HKeyVisualsMenu", ":") == "-" ? std::string() : hotkey_text("HKeyVisualsMenu", ":") + " / ") + "ESC";
     std::vector<std::string> leg;
     if (ind_confirm_.active) push_legend_block(leg, W, border_bottom, {"Keep changes?", "[Y] keep   [N / ESC] undo"}, leg_in, leg_bot);
-    else if (ts) push_legend_block(leg, W, border_bottom, {"[↑↓] select   [←→] change   [ENTER] pin / change", "[d] as in Settings   [N] / [B] next / previous   [" + close_keys + "] back"}, leg_in, leg_bot);
-    else push_legend_block(leg, W, border_bottom, {"[↑↓] select   [←→] change   [ENTER] random / run", act ? "[N] / [B] preset   [L] lock   [d] as in Settings   [" + close_keys + "] close" : "[N] / [B] next / previous   [L] lock   [" + close_keys + "] close"}, leg_in, leg_bot);
+    else if (ts)
+        push_legend_block(leg, W, border_bottom,
+                          {"[↑↓] select   [←→] change   [ENTER] pin / change", "[d] as in Settings   [N] / [B] next / previous   [" + close_keys + "] back"},
+                          leg_in, leg_bot);
+    else
+        push_legend_block(leg, W, border_bottom,
+                          {"[↑↓] select   [←→] change   [ENTER] random / run",
+                           act ? "[N] / [B] preset   [L] lock   [d] as in Settings   [" + close_keys + "] close"
+                               : "[N] / [B] next / previous   [L] lock   [" + close_keys + "] close"},
+                          leg_in, leg_bot);
     // the rows scroll with the cursor when the window is not tall enough (the headings and rows are about 35 lines)
     const int avail = std::max(6, term_rows_ - 1 - static_cast<int>(lines.size()) - static_cast<int>(leg.size()));
-    if (fill) while (static_cast<int>(body.size()) < avail) body.push_back(row("", false));   // (the full screen version: the commands sit at the bottom of the screen)
+    if (fill)
+        while (static_cast<int>(body.size()) < avail) body.push_back(row("", false)); // (the full screen version: the commands sit at the bottom of the screen)
     const int total = static_cast<int>(body.size());
-    if (total <= avail) { for (const std::string& l : body) lines.push_back(l); }
-    else {
+    if (total <= avail) {
+        for (const std::string& l : body) lines.push_back(l);
+    } else {
         const int first = std::clamp(sel_line - avail / 2, 0, total - avail);
         for (int i = first; i < first + avail; ++i) {
-            if ((i == first && first > 0) || (i == first + avail - 1 && first + avail < total)) lines.push_back(row(i == first ? "  \u25b2 ..." : "  \u25bc ...", false, true));
+            if ((i == first && first > 0) || (i == first + avail - 1 && first + avail < total))
+                lines.push_back(row(i == first ? "  \u25b2 ..." : "  \u25bc ...", false, true));
             else lines.push_back(body[static_cast<size_t>(i)]);
         }
     }
@@ -508,8 +564,11 @@ void App::milkdrop_menu_open(const std::string& track, const std::string& title,
 
 void App::milkdrop_menu_track_adjust(int row, int dir, bool reset) {
     if (md_scope_track_.empty()) return;
-    if (md_global_row(row)) {   // (the same for every track: changed in Settings, as in the main menu)
-        if (reset) { status_line_ = "milkdrop: this row is the same for all tracks (no own value to reset)"; return; }
+    if (md_global_row(row)) { // (the same for every track: changed in Settings, as in the main menu)
+        if (reset) {
+            status_line_ = "milkdrop: this row is the same for all tracks (no own value to reset)";
+            return;
+        }
         milkdrop_menu_adjust(row, dir);
         return;
     }
@@ -519,16 +578,28 @@ void App::milkdrop_menu_track_adjust(int row, int dir, bool reset) {
     switch (row) {
         case kMdPreset:
             if (reset) mo.preset.clear();
-            else if (dir == 2) {   // ENTER: the preset shown now is this track's
+            else if (dir == 2) { // ENTER: the preset shown now is this track's
                 const std::string now = m.preset_path();
-                if (now.empty()) { status_line_ = "milkdrop: no preset is shown yet"; return; }
+                if (now.empty()) {
+                    status_line_ = "milkdrop: no preset is shown yet";
+                    return;
+                }
                 mo.preset = now;
-            } else { if (dir > 0) m.next_preset(); else m.prev_preset(); status_line_ = "milkdrop: [ENTER] makes the preset shown this track's own"; return; }
+            } else {
+                if (dir > 0) m.next_preset();
+                else m.prev_preset();
+                status_line_ = "milkdrop: [ENTER] makes the preset shown this track's own";
+                return;
+            }
             break;
         case kMdRandom: m.random_preset(); return;
         case kMdBrowse: return;
-        case kMdView: mo.on = reset ? -1 : mo.on < 0 ? (dir > 0 ? 1 : 0) : mo.on == 1 ? (dir > 0 ? 0 : -1) : (dir > 0 ? -1 : 1); break;   // as in Settings -> on -> off
-        default: if (!md_edit_rec(mo, row, dir, reset)) return; break;
+        case kMdView:
+            mo.on = reset ? -1 : mo.on < 0 ? (dir > 0 ? 1 : 0) : mo.on == 1 ? (dir > 0 ? 0 : -1) : (dir > 0 ? -1 : 1);
+            break; // as in Settings -> on -> off
+        default:
+            if (!md_edit_rec(mo, row, dir, reset)) return;
+            break;
     }
     set_cover_track_milkdrop(md_scope_track_, mo);
     std::string lab = row == kMdFavShuffle ? "Shuffle " + md_shuffle_label() : std::string(md_label(row, true));
@@ -537,7 +608,7 @@ void App::milkdrop_menu_track_adjust(int row, int dir, bool reset) {
     status_line_ = "milkdrop: " + msg + (mo.ioff == 1 ? "  (the individual settings are off for this track: switch them on to use it)" : "");
     if (meta_) meta_->sty_msg = "saved: " + msg;
     if (playing) {
-        if (row == kMdView || (row == kMdPreset && !mo.preset.empty())) milkdrop_track_apply();   // (the view / the preset itself changed)
+        if (row == kMdView || (row == kMdPreset && !mo.preset.empty())) milkdrop_track_apply(); // (the view / the preset itself changed)
         else milkdrop_track_live(mo);
     }
     milkdrop_pic_key_.clear();
@@ -551,15 +622,22 @@ void App::milkdrop_menu_temp(int row, int dir, bool reset) {
     switch (row) {
         case kMdPreset:
             if (reset) return;
-            if (dir > 0) m.next_preset(); else m.prev_preset();
+            if (dir > 0) m.next_preset();
+            else m.prev_preset();
             md_preset_changed_ = true;
-            status_line_ = std::string("milkdrop: ") + (dir > 0 ? "the next" : "the previous") + " preset (only until this track is loaded again, unless you set the current values as its individual settings)";
+            status_line_ = std::string("milkdrop: ") + (dir > 0 ? "the next" : "the previous") +
+                " preset (only until this track is loaded again, unless you set the current values as its individual settings)";
             return;
         case kMdLock:
-            if (reset) { md_trk_.keep = -1; milkdrop_track_live(md_trk_); }
-            else {
+            if (reset) {
+                md_trk_.keep = -1;
+                milkdrop_track_live(md_trk_);
+            } else {
                 const bool nl = !m.locked();
-                if (!md_track_locked_) { md_user_locked_ = m.locked(); md_track_locked_ = true; }   // (given back when the next track is loaded)
+                if (!md_track_locked_) {
+                    md_user_locked_ = m.locked();
+                    md_track_locked_ = true;
+                } // (given back when the next track is loaded)
                 m.set_locked(nl);
                 md_trk_.keep = nl ? 1 : 0;
             }
@@ -587,23 +665,36 @@ void App::milkdrop_ind_action(int row) {
     Milkdrop& m = Milkdrop::instance();
     bool had_preset = false;
     switch (row) {
-        case kMdIndSet: {   // the temporary values become the track's individual settings
-            if (ts || !md_changed()) { status_line_ = "milkdrop: nothing has been changed yet"; return; }
+        case kMdIndSet: { // the temporary values become the track's individual settings
+            if (ts || !md_changed()) {
+                status_line_ = "milkdrop: nothing has been changed yet";
+                return;
+            }
             mo = md_trk_;
-            if (md_preset_changed_ && !m.preset_path().empty()) mo.preset = m.preset_path();   // (the preset that is shown now is the track's own)
+            if (md_preset_changed_ && !m.preset_path().empty()) mo.preset = m.preset_path(); // (the preset that is shown now is the track's own)
             mo.ioff = -1;
             md_undo_.clear();
             status_line_ = "milkdrop: the current values are now the individual settings of this track";
             break;
         }
-        case kMdIndRevert: {   // the temporary changes are dropped: the track's stored settings are in force again
-            if (ts || !md_changed()) { status_line_ = "milkdrop: nothing has been changed yet"; return; }
+        case kMdIndRevert: { // the temporary changes are dropped: the track's stored settings are in force again
+            if (ts || !md_changed()) {
+                status_line_ = "milkdrop: nothing has been changed yet";
+                return;
+            }
             ind_confirm_ = IndConfirm();
-            ind_confirm_.active = true; ind_confirm_.md = true; ind_confirm_.kind = 1; ind_confirm_.track = trk; ind_confirm_.tsnap = md_snap();
+            ind_confirm_.active = true;
+            ind_confirm_.md = true;
+            ind_confirm_.kind = 1;
+            ind_confirm_.track = trk;
+            ind_confirm_.tsnap = md_snap();
             md_undo_.clear();
             md_trk_ = mo;
             md_preset_changed_ = false;
-            if (!mo.preset.empty()) { if (mo.preset.find('/') != std::string::npos || mo.preset.find('\\') != std::string::npos) m.play_path(mo.preset); else m.play_named(mo.preset); }
+            if (!mo.preset.empty()) {
+                if (mo.preset.find('/') != std::string::npos || mo.preset.find('\\') != std::string::npos) m.play_path(mo.preset);
+                else m.play_named(mo.preset);
+            }
             milkdrop_track_apply();
             milkdrop_pic_key_.clear();
             status_line_ = "milkdrop: back to the individual settings of this track -- keep changes? [Y] / [N]";
@@ -611,7 +702,10 @@ void App::milkdrop_ind_action(int row) {
             return;
         }
         case kMdUndo:
-            if (ts || md_undo_.empty()) { status_line_ = "milkdrop: nothing to undo"; return; }
+            if (ts || md_undo_.empty()) {
+                status_line_ = "milkdrop: nothing to undo";
+                return;
+            }
             md_restore(md_undo_.back());
             md_undo_.pop_back();
             status_line_ = "milkdrop: the last change is undone";
@@ -620,27 +714,38 @@ void App::milkdrop_ind_action(int row) {
         case kMdIndOn: {
             const bool none = mo.ioff != 1 && !md_track_any(mo);
             mo.ioff = mo.ioff == 1 ? -1 : none ? -1 : 1;
-            if (mo.ioff == -1 && !md_track_any(mo)) {   // (a track without individual settings gets them: a copy of the default values, to change from there)
+            if (mo.ioff == -1 && !md_track_any(mo)) { // (a track without individual settings gets them: a copy of the default values, to change from there)
                 md_copy_defaults(mo, settings_);
                 md_undo_.clear();
                 status_line_ = "milkdrop: this track has individual settings now (a copy of the default values: change them from here)";
-            } else status_line_ = mo.ioff == 1 ? "milkdrop: the individual settings of this track are off (kept; the default settings apply)"
-                                               : "milkdrop: the individual settings of this track are on again";
+            } else
+                status_line_ = mo.ioff == 1 ? "milkdrop: the individual settings of this track are off (kept; the default settings apply)"
+                                            : "milkdrop: the individual settings of this track are on again";
             break;
         }
-        case kMdIndReset:   // the track's individual values are removed: the general settings (as in Settings) are in force
-            if (!md_track_any(mo) && mo.ioff != 1) { status_line_ = "milkdrop: this track has no individual settings"; return; }
+        case kMdIndReset: // the track's individual values are removed: the general settings (as in Settings) are in force
+            if (!md_track_any(mo) && mo.ioff != 1) {
+                status_line_ = "milkdrop: this track has no individual settings";
+                return;
+            }
             had_preset = !mo.preset.empty();
             ind_confirm_ = IndConfirm();
-            ind_confirm_.active = true; ind_confirm_.md = true; ind_confirm_.kind = 0; ind_confirm_.track = trk; ind_confirm_.omd = mo;
+            ind_confirm_.active = true;
+            ind_confirm_.md = true;
+            ind_confirm_.kind = 0;
+            ind_confirm_.track = trk;
+            ind_confirm_.omd = mo;
             mo = MilkdropTrackOpts();
             md_undo_.clear();
             status_line_ = "milkdrop: the individual settings of this track are removed -- keep changes? [Y] / [N]";
             break;
-        case kMdIndCopy: {   // the individual values of the track become the default (general) settings
+        case kMdIndCopy: { // the individual values of the track become the default (general) settings
             const bool live = !ts && md_ind_active();
             const MilkdropTrackOpts src = live ? md_trk_ : mo;
-            if (md_values_default(src) && !(live && md_preset_changed_)) { status_line_ = "milkdrop: this track has no individual values that differ from the default settings"; return; }
+            if (md_values_default(src) && !(live && md_preset_changed_)) {
+                status_line_ = "milkdrop: this track has no individual values that differ from the default settings";
+                return;
+            }
             md_undo_push();
             md_make_default(src, settings_);
             if (live && md_preset_changed_ && !m.preset_path().empty()) settings_.milkdrop_default_preset = m.preset_path();
@@ -656,7 +761,8 @@ void App::milkdrop_ind_action(int row) {
     }
     set_cover_track_milkdrop(trk, mo);
     if (playing) milkdrop_track_apply();
-    if (playing && had_preset && row == kMdIndReset) {   // the track's own preset goes with its individual values: the general default preset (or one from the list) is shown
+    if (playing && had_preset &&
+        row == kMdIndReset) { // the track's own preset goes with its individual values: the general default preset (or one from the list) is shown
         const std::string& d = settings_.milkdrop_default_preset;
         if (d.find('/') != std::string::npos || d.find('\\') != std::string::npos) m.play_path(d);
         else if (!d.empty()) m.play_named(d);
@@ -668,19 +774,37 @@ void App::milkdrop_ind_action(int row) {
 
 void App::milkdrop_menu_adjust(int row, int dir) {
     Milkdrop& m = Milkdrop::instance();
-    if (md_ind_active() && md_rec_row(row)) { milkdrop_menu_temp(row, dir, false); return; }   // (the playing track has individual settings: only a temporary change)
+    if (md_ind_active() && md_rec_row(row)) {
+        milkdrop_menu_temp(row, dir, false);
+        return;
+    } // (the playing track has individual settings: only a temporary change)
     switch (row) {
-        case kMdPreset: if (dir > 0) m.next_preset(); else m.prev_preset(); break;
+        case kMdPreset:
+            if (dir > 0) m.next_preset();
+            else m.prev_preset();
+            break;
         case kMdRandom: m.random_preset(); break;
-        case kMdLock: m.set_locked(!m.locked()); settings_.milkdrop_lock = m.locked(); save_settings(settings_); status_line_ = m.locked() ? "milkdrop: the preset stays" : "milkdrop: the presets change again"; break;
+        case kMdLock:
+            m.set_locked(!m.locked());
+            settings_.milkdrop_lock = m.locked();
+            save_settings(settings_);
+            status_line_ = m.locked() ? "milkdrop: the preset stays" : "milkdrop: the presets change again";
+            break;
         case kMdDuration: settings_.milkdrop_preset_secs = md_step(kMdDurSteps, settings_.milkdrop_preset_secs, dir); break;
-        case kMdBrowse: if (dir > 0) { md_browse_pending_ = true; md_browse_from_ = m.preset_path(); mdb_open(); } return;
+        case kMdBrowse:
+            if (dir > 0) {
+                md_browse_pending_ = true;
+                md_browse_from_ = m.preset_path();
+                mdb_open();
+            }
+            return;
         case kMdShuffle: settings_.milkdrop_shuffle = !settings_.milkdrop_shuffle; break;
-        case kMdFolder: {   // the folder that is shuffled: Favourites, Recommended, the folders made in the preset overlay
+        case kMdFolder: { // the folder that is shuffled: Favourites, Recommended, the folders made in the preset overlay
             const std::vector<std::string> ch = md_folder_choices();
             const std::string now = md_shuffle_label();
             size_t at = 0;
-            for (size_t i = 0; i < ch.size(); ++i) if (ch[i] == now) at = i;
+            for (size_t i = 0; i < ch.size(); ++i)
+                if (ch[i] == now) at = i;
             at = (at + (dir < 0 ? ch.size() - 1 : 1)) % ch.size();
             settings_.milkdrop_shuffle_folder = at == 0 ? std::string() : ch[at];
             status_line_ = "milkdrop: the shuffle plays from " + ch[at] + " (" + std::to_string(md_shuffle_paths().size()) + " presets)";
@@ -689,37 +813,62 @@ void App::milkdrop_menu_adjust(int row, int dir) {
         case kMdFavShuffle:
             settings_.milkdrop_fav_shuffle = !settings_.milkdrop_fav_shuffle;
             status_line_ = !settings_.milkdrop_fav_shuffle ? "milkdrop: all presets again"
-                         : md_shuffle_paths().empty() ? "milkdrop: only " + md_shuffle_label() + " -- there are no presets in it yet ([a] / SHIFT+a in the Preset Overlay): all presets until then"
-                         : "milkdrop: only the " + std::to_string(md_shuffle_paths().size()) + " presets of " + md_shuffle_label();
+                : md_shuffle_paths().empty()
+                ? "milkdrop: only " + md_shuffle_label() + " -- there are no presets in it yet ([a] / SHIFT+a in the Preset Overlay): all presets until then"
+                : "milkdrop: only the " + std::to_string(md_shuffle_paths().size()) + " presets of " + md_shuffle_label();
             break;
         case kMdCutSens: settings_.milkdrop_cut_sens = md_step(kMdCutSensSteps, settings_.milkdrop_cut_sens, dir); break;
         case kMdHardCuts: settings_.milkdrop_hard_cuts = !settings_.milkdrop_hard_cuts; break;
         case kMdTransition: settings_.milkdrop_transition = std::clamp(settings_.milkdrop_transition + dir, 0, 10); break;
         case kMdFps: settings_.milkdrop_fps = md_step(kMdFpsSteps, settings_.milkdrop_fps, dir); break;
-        case kMdRes: settings_.milkdrop_res = md_step(kMdResSteps, settings_.milkdrop_res, dir); milkdrop_pic_key_.clear(); break;
-        case kMdGpu: {   // automatic, then every card (Linux); elsewhere the system decides
+        case kMdRes:
+            settings_.milkdrop_res = md_step(kMdResSteps, settings_.milkdrop_res, dir);
+            milkdrop_pic_key_.clear();
+            break;
+        case kMdGpu: { // automatic, then every card (Linux); elsewhere the system decides
             const std::vector<MilkdropGpu> g = Milkdrop::gpus();
-            if (g.empty()) { status_line_ = "milkdrop GPU: the system chooses the graphics card here (Windows: Settings > System > Display > Graphics)"; break; }
+            if (g.empty()) {
+                status_line_ = "milkdrop GPU: the system chooses the graphics card here (Windows: Settings > System > Display > Graphics)";
+                break;
+            }
             int at = 0;
-            for (size_t i = 0; i < g.size(); ++i) if (g[i].id == settings_.milkdrop_gpu) at = static_cast<int>(i) + 1;
+            for (size_t i = 0; i < g.size(); ++i)
+                if (g[i].id == settings_.milkdrop_gpu) at = static_cast<int>(i) + 1;
             at = (at + dir + static_cast<int>(g.size()) + 1) % (static_cast<int>(g.size()) + 1);
             settings_.milkdrop_gpu = at == 0 ? std::string() : g[static_cast<size_t>(at) - 1].id;
             status_line_ = "milkdrop GPU: " + milkdrop_gpu_label(settings_.milkdrop_gpu) + " -- the visuals restart on it";
             break;
         }
-        case kMdBright: settings_.milkdrop_bright = std::clamp(settings_.milkdrop_bright + 5 * dir, 0, 100); milkdrop_pic_key_.clear(); break;
-        case kMdSat: settings_.milkdrop_sat = std::clamp(settings_.milkdrop_sat + 5 * dir, 0, 100); milkdrop_pic_key_.clear(); break;
-        case kMdContrast: settings_.milkdrop_contrast = std::clamp(settings_.milkdrop_contrast + 5 * dir, 0, 100); milkdrop_pic_key_.clear(); break;
+        case kMdBright:
+            settings_.milkdrop_bright = std::clamp(settings_.milkdrop_bright + 5 * dir, 0, 100);
+            milkdrop_pic_key_.clear();
+            break;
+        case kMdSat:
+            settings_.milkdrop_sat = std::clamp(settings_.milkdrop_sat + 5 * dir, 0, 100);
+            milkdrop_pic_key_.clear();
+            break;
+        case kMdContrast:
+            settings_.milkdrop_contrast = std::clamp(settings_.milkdrop_contrast + 5 * dir, 0, 100);
+            milkdrop_pic_key_.clear();
+            break;
         case kMdDither:
             settings_.milkdrop_dither = (std::clamp(settings_.milkdrop_dither, 0, kDitherPatterns - 1) + (dir < 0 ? kDitherPatterns - 1 : 1)) % kDitherPatterns;
             milkdrop_pic_key_.clear();
-            status_line_ = std::string("milkdrop dither pattern: ") + dither_name(settings_.milkdrop_dither) + " (the dots of the looks that dither; the video's own pattern is not touched)";
+            status_line_ = std::string("milkdrop dither pattern: ") + dither_name(settings_.milkdrop_dither) +
+                " (the dots of the looks that dither; the video's own pattern is not touched)";
             break;
         case kMdHcd: settings_.milkdrop_hcd = md_step(kMdHcdSteps, settings_.milkdrop_hcd, dir); break;
         case kMdVar: settings_.milkdrop_var = md_step(kMdVarSteps, settings_.milkdrop_var, dir); break;
-        case kMdMesh: settings_.milkdrop_mesh = std::clamp(settings_.milkdrop_mesh + dir, 0, 3); status_line_ = "milkdrop mesh: " + mesh_name(settings_.milkdrop_mesh) + " -- the visuals restart"; break;
+        case kMdMesh:
+            settings_.milkdrop_mesh = std::clamp(settings_.milkdrop_mesh + dir, 0, 3);
+            status_line_ = "milkdrop mesh: " + mesh_name(settings_.milkdrop_mesh) + " -- the visuals restart";
+            break;
         case kMdAspect: settings_.milkdrop_aspect = !settings_.milkdrop_aspect; break;
-        case kMdRatio: settings_.milkdrop_ratio = (settings_.milkdrop_ratio + (dir < 0 ? kMilkRatioCount - 1 : 1)) % kMilkRatioCount; status_line_ = std::string("milkdrop aspect ratio: ") + milkdrop_ratio_name(settings_.milkdrop_ratio) + (settings_.milkdrop_aspect ? "" : " (Aspect Correction is off: the picture fills the place)"); break;
+        case kMdRatio:
+            settings_.milkdrop_ratio = (settings_.milkdrop_ratio + (dir < 0 ? kMilkRatioCount - 1 : 1)) % kMilkRatioCount;
+            status_line_ = std::string("milkdrop aspect ratio: ") + milkdrop_ratio_name(settings_.milkdrop_ratio) +
+                (settings_.milkdrop_aspect ? "" : " (Aspect Correction is off: the picture fills the place)");
+            break;
         case kMdClean: settings_.milkdrop_clean = !settings_.milkdrop_clean; break;
         case kMdUseFx:
             settings_.milkdrop_fx_on = !settings_.milkdrop_fx_on;
@@ -734,44 +883,76 @@ void App::milkdrop_menu_adjust(int row, int dir) {
         case kMdColors:
             settings_.milkdrop_fixed_colors = !settings_.milkdrop_fixed_colors;
             milkdrop_pic_key_.clear();
-            status_line_ = settings_.milkdrop_fixed_colors ? "milkdrop: the fixed 256 colours (Sixel)" : "milkdrop: the colours taken from each picture (Sixel)";
+            status_line_ =
+                settings_.milkdrop_fixed_colors ? "milkdrop: the fixed 256 colours (Sixel)" : "milkdrop: the colours taken from each picture (Sixel)";
             break;
         case kMdName: settings_.milkdrop_show_name = !settings_.milkdrop_show_name; break;
         case kMdView: milkdrop_auto_set(!settings_.milkdrop_auto); break;
         default: break;
     }
     milkdrop_apply_settings();
-    if (row != kMdPreset && row != kMdRandom && row != kMdLock && row != kMdBrowse) save_settings(settings_);   // (saved with every change: not only when the menu is closed by ESC)
+    if (row != kMdPreset && row != kMdRandom && row != kMdLock && row != kMdBrowse)
+        save_settings(settings_); // (saved with every change: not only when the menu is closed by ESC)
 }
 
 void App::handle_milkdrop_menu_key(int key) {
     if (ind_confirm_key(key)) return;
-    if (mdb_open_) { handle_mdb_key(key); return; }
+    if (mdb_open_) {
+        handle_mdb_key(key);
+        return;
+    }
     const bool ts = !md_scope_track_.empty();
     const bool arrow = last_key_was_arrow();
     auto move = [&](int d) {
-        for (int i = 0; i < kMdRows; ++i) { md_menu_row_ = (md_menu_row_ + d + kMdRows) % kMdRows; if (md_row_shown(md_menu_row_)) break; }
+        for (int i = 0; i < kMdRows; ++i) {
+            md_menu_row_ = (md_menu_row_ + d + kMdRows) % kMdRows;
+            if (md_row_shown(md_menu_row_)) break;
+        }
     };
-    auto preset_op = [&](int d) {   // 1 next, -1 previous, 0 random: a change of the visuals (the temporary layer when the track has individual settings)
+    auto preset_op = [&](int d) { // 1 next, -1 previous, 0 random: a change of the visuals (the temporary layer when the track has individual settings)
         md_undo_push();
         Milkdrop& m = Milkdrop::instance();
-        if (d > 0) m.next_preset(); else if (d < 0) m.prev_preset(); else m.random_preset();
+        if (d > 0) m.next_preset();
+        else if (d < 0) m.prev_preset();
+        else m.random_preset();
         if (md_ind_active()) md_preset_changed_ = true;
         force_redraw_ = true;
     };
     auto change = [&](int row, int dir) {
-        if (row >= kMdIndSet && row <= kMdIndOn) { if (dir > 0 || row == kMdIndOn) milkdrop_ind_action(row); return; }   // (the individual settings rows: an action row only by ENTER / SPACE / RIGHT)
-        if (ts) { milkdrop_menu_track_adjust(row, dir, false); return; }
-        if (row == kMdPreset) { preset_op(dir > 0 ? 1 : -1); return; }
-        if (row == kMdRandom) { preset_op(0); return; }
-        if (row == kMdBrowse) { if (dir > 0) { md_undo_push(); milkdrop_menu_adjust(row, dir); } return; }
+        if (row >= kMdIndSet && row <= kMdIndOn) {
+            if (dir > 0 || row == kMdIndOn) milkdrop_ind_action(row);
+            return;
+        } // (the individual settings rows: an action row only by ENTER / SPACE / RIGHT)
+        if (ts) {
+            milkdrop_menu_track_adjust(row, dir, false);
+            return;
+        }
+        if (row == kMdPreset) {
+            preset_op(dir > 0 ? 1 : -1);
+            return;
+        }
+        if (row == kMdRandom) {
+            preset_op(0);
+            return;
+        }
+        if (row == kMdBrowse) {
+            if (dir > 0) {
+                md_undo_push();
+                milkdrop_menu_adjust(row, dir);
+            }
+            return;
+        }
         const MdSnap before = md_snap();
         milkdrop_menu_adjust(row, dir);
-        if (!md_snap_same(before, md_snap())) { md_undo_.push_back(before); if (md_undo_.size() > 60) md_undo_.erase(md_undo_.begin()); }
+        if (!md_snap_same(before, md_snap())) {
+            md_undo_.push_back(before);
+            if (md_undo_.size() > 60) md_undo_.erase(md_undo_.begin());
+        }
         force_redraw_ = true;
     };
     if (!md_row_shown(md_menu_row_)) move(1);
-    if (arrow && (key == 'A' || key == 'B') && (last_key_was_shifted() || last_key_was_page())) {   // SHIFT+UP / DOWN, PgUp / PgDn: a page of rows (not around the ends)
+    if (arrow && (key == 'A' || key == 'B') &&
+        (last_key_was_shifted() || last_key_was_page())) { // SHIFT+UP / DOWN, PgUp / PgDn: a page of rows (not around the ends)
         const int d = key == 'A' ? -1 : 1;
         for (int step = 0, cur = md_menu_row_; step < 8; ++step) {
             int nxt = cur;
@@ -782,21 +963,48 @@ void App::handle_milkdrop_menu_key(int key) {
         }
         return;
     }
-    if (arrow && key == 'A') { move(-1); return; }
-    if (arrow && key == 'B') { move(1); return; }
-    if (arrow && (key == 'C' || key == 'D')) { change(md_menu_row_, key == 'C' ? 1 : -1); return; }
+    if (arrow && key == 'A') {
+        move(-1);
+        return;
+    }
+    if (arrow && key == 'B') {
+        move(1);
+        return;
+    }
+    if (arrow && (key == 'C' || key == 'D')) {
+        change(md_menu_row_, key == 'C' ? 1 : -1);
+        return;
+    }
     if (arrow) return;
     if (key == '\r' || key == '\n') {
-        if (md_menu_row_ == kMdBrowse) { if (ts) mdb_open_track(md_scope_track_, md_scope_title_); else change(kMdBrowse, 1); return; }
-        if (md_menu_row_ == kMdRandom) { if (ts) Milkdrop::instance().random_preset(); else preset_op(0); return; }
-        if (md_menu_row_ == kMdPreset) { if (ts) milkdrop_menu_track_adjust(kMdPreset, 2, false); else preset_op(0); return; }
+        if (md_menu_row_ == kMdBrowse) {
+            if (ts) mdb_open_track(md_scope_track_, md_scope_title_);
+            else change(kMdBrowse, 1);
+            return;
+        }
+        if (md_menu_row_ == kMdRandom) {
+            if (ts) Milkdrop::instance().random_preset();
+            else preset_op(0);
+            return;
+        }
+        if (md_menu_row_ == kMdPreset) {
+            if (ts) milkdrop_menu_track_adjust(kMdPreset, 2, false);
+            else preset_op(0);
+            return;
+        }
         change(md_menu_row_, 1);
         return;
     }
-    if (key == ' ') { change(md_menu_row_, 1); return; }
-    if (key == 'd' || key == 'D' || key == kKeyDelete || key == 127 || key == 8) {   // [d]: the row goes back to "as in Settings"
+    if (key == ' ') {
+        change(md_menu_row_, 1);
+        return;
+    }
+    if (key == 'd' || key == 'D' || key == kKeyDelete || key == 127 || key == 8) { // [d]: the row goes back to "as in Settings"
         if (md_menu_row_ >= kMdIndSet && md_menu_row_ <= kMdIndOn) return;
-        if (ts) { milkdrop_menu_track_adjust(md_menu_row_, 0, true); return; }
+        if (ts) {
+            milkdrop_menu_track_adjust(md_menu_row_, 0, true);
+            return;
+        }
         if (md_ind_active() && md_rec_row(md_menu_row_) && md_menu_row_ != kMdPreset) {
             const MdSnap before = md_snap();
             milkdrop_menu_temp(md_menu_row_, 0, true);
@@ -805,9 +1013,20 @@ void App::handle_milkdrop_menu_key(int key) {
         }
         return;
     }
-    if (key == 'n' || key == 'N') { if (ts) Milkdrop::instance().next_preset(); else preset_op(1); return; }
-    if (key == 'b' || key == 'B') { if (ts) Milkdrop::instance().prev_preset(); else preset_op(-1); return; }
-    if (key == 'l' || key == 'L') { change(kMdLock, 1); return; }
+    if (key == 'n' || key == 'N') {
+        if (ts) Milkdrop::instance().next_preset();
+        else preset_op(1);
+        return;
+    }
+    if (key == 'b' || key == 'B') {
+        if (ts) Milkdrop::instance().prev_preset();
+        else preset_op(-1);
+        return;
+    }
+    if (key == 'l' || key == 'L') {
+        change(kMdLock, 1);
+        return;
+    }
     if (key == 27 || key_is("HKeyVisualsMenu", key)) {
         mode_ = md_return_mode_;
         md_return_mode_ = Mode::Browse;
@@ -842,7 +1061,8 @@ std::string App::build_milkdrop_menu_screen(int W, const char* clear_prefix) con
         int r0 = std::max(0, (ph - static_cast<int>(ml.size())) / 2);
         for (size_t k = 0; k < ml.size() && r0 + static_cast<int>(k) < ph; ++k) {
             const int pad = std::max(0, (pw - display_width(ml[k])) / 2);
-            pic[static_cast<size_t>(r0) + k] = std::string(static_cast<size_t>(pad), ' ') + ml[k] + std::string(static_cast<size_t>(std::max(0, pw - pad - display_width(ml[k]))), ' ');
+            pic[static_cast<size_t>(r0) + k] =
+                std::string(static_cast<size_t>(pad), ' ') + ml[k] + std::string(static_cast<size_t>(std::max(0, pw - pad - display_width(ml[k]))), ' ');
         }
     }
     std::ostringstream f;
@@ -867,7 +1087,10 @@ bool is_preset_file(const fs::path& p) {
     const fs::path e = p.extension();
     return e == ".milk" || e == ".prjm" || e == ".MILK";
 }
-std::string lower_ascii(std::string s) { for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c))); return s; }
+std::string lower_ascii(std::string s) {
+    for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
 fs::path md_favs_file() { return config_path().parent_path() / "milkdrop_favourites.txt"; }
 } // namespace
 
@@ -903,22 +1126,29 @@ std::string App::md_shuffle_label() const {
     const std::string& f = settings_.milkdrop_shuffle_folder;
     if (f.empty() || f == "Favourites") return "Favourites";
     if (f == "Recommended") return f;
-    return mdf::exists(md_config_dir(), f) ? f : std::string("Favourites");   // (a folder that is gone: the Favourites)
+    return mdf::exists(md_config_dir(), f) ? f : std::string("Favourites"); // (a folder that is gone: the Favourites)
 }
 
 std::vector<std::string> App::md_shuffle_paths() const {
     const std::string l = md_shuffle_label();
-    if (l == "Favourites") { md_favs_load(); return md_favs_; }
+    if (l == "Favourites") {
+        md_favs_load();
+        return md_favs_;
+    }
     if (l == "Recommended") return const_cast<App*>(this)->md_recommended_paths();
     std::error_code ec;
     const auto t = fs::last_write_time(mdf::dir_of(md_config_dir()) / path_from_utf8(l + ".txt"), ec);
     const std::string key = l + "|" + (ec ? std::string("-") : std::to_string(static_cast<long long>(t.time_since_epoch().count())));
-    if (md_shuf_key_ != key) { md_shuf_cache_ = mdf::load(md_config_dir(), l); md_shuf_key_ = key; }
+    if (md_shuf_key_ != key) {
+        md_shuf_cache_ = mdf::load(md_config_dir(), l);
+        md_shuf_key_ = key;
+    }
     return md_shuf_cache_;
 }
 
 bool App::mdb_is_extra_root(const fs::path& d) const {
-    for (const std::string& e : Milkdrop::instance().extra_preset_dirs()) if (path_from_utf8(e).lexically_normal() == d.lexically_normal()) return true;
+    for (const std::string& e : Milkdrop::instance().extra_preset_dirs())
+        if (path_from_utf8(e).lexically_normal() == d.lexically_normal()) return true;
     return false;
 }
 
@@ -930,12 +1160,13 @@ bool App::mdb_inside(const std::string& file) const {
         return !rr.empty() && pr.size() >= rr.size() && pr.compare(0, rr.size(), rr) == 0;
     };
     if (under(mdb_root_)) return true;
-    for (const std::string& e : Milkdrop::instance().extra_preset_dirs()) if (under(e)) return true;
+    for (const std::string& e : Milkdrop::instance().extra_preset_dirs())
+        if (under(e)) return true;
     return false;
 }
 
-static const char* const kMdbRecs = "<recommended>";   // (mdb_dir_ while the Recommended folder is shown)
-static const std::string kMdbUserPre = "<folder>:";    // (mdb_dir_ while a folder of the user is shown: this, then its name)
+static const char* const kMdbRecs = "<recommended>"; // (mdb_dir_ while the Recommended folder is shown)
+static const std::string kMdbUserPre = "<folder>:"; // (mdb_dir_ while a folder of the user is shown: this, then its name)
 
 void App::mdb_list(const std::string& dir, bool favs, const std::string& select_path) {
     mdb_items_.clear();
@@ -950,8 +1181,10 @@ void App::mdb_list(const std::string& dir, bool favs, const std::string& select_
             const fs::path p = path_from_utf8(f);
             fs::path rel = p.parent_path().lexically_relative(root);
             std::string where;
-            if (!rel.empty() && *rel.begin() != "..") { for (const auto& part : rel) if (part != ".") where += (where.empty() ? "" : " / ") + path_utf8(part); }
-            else where = path_utf8(p.parent_path().filename());
+            if (!rel.empty() && *rel.begin() != "..") {
+                for (const auto& part : rel)
+                    if (part != ".") where += (where.empty() ? "" : " / ") + path_utf8(part);
+            } else where = path_utf8(p.parent_path().filename());
             mdb_items_.push_back({3, path_utf8(p.stem()), f, where});
         }
     } else if (!mdb_in_user_.empty()) {
@@ -976,22 +1209,27 @@ void App::mdb_list(const std::string& dir, bool favs, const std::string& select_
         else {
             md_favs_load();
             mdb_items_.push_back({1, "Favourites", "", ""});
-            { const size_t nrec = md_recommended_paths().size(); if (nrec > 0) mdb_items_.push_back({5, "Recommended", std::to_string(nrec), ""}); }   // (path: how many)
-            for (const std::string& n : mdf::names(md_config_dir())) mdb_items_.push_back({6, n, std::to_string(mdf::load(md_config_dir(), n).size()), ""});   // (the folders of the user; path: how many)
+            {
+                const size_t nrec = md_recommended_paths().size();
+                if (nrec > 0) mdb_items_.push_back({5, "Recommended", std::to_string(nrec), ""});
+            } // (path: how many)
+            for (const std::string& n : mdf::names(md_config_dir()))
+                mdb_items_.push_back({6, n, std::to_string(mdf::load(md_config_dir(), n).size()), ""}); // (the folders of the user; path: how many)
         }
         std::vector<MdbItem> folders, presets;
         std::error_code ec;
         for (fs::directory_iterator it(d, fs::directory_options::skip_permission_denied, ec), end; it != end && !ec; it.increment(ec)) {
             const fs::path& p = it->path();
             if (it->is_directory(ec)) {
-                if (p.filename() == "textures") continue;   // (the texture pack, when it sits inside the preset folder)
+                if (p.filename() == "textures") continue; // (the texture pack, when it sits inside the preset folder)
                 folders.push_back({2, path_utf8(p.filename()), path_utf8(p), ""});
             } else if (is_preset_file(p)) presets.push_back({3, path_utf8(p.stem()), path_utf8(p), ""});
         }
         auto by_name = [](const MdbItem& a, const MdbItem& b) { return lower_ascii(a.name) < lower_ascii(b.name); };
         std::sort(folders.begin(), folders.end(), by_name);
-        if (d == root || dir.empty())   // the further preset folders (Settings -> PATHS) sit at the top level, after the folders of the regular one
-            for (const std::string& e : Milkdrop::instance().extra_preset_dirs()) folders.push_back({2, path_utf8(path_from_utf8(e).filename()) + "  (extra path)", e, ""});
+        if (d == root || dir.empty()) // the further preset folders (Settings -> PATHS) sit at the top level, after the folders of the regular one
+            for (const std::string& e : Milkdrop::instance().extra_preset_dirs())
+                folders.push_back({2, path_utf8(path_from_utf8(e).filename()) + "  (extra path)", e, ""});
         std::sort(presets.begin(), presets.end(), by_name);
         for (auto& f : folders) mdb_items_.push_back(std::move(f));
         for (auto& p : presets) mdb_items_.push_back(std::move(p));
@@ -999,8 +1237,11 @@ void App::mdb_list(const std::string& dir, bool favs, const std::string& select_
     mdb_sel_ = 0;
     if (!select_path.empty())
         for (size_t k = 0; k < mdb_items_.size(); ++k)
-            if (mdb_items_[k].path == select_path) { mdb_sel_ = static_cast<int>(k); break; }
-    if (mdb_sel_ == 0 && mdb_items_.size() > 1 && mdb_items_[0].kind == 0) mdb_sel_ = 1;   // (not on "..")
+            if (mdb_items_[k].path == select_path) {
+                mdb_sel_ = static_cast<int>(k);
+                break;
+            }
+    if (mdb_sel_ == 0 && mdb_items_.size() > 1 && mdb_items_[0].kind == 0) mdb_sel_ = 1; // (not on "..")
     mdb_top_ = std::max(0, mdb_sel_ - 3);
 }
 
@@ -1014,14 +1255,17 @@ void App::mdb_open() {
         return;
     }
     mdb_root_ = m.find_presets_dir();
-    if (mdb_root_.empty()) { status_line_ = "milkdrop: no preset folder"; return; }
+    if (mdb_root_.empty()) {
+        status_line_ = "milkdrop: no preset folder";
+        return;
+    }
     mdb_open_ = true;
     mdb_moved_ = false;
     mdb_typing_ = mdb_searching_ = false;
     mdb_query_.clear();
     mdb_prev_path_ = m.preset_path();
     mdb_prev_locked_ = m.locked();
-    m.set_locked(true);   // (the preview stays while it is looked at: no timer, no hard cut)
+    m.set_locked(true); // (the preview stays while it is looked at: no timer, no hard cut)
     // open where the preset shown lies, on it (More Options of a track: on the track's own preset, when it has one)
     std::string at = mdb_prev_path_;
     if (!mdb_track_.empty()) {
@@ -1069,16 +1313,19 @@ void App::mdb_open_default() {
     if (!mdb_open_) return;
     mdb_default_ = true;
     const std::string& d = settings_.milkdrop_default_preset;
-    if (d.find('/') != std::string::npos || d.find('\\') != std::string::npos) {   // (on the default preset, when there is one)
+    if (d.find('/') != std::string::npos || d.find('\\') != std::string::npos) { // (on the default preset, when there is one)
         if (mdb_inside(d)) mdb_list(path_utf8(path_from_utf8(d).parent_path()), false, d);
     }
 }
 
 void App::mdb_close(bool chosen) {
     Milkdrop& m = Milkdrop::instance();
-    if (!chosen && mdb_moved_ && !mdb_prev_path_.empty()) m.play_path(mdb_prev_path_);   // back to the preset from before
+    if (!chosen && mdb_moved_ && !mdb_prev_path_.empty()) m.play_path(mdb_prev_path_); // back to the preset from before
     m.set_locked(mdb_prev_locked_);
-    mdb_open_ = false; mdb_del_ask_.clear(); mdb_pick_open_ = false; mdb_new_ = false;
+    mdb_open_ = false;
+    mdb_del_ask_.clear();
+    mdb_pick_open_ = false;
+    mdb_new_ = false;
     mdb_track_.clear();
     mdb_default_ = false;
     milkdrop_pic_key_.clear();
@@ -1097,7 +1344,7 @@ void App::mdb_preview() {
 void App::mdb_build_index() {
     std::string key = mdb_root_;
     for (const std::string& x : Milkdrop::instance().extra_preset_dirs()) key += "\n" + x;
-    if (mdb_index_root_ != key) {   // all presets under the preset folder(s), once
+    if (mdb_index_root_ != key) { // all presets under the preset folder(s), once
         mdb_index_.clear();
         mdb_index_root_ = key;
         std::vector<std::string> roots{mdb_root_};
@@ -1106,14 +1353,18 @@ void App::mdb_build_index() {
             const fs::path root = path_from_utf8(roots[ri]);
             std::error_code ec;
             for (fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end; it != end && !ec; it.increment(ec)) {
-                if (it->is_directory(ec)) { if (it->path().filename() == "textures") it.disable_recursion_pending(); continue; }
+                if (it->is_directory(ec)) {
+                    if (it->path().filename() == "textures") it.disable_recursion_pending();
+                    continue;
+                }
                 if (!is_preset_file(it->path())) continue;
                 MdbIdx e;
                 e.name = path_utf8(it->path().stem());
                 e.path = path_utf8(it->path());
-                if (ri > 0) e.where = path_utf8(root.filename());   // (a further folder: named first)
+                if (ri > 0) e.where = path_utf8(root.filename()); // (a further folder: named first)
                 const fs::path rel = it->path().parent_path().lexically_relative(root);
-                for (const auto& part : rel) if (part != ".") e.where += (e.where.empty() ? "" : " / ") + path_utf8(part);
+                for (const auto& part : rel)
+                    if (part != ".") e.where += (e.where.empty() ? "" : " / ") + path_utf8(part);
                 e.name_n = normalize_for_search(e.name);
                 e.where_n = normalize_for_search(e.where);
                 e.all_n = e.name_n + " " + e.where_n;
@@ -1145,7 +1396,11 @@ std::vector<std::string> App::md_recommended_paths() {
     if (!md_rec_key_.empty() && md_rec_key_ == ckey) return md_rec_cache_;
     std::vector<std::string> lowered;
     lowered.reserve(mdb_index_.size());
-    for (const MdbIdx& e : mdb_index_) { std::string l = lower_ascii(e.path); std::replace(l.begin(), l.end(), '\\', '/'); lowered.push_back(std::move(l)); }
+    for (const MdbIdx& e : mdb_index_) {
+        std::string l = lower_ascii(e.path);
+        std::replace(l.begin(), l.end(), '\\', '/');
+        lowered.push_back(std::move(l));
+    }
     std::vector<std::string> out;
     for (const fs::path& f : files) {
         std::ifstream in(f, std::ios::binary);
@@ -1169,11 +1424,14 @@ std::vector<std::string> App::md_recommended_paths() {
                 bool hit = false;
                 for (const std::string& w : has_ext ? std::vector<std::string>{want} : std::vector<std::string>{want + ".milk", want + ".milk2"}) {
                     if (cand.size() < w.size() || cand.compare(cand.size() - w.size(), w.size(), w) != 0) continue;
-                    if (cand.size() == w.size() || cand[cand.size() - w.size() - 1] == '/') { hit = true; break; }
+                    if (cand.size() == w.size() || cand[cand.size() - w.size() - 1] == '/') {
+                        hit = true;
+                        break;
+                    }
                 }
                 if (!hit) continue;
                 if (std::find(out.begin(), out.end(), mdb_index_[k].path) == out.end()) out.push_back(mdb_index_[k].path);
-                break;   // (the first preset that fits)
+                break; // (the first preset that fits)
             }
         }
     }
@@ -1192,8 +1450,11 @@ void App::mdb_search_run() {
     std::vector<std::pair<double, size_t>> hits;
     for (size_t k = 0; k < mdb_index_.size(); ++k) {
         const MdbIdx& e = mdb_index_[k];
-        double s = substring_score(pq, e.name_n);   // the name first (100 .. 1000), then the folder, then fuzzy over both (< 100)
-        if (s < 0.0) { s = substring_score(pq, e.where_n); if (s >= 0.0) s *= 0.5; }
+        double s = substring_score(pq, e.name_n); // the name first (100 .. 1000), then the folder, then fuzzy over both (< 100)
+        if (s < 0.0) {
+            s = substring_score(pq, e.where_n);
+            if (s >= 0.0) s *= 0.5;
+        }
         if (s < 0.0) s = word_fuzzy_score(pq, e.all_n);
         if (s > 0.0) hits.push_back({s, k});
     }
@@ -1212,7 +1473,7 @@ void App::mdb_search_clear() {
 }
 
 void App::handle_mdb_key(int key) {
-    md_shuf_key_.clear();   // (a key may change a folder file: the shuffle list is read again)
+    md_shuf_key_.clear(); // (a key may change a folder file: the shuffle list is read again)
     const bool arrow = last_key_was_arrow();
     const int n = static_cast<int>(mdb_items_.size());
     const int page = std::max(1, term_rows_ - 8);
@@ -1222,45 +1483,72 @@ void App::handle_mdb_key(int key) {
         mdb_sel_ = std::clamp(k, 0, n - 1);
         if (mdb_sel_ != was) mdb_preview();
     };
-    auto enter = [&](const MdbItem it) {   // (a copy: mdb_list() replaces the list the item came from)
-        if (it.kind == 0) {   // up
+    auto enter = [&](const MdbItem it) { // (a copy: mdb_list() replaces the list the item came from)
+        if (it.kind == 0) { // up
             const bool from_favs = mdb_in_favs_, from_recs = mdb_in_recs_;
             const std::string from_user = mdb_in_user_;
             const std::string from = from_favs || from_recs || !from_user.empty() ? std::string() : mdb_dir_;
-            mdb_list(it.path, false, from);   // (on the folder it came from)
-            if (from_favs || from_recs) for (size_t k = 0; k < mdb_items_.size(); ++k) if (mdb_items_[k].kind == (from_favs ? 1 : 5)) mdb_sel_ = static_cast<int>(k);
-            if (!from_user.empty()) for (size_t k = 0; k < mdb_items_.size(); ++k) if (mdb_items_[k].kind == 6 && mdb_items_[k].name == from_user) mdb_sel_ = static_cast<int>(k);
+            mdb_list(it.path, false, from); // (on the folder it came from)
+            if (from_favs || from_recs)
+                for (size_t k = 0; k < mdb_items_.size(); ++k)
+                    if (mdb_items_[k].kind == (from_favs ? 1 : 5)) mdb_sel_ = static_cast<int>(k);
+            if (!from_user.empty())
+                for (size_t k = 0; k < mdb_items_.size(); ++k)
+                    if (mdb_items_[k].kind == 6 && mdb_items_[k].name == from_user) mdb_sel_ = static_cast<int>(k);
         } else if (it.kind == 5) mdb_list(kMdbRecs, false, "");
         else if (it.kind == 6) mdb_list(kMdbUserPre + it.name, false, "");
         else if (it.kind == 1) mdb_list(mdb_root_, true, "");
         else if (it.kind == 2) mdb_list(it.path, false, "");
         mdb_preview();
     };
-    if (mdb_new_) {   // the name of a new folder
+    if (mdb_new_) { // the name of a new folder
         if (arrow) return;
-        if (key == 27) { mdb_new_ = false; mdb_new_add_ = false; status_line_ = "milkdrop: no folder made"; return; }
-        if (key == '\r' || key == '\n') {
-            std::string made;
-            if (!mdf::create(md_config_dir(), mdb_new_name_, &made)) status_line_ = mdb_new_name_.empty() ? "milkdrop: a folder needs a name" : "milkdrop: no folder made -- \"" + mdb_new_name_ + "\" is there already or is a name of its own (Favourites, Recommended)";
-            else {
-                status_line_ = "milkdrop: the folder \"" + made + "\" is made";
-                if (mdb_new_add_ && !mdb_pick_preset_.empty()) { mdf::add(md_config_dir(), made, mdb_pick_preset_); status_line_ += ", the preset is in it"; }
-                if (mdb_in_favs_ || mdb_in_recs_ || !mdb_in_user_.empty() || mdb_searching_) { /* (the list stays) */ }
-                else mdb_list(mdb_dir_, false, "");
-            }
-            mdb_new_ = false; mdb_new_add_ = false;
+        if (key == 27) {
+            mdb_new_ = false;
+            mdb_new_add_ = false;
+            status_line_ = "milkdrop: no folder made";
             return;
         }
-        if (key == 127 || key == 8) { while (!mdb_new_name_.empty()) { const unsigned char c = static_cast<unsigned char>(mdb_new_name_.back()); mdb_new_name_.pop_back(); if ((c & 0xC0) != 0x80) break; } return; }
+        if (key == '\r' || key == '\n') {
+            std::string made;
+            if (!mdf::create(md_config_dir(), mdb_new_name_, &made))
+                status_line_ = mdb_new_name_.empty()
+                    ? "milkdrop: a folder needs a name"
+                    : "milkdrop: no folder made -- \"" + mdb_new_name_ + "\" is there already or is a name of its own (Favourites, Recommended)";
+            else {
+                status_line_ = "milkdrop: the folder \"" + made + "\" is made";
+                if (mdb_new_add_ && !mdb_pick_preset_.empty()) {
+                    mdf::add(md_config_dir(), made, mdb_pick_preset_);
+                    status_line_ += ", the preset is in it";
+                }
+                if (mdb_in_favs_ || mdb_in_recs_ || !mdb_in_user_.empty() || mdb_searching_) { /* (the list stays) */
+                } else mdb_list(mdb_dir_, false, "");
+            }
+            mdb_new_ = false;
+            mdb_new_add_ = false;
+            return;
+        }
+        if (key == 127 || key == 8) {
+            while (!mdb_new_name_.empty()) {
+                const unsigned char c = static_cast<unsigned char>(mdb_new_name_.back());
+                mdb_new_name_.pop_back();
+                if ((c & 0xC0) != 0x80) break;
+            }
+            return;
+        }
         if (((key >= 32 && key < 127) || (key >= 128 && key < 256)) && mdb_new_name_.size() < 60) mdb_new_name_ += static_cast<char>(key);
         return;
     }
-    if (!mdb_del_ask_.empty()) {   // the warning before a folder is deleted
+    if (!mdb_del_ask_.empty()) { // the warning before a folder is deleted
         if (arrow) return;
         if (key == 'y' || key == 'Y' || key == '\r' || key == '\n') {
             const std::string name = mdb_del_ask_;
             mdb_del_ask_.clear();
-            MdbUndo u; u.kind = 1; u.folder = name; u.paths = mdf::load(md_config_dir(), name); u.was_shuffle = settings_.milkdrop_shuffle_folder == name;
+            MdbUndo u;
+            u.kind = 1;
+            u.folder = name;
+            u.paths = mdf::load(md_config_dir(), name);
+            u.was_shuffle = settings_.milkdrop_shuffle_folder == name;
             mdf::remove_folder(md_config_dir(), name);
             mdb_undo_push(u);
             if (settings_.milkdrop_shuffle_folder == name) settings_.milkdrop_shuffle_folder.clear();
@@ -1273,49 +1561,93 @@ void App::handle_mdb_key(int key) {
         }
         return;
     }
-    if (mdb_pick_open_) { mdb_pick_key(key); return; }
-    if (arrow && (key == 'A' || key == 'B')) { move_to(mdb_sel_ + (key == 'B' ? 1 : -1) * (last_key_was_shifted() ? page : 1)); return; }
+    if (mdb_pick_open_) {
+        mdb_pick_key(key);
+        return;
+    }
+    if (arrow && (key == 'A' || key == 'B')) {
+        move_to(mdb_sel_ + (key == 'B' ? 1 : -1) * (last_key_was_shifted() ? page : 1));
+        return;
+    }
     // --- the search: "/" types a query; the results are every preset that matches, best first
     if (mdb_typing_ && !arrow) {
-        if (key == 27) { mdb_search_clear(); return; }
-        if (key == '\r' || key == '\n' || key == '\t') { mdb_typing_ = false; if (mdb_query_.empty()) mdb_search_clear(); return; }
+        if (key == 27) {
+            mdb_search_clear();
+            return;
+        }
+        if (key == '\r' || key == '\n' || key == '\t') {
+            mdb_typing_ = false;
+            if (mdb_query_.empty()) mdb_search_clear();
+            return;
+        }
         if (key == 127 || key == 8) {
-            if (mdb_query_.empty()) { mdb_search_clear(); return; }
-            do mdb_query_.pop_back(); while (!mdb_query_.empty() && (static_cast<unsigned char>(mdb_query_.back()) & 0xC0) == 0x80);
-            mdb_search_run(); mdb_preview(); return;
+            if (mdb_query_.empty()) {
+                mdb_search_clear();
+                return;
+            }
+            do mdb_query_.pop_back();
+            while (!mdb_query_.empty() && (static_cast<unsigned char>(mdb_query_.back()) & 0xC0) == 0x80);
+            mdb_search_run();
+            mdb_preview();
+            return;
         }
         if ((key >= 32 && key < 127) || (key >= 128 && key < 256)) {
             mdb_query_ += static_cast<char>(key);
-            if (key < 128 || (key & 0xC0) == 0x80) { mdb_search_run(); mdb_preview(); }   // (a whole letter: after the last byte of it)
+            if (key < 128 || (key & 0xC0) == 0x80) {
+                mdb_search_run();
+                mdb_preview();
+            } // (a whole letter: after the last byte of it)
             return;
         }
         return;
     }
     if (!arrow && (key == '/' || key_is("HKeySearch", key))) {
-        if (!mdb_searching_) { mdb_before_dir_ = mdb_dir_; mdb_before_favs_ = mdb_in_favs_; }
+        if (!mdb_searching_) {
+            mdb_before_dir_ = mdb_dir_;
+            mdb_before_favs_ = mdb_in_favs_;
+        }
         mdb_typing_ = mdb_searching_ = true;
-        if (mdb_query_.empty()) { mdb_items_.clear(); mdb_sel_ = 0; mdb_top_ = 0; }
+        if (mdb_query_.empty()) {
+            mdb_items_.clear();
+            mdb_sel_ = 0;
+            mdb_top_ = 0;
+        }
         return;
     }
-    if (mdb_searching_ && ((!arrow && key == 27) || (arrow && key == 'D'))) { mdb_search_clear(); return; }
-    if (!arrow && key == kKeyHome) { move_to(0); return; }
-    if (!arrow && key == kKeyEnd) { move_to(n - 1); return; }
+    if (mdb_searching_ && ((!arrow && key == 27) || (arrow && key == 'D'))) {
+        mdb_search_clear();
+        return;
+    }
+    if (!arrow && key == kKeyHome) {
+        move_to(0);
+        return;
+    }
+    if (!arrow && key == kKeyEnd) {
+        move_to(n - 1);
+        return;
+    }
     if (n > 0 && arrow && key == 'C') {
         const MdbItem it = mdb_items_[static_cast<size_t>(mdb_sel_)];
         if (it.kind == 1 || it.kind == 2 || it.kind == 5 || it.kind == 6) enter(it);
         return;
     }
-    if (arrow && key == 'D') {   // up a folder
+    if (arrow && key == 'D') { // up a folder
         if (n > 0 && mdb_items_[0].kind == 0) enter(mdb_items_[0]);
         return;
     }
     if (arrow) return;
-    if (key == 127 || key == 8) { if (n > 0 && mdb_items_[0].kind == 0) enter(mdb_items_[0]); return; }
-    if (key == 27 || key_is("HKeyVisualsMenu", key)) { mdb_close(false); return; }
+    if (key == 127 || key == 8) {
+        if (n > 0 && mdb_items_[0].kind == 0) enter(mdb_items_[0]);
+        return;
+    }
+    if (key == 27 || key_is("HKeyVisualsMenu", key)) {
+        mdb_close(false);
+        return;
+    }
     if (n == 0) return;
     const MdbItem it = mdb_items_[static_cast<size_t>(mdb_sel_)];
     if (key == '\r' || key == '\n') {
-        if (it.kind == 3 && !mdb_track_.empty()) {   // More Options: the track's own preset
+        if (it.kind == 3 && !mdb_track_.empty()) { // More Options: the track's own preset
             const std::string track = mdb_track_;
             MilkdropTrackOpts mo = cover_track_milkdrop(track);
             mo.preset = it.path;
@@ -1323,13 +1655,13 @@ void App::handle_mdb_key(int key) {
             const bool playing = has_track_ && path_utf8(current_.path) == track;
             if (meta_) meta_->sty_msg = "saved: this track shows \"" + it.name + "\"" + (mo.keep == 0 ? " first" : "");
             status_line_ = "milkdrop: this track shows \"" + it.name + "\"";
-            mdb_close(playing);   // (another track's choice: the preset of this one comes back)
+            mdb_close(playing); // (another track's choice: the preset of this one comes back)
             if (playing) milkdrop_track_apply();
-        } else if (it.kind == 3 && mdb_default_) {   // Settings: the preset the visuals start with
+        } else if (it.kind == 3 && mdb_default_) { // Settings: the preset the visuals start with
             settings_.milkdrop_default_preset = it.path;
             settings_dirty_ = true;
             status_line_ = "milkdrop: the visuals start with \"" + it.name + "\" (s saves)";
-            mdb_close(false);   // (the preset shown before comes back)
+            mdb_close(false); // (the preset shown before comes back)
             milkdrop_apply_settings();
             // ... but a preset that was just chosen as the default is the one to see: the visuals show it now (and it stays when the Settings
             // preview ends), not only after the next start of MilkDrop
@@ -1343,32 +1675,53 @@ void App::handle_mdb_key(int key) {
         else enter(it);
         return;
     }
-    if (key == 'e' || key == 'E') { milkdrop_effect_toggle(mdb_default_); return; }   // [e]: the effect on the visuals on / off (the preview shows it)
-    if (key_is("HKeyVideoFx", key) || key_is("HKeyVideoFxBack", key)) { milkdrop_effect_step(key_is("HKeyVideoFxBack", key) ? -1 : 1, mdb_default_); return; }   // [g] / [h]: the next / previous effect
-    if (key == 'f' || key == 'F') {   // [f]: straight to the Favourites folder
-        if (mdb_searching_) { mdb_typing_ = mdb_searching_ = false; mdb_query_.clear(); }
+    if (key == 'e' || key == 'E') {
+        milkdrop_effect_toggle(mdb_default_);
+        return;
+    } // [e]: the effect on the visuals on / off (the preview shows it)
+    if (key_is("HKeyVideoFx", key) || key_is("HKeyVideoFxBack", key)) {
+        milkdrop_effect_step(key_is("HKeyVideoFxBack", key) ? -1 : 1, mdb_default_);
+        return;
+    } // [g] / [h]: the next / previous effect
+    if (key == 'f' || key == 'F') { // [f]: straight to the Favourites folder
+        if (mdb_searching_) {
+            mdb_typing_ = mdb_searching_ = false;
+            mdb_query_.clear();
+        }
         md_favs_load();
         mdb_list(mdb_root_, true, "");
         mdb_preview();
         return;
     }
-    if (key == 'n' || key == 'N') {   // a new folder of presets
-        if (mdb_searching_ || mdb_in_favs_ || mdb_in_recs_ || !mdb_in_user_.empty()) { status_line_ = "milkdrop: [n] makes a new folder (in the list of the preset folders: [\u2190] goes up)"; return; }
-        mdb_new_ = true; mdb_new_name_.clear(); mdb_new_add_ = false; mdb_pick_preset_.clear();
+    if (key == 'n' || key == 'N') { // a new folder of presets
+        if (mdb_searching_ || mdb_in_favs_ || mdb_in_recs_ || !mdb_in_user_.empty()) {
+            status_line_ = "milkdrop: [n] makes a new folder (in the list of the preset folders: [\u2190] goes up)";
+            return;
+        }
+        mdb_new_ = true;
+        mdb_new_name_.clear();
+        mdb_new_add_ = false;
+        mdb_pick_preset_.clear();
         return;
     }
-    if (key == 'U') {   // SHIFT+u: takes back the last delete
+    if (key == 'U') { // SHIFT+u: takes back the last delete
         if (!mdb_undo_pop()) status_line_ = "milkdrop: nothing to undo";
         return;
     }
-    if (key == 'A') {   // SHIFT+a: the folder this preset goes into
-        if (it.kind != 3) { status_line_ = "milkdrop: SHIFT+a adds a preset (not a folder) to a folder of your choice"; return; }
+    if (key == 'A') { // SHIFT+a: the folder this preset goes into
+        if (it.kind != 3) {
+            status_line_ = "milkdrop: SHIFT+a adds a preset (not a folder) to a folder of your choice";
+            return;
+        }
         mdb_pick_open(it.path, it.name);
         return;
     }
     if ((key == 'd' || key == 'D' || key == kKeyDelete) && !mdb_in_user_.empty() && (it.kind == 3 || it.kind == 4)) {
         {
-            MdbUndo u; u.kind = 2; u.folder = mdb_in_user_; u.preset = it.path;
+            MdbUndo u;
+            u.kind = 2;
+            u.folder = mdb_in_user_;
+            u.preset = it.path;
             const std::vector<std::string> before = mdf::load(md_config_dir(), mdb_in_user_);
             u.index = static_cast<size_t>(std::find(before.begin(), before.end(), it.path) - before.begin());
             mdb_undo_push(u);
@@ -1382,14 +1735,21 @@ void App::handle_mdb_key(int key) {
         mdb_preview();
         return;
     }
-    if ((key == 'd' || key == 'D' || key == kKeyDelete) && it.kind == 6) {   // a folder of the user: deleted (the presets stay where they are) with a second press
-        mdb_del_ask_ = it.name;   // (a warning first: [ENTER] / [y] deletes it, SHIFT+u brings it back)
+    if ((key == 'd' || key == 'D' || key == kKeyDelete) &&
+        it.kind == 6) { // a folder of the user: deleted (the presets stay where they are) with a second press
+        mdb_del_ask_ = it.name; // (a warning first: [ENTER] / [y] deletes it, SHIFT+u brings it back)
         return;
     }
     if (key == 'a') {
-        if (it.kind != 3) { status_line_ = "milkdrop: [a] adds a preset (not a folder) to the favourites"; return; }
+        if (it.kind != 3) {
+            status_line_ = "milkdrop: [a] adds a preset (not a folder) to the favourites";
+            return;
+        }
         md_favs_load();
-        if (std::find(md_favs_.begin(), md_favs_.end(), it.path) != md_favs_.end()) { status_line_ = "milkdrop: " + it.name + " is a favourite already"; return; }
+        if (std::find(md_favs_.begin(), md_favs_.end(), it.path) != md_favs_.end()) {
+            status_line_ = "milkdrop: " + it.name + " is a favourite already";
+            return;
+        }
         md_favs_.push_back(it.path);
         md_favs_save();
         status_line_ = "milkdrop: " + it.name + " added to the favourites (" + std::to_string(md_favs_.size()) + ")";
@@ -1399,7 +1759,9 @@ void App::handle_mdb_key(int key) {
     }
     if ((key == 'd' || key == 'D' || key == kKeyDelete) && mdb_in_favs_ && (it.kind == 3 || it.kind == 4)) {
         {
-            MdbUndo u; u.kind = 3; u.preset = it.path;
+            MdbUndo u;
+            u.kind = 3;
+            u.preset = it.path;
             u.index = static_cast<size_t>(std::find(md_favs_.begin(), md_favs_.end(), it.path) - md_favs_.begin());
             mdb_undo_push(u);
         }
@@ -1427,12 +1789,15 @@ bool App::mdb_undo_pop() {
     const MdbUndo u = mdb_undo_.back();
     mdb_undo_.pop_back();
     if (u.kind == 1) {
-        if (mdf::exists(md_config_dir(), u.folder)) { status_line_ = "milkdrop: the folder \"" + u.folder + "\" is there again already"; return true; }
+        if (mdf::exists(md_config_dir(), u.folder)) {
+            status_line_ = "milkdrop: the folder \"" + u.folder + "\" is there again already";
+            return true;
+        }
         mdf::save(md_config_dir(), u.folder, u.paths);
         if (u.was_shuffle) settings_.milkdrop_shuffle_folder = u.folder;
         status_line_ = "milkdrop: the folder \"" + u.folder + "\" is back (" + std::to_string(u.paths.size()) + " presets)";
-        if (mdb_in_favs_ || mdb_in_recs_ || !mdb_in_user_.empty() || mdb_searching_) { /* (the list stays) */ }
-        else mdb_list(mdb_dir_, false, "");
+        if (mdb_in_favs_ || mdb_in_recs_ || !mdb_in_user_.empty() || mdb_searching_) { /* (the list stays) */
+        } else mdb_list(mdb_dir_, false, "");
     } else if (u.kind == 2) {
         std::vector<std::string> v = mdf::load(md_config_dir(), u.folder);
         if (std::find(v.begin(), v.end(), u.preset) == v.end()) v.insert(v.begin() + static_cast<std::ptrdiff_t>(std::min(u.index, v.size())), u.preset);
@@ -1441,7 +1806,8 @@ bool App::mdb_undo_pop() {
         if (mdb_in_user_ == u.folder) mdb_list(mdb_dir_, false, u.preset);
     } else {
         md_favs_load();
-        if (std::find(md_favs_.begin(), md_favs_.end(), u.preset) == md_favs_.end()) md_favs_.insert(md_favs_.begin() + static_cast<std::ptrdiff_t>(std::min(u.index, md_favs_.size())), u.preset);
+        if (std::find(md_favs_.begin(), md_favs_.end(), u.preset) == md_favs_.end())
+            md_favs_.insert(md_favs_.begin() + static_cast<std::ptrdiff_t>(std::min(u.index, md_favs_.size())), u.preset);
         md_favs_save();
         status_line_ = "milkdrop: the preset is back in the favourites (" + std::to_string(md_favs_.size()) + ")";
         if (mdb_in_favs_) mdb_list(mdb_root_, true, u.preset);
@@ -1472,18 +1838,33 @@ bool App::mdb_pick_key(int key) {
         else if (key == 'D') mdb_pick_open_ = false;
         return true;
     }
-    if (key == 27) { mdb_pick_open_ = false; return true; }
+    if (key == 27) {
+        mdb_pick_open_ = false;
+        return true;
+    }
     if (key == '\r' || key == '\n' || key == ' ') {
         const std::string name = mdb_pick_names_[static_cast<size_t>(mdb_pick_sel_)];
         mdb_pick_open_ = false;
-        if (mdb_pick_sel_ == n - 1) { mdb_new_ = true; mdb_new_name_.clear(); mdb_new_add_ = true; return true; }   // (the preset goes into it once it is made)
+        if (mdb_pick_sel_ == n - 1) {
+            mdb_new_ = true;
+            mdb_new_name_.clear();
+            mdb_new_add_ = true;
+            return true;
+        } // (the preset goes into it once it is made)
         if (name == "Favourites") {
             md_favs_load();
-            if (std::find(md_favs_.begin(), md_favs_.end(), mdb_pick_preset_) != md_favs_.end()) status_line_ = "milkdrop: " + mdb_pick_title_ + " is a favourite already";
-            else { md_favs_.push_back(mdb_pick_preset_); md_favs_save(); status_line_ = "milkdrop: " + mdb_pick_title_ + " added to the favourites (" + std::to_string(md_favs_.size()) + ")"; }
+            if (std::find(md_favs_.begin(), md_favs_.end(), mdb_pick_preset_) != md_favs_.end())
+                status_line_ = "milkdrop: " + mdb_pick_title_ + " is a favourite already";
+            else {
+                md_favs_.push_back(mdb_pick_preset_);
+                md_favs_save();
+                status_line_ = "milkdrop: " + mdb_pick_title_ + " added to the favourites (" + std::to_string(md_favs_.size()) + ")";
+            }
         } else {
             const int r = mdf::add(md_config_dir(), name, mdb_pick_preset_);
-            status_line_ = r == 0 ? "milkdrop: " + mdb_pick_title_ + " added to \"" + name + "\"" : r == 1 ? "milkdrop: " + mdb_pick_title_ + " is in \"" + name + "\" already" : "milkdrop: the folder \"" + name + "\" could not be written";
+            status_line_ = r == 0 ? "milkdrop: " + mdb_pick_title_ + " added to \"" + name + "\""
+                : r == 1          ? "milkdrop: " + mdb_pick_title_ + " is in \"" + name + "\" already"
+                                  : "milkdrop: the folder \"" + name + "\" could not be written";
             if (mdb_in_user_ == name) mdb_list(mdb_dir_, false, mdb_pick_preset_);
         }
         milkdrop_apply_settings();
@@ -1526,7 +1907,8 @@ std::string App::mdb_floating(int W) const {
         lines.push_back(box_top("NEW FOLDER", PW, border));
         lines.push_back(bar + " " + ansi_for(settings_.header_color, false) + pad_right("The name of the folder:", inner) + R + " " + bar);
         lines.push_back(bar + " " + pad_right(truncate_str(mdb_new_name_ + "\u2588", inner), inner) + " " + bar);
-        lines.push_back(box_bottom(PW, mdb_new_add_ ? "[ENTER] make it, add the preset  [ESC] cancel" : "[ENTER] make it  [ESC] cancel", ansi_for(settings_.border_color_bottom, false)));
+        lines.push_back(box_bottom(PW, mdb_new_add_ ? "[ENTER] make it, add the preset  [ESC] cancel" : "[ENTER] make it  [ESC] cancel",
+                                   ansi_for(settings_.border_color_bottom, false)));
         draw_floating_panel(f, lines, PW, W);
     } else if (!mdb_del_ask_.empty()) {
         const int PW = 56, inner = PW - 4;
@@ -1538,7 +1920,9 @@ std::string App::mdb_floating(int W) const {
         lines.push_back(box_top("DELETE FOLDER?", PW, border));
         lines.push_back(bar + " " + head + pad_right(truncate_str("\"" + mdb_del_ask_ + "\"", inner), inner) + R + " " + bar);
         const size_t cnt = mdf::load(md_config_dir(), mdb_del_ask_).size();
-        std::vector<std::string> txt = wrap_lines("The folder and its list of " + std::to_string(cnt) + " preset" + (cnt == 1 ? "" : "s") + " are deleted. The presets themselves stay where they are. SHIFT+u brings the folder back.", inner, 6);
+        std::vector<std::string> txt = wrap_lines("The folder and its list of " + std::to_string(cnt) + " preset" + (cnt == 1 ? "" : "s") +
+                                                      " are deleted. The presets themselves stay where they are. SHIFT+u brings the folder back.",
+                                                  inner, 6);
         for (const std::string& t : txt) lines.push_back(bar + " " + pad_right(t, inner) + " " + bar);
         lines.push_back(box_bottom(PW, "[ENTER/y] delete  [ESC/n] keep", ansi_for(settings_.border_color_bottom, false)));
         draw_floating_panel(f, lines, PW, W);
@@ -1551,11 +1935,14 @@ std::string App::mdb_floating(int W) const {
 // The preset overlay over the whole screen: the folder on the left, the visuals (the preview) on the right.
 std::string App::build_mdb_screen(int W, const char* clear_prefix) const {
     const int H = std::max(6, term_rows_ - 1);
-    const int ph = H - 2;   // (the box; its bottom border carries the first row of commands, the second row stands below it)
+    const int ph = H - 2; // (the box; its bottom border carries the first row of commands, the second row stands below it)
     int left_w = std::clamp(W * 2 / 5, 30, 64);
     const int mg = 1;
     int pw = W - 2 - left_w - 1 - 2 * mg;
-    if (pw < 20) { left_w = W - 2; pw = 0; }   // (too narrow for the preview: the list alone)
+    if (pw < 20) {
+        left_w = W - 2;
+        pw = 0;
+    } // (too narrow for the preview: the list alone)
     const std::string border = ansi_for(settings_.border_color, false);
     const std::string border_bottom = ansi_for(settings_.border_color_bottom, false);
     const std::string bar = border.empty() ? settings_.box_vertical : (border + settings_.box_vertical + "\x1b[0m");
@@ -1566,7 +1953,8 @@ std::string App::build_mdb_screen(int W, const char* clear_prefix) const {
             pic.assign(static_cast<size_t>(ph), std::string(static_cast<size_t>(pw), ' '));
             const std::string msg = truncate_str(Milkdrop::instance().status().empty() ? "starting ..." : Milkdrop::instance().status(), pw);
             const int pad = std::max(0, (pw - display_width(msg)) / 2);
-            pic[static_cast<size_t>(ph / 2)] = std::string(static_cast<size_t>(pad), ' ') + msg + std::string(static_cast<size_t>(std::max(0, pw - pad - display_width(msg))), ' ');
+            pic[static_cast<size_t>(ph / 2)] =
+                std::string(static_cast<size_t>(pad), ' ') + msg + std::string(static_cast<size_t>(std::max(0, pw - pad - display_width(msg))), ' ');
         }
     }
     // the left column: where we are, then the list
@@ -1576,7 +1964,8 @@ std::string App::build_mdb_screen(int W, const char* clear_prefix) const {
         std::string where;
         if (mdb_searching_) {
             where = "Search: " + mdb_query_ + (mdb_typing_ ? "\u2588" : "");
-            const std::string cnt = mdb_query_.empty() ? std::string() : "  (" + std::to_string(mdb_items_.size()) + (mdb_items_.size() >= 2000 ? "+" : "") + ")";
+            const std::string cnt =
+                mdb_query_.empty() ? std::string() : "  (" + std::to_string(mdb_items_.size()) + (mdb_items_.size() >= 2000 ? "+" : "") + ")";
             left.push_back(" " + search_idle_sgr(settings_) + pad_right(truncate_str(where + cnt, inner), inner) + "\x1b[0m ");
             left.push_back(std::string(static_cast<size_t>(left_w), ' '));
         } else if (mdb_in_favs_) where = "Favourites";
@@ -1585,11 +1974,16 @@ std::string App::build_mdb_screen(int W, const char* clear_prefix) const {
         else {
             fs::path rel = path_from_utf8(mdb_dir_).lexically_relative(path_from_utf8(mdb_root_));
             where = "Presets";
-            for (const std::string& x : Milkdrop::instance().extra_preset_dirs()) {   // inside a further folder: its name, then the way in it
+            for (const std::string& x : Milkdrop::instance().extra_preset_dirs()) { // inside a further folder: its name, then the way in it
                 const fs::path xr = path_from_utf8(x), r2 = path_from_utf8(mdb_dir_).lexically_relative(xr);
-                if (!r2.empty() && *r2.begin() != "..") { where += " / " + path_utf8(xr.filename()); rel = r2; break; }
+                if (!r2.empty() && *r2.begin() != "..") {
+                    where += " / " + path_utf8(xr.filename());
+                    rel = r2;
+                    break;
+                }
             }
-            if (!rel.empty() && rel != "." && *rel.begin() != "..") for (const auto& part : rel) where += " / " + path_utf8(part);
+            if (!rel.empty() && rel != "." && *rel.begin() != "..")
+                for (const auto& part : rel) where += " / " + path_utf8(part);
         }
         if (!mdb_searching_) {
             left.push_back(" " + pad_right(truncate_str(where, inner), inner) + " ");
@@ -1604,24 +1998,40 @@ std::string App::build_mdb_screen(int W, const char* clear_prefix) const {
     const std::string shown = Milkdrop::instance().preset_path();
     for (int r = 0; r < list_rows; ++r) {
         const int k = mdb_top_ + r;
-        if (k >= n) { left.push_back(std::string(static_cast<size_t>(left_w), ' ')); continue; }
+        if (k >= n) {
+            left.push_back(std::string(static_cast<size_t>(left_w), ' '));
+            continue;
+        }
         const MdbItem& it = mdb_items_[static_cast<size_t>(k)];
         std::string text, sgr = ansi_for(settings_.list_color, false);
         switch (it.kind) {
             case 0: text = "◂ .."; break;
-            case 1: text = "★ Favourites (" + std::to_string(md_favs_.size()) + ")"; sgr = "\x1b[1m" + ansi_for(settings_.header_color, false); break;
-            case 5: text = "\u2714 Recommended (" + it.path + ")"; sgr = "\x1b[1m" + ansi_for(settings_.header_color, false); break;
-            case 6: text = "\u25a4 " + it.name + " (" + it.path + ")"; sgr = "\x1b[1m" + ansi_for(settings_.header_color, false); break;
+            case 1:
+                text = "★ Favourites (" + std::to_string(md_favs_.size()) + ")";
+                sgr = "\x1b[1m" + ansi_for(settings_.header_color, false);
+                break;
+            case 5:
+                text = "\u2714 Recommended (" + it.path + ")";
+                sgr = "\x1b[1m" + ansi_for(settings_.header_color, false);
+                break;
+            case 6:
+                text = "\u25a4 " + it.name + " (" + it.path + ")";
+                sgr = "\x1b[1m" + ansi_for(settings_.header_color, false);
+                break;
             case 2: text = "▸ " + it.name; break;
-            case 3: text = "  " + it.name; break;   // (a search result: its folder follows, grey)
-            default: text = "  " + it.name + "  (file gone)"; sgr = "\x1b[90m"; break;
+            case 3: text = "  " + it.name; break; // (a search result: its folder follows, grey)
+            default:
+                text = "  " + it.name + "  (file gone)";
+                sgr = "\x1b[90m";
+                break;
         }
         const bool fav = (it.kind == 3 && !mdb_in_favs_ && std::find(md_favs_.begin(), md_favs_.end(), it.path) != md_favs_.end());
-        if (fav) text = "★" + text.substr(1);   // (a favourite, also in its own folder)
+        if (fav) text = "★" + text.substr(1); // (a favourite, also in its own folder)
         std::string body = pad_right(truncate_str(text, inner), inner);
-        if (!it.where.empty() && display_width(text) + 4 < inner) {   // the folder of a search result, in the room the name leaves
+        if (!it.where.empty() && display_width(text) + 4 < inner) { // the folder of a search result, in the room the name leaves
             const std::string w = truncate_str("  " + it.where, inner - display_width(text));
-            body = text + (k == mdb_sel_ ? w : "\x1b[90m" + w + "\x1b[0m" + sgr) + std::string(static_cast<size_t>(std::max(0, inner - display_width(text) - display_width(w))), ' ');
+            body = text + (k == mdb_sel_ ? w : "\x1b[90m" + w + "\x1b[0m" + sgr) +
+                std::string(static_cast<size_t>(std::max(0, inner - display_width(text) - display_width(w))), ' ');
         }
         if (k == mdb_sel_) left.push_back(" " + cursor_sgr(settings_.list_cursor_color, settings_.list_cursor_bg_color) + body + "\x1b[0m ");
         else if (it.kind == 3 && it.path == shown) left.push_back(" " + ansi_for(settings_.list_playing_color) + body + "\x1b[0m ");
@@ -1629,10 +2039,16 @@ std::string App::build_mdb_screen(int W, const char* clear_prefix) const {
     }
     std::ostringstream f;
     f << clear_prefix << "\x1b[?25l";
-    const std::string count = !mdb_in_user_.empty() ? std::to_string(mdb_items_.size() > 0 ? mdb_items_.size() - 1 : 0) + " in " + mdb_in_user_ : mdb_in_recs_ ? std::to_string(mdb_items_.size() > 0 ? mdb_items_.size() - 1 : 0) + " recommended" : mdb_in_favs_ ? std::to_string(md_favs_.size()) + " favourites" : std::to_string(Milkdrop::instance().preset_count()) + " presets";
+    const std::string count = !mdb_in_user_.empty() ? std::to_string(mdb_items_.size() > 0 ? mdb_items_.size() - 1 : 0) + " in " + mdb_in_user_
+        : mdb_in_recs_                              ? std::to_string(mdb_items_.size() > 0 ? mdb_items_.size() - 1 : 0) + " recommended"
+        : mdb_in_favs_                              ? std::to_string(md_favs_.size()) + " favourites"
+                                                    : std::to_string(Milkdrop::instance().preset_count()) + " presets";
     const std::string fx_now = milkdrop_look().fx == 0 ? std::string("off") : std::string(video_fx_name(milkdrop_look().fx));
     f << box_top(!mdb_track_.empty() ? "MILKDROP FOR THIS TRACK: " + truncate_str(mdb_track_title_, std::max(10, W - 40))
-                 : mdb_default_ ? "MILKDROP DEFAULT PRESET  " + count : "MILKDROP PRESETS  " + count + "  |  effect: " + fx_now, W, border) << "\n";
+                     : mdb_default_  ? "MILKDROP DEFAULT PRESET  " + count
+                                     : "MILKDROP PRESETS  " + count + "  |  effect: " + fx_now,
+                 W, border)
+      << "\n";
     for (int r = 0; r < ph; ++r) {
         const std::string l = r < static_cast<int>(left.size()) ? left[static_cast<size_t>(r)] : std::string(static_cast<size_t>(left_w), ' ');
         f << bar << l;
@@ -1644,21 +2060,37 @@ std::string App::build_mdb_screen(int W, const char* clear_prefix) const {
     }
     // The commands: two centred rows under the box
     std::string leg1, leg2;
-    if (mdb_typing_) { leg1 = "type to search (fuzzy)  [\u2191\u2193] select"; leg2 = "[ENTER] to the list  [ESC] clear"; }
-    else if (mdb_searching_) { leg1 = "[\u2191\u2193] select  [ENTER] choose  [a] add to favourites  [SHIFT+a] add to a folder"; leg2 = "[f] favourites  [/] search  [ESC/\u2190] clear"; }
-    else if (mdb_in_favs_) { leg1 = "[\u2191\u2193] select  [ENTER] choose  [d] remove from favourites  [SHIFT+u] undo remove"; leg2 = "[SHIFT+a] add to a folder  [/] search  [e] effect  [\u2190] back  [ESC] close"; }
-    else if (!mdb_in_user_.empty()) { leg1 = "[\u2191\u2193] select  [ENTER] choose  [d] remove from this folder  [SHIFT+u] undo remove"; leg2 = "[f] favourites  [SHIFT+a] add to another folder  [/] search  [e] effect  [\u2190] back  [ESC] close"; }
-    else if (!mdb_track_.empty()) { leg1 = "[ENTER] this track's preset  [f] favourites  [a] add to favourites  [SHIFT+a] add to a folder"; leg2 = "[/] search  [e] effect  [g/h] change  [\u2190] up  [ESC] back"; }
-    else if (mdb_default_) { leg1 = "[ENTER] the default preset  [f] favourites  [a] add to favourites  [SHIFT+a] add to a folder"; leg2 = "[/] search  [e] effect  [g/h] change  [\u2190] up  [ESC] back"; }
-    else { leg1 = "[ENTER] choose / open  [f] favourites  [a] add to favourites  [SHIFT+a] add to a folder  [n] new folder"; leg2 = "[d] delete folder  [SHIFT+u] undo delete  [/] search  [e] effect  [\u2190] up  [ESC] close"; }
+    if (mdb_typing_) {
+        leg1 = "type to search (fuzzy)  [\u2191\u2193] select";
+        leg2 = "[ENTER] to the list  [ESC] clear";
+    } else if (mdb_searching_) {
+        leg1 = "[\u2191\u2193] select  [ENTER] choose  [a] add to favourites  [SHIFT+a] add to a folder";
+        leg2 = "[f] favourites  [/] search  [ESC/\u2190] clear";
+    } else if (mdb_in_favs_) {
+        leg1 = "[\u2191\u2193] select  [ENTER] choose  [d] remove from favourites  [SHIFT+u] undo remove";
+        leg2 = "[SHIFT+a] add to a folder  [/] search  [e] effect  [\u2190] back  [ESC] close";
+    } else if (!mdb_in_user_.empty()) {
+        leg1 = "[\u2191\u2193] select  [ENTER] choose  [d] remove from this folder  [SHIFT+u] undo remove";
+        leg2 = "[f] favourites  [SHIFT+a] add to another folder  [/] search  [e] effect  [\u2190] back  [ESC] close";
+    } else if (!mdb_track_.empty()) {
+        leg1 = "[ENTER] this track's preset  [f] favourites  [a] add to favourites  [SHIFT+a] add to a folder";
+        leg2 = "[/] search  [e] effect  [g/h] change  [\u2190] up  [ESC] back";
+    } else if (mdb_default_) {
+        leg1 = "[ENTER] the default preset  [f] favourites  [a] add to favourites  [SHIFT+a] add to a folder";
+        leg2 = "[/] search  [e] effect  [g/h] change  [\u2190] up  [ESC] back";
+    } else {
+        leg1 = "[ENTER] choose / open  [f] favourites  [a] add to favourites  [SHIFT+a] add to a folder  [n] new folder";
+        leg2 = "[d] delete folder  [SHIFT+u] undo delete  [/] search  [e] effect  [\u2190] up  [ESC] close";
+    }
     // like the big video overlay: row 1 sits ON the bottom border line (centred), row 2 below the box in the otherwise empty last terminal row
     f << centred_bottom(settings_, W, truncate_str(leg1, W - 6), border_bottom.empty() ? border : border_bottom);
-    std::string out = clamp_output_rows(f.str(), term_rows_);   // (the clamp would cut a row after the box: row 2 is added behind it)
+    std::string out = clamp_output_rows(f.str(), term_rows_); // (the clamp would cut a row after the box: row 2 is added behind it)
     if (term_rows_ > H) {
         const std::string l2 = truncate_str(leg2, W - 2);
-        out += "\n" + std::string(static_cast<size_t>(std::max(0, (W - display_width(l2)) / 2)), ' ') + (border_bottom.empty() ? border : border_bottom) + l2 + "\x1b[0m";   // (no line break after it: the terminal must not scroll)
+        out += "\n" + std::string(static_cast<size_t>(std::max(0, (W - display_width(l2)) / 2)), ' ') + (border_bottom.empty() ? border : border_bottom) + l2 +
+            "\x1b[0m"; // (no line break after it: the terminal must not scroll)
     }
     return out;
 }
 
-} // namespace muisc
+} // namespace mousiki

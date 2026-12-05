@@ -6,23 +6,37 @@
 #include "video_pipe.h"
 #include "terminal_gfx.h"
 
-using namespace muisc;
+using namespace mousiki;
 
 namespace {
 VideoFrame test_frame(int w, int h, uint32_t seed) {
     VideoFrame f;
-    f.w = w; f.h = h; f.rgb.resize(static_cast<size_t>(w) * h * 3);
+    f.w = w;
+    f.h = h;
+    f.rgb.resize(static_cast<size_t>(w) * h * 3);
     uint32_t s = seed;
-    for (size_t i = 0; i < f.rgb.size(); ++i) { s = s * 1664525u + 1013904223u; f.rgb[i] = static_cast<uint8_t>((s >> 24) / 2 + (i / 3 % static_cast<size_t>(w)) * 255 / static_cast<size_t>(w) / 2); }
+    for (size_t i = 0; i < f.rgb.size(); ++i) {
+        s = s * 1664525u + 1013904223u;
+        f.rgb[i] = static_cast<uint8_t>((s >> 24) / 2 + (i / 3 % static_cast<size_t>(w)) * 255 / static_cast<size_t>(w) / 2);
+    }
     return f;
 }
 
 VideoPicParams params(int fx, bool tc) {
     VideoPicParams p;
-    p.look.fx = fx; p.look.contrast = 10; p.look.colors = 90;
-    p.t = 2.5; p.truecolor = tc; p.round_corners = true;
-    p.vcols = 30; p.vrows = 10; p.trim = 3;
-    p.cut_c = 10; p.cut_r = 6; p.cut_w = 12; p.cut_h = 3;
+    p.look.fx = fx;
+    p.look.contrast = 10;
+    p.look.colors = 90;
+    p.t = 2.5;
+    p.truecolor = tc;
+    p.round_corners = true;
+    p.vcols = 30;
+    p.vrows = 10;
+    p.trim = 3;
+    p.cut_c = 10;
+    p.cut_r = 6;
+    p.cut_w = 12;
+    p.cut_h = 3;
     return p;
 }
 
@@ -30,7 +44,11 @@ VideoPicParams params(int fx, bool tc) {
 bool wait_take(VideoPipe& pipe, const std::string& key, int w, int h, VideoPic& out) {
     const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(10);
     while (std::chrono::steady_clock::now() < end) {
-        if (pipe.take(key, w, h, out.rgb, out.hue, out.level)) { out.w = w; out.h = h; return true; }
+        if (pipe.take(key, w, h, out.rgb, out.hue, out.level)) {
+            out.w = w;
+            out.h = h;
+            return true;
+        }
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
     }
     return false;
@@ -48,12 +66,18 @@ TEST(video_picture_has_round_corners_a_trimmed_edge_and_a_lyric_hole) {
         CHECK_EQ(pic.w, W);
         CHECK_EQ(pic.h, H);
         CHECK_EQ(pic.level.size(), static_cast<size_t>(W) * H);
-        if (tc) { CHECK_EQ(pic.rgb.size(), static_cast<size_t>(W) * H * 3); CHECK(pic.hue.empty()); }
-        else { CHECK_EQ(pic.hue.size(), static_cast<size_t>(W) * H); CHECK(pic.rgb.empty()); }
+        if (tc) {
+            CHECK_EQ(pic.rgb.size(), static_cast<size_t>(W) * H * 3);
+            CHECK(pic.hue.empty());
+        } else {
+            CHECK_EQ(pic.hue.size(), static_cast<size_t>(W) * H);
+            CHECK(pic.rgb.empty());
+        }
         CHECK_EQ(pic.level[0], 0);                                           // the corner is cut round
         CHECK_EQ(pic.level[static_cast<size_t>(H - 1) * W], 0);
         CHECK_EQ(pic.level[static_cast<size_t>(W - p.trim - 1)], 0);         // (the right corner sits left of the trimmed columns)
-        for (int y = 0; y < H; ++y) for (int x = W - p.trim; x < W; ++x) CHECK_EQ(pic.level[static_cast<size_t>(y) * W + x], 0);   // the trim
+        for (int y = 0; y < H; ++y)
+            for (int x = W - p.trim; x < W; ++x) CHECK_EQ(pic.level[static_cast<size_t>(y) * W + x], 0);   // the trim
         CHECK_EQ(pic.level[static_cast<size_t>(H / 2) * W + W / 2 - 40], 255);   // the middle of the picture is there
         const int xa = p.cut_c * W / p.vcols, ya = p.cut_r * H / p.vrows;
         CHECK_EQ(pic.level[static_cast<size_t>(ya) * W + xa], 0);            // the lyric hole
@@ -153,7 +177,9 @@ TEST(video_pipe_switches_to_the_worker_for_heavy_pictures_and_back) {
 TEST(adaptive_picture_uses_at_most_128_colours_that_fit_the_picture) {
     const VideoFrame f = test_frame(320, 180, 7);   // (noise on a ramp: far more than 128 different colours)
     VideoPicParams p;
-    p.adaptive = true; p.vcols = 30; p.vrows = 10;
+    p.adaptive = true;
+    p.vcols = 30;
+    p.vrows = 10;
     VideoPic pic;
     video_make_picture(f, nullptr, p, pic);
     CHECK(pic.own_pal);
@@ -163,9 +189,13 @@ TEST(adaptive_picture_uses_at_most_128_colours_that_fit_the_picture) {
     CHECK(top < 128);
     CHECK(top > 100);   // (the palette is used, not a handful of colours)
     // the palette follows the picture: the mean colour of the pixels that took a palette entry is close to the entry
-    double err = 0; size_t n = 0;
+    double err = 0;
+    size_t n = 0;
     for (size_t i = 0; i < pic.hue.size(); i += 7) {
-        for (int c = 0; c < 3; ++c) { err += std::abs(static_cast<int>(f.rgb[i * 3 + static_cast<size_t>(c)]) - static_cast<int>(pic.pal[pic.hue[i]][static_cast<size_t>(c)])); ++n; }
+        for (int c = 0; c < 3; ++c) {
+            err += std::abs(static_cast<int>(f.rgb[i * 3 + static_cast<size_t>(c)]) - static_cast<int>(pic.pal[pic.hue[i]][static_cast<size_t>(c)]));
+            ++n;
+        }
     }
     CHECK(err / static_cast<double>(n) < 40.0);
 }
@@ -174,9 +204,21 @@ TEST(adaptive_picture_uses_at_most_128_colours_that_fit_the_picture) {
 // there before, the glyphs of the screen behind an overlay, must not shine through between the slices a terminal draws it in).
 TEST(sixel_picture_blanks_its_cells_once_when_it_comes_up_at_a_new_place) {
     GfxFrame f;
-    f.active = true; f.plain = true; f.direct = true; f.fresh = true; f.opaque = true;
-    f.row = 3; f.col = 5; f.cols = 8; f.rows = 4; f.w = 80; f.h = 80; f.out_cw = 10; f.out_ch = 20;
-    f.hue.assign(80 * 80, 5); f.level.assign(80 * 80, 255);
+    f.active = true;
+    f.plain = true;
+    f.direct = true;
+    f.fresh = true;
+    f.opaque = true;
+    f.row = 3;
+    f.col = 5;
+    f.cols = 8;
+    f.rows = 4;
+    f.w = 80;
+    f.h = 80;
+    f.out_cw = 10;
+    f.out_ch = 20;
+    f.hue.assign(80 * 80, 5);
+    f.level.assign(80 * 80, 255);
     const std::string blank(8, ' ');
     const std::string first = gfx_emit(GfxProto::Sixel, f);
     CHECK(first.find(blank) != std::string::npos);                 // new place: the cells are blanked, then the picture is drawn
@@ -189,7 +231,8 @@ TEST(sixel_picture_blanks_its_cells_once_when_it_comes_up_at_a_new_place) {
     CHECK(gfx_emit(GfxProto::Sixel, f).find(blank) == std::string::npos);
     (void)gfx_clear(GfxProto::Sixel, 0);                           // taken away (the overlay closed) and back again
     CHECK(gfx_emit(GfxProto::Sixel, f).find(blank) != std::string::npos);
-    f.opaque = false; f.erase = false;                             // a still picture that stays transparent (the audio book's cover): never blanked
+    f.opaque = false;
+    f.erase = false;                             // a still picture that stays transparent (the audio book's cover): never blanked
     (void)gfx_clear(GfxProto::Sixel, 0);
     CHECK(gfx_emit(GfxProto::Sixel, f).find(blank) == std::string::npos);
 }

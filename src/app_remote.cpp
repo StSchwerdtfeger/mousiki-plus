@@ -32,6 +32,7 @@
 #include "update_check.h"
 #include "ytdlp_update.h"
 #include "open_url.h"
+#include "task_owner.h"
 #include "app_settings_tables.h"
 #include <cstring>
 #include <algorithm>
@@ -62,7 +63,7 @@
 #include <mach-o/dyld.h>
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 
 // ---------------------------------------------------------------------
@@ -80,7 +81,10 @@ bool App::request_mode_switch(int dir) {
     }
     switch_dir_ = dir;
     if (audiobook_ && book_ask_due()) {   // leaving the audio book: the question about a bookmark first
-        book_ask_then(dir > 0 ? "Switching to the next mode" : "Switching to the previous mode", [this]() { switch_mode_ = true; quit_ = true; });
+        book_ask_then(dir > 0 ? "Switching to the next mode" : "Switching to the previous mode", [this]() {
+            switch_mode_ = true;
+            quit_ = true;
+        });
         return true;
     }
     switch_mode_ = true;
@@ -92,7 +96,10 @@ void App::sync_after_radio() {
     settings_.start_mode = read_start_mode();
     {   // the mode switches and their order (the radio's settings change the same lines)
         const ModeConfig mc = read_mode_config();
-        for (int i = 0; i < 3; ++i) { settings_.use_mode[i] = mc.use[i]; settings_.mode_order[i] = mc.order[i]; }
+        for (int i = 0; i < 3; ++i) {
+            settings_.use_mode[i] = mc.use[i];
+            settings_.mode_order[i] = mc.order[i];
+        }
     }
     {   // the AUDIO BOOK PATH (the radio's PATHS tab can change it): a new folder changes what the library lists
         settings_.audiobook_path = read_audiobook_path();
@@ -101,7 +108,10 @@ void App::sync_after_radio() {
     settings_.latin_letters = translit_enabled();   // the radio has its own key for it (same switch)
     settings_.black_background = read_black_background();
     settings_.share_profiles = read_share_profiles();
-    if (settings_.share_profiles && !audiobook_) { VizPrefs v; if (read_player_viz(v)) settings_.take_shared_from(v); }   // the audio book mode keeps its own
+    if (settings_.share_profiles && !audiobook_) {
+        VizPrefs v;
+        if (read_player_viz(v)) settings_.take_shared_from(v);
+    }   // the audio book mode keeps its own
     const RemoteAppConfig rc = read_remote_app();
     settings_.remote_app = rc.enabled;
     settings_.remote_port = rc.port;
@@ -112,7 +122,8 @@ void App::sync_after_radio() {
 }
 
 void App::remote_app_apply() {
-    remote::net::configure({settings_.remote_app, settings_.remote_port, settings_.remote_pin, settings_.remote_hosts, settings_.remote_cli, settings_.remote_shared});
+    remote::net::configure(
+        {settings_.remote_app, settings_.remote_port, settings_.remote_pin, settings_.remote_hosts, settings_.remote_cli, settings_.remote_shared});
 }
 
 // The REMOTE APP overlay, centred on the Settings screen (absolute positions, like the screen itself).
@@ -126,11 +137,13 @@ remote_ui::Style App::settings_overlay_style() const {
     st.value = st.text;
     st.change = ansi_for(settings_.change_text_color, false) + bg_ansi_for(settings_.change_bg_color);
     st.cursor = "\x1b[7m";
-    st.ul = settings_.box_upper_left; st.ur = settings_.box_upper_right;
-    st.ll = settings_.box_lower_left; st.lr = settings_.box_lower_right;
-    st.h = settings_.box_horizontal;  st.v = settings_.box_vertical;
-    if (settings_.border_smooth)
-        st.border_at = [this](float t) { return gradient_ansi(settings_.border_color, settings_.border_color_bottom, t, false); };
+    st.ul = settings_.box_upper_left;
+    st.ur = settings_.box_upper_right;
+    st.ll = settings_.box_lower_left;
+    st.lr = settings_.box_lower_right;
+    st.h = settings_.box_horizontal;
+    st.v = settings_.box_vertical;
+    if (settings_.border_smooth) st.border_at = [this](float t) { return gradient_ansi(settings_.border_color, settings_.border_color_bottom, t, false); };
     return st;
 }
 
@@ -143,6 +156,69 @@ void App::remote_overlay_draw(std::ostringstream& frame, int W) const {
     const int x = std::max(1, (W - w) / 2 + 1), y = std::max(1, (rows - static_cast<int>(lines.size())) / 2 + 1);
     for (size_t i = 0; i < lines.size(); ++i) frame << "\x1b[" << y + static_cast<int>(i) << ";" << x << "H" << lines[i];
     frame << "\x1b[0m";
+}
+
+// The SCROBBLING overlay, centred on the Settings screen like the REMOTE APP overlay.
+void App::scrobble_overlay_draw(std::ostringstream& frame, int W) const {
+    const remote_ui::Style st = settings_overlay_style();
+    const int rows = std::max(10, term_rows_ - 1);
+    int w = 0;
+    const std::vector<std::string> lines = scrobble_ui::build(scrobble_ov_, scrobble::scrobbler().view(), st, W - 2, rows, w);
+    const int x = std::max(1, (W - w) / 2 + 1), y = std::max(1, (rows - static_cast<int>(lines.size())) / 2 + 1);
+    for (size_t i = 0; i < lines.size(); ++i) frame << "\x1b[" << y + static_cast<int>(i) << ";" << x << "H" << lines[i];
+    frame << "\x1b[0m";
+}
+
+void App::scrobble_overlay_key(int key) {
+    scrobble::Scrobbler& sc = scrobble::scrobbler();
+    if (key == kKeyCtrlV) {   // (also a paste by the terminal: handle_key() turns it into CTRL+v with that text)
+        if (scrobble_ui::typing(scrobble_ov_)) scrobble_ui::paste(scrobble_ov_, clipboard_get());
+        return;
+    }
+    const scrobble_ui::Action a = scrobble_ui::key(scrobble_ov_, sc.view(), key, last_key_was_arrow());
+    using A = scrobble_ui::Action;
+    switch (a.kind) {
+        case A::None: break;
+        case A::Close:
+            scrobble_ov_ = scrobble_ui::State{};
+            status_line_ = "scrobbling: changes are saved at once (not with s)";
+            break;
+        case A::LfConnect:
+            sc.lastfm_connect();
+            sc.start(background_tasks());
+            break;
+        case A::LfCancel: sc.lastfm_cancel(); break;
+        case A::LfOpenPage: {
+            const std::string url = sc.view().lf_auth_url;
+            scrobble_ov_.status = !url.empty() && open_url(url, /*quiet=*/true) ? "the page is opening in the browser"
+                                                                                : "no browser could be opened: use the address or the code";
+            break;
+        }
+        case A::LbConnect:
+            sc.listenbrainz_connect(a.text);
+            sc.start(background_tasks());
+            break;
+        case A::Disconnect: sc.disconnect(a.which); break;
+        case A::SetEnabled: sc.set_enabled(a.which, a.on); break;
+        case A::SetNowPlaying: sc.set_now_playing(a.on); break;
+        case A::SetKey:
+            scrobble_ov_.status = sc.set_own_key(a.text, a.text2) ? "own API key saved: [ENTER] on LAST.FM connects with it" : "not a valid key";
+            break;
+        case A::ClearKey: sc.clear_own_key(); break;
+    }
+}
+
+void App::scrobble_poll() {
+    if (audiobook_) return;   // (the music player scrobbles; the audio books and the radio do not)
+    scrobble::Scrobbler& sc = scrobble::scrobbler();
+    const std::string url = sc.take_open_url();   // Last.fm gave a token: the approval page, in the browser
+    if (!url.empty() && !open_url(url, /*quiet=*/true)) scrobble_ov_.status = "no browser could be opened: use the address or the code below";
+    const std::string note = sc.take_note();
+    if (!note.empty()) {
+        status_line_ = note;
+        force_redraw_ = true;
+    }
+    if (scrobble_ov_.open) force_redraw_ = true;   // (the worker's progress shows without a key)
 }
 
 void App::act_cycle_play_mode(int dir) {
@@ -161,7 +237,10 @@ void App::act_wizard_toggle() {
 
 // ---- actions shared by the hotkeys and the remote control ------------------------------------------------------------------
 void App::act_play_pause() {
-    if (has_track_) { if (player_.is_paused()) player_.resume(); else player_.pause(); }
+    if (has_track_) {
+        if (player_.is_paused()) player_.resume();
+        else player_.pause();
+    }
 }
 
 void App::act_volume_change(int delta) {
@@ -184,7 +263,10 @@ void App::act_mute(int how) {   // force volume to 0 without touching the pause 
 }
 
 void App::act_next() {
-    if (audiobook_) { book_step(1); return; }
+    if (audiobook_) {
+        book_step(1);
+        return;
+    }
     // The queue (if any) takes priority, same as auto-advance-on-finish does: its next title in order (only # picks a random
     // one), Queue-then-stop respected via play_next_from_queue() -- a manual skip still always actually skips, though: Repeat/Stop/Queue-then-stop only govern
     // *automatic* advance, not an explicit "next" press.
@@ -193,13 +275,19 @@ void App::act_next() {
 }
 
 void App::act_prev() {
-    if (audiobook_) { book_step(-1); return; }
+    if (audiobook_) {
+        book_step(-1);
+        return;
+    }
     // Relative to what's actually playing (see current_track_list_index()), not the hover cursor. No queue equivalent: a FIFO
     // queue has no well-defined "previous" once an item's been consumed.
     if (settings_.play_mode == 2 && queue_.empty() && has_track_ && (list_source_ == ListSource::Local || list_source_ == ListSource::Online)) {
         // Shuffle: the list entry above the track that plays is no "previous" -- the track heard before is. More than 3 s into a track,
         // Previous starts the track again (as in most players).
-        if (player_.poll_elapsed() > 3.0) { player_.seek_relative(-player_.poll_elapsed()); return; }
+        if (player_.poll_elapsed() > 3.0) {
+            player_.seek_relative(-player_.poll_elapsed());
+            return;
+        }
         while (!prev_trail_.empty()) {
             const std::string key = prev_trail_.back();
             prev_trail_.pop_back();
@@ -214,7 +302,7 @@ void App::act_prev() {
                 return;
             }
         }
-        player_.seek_relative(-player_.poll_elapsed());   // nothing heard before: this track again
+        player_.seek_relative(-player_.poll_elapsed()); // nothing heard before: this track again
         return;
     }
     play_relative(-1);
@@ -224,53 +312,70 @@ void App::act_prev() {
 // command pane) runs for the commands they share.
 void App::remote_apply(const remote::Command& c) {
     const std::string& n = c.name;
-    if (n == "cli") { cli_run(c.arg, c.from_net ? cli::Origin::Network : cli::Origin::Remote, c.id); force_redraw_ = true; return; }   // a command line (text) from outside
+    if (n == "cli") {
+        cli_run(c.arg, c.from_net ? cli::Origin::Network : cli::Origin::Remote, c.id);
+        force_redraw_ = true;
+        return;
+    } // a command line (text) from outside
     if (n == "play-pause") act_play_pause();
-    else if (n == "play") { if (has_track_ && player_.is_paused()) player_.resume(); }
-    else if (n == "pause" || n == "stop") { if (has_track_ && !player_.is_paused()) player_.pause(); }
-    else if (n == "next") { if (audiobook_) book_step(1, true); else act_next(); }
-    else if (n == "prev") { if (audiobook_) book_step(-1, true); else act_prev(); }
-    else if (n == "shuffle") { if (audiobook_) status_line_ = "no shuffle in the audio book mode"; else if (!queue_.empty()) play_next_from_queue(true); else play_relative_random(); }
-    else if (n == "volume-up") act_volume_change(static_cast<int>(remote::number(c.arg, 5)));
+    else if (n == "play") {
+        if (has_track_ && player_.is_paused()) player_.resume();
+    } else if (n == "pause" || n == "stop") {
+        if (has_track_ && !player_.is_paused()) player_.pause();
+    } else if (n == "next") {
+        if (audiobook_) book_step(1, true);
+        else act_next();
+    } else if (n == "prev") {
+        if (audiobook_) book_step(-1, true);
+        else act_prev();
+    } else if (n == "shuffle") {
+        if (audiobook_) status_line_ = "no shuffle in the audio book mode";
+        else if (!queue_.empty()) play_next_from_queue(true);
+        else play_relative_random();
+    } else if (n == "volume-up") act_volume_change(static_cast<int>(remote::number(c.arg, 5)));
     else if (n == "volume-down") act_volume_change(-static_cast<int>(remote::number(c.arg, 5)));
     else if (n == "volume") {
         if (has_track_) {
             const int v = static_cast<int>(remote::number(c.arg, player_.volume()));
             player_.set_volume(std::clamp((!c.arg.empty() && (c.arg[0] == '+' || c.arg[0] == '-')) ? player_.volume() + v : v, 0, 100));
         }
-    }
-    else if (n == "mute") act_mute(1);
+    } else if (n == "mute") act_mute(1);
     else if (n == "unmute") act_mute(0);
     else if (n == "toggle-mute") act_mute(-1);
-    else if (n == "seek") { if (has_track_) player_.seek_relative(remote::number(c.arg, 0.0)); }
-    else if (n == "playback-mode") act_cycle_play_mode();
+    else if (n == "seek") {
+        if (has_track_) player_.seek_relative(remote::number(c.arg, 0.0));
+    } else if (n == "playback-mode") act_cycle_play_mode();
     else if (n == "wizard") act_wizard_toggle();
     else if (n == "remote-view") {
         phone_->view = remote::number(c.arg, 0) > 0.5 ? 1 : 0;
         phone_->note.clear();
         phone_->clear_armed = {};
-        if (phone_->view == 1 && audiobook_) phone_book_reveal();   // the library tree opens at the book that is open
-        else if (phone_->view == 1) {   // the local list opens on the page of the playing title
+        if (phone_->view == 1 && audiobook_) phone_book_reveal(); // the library tree opens at the book that is open
+        else if (phone_->view == 1) { // the local list opens on the page of the playing title
             int cols = 44, rows = 44;
             remote::net::screen_wanted(cols, rows);
             int per = 0, per2 = 0;
             remote::net::phone_lists_rows(rows, per, per2);
             int at = -1;
             if (has_track_ && current_.is_local)
-                for (size_t i = 0; i < local_view_.size(); ++i) if (local_view_[i].path == current_.path) { at = static_cast<int>(i); break; }
+                for (size_t i = 0; i < local_view_.size(); ++i)
+                    if (local_view_[i].path == current_.path) {
+                        at = static_cast<int>(i);
+                        break;
+                    }
             phone_->page = at >= 0 ? at / per : 0;
             phone_->page2 = 0;
             phone_->focus = 0;
         }
-    }
-    else if (n == "remote-focus") { phone_->focus = remote::number(c.arg, 0) > 0.5 ? 1 : 0; }
-    else if (n == "remote-scroll") {   // a whole page of the pane in focus
+    } else if (n == "remote-focus") {
+        phone_->focus = remote::number(c.arg, 0) > 0.5 ? 1 : 0;
+    } else if (n == "remote-scroll") { // a whole page of the pane in focus
         int cols = 44, rows = 44;
         remote::net::screen_wanted(cols, rows);
         int per = 0, per2 = 0;
         remote::net::phone_lists_rows(rows, per, per2);
         const int step = static_cast<int>(remote::number(c.arg, 0));
-        if (audiobook_) {   // one pane: the whole library tree
+        if (audiobook_) { // one pane: the whole library tree
             const int pages = std::max(1, (static_cast<int>(phone_book_rows().size()) + per + per2 - 2) / std::max(1, per + per2 - 1));
             phone_->page = std::clamp(phone_->page + step, 0, pages - 1);
         } else if (phone_->focus == 0) {
@@ -280,15 +385,14 @@ void App::remote_apply(const remote::Command& c) {
             const int pages = std::max(1, (static_cast<int>(playlist_summaries().size()) + per2 - 1) / per2);
             phone_->page2 = std::clamp(phone_->page2 + step, 0, pages - 1);
         }
-    }
-    else if (n == "book-open" || (n == "track" && audiobook_)) {   // the phone's library tree (1 = its first row)
+    } else if (n == "book-open" || (n == "track" && audiobook_)) { // the phone's library tree (1 = its first row)
         const std::vector<FoRow> rows = phone_book_rows();
         const int k = static_cast<int>(remote::number(c.arg, 0)) - 1;
         if (k >= 0 && k < static_cast<int>(rows.size())) {
             const FoRow& r = rows[static_cast<size_t>(k)];
-            if (r.is_dir) {   // a folder opens / closes
+            if (r.is_dir) { // a folder opens / closes
                 if (!phone_->book_open.erase(r.path)) phone_->book_open.insert(r.path);
-            } else if (book_open_dir(path_utf8(path_from_utf8(r.path).parent_path()))) {   // a chapter plays from its start (no questions)
+            } else if (book_open_dir(path_utf8(path_from_utf8(r.path).parent_path()))) { // a chapter plays from its start (no questions)
                 for (size_t i = 0; i < chapters_.size(); ++i)
                     if (path_utf8(chapters_[i].path) == r.path) {
                         book_automark_tick(true);
@@ -299,12 +403,11 @@ void App::remote_apply(const remote::Command& c) {
                     }
             } else phone_->note = "that book is no longer in the library";
         }
-    }
-    else if (n == "track") {   // the phone's local list: play that title (1 = the first title of the list)
+    } else if (n == "track") { // the phone's local list: play that title (1 = the first title of the list)
         const int k = static_cast<int>(remote::number(c.arg, 0)) - 1;
         if (k >= 0 && k < static_cast<int>(local_view_.size())) {
             const LocalTrack t = local_view_[static_cast<size_t>(k)];
-            if (list_source_ == ListSource::Local) {   // the main list follows
+            if (list_source_ == ListSource::Local) { // the main list follows
                 selected_ = k;
                 if (selected_ >= scroll_ + list_nav_rows()) scroll_ = selected_ - list_nav_rows() + 1;
                 if (selected_ < scroll_) scroll_ = selected_;
@@ -312,8 +415,7 @@ void App::remote_apply(const remote::Command& c) {
             start_local_track(t);
             phone_->note = "playing " + t.title;
         }
-    }
-    else if (n == "clear-queue") {   // the phone taps twice (arg 0 arms, 1 clears); the command line clears at once
+    } else if (n == "clear-queue") { // the phone taps twice (arg 0 arms, 1 clears); the command line clears at once
         if (queue_.empty()) phone_->note = "the queue is empty";
         else if (c.arg == "0") {
             phone_->clear_armed = std::chrono::steady_clock::now();
@@ -325,18 +427,19 @@ void App::remote_apply(const remote::Command& c) {
             phone_->note = "queue cleared (" + std::to_string(was) + (was == 1 ? " title)" : " titles)");
             status_line_ = phone_->note;
         }
-    }
-    else if (n == "playlist") {   // the phone's PLAYLISTS list (1 = the first playlist in A-Z order)
+    } else if (n == "playlist") { // the phone's PLAYLISTS list (1 = the first playlist in A-Z order)
         const std::vector<PlaylistSummary> pls = playlist_summaries();
         const int k = static_cast<int>(remote::number(c.arg, 0)) - 1;
         if (k >= 0 && k < static_cast<int>(pls.size())) {
             const bool idle = !has_track_;
             phone_->note = queue_playlist(pls[static_cast<size_t>(k)].name);
             status_line_ = phone_->note;
-            if (idle && !queue_.empty()) { play_next_from_queue(); phone_->note += " -- playing"; }
+            if (idle && !queue_.empty()) {
+                play_next_from_queue();
+                phone_->note += " -- playing";
+            }
         }
-    }
-    else if (n == "switch-mode") request_mode_switch(remote::number(c.arg, 1) < 0 ? -1 : 1);   // (-1: the previous mode)
+    } else if (n == "switch-mode") request_mode_switch(remote::number(c.arg, 1) < 0 ? -1 : 1); // (-1: the previous mode)
     else if (n == "quit") quit_ = true;
     // "live" belongs to the radio: ignored here
     force_redraw_ = true;
@@ -344,7 +447,7 @@ void App::remote_apply(const remote::Command& c) {
 
 // A late answer about yt-dlp (`update`, the panel's [u]): the status line (which the Settings screen shows) and the command line's list.
 void App::ytdlp_answer(const std::string& msg) {
-    status_line_ = msg;   // (the console log has it already: ytdlp_update writes its answers itself)
+    status_line_ = msg; // (the console log has it already: ytdlp_update writes its answers itself)
     cli_out_.push_back("  " + msg);
     while (cli_out_.size() > 200) cli_out_.pop_front();
     force_redraw_ = true;
@@ -352,28 +455,31 @@ void App::ytdlp_answer(const std::string& msg) {
 
 // Commands from `mousiki --cmd ...` and the status file for `mousiki --status`. Called every frame.
 void App::remote_poll() {
-    const char* const mode_name = audiobook_ ? "audiobook" : "player";   // (the audio book is its own mode for the remote app)
+    const char* const mode_name = audiobook_ ? "audiobook" : "player"; // (the audio book is its own mode for the remote app)
     remote::tick(mode_name);
     cli_tick();
-    {   // the answer of a manual check ("Check Update" in Settings): one line on the settings screen
+    scrobble_poll();
+    { // the answer of a manual check ("Check Update" in Settings): one line on the settings screen
         update_check::CheckResult cr;
         if (update_check::take_check_result(cr)) {
             std::string v = cr.latest;
             while (!v.empty() && (v[0] == 'v' || v[0] == 'V')) v.erase(0, 1);
             if (!cr.ok) status_line_ = "could not check for a newer release: " + cr.error;
             else if (cr.newer) {
-                status_line_ = "a newer release is out: Mousiki " + v + " (you have " + cr.current + "): " + update_check::release_url({cr.latest, cr.current, cr.url});
+                status_line_ =
+                    "a newer release is out: Mousiki " + v + " (you have " + cr.current + "): " + update_check::release_url({cr.latest, cr.current, cr.url});
                 // the same popup as at start-up ([o] release page, [ESC] close); it waits for the main screen, so it opens
                 // when Settings is left (leaving Settings with ESC discards unsaved changes, so it is not forced open)
                 update_kind_ = 0;
-                update_latest_ = cr.latest; update_current_ = cr.current; update_url_ = update_check::release_url({cr.latest, cr.current, cr.url});
+                update_latest_ = cr.latest;
+                update_current_ = cr.current;
+                update_url_ = update_check::release_url({cr.latest, cr.current, cr.url});
                 update_pending_ = true;
-            }
-            else status_line_ = "Mousiki " + cr.current + " is the newest release (checked just now)";
+            } else status_line_ = "Mousiki " + cr.current + " is the newest release (checked just now)";
             force_redraw_ = true;
         }
     }
-    {   // yt-dlp: the answers of `update` / `update yt-dlp` (status line, log, the command line's list)
+    { // yt-dlp: the answers of `update` / `update yt-dlp` (status line, log, the command line's list)
         ytdlp_update::Status ys;
         if (ytdlp_update::take_check(ys)) {
             ytdlp_answer(ytdlp_update::describe(ys) + (ytdlp_update::recommended(ys) ? "  -- type  update yt-dlp" : std::string()));
@@ -381,14 +487,16 @@ void App::remote_poll() {
         ytdlp_update::Result yr;
         if (ytdlp_update::take_update(yr)) ytdlp_answer(yr.message);
     }
-    {   // "a newer version is out": once; the popup waits until the main screen is showing
+    { // "a newer version is out": once; the popup waits until the main screen is showing
         update_check::Notice n;
         if (!update_pending_ && update_check::take(n)) {
             update_kind_ = 0;
-            update_latest_ = n.latest; update_current_ = n.current; update_url_ = update_check::release_url(n);
+            update_latest_ = n.latest;
+            update_current_ = n.current;
+            update_url_ = update_check::release_url(n);
             update_pending_ = true;
         }
-        std::string ytdlp_note;   // (an old yt-dlp: the same popup, once per newest release; it waits behind a Mousiki notice)
+        std::string ytdlp_note; // (an old yt-dlp: the same popup, once per newest release; it waits behind a Mousiki notice)
         if (!update_pending_ && mode_ == Mode::Browse && !meta_->save.active && ytdlp_update::take_notice(ytdlp_note)) {
             update_kind_ = 1;
             update_note_ = ytdlp_note;
@@ -401,23 +509,35 @@ void App::remote_poll() {
         }
     }
     for (const remote::Command& c : remote::poll()) remote_apply(c);
-    phone_publish();   // the remote app's screen, when a phone asks for it
+    phone_publish(); // the remote app's screen, when a phone asks for it
     const TrackMetadata md = has_track_ ? display_metadata() : TrackMetadata{};
     char pos[32], dur[32];
     std::snprintf(pos, sizeof pos, "%.1f", has_track_ ? player_.poll_elapsed() : 0.0);
     std::snprintf(dur, sizeof dur, "%zu", has_track_ ? total_sec_ : static_cast<size_t>(0));
     char spd[16];
     std::snprintf(spd, sizeof spd, "%.2f", player_.speed());
-    remote::publish_status({{"mode", mode_name},
-                            {"state", !has_track_ ? "stopped" : player_.is_paused() ? "paused" : muted_ ? "muted" : "playing"},
-                            {"title", has_track_ ? md.name : std::string()},
-                            {"artist", has_track_ && md.artist != "-" ? md.artist : std::string()},
-                            {"album", has_track_ && md.album != "-" ? md.album : std::string()},
-                            {"position_sec", pos}, {"duration_sec", dur}, {"speed", spd},
-                            {"volume", std::to_string(player_.volume())}, {"muted", muted_ ? "yes" : "no"}, {"queue_len", std::to_string(queue_.size())},
-                            {"playback_mode", play_mode_name(settings_.play_mode)},
-                            {"library_tracks", std::to_string(all_local_tracks_.size())},   // (the startup scan is done before the first status: this is what it found)
-                            {"library_check", !lc_ || !lc_->job ? "idle" : lc_->job->finished.load() ? "done" : "running"}});   // the Messy Library? check (performance runs wait for it)
+    remote::publish_status(
+        {{"mode", mode_name},
+         {"state",
+          !has_track_               ? "stopped"
+              : player_.is_paused() ? "paused"
+              : muted_              ? "muted"
+                                    : "playing"},
+         {"title", has_track_ ? md.name : std::string()},
+         {"artist", has_track_ && md.artist != "-" ? md.artist : std::string()},
+         {"album", has_track_ && md.album != "-" ? md.album : std::string()},
+         {"position_sec", pos},
+         {"duration_sec", dur},
+         {"speed", spd},
+         {"volume", std::to_string(player_.volume())},
+         {"muted", muted_ ? "yes" : "no"},
+         {"queue_len", std::to_string(queue_.size())},
+         {"playback_mode", play_mode_name(settings_.play_mode)},
+         {"library_tracks", std::to_string(all_local_tracks_.size())}, // (the startup scan is done before the first status: this is what it found)
+         {"library_check",
+          !lc_ || !lc_->job               ? "idle"
+              : lc_->job->finished.load() ? "done"
+                                          : "running"}}); // the Messy Library? check (performance runs wait for it)
 }
 
 
@@ -436,7 +556,8 @@ std::vector<App::FoRow> App::phone_book_rows() const {
         out.push_back(r);
         if (!r.expanded) return;
         const auto sd = fo_->subdirs.find(d);
-        if (sd != fo_->subdirs.end()) for (const auto& x : sd->second) emit(x, depth + 1);
+        if (sd != fo_->subdirs.end())
+            for (const auto& x : sd->second) emit(x, depth + 1);
         const auto f = fo_->files.find(d);
         if (f != fo_->files.end())
             for (const auto& file : f->second) {
@@ -475,12 +596,15 @@ void App::phone_book_reveal() {
     const int page_rows = std::max(1, per + per2 - 1);
     const std::vector<FoRow> v = phone_book_rows();
     for (size_t i = 0; i < v.size(); ++i)
-        if (v[i].path == book_->dir) { phone_->page = static_cast<int>(i) / page_rows; break; }
+        if (v[i].path == book_->dir) {
+            phone_->page = static_cast<int>(i) / page_rows;
+            break;
+        }
 }
 
-} // namespace muisc
+} // namespace mousiki
 
-namespace muisc {
+namespace mousiki {
 // The seek keys: the << or >> button's bottom border lights up for a moment (see build_progress_panel), so a run of
 // seeks shows which way it goes. Each press extends the moment.
 void App::seek_flash(int dir) {
@@ -488,4 +612,4 @@ void App::seek_flash(int dir) {
     seek_flash_until_ = std::chrono::steady_clock::now() + std::chrono::milliseconds(700);
     force_redraw_ = true;
 }
-}  // namespace muisc
+} // namespace mousiki

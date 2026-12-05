@@ -7,13 +7,14 @@
 #include "creator.h"
 #include "test_framework.h"
 
-using namespace muisc::creator;
+using namespace mousiki::creator;
 
 namespace {
 
 Gray blank(int w, int h, uint8_t v = 0) {
     Gray g;
-    g.w = w; g.h = h;
+    g.w = w;
+    g.h = h;
     g.px.assign(static_cast<size_t>(w) * static_cast<size_t>(h), v);
     return g;
 }
@@ -84,7 +85,8 @@ TEST(creator_text_picture) {
     const Gray t = gray_from_text("Hi", 4);
     CHECK(!t.empty());
     int lit = 0;
-    for (uint8_t v : t.px) if (v) ++lit;
+    for (uint8_t v : t.px)
+        if (v) ++lit;
     CHECK(lit > 20);
     CHECK(gray_from_text("").empty());
     const Gray two = gray_from_text("A\nB", 4);
@@ -138,7 +140,8 @@ TEST(creator_fit_order_limit) {
     CHECK_EQ(paths.size(), static_cast<size_t>(2));
     fit_to_unit(paths, 0.9f);
     float mx = 0;
-    for (const auto& p : paths) for (const auto& q : p.pts) mx = std::max({mx, std::fabs(q.x), std::fabs(q.y)});
+    for (const auto& p : paths)
+        for (const auto& q : p.pts) mx = std::max({mx, std::fabs(q.x), std::fabs(q.y)});
     CHECK_NEAR(mx, 0.9, 0.001);
     paths = order_paths(paths);
     CHECK_EQ(paths.size(), static_cast<size_t>(2));
@@ -165,7 +168,8 @@ TEST(creator_xy_frame) {
     double mn = 1e9, mx = 0;
     for (size_t k = 1; k < 399; ++k) {
         const double d = std::hypot(f[2 * k] - f[2 * k - 2], f[2 * k + 1] - f[2 * k - 1]);
-        mn = std::min(mn, d); mx = std::max(mx, d);
+        mn = std::min(mn, d);
+        mx = std::max(mx, d);
     }
     CHECK(mx < mn * 3 + 0.01);
 }
@@ -220,7 +224,8 @@ TEST(creator_spectrogram_sound) {
     Gray g = blank(120, 60);
     for (int x = 0; x < 120; ++x) {
         const int y = 59 - x / 2;
-        for (int d = -1; d <= 1; ++d) if (y + d >= 0 && y + d < 60) g.px[static_cast<size_t>(y + d) * 120 + static_cast<size_t>(x)] = 255;
+        for (int d = -1; d <= 1; ++d)
+            if (y + d >= 0 && y + d < 60) g.px[static_cast<size_t>(y + d) * 120 + static_cast<size_t>(x)] = 255;
     }
     SpecOptions o;
     o.seconds = 8.0;
@@ -273,7 +278,10 @@ TEST(creator_spectrogram_silence_and_polyphony) {
     o.polyphony = 4;
     CHECK(render_spectrogram_sound(blank(40, 40, 255), o, s));
     float peak = 0;
-    for (float v : s.l) { CHECK(std::isfinite(v)); peak = std::max(peak, std::fabs(v)); }
+    for (float v : s.l) {
+        CHECK(std::isfinite(v));
+        peak = std::max(peak, std::fabs(v));
+    }
     CHECK(peak <= 1.0f);
 }
 
@@ -291,7 +299,10 @@ TEST(creator_wav_roundtrip) {
     mt::TempHome home;
     Stereo s;
     s.rate = 8000;
-    for (int i = 0; i < 100; ++i) { s.l.push_back(i / 100.0f); s.r.push_back(-i / 100.0f); }
+    for (int i = 0; i < 100; ++i) {
+        s.l.push_back(i / 100.0f);
+        s.r.push_back(-i / 100.0f);
+    }
     const std::string path = (home.path() / "t.wav").string();
     std::string err;
     CHECK(write_wav16(path, s, &err));
@@ -302,7 +313,9 @@ TEST(creator_wav_roundtrip) {
     CHECK_EQ(d.size(), static_cast<size_t>(44 + 400));
     CHECK(d.substr(0, 4) == "RIFF");
     CHECK(d.substr(8, 4) == "WAVE");
-    auto s16 = [&](size_t at) { return static_cast<int16_t>(static_cast<uint16_t>(static_cast<unsigned char>(d[at]) | (static_cast<unsigned char>(d[at + 1]) << 8))); };
+    auto s16 = [&](size_t at) {
+        return static_cast<int16_t>(static_cast<uint16_t>(static_cast<unsigned char>(d[at]) | (static_cast<unsigned char>(d[at + 1]) << 8)));
+    };
     CHECK_EQ(static_cast<int>(s16(44 + 50 * 4)), static_cast<int>(std::lround(0.5 * 32767)));
     CHECK_EQ(static_cast<int>(s16(44 + 50 * 4 + 2)), -static_cast<int>(std::lround(0.5 * 32767)));
     Stereo back;
@@ -326,13 +339,16 @@ TEST(creator_folder_is_left_out_of_the_library) {
     std::filesystem::create_directories(music / "album");
     Stereo s;
     s.rate = 8000;
-    for (int i = 0; i < 80; ++i) { s.l.push_back(0.1f); s.r.push_back(0.1f); }
+    for (int i = 0; i < 80; ++i) {
+        s.l.push_back(0.1f);
+        s.r.push_back(0.1f);
+    }
     CHECK(write_wav16((music / "album" / "song.wav").string(), s));
     CHECK(write_wav16((music / "creator" / "text_scope.wav").string(), s));
-    muisc::LocalSource src;
+    mousiki::LocalSource src;
     auto count = [&]() { return src.scan({music.string()}).size(); };
     CHECK_EQ(count(), static_cast<size_t>(2));                       // not marked yet: both are listed
-    std::ofstream((music / "creator" / muisc::kCreatorMarker).string()) << "x";
+    std::ofstream((music / "creator" / mousiki::kCreatorMarker).string()) << "x";
     const auto tracks = src.scan({music.string()});
     CHECK_EQ(tracks.size(), static_cast<size_t>(1));                 // the creator's file is gone from the library
     CHECK(tracks[0].title == "song");
@@ -341,10 +357,13 @@ TEST(creator_folder_is_left_out_of_the_library) {
 #include "mic_capture.h"
 
 TEST(mic_ring_keeps_order_wraps_and_counts_drops) {
-    muisc::StereoRing ring(8);
+    mousiki::StereoRing ring(8);
     CHECK_EQ(ring.capacity(), static_cast<size_t>(8));
     float a[10], out[20];
-    for (int i = 0; i < 5; ++i) { a[2 * i] = static_cast<float>(i); a[2 * i + 1] = -static_cast<float>(i); }
+    for (int i = 0; i < 5; ++i) {
+        a[2 * i] = static_cast<float>(i);
+        a[2 * i + 1] = -static_cast<float>(i);
+    }
     CHECK_EQ(ring.write(a, 5), static_cast<size_t>(5));
     CHECK_EQ(ring.available(), static_cast<size_t>(5));
     CHECK_EQ(ring.read(out, 3), static_cast<size_t>(3));
@@ -366,32 +385,47 @@ TEST(mic_ring_keeps_order_wraps_and_counts_drops) {
 }
 
 TEST(mic_capture_without_a_device_fails_cleanly) {
-    muisc::MicCapture mic;
+    mousiki::MicCapture mic;
     CHECK(!mic.running());
     std::vector<float> v;
     CHECK_EQ(mic.read(v), static_cast<size_t>(0));
     std::string err;
     const bool ok = mic.start(44100, err);      // a build machine usually has no microphone: either way no crash
-    if (ok) { CHECK(mic.running()); CHECK(mic.rate() >= 8000); mic.stop(); CHECK(!mic.running()); }
-    else CHECK(!err.empty());
+    if (ok) {
+        CHECK(mic.running());
+        CHECK(mic.rate() >= 8000);
+        mic.stop();
+        CHECK(!mic.running());
+    } else CHECK(!err.empty());
 }
 
 TEST(wav_reader_rejects_chunk_sizes_larger_than_the_file) {
     mt::TempHome home;
     const std::string path = (home.path() / "evil.wav").string();
-    auto put32 = [](std::string& s, uint32_t v) { for (int i = 0; i < 4; ++i) s += static_cast<char>((v >> (8 * i)) & 255); };
-    auto put16 = [](std::string& s, uint32_t v) { s += static_cast<char>(v & 255); s += static_cast<char>((v >> 8) & 255); };
+    auto put32 = [](std::string& s, uint32_t v) {
+        for (int i = 0; i < 4; ++i) s += static_cast<char>((v >> (8 * i)) & 255);
+    };
+    auto put16 = [](std::string& s, uint32_t v) {
+        s += static_cast<char>(v & 255);
+        s += static_cast<char>((v >> 8) & 255);
+    };
     // a header that promises a 4 GB data chunk but holds only 4 samples must neither crash nor allocate 4 GB
     std::string w = "RIFF";
     put32(w, 0xFFFFFFFFu);
     w += "WAVEfmt ";
-    put32(w, 16); put16(w, 1); put16(w, 1); put32(w, 44100); put32(w, 88200); put16(w, 2); put16(w, 16);
+    put32(w, 16);
+    put16(w, 1);
+    put16(w, 1);
+    put32(w, 44100);
+    put32(w, 88200);
+    put16(w, 2);
+    put16(w, 16);
     w += "data";
     put32(w, 0xFFFFFFFFu);
     for (int i = 0; i < 4; ++i) put16(w, 1000);
     { std::ofstream(path, std::ios::binary) << w; }
-    muisc::creator::Stereo s;
-    CHECK(muisc::creator::read_wav16(path, s));
+    mousiki::creator::Stereo s;
+    CHECK(mousiki::creator::read_wav16(path, s));
     CHECK_EQ(s.l.size(), static_cast<size_t>(4));
     // a fmt chunk bigger than the file is refused
     std::string bad = "RIFF";
@@ -399,29 +433,41 @@ TEST(wav_reader_rejects_chunk_sizes_larger_than_the_file) {
     bad += "WAVEfmt ";
     put32(bad, 0x7FFFFFFFu);
     { std::ofstream(path, std::ios::binary) << bad; }
-    CHECK(!muisc::creator::read_wav16(path, s));
+    CHECK(!mousiki::creator::read_wav16(path, s));
     // an unknown chunk that claims more than the file holds ends the read
     std::string skip = "RIFF";
     put32(skip, 100);
     skip += "WAVEJUNK";
     put32(skip, 0xFFFFFFF0u);
     { std::ofstream(path, std::ios::binary) << skip; }
-    CHECK(!muisc::creator::read_wav16(path, s));
+    CHECK(!mousiki::creator::read_wav16(path, s));
 }
 
 
 TEST(creator_reads_a_16_bit_wav_in_the_extensible_format) {
     mt::TempHome home;
-    auto le32 = [](uint32_t v) { std::string s; for (int i = 0; i < 4; ++i) s += static_cast<char>((v >> (8 * i)) & 0xFF); return s; };
-    auto le16 = [](uint32_t v) { std::string s; s += static_cast<char>(v & 0xFF); s += static_cast<char>((v >> 8) & 0xFF); return s; };
-    std::string fmt = le16(0xFFFE) + le16(2) + le32(44100) + le32(44100 * 4) + le16(4) + le16(16) + le16(22) + le16(16) + le32(3) +
-                      le16(1) + std::string("\x00\x00\x00\x00\x10\x00\x80\x00\x00\xAA\x00\x38\x9B\x71", 14);   // sub-format: PCM
+    auto le32 = [](uint32_t v) {
+        std::string s;
+        for (int i = 0; i < 4; ++i) s += static_cast<char>((v >> (8 * i)) & 0xFF);
+        return s;
+    };
+    auto le16 = [](uint32_t v) {
+        std::string s;
+        s += static_cast<char>(v & 0xFF);
+        s += static_cast<char>((v >> 8) & 0xFF);
+        return s;
+    };
+    std::string fmt = le16(0xFFFE) + le16(2) + le32(44100) + le32(44100 * 4) + le16(4) + le16(16) + le16(22) + le16(16) + le32(3) + le16(1) +
+        std::string("\x00\x00\x00\x00\x10\x00\x80\x00\x00\xAA\x00\x38\x9B\x71", 14);   // sub-format: PCM
     std::string pcm(400, '\x10');
     std::string body = "WAVE" + std::string("fmt ") + le32(static_cast<uint32_t>(fmt.size())) + fmt + "data" + le32(static_cast<uint32_t>(pcm.size())) + pcm;
     const std::string path = (home.path() / "ext.wav").string();
-    { std::ofstream f(path, std::ios::binary); f << "RIFF" << le32(static_cast<uint32_t>(body.size())) << body; }
-    muisc::creator::Stereo s;
-    CHECK(muisc::creator::read_wav16(path, s));
+    {
+        std::ofstream f(path, std::ios::binary);
+        f << "RIFF" << le32(static_cast<uint32_t>(body.size())) << body;
+    }
+    mousiki::creator::Stereo s;
+    CHECK(mousiki::creator::read_wav16(path, s));
     CHECK_EQ(s.rate, 44100);
     CHECK_EQ(s.l.size(), static_cast<size_t>(100));
 }

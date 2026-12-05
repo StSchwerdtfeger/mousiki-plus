@@ -17,21 +17,16 @@
 #include <sstream>
 #include <system_error>
 
-namespace muisc {
+namespace mousiki {
 
-static std::string to_upper(std::string s) {
-    return ascii_upper_str(std::move(s));
-}
+static std::string to_upper(std::string s) { return ascii_upper_str(std::move(s)); }
 
 double probe_duration_seconds(const fs::path& file) {
-    ProcResult r = run_capture({"ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
-                                path_utf8(file)});
+    ProcResult r = run_capture({"ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path_utf8(file)});
     if (r.out.empty()) return -1.0;
     try {
         return std::stod(r.out);
-    } catch (...) {
-        return -1.0;
-    }
+    } catch (...) { return -1.0; }
 }
 
 static RowMeta probe_row_meta_impl(const fs::path& file) {
@@ -47,8 +42,8 @@ static RowMeta probe_row_meta_impl(const fs::path& file) {
     // ffmpeg-muxed .ogg/.opus files: format_tags is empty, stream_tags
     // has everything). Keeping format_tags too covers everything else
     // (MP3, FLAC, M4A, ...), where it's the one that's populated.
-    ProcResult r = run_capture({"ffprobe", "-v", "error",
-                                "-show_entries", "format=duration:format_tags=artist,title,album,date,genre,mousiki_id:stream_tags=artist,title,album,date,genre,mousiki_id",
+    ProcResult r = run_capture({"ffprobe", "-v", "error", "-show_entries",
+                                "format=duration:format_tags=artist,title,album,date,genre,mousiki_id:stream_tags=artist,title,album,date,genre,mousiki_id",
                                 "-of", "default=noprint_wrappers=1", path_utf8(file)});
     // A real probe attempt happened either way -- mark it resolved even on
     // an empty/failed result so callers don't keep retrying an untagged or
@@ -79,7 +74,7 @@ static RowMeta probe_row_meta_impl(const fs::path& file) {
         if (val.empty()) continue;
 
         if (key == "duration") {
-            if (const auto n_ = muisc::parse_double(val)) { rm.duration_sec = *n_; }
+            if (const auto n_ = mousiki::parse_double(val)) { rm.duration_sec = *n_; }
         } else if (key == "TAG:artist") {
             // First-wins: with stream_tags also requested, a file with
             // several streams (e.g. an attached-picture "video" stream
@@ -102,14 +97,17 @@ static RowMeta probe_row_meta_impl(const fs::path& file) {
             // ffprobe just reports whatever it found, so keep only the
             // leading 4-digit year. Same rule probe_metadata() applies to
             // its own md.year, so the editor and the metadata panel agree.
-            if (rm.year.empty()) { const std::string y = clean_tag_text(val); rm.year = (y.size() >= 4) ? y.substr(0, 4) : y; }
+            if (rm.year.empty()) {
+                const std::string y = clean_tag_text(val);
+                rm.year = (y.size() >= 4) ? y.substr(0, 4) : y;
+            }
         }
     }
     return rm;
 }
 
-static TrackMetadata probe_metadata_impl(const fs::path& file, const std::string& fallback_name,
-                              const std::string& fallback_artist, const std::string& location_label) {
+static TrackMetadata probe_metadata_impl(const fs::path& file, const std::string& fallback_name, const std::string& fallback_artist,
+                                         const std::string& location_label) {
     TrackMetadata md;
     md.name = fallback_name;
     md.artist = fallback_artist.empty() ? "-" : fallback_artist;
@@ -142,8 +140,8 @@ static TrackMetadata probe_metadata_impl(const fs::path& file, const std::string
     // tags live on the audio stream, see probe_row_meta). The first value of a
     // kind wins, and the key is compared case-insensitively: Vorbis comments
     // come back as TAG:DATE / TAG:ALBUM, ID3 as TAG:date.
-    ProcResult r = run_capture({"ffprobe", "-v", "error",
-                                "-show_entries", "format_tags=artist,date,year,title,album,genre:stream_tags=artist,date,year,title,album,genre:stream=sample_rate,codec_name",
+    ProcResult r = run_capture({"ffprobe", "-v", "error", "-show_entries",
+                                "format_tags=artist,date,year,title,album,genre:stream_tags=artist,date,year,title,album,genre:stream=sample_rate,codec_name",
                                 "-of", "default=noprint_wrappers=1", path_utf8(file)});
     if (!r.ok() && r.out.empty()) return md;
 
@@ -164,19 +162,40 @@ static TrackMetadata probe_metadata_impl(const fs::path& file, const std::string
         std::transform(key.begin(), key.end(), key.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 
         if (key == "sample_rate") {
-            if (!got_rate) { md.sampling = val + "KHz"; got_rate = true; }   // matches the mockup's (unconventional) unit label
+            if (!got_rate) {
+                md.sampling = val + "KHz";
+                got_rate = true;
+            }   // matches the mockup's (unconventional) unit label
         } else if (key == "codec_name") {
-            if (!got_codec || is_video_ext) { md.format = to_upper(val); got_codec = true; }   // (a video file: the last stream is the sound)
+            if (!got_codec || is_video_ext) {
+                md.format = to_upper(val);
+                got_codec = true;
+            }   // (a video file: the last stream is the sound)
         } else if (key == "tag:title") {
-            if (!got_title) { md.name = val; got_title = true; }
+            if (!got_title) {
+                md.name = val;
+                got_title = true;
+            }
         } else if (key == "tag:artist") {
-            if (!got_artist) { md.artist = val; got_artist = true; }
+            if (!got_artist) {
+                md.artist = val;
+                got_artist = true;
+            }
         } else if (key == "tag:album") {
-            if (!got_album) { md.album = val; got_album = true; }
+            if (!got_album) {
+                md.album = val;
+                got_album = true;
+            }
         } else if (key == "tag:date" || key == "tag:year") {
-            if (!got_year) { md.year = val.substr(0, 4); got_year = true; }
+            if (!got_year) {
+                md.year = val.substr(0, 4);
+                got_year = true;
+            }
         } else if (key == "tag:genre") {
-            if (!got_genre) { md.genre = val; got_genre = true; }
+            if (!got_genre) {
+                md.genre = val;
+                got_genre = true;
+            }
         }
     }
     // Tracker modules and game music: ffprobe reports the decoded PCM ("PCM_F32LE"); the file type says more.
@@ -205,8 +224,8 @@ std::string sampling_text(const std::string& sampling) {
 
 std::string probe_all_tag_text(const fs::path& file) {
     // no names after format_tags / stream_tags: ffprobe prints every tag it finds (stream tags too: Ogg / Opus keep them there)
-    const ProcResult r = run_capture({"ffprobe", "-v", "error", "-show_entries", "format_tags:stream_tags",
-                                      "-of", "default=noprint_wrappers=1", path_utf8(file)});
+    const ProcResult r =
+        run_capture({"ffprobe", "-v", "error", "-show_entries", "format_tags:stream_tags", "-of", "default=noprint_wrappers=1", path_utf8(file)});
     std::string all;
     std::istringstream stream(r.out);
     std::string line;
@@ -241,8 +260,8 @@ std::string probe_track_genre(const fs::path& file) {
     if (chipmeta::applies(file)) return chipmeta::side_genre(file);
     if (tags.resolved) return clean_tag_text(tags.genre);
     if (chipmeta::applies(file)) return chipmeta::side_genre(file);
-    ProcResult r = run_capture({"ffprobe", "-v", "error", "-show_entries", "format_tags=genre:stream_tags=genre",
-                                "-of", "default=noprint_wrappers=1:nokey=1", path_utf8(file)});
+    ProcResult r = run_capture(
+        {"ffprobe", "-v", "error", "-show_entries", "format_tags=genre:stream_tags=genre", "-of", "default=noprint_wrappers=1:nokey=1", path_utf8(file)});
     std::istringstream in(r.out);
     std::string line;
     while (std::getline(in, line)) {
@@ -253,8 +272,7 @@ std::string probe_track_genre(const fs::path& file) {
     return std::string();
 }
 
-TrackMetadata probe_metadata(const fs::path& file, const std::string& fallback_name,
-                              const std::string& fallback_artist, const std::string& location_label) {
+TrackMetadata probe_metadata(const fs::path& file, const std::string& fallback_name, const std::string& fallback_artist, const std::string& location_label) {
     TrackMetadata md = probe_metadata_impl(file, fallback_name, fallback_artist, location_label);
     if (chipmeta::applies(file)) {
         std::string artist = md.artist == "-" ? std::string() : md.artist, title = md.name, album = md.album, year = md.year;
@@ -267,4 +285,4 @@ TrackMetadata probe_metadata(const fs::path& file, const std::string& fallback_n
     return md;
 }
 
-} // namespace muisc
+} // namespace mousiki

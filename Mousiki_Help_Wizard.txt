@@ -185,6 +185,7 @@ TABLE OF CONTENT: [[Header]]
    5.1.7 CLI: Safety
    5.1.8 CLI in the Radio
    5.1.9 CLI from Outside, Home Assistant
+   5.1.10 Scrobbling (Last.fm, ListenBrainz)
 
 6 DEFAULT VALUES[[Header]]
   6.1 Default Values: Colors
@@ -2215,6 +2216,14 @@ marquee.
                                                   keys control Mousiki. Has not been tested well for every
                                                   OS. Feel free to report issues on Github!
 
+[SCROBBLING:][[Header]]
+[Last.fm:][[Legend]]                                          [ENTER] opens the SCROBBLING overlay (music player):
+                                                  connect your Last.fm account in the browser (no
+                                                  password is typed into Mousiki), on/off, disconnect.
+[ListenBrainz:][[Legend]]                                     the same overlay: paste your user token, on/off,
+                                                  disconnect. Off until you connect; changes apply at
+                                                  once (see 5.1.10).
+
 [AUDIO BOOK NAMES:][[Header]]
 In the audio book mode some rows carry the book's own names (same meaning as in the other modes):
 [Viz/Notes Field:][[Legend]] = Viz/Lyrics Field: the field under the meta data (the book's notes, the oscilloscope,
@@ -3676,6 +3685,31 @@ HOME ASSISTANT (configuration.yaml): [[Header]]
        url: "http://192.168.1.20:4747/api/cli?pin=123456&line={{ line | urlencode }}"
    automation: ... service: rest_command.mousiki   data: { line: "playlist 1; volume 30" }
  On a laptop: curl "http://192.168.1.20:4747/api/cli?pin=123456&line=status"
+
+[[New Page]]
+5.1.10 SCROBBLING (LAST.FM, LISTENBRAINZ) [[Header]]
+
+The music player can tell Last.fm and ListenBrainz what you listened to. Off until you connect an account;
+the radio and the audio books are never scrobbled.
+Settings -> GENERAL -> SCROBBLING -> Last.fm or ListenBrainz -> [ENTER] opens the SCROBBLING overlay.
+
+LAST.FM: [[Header]] [ENTER] opens the Last.fm page in your browser: log in THERE and allow Mousiki (Mousiki
+never sees your password). The overlay notices it within seconds: "connected as <name>". No browser here
+(SSH)? Use the address or scan the QR code with the phone. 15 minutes time; [DEL] cancels. Last.fm needs an
+API key of the program: built in, or create your own (free) at last.fm/api/account/create and enter the API
+key and shared secret in the row LAST.FM API KEY.
+LISTENBRAINZ: [[Header]] [ENTER], paste your user token (listenbrainz.org -> Settings -> User token) with
+[CTRL+v], [ENTER]: Mousiki checks it and shows "connected as <name>".
+ON/OFF: [[Header]] the Scrobble rows switch a connected service on/off; NOW PLAYING also shows what plays.
+DISCONNECT: [[Header]] [DEL] on the service's row, [y]: the key/token is deleted here at once. Also revoke it
+on the site (Last.fm: Settings -> Applications; ListenBrainz: reset the token).
+
+WHEN A TRACK COUNTS: [[Header]] longer than 30 seconds, and half of it or 4 minutes were really heard (pause
+and seeking do not count). It needs an artist and a title tag. Sent: artist, title, album, length, when it
+began. Without network the scrobbles wait (up to 3000) and are sent later, 50 at a time.
+SAFE: [[Header]] the key/token lives in scrobble.json (only you can read it), never in config.txt, never in a
+log, never on a command line (curl reads it from its input); HTTPS with the certificate checked; the CLI
+and the remote app cannot reach it. Sending needs curl (Windows 10+ and macOS have it).
 
 [[New Page]]
 6 DEFAULT VALUES [[Header]]

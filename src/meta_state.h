@@ -28,7 +28,7 @@
 #include "cover_store.h"   // CoverCandidate
 #include "local_source.h"
 
-namespace muisc {
+namespace mousiki {
 
 namespace fs = std::filesystem;
 
@@ -156,4 +156,4 @@ struct MetaState {
     std::string fetch_done_message(const MetaFetchOutcome& outcome);
 };
 
-} // namespace muisc
+} // namespace mousiki

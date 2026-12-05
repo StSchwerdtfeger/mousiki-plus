@@ -7,7 +7,7 @@
 #include <cmath>
 #include <vector>
 
-using namespace muisc;
+using namespace mousiki;
 
 TEST(fade_curves_start_at_zero_end_at_one_and_rise) {
     for (int c = 0; c < fade::kCurveCount; ++c) {
@@ -39,7 +39,8 @@ TEST(fade_scans_find_the_audible_part) {
     std::vector<float> d(10000, 0.0f);   // mono: 10 s
     CHECK_EQ(fade::scan_lead(d.data(), 1, d.size(), rate, 0.001f), -1);
     CHECK_EQ(fade::scan_tail(d.data(), 1, d.size(), rate, 0.001f), -1);
-    d[1500] = 0.5f; d[8200] = -0.4f;
+    d[1500] = 0.5f;
+    d[8200] = -0.4f;
     CHECK_EQ(fade::scan_lead(d.data(), 1, d.size(), rate, 0.001f), 1500);
     CHECK_EQ(fade::scan_tail(d.data(), 1, d.size(), rate, 0.001f), 8200);
     CHECK(fade::scan_lead(d.data(), 1, d.size(), rate, 0.9f) == -1);   // above the threshold nothing is audible
@@ -70,8 +71,12 @@ TEST(fade_settings_round_trip_and_defaults) {
     CHECK_EQ(s.fade_curve, 0);
     CHECK_EQ(s.fade_trim_db, -60);
     CHECK(!s.vfull_md_novideo);
-    s.fade_in = true; s.fade_cross = true; s.fade_trim = true;
-    s.fade_len_ms = 6000; s.fade_curve = 3; s.fade_trim_db = -50;
+    s.fade_in = true;
+    s.fade_cross = true;
+    s.fade_trim = true;
+    s.fade_len_ms = 6000;
+    s.fade_curve = 3;
+    s.fade_trim_db = -50;
     s.vfull_md_novideo = true;
     save_settings(s);
     const Settings t = load_settings();
@@ -87,7 +92,8 @@ TEST(fade_tail_of_a_long_track_comes_from_the_peaks) {
     const int rate = 1000;                                   // (a small rate keeps the test short: 15 s = 15000 frames)
     const size_t gran = 256, total = 40000;
     std::vector<float> peaks((total + gran - 1) / gran, 0.0f);
-    for (size_t g = 0; g < peaks.size(); ++g) if ((g + 1) * gran <= 30000) peaks[g] = 0.5f;   // sound up to frame 30000, then silence
+    for (size_t g = 0; g < peaks.size(); ++g)
+        if ((g + 1) * gran <= 30000) peaks[g] = 0.5f;   // sound up to frame 30000, then silence
     const long long t = fade::scan_tail_peaks(peaks.data(), peaks.size(), gran, total, rate, 0.001f);
     CHECK(t >= 29900 && t <= 30000);
     CHECK_EQ(fade::scan_tail_peaks(peaks.data(), peaks.size(), gran, total, rate, 0.9f), -1);   // nothing that loud

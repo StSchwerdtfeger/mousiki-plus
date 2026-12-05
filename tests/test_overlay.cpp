@@ -2,7 +2,7 @@
 #include "test_framework.h"
 #include "overlay_common.h"
 
-using namespace muisc::overlay;
+using namespace mousiki::overlay;
 
 TEST(overlay_no_scrollbar_when_everything_fits) {
     Thumb t;

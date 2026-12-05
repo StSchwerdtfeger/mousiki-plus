@@ -4,7 +4,7 @@
 #include "book_split.h"
 #include "history.h"
 
-using namespace muisc;
+using namespace mousiki;
 
 TEST(bookmark_line_round_trip) {
     BookMark m;
@@ -64,10 +64,14 @@ TEST(chapter_mark_lines_and_storing) {
 
 TEST(clock_text_parsing) {
     double s = 0;
-    CHECK(parse_clock("1:02:03", s)); CHECK(s == 3723.0);
-    CHECK(parse_clock("12:30", s));   CHECK(s == 750.0);
-    CHECK(parse_clock("95", s));      CHECK(s == 95.0);
-    CHECK(parse_clock(" 0:05:09.5 ", s)); CHECK(s > 309.4 && s < 309.6);
+    CHECK(parse_clock("1:02:03", s));
+    CHECK(s == 3723.0);
+    CHECK(parse_clock("12:30", s));
+    CHECK(s == 750.0);
+    CHECK(parse_clock("95", s));
+    CHECK(s == 95.0);
+    CHECK(parse_clock(" 0:05:09.5 ", s));
+    CHECK(s > 309.4 && s < 309.6);
     CHECK(!parse_clock("", s));
     CHECK(!parse_clock("1:75", s));
     CHECK(!parse_clock("1:2:3:4", s));
@@ -130,10 +134,17 @@ TEST(positions_move_to_the_new_parts) {
     const auto parts = plan_split({{"", 0, ""}, {"", 100, ""}, {"", 250, ""}}, 400, ".wav");
     std::string f;
     double s = 0;
-    CHECK(remap_position(parts, 5.0, f, s));    CHECK_EQ(f, parts[0].file); CHECK(s == 5.0);
-    CHECK(remap_position(parts, 100.0, f, s));  CHECK_EQ(f, parts[1].file); CHECK(s == 0.0);   // a boundary belongs to the part that starts there
-    CHECK(remap_position(parts, 260.5, f, s));  CHECK_EQ(f, parts[2].file); CHECK(s > 10.4 && s < 10.6);
-    CHECK(remap_position(parts, 9999.0, f, s)); CHECK_EQ(f, parts[2].file);
+    CHECK(remap_position(parts, 5.0, f, s));
+    CHECK_EQ(f, parts[0].file);
+    CHECK(s == 5.0);
+    CHECK(remap_position(parts, 100.0, f, s));
+    CHECK_EQ(f, parts[1].file);
+    CHECK(s == 0.0);   // a boundary belongs to the part that starts there
+    CHECK(remap_position(parts, 260.5, f, s));
+    CHECK_EQ(f, parts[2].file);
+    CHECK(s > 10.4 && s < 10.6);
+    CHECK(remap_position(parts, 9999.0, f, s));
+    CHECK_EQ(f, parts[2].file);
     CHECK(!remap_position({}, 1.0, f, s));
 }
 
@@ -163,9 +174,13 @@ TEST(blank_audio_is_trimmed_to_two_seconds) {
     CHECK(parts[1].rstart == 100.0);                                // the mark stays where it was set
     std::string f;
     double s = 0;
-    CHECK(remap_position(parts, 105.0, f, s)); CHECK_EQ(f, parts[1].file); CHECK(s == 0.0);        // inside the cut-off blank: at the start
-    CHECK(remap_position(parts, 120.0, f, s)); CHECK(s == 12.0);                                   // 120 - 108
-    CHECK(remap_position(parts, 299.0, f, s)); CHECK(s == 164.0);                                  // inside the trimmed end: at the end (272 - 108)
+    CHECK(remap_position(parts, 105.0, f, s));
+    CHECK_EQ(f, parts[1].file);
+    CHECK(s == 0.0);        // inside the cut-off blank: at the start
+    CHECK(remap_position(parts, 120.0, f, s));
+    CHECK(s == 12.0);                                   // 120 - 108
+    CHECK(remap_position(parts, 299.0, f, s));
+    CHECK(s == 164.0);                                  // inside the trimmed end: at the end (272 - 108)
 }
 
 TEST(a_short_blank_and_an_all_blank_part_stay) {

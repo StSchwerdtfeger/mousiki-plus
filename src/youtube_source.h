@@ -7,7 +7,7 @@
 #include <string>
 #include "cache_manager.h"
 
-namespace muisc {
+namespace mousiki {
 
 namespace fs = std::filesystem;
 
@@ -37,8 +37,7 @@ public:
     // Downloads a specific already-known video (title/id came from a prior
     // search, e.g. OnlineSource::search) straight to cache, skipping the
     // extra "resolve a query" round-trip resolve() does.
-    std::optional<SongResult> resolve_by_id(const std::string& video_id, const std::string& title,
-                                             const std::string& artist, std::string* error_out = nullptr);
+    std::optional<SongResult> resolve_by_id(const std::string& video_id, const std::string& title, const std::string& artist, std::string* error_out = nullptr);
 
     // A file that may already be this download: given the video id and the file name stem (CacheManager::stem_for) it returns the path of a track in
     // the library (empty: none): the file that carries the id in its tags (MOUSIKI_ID) first, then the one with that name. resolve_by_id() asks it before it downloads: a song the user moved out of the download folder (but still in the library)
@@ -50,4 +49,4 @@ private:
     std::function<fs::path(const std::string&, const std::string&)> finder_;
 };
 
-} // namespace muisc
+} // namespace mousiki

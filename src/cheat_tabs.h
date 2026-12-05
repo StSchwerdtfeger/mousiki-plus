@@ -7,7 +7,7 @@
 #include <algorithm>
 #include "terminal_ui.h"
 
-namespace muisc {
+namespace mousiki {
 namespace cheat_tabs {
 
 struct Seg {
@@ -30,10 +30,16 @@ inline std::vector<Seg> strip(const std::vector<std::string>& names, int sel, in
     }
     std::vector<Seg> out;
     int used = 0;
-    if (first > 0) { out.push_back({"< ", false}); used += 2; }
+    if (first > 0) {
+        out.push_back({"< ", false});
+        used += 2;
+    }
     for (int i = first; i < n; ++i) {
         const int w = w_of(i) + 1;
-        if (used + w > width && i > sel) { out.push_back({" >", false}); break; }   // (more tabs on the right, as "<" shows more on the left)
+        if (used + w > width && i > sel) {
+            out.push_back({" >", false});
+            break;
+        }   // (more tabs on the right, as "<" shows more on the left)
         out.push_back({" " + names[static_cast<size_t>(i)] + " ", i == sel});
         out.push_back({" ", false});
         used += w;
@@ -52,15 +58,28 @@ inline std::string arrows(std::string s) {
         if (i + n < s.size() && isw(s[i + n])) return false;
         return true;
     };
-    static const struct { const char* w; const char* a; } map[] = {
-        {"ARROW_KEY_UP", "\xE2\x86\x91"}, {"ARROW_KEY_DOWN", "\xE2\x86\x93"}, {"ARROW_KEY_LEFT", "\xE2\x86\x90"}, {"ARROW_KEY_RIGHT", "\xE2\x86\x92"},
-        {"ARROW KEYS", "\xE2\x86\x91 \xE2\x86\x93 \xE2\x86\x90 \xE2\x86\x92"}, {"UP", "\xE2\x86\x91"}, {"DOWN", "\xE2\x86\x93"},
-        {"LEFT", "\xE2\x86\x90"}, {"RIGHT", "\xE2\x86\x92"}};
+    static const struct {
+        const char* w;
+        const char* a;
+    } map[] = {{"ARROW_KEY_UP", "\xE2\x86\x91"},
+               {"ARROW_KEY_DOWN", "\xE2\x86\x93"},
+               {"ARROW_KEY_LEFT", "\xE2\x86\x90"},
+               {"ARROW_KEY_RIGHT", "\xE2\x86\x92"},
+               {"ARROW KEYS", "\xE2\x86\x91 \xE2\x86\x93 \xE2\x86\x90 \xE2\x86\x92"},
+               {"UP", "\xE2\x86\x91"},
+               {"DOWN", "\xE2\x86\x93"},
+               {"LEFT", "\xE2\x86\x90"},
+               {"RIGHT", "\xE2\x86\x92"}};
     std::string o;
     for (size_t i = 0; i < s.size();) {
         bool done = false;
         for (const auto& m : map) {
-            if (word_at(i, m.w)) { o += m.a; i += std::char_traits<char>::length(m.w); done = true; break; }
+            if (word_at(i, m.w)) {
+                o += m.a;
+                i += std::char_traits<char>::length(m.w);
+                done = true;
+                break;
+            }
         }
         if (!done) o += s[i++];
     }
@@ -75,4 +94,4 @@ inline int step(int tab, int n, int dir, bool wrap) {
 }
 
 } // namespace cheat_tabs
-} // namespace muisc
+} // namespace mousiki

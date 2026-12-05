@@ -2,7 +2,7 @@
 #include "test_framework.h"
 #include "streaming_pcm.h"
 
-using namespace muisc;
+using namespace mousiki;
 
 namespace {
 constexpr double kMB = 1024.0 * 1024.0;

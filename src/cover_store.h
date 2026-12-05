@@ -11,7 +11,7 @@
 #include "meta_editor.h"   // MetaFetchCancel
 #include "video_fx.h"
 
-namespace muisc {
+namespace mousiki {
 
 // Fetched covers are saved in a folder of this name inside the folder of the tracks (one copy per folder that holds the album).
 inline constexpr const char* kFetchedCoversDir = "fetched_covers";
@@ -63,10 +63,14 @@ void set_cover_track_video_mode(const std::string& track_path, int mode);   // 0
 // -1 and 0 -> -1 (as in Settings: 0 is what the "auto" of the first version of the setting wrote; there is no auto any more); anything else -> -1.
 inline int video_fxc_from_store(int field) { return field >= 1 && field <= kFxContrasts ? field - 1 : -1; }
 inline int video_fxc_to_store(int fxc) { return fxc >= 0 && fxc < kFxContrasts ? fxc + 1 : -1; }
-struct VideoTrackOpts { int on = -1, size = -1, fx = -1, contrast = -1, colors = -1, chroma = -1, res = -1, round = -1, lyrics = -1, brightness = -1, mp4audio = -1, dither = -1, gsat = -1, base = -1, fxc = -1, ioff = -1, gvivid = -1; };   // ioff 1: the individual settings are switched off (kept; the general settings apply)   // (round: 0 / 1)   // contrast / colors 0..100 %, chroma 0..3, res 0..2 (standard / high / full); -1 = as in Settings; dither 0..6, base 0..5, fxc (Effect Contrast) 0..2 (video_fx.h)
+struct VideoTrackOpts {
+    int on = -1, size = -1, fx = -1, contrast = -1, colors = -1, chroma = -1, res = -1, round = -1, lyrics = -1, brightness = -1, mp4audio = -1, dither = -1,
+        gsat = -1, base = -1, fxc = -1, ioff = -1, gvivid = -1;
+}; // ioff 1: the individual settings are switched off (kept; the general settings apply)   // (round: 0 / 1)   // contrast / colors 0..100 %, chroma 0..3, res 0..2 (standard / high / full); -1 = as in Settings; dither 0..6, base 0..5, fxc (Effect Contrast) 0..2 (video_fx.h)
 inline bool operator==(const VideoTrackOpts& a, const VideoTrackOpts& b) {
-    return a.on == b.on && a.size == b.size && a.fx == b.fx && a.contrast == b.contrast && a.colors == b.colors && a.chroma == b.chroma && a.res == b.res && a.round == b.round &&
-           a.lyrics == b.lyrics && a.brightness == b.brightness && a.mp4audio == b.mp4audio && a.dither == b.dither && a.gsat == b.gsat && a.base == b.base && a.fxc == b.fxc && a.ioff == b.ioff && a.gvivid == b.gvivid;
+    return a.on == b.on && a.size == b.size && a.fx == b.fx && a.contrast == b.contrast && a.colors == b.colors && a.chroma == b.chroma && a.res == b.res &&
+        a.round == b.round && a.lyrics == b.lyrics && a.brightness == b.brightness && a.mp4audio == b.mp4audio && a.dither == b.dither && a.gsat == b.gsat &&
+        a.base == b.base && a.fxc == b.fxc && a.ioff == b.ioff && a.gvivid == b.gvivid;
 }
 inline bool operator!=(const VideoTrackOpts& a, const VideoTrackOpts& b) { return !(a == b); }
 VideoTrackOpts cover_track_video_opts(const std::string& track_path);
@@ -76,44 +80,49 @@ VideoTrackOpts cover_track_video_opts(const std::string& track_path);
 // name of an older record; "" = as it comes), keep (-1 / 1: the preset stays while the track plays, 0: the presets go on from it) and fx
 // (a video effect of its own, -1 = the visuals' MilkDropEffect=).
 struct MilkdropTrackOpts {
-    int on = -1; std::string preset; int keep = -1; int fx = -1;
+    int on = -1;
+    std::string preset;
+    int keep = -1;
+    int fx = -1;
     // More Options of the track (-1 = as in Settings): the preset duration in seconds (0 = off), shuffle presets / favourites (0 / 1), hard cuts (0 / 1),
     // the hard cut sensitivity in tenths, the transition in seconds, the effect on top (0 / 1), the preset's name shown (0 / 1)
     int dur = -1, shuf = -1, favs = -1, cuts = -1, hcs = -1, trans = -1, fxon = -1, name = -1;
-    int ioff = -1;   // 1: the individual settings of the track are switched off (kept, but the general settings apply); -1: on
+    int ioff = -1; // 1: the individual settings of the track are switched off (kept, but the general settings apply); -1: on
 };
 inline bool operator==(const MilkdropTrackOpts& a, const MilkdropTrackOpts& b) {
-    return a.on == b.on && a.preset == b.preset && a.keep == b.keep && a.fx == b.fx && a.dur == b.dur && a.shuf == b.shuf && a.favs == b.favs && a.cuts == b.cuts &&
-           a.hcs == b.hcs && a.trans == b.trans && a.fxon == b.fxon && a.name == b.name && a.ioff == b.ioff;
+    return a.on == b.on && a.preset == b.preset && a.keep == b.keep && a.fx == b.fx && a.dur == b.dur && a.shuf == b.shuf && a.favs == b.favs &&
+        a.cuts == b.cuts && a.hcs == b.hcs && a.trans == b.trans && a.fxon == b.fxon && a.name == b.name && a.ioff == b.ioff;
 }
 inline bool operator!=(const MilkdropTrackOpts& a, const MilkdropTrackOpts& b) { return !(a == b); }
 MilkdropTrackOpts cover_track_milkdrop(const std::string& track_path);
-void set_cover_track_milkdrop(const std::string& track_path, const MilkdropTrackOpts& o);   // on -1 and no preset removes it
-void set_cover_track_video_opts(const std::string& track_path, const VideoTrackOpts& o);   // all -1 removes it
-std::string cover_track_choice(const std::string& track_path);               // "" = none made
-void set_cover_track_choice(const std::string& track_path, const std::string& choice);   // "" removes it
-std::string cover_album_choice(const std::string& album);                    // the default picture of an album name ("" = none made)
+void set_cover_track_milkdrop(const std::string& track_path, const MilkdropTrackOpts& o); // on -1 and no preset removes it
+void set_cover_track_video_opts(const std::string& track_path, const VideoTrackOpts& o); // all -1 removes it
+std::string cover_track_choice(const std::string& track_path); // "" = none made
+void set_cover_track_choice(const std::string& track_path, const std::string& choice); // "" removes it
+std::string cover_album_choice(const std::string& album); // the default picture of an album name ("" = none made)
 void set_cover_album_choice(const std::string& album, const std::string& choice);
 // The cover look chosen for one album (meta editor -> COVER OPTIONS -> [l]); it wins over Settings -> Album Cover / Cover Mode.
 // 0 = the plain disk (no cover), 1..7 = the Cover Modes (Just Cover ... Cover ASCII with Gradient), -1 = none chosen. The album is
 // its name (any track with the same album tag); a track without one: its folder.
 inline constexpr int kCoverLookCount = 8;
 int cover_album_look(const std::string& album, const std::string& folder);
-void set_cover_album_look(const std::string& album, const std::string& folder, int look);   // -1 removes it
+void set_cover_album_look(const std::string& album, const std::string& folder, int look); // -1 removes it
 // The style of one track (meta editor -> Style Option): its own look and its own Cover Contrast / Brightness / Colors. -1 = as in Settings
 // (look: then the album's look, then Settings). It wins over everything else for that track.
-struct CoverStyle { int look = -1, contrast = -1, brightness = -1, colors = -1, chroma = -1, gsat = -1, vivid = -1; };   // chroma: chromatic aberration 0..3; gsat: the saturation of the disk's gradient 0..100
+struct CoverStyle {
+    int look = -1, contrast = -1, brightness = -1, colors = -1, chroma = -1, gsat = -1, vivid = -1;
+}; // chroma: chromatic aberration 0..3; gsat: the saturation of the disk's gradient 0..100
 CoverStyle cover_track_style(const std::string& track_path);
-void set_cover_track_style(const std::string& track_path, const CoverStyle& st);   // all -1 removes it
+void set_cover_track_style(const std::string& track_path, const CoverStyle& st); // all -1 removes it
 // A track that was renamed (the meta editor) or moved outside Mousiki (found again by its file name after a library scan, when exactly one
 // file of the library has that name): everything chosen for the track itself -- its cover, style, video and MilkDrop options -- moves with it.
 // A choice already made for the new path is kept. Both return how many tracks were moved.
 int cover_store_rename_paths(const std::vector<std::pair<std::string, std::string>>& renames);
 int cover_store_mend_tracks(const std::vector<std::string>& existing_tracks);
-std::set<std::string> cover_store_track_keys();   // every file path that has data of its own here (style, video options, MilkDrop ...)
+std::set<std::string> cover_store_track_keys(); // every file path that has data of its own here (style, video options, MilkDrop ...)
 // The albums a cover fetch found nothing for (remembered, so they are not asked for again and again): the reason, "" = not on the list.
 std::string cover_fetch_failure(const std::string& album);
-void set_cover_fetch_failure(const std::string& album, const std::string& reason);   // reason "" removes it
+void set_cover_fetch_failure(const std::string& album, const std::string& reason); // reason "" removes it
 // Successful fetches are remembered with the time and what MusicBrainz matched (to check them: the filter [r] of the ALT+c overlay).
 bool cover_recently_fetched(const std::string& album, std::string* info = nullptr, int days = 14);
 void mark_cover_fetched(const std::string& album, const std::string& info);
@@ -147,19 +156,18 @@ AlbumCovers album_covers(const std::filesystem::path& folder, const std::string&
 // ---- fetching ---------------------------------------------------------------------------------------------------------------
 struct CoverFetchResult {
     bool ok = false;
-    std::string file;      // the downloaded picture
-    std::string release;   // the MusicBrainz release it belongs to
+    std::string file; // the downloaded picture
+    std::string release; // the MusicBrainz release it belongs to
     std::string artist;
-    bool confirmed = false;   // MusicBrainz found one of the song titles on that release
-    double match = 0.0;    // how close the release title is to the album asked for (0..1)
+    bool confirmed = false; // MusicBrainz found one of the song titles on that release
+    double match = 0.0; // how close the release title is to the album asked for (0..1)
     std::string error;
     bool python_missing = false, script_missing = false;
 };
 // Fetches the front cover of an album to <stem>.jpg (or .png). `titles`: a few song titles of the album, which MusicBrainz is asked to find on the release (a confirmation). One request at a time (the script paces itself for MusicBrainz).
-CoverFetchResult fetch_album_cover(const std::filesystem::path& script, const std::string& album, const std::string& artist,
-                                   const std::filesystem::path& stem, MetaFetchCancel* cancel,
-                                   const std::vector<std::string>& titles = {});
+CoverFetchResult fetch_album_cover(const std::filesystem::path& script, const std::string& album, const std::string& artist, const std::filesystem::path& stem,
+                                   MetaFetchCancel* cancel, const std::vector<std::string>& titles = {});
 // Parses the script's answer line (public for the tests).
 CoverFetchResult parse_cover_fetch_line(const std::string& line);
 
-} // namespace muisc
+} // namespace mousiki

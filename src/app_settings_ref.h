@@ -2,9 +2,13 @@
 // The REFERENCE tab of the Settings screen: the rebindable hotkey rows and the row range they take. Only the files that draw or
 // edit that tab include this (app.cpp, app_keys_browse.cpp, app_settings.cpp, app_settings_screen.cpp).
 
-namespace muisc {
+namespace mousiki {
 
-struct RefHotkeyRow { const char* header; const char* action; const char* label; };
+struct RefHotkeyRow {
+    const char* header;
+    const char* action;
+    const char* label;
+};
 inline const RefHotkeyRow kRefRows[] = {
     // --- Playback ---
     {"PLAYBACK", "HKeyPlay", "Play Selected"},
@@ -88,7 +92,7 @@ inline const RefHotkeyRow kRefRows[] = {
     // --- Meta editor ---
     {"META EDITOR", "HKeyMetaEditor", "Open Meta Editor"}, // edit file names/tags, AcoustID fetch
     {nullptr, "HKeyCoverFetch", "Open Cover Fetch"},
-    {nullptr, "HKeyStyleOptions", "Open Style Options"},   // the cover look of the playing track       // fetch album covers (MusicBrainz / Cover Art Archive)
+    {nullptr, "HKeyStyleOptions", "Open Style Options"}, // the cover look of the playing track       // fetch album covers (MusicBrainz / Cover Art Archive)
     {nullptr, "HKeyFetchTags", "Fetch Missing Tags (Meta Editor)"}, // the highlighted title, inside the meta data editor
     {nullptr, "HKeyBookmark", "Set Bookmark (Audio Book)"}, // the same key as the spectrum bars overlay, which the audio book mode does not use
     // --- Listening history ---
@@ -98,11 +102,11 @@ inline const RefHotkeyRow kRefRows[] = {
     // --- Downloads ---
     {"DOWNLOADS", "HKeyDownloadStream", "Download Stream"},
     // --- System ---
-    {"LIBRARY", "HKeyRescan", "Rescan Library"},   // pick up files that were added while the app runs
+    {"LIBRARY", "HKeyRescan", "Rescan Library"}, // pick up files that were added while the app runs
     {"SYSTEM", "HKeySetting", "Open Settings"},
-    {nullptr, "HKeyModeNext", "Next Mode"},      // music player -> radio -> audio books (SHIFT and + on a German keyboard)
+    {nullptr, "HKeyModeNext", "Next Mode"}, // music player -> radio -> audio books (SHIFT and + on a German keyboard)
     {nullptr, "HKeyModePrev", "Previous Mode"},
-    {nullptr, "HKeyCoverPrev", "Cover Look Back"},      // plain disk -> the cover modes (audio books: default picture -> cover)
+    {nullptr, "HKeyCoverPrev", "Cover Look Back"}, // plain disk -> the cover modes (audio books: default picture -> cover)
     {nullptr, "HKeyCoverNext", "Cover Look Forward"},
     {nullptr, "HKeyConsole", "Console / Logs"},
     {nullptr, "HKeyAudioDevice", "Choose Audio Device"},
@@ -127,7 +131,7 @@ inline const char* const kRefNote = "KEYS NOT LISTED HERE ARE FIXED. SEE CHEAT S
 // Every row-index translation on this tab (ref_display_row(), the scroll
 // window, settings_max_row(), the Enter-to-edit guard) has to go through
 // these two constants.
-inline constexpr int kRefStart = 1;   // selectable row 0 is the "Reset All Keys To Default" line, right under the note
+inline constexpr int kRefStart = 1; // selectable row 0 is the "Reset All Keys To Default" line, right under the note
 inline constexpr int kRefEnd = kRefStart + kRefRowCount;
 
-} // namespace muisc
+} // namespace mousiki

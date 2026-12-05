@@ -39,8 +39,8 @@
 #include "wizard.h"      // the help wizard's pages, shared with the music player
 #include "terminal_ui.h"
 
-using namespace muisc;
-using namespace muisc::radio;
+using namespace mousiki;
+using namespace mousiki::radio;
 using Clock = std::chrono::steady_clock;
 
 namespace radio_main_detail {
@@ -63,7 +63,8 @@ constexpr size_t kTextMax = 200;
 
 inline size_t count_chars(const std::string& s) {
     size_t n = 0;
-    for (unsigned char c : s) if ((c & 0xC0) != 0x80) ++n;
+    for (unsigned char c : s)
+        if ((c & 0xC0) != 0x80) ++n;
     return n;
 }
 
@@ -83,7 +84,11 @@ inline bool edit_limited(std::string& text, EditState& e, int key, size_t max_ch
                 e.caret = i;
             }
             e.anchor = e.caret;
-        } else { text = before; e = before_edit; return false; }
+        } else {
+            text = before;
+            e = before_edit;
+            return false;
+        }
     }
     return text != before;
 }
@@ -104,7 +109,10 @@ struct Ui {
         for (size_t p = 0; p < n; ++p) {
             const int i = pool ? (*pool)[p] : static_cast<int>(p);
             if (i < 0 || i >= static_cast<int>(stations.size())) continue;
-            if (query.empty()) { out.push_back(i); continue; }
+            if (query.empty()) {
+                out.push_back(i);
+                continue;
+            }
             const auto& s = stations[static_cast<size_t>(i)];
             double sc = fuzzy_score(query, search_text(s.name));
             sc = std::max(sc, fuzzy_score(query, search_text(s.preset_name)));
@@ -123,7 +131,10 @@ struct Ui {
         std::vector<int> out;
         std::vector<std::pair<double, int>> scored;
         for (size_t i = 0; i < names.size(); ++i) {
-            if (query.empty()) { out.push_back(static_cast<int>(i)); continue; }
+            if (query.empty()) {
+                out.push_back(static_cast<int>(i));
+                continue;
+            }
             const double sc = fuzzy_score(query, search_text(names[i]));
             if (sc > 0.0) scored.emplace_back(sc, static_cast<int>(i));
         }
@@ -145,7 +156,8 @@ struct Ui {
     // The list the STATIONS pane shows, or nullptr (none chosen, or it has been deleted / renamed meanwhile).
     const StationList* active_list_ptr() const {
         if (model.active_list.empty()) return nullptr;
-        for (const auto& l : model.lists) if (l.name == model.active_list) return &l;
+        for (const auto& l : model.lists)
+            if (l.name == model.active_list) return &l;
         return nullptr;
     }
     // Sorts station indices by name (case-insensitive, stable) -- the SHIFT+t "A-Z" order. Without `az` the
@@ -171,7 +183,11 @@ struct Ui {
         const int keep = (model.cursor >= 0 && model.cursor < static_cast<int>(model.visible.size())) ? model.visible[static_cast<size_t>(model.cursor)] : -1;
         model.sort_az = !model.sort_az;
         refilter();
-        for (size_t i = 0; i < model.visible.size(); ++i) if (model.visible[i] == keep) { model.cursor = static_cast<int>(i); break; }
+        for (size_t i = 0; i < model.visible.size(); ++i)
+            if (model.visible[i] == keep) {
+                model.cursor = static_cast<int>(i);
+                break;
+            }
     }
     // STATION LISTS menu: STATIONS pane (SEARCH ALL STATIONS) and the saved-lists search.
     void refilter_lists_stations() {
@@ -185,7 +201,11 @@ struct Ui {
         const int keep = (lm.cursor >= 0 && lm.cursor < static_cast<int>(lm.visible.size())) ? lm.visible[static_cast<size_t>(lm.cursor)] : -1;
         lm.sort_az = !lm.sort_az;
         refilter_lists_stations();
-        for (size_t i = 0; i < lm.visible.size(); ++i) if (lm.visible[i] == keep) { lm.cursor = static_cast<int>(i); break; }
+        for (size_t i = 0; i < lm.visible.size(); ++i)
+            if (lm.visible[i] == keep) {
+                lm.cursor = static_cast<int>(i);
+                break;
+            }
     }
     void refilter_saved_lists() {
         ListMenuModel& lm = model.lmenu;
@@ -206,7 +226,10 @@ struct Ui {
     void cursor_to_active_preset() {
         MenuModel& mn = model.menu;
         for (size_t i = 0; i < mn.pvisible.size(); ++i)
-            if (mn.pvisible[i] == model.bank_active) { mn.pcursor = static_cast<int>(i); return; }
+            if (mn.pvisible[i] == model.bank_active) {
+                mn.pcursor = static_cast<int>(i);
+                return;
+            }
     }
     // `model.presets` is the working copy of the active preset's slots: copy it back before anything
     // looks at (or writes) `banks`.
@@ -245,7 +268,11 @@ struct Ui {
 // Removes `idx` from every preset slot. Returns true if it was in one.
 inline bool clear_station_from_presets(std::vector<int>& presets, int idx) {
     bool any = false;
-    for (auto& p : presets) if (p == idx) { p = -1; any = true; }
+    for (auto& p : presets)
+        if (p == idx) {
+            p = -1;
+            any = true;
+        }
     return any;
 }
 
@@ -256,7 +283,10 @@ inline bool check_geometry(const std::vector<std::string>& frame, const UiModel&
     if (!ok) std::fprintf(stderr, "GEOMETRY: %zu rows, expected %d\n", frame.size(), want_h);
     for (size_t i = 0; i < frame.size(); ++i) {
         const int w = display_width(strip_ansi(frame[i]));
-        if (w != want_w) { std::fprintf(stderr, "GEOMETRY: row %zu is %d columns, expected %d\n", i, w, want_w); ok = false; }
+        if (w != want_w) {
+            std::fprintf(stderr, "GEOMETRY: row %zu is %d columns, expected %d\n", i, w, want_w);
+            ok = false;
+        }
     }
     return ok;
 }
@@ -265,7 +295,10 @@ inline bool check_geometry(const std::vector<std::string>& frame, const UiModel&
 inline void apply_test_size(UiModel& m) {
     if (const char* e = std::getenv("MOUSIKI_RADIO_SIZE")) {
         int c = 0, r = 0;
-        if (std::sscanf(e, "%dx%d", &c, &r) == 2) { m.cols = c; m.rows = r; }
+        if (std::sscanf(e, "%dx%d", &c, &r) == 2) {
+            m.cols = c;
+            m.rows = r;
+        }
     }
 }
 

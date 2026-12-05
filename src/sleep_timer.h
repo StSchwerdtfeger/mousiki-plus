@@ -12,7 +12,7 @@
 #include <chrono>
 #include <string>
 
-namespace muisc {
+namespace mousiki {
 
 class SleepTimer {
 public:
@@ -70,4 +70,4 @@ private:
     bool stop_after_track_ = false;   // one-shot: end playback when the current song ends
 };
 
-}  // namespace muisc
+}  // namespace mousiki

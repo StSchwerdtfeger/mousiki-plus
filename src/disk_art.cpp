@@ -5,7 +5,7 @@
 #include <cmath>
 #include <cstdint>
 
-namespace muisc {
+namespace mousiki {
 
 namespace {
 
@@ -19,22 +19,24 @@ namespace {
 
 uint32_t decodeUTF8(const std::string& s, size_t& i) {
     unsigned char c = static_cast<unsigned char>(s[i]);
-    if (c < 0x80) { ++i; return c; }
+    if (c < 0x80) {
+        ++i;
+        return c;
+    }
     if ((c & 0xE0) == 0xC0) {
         uint32_t r = ((c & 0x1F) << 6) | (static_cast<unsigned char>(s[i + 1]) & 0x3F);
-        i += 2; return r;
+        i += 2;
+        return r;
     }
     if ((c & 0xF0) == 0xE0) {
-        uint32_t r = ((c & 0x0F) << 12) |
-                     ((static_cast<unsigned char>(s[i + 1]) & 0x3F) << 6) |
-                     (static_cast<unsigned char>(s[i + 2]) & 0x3F);
-        i += 3; return r;
+        uint32_t r = ((c & 0x0F) << 12) | ((static_cast<unsigned char>(s[i + 1]) & 0x3F) << 6) | (static_cast<unsigned char>(s[i + 2]) & 0x3F);
+        i += 3;
+        return r;
     }
-    uint32_t r = ((c & 0x07) << 18) |
-                 ((static_cast<unsigned char>(s[i + 1]) & 0x3F) << 12) |
-                 ((static_cast<unsigned char>(s[i + 2]) & 0x3F) << 6) |
-                 (static_cast<unsigned char>(s[i + 3]) & 0x3F);
-    i += 4; return r;
+    uint32_t r = ((c & 0x07) << 18) | ((static_cast<unsigned char>(s[i + 1]) & 0x3F) << 12) | ((static_cast<unsigned char>(s[i + 2]) & 0x3F) << 6) |
+        (static_cast<unsigned char>(s[i + 3]) & 0x3F);
+    i += 4;
+    return r;
 }
 
 bool brailleDots(uint32_t cp, bool dots[4][2]) {
@@ -71,29 +73,31 @@ std::string encodeBraille(bool dots[4][2]) {
 }
 
 // The circular artwork from beta-ui.txt's disk rotation demo.
-const char* kSourceArt =
-"⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⣠⣤⣤⣤⣤⣄⣀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀\n"
-"⠀⠀⠀⠀⠀⠀⠀⣠⣴⣾⣿⣿⣿⣿⣿⣿⣿⣿⣿⠃⠀⠀⢀⠀⠀⠀⠀⠀⠀⠀\n"
-"⠀⠀⠀⠀⢀⣴⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡏⠀⠀⣠⣿⣿⣦⡀⠀⠀⠀⠀\n"
-"⠀⠀⠀⣠⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⠁⠀⣴⣿⣿⣿⣿⣿⣄⠀⠀⠀\n"
-"⠀⠀⣰⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡿⠿⠿⢿⠃⢀⣾⣿⣿⣿⣿⣿⣿⣿⣆⠀⠀\n"
-"⠀⢰⣿⣿⣿⣿⣿⣿⣿⣿⡿⠋⣡⣤⣶⣶⣤⣄⠘⢿⣿⣿⣿⣿⣿⣿⣿⣿⡆⠀\n"
-"⠀⣾⣿⣿⣿⣿⣿⣿⣿⡿⠀⣾⣿⠟⠉⠉⠻⣿⣷⠀⢿⣿⣿⣿⣿⣿⣿⣿⣷⠀\n"
-"⠀⣿⣿⣿⣿⣿⣿⣿⣿⡇⢸⣿⡇⠀⠀⠀⠀⢸⣿⡇⢸⣿⣿⣿⣿⣿⣿⣿⣿⠀\n"
-"⠀⠿⠿⠟⠛⠛⢉⣉⣡⡤⠀⢿⣿⣤⣀⣀⣤⣿⡿⠀⣾⣿⣿⣿⣿⣿⣿⣿⡿⠀\n"
-"⠀⠀⣤⣴⣶⡿⠟⢋⣡⣶⣶⣄⠙⠛⠿⠿⠛⠋⣠⣾⣿⣿⣿⣿⣿⣿⣿⣿⠇⠀\n"
-"⠀⠀⠙⠋⢁⣠⣶⣿⣿⣿⣿⣿⣿⣷⣶⣶⣾⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⠏⠀⠀\n"
-"⠀⠀⠀⠰⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⠏⠀⠀⠀\n"
-"⠀⠀⠀⠀⠈⠻⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⠟⠁⠀⠀⠀⠀\n"
-"⠀⠀⠀⠀⠀⠀⠈⠙⠻⢿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡿⠟⠋⠁⠀⠀⠀⠀⠀⠀\n"
-"⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠉⠙⛛⛛⛛⛛⛛⠉⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀";
+const char* kSourceArt = "⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⣠⣤⣤⣤⣤⣄⣀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀\n"
+                         "⠀⠀⠀⠀⠀⠀⠀⣠⣴⣾⣿⣿⣿⣿⣿⣿⣿⣿⣿⠃⠀⠀⢀⠀⠀⠀⠀⠀⠀⠀\n"
+                         "⠀⠀⠀⠀⢀⣴⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡏⠀⠀⣠⣿⣿⣦⡀⠀⠀⠀⠀\n"
+                         "⠀⠀⠀⣠⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⠁⠀⣴⣿⣿⣿⣿⣿⣄⠀⠀⠀\n"
+                         "⠀⠀⣰⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡿⠿⠿⢿⠃⢀⣾⣿⣿⣿⣿⣿⣿⣿⣆⠀⠀\n"
+                         "⠀⢰⣿⣿⣿⣿⣿⣿⣿⣿⡿⠋⣡⣤⣶⣶⣤⣄⠘⢿⣿⣿⣿⣿⣿⣿⣿⣿⡆⠀\n"
+                         "⠀⣾⣿⣿⣿⣿⣿⣿⣿⡿⠀⣾⣿⠟⠉⠉⠻⣿⣷⠀⢿⣿⣿⣿⣿⣿⣿⣿⣷⠀\n"
+                         "⠀⣿⣿⣿⣿⣿⣿⣿⣿⡇⢸⣿⡇⠀⠀⠀⠀⢸⣿⡇⢸⣿⣿⣿⣿⣿⣿⣿⣿⠀\n"
+                         "⠀⠿⠿⠟⠛⠛⢉⣉⣡⡤⠀⢿⣿⣤⣀⣀⣤⣿⡿⠀⣾⣿⣿⣿⣿⣿⣿⣿⡿⠀\n"
+                         "⠀⠀⣤⣴⣶⡿⠟⢋⣡⣶⣶⣄⠙⠛⠿⠿⠛⠋⣠⣾⣿⣿⣿⣿⣿⣿⣿⣿⠇⠀\n"
+                         "⠀⠀⠙⠋⢁⣠⣶⣿⣿⣿⣿⣿⣿⣷⣶⣶⣾⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⠏⠀⠀\n"
+                         "⠀⠀⠀⠰⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⠏⠀⠀⠀\n"
+                         "⠀⠀⠀⠀⠈⠻⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⠟⠁⠀⠀⠀⠀\n"
+                         "⠀⠀⠀⠀⠀⠀⠈⠙⠻⢿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡿⠟⠋⠁⠀⠀⠀⠀⠀⠀\n"
+                         "⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠉⠙⛛⛛⛛⛛⛛⠉⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀";
 
 std::vector<std::string> split_lines(const std::string& source) {
     std::vector<std::string> lines;
     size_t start = 0;
     while (start <= source.size()) {
         size_t end = source.find('\n', start);
-        if (end == std::string::npos) { lines.push_back(source.substr(start)); break; }
+        if (end == std::string::npos) {
+            lines.push_back(source.substr(start));
+            break;
+        }
         lines.push_back(source.substr(start, end - start));
         start = end + 1;
     }
@@ -109,7 +113,10 @@ DiskArt::DiskArt() {
     width_ = 0;
     for (const auto& line : lines) {
         int cells = 0;
-        for (size_t i = 0; i < line.size();) { decodeUTF8(line, i); ++cells; }
+        for (size_t i = 0; i < line.size();) {
+            decodeUTF8(line, i);
+            ++cells;
+        }
         width_ = std::max(width_, cells);
     }
 
@@ -147,7 +154,8 @@ std::vector<unsigned char> DiskArt::dots(double angle, bool solid) const {
                 const double x = nx - cx, y = ny - cy;
                 const int sx = static_cast<int>(std::round(x * c + y * s + cx));
                 const int sy = static_cast<int>(std::round(-x * s + y * c + cy));
-                if (sx >= 0 && sx < pixelWidth && sy >= 0 && sy < pixelHeight) bitmap[static_cast<size_t>(ny) * pixelWidth + nx] = src[static_cast<size_t>(sy) * pixelWidth + sx];
+                if (sx >= 0 && sx < pixelWidth && sy >= 0 && sy < pixelHeight)
+                    bitmap[static_cast<size_t>(ny) * pixelWidth + nx] = src[static_cast<size_t>(sy) * pixelWidth + sx];
             }
         return bitmap;
     }
@@ -208,9 +216,7 @@ std::vector<std::string> DiskArt::frame(double angle) const {
         double ry = x * s + y * c;
         int nx = static_cast<int>(std::round(rx + cx));
         int ny = static_cast<int>(std::round(ry + cy));
-        if (nx >= 0 && nx < pixelWidth && ny >= 0 && ny < pixelHeight) {
-            bitmap[ny][nx] = true;
-        }
+        if (nx >= 0 && nx < pixelWidth && ny >= 0 && ny < pixelHeight) { bitmap[ny][nx] = true; }
     }
 
     std::vector<std::string> result;
@@ -233,4 +239,4 @@ std::vector<std::string> DiskArt::frame(double angle) const {
     return result;
 }
 
-} // namespace muisc
+} // namespace mousiki

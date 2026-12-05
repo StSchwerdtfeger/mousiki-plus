@@ -61,7 +61,7 @@
 #include <mach-o/dyld.h>
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 
 // ---------------------------------------------------------------------
@@ -95,15 +95,21 @@ std::vector<LocalTrack> App::filter_local_or_folders(const std::string& raw, int
     std::vector<std::string> words;
     std::string cur;
     for (size_t k = i + 2; k <= q.size(); ++k) {
-        if (k == q.size() || q[k] == ' ') { if (!cur.empty()) words.push_back(cur); cur.clear(); }
-        else cur += q[k];
+        if (k == q.size() || q[k] == ' ') {
+            if (!cur.empty()) words.push_back(cur);
+            cur.clear();
+        } else cur += q[k];
     }
     std::vector<LocalTrack> out;
     for (const auto& t : all_local_tracks_) {
         const fs::path dir = t.path.parent_path();
         const std::string hay = path_utf8(dir.parent_path().filename()) + " " + path_utf8(dir.filename());
         bool ok = true;
-        for (const auto& w : words) if (!contains_ci(hay, w)) { ok = false; break; }
+        for (const auto& w : words)
+            if (!contains_ci(hay, w)) {
+                ok = false;
+                break;
+            }
         if (ok) out.push_back(t);
     }
     return out;
@@ -126,7 +132,8 @@ const char* App::playlist_sort_name(int mode) {
 // order; sort 0 keeps the relevance ranking / folder order.
 void App::playlist_refresh_lib_view() {
     playlist_->edit_lib_view = filter_local_or_folders(playlist_->edit_lib_query, pl_media_);
-    if (playlist_->edit_sort == 5) {   // recently added: the video of a song is not a new file of its own (a video without a song is listed; "v:" / video only lists them all)
+    if (playlist_->edit_sort ==
+        5) {   // recently added: the video of a song is not a new file of its own (a video without a song is listed; "v:" / video only lists them all)
         std::string rest = playlist_->edit_lib_query;
         if (media_view_for(rest, pl_media_) != 2) apply_media_view(playlist_->edit_lib_view, 0);
     }
@@ -143,13 +150,18 @@ void App::playlist_refresh_lib_view() {
         if (const LibFilterEntry* f = lib_filter_find(playlist_->edit_filter)) {
             std::lock_guard<std::mutex> lk(row_meta_mutex_);
             auto& v = playlist_->edit_lib_view;
-            v.erase(std::remove_if(v.begin(), v.end(), [&](const LocalTrack& t) {
-                auto it = row_meta_cache_.find(path_utf8(t.path));
-                return !lib_filter_keep(*f, t, it == row_meta_cache_.end() ? nullptr : &it->second);
-            }), v.end());
+            v.erase(std::remove_if(v.begin(), v.end(),
+                                   [&](const LocalTrack& t) {
+                                       auto it = row_meta_cache_.find(path_utf8(t.path));
+                                       return !lib_filter_keep(*f, t, it == row_meta_cache_.end() ? nullptr : &it->second);
+                                   }),
+                    v.end());
         }
     } else if (playlist_->edit_sort != 0) {
-        struct Key { bool empty; std::string s; };
+        struct Key {
+            bool empty;
+            std::string s;
+        };
         std::vector<std::pair<Key, size_t>> keyed;
         keyed.reserve(playlist_->edit_lib_view.size());
         {
@@ -174,8 +186,7 @@ void App::playlist_refresh_lib_view() {
         for (const auto& k : keyed) sorted.push_back(std::move(playlist_->edit_lib_view[k.second]));
         playlist_->edit_lib_view = std::move(sorted);
     }
-    playlist_->edit_lib_selected = std::clamp(playlist_->edit_lib_selected, 0,
-        std::max(0, static_cast<int>(playlist_->edit_lib_view.size()) - 1));
+    playlist_->edit_lib_selected = std::clamp(playlist_->edit_lib_selected, 0, std::max(0, static_cast<int>(playlist_->edit_lib_view.size()) - 1));
     if (is_folder_query(playlist_->edit_lib_query)) {
         const auto rows = playlist_lib_rows();
         playlist_->edit_row_sel = std::clamp(playlist_->edit_row_sel, 0, std::max(0, static_cast<int>(rows.size()) - 1));
@@ -186,11 +197,12 @@ void App::playlist_refresh_lib_view() {
 void App::playlist_refresh_manage_view() {
     playlist_->manage_view = filter_playlists(playlist_->manage_query);
     if (playlist_->manage_filter == 1) {   // c: only the playlists created here (the playlist folder itself); the default and g: everything given,
-        playlist_->manage_view.erase(std::remove_if(playlist_->manage_view.begin(), playlist_->manage_view.end(),   // the playlist folder and imported_lists together
-                                    [](const PlaylistSummary& s) { return s.imported; }), playlist_->manage_view.end());   // (the export / import folders are never listed)
+        playlist_->manage_view.erase(std::remove_if(playlist_->manage_view.begin(),
+                                                    playlist_->manage_view.end(),   // the playlist folder and imported_lists together
+                                                    [](const PlaylistSummary& s) { return s.imported; }),
+                                     playlist_->manage_view.end());   // (the export / import folders are never listed)
     }
-    playlist_->manage_selected = std::clamp(playlist_->manage_selected, 0,
-        std::max(0, static_cast<int>(playlist_->manage_view.size()) - 1));
+    playlist_->manage_selected = std::clamp(playlist_->manage_selected, 0, std::max(0, static_cast<int>(playlist_->manage_view.size()) - 1));
 }
 
 // HKeyPlaylist entry point -- always starts a fresh, blank playlist on
@@ -209,7 +221,10 @@ void App::playlist_open_editor() {
 
 void App::playlist_load_into_editor(const std::string& name) {
     auto pl = load_playlist(name);
-    if (!pl) { playlist_->status = "could not load \"" + name + "\""; return; }
+    if (!pl) {
+        playlist_->status = "could not load \"" + name + "\"";
+        return;
+    }
     playlist_->edit_name = pl->name;
     playlist_->edit_orig_name = pl->name;
     playlist_->edit_imported = pl->imported;
@@ -230,7 +245,10 @@ void App::playlist_load_into_editor(const std::string& name) {
 
 void App::playlist_export_begin() {
     const int total = static_cast<int>(playlist_->manage_view.size());
-    if (total == 0) { playlist_->status = "no playlist to export"; return; }
+    if (total == 0) {
+        playlist_->status = "no playlist to export";
+        return;
+    }
     if (playlist_->manage_selected < 0 || playlist_->manage_selected >= total) playlist_->manage_selected = 0;
     playlist_->export_name = playlist_->manage_view[playlist_->manage_selected].name;
     // its own folder inside the playlists folder (its files are no playlists of the program: the list ignores it)
@@ -251,26 +269,40 @@ void App::playlist_export_run() {
         const char* home = std::getenv("HOME");
         if (home) dir = std::string(home) + dir.substr(1);
     }
-    if (dir.empty()) { playlist_->export_status = "enter a folder first"; playlist_->export_field = 0; return; }
+    if (dir.empty()) {
+        playlist_->export_status = "enter a folder first";
+        playlist_->export_field = 0;
+        return;
+    }
 
     const fs::path folder = path_from_utf8(dir);
     std::error_code ec;
     fs::create_directories(folder, ec);
-    if (!fs::is_directory(folder, ec)) { playlist_->export_status = "cannot create the folder " + dir; return; }
+    if (!fs::is_directory(folder, ec)) {
+        playlist_->export_status = "cannot create the folder " + dir;
+        return;
+    }
     const std::string ext = playlist_->export_m3u ? ".m3u" : ".m3u8";
 
     // The playlists to write: the hovered one, or with the scope "whole folder" every playlist the list shows now (the created / given
     // filter and the search apply, so "c" + export writes only the created ones).
     std::vector<std::string> names;
-    if (playlist_->export_all) { for (const auto& s : playlist_->manage_view) names.push_back(s.name); }
-    else names.push_back(playlist_->export_name);
-    if (names.empty()) { playlist_->export_status = "no playlist to export"; return; }
+    if (playlist_->export_all) {
+        for (const auto& s : playlist_->manage_view) names.push_back(s.name);
+    } else names.push_back(playlist_->export_name);
+    if (names.empty()) {
+        playlist_->export_status = "no playlist to export";
+        return;
+    }
 
     int lists = 0, written_total = 0, missing_total = 0;
     std::string last_file, error;
     for (const std::string& name : names) {
         auto pl = load_playlist(name);
-        if (!pl) { error = "could not load \"" + name + "\""; continue; }
+        if (!pl) {
+            error = "could not load \"" + name + "\"";
+            continue;
+        }
         const fs::path file = folder / path_from_utf8(PlaylistManager::sanitize_name(pl->name) + ext);
 
         // Extended M3U: one #EXTINF line (length unknown = -1, "Artist - Title")
@@ -282,7 +314,10 @@ void App::playlist_export_run() {
         out << "#PLAYLIST:" << pl->name << "\n";
         int written = 0, missing = 0;
         for (const auto& t : pl->tracks) {
-            if (!fs::exists(t.path, ec)) { ++missing; continue; }
+            if (!fs::exists(t.path, ec)) {
+                ++missing;
+                continue;
+            }
             std::string title = t.title, artist = t.artist;
             {
                 std::lock_guard<std::mutex> lk(row_meta_mutex_);
@@ -297,17 +332,25 @@ void App::playlist_export_run() {
             ++written;
         }
         std::ofstream f(file, std::ios::binary | std::ios::trunc);
-        if (!f.is_open()) { error = "cannot write " + path_utf8(file); continue; }
+        if (!f.is_open()) {
+            error = "cannot write " + path_utf8(file);
+            continue;
+        }
         f << out.str();
         f.close();
-        ++lists; written_total += written; missing_total += missing; last_file = path_utf8(file);
+        ++lists;
+        written_total += written;
+        missing_total += missing;
+        last_file = path_utf8(file);
     }
-    if (lists == 0) { playlist_->export_status = error.empty() ? "nothing exported" : error; return; }
+    if (lists == 0) {
+        playlist_->export_status = error.empty() ? "nothing exported" : error;
+        return;
+    }
     playlist_->export_open = false;
-    playlist_->status = "exported " + (lists == 1 ? std::string("1 playlist") : std::to_string(lists) + " playlists") + " (" + std::to_string(written_total)
-                     + " track" + (written_total == 1 ? "" : "s") + ") to " + (lists == 1 ? last_file : dir)
-                     + (missing_total > 0 ? " (" + std::to_string(missing_total) + " missing, left out)" : "")
-                     + (error.empty() ? std::string() : "; " + error);
+    playlist_->status = "exported " + (lists == 1 ? std::string("1 playlist") : std::to_string(lists) + " playlists") + " (" + std::to_string(written_total) +
+        " track" + (written_total == 1 ? "" : "s") + ") to " + (lists == 1 ? last_file : dir) +
+        (missing_total > 0 ? " (" + std::to_string(missing_total) + " missing, left out)" : "") + (error.empty() ? std::string() : "; " + error);
     log_event(playlist_->status);
 }
 
@@ -320,20 +363,23 @@ std::vector<std::string> App::build_playlist_export_panel(int panel_w) const {
     auto row = [&](const std::string& painted, int cols) {
         lines.push_back(bar + " " + painted + std::string(static_cast<size_t>(std::max(0, inner - cols)), ' ') + " " + bar);
     };
-    lines.push_back(box_top(playlist_->export_all ? std::string("EXPORT PLAYLISTS") : "EXPORT PLAYLIST \"" + truncate_str(playlist_->export_name, std::max(4, panel_w - 24)) + "\"", panel_w, border));
+    lines.push_back(box_top(playlist_->export_all ? std::string("EXPORT PLAYLISTS")
+                                                  : "EXPORT PLAYLIST \"" + truncate_str(playlist_->export_name, std::max(4, panel_w - 24)) + "\"",
+                            panel_w, border));
     row("", 0);
     {   // the folder field, with caret while it has the focus
         const std::string label = "Folder : ";
         const int lw = display_width(label);
         const bool f = playlist_->export_field == 0;
-        std::string painted; int cols;
+        std::string painted;
+        int cols;
         if (f) {
             const size_t c = std::min(edit_caret_, playlist_->export_dir.size());
             const size_t a = std::min(edit_anchor_, playlist_->export_dir.size());
             EditPaint p = paint_edit_field(playlist_->export_dir, edit_owner_ == "playlist-export-dir" ? c : playlist_->export_dir.size(),
-                                           edit_owner_ == "playlist-export-dir" ? a : playlist_->export_dir.size(),
-                                           std::max(4, inner - lw), "", true);
-            painted = p.s; cols = p.cols;
+                                           edit_owner_ == "playlist-export-dir" ? a : playlist_->export_dir.size(), std::max(4, inner - lw), "", true);
+            painted = p.s;
+            cols = p.cols;
         } else {
             painted = truncate_str(playlist_->export_dir, std::max(4, inner - lw));
             cols = display_width(painted);
@@ -359,7 +405,8 @@ std::vector<std::string> App::build_playlist_export_panel(int panel_w) const {
         row(header_sgr(settings_) + label + R + a1 + "  " + a2, display_width(label) + display_width(one) + 2 + 2 + display_width(all) + 2);
     }
     {
-        const std::string file = playlist_->export_all ? "every playlist the (filtered) list shows, one file each" : PlaylistManager::sanitize_name(playlist_->export_name) + (playlist_->export_m3u ? ".m3u" : ".m3u8");
+        const std::string file = playlist_->export_all ? "every playlist the (filtered) list shows, one file each"
+                                                       : PlaylistManager::sanitize_name(playlist_->export_name) + (playlist_->export_m3u ? ".m3u" : ".m3u8");
         const std::string t = truncate_str("File   : " + file, inner);
         row(t, display_width(t));
     }
@@ -413,14 +460,21 @@ std::string import_url_decode(const std::string& s) {
 // Text encodings of playlist files: UTF-8 (with or without BOM) is read as is; UTF-16 (BOM) is converted; any other
 // line that is not valid UTF-8 is taken as Windows-1252 (what old Windows players wrote) and converted to UTF-8.
 std::string import_cp1252_to_utf8(const std::string& s) {
-    static const unsigned short hi[32] = {0x20AC, 0x81, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x8D, 0x017D, 0x8F,
-                                          0x90, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x9D, 0x017E, 0x0178};
+    static const unsigned short hi[32] = {0x20AC, 0x81,   0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160,
+                                          0x2039, 0x0152, 0x8D,   0x017D, 0x8F,   0x90,   0x2018, 0x2019, 0x201C, 0x201D, 0x2022,
+                                          0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x9D,   0x017E, 0x0178};
     std::string o;
     for (unsigned char c : s) {
         unsigned cp = (c >= 0x80 && c < 0xA0) ? hi[c - 0x80] : c;
         if (cp < 0x80) o.push_back(static_cast<char>(cp));
-        else if (cp < 0x800) { o.push_back(static_cast<char>(0xC0 | (cp >> 6))); o.push_back(static_cast<char>(0x80 | (cp & 0x3F))); }
-        else { o.push_back(static_cast<char>(0xE0 | (cp >> 12))); o.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F))); o.push_back(static_cast<char>(0x80 | (cp & 0x3F))); }
+        else if (cp < 0x800) {
+            o.push_back(static_cast<char>(0xC0 | (cp >> 6)));
+            o.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+        } else {
+            o.push_back(static_cast<char>(0xE0 | (cp >> 12)));
+            o.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+            o.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+        }
     }
     return o;
 }
@@ -435,13 +489,26 @@ std::string import_utf16_to_utf8(const std::string& s, bool big_endian) {
         unsigned cp = unit(i);
         if (cp >= 0xD800 && cp < 0xDC00 && i + 3 < s.size()) {
             const unsigned lo = unit(i + 2);
-            if (lo >= 0xDC00 && lo < 0xE000) { cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00); i += 2; }
+            if (lo >= 0xDC00 && lo < 0xE000) {
+                cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
+                i += 2;
+            }
         }
         if (cp >= 0xD800 && cp < 0xE000) cp = 0xFFFD;
         if (cp < 0x80) o.push_back(static_cast<char>(cp));
-        else if (cp < 0x800) { o.push_back(static_cast<char>(0xC0 | (cp >> 6))); o.push_back(static_cast<char>(0x80 | (cp & 0x3F))); }
-        else if (cp < 0x10000) { o.push_back(static_cast<char>(0xE0 | (cp >> 12))); o.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F))); o.push_back(static_cast<char>(0x80 | (cp & 0x3F))); }
-        else { o.push_back(static_cast<char>(0xF0 | (cp >> 18))); o.push_back(static_cast<char>(0x80 | ((cp >> 12) & 0x3F))); o.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F))); o.push_back(static_cast<char>(0x80 | (cp & 0x3F))); }
+        else if (cp < 0x800) {
+            o.push_back(static_cast<char>(0xC0 | (cp >> 6)));
+            o.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+        } else if (cp < 0x10000) {
+            o.push_back(static_cast<char>(0xE0 | (cp >> 12)));
+            o.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+            o.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+        } else {
+            o.push_back(static_cast<char>(0xF0 | (cp >> 18)));
+            o.push_back(static_cast<char>(0x80 | ((cp >> 12) & 0x3F)));
+            o.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+            o.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+        }
     }
     return o;
 }
@@ -454,8 +521,7 @@ std::string import_utf16_to_utf8(const std::string& s, bool big_endian) {
 // Encodings: UTF-8, UTF-16 (with BOM), and Windows-1252 / Latin-1 for lines that are not valid UTF-8.
 // Returns false if the file cannot be read.
 // `extinf_out` (optional, one per track) gets the "Artist - Title" of the entry's #EXTINF line ({} when it has none).
-bool import_parse_m3u(const fs::path& file, std::string* name_out, std::vector<fs::path>* tracks_out, int* skipped_urls,
-                      std::vector<ExtInf>* extinf_out) {
+bool import_parse_m3u(const fs::path& file, std::string* name_out, std::vector<fs::path>* tracks_out, int* skipped_urls, std::vector<ExtInf>* extinf_out) {
     std::string all;
     {
         std::ifstream in(file, std::ios::binary);
@@ -472,19 +538,27 @@ bool import_parse_m3u(const fs::path& file, std::string* name_out, std::vector<f
     ExtInf pending;
     // one track line (raw = the line as in the file, line = the same in UTF-8)
     auto add_track = [&](std::string line, const std::string& raw) {
-        if (line.compare(0, 7, "http://") == 0 || line.compare(0, 8, "https://") == 0) { if (skipped_urls) ++*skipped_urls; pending = ExtInf(); return; }
+        if (line.compare(0, 7, "http://") == 0 || line.compare(0, 8, "https://") == 0) {
+            if (skipped_urls) ++*skipped_urls;
+            pending = ExtInf();
+            return;
+        }
         if (line.compare(0, 7, "file://") == 0) {
             line = import_url_decode(line.substr(7));
             if (line.compare(0, 10, "localhost/") == 0) line.erase(0, 9);                          // file://localhost/home/...
-            if (line.size() >= 3 && line[0] == '/' && std::isalpha(static_cast<unsigned char>(line[1])) && line[2] == ':' && (line.size() == 3 || line[3] == '/' || line[3] == '\\'))
-                line.erase(0, 1);                                                                    // file:///C:/Music/a.mp3 -> C:/Music/a.mp3 (a drive letter: the slash before it is the URL's)
+            if (line.size() >= 3 && line[0] == '/' && std::isalpha(static_cast<unsigned char>(line[1])) && line[2] == ':' &&
+                (line.size() == 3 || line[3] == '/' || line[3] == '\\'))
+                line.erase(0, 1); // file:///C:/Music/a.mp3 -> C:/Music/a.mp3 (a drive letter: the slash before it is the URL's)
         }
         fs::path p = path_from_utf8(line);
 #if !defined(_WIN32)
-        if (line != raw && !fs::exists(p, ec)) {   // not UTF-8 in the file: a name stored as the same raw bytes?
+        if (line != raw && !fs::exists(p, ec)) { // not UTF-8 in the file: a name stored as the same raw bytes?
             std::string r = raw;
             if (r.compare(0, 7, "file://") == 0) r = import_url_decode(r.substr(7));
-            if (fs::exists(path_from_utf8(r), ec)) { p = path_from_utf8(r); line = r; }
+            if (fs::exists(path_from_utf8(r), ec)) {
+                p = path_from_utf8(r);
+                line = r;
+            }
         }
         if (line.find('\\') != std::string::npos && !fs::exists(p, ec)) { // made on Windows
             std::string alt = line;
@@ -498,7 +572,10 @@ bool import_parse_m3u(const fs::path& file, std::string* name_out, std::vector<f
         pending = ExtInf();
     };
 
-    struct PlsEntry { std::string file, raw, title; bool has = false; };
+    struct PlsEntry {
+        std::string file, raw, title;
+        bool has = false;
+    };
     std::map<int, PlsEntry> pls;
     bool is_pls = false, first_line = true;
 
@@ -514,16 +591,33 @@ bool import_parse_m3u(const fs::path& file, std::string* name_out, std::vector<f
         if (first_line) {
             first_line = false;
             std::string low = ascii_lower_str(import_trim(line));
-            if (low == "[playlist]") { is_pls = true; continue; }
+            if (low == "[playlist]") {
+                is_pls = true;
+                continue;
+            }
         }
         if (is_pls) {
             const size_t eq = line.find('=');
             if (eq == std::string::npos) continue;
             std::string key = ascii_lower_str(import_trim(line.substr(0, eq)));
             std::string val = line.substr(eq + 1), rawval = raw.substr(raw.find('=') + 1);
-            auto num = [&](size_t prefix) { try { return std::stoi(key.substr(prefix)); } catch (...) { return -1; } };
-            if (key.compare(0, 4, "file") == 0 && key.size() > 4) { const int n = num(4); if (n >= 0) { auto& e = pls[n]; e.file = import_trim(val); e.raw = import_trim(rawval); e.has = true; } }
-            else if (key.compare(0, 5, "title") == 0 && key.size() > 5) { const int n = num(5); if (n >= 0) pls[n].title = import_trim(val); }
+            auto num = [&](size_t prefix) {
+                try {
+                    return std::stoi(key.substr(prefix));
+                } catch (...) { return -1; }
+            };
+            if (key.compare(0, 4, "file") == 0 && key.size() > 4) {
+                const int n = num(4);
+                if (n >= 0) {
+                    auto& e = pls[n];
+                    e.file = import_trim(val);
+                    e.raw = import_trim(rawval);
+                    e.has = true;
+                }
+            } else if (key.compare(0, 5, "title") == 0 && key.size() > 5) {
+                const int n = num(5);
+                if (n >= 0) pls[n].title = import_trim(val);
+            }
             continue;
         }
         if (line[0] == '#') {
@@ -532,7 +626,7 @@ bool import_parse_m3u(const fs::path& file, std::string* name_out, std::vector<f
                 while (!n.empty() && n.front() == ' ') n.erase(n.begin());
                 if (!n.empty()) *name_out = n;
             }
-            if (line.compare(0, 8, "#EXTINF:") == 0) {   // "#EXTINF:215,Artist - Title"
+            if (line.compare(0, 8, "#EXTINF:") == 0) { // "#EXTINF:215,Artist - Title"
                 pending = ExtInf();
                 const size_t comma = line.find(',');
                 if (comma != std::string::npos) {
@@ -540,8 +634,10 @@ bool import_parse_m3u(const fs::path& file, std::string* name_out, std::vector<f
                     while (!t.empty() && t.front() == ' ') t.erase(t.begin());
                     while (!t.empty() && t.back() == ' ') t.pop_back();
                     const size_t sep = t.find(" - ");
-                    if (sep != std::string::npos) { pending.artist = t.substr(0, sep); pending.title = t.substr(sep + 3); }
-                    else pending.title = t;
+                    if (sep != std::string::npos) {
+                        pending.artist = t.substr(0, sep);
+                        pending.title = t.substr(sep + 3);
+                    } else pending.title = t;
                 }
             }
             continue;
@@ -553,8 +649,10 @@ bool import_parse_m3u(const fs::path& file, std::string* name_out, std::vector<f
         pending = ExtInf();
         const std::string& t = kv.second.title;
         const size_t sep = t.find(" - ");
-        if (sep != std::string::npos) { pending.artist = t.substr(0, sep); pending.title = t.substr(sep + 3); }
-        else pending.title = t;
+        if (sep != std::string::npos) {
+            pending.artist = t.substr(0, sep);
+            pending.title = t.substr(sep + 3);
+        } else pending.title = t;
         add_track(kv.second.file, kv.second.raw);
     }
     return true;
@@ -563,11 +661,14 @@ bool import_parse_m3u(const fs::path& file, std::string* name_out, std::vector<f
 void App::playlist_import_begin() {
     // its own folder inside the playlists folder: the files to import are put there and stay there (a copy goes to imported_lists)
     playlist_->import_dir = settings_.playlist_import_path.empty() ? path_utf8(playlists_dir() / "import") : settings_.playlist_import_path;
-    { std::error_code mk; if (settings_.playlist_import_path.empty()) fs::create_directories(path_from_utf8(playlist_->import_dir), mk); }
+    {
+        std::error_code mk;
+        if (settings_.playlist_import_path.empty()) fs::create_directories(path_from_utf8(playlist_->import_dir), mk);
+    }
     playlist_->import_all = false;
     playlist_->import_field = 0;
     playlist_->import_status.clear();
-    edit_owner_.clear();   // the folder field takes the caret fresh (at the end)
+    edit_owner_.clear(); // the folder field takes the caret fresh (at the end)
     playlist_->import_open = true;
     playlist_import_scan();
 }
@@ -578,10 +679,16 @@ void App::playlist_import_scan() {
     playlist_->import_marked.clear();
     playlist_->import_selected = 0;
     const std::string dir = import_trim(playlist_->import_dir);
-    if (dir.empty()) { playlist_->import_status = "enter a folder"; return; }
+    if (dir.empty()) {
+        playlist_->import_status = "enter a folder";
+        return;
+    }
     std::error_code ec;
     const fs::path folder = path_from_utf8(dir);
-    if (!fs::is_directory(folder, ec)) { playlist_->import_status = "not a folder"; return; }
+    if (!fs::is_directory(folder, ec)) {
+        playlist_->import_status = "not a folder";
+        return;
+    }
     std::vector<fs::path> found;
     for (fs::directory_iterator it(folder, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end; it.increment(ec)) {
         std::error_code e2;
@@ -606,12 +713,20 @@ void App::playlist_import_scan() {
 }
 
 void App::playlist_import_run() {
-    if (playlist_->import_files.empty()) { playlist_->import_status = "nothing to import in this folder"; return; }
+    if (playlist_->import_files.empty()) {
+        playlist_->import_status = "nothing to import in this folder";
+        return;
+    }
     // the marked files; with none marked, the hovered one
     std::vector<int> pick;
-    for (size_t i = 0; i < playlist_->import_marked.size(); ++i) if (playlist_->import_marked[i]) pick.push_back(static_cast<int>(i));
-    if (playlist_->import_all) { pick.clear(); for (size_t i = 0; i < playlist_->import_files.size(); ++i) pick.push_back(static_cast<int>(i)); }   // the whole folder
-    else if (pick.empty()) pick.push_back(std::clamp(playlist_->import_selected, 0, static_cast<int>(playlist_->import_files.size()) - 1));
+    for (size_t i = 0; i < playlist_->import_marked.size(); ++i)
+        if (playlist_->import_marked[i]) pick.push_back(static_cast<int>(i));
+    if (playlist_->import_all) {
+        pick.clear();
+        for (size_t i = 0; i < playlist_->import_files.size(); ++i) pick.push_back(static_cast<int>(i));
+    } // the whole folder
+    else if (pick.empty())
+        pick.push_back(std::clamp(playlist_->import_selected, 0, static_cast<int>(playlist_->import_files.size()) - 1));
 
     const fs::path dir = playlists_dir();
     int imported = 0, tracks_total = 0, missing_total = 0, urls = 0, by_name = 0, by_tags = 0;
@@ -631,7 +746,10 @@ void App::playlist_import_run() {
                 m.stem = t.title;
                 m.folder = t.folder_artist;
                 const auto it = row_meta_cache_.find(m.path);
-                if (it != row_meta_cache_.end() && it->second.tags_resolved) { m.tag_title = it->second.title; m.tag_artist = it->second.artist; }
+                if (it != row_meta_cache_.end() && it->second.tags_resolved) {
+                    m.tag_title = it->second.title;
+                    m.tag_artist = it->second.artist;
+                }
                 lib_tracks.push_back(std::move(m));
             }
             matcher.reset(new PlaylistMatcher(lib_tracks));
@@ -643,8 +761,14 @@ void App::playlist_import_run() {
         std::string name;
         std::vector<fs::path> paths;
         std::vector<ExtInf> infos;
-        if (!import_parse_m3u(file, &name, &paths, &urls, &infos)) { error = "cannot read " + path_utf8(file.filename()); continue; }
-        if (paths.empty()) { error = path_utf8(file.filename()) + " has no tracks"; continue; }
+        if (!import_parse_m3u(file, &name, &paths, &urls, &infos)) {
+            error = "cannot read " + path_utf8(file.filename());
+            continue;
+        }
+        if (paths.empty()) {
+            error = path_utf8(file.filename()) + " has no tracks";
+            continue;
+        }
         if (name.empty()) name = path_utf8(file.stem());
         // The editor's name field takes 25 characters; keep imported names inside that, and never
         // overwrite a playlist that already exists -- " (2)", " (3)" ... instead.
@@ -656,7 +780,7 @@ void App::playlist_import_run() {
         }
         Playlist pl;
         pl.name = unique;
-        pl.imported = true;   // a copy in <playlists>/imported_lists; the file in the import folder stays where it is
+        pl.imported = true; // a copy in <playlists>/imported_lists; the file in the import folder stays where it is
         for (size_t pi = 0; pi < paths.size(); ++pi) {
             const fs::path& p = paths[pi];
             PlaylistTrack t;
@@ -664,10 +788,13 @@ void App::playlist_import_run() {
             t.title = path_utf8(p.stem());
             t.artist = folder_artist_for(p);
             t.missing = !fs::exists(p, ec);
-            if (t.missing && !all_local_tracks_.empty()) {   // not here: is the song in the own library?
+            if (t.missing && !all_local_tracks_.empty()) { // not here: is the song in the own library?
                 MatchEntry me;
                 me.path = path_utf8(p);
-                if (pi < infos.size()) { me.extinf_artist = infos[pi].artist; me.extinf_title = infos[pi].title; }
+                if (pi < infos.size()) {
+                    me.extinf_artist = infos[pi].artist;
+                    me.extinf_title = infos[pi].title;
+                }
                 const MatchResult mr = matcher_get().find(me);
                 if (mr.kind != MatchKind::None && mr.index >= 0) {
                     const LocalTrack& lt = all_local_tracks_[static_cast<size_t>(mr.index)];
@@ -675,31 +802,37 @@ void App::playlist_import_run() {
                     t.title = lt.title;
                     t.artist = lt.folder_artist;
                     t.missing = false;
-                    if (mr.kind == MatchKind::FileName) ++by_name; else ++by_tags;
+                    if (mr.kind == MatchKind::FileName) ++by_name;
+                    else ++by_tags;
                 }
             }
             if (t.missing) ++missing_total;
             pl.tracks.push_back(std::move(t));
         }
         std::string err;
-        if (!PlaylistManager::save(dir, pl, &err)) { error = "save failed: " + err; continue; }
+        if (!PlaylistManager::save(dir, pl, &err)) {
+            error = "save failed: " + err;
+            continue;
+        }
         ++imported;
         tracks_total += static_cast<int>(pl.tracks.size());
         last_name = unique;
     }
-    if (imported == 0) { playlist_->import_status = error.empty() ? "nothing imported" : error; return; }
+    if (imported == 0) {
+        playlist_->import_status = error.empty() ? "nothing imported" : error;
+        return;
+    }
 
     playlist_->import_open = false;
     playlist_refresh_manage_view();
     if (list_source_ == ListSource::Playlist) playlist_->view = filter_playlists(last_playlist_query_);
-    playlist_->status = "imported " + std::to_string(imported) + " playlist" + (imported == 1 ? "" : "s")
-                     + (imported == 1 ? " \"" + last_name + "\"" : std::string())
-                     + " (" + std::to_string(tracks_total) + " track" + (tracks_total == 1 ? "" : "s") + ")"
-                     + (by_name + by_tags > 0 ? ", " + std::to_string(by_name + by_tags) + " found in your library ("
-                            + std::to_string(by_name) + " by file name, " + std::to_string(by_tags) + " by title and artist)" : std::string())
-                     + (missing_total > 0 ? ", " + std::to_string(missing_total) + " file(s) not found (kept, skipped when queued)" : std::string())
-                     + (urls > 0 ? ", " + std::to_string(urls) + " stream URL(s) left out" : std::string())
-                     + (error.empty() ? std::string() : "; " + error);
+    playlist_->status = "imported " + std::to_string(imported) + " playlist" + (imported == 1 ? "" : "s") +
+        (imported == 1 ? " \"" + last_name + "\"" : std::string()) + " (" + std::to_string(tracks_total) + " track" + (tracks_total == 1 ? "" : "s") + ")" +
+        (by_name + by_tags > 0 ? ", " + std::to_string(by_name + by_tags) + " found in your library (" + std::to_string(by_name) + " by file name, " +
+                 std::to_string(by_tags) + " by title and artist)"
+                               : std::string()) +
+        (missing_total > 0 ? ", " + std::to_string(missing_total) + " file(s) not found (kept, skipped when queued)" : std::string()) +
+        (urls > 0 ? ", " + std::to_string(urls) + " stream URL(s) left out" : std::string()) + (error.empty() ? std::string() : "; " + error);
     log_event(playlist_->status);
 }
 
@@ -714,24 +847,26 @@ std::vector<std::string> App::build_playlist_import_panel(int panel_w) const {
     };
     lines.push_back(box_top("IMPORT PLAYLISTS", panel_w, border));
     row("", 0);
-    {   // the folder field, with caret while it has the focus
+    { // the folder field, with caret while it has the focus
         const std::string label = "Folder : ";
         const int lw = display_width(label);
-        std::string painted; int cols;
+        std::string painted;
+        int cols;
         if (playlist_->import_field == 0) {
             const bool mine = edit_owner_ == "playlist-import-dir";
             const size_t c = std::min(edit_caret_, playlist_->import_dir.size());
             const size_t a = std::min(edit_anchor_, playlist_->import_dir.size());
-            EditPaint p = paint_edit_field(playlist_->import_dir, mine ? c : playlist_->import_dir.size(),
-                                           mine ? a : playlist_->import_dir.size(), std::max(4, inner - lw), "", true);
-            painted = p.s; cols = p.cols;
+            EditPaint p = paint_edit_field(playlist_->import_dir, mine ? c : playlist_->import_dir.size(), mine ? a : playlist_->import_dir.size(),
+                                           std::max(4, inner - lw), "", true);
+            painted = p.s;
+            cols = p.cols;
         } else {
             painted = truncate_str(playlist_->import_dir, std::max(4, inner - lw));
             cols = display_width(painted);
         }
         row(header_sgr(settings_) + label + R + painted, lw + cols);
     }
-    {   // the scope row: the marked / hovered files or the whole folder
+    { // the scope row: the marked / hovered files or the whole folder
         const std::string label = "Import : ";
         const bool f = playlist_->import_field == 2;
         const std::string hi = f ? cursor_sgr(settings_.list_cursor_color, settings_.list_cursor_bg_color) : "\x1b[1m";
@@ -741,8 +876,8 @@ std::vector<std::string> App::build_playlist_import_panel(int panel_w) const {
         row(header_sgr(settings_) + label + R + a1 + "  " + a2, display_width(label) + display_width(one) + 2 + 2 + display_width(all) + 2);
     }
     {
-        const std::string t = "Playlists found (" + std::to_string(playlist_->import_files.size()) + ")"
-                            + (playlist_->import_files.empty() ? std::string() : "   [x] = marked");
+        const std::string t =
+            "Playlists found (" + std::to_string(playlist_->import_files.size()) + ")" + (playlist_->import_files.empty() ? std::string() : "   [x] = marked");
         row(header_sgr(settings_) + truncate_str(t, inner) + R, display_width(truncate_str(t, inner)));
     }
     constexpr int kRows = 8;
@@ -751,7 +886,10 @@ std::vector<std::string> App::build_playlist_import_panel(int panel_w) const {
     const int scroll = std::clamp(sel - kRows / 2, 0, std::max(0, total - kRows));
     for (int r = 0; r < kRows; ++r) {
         const int i = scroll + r;
-        if (i >= total) { row("", 0); continue; }
+        if (i >= total) {
+            row("", 0);
+            continue;
+        }
         const bool marked = i < static_cast<int>(playlist_->import_marked.size()) && playlist_->import_marked[i];
         const std::string cnt = std::to_string(playlist_->import_counts[i]) + (playlist_->import_counts[i] == 1 ? " track" : " tracks");
         const std::string fname = path_utf8(path_from_utf8(playlist_->import_files[i]).filename());
@@ -769,10 +907,11 @@ std::vector<std::string> App::build_playlist_import_panel(int panel_w) const {
         row("\x1b[38;5;246m" + st + R, display_width(st));
     }
     {
-        const std::string hint = truncate_str(playlist_->import_field == 0
-            ? "[TAB] List | [↑↓] Select | [ENTER] Import | [ESC] Cancel"
-            : playlist_->import_field == 2 ? "[TAB] Folder | [←→] Marked / whole folder | [ENTER] Import | [ESC] Cancel"
-            : "[TAB] Scope | [↑↓] Select | [SPACE] Mark | [a] All | [ENTER] Import | [ESC] Cancel", inner);
+        const std::string hint =
+            truncate_str(playlist_->import_field == 0       ? "[TAB] List | [↑↓] Select | [ENTER] Import | [ESC] Cancel"
+                             : playlist_->import_field == 2 ? "[TAB] Folder | [←→] Marked / whole folder | [ENTER] Import | [ESC] Cancel"
+                                                            : "[TAB] Scope | [↑↓] Select | [SPACE] Mark | [a] All | [ENTER] Import | [ESC] Cancel",
+                         inner);
         row(legend_colored(settings_, hint), display_width(hint));
     }
     lines.push_back(box_bottom(panel_w, "", border));
@@ -782,17 +921,16 @@ std::vector<std::string> App::build_playlist_import_panel(int panel_w) const {
 // The rows of the folder view: per folder (in the order of the library list) a header, then -- when opened -- its files.
 std::vector<App::PlLibRow> App::playlist_lib_rows() const { return playlist_->lib_rows(); }
 void App::playlist_lib_move(int delta) { playlist_->lib_move(delta, is_folder_query(playlist_->edit_lib_query)); }
-void App::playlist_add_folder_to_edit() { playlist_->add_folder(all_local_tracks_); }   // SHIFT+a
-void App::playlist_undo_add() { playlist_->undo_add(); }                                // SHIFT+u
+void App::playlist_add_folder_to_edit() { playlist_->add_folder(all_local_tracks_); } // SHIFT+a
+void App::playlist_undo_add() { playlist_->undo_add(); } // SHIFT+u
 void App::playlist_add_hovering_to_edit() { playlist_->add_hovering(); }
 void App::playlist_remove_hovering_track() { playlist_->remove_hovering(); }
-void App::playlist_move_hovering_track(int dir) { playlist_->move_hovering(dir); }      // keys 4 / 5
+void App::playlist_move_hovering_track(int dir) { playlist_->move_hovering(dir); } // keys 4 / 5
 
 // Tab 1's DEL, fired only after playlist_->confirm_delete has been
 // confirmed with Y -- see handle_playlist_key().
 void App::playlist_delete_selected() {
-    if (playlist_->manage_selected < 0
-        || playlist_->manage_selected >= static_cast<int>(playlist_->manage_view.size())) return;
+    if (playlist_->manage_selected < 0 || playlist_->manage_selected >= static_cast<int>(playlist_->manage_view.size())) return;
     std::string name = playlist_->manage_view[playlist_->manage_selected].name;
     std::string error;
     if (!PlaylistManager::remove(playlists_dir(), name, &error)) {
@@ -827,7 +965,7 @@ void App::playlist_save_current(bool leave) {
     // A playlist that was loaded and got another name is RENAMED: the file of the old name goes away after the save (no copy stays behind).
     // Another existing playlist with the new name is never overwritten by a rename.
     const bool renamed = playlist_->save_renames(name);
-    if (!playlist_->edit_imported && playlist_->edit_orig_name.empty()) {   // a new one must not shadow a given list of the same name
+    if (!playlist_->edit_imported && playlist_->edit_orig_name.empty()) { // a new one must not shadow a given list of the same name
         if (auto ex = load_playlist(name); ex && ex->imported) {
             playlist_->status = "an imported playlist named \"" + name + "\" exists: choose another name";
             playlist_->edit_focus = 0;
@@ -863,8 +1001,16 @@ void App::handle_playlist_key(int key) {
     // Swallows every key except the three it cares about so nothing
     // gets edited underneath it by accident.
     if (playlist_->confirm_exit) {
-        if (key == 'y' || key == 'Y') { playlist_->confirm_exit = false; playlist_save_current(true); return; }
-        if (key == 'n' || key == 'N') { playlist_->confirm_exit = false; mode_ = Mode::Browse; return; }
+        if (key == 'y' || key == 'Y') {
+            playlist_->confirm_exit = false;
+            playlist_save_current(true);
+            return;
+        }
+        if (key == 'n' || key == 'N') {
+            playlist_->confirm_exit = false;
+            mode_ = Mode::Browse;
+            return;
+        }
         if (key == 27) { playlist_->confirm_exit = false; } // cancel the prompt, keep editing
         return;
     }
@@ -874,8 +1020,15 @@ void App::handle_playlist_key(int key) {
     // other-key shape as playlist_->confirm_exit above, so nothing on tab
     // 1 can be triggered by accident while it's up.
     if (playlist_->confirm_delete) {
-        if (key == 'y' || key == 'Y') { playlist_->confirm_delete = false; playlist_delete_selected(); return; }
-        if (key == 'n' || key == 'N') { playlist_->confirm_delete = false; return; }
+        if (key == 'y' || key == 'Y') {
+            playlist_->confirm_delete = false;
+            playlist_delete_selected();
+            return;
+        }
+        if (key == 'n' || key == 'N') {
+            playlist_->confirm_delete = false;
+            return;
+        }
         if (key == 27) { playlist_->confirm_delete = false; } // cancel the prompt
         return;
     }
@@ -884,15 +1037,30 @@ void App::handle_playlist_key(int key) {
     if (playlist_->import_open) {
         const bool arrow = last_key_was_arrow();
         const int total = static_cast<int>(playlist_->import_files.size());
-        if (key == 27) { playlist_->import_open = false; return; }
-        if (key == '\r' || key == '\n' || key == kKeyCtrlS) { playlist_import_run(); return; }
-        if (key == 9) { playlist_->import_field = (playlist_->import_field + 1) % 3; return; }
-        if (playlist_->import_field == 2) {   // scope row: the marked / hovered files <-> the whole folder
+        if (key == 27) {
+            playlist_->import_open = false;
+            return;
+        }
+        if (key == '\r' || key == '\n' || key == kKeyCtrlS) {
+            playlist_import_run();
+            return;
+        }
+        if (key == 9) {
+            playlist_->import_field = (playlist_->import_field + 1) % 3;
+            return;
+        }
+        if (playlist_->import_field == 2) { // scope row: the marked / hovered files <-> the whole folder
             if ((arrow && (key == 'C' || key == 'D')) || key == ' ') playlist_->import_all = !playlist_->import_all;
             return;
         }
-        if (arrow && key == 'A') { playlist_->import_selected = std::max(0, playlist_->import_selected - nav_jump(10)); return; }
-        if (arrow && key == 'B') { if (total > 0) playlist_->import_selected = std::min(total - 1, playlist_->import_selected + nav_jump(10)); return; }
+        if (arrow && key == 'A') {
+            playlist_->import_selected = std::max(0, playlist_->import_selected - nav_jump(10));
+            return;
+        }
+        if (arrow && key == 'B') {
+            if (total > 0) playlist_->import_selected = std::min(total - 1, playlist_->import_selected + nav_jump(10));
+            return;
+        }
         if (playlist_->import_field == 1) { // the list: SPACE marks, 'a' marks / unmarks all
             if (key == ' ' && total > 0) {
                 const int i = std::clamp(playlist_->import_selected, 0, total - 1);
@@ -911,16 +1079,31 @@ void App::handle_playlist_key(int key) {
     // Export overlay ('e' on the Saved Playlists tab): owns every key while open.
     if (playlist_->export_open) {
         const bool arrow = last_key_was_arrow();
-        if (key == 27) { playlist_->export_open = false; return; }
-        if (key == '\r' || key == '\n') { playlist_export_run(); return; }
-        if (key == kKeyCtrlS) { playlist_export_run(); return; }
-        if (key == 9 || (arrow && key == 'B')) { playlist_->export_field = (playlist_->export_field + 1) % 3; return; }
-        if (arrow && key == 'A') { playlist_->export_field = (playlist_->export_field + 2) % 3; return; }
-        if (playlist_->export_field == 1) {   // format row: Left/Right or SPACE flip M3U8 <-> M3U
+        if (key == 27) {
+            playlist_->export_open = false;
+            return;
+        }
+        if (key == '\r' || key == '\n') {
+            playlist_export_run();
+            return;
+        }
+        if (key == kKeyCtrlS) {
+            playlist_export_run();
+            return;
+        }
+        if (key == 9 || (arrow && key == 'B')) {
+            playlist_->export_field = (playlist_->export_field + 1) % 3;
+            return;
+        }
+        if (arrow && key == 'A') {
+            playlist_->export_field = (playlist_->export_field + 2) % 3;
+            return;
+        }
+        if (playlist_->export_field == 1) { // format row: Left/Right or SPACE flip M3U8 <-> M3U
             if ((arrow && (key == 'C' || key == 'D')) || key == ' ') playlist_->export_m3u = !playlist_->export_m3u;
             return;
         }
-        if (playlist_->export_field == 2) {   // scope row: this playlist <-> the whole folder
+        if (playlist_->export_field == 2) { // scope row: this playlist <-> the whole folder
             if ((arrow && (key == 'C' || key == 'D')) || key == ' ') playlist_->export_all = !playlist_->export_all;
             return;
         }
@@ -932,14 +1115,21 @@ void App::handle_playlist_key(int key) {
     // Which text box (if any) has the keyboard right now -- the same owner
     // names edit_focus() uses. Empty on the two plain lists.
     const char* field = playlist_->tab == 1 ? (playlist_->manage_focus == 0 ? "playlist-manage-search" : "")
-                      : playlist_->edit_focus == 0 ? "playlist-name"
-                      : playlist_->edit_focus == 1 ? "playlist-lib-search" : "";
+        : playlist_->edit_focus == 0        ? "playlist-name"
+        : playlist_->edit_focus == 1        ? "playlist-lib-search"
+                                            : "";
 
     if (key == 27) { // ESC
         // First ESC after typing: leave the field (Left/Right switch tabs
         // again, the text stays). Only an ESC outside a field leaves the menu.
-        if (*field && text_engaged(field)) { text_disengage(); return; }
-        if (playlist_->tab == 0 && playlist_->edit_dirty) { playlist_->confirm_exit = true; return; }
+        if (*field && text_engaged(field)) {
+            text_disengage();
+            return;
+        }
+        if (playlist_->tab == 0 && playlist_->edit_dirty) {
+            playlist_->confirm_exit = true;
+            return;
+        }
         mode_ = Mode::Browse;
         return;
     }
@@ -950,9 +1140,12 @@ void App::handle_playlist_key(int key) {
     }
     // Arrows collapse to 'A'..'D' app-wide; last_key_was_arrow() is what
     // tells a real arrow from a typed capital.
-    home_end_as_ctrl_arrow(key);   // HOME / END: the first / last row of the list that has the keys (not while text is being typed)
+    home_end_as_ctrl_arrow(key); // HOME / END: the first / last row of the list that has the keys (not while text is being typed)
     const bool arrow = last_key_was_arrow();
-    if (!arrow && key_is("HKeyTranslit", key)) { toggle_latin_letters(); return; }   // SHIFT+" : Latin letters on / off (create / edit and manage tabs)
+    if (!arrow && key_is("HKeyTranslit", key)) {
+        toggle_latin_letters();
+        return;
+    } // SHIFT+" : Latin letters on / off (create / edit and manage tabs)
     // Tab switch: plain Left/Right, as in the meta editor and Settings --
     // EXCEPT while a text box is in use. A box only counts as in use once
     // something was typed / edited in it (text_engage()); until then the
@@ -985,11 +1178,14 @@ void App::handle_playlist_key(int key) {
                 if (total > 0) playlist_->manage_selected = std::min(total - 1, playlist_->manage_selected + nav_jump(10));
                 return;
             }
-            if (key == '\r' || key == '\n') { playlist_->manage_focus = 1; text_disengage(); return; } // Enter: leave the box, take the list
+            if (key == '\r' || key == '\n') {
+                playlist_->manage_focus = 1;
+                text_disengage();
+                return;
+            } // Enter: leave the box, take the list
             edit_focus("playlist-manage-search", playlist_->manage_query);
             text_engage("playlist-manage-search");
-            if (edit_text_key(playlist_->manage_query, edit_caret_, edit_anchor_, key, 80, &playlist_->status))
-                playlist_refresh_manage_view();
+            if (edit_text_key(playlist_->manage_query, edit_caret_, edit_anchor_, key, 80, &playlist_->status)) playlist_refresh_manage_view();
             return;
         }
         if (arrow && key == 'A') { // up
@@ -1001,25 +1197,31 @@ void App::handle_playlist_key(int key) {
             return;
         }
         if (key == '\r' || key == '\n') {
-            if (total > 0 && playlist_->manage_selected < total) {
-                playlist_load_into_editor(playlist_->manage_view[playlist_->manage_selected].name);
-            }
+            if (total > 0 && playlist_->manage_selected < total) { playlist_load_into_editor(playlist_->manage_view[playlist_->manage_selected].name); }
             return;
         }
         if (key == kKeyDelete && total > 0 && playlist_->manage_selected < total) {
             playlist_->confirm_delete = true;
             return;
         }
-        if (key == 'c' || key == 'C' || key == 'g' || key == 'G') {   // filter: created here / given (imported); the same key again shows all
+        if (key == 'c' || key == 'C' || key == 'g' || key == 'G') { // filter: created here / given (imported); the same key again shows all
             const int want = (key == 'c' || key == 'C') ? 1 : 2;
-            playlist_->manage_filter = playlist_->manage_filter == want ? 0 : want;   // (2 = "all given": the same list as the default, labelled)
+            playlist_->manage_filter = playlist_->manage_filter == want ? 0 : want; // (2 = "all given": the same list as the default, labelled)
             playlist_->manage_selected = 0;
             playlist_refresh_manage_view();
-            playlist_->status = playlist_->manage_filter == 1 ? "only the playlists created here, in the playlist folder (c again: all)" : playlist_->manage_filter == 2 ? "all given playlists: the playlist folder and imported_lists together" : "all playlists";
+            playlist_->status = playlist_->manage_filter == 1 ? "only the playlists created here, in the playlist folder (c again: all)"
+                : playlist_->manage_filter == 2               ? "all given playlists: the playlist folder and imported_lists together"
+                                                              : "all playlists";
             return;
         }
-        if (key == 'e' || key == 'E') { playlist_export_begin(); return; }   // export as M3U8 / M3U
-        if (key == 'i' || key == 'I') { playlist_import_begin(); return; }   // import M3U8 / M3U files
+        if (key == 'e' || key == 'E') {
+            playlist_export_begin();
+            return;
+        } // export as M3U8 / M3U
+        if (key == 'i' || key == 'I') {
+            playlist_import_begin();
+            return;
+        } // import M3U8 / M3U files
         return;
     }
 
@@ -1032,12 +1234,14 @@ void App::handle_playlist_key(int key) {
 
     if (playlist_->edit_focus == 0) { // name field
         if (key == '\r' || key == '\n') {
-            if (!text_engaged("playlist-name")) {   // ENTER on the name field opens its edit mode (LEFT/RIGHT switch the tabs until then)
+            if (!text_engaged("playlist-name")) { // ENTER on the name field opens its edit mode (LEFT/RIGHT switch the tabs until then)
                 edit_focus("playlist-name", playlist_->edit_name);
                 text_engage("playlist-name");
                 return;
             }
-            playlist_->edit_focus = 1; text_disengage(); return;   // confirm name, jump to picking tracks
+            playlist_->edit_focus = 1;
+            text_disengage();
+            return; // confirm name, jump to picking tracks
         }
         if (arrow && (key == 'A' || key == 'B')) return; // single line, nothing to move to
         edit_focus("playlist-name", playlist_->edit_name);
@@ -1049,25 +1253,39 @@ void App::handle_playlist_key(int key) {
         const std::string before = playlist_->edit_name;
         if (edit_text_key(playlist_->edit_name, edit_caret_, edit_anchor_, key, 25, &playlist_->status) && playlist_->edit_name != before)
             playlist_->edit_dirty = true;
-        else if (playlist_->edit_name == before && !arrow && key >= 32 && key != 127 && utf8_cuts(playlist_->edit_name).size() > 25 && edit_anchor_ == edit_caret_)
+        else if (playlist_->edit_name == before && !arrow && key >= 32 && key != 127 && utf8_cuts(playlist_->edit_name).size() > 25 &&
+                 edit_anchor_ == edit_caret_)
             playlist_->status = "a name has 25 characters at most";
         return;
     }
 
     if (playlist_->edit_focus == 1) { // library picker -- typing filters live, same as the main search box
         const bool fm = is_folder_query(playlist_->edit_lib_query);
-        if (arrow && key == 'A') { playlist_lib_move(-nav_jump(10)); return; }
-        if (arrow && key == 'B') { playlist_lib_move(nav_jump(10)); return; }
+        if (arrow && key == 'A') {
+            playlist_lib_move(-nav_jump(10));
+            return;
+        }
+        if (arrow && key == 'B') {
+            playlist_lib_move(nav_jump(10));
+            return;
+        }
         if (key == '\r' || key == '\n') {
-            if (fm && playlist_->toggle_folder_at_cursor()) return;   // a folder row opens / closes, a file row is added
-            playlist_add_hovering_to_edit(); return;
+            if (fm && playlist_->toggle_folder_at_cursor()) return; // a folder row opens / closes, a file row is added
+            playlist_add_hovering_to_edit();
+            return;
         }
         // Shift+T sorts, Shift+R rescans, Shift+A adds the whole folder, Shift+U takes the last add back -- while the box has not
         // been typed into yet (a capital typed as text is just a letter: start a search with a small letter, or leave the box with ESC first).
         if (!arrow && !text_engaged("playlist-lib-search")) {
-            if (key == 'A') { playlist_add_folder_to_edit(); return; }
-            if (key == 'U') { playlist_undo_add(); return; }
-            if (key == 'V') {   // SHIFT+v: the library lists audio / video + audio / video
+            if (key == 'A') {
+                playlist_add_folder_to_edit();
+                return;
+            }
+            if (key == 'U') {
+                playlist_undo_add();
+                return;
+            }
+            if (key == 'V') { // SHIFT+v: the library lists audio / video + audio / video
                 pl_media_ = (pl_media_ < 0 ? (settings_.video_mode ? 1 : 0) : pl_media_) + 1;
                 if (pl_media_ > 2) pl_media_ = 0;
                 playlist_refresh_lib_view();
@@ -1087,20 +1305,29 @@ void App::handle_playlist_key(int key) {
             int cur = playlist_->edit_sort;
             if (cur == 6) {
                 cur = -1;
-                for (size_t i = 0; i < lib_filters_.size(); ++i) if (ascii_lower_str(lib_filters_[i].name) == ascii_lower_str(playlist_->edit_filter)) cur = 6 + static_cast<int>(i);
+                for (size_t i = 0; i < lib_filters_.size(); ++i)
+                    if (ascii_lower_str(lib_filters_[i].name) == ascii_lower_str(playlist_->edit_filter)) cur = 6 + static_cast<int>(i);
             }
             const int next = (cur + 1) % total;
-            if (next < 6) { playlist_->edit_sort = next; playlist_->edit_filter.clear(); }
-            else { playlist_->edit_sort = 6; playlist_->edit_filter = lib_filters_[static_cast<size_t>(next - 6)].name; }
-            if (playlist_->edit_sort == 5) { std::lock_guard<std::mutex> lk(added_time_mutex_); added_time_cache_.clear(); }
+            if (next < 6) {
+                playlist_->edit_sort = next;
+                playlist_->edit_filter.clear();
+            } else {
+                playlist_->edit_sort = 6;
+                playlist_->edit_filter = lib_filters_[static_cast<size_t>(next - 6)].name;
+            }
+            if (playlist_->edit_sort == 5) {
+                std::lock_guard<std::mutex> lk(added_time_mutex_);
+                added_time_cache_.clear();
+            }
             playlist_refresh_lib_view();
-            playlist_->status = std::string(playlist_->edit_sort == 6 ? "" : "sort: ") + playlist_sort_label(playlist_->edit_sort) + " (" + std::to_string(playlist_->edit_lib_view.size()) + " files)";
+            playlist_->status = std::string(playlist_->edit_sort == 6 ? "" : "sort: ") + playlist_sort_label(playlist_->edit_sort) + " (" +
+                std::to_string(playlist_->edit_lib_view.size()) + " files)";
             return;
         }
         edit_focus("playlist-lib-search", playlist_->edit_lib_query);
         text_engage("playlist-lib-search");
-        if (edit_text_key(playlist_->edit_lib_query, edit_caret_, edit_anchor_, key, 120, &playlist_->status))
-            playlist_refresh_lib_view();
+        if (edit_text_key(playlist_->edit_lib_query, edit_caret_, edit_anchor_, key, 120, &playlist_->status)) playlist_refresh_lib_view();
         return;
     }
 
@@ -1118,15 +1345,24 @@ void App::handle_playlist_key(int key) {
         // DEL, Backspace, or 'd' (lowercase only -- a typed capital C/D
         // is intercepted above as the Left/Right arrow, so it only reaches
         // here as a genuine arrow, which does nothing).
-        if (key == kKeyDelete || key == 127 || key == 8 || key == 'd') { playlist_remove_hovering_track(); return; }
+        if (key == kKeyDelete || key == 127 || key == 8 || key == 'd') {
+            playlist_remove_hovering_track();
+            return;
+        }
         // 4/5 move the hovering track up/down -- same keys as the main
         // queue's HKeyQueueMoveUp/Down, kept as literal codes (like the
         // rest of this function) rather than routed through
         // resolve_hotkey_action() since this whole handler already
         // works in raw arrow-collapsed key codes, not configurable
         // hotkeys.
-        if (key == '4') { playlist_move_hovering_track(-1); return; }
-        if (key == '5') { playlist_move_hovering_track(1); return; }
+        if (key == '4') {
+            playlist_move_hovering_track(-1);
+            return;
+        }
+        if (key == '5') {
+            playlist_move_hovering_track(1);
+            return;
+        }
         return;
     }
 }
@@ -1140,7 +1376,8 @@ std::vector<std::string> App::build_playlist_search_panel(int total_width) const
     const std::string border_ansi = ansi_for(settings_.border_color, false);
     const std::string border_ansi_bottom = ansi_for(settings_.border_color_bottom, false);
     std::vector<std::string> out;
-    out.push_back(box_top(std::string("SEARCH LIBRARY") + (playlist_->edit_focus == 1 ? focus_indicator(settings_, border_ansi) : std::string()), total_width, border_ansi));
+    out.push_back(box_top(std::string("SEARCH LIBRARY") + (playlist_->edit_focus == 1 ? focus_indicator(settings_, border_ansi) : std::string()), total_width,
+                          border_ansi));
 
     const std::string prefix = "Search: ";
     const int field_w = std::max(1, total_width - 4 - static_cast<int>(prefix.size()));
@@ -1148,7 +1385,8 @@ std::vector<std::string> App::build_playlist_search_panel(int total_width) const
     int field_cols = 0;
     if (playlist_->edit_focus == 1) { // keys go to the box: caret + block cursor
         const bool typed = !playlist_->edit_lib_query.empty();
-        EditPaint p = paint_edit_field(playlist_->edit_lib_query, edit_caret_, edit_anchor_, field_w, typed ? search_sgr(settings_) : search_idle_sgr(settings_), true);
+        EditPaint p =
+            paint_edit_field(playlist_->edit_lib_query, edit_caret_, edit_anchor_, field_w, typed ? search_sgr(settings_) : search_idle_sgr(settings_), true);
         field = search_run(settings_, p.s, typed);
         field_cols = p.cols;
     } else {
@@ -1172,8 +1410,9 @@ std::vector<std::string> App::build_playlist_library_panel(int total_width, int 
     // The query has its own SEARCH LIBRARY pane above (build_playlist_search_panel());
     // typing still goes to it while this pane has focus, so the focus triangle
     // sits here, where Up/Down and ENTER act.
-    out.push_back(box_top(std::string("LIBRARY") + (pl_media_ >= 0 ? std::string(" [") + media_view_name(pl_media_) + "]" : std::string()) + (playlist_->edit_sort ? std::string(" (") + playlist_sort_label(playlist_->edit_sort) + ")" : std::string())
-                          + (playlist_->edit_focus == 1 ? focus_indicator(settings_, border_ansi) : std::string()),
+    out.push_back(box_top(std::string("LIBRARY") + (pl_media_ >= 0 ? std::string(" [") + media_view_name(pl_media_) + "]" : std::string()) +
+                              (playlist_->edit_sort ? std::string(" (") + playlist_sort_label(playlist_->edit_sort) + ")" : std::string()) +
+                              (playlist_->edit_focus == 1 ? focus_indicator(settings_, border_ansi) : std::string()),
                           total_width, border_ansi));
 
     // Four columns -- Filename (narrow) | Title | Artist | Album -- separated by
@@ -1191,13 +1430,10 @@ std::vector<std::string> App::build_playlist_library_panel(int total_width, int 
     const int col3_w = avail / 3;
     const int col4_w = avail - col2_w - col3_w;
     {
-        const std::string head_sep(col_sep.size(), ' ');   // (the names only, without the "|" of the rows below)
-        std::string header = pad_right(truncate_str("Filename", col1_w), col1_w) + head_sep
-                           + pad_right(truncate_str("Title", col2_w), col2_w) + head_sep
-                           + pad_right(truncate_str("Artist", col3_w), col3_w) + head_sep
-                           + pad_right(truncate_str("Album", col4_w), col4_w);
-        out.push_back(bar + " " + header_sgr(settings_)
-                      + pad_right(truncate_str(header, inner), inner) + "\x1b[0m " + bar);
+        const std::string head_sep(col_sep.size(), ' '); // (the names only, without the "|" of the rows below)
+        std::string header = pad_right(truncate_str("Filename", col1_w), col1_w) + head_sep + pad_right(truncate_str("Title", col2_w), col2_w) + head_sep +
+            pad_right(truncate_str("Artist", col3_w), col3_w) + head_sep + pad_right(truncate_str("Album", col4_w), col4_w);
+        out.push_back(bar + " " + header_sgr(settings_) + pad_right(truncate_str(header, inner), inner) + "\x1b[0m " + bar);
     }
 
     const bool fm = is_folder_query(playlist_->edit_lib_query);
@@ -1211,7 +1447,8 @@ std::vector<std::string> App::build_playlist_library_panel(int total_width, int 
         const bool hdr = fm && idx < total && frows[static_cast<size_t>(idx)].header;
         if (hdr) {
             const PlLibRow& r = frows[static_cast<size_t>(idx)];
-            content = std::string(r.open ? "\xe2\x96\xbe " : "\xe2\x96\xb8 ") + apply_font_map(r.name, settings_.font_map) + "  (" + std::to_string(r.count) + ")";
+            content =
+                std::string(r.open ? "\xe2\x96\xbe " : "\xe2\x96\xb8 ") + apply_font_map(r.name, settings_.font_map) + "  (" + std::to_string(r.count) + ")";
         } else if (idx < total) {
             const auto& t = playlist_->edit_lib_view[static_cast<size_t>(fm ? frows[static_cast<size_t>(idx)].lib : idx)];
             std::string tag_title, tag_artist, tag_album;
@@ -1238,14 +1475,18 @@ std::vector<std::string> App::build_playlist_library_panel(int total_width, int 
             // shift every border to its right. The hovering row's
             // filename scrolls (marquee) when it doesn't fit.
             bool row_focused_sel = (playlist_->edit_focus == 1) && (idx == cursor);
-            std::string file_shown = row_focused_sel
-                ? marquee_or_truncate(c_file, col1_w, idx, marquee_.pl_lib_row_idx, marquee_.pl_lib_since)
-                : pad_right(truncate_str(c_file, col1_w), col1_w);
-            content = file_shown + col_sep
-                    + (row_focused_sel ? marquee_or_truncate(c_title, col2_w, idx, marquee_.pl_lib_row_idx, marquee_.pl_lib_since) : pad_right(truncate_str(c_title, col2_w), col2_w)) + col_sep
-                    + (row_focused_sel ? marquee_or_truncate(c_artist, col3_w, idx, marquee_.pl_lib_row_idx, marquee_.pl_lib_since) : pad_right(truncate_str(c_artist, col3_w), col3_w)) + col_sep
-                    + (row_focused_sel ? marquee_or_truncate(c_album, col4_w, idx, marquee_.pl_lib_row_idx, marquee_.pl_lib_since) : pad_right(truncate_str(c_album, col4_w), col4_w));
-            if (fm) content = "  " + content;   // the files of an opened folder hang indented under it
+            std::string file_shown = row_focused_sel ? marquee_or_truncate(c_file, col1_w, idx, marquee_.pl_lib_row_idx, marquee_.pl_lib_since)
+                                                     : pad_right(truncate_str(c_file, col1_w), col1_w);
+            content = file_shown + col_sep +
+                (row_focused_sel ? marquee_or_truncate(c_title, col2_w, idx, marquee_.pl_lib_row_idx, marquee_.pl_lib_since)
+                                 : pad_right(truncate_str(c_title, col2_w), col2_w)) +
+                col_sep +
+                (row_focused_sel ? marquee_or_truncate(c_artist, col3_w, idx, marquee_.pl_lib_row_idx, marquee_.pl_lib_since)
+                                 : pad_right(truncate_str(c_artist, col3_w), col3_w)) +
+                col_sep +
+                (row_focused_sel ? marquee_or_truncate(c_album, col4_w, idx, marquee_.pl_lib_row_idx, marquee_.pl_lib_since)
+                                 : pad_right(truncate_str(c_album, col4_w), col4_w));
+            if (fm) content = "  " + content; // the files of an opened folder hang indented under it
         }
         bool sel = (playlist_->edit_focus == 1) && (idx == cursor) && idx < total;
         std::string padded = pad_right(truncate_str(content, inner), inner);
@@ -1277,14 +1518,13 @@ std::vector<std::string> App::build_playlist_tracks_panel(int total_width, int h
     // highlighted row is hard to see.
     std::string sel_pos;
     if (playlist_->edit_focus == 2 && !playlist_->edit_tracks.empty()) {
-        sel_pos = "  " + std::to_string(playlist_->edit_track_selected + 1) + "/"
-                + std::to_string(playlist_->edit_tracks.size());
+        sel_pos = "  " + std::to_string(playlist_->edit_track_selected + 1) + "/" + std::to_string(playlist_->edit_tracks.size());
     }
-    std::string label = "PLAYLIST TRACKS (" + std::to_string(playlist_->edit_tracks.size()) + ")" + sel_pos
-                       + (playlist_->edit_focus == 2 ? focus_indicator(settings_, border_ansi) : ""); // filled triangle: focus indicator,
-                                                                        // same purpose as LIBRARY's "\u2588" text
-                                                                        // cursor but this panel has no text field
-                                                                        // of its own to blink a cursor in
+    std::string label = "PLAYLIST TRACKS (" + std::to_string(playlist_->edit_tracks.size()) + ")" + sel_pos +
+        (playlist_->edit_focus == 2 ? focus_indicator(settings_, border_ansi) : ""); // filled triangle: focus indicator,
+        // same purpose as LIBRARY's "\u2588" text
+        // cursor but this panel has no text field
+        // of its own to blink a cursor in
     out.push_back(box_top(label, total_width, border_ansi));
 
     int total = static_cast<int>(playlist_->edit_tracks.size());
@@ -1342,22 +1582,24 @@ std::vector<std::string> App::build_playlist_tracks_panel(int total_width, int h
             }
             if (tag_title.empty()) tag_title = "-";
             if (tag_album.empty()) tag_album = "-";
-            if (tag_artist.empty()) {
-                tag_artist = folder_artist_for(t.path);
-            }
+            if (tag_artist.empty()) { tag_artist = folder_artist_for(t.path); }
             std::string file_txt = t.missing ? (t.title + " [missing]") : t.title;
             std::string c_file = apply_font_map(file_txt, settings_.font_map);
             std::string c_title = apply_font_map(tag_title, settings_.font_map);
             std::string c_artist = apply_font_map(tag_artist, settings_.font_map);
             std::string c_album = apply_font_map(tag_album, settings_.font_map);
             bool row_focused_sel = (playlist_->edit_focus == 2) && (idx == playlist_->edit_track_selected);
-            std::string file_shown = row_focused_sel
-                ? marquee_or_truncate(c_file, col1_w, idx, marquee_.pl_track_row_idx, marquee_.pl_track_since)
-                : pad_right(truncate_str(c_file, col1_w), col1_w);
-            content = file_shown + col_sep
-                    + (row_focused_sel ? marquee_or_truncate(c_title, col2_w, idx, marquee_.pl_track_row_idx, marquee_.pl_track_since) : pad_right(truncate_str(c_title, col2_w), col2_w)) + col_sep
-                    + (row_focused_sel ? marquee_or_truncate(c_artist, col3_w, idx, marquee_.pl_track_row_idx, marquee_.pl_track_since) : pad_right(truncate_str(c_artist, col3_w), col3_w)) + col_sep
-                    + (row_focused_sel ? marquee_or_truncate(c_album, col4_w, idx, marquee_.pl_track_row_idx, marquee_.pl_track_since) : pad_right(truncate_str(c_album, col4_w), col4_w));
+            std::string file_shown = row_focused_sel ? marquee_or_truncate(c_file, col1_w, idx, marquee_.pl_track_row_idx, marquee_.pl_track_since)
+                                                     : pad_right(truncate_str(c_file, col1_w), col1_w);
+            content = file_shown + col_sep +
+                (row_focused_sel ? marquee_or_truncate(c_title, col2_w, idx, marquee_.pl_track_row_idx, marquee_.pl_track_since)
+                                 : pad_right(truncate_str(c_title, col2_w), col2_w)) +
+                col_sep +
+                (row_focused_sel ? marquee_or_truncate(c_artist, col3_w, idx, marquee_.pl_track_row_idx, marquee_.pl_track_since)
+                                 : pad_right(truncate_str(c_artist, col3_w), col3_w)) +
+                col_sep +
+                (row_focused_sel ? marquee_or_truncate(c_album, col4_w, idx, marquee_.pl_track_row_idx, marquee_.pl_track_since)
+                                 : pad_right(truncate_str(c_album, col4_w), col4_w));
         }
         bool sel = (playlist_->edit_focus == 2) && (idx == playlist_->edit_track_selected) && idx < total;
         std::string padded = pad_right(truncate_str(content, inner), inner);
@@ -1366,7 +1608,7 @@ std::vector<std::string> App::build_playlist_tracks_panel(int total_width, int h
             out.push_back(bar + " " + cursor_ansi + padded + "\x1b[0m " + bar);
         } else {
             std::string queue_ansi = ansi_for(settings_.queue_color, false) + bg_ansi_for(settings_.queue_inactive_bg_color);
-            if (idx < total && playlist_->edit_tracks[static_cast<size_t>(idx)].missing)   // a file that is gone: the row in the top border colour
+            if (idx < total && playlist_->edit_tracks[static_cast<size_t>(idx)].missing) // a file that is gone: the row in the top border colour
                 queue_ansi = ansi_for(settings_.border_color, false) + bg_ansi_for(settings_.queue_inactive_bg_color);
             out.push_back(bar + " " + queue_ansi + padded + "\x1b[0m " + bar);
         }
@@ -1391,8 +1633,7 @@ std::vector<std::string> App::build_playlist_manage_search_panel(int total_width
     int field_cols = 0;
     const bool typed = !playlist_->manage_query.empty();
     if (playlist_->manage_focus == 0) { // focus is in the box: caret + block cursor
-        EditPaint p = paint_edit_field(playlist_->manage_query, edit_caret_, edit_anchor_,
-                                       std::max(1, total_width - 4 - static_cast<int>(prefix.size())),
+        EditPaint p = paint_edit_field(playlist_->manage_query, edit_caret_, edit_anchor_, std::max(1, total_width - 4 - static_cast<int>(prefix.size())),
                                        typed ? search_sgr(settings_) : search_idle_sgr(settings_), true);
         field = search_run(settings_, p.s, typed);
         field_cols = p.cols;
@@ -1414,7 +1655,11 @@ std::vector<std::string> App::build_playlist_manage_panel(int total_width, int h
     std::vector<std::string> out;
     // The ◀ marks whichever pane has the keys: this list when the search pane
     // (build_playlist_manage_search_panel(), drawn right above) is not the one.
-    out.push_back(box_top(std::string("SAVED PLAYLISTS") + (playlist_->manage_filter == 1 ? " [CREATED]" : playlist_->manage_filter == 2 ? " [ALL GIVEN]" : "") + (playlist_->manage_focus == 1 ? focus_indicator(settings_, border_ansi) : std::string()),
+    out.push_back(box_top(std::string("SAVED PLAYLISTS") +
+                              (playlist_->manage_filter == 1       ? " [CREATED]"
+                                   : playlist_->manage_filter == 2 ? " [ALL GIVEN]"
+                                                                   : "") +
+                              (playlist_->manage_focus == 1 ? focus_indicator(settings_, border_ansi) : std::string()),
                           total_width, border_ansi));
 
     const int list_height = std::max(1, height); // the caller already left room for the search pane
@@ -1448,11 +1693,10 @@ std::vector<std::string> App::build_playlist_manage_panel(int total_width, int h
             int name_w = std::max(5, inner - idx_w - 2 - 2 - count_w);
             std::string t_idx = apply_font_map(std::to_string(idx + 1), settings_.font_map);
             std::string t_name = apply_font_map(p.name, settings_.font_map);
-            if (p.imported && playlist_->manage_filter != 1) t_name += " \u2193";   // a given (imported) one, between the created ones
+            if (p.imported && playlist_->manage_filter != 1) t_name += " \u2193"; // a given (imported) one, between the created ones
             std::string t_count = std::to_string(p.track_count) + (p.track_count == 1 ? " track" : " tracks");
-            content = pad_right(t_idx, idx_w) + settings_.list_separator + " "
-                    + pad_right(truncate_str(t_name, name_w), name_w) + settings_.list_separator + " "
-                    + pad_right(t_count, count_w);
+            content = pad_right(t_idx, idx_w) + settings_.list_separator + " " + pad_right(truncate_str(t_name, name_w), name_w) + settings_.list_separator +
+                " " + pad_right(t_count, count_w);
         }
         bool sel = (idx == playlist_->manage_selected) && idx < total;
         std::string padded = pad_right(truncate_str(content, inner), inner);
@@ -1483,22 +1727,22 @@ void App::build_playlist_screen(std::ostringstream& frame, int W, int target_hei
     const std::string HI = "\x1b[7m", R = "\x1b[0m";
 
     int fixed_rows = 3; // the two strip lines + bottom border
-    {   // title on the border line + the settings-style tab strip (no numbers); the pane below stays separate.
+    { // title on the border line + the settings-style tab strip (no numbers); the pane below stays separate.
         // On the CREATE / EDIT tab the name field sits on the strip's second line, left of the tab indicators
         // (which are pushed to the right so the 25 characters of a name always fit).
         const int name_max = 25;
         const std::string prefix = " Name: ";
         const std::string dirty_mark = playlist_->edit_dirty ? " *" : "";
         const int mark_w = static_cast<int>(dirty_mark.size());
-        const int field_w = name_max + 1;                       // 25 characters + the caret block
-        const int inner_w = static_cast<int>(prefix.size()) + field_w + 2 + 2 + 1;   // room for " *" and the " â" focus mark always: the strip never jumps
+        const int field_w = name_max + 1; // 25 characters + the caret block
+        const int inner_w = static_cast<int>(prefix.size()) + field_w + 2 + 2 + 1; // room for " *" and the " â" focus mark always: the strip never jumps
         std::string line2;
         int line2_cols = 0;
         if (playlist_->tab == 0) {
             std::string field;
             int field_cols = 0;
             if (playlist_->edit_focus == 0) {
-                if (text_engaged("playlist-name")) {   // edit mode: the CHANGE colours of the Colors tab (as in the meta editor and Settings)
+                if (text_engaged("playlist-name")) { // edit mode: the CHANGE colours of the Colors tab (as in the meta editor and Settings)
                     EditPaint p = paint_edit_field(playlist_->edit_name, edit_caret_, edit_anchor_, field_w, change_sgr(settings_), true);
                     field = change_sgr(settings_) + p.s + "\x1b[0m";
                     field_cols = p.cols;
@@ -1512,13 +1756,15 @@ void App::build_playlist_screen(std::ostringstream& frame, int W, int target_hei
             }
             std::string focus_mark;
             int focus_w = 0;
-            if (playlist_->edit_focus == 0) { focus_mark = " " + focus_sgr(settings_) + "\xe2\x97\x80" + "\x1b[0m"; focus_w = 2; }
+            if (playlist_->edit_focus == 0) {
+                focus_mark = " " + focus_sgr(settings_) + "\xe2\x97\x80" + "\x1b[0m";
+                focus_w = 2;
+            }
             line2 = prefix + field + dirty_mark + "\x1b[0m" + focus_mark;
             line2_cols = static_cast<int>(prefix.size()) + field_cols + mark_w + focus_w;
         }
-        const auto strip = menu_tab_strip(W, "PLAYLISTS", {"CREATE / EDIT", "SAVED PLAYLISTS"}, playlist_->tab, border, border,
-                                          settings_.box_upper_left, settings_.box_upper_right, settings_.box_vertical,
-                                          inner_w, line2, line2_cols,
+        const auto strip = menu_tab_strip(W, "PLAYLISTS", {"CREATE / EDIT", "SAVED PLAYLISTS"}, playlist_->tab, border, border, settings_.box_upper_left,
+                                          settings_.box_upper_right, settings_.box_vertical, inner_w, line2, line2_cols,
                                           ansi_for(settings_.tab_current_color, false), ansi_for(settings_.tab_other_color, false));
         frame << strip.first << "\n" << strip.second << "\n";
     }
@@ -1571,14 +1817,15 @@ void App::build_playlist_screen(std::ostringstream& frame, int W, int target_hei
     // Settings' own footer uses (see build_settings_screen()'s
     // "[TAB] Switch | ... " line and its status_line_ line just below).
     if (playlist_->confirm_exit) {
-        std::string prompt = "Save changes to \"" + (playlist_->edit_name.empty() ? std::string("(untitled)") : playlist_->edit_name)
-                            + "\" before exiting?   [Y]es   [N]o   [ESC] cancel";
+        std::string prompt = "Save changes to \"" + (playlist_->edit_name.empty() ? std::string("(untitled)") : playlist_->edit_name) +
+            "\" before exiting?   [Y]es   [N]o   [ESC] cancel";
         frame << "\x1b[43;30m " << prompt << " \x1b[0m\n";
-        frame << "\n\n";   // the legend's two rows + the status row stay reserved (the prompt is the first of the three), so a prompt never changes the layout above it
+        frame
+            << "\n\n"; // the legend's two rows + the status row stay reserved (the prompt is the first of the three), so a prompt never changes the layout above it
     } else if (playlist_->confirm_delete) {
-        std::string name = (playlist_->manage_selected >= 0
-                          && playlist_->manage_selected < static_cast<int>(playlist_->manage_view.size()))
-                          ? playlist_->manage_view[playlist_->manage_selected].name : std::string();
+        std::string name = (playlist_->manage_selected >= 0 && playlist_->manage_selected < static_cast<int>(playlist_->manage_view.size()))
+            ? playlist_->manage_view[playlist_->manage_selected].name
+            : std::string();
         std::string prompt = "Delete playlist \"" + name + "\"? This can't be undone.   [Y]es   [N]o   [ESC] cancel";
         frame << "\x1b[41;97m " << prompt << " \x1b[0m\n";
         frame << "\n\n";
@@ -1588,8 +1835,9 @@ void App::build_playlist_screen(std::ostringstream& frame, int W, int target_hei
         // the caret / leave the box, everywhere else they switch the tab /
         // close the editor.
         const char* field = playlist_->tab == 1 ? (playlist_->manage_focus == 0 ? "playlist-manage-search" : "")
-                          : playlist_->edit_focus == 0 ? "playlist-name"
-                          : playlist_->edit_focus == 1 ? "playlist-lib-search" : "";
+            : playlist_->edit_focus == 0        ? "playlist-name"
+            : playlist_->edit_focus == 1        ? "playlist-lib-search"
+                                                : "";
         const bool in_text = *field && text_engaged(field);
         // The legend is a small tree table, like the meta editor's: two rows (Move / list keys)
         // on both tabs, so the footer always has the same height and fits 120 x 30 (shorter labels on narrower terminals).
@@ -1597,10 +1845,14 @@ void App::build_playlist_screen(std::ostringstream& frame, int W, int target_hei
         const std::string esc = in_text ? "[ESC] Leave field" : "[ESC] Clear / Exit\001Exit";
         std::vector<LegendGroup> groups;
         if (playlist_->tab == 1) {
-            groups.push_back({"Move", {lr, "[TAB] Focus", "[\u2191\u2193] Navi.", "[SHIFT+\u2191\u2193] Page", "[CTRL+\u2191\u2193] Top/bottom\001Top/bot.", "[ENTER] Load", esc}});
+            groups.push_back(
+                {"Move",
+                 {lr, "[TAB] Focus", "[\u2191\u2193] Navi.", "[SHIFT+\u2191\u2193] Page", "[CTRL+\u2191\u2193] Top/bottom\001Top/bot.", "[ENTER] Load", esc}});
             groups.push_back({"Playlist", {"[DEL] Delete", "[e/i] Export/Import", "[c/g] Created / All given\001Filter"}});
         } else {
-            groups.push_back({"Move", {lr, "[TAB] Focus", "[\u2191\u2193] Navi.", "[SHIFT+\u2191\u2193] Page", "[CTRL+\u2191\u2193] Top/bottom\001Top/bot.", "[ENTER] Add/Load", esc}});
+            groups.push_back({"Move",
+                              {lr, "[TAB] Focus", "[\u2191\u2193] Navi.", "[SHIFT+\u2191\u2193] Page", "[CTRL+\u2191\u2193] Top/bottom\001Top/bot.",
+                               "[ENTER] Add/Load", esc}});
             groups.push_back({"Tracks", {"[DEL] Remove", "[4/5] Move \u2191\u2193", "[CTRL+s] Save", "[SHIFT+a] Add folder", "[SHIFT+u] Undo add"}});
             groups.push_back({"Sort", {"[SHIFT+t] Sort / filter", "[/f:] Search folders", "[SHIFT+v] Audio / Video", "[SHIFT+r] Rescan"}});
         }
@@ -1609,14 +1861,13 @@ void App::build_playlist_screen(std::ostringstream& frame, int W, int target_hei
             for (size_t i = 0; i < lrows.size(); ++i) frame << " " << paint_legend(settings_, lrows, i, border, 0, true) << "\n";
         }
         // The track under the cursor is a file that is gone: say so, in the header colour (its row is in the border colour)
-        const bool hover_missing = playlist_->tab == 0 && playlist_->edit_focus == 2 && playlist_->edit_track_selected >= 0
-                                   && playlist_->edit_track_selected < static_cast<int>(playlist_->edit_tracks.size())
-                                   && playlist_->edit_tracks[static_cast<size_t>(playlist_->edit_track_selected)].missing;
+        const bool hover_missing = playlist_->tab == 0 && playlist_->edit_focus == 2 && playlist_->edit_track_selected >= 0 &&
+            playlist_->edit_track_selected < static_cast<int>(playlist_->edit_tracks.size()) &&
+            playlist_->edit_tracks[static_cast<size_t>(playlist_->edit_track_selected)].missing;
         if (hover_missing) frame << ansi_for(settings_.header_color, false) << "missing file" << "\x1b[0m\n";
         else if (!playlist_->status.empty()) frame << "\x1b[38;5;246m" << playlist_->status << "\x1b[0m\n";
         else frame << "\n";
     }
-
 }
 
-} // namespace muisc
+} // namespace mousiki

@@ -5,21 +5,21 @@
 #include "utf8_util.h"
 #include <string>
 
-using namespace muisc;
-using namespace muisc::radio;
+using namespace mousiki;
+using namespace mousiki::radio;
 
 namespace {
 bool has_control(const std::string& s) {
-    for (unsigned char c : s) if (c < 0x20 || c == 0x7F) return true;
+    for (unsigned char c : s)
+        if (c < 0x20 || c == 0x7F) return true;
     return false;
 }
 } // namespace
 
 TEST(radio_browser_results_lose_control_characters) {
     // \u001b]52;c;... is the OSC 52 "write to the clipboard" sequence; \u0007 ends it
-    const std::string json =
-        "[{\"stationuuid\":\"u1\",\"name\":\"Evil \\u001b]52;c;aGk=\\u0007FM\",\"url\":\"http://example.com/s\","
-        "\"tags\":\"rock,\\u001b[2Jpop\",\"country\":\"Ger\\u0008many\",\"countrycode\":\"DE\",\"codec\":\"MP3\",\"bitrate\":128}]";
+    const std::string json = "[{\"stationuuid\":\"u1\",\"name\":\"Evil \\u001b]52;c;aGk=\\u0007FM\",\"url\":\"http://example.com/s\","
+                             "\"tags\":\"rock,\\u001b[2Jpop\",\"country\":\"Ger\\u0008many\",\"countrycode\":\"DE\",\"codec\":\"MP3\",\"bitrate\":128}]";
     bool ok = false;
     const std::vector<BrowseStation> v = parse_browse_json(json, &ok);
     CHECK(ok);
@@ -40,11 +40,10 @@ TEST(clean_tag_text_removes_escape_sequences_starters) {
 
 TEST(radio_browser_keeps_only_web_streams) {
     // anyone can add a station: a file: path, a device or an ffmpeg option in place of the stream address is dropped
-    const std::string json =
-        "[{\"name\":\"Web\",\"url\":\"HTTPS://example.com/s\"},"
-        "{\"name\":\"File\",\"url\":\"file:///etc/passwd\"},"
-        "{\"name\":\"Option\",\"url\":\"-f lavfi\"},"
-        "{\"name\":\"Resolved\",\"url\":\"http://a/\",\"url_resolved\":\"concat:/x|/y\"}]";
+    const std::string json = "[{\"name\":\"Web\",\"url\":\"HTTPS://example.com/s\"},"
+                             "{\"name\":\"File\",\"url\":\"file:///etc/passwd\"},"
+                             "{\"name\":\"Option\",\"url\":\"-f lavfi\"},"
+                             "{\"name\":\"Resolved\",\"url\":\"http://a/\",\"url_resolved\":\"concat:/x|/y\"}]";
     bool ok = false;
     const std::vector<BrowseStation> v = parse_browse_json(json, &ok);
     CHECK(ok);

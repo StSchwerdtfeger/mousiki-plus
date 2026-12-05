@@ -25,12 +25,23 @@ jobs:
       # Accept the licences so Gradle may fetch the platform it needs.
       - name: Accept the Android SDK licences
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-      # The committed gradle-wrapper.jar runs before anything else is checked: it has to be Gradle's own (the checksum Gradle publishes
-      # for the 8.14 wrapper, https://gradle.org/release-checksums/). The distribution it downloads is checked by distributionSha256Sum
-      # in gradle-wrapper.properties. A new Gradle version: update both from that page.
+      # The committed gradle-wrapper.jar runs before anything else is checked: it has to be one of Gradle's own wrapper jars (the
+      # checksums Gradle publishes, https://gradle.org/release-checksums/: 8.14 - 8.14.5, 8.14.6 - 8.14.8, 8.10 - 8.12.1, 8.13). The
+      # distribution it downloads is checked by distributionSha256Sum in gradle-wrapper.properties. A newer Gradle: add its wrapper
+      # checksum from that page. (.gitattributes keeps Git from touching the jar's bytes.)
       - name: Check the Gradle wrapper
         working-directory: remote_app/android
-        run: echo "7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172  gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
+        run: |
+          actual=$(sha256sum gradle/wrapper/gradle-wrapper.jar | cut -d' ' -f1)
+          echo "gradle-wrapper.jar: $actual"
+          case "$actual" in
+            7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172|ad16bca46cb71bb5887c546860d93992aeee35c1fdaf4a242b0a612375d937e0|\
+            2db75c40782f5e8ba1fc278a5574bab070adccb2d21ca5a6e5ed840888448046|81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f)
+              echo "a wrapper jar published by Gradle" ;;
+            *)
+              echo "::error::gradle-wrapper.jar is not a wrapper jar Gradle published (checksum $actual). Replace it with Gradle's own (gradle wrapper --gradle-version 8.14.3) or add its checksum from https://gradle.org/release-checksums/."
+              exit 1 ;;
+          esac
       - name: Build the APK
         working-directory: remote_app/android
         run: |

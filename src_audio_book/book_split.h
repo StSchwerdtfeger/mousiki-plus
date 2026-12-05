@@ -7,7 +7,7 @@
 #include <vector>
 #include "book_cue.h"
 
-namespace muisc {
+namespace mousiki {
 
 struct ChapterMark {
     std::string file;      // the audio file the time belongs to (its name with the ending)
@@ -54,4 +54,4 @@ int trim_silence(std::vector<SplitPart>& parts, const std::vector<std::pair<doub
 // Where a place in the old file ended up: the new file and the second in it. False when there are no parts.
 bool remap_position(const std::vector<SplitPart>& parts, double sec, std::string& file, double& new_sec);
 
-} // namespace muisc
+} // namespace mousiki

@@ -7,7 +7,7 @@
 #include <functional>
 #include <string>
 
-namespace muisc {
+namespace mousiki {
 
 struct FilePrint {
     long long size = -1;     // bytes, -1 = unknown
@@ -33,10 +33,11 @@ public:
     // The duration (ms) of an existing file from what the library already read from its tags; -1 when unknown. Set by the App.
     void set_duration_lookup(std::function<long long(const std::string&)> f);
     long long duration_ms_of(const std::string& path_utf8) const;
+
 private:
     FilePrints();
     struct Impl;
     Impl* d_;
 };
 
-}  // namespace muisc
+}  // namespace mousiki

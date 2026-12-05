@@ -15,7 +15,7 @@
 #include "path_utf8.h"
 #include "utf8_util.h"
 
-namespace muisc::creator {
+namespace mousiki::creator {
 
 namespace {
 constexpr double kPi = 3.14159265358979323846;
@@ -30,8 +30,9 @@ bool parse_pgm(const std::string& data, Gray& out) {
     size_t i = 0;
     auto skip_ws = [&]() {
         while (i < data.size()) {
-            if (data[i] == '#') { while (i < data.size() && data[i] != '\n') ++i; }
-            else if (data[i] == ' ' || data[i] == '\t' || data[i] == '\r' || data[i] == '\n') ++i;
+            if (data[i] == '#') {
+                while (i < data.size() && data[i] != '\n') ++i;
+            } else if (data[i] == ' ' || data[i] == '\t' || data[i] == '\r' || data[i] == '\n') ++i;
             else break;
         }
     };
@@ -220,7 +221,10 @@ int otsu_threshold(const Gray& g) {
         sum_b += t * hist[static_cast<size_t>(t)];
         const double m_b = sum_b / w_b, m_f = (sum_all - sum_b) / w_f;
         const double between = w_b * w_f * (m_b - m_f) * (m_b - m_f);
-        if (between > best) { best = between; best_t = t; }
+        if (between > best) {
+            best = between;
+            best_t = t;
+        }
     }
     return best_t;
 }
@@ -265,7 +269,9 @@ std::vector<std::string> braille_preview(const Gray& g, int cols, int rows, int 
 namespace {
 
 // The marching-squares cell, see trace_outlines().
-struct Seg { int a, b; };
+struct Seg {
+    int a, b;
+};
 
 double dist2(const Pt& a, const Pt& b) {
     const double dx = a.x - b.x, dy = a.y - b.y;
@@ -293,7 +299,10 @@ void dp_mark(const std::vector<Pt>& pts, size_t lo, size_t hi, double eps, std::
         size_t bi = a;
         for (size_t k = a + 1; k < b; ++k) {
             const double d = point_line_dist(pts[k], pts[a], pts[b]);
-            if (d > best) { best = d; bi = k; }
+            if (d > best) {
+                best = d;
+                bi = k;
+            }
         }
         if (best > eps) {
             keep[bi] = 1;
@@ -310,7 +319,10 @@ std::vector<Pt> simplify_closed(const std::vector<Pt>& pts, double eps) {
     double best = -1;
     for (size_t k = 1; k < n; ++k) {
         const double d = dist2(pts[k], pts[0]);
-        if (d > best) { best = d; far = k; }
+        if (d > best) {
+            best = d;
+            far = k;
+        }
     }
     std::vector<char> keep(n, 0);
     keep[0] = 1;
@@ -322,8 +334,10 @@ std::vector<Pt> simplify_closed(const std::vector<Pt>& pts, double eps) {
     std::vector<char> keep2(second.size(), 0);
     dp_mark(second, 0, second.size() - 1, eps, keep2);
     std::vector<Pt> out;
-    for (size_t k = 0; k <= far; ++k) if (keep[k]) out.push_back(pts[k]);
-    for (size_t k = 1; k + 1 < second.size(); ++k) if (keep2[k]) out.push_back(second[k]);
+    for (size_t k = 0; k <= far; ++k)
+        if (keep[k]) out.push_back(pts[k]);
+    for (size_t k = 1; k + 1 < second.size(); ++k)
+        if (keep2[k]) out.push_back(second[k]);
     return out;
 }
 
@@ -354,7 +368,15 @@ std::vector<Path> trace_outlines(const Gray& g, const TraceOptions& opt) {
         // between the two colours (and not on the edge of one)
         const int t = otsu_threshold(g);
         double lo = 0, hi = 0, nl = 0, nh = 0;
-        for (uint8_t v : g.px) { if (v <= t) { lo += v; nl += 1; } else { hi += v; nh += 1; } }
+        for (uint8_t v : g.px) {
+            if (v <= t) {
+                lo += v;
+                nl += 1;
+            } else {
+                hi += v;
+                nh += 1;
+            }
+        }
         level_orig = (nl > 0 && nh > 0) ? static_cast<float>((lo / nl + hi / nh) * 0.5) : static_cast<float>(t) + 0.5f;
     }
     // shape = the pixels whose (possibly inverted) value is above the level; outside the picture is never shape
@@ -385,7 +407,11 @@ std::vector<Path> trace_outlines(const Gray& g, const TraceOptions& opt) {
             if (idx == 0 || idx == 15) continue;
 
             // the four edge midpoints of this cell: id, picture position, doubled integer position (for the side test)
-            struct Edge { int id; Pt p; int dx, dy; };
+            struct Edge {
+                int id;
+                Pt p;
+                int dx, dy;
+            };
             const Edge T{hid(i, j), {i + frac(tl, tr), static_cast<float>(j)}, 2 * i + 1, 2 * j};
             const Edge R{vid(i + 1, j), {static_cast<float>(i + 1), j + frac(tr, br)}, 2 * i + 2, 2 * j + 1};
             const Edge B{hid(i, j + 1), {i + frac(bl, br), static_cast<float>(j + 1)}, 2 * i + 1, 2 * j + 2};
@@ -393,20 +419,31 @@ std::vector<Path> trace_outlines(const Gray& g, const TraceOptions& opt) {
             const int cx[4] = {2 * i, 2 * i + 2, 2 * i + 2, 2 * i};        // corners tl, tr, br, bl (doubled)
             const int cy[4] = {2 * j, 2 * j, 2 * j + 2, 2 * j + 2};
 
-            struct Spec { const Edge* p; const Edge* q; int corner; bool inside; };
+            struct Spec {
+                const Edge* p;
+                const Edge* q;
+                int corner;
+                bool inside;
+            };
             Spec spec[2];
             int n = 0;
             switch (idx) {
-                case 1:  spec[n++] = {&T, &L, 0, true}; break;
-                case 2:  spec[n++] = {&T, &R, 1, true}; break;
-                case 3:  spec[n++] = {&L, &R, 0, true}; break;
-                case 4:  spec[n++] = {&R, &B, 2, true}; break;
-                case 5:  spec[n++] = {&T, &L, 0, true}; spec[n++] = {&R, &B, 2, true}; break;
-                case 6:  spec[n++] = {&T, &B, 1, true}; break;
-                case 7:  spec[n++] = {&L, &B, 3, false}; break;
-                case 8:  spec[n++] = {&L, &B, 3, true}; break;
-                case 9:  spec[n++] = {&T, &B, 0, true}; break;
-                case 10: spec[n++] = {&T, &R, 1, true}; spec[n++] = {&L, &B, 3, true}; break;
+                case 1: spec[n++] = {&T, &L, 0, true}; break;
+                case 2: spec[n++] = {&T, &R, 1, true}; break;
+                case 3: spec[n++] = {&L, &R, 0, true}; break;
+                case 4: spec[n++] = {&R, &B, 2, true}; break;
+                case 5:
+                    spec[n++] = {&T, &L, 0, true};
+                    spec[n++] = {&R, &B, 2, true};
+                    break;
+                case 6: spec[n++] = {&T, &B, 1, true}; break;
+                case 7: spec[n++] = {&L, &B, 3, false}; break;
+                case 8: spec[n++] = {&L, &B, 3, true}; break;
+                case 9: spec[n++] = {&T, &B, 0, true}; break;
+                case 10:
+                    spec[n++] = {&T, &R, 1, true};
+                    spec[n++] = {&L, &B, 3, true};
+                    break;
                 case 11: spec[n++] = {&R, &B, 2, false}; break;
                 case 12: spec[n++] = {&L, &R, 3, true}; break;
                 case 13: spec[n++] = {&T, &R, 1, false}; break;
@@ -443,7 +480,10 @@ std::vector<Path> trace_outlines(const Gray& g, const TraceOptions& opt) {
             const auto it = next.find(cur);
             if (it == next.end()) break;
             cur = segs[static_cast<size_t>(it->second)].b;
-            if (cur == start.a) { ok = true; break; }
+            if (cur == start.a) {
+                ok = true;
+                break;
+            }
             if (done.count(cur)) break;
         }
         if (!ok || pts.size() < 3) continue;
@@ -458,7 +498,10 @@ std::vector<Path> trace_outlines(const Gray& g, const TraceOptions& opt) {
 }
 
 void limit_length(std::vector<Path>& paths, double max_len) {
-    if (max_len <= 0) { paths.clear(); return; }
+    if (max_len <= 0) {
+        paths.clear();
+        return;
+    }
     if (total_length(paths) <= max_len) return;
     std::stable_sort(paths.begin(), paths.end(), [](const Path& a, const Path& b) { return path_length(a) > path_length(b); });
     std::vector<Path> kept;
@@ -477,9 +520,15 @@ void fit_to_unit(std::vector<Path>& paths, float margin) {
     float x0 = 0, x1 = 0, y0 = 0, y1 = 0;
     for (const auto& p : paths)
         for (const auto& q : p.pts) {
-            if (!any) { x0 = x1 = q.x; y0 = y1 = q.y; any = true; }
-            x0 = std::min(x0, q.x); x1 = std::max(x1, q.x);
-            y0 = std::min(y0, q.y); y1 = std::max(y1, q.y);
+            if (!any) {
+                x0 = x1 = q.x;
+                y0 = y1 = q.y;
+                any = true;
+            }
+            x0 = std::min(x0, q.x);
+            x1 = std::max(x1, q.x);
+            y0 = std::min(y0, q.y);
+            y1 = std::max(y1, q.y);
         }
     if (!any) return;
     const float cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f;
@@ -507,12 +556,27 @@ std::vector<Path> order_paths(std::vector<Path> paths) {
             if (paths[i].closed) {
                 for (size_t k = 0; k < pts.size(); ++k) {
                     const double d = dist2(pen, pts[k]);
-                    if (d < best) { best = d; bi = i; bk = k; rev = false; }
+                    if (d < best) {
+                        best = d;
+                        bi = i;
+                        bk = k;
+                        rev = false;
+                    }
                 }
             } else {
                 const double d0 = dist2(pen, pts.front()), d1 = dist2(pen, pts.back());
-                if (d0 < best) { best = d0; bi = i; bk = 0; rev = false; }
-                if (d1 < best) { best = d1; bi = i; bk = 0; rev = true; }
+                if (d0 < best) {
+                    best = d0;
+                    bi = i;
+                    bk = 0;
+                    rev = false;
+                }
+                if (d1 < best) {
+                    best = d1;
+                    bi = i;
+                    bk = 0;
+                    rev = true;
+                }
             }
         }
         if (best > 1e299) break;
@@ -533,7 +597,10 @@ std::vector<Path> order_paths(std::vector<Path> paths) {
 std::vector<float> xy_frame(const std::vector<Path>& paths, int n, double jump_speed) {
     std::vector<float> out;
     if (n < 2) return out;
-    struct V { Pt p; double t; };
+    struct V {
+        Pt p;
+        double t;
+    };
     std::vector<V> vs;
     double t = 0;
     const double js = std::max(1.0, jump_speed);
@@ -548,7 +615,10 @@ std::vector<float> xy_frame(const std::vector<Path>& paths, int n, double jump_s
     Pt first_pt{0, 0};
     for (const auto& path : paths) {
         if (path.pts.empty()) continue;
-        if (first) { first_pt = path.pts.front(); first = false; }
+        if (first) {
+            first_pt = path.pts.front();
+            first = false;
+        }
         add(path.pts.front(), true);
         for (size_t k = 1; k < path.pts.size(); ++k) add(path.pts[k], false);
         if (path.closed && path.pts.size() > 2) add(path.pts.front(), false);
@@ -561,7 +631,11 @@ std::vector<float> xy_frame(const std::vector<Path>& paths, int n, double jump_s
     for (int k = 0; k < n; ++k) {
         const double tk = t * k / n;
         while (seg + 1 < vs.size() && vs[seg].t < tk) ++seg;
-        if (vs.size() == 1) { out[2 * k] = vs[0].p.x; out[2 * k + 1] = vs[0].p.y; continue; }
+        if (vs.size() == 1) {
+            out[2 * k] = vs[0].p.x;
+            out[2 * k + 1] = vs[0].p.y;
+            continue;
+        }
         const V& a = vs[seg - 1];
         const V& b = vs[seg];
         const double span = b.t - a.t;
@@ -576,7 +650,8 @@ bool render_xy(const std::vector<Path>& unit_paths, const XyOptions& opt, Stereo
     out = Stereo();
     out.rate = std::clamp(opt.rate, 8000, 192000);
     bool any = false;
-    for (const auto& p : unit_paths) if (!p.pts.empty()) any = true;
+    for (const auto& p : unit_paths)
+        if (!p.pts.empty()) any = true;
     if (!any) return false;
     const double seconds = std::clamp(opt.seconds, 0.5, 600.0);
     const double fps = std::clamp(opt.fps, 5.0, 2000.0);
@@ -600,9 +675,14 @@ bool render_xy(const std::vector<Path>& unit_paths, const XyOptions& opt, Stereo
             const double tt = static_cast<double>(f) / fps;
             std::vector<Path> moved = unit_paths;
             double rot = 0, sx = 1, sy = 1, scale = 1;
-            if (opt.motion == Motion::Spin) { rot = 2 * kPi * tt / 8.0; scale = 0.70710678; }
-            else if (opt.motion == Motion::Tumble) { sx = std::cos(2 * kPi * tt / 6.0); }
-            else if (opt.motion == Motion::Pulse) { scale = 0.72 + 0.28 * (0.5 + 0.5 * std::sin(2 * kPi * tt / 2.5)); }
+            if (opt.motion == Motion::Spin) {
+                rot = 2 * kPi * tt / 8.0;
+                scale = 0.70710678;
+            } else if (opt.motion == Motion::Tumble) {
+                sx = std::cos(2 * kPi * tt / 6.0);
+            } else if (opt.motion == Motion::Pulse) {
+                scale = 0.72 + 0.28 * (0.5 + 0.5 * std::sin(2 * kPi * tt / 2.5));
+            }
             const double cr = std::cos(rot), sr = std::sin(rot);
             for (auto& p : moved)
                 for (auto& q : p.pts) {
@@ -622,8 +702,10 @@ bool render_xy(const std::vector<Path>& unit_paths, const XyOptions& opt, Stereo
     const size_t fade = std::min<size_t>(static_cast<size_t>(out.rate / 50), out.l.size() / 2);
     for (size_t k = 0; k < fade; ++k) {
         const float g = static_cast<float>(0.5 - 0.5 * std::cos(kPi * static_cast<double>(k) / static_cast<double>(fade)));
-        out.l[k] *= g; out.r[k] *= g;
-        out.l[out.l.size() - 1 - k] *= g; out.r[out.r.size() - 1 - k] *= g;
+        out.l[k] *= g;
+        out.r[k] *= g;
+        out.l[out.l.size() - 1 - k] *= g;
+        out.r[out.r.size() - 1 - k] *= g;
     }
     for (size_t k = 0; k < out.l.size(); ++k) {
         out.l[k] = std::clamp(out.l[k], -0.9f, 0.9f);
@@ -640,11 +722,11 @@ const char* scale_name(Scale s) {
     switch (s) {
         case Scale::PentatonicMinor: return "Pentatonic minor";
         case Scale::PentatonicMajor: return "Pentatonic major";
-        case Scale::Major:           return "Major";
-        case Scale::Minor:           return "Minor";
-        case Scale::WholeTone:       return "Whole tone";
-        case Scale::Chromatic:       return "Chromatic";
-        case Scale::Exact:           return "Exact (every pitch)";
+        case Scale::Major: return "Major";
+        case Scale::Minor: return "Minor";
+        case Scale::WholeTone: return "Whole tone";
+        case Scale::Chromatic: return "Chromatic";
+        case Scale::Exact: return "Exact (every pitch)";
     }
     return "";
 }
@@ -663,10 +745,10 @@ std::vector<double> scale_frequencies(Scale scale, int low_note, int octaves) {
     switch (scale) {
         case Scale::PentatonicMinor: iv = {0, 3, 5, 7, 10}; break;
         case Scale::PentatonicMajor: iv = {0, 2, 4, 7, 9}; break;
-        case Scale::Major:           iv = {0, 2, 4, 5, 7, 9, 11}; break;
-        case Scale::Minor:           iv = {0, 2, 3, 5, 7, 8, 10}; break;
-        case Scale::WholeTone:       iv = {0, 2, 4, 6, 8, 10}; break;
-        default:                     iv = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}; break;
+        case Scale::Major: iv = {0, 2, 4, 5, 7, 9, 11}; break;
+        case Scale::Minor: iv = {0, 2, 3, 5, 7, 8, 10}; break;
+        case Scale::WholeTone: iv = {0, 2, 4, 6, 8, 10}; break;
+        default: iv = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}; break;
     }
     for (int o = 0; o < octaves; ++o)
         for (int i : iv) f.push_back(hz(low_note + 12 * o + i));
@@ -749,7 +831,8 @@ bool render_spectrogram_sound(const Gray& g, const SpecOptions& opt, Stereo& out
             const float cut = sorted[static_cast<size_t>(opt.polyphony - 1)];
             int kept = 0;
             for (int r = R - 1; r >= 0; --r) {                         // ties: the higher rows win
-                if (col[r] > cut || (col[r] == cut && cut > 0 && kept < opt.polyphony)) ++kept; else col[r] = 0.0f;
+                if (col[r] > cut || (col[r] == cut && cut > 0 && kept < opt.polyphony)) ++kept;
+                else col[r] = 0.0f;
             }
         }
         double p = 0;
@@ -764,7 +847,9 @@ bool render_spectrogram_sound(const Gray& g, const SpecOptions& opt, Stereo& out
     std::vector<float> L(static_cast<size_t>(body + tail), 0.0f), Rr(static_cast<size_t>(body + tail), 0.0f);
 
     // oscillators as rotating (sin, cos) pairs: no sin() per sample
-    struct Osc { double s, c, ds, dc; };
+    struct Osc {
+        double s, c, ds, dc;
+    };
     std::vector<Osc> main_osc(static_cast<size_t>(R)), det_osc(static_cast<size_t>(R));
     std::vector<float> pan_l(static_cast<size_t>(R)), pan_r(static_cast<size_t>(R));
     unsigned lcg = 12345u;
@@ -793,15 +878,23 @@ bool render_spectrogram_sound(const Gray& g, const SpecOptions& opt, Stereo& out
         long c0 = static_cast<long>(std::floor(pos));
         double u = pos - static_cast<double>(c0);
         long c1 = c0 + 1;
-        if (c0 < 0) { c0 = 0; c1 = 0; u = 0; }
-        if (c1 >= cols) { c1 = cols - 1; if (c0 >= cols) c0 = cols - 1; }
+        if (c0 < 0) {
+            c0 = 0;
+            c1 = 0;
+            u = 0;
+        }
+        if (c1 >= cols) {
+            c1 = cols - 1;
+            if (c0 >= cols) c0 = cols - 1;
+        }
         const float w = static_cast<float>(0.5 - 0.5 * std::cos(kPi * u));
         if (c0 != active_c0) {
             active_c0 = c0;
             active.clear();
             for (int r = 0; r < R; ++r)
                 if (amp[static_cast<size_t>(c0) * static_cast<size_t>(R) + static_cast<size_t>(r)] > 0.0f ||
-                    amp[static_cast<size_t>(c1) * static_cast<size_t>(R) + static_cast<size_t>(r)] > 0.0f) active.push_back(r);
+                    amp[static_cast<size_t>(c1) * static_cast<size_t>(R) + static_cast<size_t>(r)] > 0.0f)
+                    active.push_back(r);
         }
         float sl = 0, sr = 0;
         for (int r : active) {
@@ -811,9 +904,11 @@ bool render_spectrogram_sound(const Gray& g, const SpecOptions& opt, Stereo& out
             Osc& m = main_osc[static_cast<size_t>(r)];
             Osc& d = det_osc[static_cast<size_t>(r)];
             const double ns = m.s * m.dc + m.c * m.ds, nc = m.c * m.dc - m.s * m.ds;
-            m.s = ns; m.c = nc;
+            m.s = ns;
+            m.c = nc;
             const double ds2 = d.s * d.dc + d.c * d.ds, dc2 = d.c * d.dc - d.s * d.ds;
-            d.s = ds2; d.c = dc2;
+            d.s = ds2;
+            d.c = dc2;
             // a soft tone: the note, a quiet octave above it, and a slightly detuned copy for a gentle chorus
             const float tone = static_cast<float>(m.s + 0.22 * (2.0 * m.s * m.c) + 0.5 * d.s);
             sl += a * tone * pan_l[static_cast<size_t>(r)];
@@ -825,7 +920,10 @@ bool render_spectrogram_sound(const Gray& g, const SpecOptions& opt, Stereo& out
             for (int r : active) {
                 for (Osc* o : {&main_osc[static_cast<size_t>(r)], &det_osc[static_cast<size_t>(r)]}) {
                     const double len = std::sqrt(o->s * o->s + o->c * o->c);
-                    if (len > 0) { o->s /= len; o->c /= len; }
+                    if (len > 0) {
+                        o->s /= len;
+                        o->c /= len;
+                    }
                 }
             }
         }
@@ -862,7 +960,8 @@ bool render_spectrogram_sound(const Gray& g, const SpecOptions& opt, Stereo& out
         if (i < fade_in) g *= static_cast<float>(0.5 - 0.5 * std::cos(kPi * static_cast<double>(i) / static_cast<double>(fade_in)));
         const size_t from_end = L.size() - 1 - i;
         if (from_end < fade_out) g *= static_cast<float>(0.5 - 0.5 * std::cos(kPi * static_cast<double>(from_end) / static_cast<double>(fade_out)));
-        L[i] *= g; Rr[i] *= g;
+        L[i] *= g;
+        Rr[i] *= g;
     }
     out.l = std::move(L);
     out.r = std::move(Rr);
@@ -877,12 +976,20 @@ bool read_wav16(const std::string& path_utf8, Stereo& out) {
     out = Stereo();
     std::ifstream f(path_from_utf8(path_utf8), std::ios::binary);
     if (!f) return false;
-    auto rd32 = [&](uint32_t& v) { unsigned char b[4]; if (!f.read(reinterpret_cast<char*>(b), 4)) return false; v = b[0] | (b[1] << 8) | (b[2] << 16) | (static_cast<uint32_t>(b[3]) << 24); return true; };
+    auto rd32 = [&](uint32_t& v) {
+        unsigned char b[4];
+        if (!f.read(reinterpret_cast<char*>(b), 4)) return false;
+        v = b[0] | (b[1] << 8) | (b[2] << 16) | (static_cast<uint32_t>(b[3]) << 24);
+        return true;
+    };
     // the chunk sizes come from the file: they are checked against what the file really holds before anything is allocated
     f.seekg(0, std::ios::end);
     const std::streamoff file_len = f.tellg();
     f.seekg(0, std::ios::beg);
-    auto left = [&]() { const std::streamoff at = f.tellg(); return at < 0 || at > file_len ? static_cast<uint64_t>(0) : static_cast<uint64_t>(file_len - at); };
+    auto left = [&]() {
+        const std::streamoff at = f.tellg();
+        return at < 0 || at > file_len ? static_cast<uint64_t>(0) : static_cast<uint64_t>(file_len - at);
+    };
     constexpr uint64_t kMaxData = 1ull << 30;   // 1 GiB of samples is far more than the creator makes (5 minutes of recording is ~50 MB)
     char tag[4];
     uint32_t size = 0;
@@ -895,7 +1002,8 @@ bool read_wav16(const std::string& path_utf8, Stereo& out) {
             std::vector<unsigned char> b(size);
             if (!f.read(reinterpret_cast<char*>(b.data()), size)) return false;
             format = b[0] | (b[1] << 8);
-            if (format == 0xFFFE && size >= 26) format = b[24] | (b[25] << 8);   // WAVE_FORMAT_EXTENSIBLE (many recorders): the real format is the first two bytes of its sub-format
+            if (format == 0xFFFE && size >= 26)
+                format = b[24] | (b[25] << 8);   // WAVE_FORMAT_EXTENSIBLE (many recorders): the real format is the first two bytes of its sub-format
             channels = b[2] | (b[3] << 8);
             rate = b[4] | (b[5] << 8) | (b[6] << 16) | (b[7] << 24);
             bits = b[14] | (b[15] << 8);
@@ -928,17 +1036,36 @@ bool read_wav16(const std::string& path_utf8, Stereo& out) {
 }
 
 bool write_wav16(const std::string& path_utf8, const Stereo& s, std::string* error) {
-    auto fail = [&](const std::string& m) { if (error) *error = m; return false; };
+    auto fail = [&](const std::string& m) {
+        if (error) *error = m;
+        return false;
+    };
     if (s.l.empty() || s.l.size() != s.r.size()) return fail("nothing to write");
     std::ofstream f(path_from_utf8(path_utf8), std::ios::binary | std::ios::trunc);
     if (!f) return fail("cannot create " + path_utf8);
     const uint32_t frames = static_cast<uint32_t>(s.l.size());
     const uint32_t data = frames * 4;
-    auto u32 = [&](uint32_t v) { const char b[4] = {char(v & 255), char((v >> 8) & 255), char((v >> 16) & 255), char((v >> 24) & 255)}; f.write(b, 4); };
-    auto u16 = [&](uint16_t v) { const char b[2] = {char(v & 255), char((v >> 8) & 255)}; f.write(b, 2); };
-    f.write("RIFF", 4); u32(36 + data); f.write("WAVE", 4);
-    f.write("fmt ", 4); u32(16); u16(1); u16(2); u32(static_cast<uint32_t>(s.rate)); u32(static_cast<uint32_t>(s.rate) * 4); u16(4); u16(16);
-    f.write("data", 4); u32(data);
+    auto u32 = [&](uint32_t v) {
+        const char b[4] = {char(v & 255), char((v >> 8) & 255), char((v >> 16) & 255), char((v >> 24) & 255)};
+        f.write(b, 4);
+    };
+    auto u16 = [&](uint16_t v) {
+        const char b[2] = {char(v & 255), char((v >> 8) & 255)};
+        f.write(b, 2);
+    };
+    f.write("RIFF", 4);
+    u32(36 + data);
+    f.write("WAVE", 4);
+    f.write("fmt ", 4);
+    u32(16);
+    u16(1);
+    u16(2);
+    u32(static_cast<uint32_t>(s.rate));
+    u32(static_cast<uint32_t>(s.rate) * 4);
+    u16(4);
+    u16(16);
+    f.write("data", 4);
+    u32(data);
     std::vector<char> buf;
     buf.reserve(static_cast<size_t>(frames) * 4);
     for (uint32_t i = 0; i < frames; ++i) {
@@ -954,4 +1081,4 @@ bool write_wav16(const std::string& path_utf8, const Stereo& s, std::string* err
     return true;
 }
 
-}  // namespace muisc::creator
+}  // namespace mousiki::creator

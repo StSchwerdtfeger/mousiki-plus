@@ -8,8 +8,8 @@
 #include <fstream>
 #include <thread>
 
-using namespace muisc;
-namespace yu = muisc::ytdlp_update;
+using namespace mousiki;
+namespace yu = mousiki::ytdlp_update;
 
 TEST(ytdlp_version_parse_and_compare) {
     CHECK(yu::parse_version("2026.10.26") == (std::vector<int>{2026, 10, 26}));
@@ -51,7 +51,9 @@ TEST(ytdlp_describe_and_recommendation) {
     CHECK(!yu::recommended(s));
 
     s = yu::Status{};
-    s.installed = "2026.07.01"; s.latest = "2026.10.26"; s.ok = true;
+    s.installed = "2026.07.01";
+    s.latest = "2026.10.26";
+    s.ok = true;
     CHECK(yu::recommended(s));                                         // 117 days behind
     const std::string d = yu::describe(s);
     CHECK(d.find("2026.07.01") != std::string::npos && d.find("2026.10.26") != std::string::npos && d.find("months newer") != std::string::npos);
@@ -69,7 +71,8 @@ TEST(ytdlp_describe_and_recommendation) {
     CHECK(yu::describe(s).find("nightly") != std::string::npos);
 
     s = yu::Status{};
-    s.installed = "2026.07.01"; s.error = "GitHub could not be reached";   // no newest version known
+    s.installed = "2026.07.01";
+    s.error = "GitHub could not be reached";   // no newest version known
     CHECK(!yu::recommended(s));
     CHECK(yu::describe(s).find("could not be read") != std::string::npos);
     s = yu::Status{};
@@ -79,7 +82,9 @@ TEST(ytdlp_describe_and_recommendation) {
 
 TEST(ytdlp_state_round_trip) {
     yu::State s;
-    s.checked = 1790000000; s.latest = "2026.10.26"; s.notified = "2026.10.26";
+    s.checked = 1790000000;
+    s.latest = "2026.10.26";
+    s.notified = "2026.10.26";
     const yu::State b = yu::state_from_text(yu::state_to_text(s));
     CHECK_EQ(b.checked, s.checked);
     CHECK_EQ(b.latest, s.latest);
@@ -142,7 +147,11 @@ struct FakeYtdlp {   // a yt-dlp in a folder that comes first on PATH: it keeps 
         old_path = p ? p : "";
         setenv("PATH", (dir.string() + ":" + old_path).c_str(), 1);
     }
-    ~FakeYtdlp() { setenv("PATH", old_path.c_str(), 1); std::error_code ec; std::filesystem::remove_all(dir, ec); }
+    ~FakeYtdlp() {
+        setenv("PATH", old_path.c_str(), 1);
+        std::error_code ec;
+        std::filesystem::remove_all(dir, ec);
+    }
 };
 yu::Result wait_for_update() {
     yu::Result r;

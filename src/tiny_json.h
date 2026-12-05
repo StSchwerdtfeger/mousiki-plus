@@ -18,7 +18,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 namespace tinyjson {
 
 enum class Type { Null, Bool, Number, String, Array, Object };
@@ -32,18 +32,46 @@ struct Value {
     std::vector<std::pair<std::string, Value>> obj; // insertion-ordered, small N -- linear find() is fine
 
     static Value make_null() { return Value{}; }
-    static Value make_bool(bool v) { Value x; x.type = Type::Bool; x.b = v; return x; }
-    static Value make_num(double v) { Value x; x.type = Type::Number; x.num = v; return x; }
-    static Value make_str(std::string v) { Value x; x.type = Type::String; x.str = std::move(v); return x; }
-    static Value make_arr() { Value x; x.type = Type::Array; return x; }
-    static Value make_obj() { Value x; x.type = Type::Object; return x; }
+    static Value make_bool(bool v) {
+        Value x;
+        x.type = Type::Bool;
+        x.b = v;
+        return x;
+    }
+    static Value make_num(double v) {
+        Value x;
+        x.type = Type::Number;
+        x.num = v;
+        return x;
+    }
+    static Value make_str(std::string v) {
+        Value x;
+        x.type = Type::String;
+        x.str = std::move(v);
+        return x;
+    }
+    static Value make_arr() {
+        Value x;
+        x.type = Type::Array;
+        return x;
+    }
+    static Value make_obj() {
+        Value x;
+        x.type = Type::Object;
+        return x;
+    }
 
     void set(const std::string& key, Value v) {
-        for (auto& kv : obj) if (kv.first == key) { kv.second = std::move(v); return; }
+        for (auto& kv : obj)
+            if (kv.first == key) {
+                kv.second = std::move(v);
+                return;
+            }
         obj.emplace_back(key, std::move(v));
     }
     const Value* find(const std::string& key) const {
-        for (auto& kv : obj) if (kv.first == key) return &kv.second;
+        for (auto& kv : obj)
+            if (kv.first == key) return &kv.second;
         return nullptr;
     }
 
@@ -109,12 +137,23 @@ inline void dump(const Value& v, std::string& out, int indent) {
             // (a value outside the range of long long, a NaN or an infinity is not cast: that is undefined; JSON has no NaN / Infinity: null)
             if (!(v.num == v.num) || v.num > 1e300 || v.num < -1e300) out += "null";
             else if (v.num > -9.0e18 && v.num < 9.0e18 && v.num == static_cast<long long>(v.num)) out += std::to_string(static_cast<long long>(v.num));
-            else { char nb[40]; std::snprintf(nb, sizeof nb, "%.17g", v.num); out += nb; }
+            else {
+                char nb[40];
+                std::snprintf(nb, sizeof nb, "%.17g", v.num);
+                out += nb;
+            }
             break;
         }
-        case Type::String: out += "\""; out += escape_for_file(v.str); out += "\""; break;
+        case Type::String:
+            out += "\"";
+            out += escape_for_file(v.str);
+            out += "\"";
+            break;
         case Type::Array: {
-            if (v.arr.empty()) { out += "[]"; break; }
+            if (v.arr.empty()) {
+                out += "[]";
+                break;
+            }
             out += "[\n";
             for (size_t i = 0; i < v.arr.size(); ++i) {
                 pad(indent + 1);
@@ -122,20 +161,27 @@ inline void dump(const Value& v, std::string& out, int indent) {
                 if (i + 1 < v.arr.size()) out += ",";
                 out += "\n";
             }
-            pad(indent); out += "]";
+            pad(indent);
+            out += "]";
             break;
         }
         case Type::Object: {
-            if (v.obj.empty()) { out += "{}"; break; }
+            if (v.obj.empty()) {
+                out += "{}";
+                break;
+            }
             out += "{\n";
             for (size_t i = 0; i < v.obj.size(); ++i) {
                 pad(indent + 1);
-                out += "\""; out += escape_for_file(v.obj[i].first); out += "\": ";
+                out += "\"";
+                out += escape_for_file(v.obj[i].first);
+                out += "\": ";
                 dump(v.obj[i].second, out, indent + 1);
                 if (i + 1 < v.obj.size()) out += ",";
                 out += "\n";
             }
-            pad(indent); out += "}";
+            pad(indent);
+            out += "}";
             break;
         }
     }
@@ -168,7 +214,9 @@ private:
     int depth_ = 0;   // how deep the objects / arrays lie inside each other: a text of thousands of '[' in a row must not use up the stack
     static constexpr int kMaxDepth = 200;   // (the web services and the program's own files nest a handful of levels)
 
-    void skip_ws() { while (i_ < s_.size() && (s_[i_] == ' ' || s_[i_] == '\t' || s_[i_] == '\n' || s_[i_] == '\r')) ++i_; }
+    void skip_ws() {
+        while (i_ < s_.size() && (s_[i_] == ' ' || s_[i_] == '\t' || s_[i_] == '\n' || s_[i_] == '\r')) ++i_;
+    }
     char peek() const { return i_ < s_.size() ? s_[i_] : '\0'; }
 
     bool parse_value(Value& out) {
@@ -183,7 +231,14 @@ private:
         }
         if (c == '"') return parse_string_value(out);
         if (c == 't' || c == 'f') return parse_bool(out);
-        if (c == 'n') { if (s_.compare(i_, 4, "null") == 0) { i_ += 4; out = Value::make_null(); return true; } return false; }
+        if (c == 'n') {
+            if (s_.compare(i_, 4, "null") == 0) {
+                i_ += 4;
+                out = Value::make_null();
+                return true;
+            }
+            return false;
+        }
         return parse_number(out);
     }
 
@@ -191,7 +246,10 @@ private:
         out = Value::make_obj();
         ++i_; // '{'
         skip_ws();
-        if (peek() == '}') { ++i_; return true; }
+        if (peek() == '}') {
+            ++i_;
+            return true;
+        }
         while (true) {
             skip_ws();
             std::string key;
@@ -203,8 +261,14 @@ private:
             if (!parse_value(v)) return false;
             out.obj.emplace_back(key, std::move(v));
             skip_ws();
-            if (peek() == ',') { ++i_; continue; }
-            if (peek() == '}') { ++i_; break; }
+            if (peek() == ',') {
+                ++i_;
+                continue;
+            }
+            if (peek() == '}') {
+                ++i_;
+                break;
+            }
             return false;
         }
         return true;
@@ -214,14 +278,23 @@ private:
         out = Value::make_arr();
         ++i_; // '['
         skip_ws();
-        if (peek() == ']') { ++i_; return true; }
+        if (peek() == ']') {
+            ++i_;
+            return true;
+        }
         while (true) {
             Value v;
             if (!parse_value(v)) return false;
             out.arr.push_back(std::move(v));
             skip_ws();
-            if (peek() == ',') { ++i_; continue; }
-            if (peek() == ']') { ++i_; break; }
+            if (peek() == ',') {
+                ++i_;
+                continue;
+            }
+            if (peek() == ']') {
+                ++i_;
+                break;
+            }
             return false;
         }
         return true;
@@ -282,7 +355,10 @@ private:
                     case 'u': {
                         // \uXXXX; a high surrogate followed by a low one is one character outside the BMP (emoji ...).
                         uint32_t cp = 0;
-                        if (!read_hex4(i_ + 2, cp)) { out += n; break; }
+                        if (!read_hex4(i_ + 2, cp)) {
+                            out += n;
+                            break;
+                        }
                         size_t consumed = 6;
                         if (cp >= 0xD800 && cp <= 0xDBFF && i_ + 11 < s_.size() && s_[i_ + 6] == '\\' && s_[i_ + 7] == 'u') {
                             uint32_t low = 0;
@@ -317,22 +393,29 @@ private:
     }
 
     bool parse_bool(Value& out) {
-        if (s_.compare(i_, 4, "true") == 0) { i_ += 4; out = Value::make_bool(true); return true; }
-        if (s_.compare(i_, 5, "false") == 0) { i_ += 5; out = Value::make_bool(false); return true; }
+        if (s_.compare(i_, 4, "true") == 0) {
+            i_ += 4;
+            out = Value::make_bool(true);
+            return true;
+        }
+        if (s_.compare(i_, 5, "false") == 0) {
+            i_ += 5;
+            out = Value::make_bool(false);
+            return true;
+        }
         return false;
     }
 
     bool parse_number(Value& out) {
         size_t start = i_;
         if (peek() == '-' || peek() == '+') ++i_;
-        while (i_ < s_.size() && (std::isdigit(static_cast<unsigned char>(s_[i_])) || s_[i_] == '.' ||
-                                   s_[i_] == 'e' || s_[i_] == 'E' || s_[i_] == '-' || s_[i_] == '+')) ++i_;
+        while (i_ < s_.size() &&
+               (std::isdigit(static_cast<unsigned char>(s_[i_])) || s_[i_] == '.' || s_[i_] == 'e' || s_[i_] == 'E' || s_[i_] == '-' || s_[i_] == '+'))
+            ++i_;
         if (i_ == start) return false;
         try {
             out = Value::make_num(std::stod(s_.substr(start, i_ - start)));
-        } catch (...) {
-            return false;
-        }
+        } catch (...) { return false; }
         return true;
     }
 };
@@ -370,4 +453,4 @@ inline double number_field(const Value& o, const std::string& key, double def = 
 }
 
 } // namespace tinyjson
-} // namespace muisc
+} // namespace mousiki

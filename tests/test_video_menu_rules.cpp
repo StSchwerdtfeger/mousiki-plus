@@ -5,7 +5,7 @@
 #include "test_framework.h"
 #include "video_menu_rules.h"
 
-using namespace muisc;
+using namespace mousiki;
 
 namespace {
 bool has(const std::vector<int>& v, int id) { return std::find(v.begin(), v.end(), id) != v.end(); }

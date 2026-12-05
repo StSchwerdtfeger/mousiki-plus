@@ -9,7 +9,7 @@
 #include <thread>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 namespace fs = std::filesystem;
 
@@ -85,4 +85,4 @@ private:
     void* child_ = nullptr;              // the running ChildProcess (guarded by mu_)
 };
 
-} // namespace muisc
+} // namespace mousiki

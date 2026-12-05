@@ -45,7 +45,7 @@
 
 #pragma comment(lib, "windowsapp")
 
-namespace muisc::media::detail {
+namespace mousiki::media::detail {
 
 namespace {
 
@@ -61,13 +61,19 @@ std::atomic<bool> g_stop{false};
 // the destructor, so a program (or a test) that never called shutdown() still ends cleanly.
 struct ThreadHolder {
     std::thread t;
-    ~ThreadHolder() { g_stop = true; if (t.joinable()) t.join(); }
+    ~ThreadHolder() {
+        g_stop = true;
+        if (t.joinable()) t.join();
+    }
 };
 ThreadHolder g_th;
 
 void push(const std::string& method, long long value = 0) {
     Info now;
-    { std::lock_guard<std::mutex> lk(g_mu); now = g_info; }
+    {
+        std::lock_guard<std::mutex> lk(g_mu);
+        now = g_info;
+    }
     const remote::Command c = command_for(method, value, now);
     if (c.name.empty()) return;
     std::lock_guard<std::mutex> lk(g_mu);
@@ -89,7 +95,8 @@ winrt::hstring wide(const std::string& s) {
 
 void apply(wm::SystemMediaTransportControls const& smtc, const Info& in, Info& shown, bool& have, std::chrono::steady_clock::time_point& shown_at) {
     const auto now = std::chrono::steady_clock::now();
-    const bool meta_changed = !have || in.title != shown.title || in.artist != shown.artist || in.album != shown.album || (in.state == "stopped") != (shown.state == "stopped");
+    const bool meta_changed =
+        !have || in.title != shown.title || in.artist != shown.artist || in.album != shown.album || (in.state == "stopped") != (shown.state == "stopped");
     const bool status_changed = !have || in.state != shown.state;
     const bool length_changed = !have || std::fabs(in.duration - shown.duration) > 0.5;
     // the system moves the position on by itself while playing: only a jump (seek) is sent again
@@ -107,9 +114,9 @@ void apply(wm::SystemMediaTransportControls const& smtc, const Info& in, Info& s
         du.Update();
     }
     if (status_changed || meta_changed) {
-        smtc.PlaybackStatus(in.state == "playing" ? wm::MediaPlaybackStatus::Playing
-                          : in.state == "paused"  ? wm::MediaPlaybackStatus::Paused
-                                                  : wm::MediaPlaybackStatus::Stopped);
+        smtc.PlaybackStatus(in.state == "playing"      ? wm::MediaPlaybackStatus::Playing
+                                : in.state == "paused" ? wm::MediaPlaybackStatus::Paused
+                                                       : wm::MediaPlaybackStatus::Stopped);
     }
     if (status_changed || meta_changed || length_changed || jumped) {
         wm::SystemMediaTransportControlsTimelineProperties tl;
@@ -129,12 +136,20 @@ void apply(wm::SystemMediaTransportControls const& smtc, const Info& in, Info& s
 void run(std::promise<bool> ready) {
     HWND hwnd = nullptr;
     bool announced = false;
-    auto announce = [&](bool ok) { if (!announced) { announced = true; ready.set_value(ok); } };
+    auto announce = [&](bool ok) {
+        if (!announced) {
+            announced = true;
+            ready.set_value(ok);
+        }
+    };
     try {
         winrt::init_apartment(winrt::apartment_type::single_threaded);
-        hwnd = CreateWindowExW(WS_EX_TOOLWINDOW, L"STATIC", L"Mousiki media controls", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr,
-                               GetModuleHandleW(nullptr), nullptr);
-        if (!hwnd) { announce(false); return; }
+        hwnd =
+            CreateWindowExW(WS_EX_TOOLWINDOW, L"STATIC", L"Mousiki media controls", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+        if (!hwnd) {
+            announce(false);
+            return;
+        }
         auto interop = winrt::get_activation_factory<wm::SystemMediaTransportControls, ISystemMediaTransportControlsInterop>();
         wm::SystemMediaTransportControls smtc{nullptr};
         winrt::check_hresult(interop->GetForWindow(hwnd, winrt::guid_of<wm::SystemMediaTransportControls>(), winrt::put_abi(smtc)));
@@ -167,21 +182,29 @@ void run(std::promise<bool> ready) {
         while (!g_stop.load()) {
             MsgWaitForMultipleObjects(0, nullptr, FALSE, 100, QS_ALLINPUT);
             MSG msg;
-            while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageW(&msg); }
+            while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
             Info in;
             bool dirty;
-            { std::lock_guard<std::mutex> lk(g_mu); in = g_info; dirty = g_dirty; g_dirty = false; }
+            {
+                std::lock_guard<std::mutex> lk(g_mu);
+                in = g_info;
+                dirty = g_dirty;
+                g_dirty = false;
+            }
             if (dirty) {
-                try { apply(smtc, in, shown, have, shown_at); } catch (...) {}
+                try {
+                    apply(smtc, in, shown, have, shown_at);
+                } catch (...) {}
             }
         }
         try {
             smtc.PlaybackStatus(wm::MediaPlaybackStatus::Closed);
             smtc.IsEnabled(false);
         } catch (...) {}
-    } catch (...) {
-        announce(false);
-    }
+    } catch (...) { announce(false); }
     if (hwnd) DestroyWindow(hwnd);
 }
 
@@ -218,16 +241,16 @@ std::vector<remote::Command> backend_poll(const Info&) {
     return out;
 }
 
-} // namespace muisc::media::detail
+} // namespace mousiki::media::detail
 
 #else   // no C++/WinRT (MinGW, an old SDK, MOUSIKI_NO_SMTC): the feature is off
 
-namespace muisc::media::detail {
+namespace mousiki::media::detail {
 bool backend_start() { return false; }
 void backend_stop() {}
 void backend_update(const Info&) {}
 std::vector<remote::Command> backend_poll(const Info&) { return {}; }
-} // namespace muisc::media::detail
+} // namespace mousiki::media::detail
 
 #endif
 #endif

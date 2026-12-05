@@ -9,7 +9,7 @@
 #include <string>
 #include <unordered_map>
 
-namespace muisc {
+namespace mousiki {
 
 struct TagStamp {
     long long size = -1;    // bytes; -1 = the file could not be read
@@ -33,4 +33,4 @@ bool tag_cache_save(const std::filesystem::path& file, const TagCacheMap& map);
 using TagCacheEmit = std::function<void(const std::string& key, const TagStamp& stamp, const RowMeta& meta)>;
 bool tag_cache_save_stream(const std::filesystem::path& file, const std::function<void(const TagCacheEmit&)>& produce);
 
-} // namespace muisc
+} // namespace mousiki

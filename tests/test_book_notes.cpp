@@ -5,7 +5,7 @@
 
 #include <filesystem>
 
-using namespace muisc;
+using namespace mousiki;
 namespace fs = std::filesystem;
 
 TEST(book_notes_time_text_and_parse) {
@@ -21,17 +21,33 @@ TEST(book_notes_time_text_and_parse) {
 
 TEST(book_notes_format_parse_round_trip) {
     std::vector<BookNote> in;
-    BookNote a; a.file = "Chapter 03.mp3"; a.sec = 754; a.title = "A | pipe in the title"; a.text = {"first line", "", "=== not a header", "last"};
-    BookNote b; b.file = "Chapter 04.mp3"; b.sec = 5; b.title = "Only a title";
-    in.push_back(a); in.push_back(b);
+    BookNote a;
+    a.file = "Chapter 03.mp3";
+    a.sec = 754;
+    a.title = "A | pipe in the title";
+    a.text = {"first line", "", "=== not a header", "last"};
+    BookNote b;
+    b.file = "Chapter 04.mp3";
+    b.sec = 5;
+    b.title = "Only a title";
+    in.push_back(a);
+    in.push_back(b);
     const std::vector<BookNote> out = book_notes::parse(book_notes::format(in));
     CHECK(out.size() == 2);
-    if (out.size() == 2) { CHECK(out[0] == a); CHECK(out[1] == b); }
+    if (out.size() == 2) {
+        CHECK(out[0] == a);
+        CHECK(out[1] == b);
+    }
 }
 
 TEST(book_notes_merge_adds_only_new) {
-    BookNote a; a.file = "1.mp3"; a.sec = 10; a.title = "x"; a.text = {"t"};
-    BookNote b = a; b.sec = 20;
+    BookNote a;
+    a.file = "1.mp3";
+    a.sec = 10;
+    a.title = "x";
+    a.text = {"t"};
+    BookNote b = a;
+    b.sec = 20;
     std::vector<BookNote> into{a};
     CHECK(book_notes::merge(into, {a, b}) == 1);
     CHECK(into.size() == 2);
@@ -46,7 +62,11 @@ TEST(book_notes_file_round_trip_and_path) {
     CHECK(book_notes::path_for(d).filename().string() == "My Book_notes.txt");
     std::vector<BookNote> none;
     CHECK(!book_notes::load(book_notes::path_for(d), none));
-    BookNote a; a.file = "1.mp3"; a.sec = 3; a.title = "t"; a.text = {"hello"};
+    BookNote a;
+    a.file = "1.mp3";
+    a.sec = 3;
+    a.title = "t";
+    a.text = {"hello"};
     CHECK(book_notes::save(book_notes::path_for(d), {a}));
     std::vector<BookNote> back;
     CHECK(book_notes::load(book_notes::path_for(d), back) && back.size() == 1 && back[0] == a);
@@ -69,7 +89,8 @@ TEST(book_cue_raw_bookmark_line) {
     CHECK(r.get("REM NARRATOR") == "Ann");
     r.set_raw("REM BOOKMARK", "\"Chapter 4.mp3\" 7.0");   // replaced, not doubled
     int n = 0;
-    for (const std::string& l : r.lines()) if (l.rfind("REM BOOKMARK", 0) == 0) ++n;
+    for (const std::string& l : r.lines())
+        if (l.rfind("REM BOOKMARK", 0) == 0) ++n;
     CHECK(n == 1);
     r.set_raw("REM BOOKMARK", "");                         // removed
     CHECK(r.get_raw("REM BOOKMARK").empty());
@@ -105,9 +126,17 @@ TEST(book_cue_automark_and_many_bookmarks) {
 // A note remembers when it was written and last changed; an older note (no dates) still reads.
 TEST(book_notes_dates_round_trip) {
     BookNote a;
-    a.file = "c1.mp3"; a.sec = 65; a.title = "Dated"; a.text = {"line"}; a.set = 1790000000; a.changed = 1790000500;
+    a.file = "c1.mp3";
+    a.sec = 65;
+    a.title = "Dated";
+    a.text = {"line"};
+    a.set = 1790000000;
+    a.changed = 1790000500;
     BookNote b;
-    b.file = "c2.mp3"; b.sec = 5; b.title = "Old"; b.text = {"x"};
+    b.file = "c2.mp3";
+    b.sec = 5;
+    b.title = "Old";
+    b.text = {"x"};
     const std::string txt = book_notes::format({a, b});
     CHECK(txt.find("Old\n") != std::string::npos);   // no dates written for a note without
     const std::vector<BookNote> r = book_notes::parse(txt);

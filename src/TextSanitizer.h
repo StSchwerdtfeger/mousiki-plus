@@ -3,8 +3,8 @@
 #pragma once
 #include <string>
 
-namespace muisc {
+namespace mousiki {
 
 std::string sanitize_lyric_text(const std::string& text);
 
-} // namespace muisc
+} // namespace mousiki

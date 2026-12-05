@@ -35,7 +35,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 namespace {
 
@@ -54,24 +54,18 @@ std::wstring widen(const std::string& s) {
 
 std::string narrow(const std::wstring& s) {
     if (s.empty()) return std::string();
-    int n = WideCharToMultiByte(CP_UTF8, 0, s.data(), static_cast<int>(s.size()),
-                                nullptr, 0, nullptr, nullptr);
+    int n = WideCharToMultiByte(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), nullptr, 0, nullptr, nullptr);
     if (n <= 0) return std::string();
     std::string out(static_cast<size_t>(n), '\0');
-    WideCharToMultiByte(CP_UTF8, 0, s.data(), static_cast<int>(s.size()),
-                        out.data(), n, nullptr, nullptr);
+    WideCharToMultiByte(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), out.data(), n, nullptr, nullptr);
     return out;
 }
 
 } // namespace
 
-std::string win_path_to_utf8(const std::wstring& native) {
-    return narrow(native);
-}
+std::string win_path_to_utf8(const std::wstring& native) { return narrow(native); }
 
-std::wstring win_utf8_to_wide(const std::string& utf8) {
-    return widen(utf8);
-}
+std::wstring win_utf8_to_wide(const std::string& utf8) { return widen(utf8); }
 
 namespace {
 
@@ -145,11 +139,11 @@ private:
         for (size_t back = 1; back <= limit; ++back) {
             unsigned char b = static_cast<unsigned char>(s[n - back]);
             if ((b & 0xC0) == 0x80) continue;   // continuation byte, keep scanning back
-            int seq_len = (b < 0x80) ? 1
-                        : ((b & 0xE0) == 0xC0) ? 2
-                        : ((b & 0xF0) == 0xE0) ? 3
-                        : ((b & 0xF8) == 0xF0) ? 4
-                        : 1;   // invalid lead byte -- treat as complete, let MultiByteToWideChar cope
+            int seq_len = (b < 0x80)   ? 1
+                : ((b & 0xE0) == 0xC0) ? 2
+                : ((b & 0xF0) == 0xE0) ? 3
+                : ((b & 0xF8) == 0xF0) ? 4
+                                       : 1;   // invalid lead byte -- treat as complete, let MultiByteToWideChar cope
             return (static_cast<size_t>(seq_len) > back) ? back : 0;
         }
         return 0;   // 4+ continuation bytes with no lead -- already-corrupt input, flush as-is
@@ -176,14 +170,14 @@ private:
 
 struct ConsoleState {
     HANDLE out = INVALID_HANDLE_VALUE;
-    HANDLE in  = INVALID_HANDLE_VALUE;
-    DWORD  orig_out_mode = 0;
-    DWORD  orig_in_mode  = 0;
-    UINT   orig_out_cp   = 0;
-    UINT   orig_in_cp    = 0;
-    bool   have_out_mode = false;
-    bool   have_in_mode  = false;
-    bool   vt_enabled    = false;
+    HANDLE in = INVALID_HANDLE_VALUE;
+    DWORD orig_out_mode = 0;
+    DWORD orig_in_mode = 0;
+    UINT orig_out_cp = 0;
+    UINT orig_in_cp = 0;
+    bool have_out_mode = false;
+    bool have_in_mode = false;
+    bool vt_enabled = false;
 };
 
 ConsoleState g_con;
@@ -216,11 +210,8 @@ BOOL WINAPI ctrl_handler(DWORD type) {
         case CTRL_BREAK_EVENT:
         case CTRL_CLOSE_EVENT:
         case CTRL_LOGOFF_EVENT:
-        case CTRL_SHUTDOWN_EVENT:
-            win_console_restore();
-            break;
-        default:
-            break;
+        case CTRL_SHUTDOWN_EVENT: win_console_restore(); break;
+        default: break;
     }
     // FALSE == "not handled", so the default handler still terminates us.
     // We only wanted the chance to put the terminal back first.
@@ -237,10 +228,10 @@ bool win_console_init() {
     if (g_initialized.exchange(true)) return g_con.vt_enabled;
 
     g_con.out = GetStdHandle(STD_OUTPUT_HANDLE);
-    g_con.in  = GetStdHandle(STD_INPUT_HANDLE);
+    g_con.in = GetStdHandle(STD_INPUT_HANDLE);
 
     g_con.orig_out_cp = GetConsoleOutputCP();
-    g_con.orig_in_cp  = GetConsoleCP();
+    g_con.orig_in_cp = GetConsoleCP();
     // Kept for anything else that writes through WriteConsoleA/printf-style
     // paths (child processes inherit nothing here, since spawn_capture()
     // detaches their handles entirely -- see process_util.cpp -- but this
@@ -261,20 +252,15 @@ bool win_console_init() {
 
     if (GetConsoleMode(g_con.out, &g_con.orig_out_mode)) {
         g_con.have_out_mode = true;
-        DWORD mode = g_con.orig_out_mode | ENABLE_PROCESSED_OUTPUT |
-                     ENABLE_VIRTUAL_TERMINAL_PROCESSING;
+        DWORD mode = g_con.orig_out_mode | ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING;
         // Note: DISABLE_NEWLINE_AUTO_RETURN is deliberately NOT set. On
         // POSIX the app runs with ONLCR still on (the termios code clears
         // only ECHO and ICANON), so a bare "\n" carries an implicit carriage
         // return. Leaving the Windows default alone reproduces that exactly.
-        if (SetConsoleMode(g_con.out, mode)) {
-            g_con.vt_enabled = true;
-        }
+        if (SetConsoleMode(g_con.out, mode)) { g_con.vt_enabled = true; }
     }
 
-    if (GetConsoleMode(g_con.in, &g_con.orig_in_mode)) {
-        g_con.have_in_mode = true;
-    }
+    if (GetConsoleMode(g_con.in, &g_con.orig_in_mode)) { g_con.have_in_mode = true; }
 
     SetConsoleCtrlHandler(ctrl_handler, TRUE);
     return g_con.vt_enabled;
@@ -290,9 +276,9 @@ void win_console_restore() {
     if (g_con.vt_enabled) write_raw(L"\x1b[?25h\x1b[?1049l");
 
     if (g_con.have_out_mode) SetConsoleMode(g_con.out, g_con.orig_out_mode);
-    if (g_con.have_in_mode)  SetConsoleMode(g_con.in,  g_con.orig_in_mode);
-    if (g_con.orig_out_cp)   SetConsoleOutputCP(g_con.orig_out_cp);
-    if (g_con.orig_in_cp)    SetConsoleCP(g_con.orig_in_cp);
+    if (g_con.have_in_mode) SetConsoleMode(g_con.in, g_con.orig_in_mode);
+    if (g_con.orig_out_cp) SetConsoleOutputCP(g_con.orig_out_cp);
+    if (g_con.orig_in_cp) SetConsoleCP(g_con.orig_in_cp);
 
     // Put std::cout back the way we found it. Note: if this runs from
     // ctrl_handler() (Ctrl+C), it races against a main-thread write that may
@@ -333,7 +319,11 @@ void win_raw_mode_enter() {
 }
 
 void win_set_paste_aware(bool on) { g_win_paste_aware = on; }
-std::string win_take_paste() { std::string t; t.swap(g_win_paste_text); return t; }
+std::string win_take_paste() {
+    std::string t;
+    t.swap(g_win_paste_text);
+    return t;
+}
 void win_set_text_entry(bool on) {
     if (g_text_entry == on) return;
     g_text_entry = on;
@@ -380,7 +370,10 @@ bool win_last_key_was_page() { return g_last_key_was_page; }
 bool win_wait_input(int ms) {
     if (ms < 0) ms = 0;
     if (!g_pending_key_bytes.empty()) return true;
-    if (!g_con.in || g_con.in == INVALID_HANDLE_VALUE) { Sleep(static_cast<DWORD>(ms)); return false; }
+    if (!g_con.in || g_con.in == INVALID_HANDLE_VALUE) {
+        Sleep(static_cast<DWORD>(ms));
+        return false;
+    }
     const DWORD r = WaitForSingleObject(g_con.in, static_cast<DWORD>(ms));
     if (r == WAIT_OBJECT_0) return true;
     if (r == WAIT_TIMEOUT) return false;
@@ -433,7 +426,11 @@ int win_poll_key() {
                 DWORD got = 0;
                 DWORD avail = 0;
                 GetNumberOfConsoleInputEvents(g_con.in, &avail);
-                if (avail == 0) { ++quiet; Sleep(8); continue; }
+                if (avail == 0) {
+                    ++quiet;
+                    Sleep(8);
+                    continue;
+                }
                 quiet = 0;
                 buf.resize(avail < 1024 ? avail : 1024);
                 if (!ReadConsoleInputW(g_con.in, buf.data(), static_cast<DWORD>(buf.size()), &got) || got == 0) break;
@@ -444,8 +441,9 @@ int win_poll_key() {
                     const int reps = r.Event.KeyEvent.wRepeatCount > 0 ? r.Event.KeyEvent.wRepeatCount : 1;
                     for (int q = 0; q < reps; ++q) {
                         if (ch == L'\r') w.push_back(L'\n');
-                        else if (ch == L'\n') { if (w.empty() || w.back() != L'\n') w.push_back(L'\n'); }
-                        else if (ch >= 32 || ch == L'\t') w.push_back(ch);
+                        else if (ch == L'\n') {
+                            if (w.empty() || w.back() != L'\n') w.push_back(L'\n');
+                        } else if (ch >= 32 || ch == L'\t') w.push_back(ch);
                     }
                 }
             }
@@ -469,7 +467,10 @@ int win_poll_key() {
                 const INPUT_RECORD& r = buf[i];
                 if (r.EventType != KEY_EVENT || !r.Event.KeyEvent.bKeyDown) continue;
                 const wchar_t ch = r.Event.KeyEvent.uChar.UnicodeChar;
-                if (ch >= 32 || ch == L'\r') { ++chars; distinct.insert(ch); }
+                if (ch >= 32 || ch == L'\r') {
+                    ++chars;
+                    distinct.insert(ch);
+                }
             }
             if (chars >= 6 && distinct.size() >= 4) {
                 DWORD got = 0;
@@ -488,7 +489,8 @@ int win_poll_key() {
         return 0;
     }
 
-    if (rec.EventType == FOCUS_EVENT) g_win_focused.store(rec.Event.FocusEvent.bSetFocus != 0, std::memory_order_relaxed);   // (the window gained / lost the focus)
+    if (rec.EventType == FOCUS_EVENT)
+        g_win_focused.store(rec.Event.FocusEvent.bSetFocus != 0, std::memory_order_relaxed);   // (the window gained / lost the focus)
     if (rec.EventType != KEY_EVENT || !rec.Event.KeyEvent.bKeyDown) {
         // Key-up, resize, focus-change, mouse (mouse input isn't even
         // enabled) -- every one of these is interleaved with real
@@ -533,21 +535,62 @@ int win_poll_key() {
     const bool ctrl_held = (k.dwControlKeyState & (LEFT_CTRL_PRESSED | RIGHT_CTRL_PRESSED)) != 0;
     const bool alt_held = (k.dwControlKeyState & (LEFT_ALT_PRESSED | RIGHT_ALT_PRESSED)) != 0;
     switch (k.wVirtualKeyCode) {
-        case VK_UP:    g_last_key_was_arrow = true; g_last_key_was_shifted = shifted; g_last_key_was_ctrl = ctrl_held; return 'A';
-        case VK_DOWN:  g_last_key_was_arrow = true; g_last_key_was_shifted = shifted; g_last_key_was_ctrl = ctrl_held; return 'B';
-        case VK_RIGHT: if (ctrl_held && g_text_entry) { g_last_key_was_arrow = false; return shifted ? kKeyCtrlShiftRight : kKeyCtrlRight; }
-                       if (shifted) { g_last_key_was_arrow = false; return kKeyShiftRight; }
-                       if (alt_held) { g_last_key_was_arrow = false; return kKeyAltRight; }
-                       g_last_key_was_arrow = true; return 'C';
-        case VK_LEFT:  if (ctrl_held && g_text_entry) { g_last_key_was_arrow = false; return shifted ? kKeyCtrlShiftLeft : kKeyCtrlLeft; }
-                       if (shifted) { g_last_key_was_arrow = false; return kKeyShiftLeft; }
-                       if (alt_held) { g_last_key_was_arrow = false; return kKeyAltLeft; }
-                       g_last_key_was_arrow = true; return 'D';
-        case VK_PRIOR: g_last_key_was_arrow = true; g_last_key_was_shifted = true; g_last_key_was_page = true; return 'A';   // PgUp / PgDn: the same as SHIFT+Up / SHIFT+Down (a page)
-        case VK_NEXT:  g_last_key_was_arrow = true; g_last_key_was_shifted = true; g_last_key_was_page = true; return 'B';
-        case VK_HOME:  g_last_key_was_arrow = false; return kKeyHome;
-        case VK_END:   g_last_key_was_arrow = false; return kKeyEnd;
-        case VK_DELETE: g_last_key_was_arrow = false; g_last_key_was_shifted = shifted; return kKeyDelete;   // SHIFT+DEL: empty the fetch list
+        case VK_UP:
+            g_last_key_was_arrow = true;
+            g_last_key_was_shifted = shifted;
+            g_last_key_was_ctrl = ctrl_held;
+            return 'A';
+        case VK_DOWN:
+            g_last_key_was_arrow = true;
+            g_last_key_was_shifted = shifted;
+            g_last_key_was_ctrl = ctrl_held;
+            return 'B';
+        case VK_RIGHT:
+            if (ctrl_held && g_text_entry) {
+                g_last_key_was_arrow = false;
+                return shifted ? kKeyCtrlShiftRight : kKeyCtrlRight;
+            }
+            if (shifted) {
+                g_last_key_was_arrow = false;
+                return kKeyShiftRight;
+            }
+            if (alt_held) {
+                g_last_key_was_arrow = false;
+                return kKeyAltRight;
+            }
+            g_last_key_was_arrow = true;
+            return 'C';
+        case VK_LEFT:
+            if (ctrl_held && g_text_entry) {
+                g_last_key_was_arrow = false;
+                return shifted ? kKeyCtrlShiftLeft : kKeyCtrlLeft;
+            }
+            if (shifted) {
+                g_last_key_was_arrow = false;
+                return kKeyShiftLeft;
+            }
+            if (alt_held) {
+                g_last_key_was_arrow = false;
+                return kKeyAltLeft;
+            }
+            g_last_key_was_arrow = true;
+            return 'D';
+        case VK_PRIOR:
+            g_last_key_was_arrow = true;
+            g_last_key_was_shifted = true;
+            g_last_key_was_page = true;
+            return 'A';   // PgUp / PgDn: the same as SHIFT+Up / SHIFT+Down (a page)
+        case VK_NEXT:
+            g_last_key_was_arrow = true;
+            g_last_key_was_shifted = true;
+            g_last_key_was_page = true;
+            return 'B';
+        case VK_HOME: g_last_key_was_arrow = false; return kKeyHome;
+        case VK_END: g_last_key_was_arrow = false; return kKeyEnd;
+        case VK_DELETE:
+            g_last_key_was_arrow = false;
+            g_last_key_was_shifted = shifted;
+            return kKeyDelete;   // SHIFT+DEL: empty the fetch list
         default: break;
     }
 
@@ -561,10 +604,22 @@ int win_poll_key() {
         DWORD st = k.dwControlKeyState;
         bool ctrl = (st & (LEFT_CTRL_PRESSED | RIGHT_CTRL_PRESSED)) != 0;
         if (ctrl && (st & SHIFT_PRESSED) != 0) {
-            if (k.wVirtualKeyCode == 'S') { g_last_key_was_arrow = false; return kKeyCtrlShiftS; }
-            if (k.wVirtualKeyCode == 'X') { g_last_key_was_arrow = false; return kKeyCtrlShiftX; }
-            if (k.wVirtualKeyCode == 'U') { g_last_key_was_arrow = false; return kKeyCtrlShiftU; }
-            if (k.wVirtualKeyCode == 'Z') { g_last_key_was_arrow = false; return kKeyCtrlShiftZ; }
+            if (k.wVirtualKeyCode == 'S') {
+                g_last_key_was_arrow = false;
+                return kKeyCtrlShiftS;
+            }
+            if (k.wVirtualKeyCode == 'X') {
+                g_last_key_was_arrow = false;
+                return kKeyCtrlShiftX;
+            }
+            if (k.wVirtualKeyCode == 'U') {
+                g_last_key_was_arrow = false;
+                return kKeyCtrlShiftU;
+            }
+            if (k.wVirtualKeyCode == 'Z') {
+                g_last_key_was_arrow = false;
+                return kKeyCtrlShiftZ;
+            }
         }
     }
 
@@ -586,8 +641,14 @@ int win_poll_key() {
             g_last_key_was_arrow = false;
             return kKeyAltV;
         }
-        if ((st & LEFT_ALT_PRESSED) != 0 && !ctrl && k.wVirtualKeyCode == 'G') { g_last_key_was_arrow = false; return kKeyAltG; }   // Alt+G: the Chladni full screen
-        if ((st & LEFT_ALT_PRESSED) != 0 && !ctrl && k.wVirtualKeyCode == 'W') { g_last_key_was_arrow = false; return kKeyAltW; }   // Alt+W: the Chladni window
+        if ((st & LEFT_ALT_PRESSED) != 0 && !ctrl && k.wVirtualKeyCode == 'G') {
+            g_last_key_was_arrow = false;
+            return kKeyAltG;
+        }   // Alt+G: the Chladni full screen
+        if ((st & LEFT_ALT_PRESSED) != 0 && !ctrl && k.wVirtualKeyCode == 'W') {
+            g_last_key_was_arrow = false;
+            return kKeyAltW;
+        }   // Alt+W: the Chladni window
     }
 
     // Ctrl+C / Ctrl+X / Ctrl+V -- the clipboard keys of the single-line text
@@ -608,26 +669,72 @@ int win_poll_key() {
         bool alt = (st & (LEFT_ALT_PRESSED | RIGHT_ALT_PRESSED)) != 0;
         if (ctrl && !alt && (st & SHIFT_PRESSED) == 0) {
             wchar_t wc_ctrl = k.uChar.UnicodeChar;
-            if (k.wVirtualKeyCode == 'C' && (wc_ctrl == 0x03 || wc_ctrl == 0)) { g_last_key_was_arrow = false; return kKeyCtrlC; }
-            if (k.wVirtualKeyCode == 'X' && (wc_ctrl == 0x18 || wc_ctrl == 0)) { g_last_key_was_arrow = false; return kKeyCtrlX; }
-            if (k.wVirtualKeyCode == 'V' && (wc_ctrl == 0x16 || wc_ctrl == 0)) { g_last_key_was_arrow = false; return kKeyCtrlV; }
-            if (k.wVirtualKeyCode == 'S' && (wc_ctrl == 0x13 || wc_ctrl == 0)) { g_last_key_was_arrow = false; return kKeyCtrlS; }
-            if (k.wVirtualKeyCode == 'P' && (wc_ctrl == 0x10 || wc_ctrl == 0)) { g_last_key_was_arrow = false; return kKeyCtrlP; }
-            if (k.wVirtualKeyCode == 'L' && (wc_ctrl == 0x0c || wc_ctrl == 0)) { g_last_key_was_arrow = false; return kKeyCtrlL; }
-            if (k.wVirtualKeyCode == 'N' && (wc_ctrl == 0x0e || wc_ctrl == 0)) { g_last_key_was_arrow = false; return kKeyCtrlN; }
-            if (k.wVirtualKeyCode == 'T' && (wc_ctrl == 0x14 || wc_ctrl == 0)) { g_last_key_was_arrow = false; return kKeyCtrlT; }
-            if (k.wVirtualKeyCode == 'Z' && (wc_ctrl == 0x1a || wc_ctrl == 0)) { g_last_key_was_arrow = false; return kKeyCtrlZ; }
-            if (k.wVirtualKeyCode == 'F' && (wc_ctrl == 0x06 || wc_ctrl == 0)) { g_last_key_was_arrow = false; return kKeyCtrlF; }
-            if (k.wVirtualKeyCode == 'O' && (wc_ctrl == 0x0f || wc_ctrl == 0)) { g_last_key_was_arrow = false; return kKeyCtrlO; }
-            if (k.wVirtualKeyCode == 'G' && (wc_ctrl == 0x07 || wc_ctrl == 0)) { g_last_key_was_arrow = false; return kKeyCtrlG; }
-            if (k.wVirtualKeyCode == 'E' && (wc_ctrl == 0x05 || wc_ctrl == 0)) { g_last_key_was_arrow = false; return kKeyCtrlE; }
-            if (k.wVirtualKeyCode == 'W' && (wc_ctrl == 0x17 || wc_ctrl == 0)) { g_last_key_was_arrow = false; return kKeyCtrlW; }
-            if (k.wVirtualKeyCode == '2' && (wc_ctrl == 0 || wc_ctrl == '2')) { g_last_key_was_arrow = false; return kKeyCtrl2; }
+            if (k.wVirtualKeyCode == 'C' && (wc_ctrl == 0x03 || wc_ctrl == 0)) {
+                g_last_key_was_arrow = false;
+                return kKeyCtrlC;
+            }
+            if (k.wVirtualKeyCode == 'X' && (wc_ctrl == 0x18 || wc_ctrl == 0)) {
+                g_last_key_was_arrow = false;
+                return kKeyCtrlX;
+            }
+            if (k.wVirtualKeyCode == 'V' && (wc_ctrl == 0x16 || wc_ctrl == 0)) {
+                g_last_key_was_arrow = false;
+                return kKeyCtrlV;
+            }
+            if (k.wVirtualKeyCode == 'S' && (wc_ctrl == 0x13 || wc_ctrl == 0)) {
+                g_last_key_was_arrow = false;
+                return kKeyCtrlS;
+            }
+            if (k.wVirtualKeyCode == 'P' && (wc_ctrl == 0x10 || wc_ctrl == 0)) {
+                g_last_key_was_arrow = false;
+                return kKeyCtrlP;
+            }
+            if (k.wVirtualKeyCode == 'L' && (wc_ctrl == 0x0c || wc_ctrl == 0)) {
+                g_last_key_was_arrow = false;
+                return kKeyCtrlL;
+            }
+            if (k.wVirtualKeyCode == 'N' && (wc_ctrl == 0x0e || wc_ctrl == 0)) {
+                g_last_key_was_arrow = false;
+                return kKeyCtrlN;
+            }
+            if (k.wVirtualKeyCode == 'T' && (wc_ctrl == 0x14 || wc_ctrl == 0)) {
+                g_last_key_was_arrow = false;
+                return kKeyCtrlT;
+            }
+            if (k.wVirtualKeyCode == 'Z' && (wc_ctrl == 0x1a || wc_ctrl == 0)) {
+                g_last_key_was_arrow = false;
+                return kKeyCtrlZ;
+            }
+            if (k.wVirtualKeyCode == 'F' && (wc_ctrl == 0x06 || wc_ctrl == 0)) {
+                g_last_key_was_arrow = false;
+                return kKeyCtrlF;
+            }
+            if (k.wVirtualKeyCode == 'O' && (wc_ctrl == 0x0f || wc_ctrl == 0)) {
+                g_last_key_was_arrow = false;
+                return kKeyCtrlO;
+            }
+            if (k.wVirtualKeyCode == 'G' && (wc_ctrl == 0x07 || wc_ctrl == 0)) {
+                g_last_key_was_arrow = false;
+                return kKeyCtrlG;
+            }
+            if (k.wVirtualKeyCode == 'E' && (wc_ctrl == 0x05 || wc_ctrl == 0)) {
+                g_last_key_was_arrow = false;
+                return kKeyCtrlE;
+            }
+            if (k.wVirtualKeyCode == 'W' && (wc_ctrl == 0x17 || wc_ctrl == 0)) {
+                g_last_key_was_arrow = false;
+                return kKeyCtrlW;
+            }
+            if (k.wVirtualKeyCode == '2' && (wc_ctrl == 0 || wc_ctrl == '2')) {
+                g_last_key_was_arrow = false;
+                return kKeyCtrl2;
+            }
         }
     }
 
     wchar_t wc = k.uChar.UnicodeChar;
-    if (k.wVirtualKeyCode == VK_RETURN) g_last_key_was_shifted = shifted && !ctrl_held && !alt_held;   // SHIFT+ENTER is still Enter (13); the flag tells them apart (queue: play and move along)
+    if (k.wVirtualKeyCode == VK_RETURN)
+        g_last_key_was_shifted = shifted && !ctrl_held && !alt_held; // SHIFT+ENTER is still Enter (13); the flag tells them apart (queue: play and move along)
     g_last_key_was_arrow = false; // from here down it is a real character or nothing at all
     if (wc == 0) return 0; // a bare modifier, function key, Home/End/PgUp/... -- ignored, as on POSIX
     if (wc == 8) return 127; // Backspace -- same normalization the old _getch() path applied
@@ -676,8 +783,8 @@ bool win_screen_chars_estimate(int& cols, int& rows) {
 
 bool win_set_fullscreen(bool want) {
     HWND con = GetConsoleWindow();
-    HWND top = con ? GetAncestor(con, GA_ROOTOWNER) : nullptr;   // under Windows Terminal: its window
-    if (!top || top != GetForegroundWindow()) return false;       // never press a key into another program
+    HWND top = con ? GetAncestor(con, GA_ROOTOWNER) : nullptr; // under Windows Terminal: its window
+    if (!top || top != GetForegroundWindow()) return false; // never press a key into another program
     RECT r{};
     if (!GetWindowRect(top, &r)) return false;
     MONITORINFO mi{};
@@ -719,9 +826,10 @@ int win_term_cols() {
 // ---------------------------------------------------------------------------
 
 void win_bootstrap_env() {
-    SetDllDirectoryW(L"");   // the folder Mousiki was started in is not searched for DLLs (SDL2.dll, projectM ...): a DLL lying in a downloaded folder would be loaded
+    SetDllDirectoryW(
+        L""); // the folder Mousiki was started in is not searched for DLLs (SDL2.dll, projectM ...): a DLL lying in a downloaded folder would be loaded
     if (const char* existing = std::getenv("HOME")) {
-        if (existing[0] != '\0') return;   // respect an explicitly set HOME
+        if (existing[0] != '\0') return; // respect an explicitly set HOME
     }
 
     wchar_t buf[MAX_PATH * 2];
@@ -735,9 +843,7 @@ void win_bootstrap_env() {
         wchar_t drive[MAX_PATH], path[MAX_PATH];
         DWORD dn = GetEnvironmentVariableW(L"HOMEDRIVE", drive, MAX_PATH);
         DWORD pn = GetEnvironmentVariableW(L"HOMEPATH", path, MAX_PATH);
-        if (dn > 0 && dn < MAX_PATH && pn > 0 && pn < MAX_PATH) {
-            home = narrow(std::wstring(drive, dn) + std::wstring(path, pn));
-        }
+        if (dn > 0 && dn < MAX_PATH && pn > 0 && pn < MAX_PATH) { home = narrow(std::wstring(drive, dn) + std::wstring(path, pn)); }
     }
     if (home.empty()) return;
 
@@ -750,7 +856,7 @@ std::string win_executable_path() {
         DWORD n = GetModuleFileNameW(nullptr, buf.data(), static_cast<DWORD>(buf.size()));
         if (n == 0) return std::string();
         if (n < buf.size() - 1) return narrow(std::wstring(buf.data(), n));
-        buf.resize(buf.size() * 2);   // path longer than MAX_PATH, retry bigger
+        buf.resize(buf.size() * 2); // path longer than MAX_PATH, retry bigger
     }
 }
 
@@ -760,28 +866,23 @@ std::string win_find_executable(const std::string& name) {
 
     // An explicit path (contains a separator or a drive colon) is not a PATH
     // lookup -- test it directly.
-    bool has_sep = name.find('\\') != std::string::npos ||
-                   name.find('/')  != std::string::npos ||
-                   name.find(':')  != std::string::npos;
+    bool has_sep = name.find('\\') != std::string::npos || name.find('/') != std::string::npos || name.find(':') != std::string::npos;
 
     std::vector<std::wstring> exts;
     if (name.find('.') == std::string::npos) {
         wchar_t pathext[4096];
         DWORD n = GetEnvironmentVariableW(L"PATHEXT", pathext, 4096);
-        std::wstring raw = (n > 0 && n < 4096) ? std::wstring(pathext, n)
-                                               : L".COM;.EXE;.BAT;.CMD";
+        std::wstring raw = (n > 0 && n < 4096) ? std::wstring(pathext, n) : L".COM;.EXE;.BAT;.CMD";
         size_t start = 0;
         while (start <= raw.size()) {
             size_t semi = raw.find(L';', start);
-            std::wstring e = raw.substr(start, semi == std::wstring::npos
-                                                   ? std::wstring::npos
-                                                   : semi - start);
+            std::wstring e = raw.substr(start, semi == std::wstring::npos ? std::wstring::npos : semi - start);
             if (!e.empty()) exts.push_back(e);
             if (semi == std::wstring::npos) break;
             start = semi + 1;
         }
     }
-    exts.insert(exts.begin(), L"");   // try the name verbatim first
+    exts.insert(exts.begin(), L""); // try the name verbatim first
 
     // Where a bare name is looked for: Mousiki's own folder, then PATH -- and NOT the current folder. SearchPathW(nullptr, ...)
     // tries the folder Mousiki was started in before PATH, so a python.exe / yt-dlp.exe / ffmpeg.exe lying in a downloaded folder
@@ -804,7 +905,10 @@ std::string win_find_executable(const std::string& name) {
             while (start <= path.size()) {
                 const size_t semi = path.find(L';', start);
                 std::wstring d = path.substr(start, semi == std::wstring::npos ? std::wstring::npos : semi - start);
-                if (!d.empty() && d != L"." && d != L".\\") { if (!search_dirs.empty()) search_dirs += L';'; search_dirs += d; }
+                if (!d.empty() && d != L"." && d != L".\\") {
+                    if (!search_dirs.empty()) search_dirs += L';';
+                    search_dirs += d;
+                }
                 if (semi == std::wstring::npos) break;
                 start = semi + 1;
             }
@@ -815,14 +919,13 @@ std::string win_find_executable(const std::string& name) {
         std::wstring candidate = wname + ext;
         if (has_sep) {
             DWORD attrs = GetFileAttributesW(candidate.c_str());
-            if (attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_DIRECTORY))
-                return narrow(candidate);
+            if (attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_DIRECTORY)) return narrow(candidate);
             continue;
         }
         wchar_t found[MAX_PATH * 2];
         wchar_t* filepart = nullptr;
-        DWORD n = SearchPathW(search_dirs.empty() ? nullptr : search_dirs.c_str(), candidate.c_str(), nullptr,
-                              static_cast<DWORD>(std::size(found)), found, &filepart);
+        DWORD n = SearchPathW(search_dirs.empty() ? nullptr : search_dirs.c_str(), candidate.c_str(), nullptr, static_cast<DWORD>(std::size(found)), found,
+                              &filepart);
         if (n > 0 && n < std::size(found)) return narrow(std::wstring(found, n));
     }
     return std::string();
@@ -855,14 +958,13 @@ const std::string& win_python_command() {
     for (const char* cand : {"python3", "python"}) {
         std::string path = win_find_executable(cand);
         if (path.empty()) continue;
-        if (path.find("\\WindowsApps\\") != std::string::npos ||
-            path.find("\\windowsapps\\") != std::string::npos) {
-            continue;   // Store alias stub, not a real interpreter
+        if (path.find("\\WindowsApps\\") != std::string::npos || path.find("\\windowsapps\\") != std::string::npos) {
+            continue; // Store alias stub, not a real interpreter
         }
         cached = path;
         return cached;
     }
-    return cached;   // empty -> lyrics_fetcher reports PythonMissing
+    return cached; // empty -> lyrics_fetcher reports PythonMissing
 }
 
 // ---------------------------------------------------------------------------
@@ -876,7 +978,7 @@ long long win_pread(int fd, void* buf, std::size_t count, long long offset) {
     // OVERLAPPED carries the offset, so no seek+read pair (and no locking) is needed. For a handle that was not opened for
     // overlapped I/O the file pointer may still move afterwards: callers must read at absolute offsets only.
     OVERLAPPED ov{};
-    ov.Offset     = static_cast<DWORD>(static_cast<uint64_t>(offset) & 0xFFFFFFFFull);
+    ov.Offset = static_cast<DWORD>(static_cast<uint64_t>(offset) & 0xFFFFFFFFull);
     ov.OffsetHigh = static_cast<DWORD>(static_cast<uint64_t>(offset) >> 32);
 
     DWORD read_bytes = 0;
@@ -910,58 +1012,134 @@ std::tm win_localtime(std::time_t t) {
 
 namespace {
 
-struct Range { uint32_t lo, hi; };
+struct Range {
+    uint32_t lo, hi;
+};
 
 // Sorted; binary-searched.
 constexpr Range kZeroWidth[] = {
-    {0x0300, 0x036F}, {0x0483, 0x0489}, {0x0591, 0x05BD}, {0x05BF, 0x05BF},
-    {0x05C1, 0x05C2}, {0x05C4, 0x05C5}, {0x05C7, 0x05C7}, {0x0610, 0x061A},
-    {0x064B, 0x065F}, {0x0670, 0x0670}, {0x06D6, 0x06DC}, {0x06DF, 0x06E4},
-    {0x06E7, 0x06E8}, {0x06EA, 0x06ED}, {0x0711, 0x0711}, {0x0730, 0x074A},
-    {0x07A6, 0x07B0}, {0x07EB, 0x07F3}, {0x0816, 0x0819}, {0x081B, 0x0823},
-    {0x0825, 0x0827}, {0x0829, 0x082D}, {0x0859, 0x085B}, {0x08E3, 0x0903},
+    {0x0300, 0x036F},
+    {0x0483, 0x0489},
+    {0x0591, 0x05BD},
+    {0x05BF, 0x05BF},
+    {0x05C1, 0x05C2},
+    {0x05C4, 0x05C5},
+    {0x05C7, 0x05C7},
+    {0x0610, 0x061A},
+    {0x064B, 0x065F},
+    {0x0670, 0x0670},
+    {0x06D6, 0x06DC},
+    {0x06DF, 0x06E4},
+    {0x06E7, 0x06E8},
+    {0x06EA, 0x06ED},
+    {0x0711, 0x0711},
+    {0x0730, 0x074A},
+    {0x07A6, 0x07B0},
+    {0x07EB, 0x07F3},
+    {0x0816, 0x0819},
+    {0x081B, 0x0823},
+    {0x0825, 0x0827},
+    {0x0829, 0x082D},
+    {0x0859, 0x085B},
+    {0x08E3, 0x0903},
     // Thai and Lao vowel / tone marks written above or below their consonant
-    {0x0E31, 0x0E31}, {0x0E34, 0x0E3A}, {0x0E47, 0x0E4E},
-    {0x0EB1, 0x0EB1}, {0x0EB4, 0x0EBC}, {0x0EC8, 0x0ECE},
+    {0x0E31, 0x0E31},
+    {0x0E34, 0x0E3A},
+    {0x0E47, 0x0E4E},
+    {0x0EB1, 0x0EB1},
+    {0x0EB4, 0x0EBC},
+    {0x0EC8, 0x0ECE},
     // Hangul medial vowels / final consonants (conjoining jamo): they join the leading consonant's cell
     {0x1160, 0x11FF},
-    {0x1AB0, 0x1AFF}, {0x1DC0, 0x1DFF}, {0x200B, 0x200F}, {0x202A, 0x202E},
-    {0x2060, 0x2064}, {0x206A, 0x206F}, {0x20D0, 0x20F0},
+    {0x1AB0, 0x1AFF},
+    {0x1DC0, 0x1DFF},
+    {0x200B, 0x200F},
+    {0x202A, 0x202E},
+    {0x2060, 0x2064},
+    {0x206A, 0x206F},
+    {0x20D0, 0x20F0},
     // Combining marks INSIDE the wide CJK block below (kWide's 0x2E80-0x303E / 0x3041-0x33FF), so they must be
     // listed here, where they are found first: the ideographic tone marks and -- the frequent one -- the combining
     // kana voiced / semi-voiced sound marks U+3099 / U+309A. Decomposed (NFD) Japanese, as macOS file names and
     // some taggers store it, writes "ド" as "ト" + U+3099 and "プ" as "フ" + U+309A; counted as two columns each,
     // every such mark made the row two columns narrower than it was measured.
-    {0x302A, 0x302D}, {0x3099, 0x309A},
-    {0xD7B0, 0xD7FF},   // Hangul Jamo Extended-B (conjoining vowels / finals)
+    {0x302A, 0x302D},
+    {0x3099, 0x309A},
+    {0xD7B0, 0xD7FF}, // Hangul Jamo Extended-B (conjoining vowels / finals)
     {0xFE00, 0xFE0F},
-    {0xFE20, 0xFE2F}, {0xFEFF, 0xFEFF}, {0xFFF9, 0xFFFB},
+    {0xFE20, 0xFE2F},
+    {0xFEFF, 0xFEFF},
+    {0xFFF9, 0xFFFB},
     {0xE0100, 0xE01EF},
 };
 
 constexpr Range kWide[] = {
     {0x1100, 0x115F},
     // BMP emoji with Emoji_Presentation=Yes (East Asian Width "W").
-    {0x231A, 0x231B}, {0x23E9, 0x23EC}, {0x23F0, 0x23F0}, {0x23F3, 0x23F3},
-    {0x25FD, 0x25FE}, {0x2614, 0x2615}, {0x2648, 0x2653}, {0x267F, 0x267F},
-    {0x2693, 0x2693}, {0x26A1, 0x26A1}, {0x26AA, 0x26AB}, {0x26BD, 0x26BE},
-    {0x26C4, 0x26C5}, {0x26CE, 0x26CE}, {0x26D4, 0x26D4}, {0x26EA, 0x26EA},
-    {0x26F2, 0x26F3}, {0x26F5, 0x26F5}, {0x26FA, 0x26FA}, {0x26FD, 0x26FD},
-    {0x2705, 0x2705}, {0x270A, 0x270B}, {0x2728, 0x2728}, {0x274C, 0x274C},
-    {0x274E, 0x274E}, {0x2753, 0x2755}, {0x2757, 0x2757}, {0x2795, 0x2797},
-    {0x27B0, 0x27B0}, {0x27BF, 0x27BF}, {0x2B1B, 0x2B1C}, {0x2B50, 0x2B50},
+    {0x231A, 0x231B},
+    {0x23E9, 0x23EC},
+    {0x23F0, 0x23F0},
+    {0x23F3, 0x23F3},
+    {0x25FD, 0x25FE},
+    {0x2614, 0x2615},
+    {0x2648, 0x2653},
+    {0x267F, 0x267F},
+    {0x2693, 0x2693},
+    {0x26A1, 0x26A1},
+    {0x26AA, 0x26AB},
+    {0x26BD, 0x26BE},
+    {0x26C4, 0x26C5},
+    {0x26CE, 0x26CE},
+    {0x26D4, 0x26D4},
+    {0x26EA, 0x26EA},
+    {0x26F2, 0x26F3},
+    {0x26F5, 0x26F5},
+    {0x26FA, 0x26FA},
+    {0x26FD, 0x26FD},
+    {0x2705, 0x2705},
+    {0x270A, 0x270B},
+    {0x2728, 0x2728},
+    {0x274C, 0x274C},
+    {0x274E, 0x274E},
+    {0x2753, 0x2755},
+    {0x2757, 0x2757},
+    {0x2795, 0x2797},
+    {0x27B0, 0x27B0},
+    {0x27BF, 0x27BF},
+    {0x2B1B, 0x2B1C},
+    {0x2B50, 0x2B50},
     {0x2B55, 0x2B55},
-    {0x2E80, 0x303E}, {0x3041, 0x33FF}, {0x3400, 0x4DBF},
-    {0x4E00, 0x9FFF}, {0xA000, 0xA4CF}, {0xA960, 0xA97F}, {0xAC00, 0xD7A3},
-    {0xF900, 0xFAFF}, {0xFE10, 0xFE19}, {0xFE30, 0xFE6F}, {0xFF00, 0xFF60},
+    {0x2E80, 0x303E},
+    {0x3041, 0x33FF},
+    {0x3400, 0x4DBF},
+    {0x4E00, 0x9FFF},
+    {0xA000, 0xA4CF},
+    {0xA960, 0xA97F},
+    {0xAC00, 0xD7A3},
+    {0xF900, 0xFAFF},
+    {0xFE10, 0xFE19},
+    {0xFE30, 0xFE6F},
+    {0xFF00, 0xFF60},
     {0xFFE0, 0xFFE6},
-    {0x16FE0, 0x16FE4}, {0x17000, 0x18AFF},
-    {0x1F004, 0x1F004}, {0x1F0CF, 0x1F0CF}, {0x1F18E, 0x1F18E},
-    {0x1F191, 0x1F19A}, {0x1F200, 0x1F320}, {0x1F32D, 0x1F335},
-    {0x1F337, 0x1F37C}, {0x1F37E, 0x1F393}, {0x1F3A0, 0x1F3CA},
-    {0x1F3CF, 0x1F3D3}, {0x1F3E0, 0x1F3F0}, {0x1F3F4, 0x1F3F4},
-    {0x1F3F8, 0x1F43E}, {0x1F440, 0x1F440}, {0x1F442, 0x1F4FC},
-    {0x1F4FF, 0x1F53D}, {0x1F54B, 0x1F54E},
+    {0x16FE0, 0x16FE4},
+    {0x17000, 0x18AFF},
+    {0x1F004, 0x1F004},
+    {0x1F0CF, 0x1F0CF},
+    {0x1F18E, 0x1F18E},
+    {0x1F191, 0x1F19A},
+    {0x1F200, 0x1F320},
+    {0x1F32D, 0x1F335},
+    {0x1F337, 0x1F37C},
+    {0x1F37E, 0x1F393},
+    {0x1F3A0, 0x1F3CA},
+    {0x1F3CF, 0x1F3D3},
+    {0x1F3E0, 0x1F3F0},
+    {0x1F3F4, 0x1F3F4},
+    {0x1F3F8, 0x1F43E},
+    {0x1F440, 0x1F440},
+    {0x1F442, 0x1F4FC},
+    {0x1F4FF, 0x1F53D},
+    {0x1F54B, 0x1F54E},
     // 0x1F550-0x1F64F as one unbroken range (not split at 0x1F567/0x1F568
     // the way upstream emoji-data.txt's Emoji_Presentation property would
     // suggest): several codepoints in that gap -- MAN DANCING (0x1F57A)
@@ -970,10 +1148,17 @@ constexpr Range kWide[] = {
     // double-width emoji font regardless of presentation, so treating the
     // gap as narrow under-measured them by one column and shifted every
     // border to the right of that title.
-    {0x1F550, 0x1F64F}, {0x1F680, 0x1F6C5}, {0x1F6CC, 0x1F6CC}, {0x1F6D0, 0x1F6D2},
-    {0x1F6D5, 0x1F6D7}, {0x1F6DC, 0x1F6DF}, {0x1F6EB, 0x1F6EC},
-    {0x1F6F4, 0x1F6FC}, {0x1F7E0, 0x1F7EB},
-    {0x1F90C, 0x1F9FF}, {0x1FA70, 0x1FAFF},
+    {0x1F550, 0x1F64F},
+    {0x1F680, 0x1F6C5},
+    {0x1F6CC, 0x1F6CC},
+    {0x1F6D0, 0x1F6D2},
+    {0x1F6D5, 0x1F6D7},
+    {0x1F6DC, 0x1F6DF},
+    {0x1F6EB, 0x1F6EC},
+    {0x1F6F4, 0x1F6FC},
+    {0x1F7E0, 0x1F7EB},
+    {0x1F90C, 0x1F9FF},
+    {0x1FA70, 0x1FAFF},
     {0x20000, 0x3FFFD},
 };
 
@@ -981,9 +1166,9 @@ bool in_ranges(uint32_t cp, const Range* table, size_t n) {
     size_t lo = 0, hi = n;
     while (lo < hi) {
         size_t mid = lo + (hi - lo) / 2;
-        if (cp < table[mid].lo)      hi = mid;
+        if (cp < table[mid].lo) hi = mid;
         else if (cp > table[mid].hi) lo = mid + 1;
-        else                         return true;
+        else return true;
     }
     return false;
 }
@@ -992,7 +1177,7 @@ bool in_ranges(uint32_t cp, const Range* table, size_t n) {
 
 int win_codepoint_width(uint32_t cp) {
     if (cp == 0) return 0;
-    if (cp < 32 || (cp >= 0x7F && cp < 0xA0)) return -1;   // control characters
+    if (cp < 32 || (cp >= 0x7F && cp < 0xA0)) return -1; // control characters
     if (in_ranges(cp, kZeroWidth, std::size(kZeroWidth))) return 0;
     if (in_ranges(cp, kWide, std::size(kWide))) return 2;
     return 1;
@@ -1032,7 +1217,10 @@ void win_clipboard_set(const std::string& utf8) {
     // part of the allocation size, not just the terminator after the text.
     SIZE_T bytes = (wide.size() + 2) * sizeof(wchar_t);
     HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, bytes);
-    if (mem == nullptr) { CloseClipboard(); return; }
+    if (mem == nullptr) {
+        CloseClipboard();
+        return;
+    }
     wchar_t* dst = static_cast<wchar_t*>(GlobalLock(mem));
     if (dst == nullptr) {
         GlobalFree(mem);
@@ -1047,6 +1235,6 @@ void win_clipboard_set(const std::string& utf8) {
     CloseClipboard();
 }
 
-} // namespace muisc
+} // namespace mousiki
 
 #endif // _WIN32

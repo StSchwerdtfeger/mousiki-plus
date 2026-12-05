@@ -30,7 +30,7 @@
 
 namespace fs = std::filesystem;
 
-namespace muisc::terminal_font {
+namespace mousiki::terminal_font {
 
 namespace {
 
@@ -87,18 +87,17 @@ CONSOLE_FONT_INFOEX g_con_old{};
 #if defined(__APPLE__)
 // The PostScript name of every monospace family (Terminal.app and iTerm2 want PostScript names): family -> name.
 std::vector<std::pair<std::string, std::string>> mac_font_table() {
-    static const char* const kScript =
-        "use framework \"AppKit\"\n"
-        "use scripting additions\n"
-        "set fm to current application's NSFontManager's sharedFontManager()\n"
-        "set names to (fm's availableFontNamesWithTraits:1024) as list\n"      // 1024 = NSFixedPitchFontMask
-        "set out to {}\n"
-        "repeat with n in names\n"
-        "  set f to (current application's NSFont's fontWithName:n |size|:12)\n"
-        "  if f is not missing value then set end of out to ((f's familyName()) as text) & tab & (n as text)\n"
-        "end repeat\n"
-        "set AppleScript's text item delimiters to linefeed\n"
-        "return out as text\n";
+    static const char* const kScript = "use framework \"AppKit\"\n"
+                                       "use scripting additions\n"
+                                       "set fm to current application's NSFontManager's sharedFontManager()\n"
+                                       "set names to (fm's availableFontNamesWithTraits:1024) as list\n"      // 1024 = NSFixedPitchFontMask
+                                       "set out to {}\n"
+                                       "repeat with n in names\n"
+                                       "  set f to (current application's NSFont's fontWithName:n |size|:12)\n"
+                                       "  if f is not missing value then set end of out to ((f's familyName()) as text) & tab & (n as text)\n"
+                                       "end repeat\n"
+                                       "set AppleScript's text item delimiters to linefeed\n"
+                                       "return out as text\n";
     std::vector<std::pair<std::string, std::string>> rows;
     const ProcResult r = run_capture({"/usr/bin/osascript", "-e", kScript});
     if (!r.ok()) return rows;
@@ -131,43 +130,39 @@ std::string own_tty() {
 }
 
 // Sets the font of the Terminal.app tab on `tty`; prints "old name<TAB>old size" (empty when the tab was not found).
-const char* kMacSetScript =
-    "on run argv\n"
-    "  set ttyName to item 1 of argv\n"
-    "  set fontName to item 2 of argv\n"
-    "  tell application \"Terminal\"\n"
-    "    repeat with w in windows\n"
-    "      repeat with t in tabs of w\n"
-    "        if tty of t is ttyName then\n"
-    "          set oldName to font name of t\n"
-    "          set oldSize to font size of t\n"
-    "          set font name of t to fontName\n"
-    "          return oldName & tab & (oldSize as text)\n"
-    "        end if\n"
-    "      end repeat\n"
-    "    end repeat\n"
-    "  end tell\n"
-    "  return \"\"\n"
-    "end run\n";
-const char* kMacRestoreScript =
-    "on run argv\n"
-    "  tell application \"Terminal\"\n"
-    "    repeat with w in windows\n"
-    "      repeat with t in tabs of w\n"
-    "        if tty of t is (item 1 of argv) then\n"
-    "          set font name of t to (item 2 of argv)\n"
-    "          try\n"
-    "            set font size of t to ((item 3 of argv) as number)\n"
-    "          end try\n"
-    "        end if\n"
-    "      end repeat\n"
-    "    end repeat\n"
-    "  end tell\n"
-    "end run\n";
+const char* kMacSetScript = "on run argv\n"
+                            "  set ttyName to item 1 of argv\n"
+                            "  set fontName to item 2 of argv\n"
+                            "  tell application \"Terminal\"\n"
+                            "    repeat with w in windows\n"
+                            "      repeat with t in tabs of w\n"
+                            "        if tty of t is ttyName then\n"
+                            "          set oldName to font name of t\n"
+                            "          set oldSize to font size of t\n"
+                            "          set font name of t to fontName\n"
+                            "          return oldName & tab & (oldSize as text)\n"
+                            "        end if\n"
+                            "      end repeat\n"
+                            "    end repeat\n"
+                            "  end tell\n"
+                            "  return \"\"\n"
+                            "end run\n";
+const char* kMacRestoreScript = "on run argv\n"
+                                "  tell application \"Terminal\"\n"
+                                "    repeat with w in windows\n"
+                                "      repeat with t in tabs of w\n"
+                                "        if tty of t is (item 1 of argv) then\n"
+                                "          set font name of t to (item 2 of argv)\n"
+                                "          try\n"
+                                "            set font size of t to ((item 3 of argv) as number)\n"
+                                "          end try\n"
+                                "        end if\n"
+                                "      end repeat\n"
+                                "    end repeat\n"
+                                "  end tell\n"
+                                "end run\n";
 
-fs::path iterm_profile_file() {
-    return fs::path(getenv_str("HOME")) / "Library" / "Application Support" / "iTerm2" / "DynamicProfiles" / "mousiki.json";
-}
+fs::path iterm_profile_file() { return fs::path(getenv_str("HOME")) / "Library" / "Application Support" / "iTerm2" / "DynamicProfiles" / "mousiki.json"; }
 #endif
 
 #if defined(_WIN32)
@@ -216,14 +211,23 @@ void wt_poke_reload() {
         if (!fs::exists(f, ec)) continue;
         {
             std::string text;
-            { std::ifstream in(f, std::ios::binary); std::ostringstream ss; ss << in.rdbuf(); text = ss.str(); }
+            {
+                std::ifstream in(f, std::ios::binary);
+                std::ostringstream ss;
+                ss << in.rdbuf();
+                text = ss.str();
+            }
             if (!text.empty() && text.size() < (4u << 20)) {
                 fs::path tmp = f;
                 tmp += L".mousiki-tmp";
                 bool wrote = false;
                 {
                     std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
-                    if (out) { out << text; out.close(); wrote = static_cast<bool>(out); }
+                    if (out) {
+                        out << text;
+                        out.close();
+                        wrote = static_cast<bool>(out);
+                    }
                 }
                 if (wrote && MoveFileExW(tmp.c_str(), f.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) continue;
                 fs::remove(tmp, ec);
@@ -241,8 +245,16 @@ void wt_poke_reload() {
 bool wt_sync_file(const fs::path& f, const std::string& json) {
     std::error_code ec;
     std::string old;
-    { std::ifstream in(f, std::ios::binary); std::ostringstream ss; ss << in.rdbuf(); old = ss.str(); }
-    if (json.empty()) { if (!fs::exists(f, ec)) return false; return fs::remove(f, ec); }
+    {
+        std::ifstream in(f, std::ios::binary);
+        std::ostringstream ss;
+        ss << in.rdbuf();
+        old = ss.str();
+    }
+    if (json.empty()) {
+        if (!fs::exists(f, ec)) return false;
+        return fs::remove(f, ec);
+    }
     if (old == json) return false;
     fs::create_directories(f.parent_path(), ec);
     std::ofstream out(f, std::ios::binary | std::ios::trunc);
@@ -313,14 +325,16 @@ std::vector<std::string> list_monospace_fonts() {
     for (const auto& row : mac_font_table()) fams.insert(row.first);
 #else
     const ProcResult r = run_capture({"fc-list", ":spacing=mono", "family"});
-    if (r.ok()) for (const std::string& f : parse_fc_list(r.out)) fams.insert(f);
+    if (r.ok())
+        for (const std::string& f : parse_fc_list(r.out)) fams.insert(f);
 #endif
     return std::vector<std::string>(fams.begin(), fams.end());
 }
 
 std::string guess_postscript_name(const std::string& family) {
     std::string s;
-    for (char c : family) if (c != ' ') s += c;
+    for (char c : family)
+        if (c != ' ') s += c;
     return s + "-Regular";
 }
 
@@ -337,28 +351,51 @@ std::array<unsigned char, 20> sha1(const std::string& data) {
     for (size_t off = 0; off < m.size(); off += 64) {
         uint32_t w[80];
         for (int i = 0; i < 16; ++i)
-            w[i] = (static_cast<uint32_t>(static_cast<unsigned char>(m[off + i * 4])) << 24) | (static_cast<uint32_t>(static_cast<unsigned char>(m[off + i * 4 + 1])) << 16) |
-                   (static_cast<uint32_t>(static_cast<unsigned char>(m[off + i * 4 + 2])) << 8) | static_cast<uint32_t>(static_cast<unsigned char>(m[off + i * 4 + 3]));
+            w[i] = (static_cast<uint32_t>(static_cast<unsigned char>(m[off + i * 4])) << 24) |
+                (static_cast<uint32_t>(static_cast<unsigned char>(m[off + i * 4 + 1])) << 16) |
+                (static_cast<uint32_t>(static_cast<unsigned char>(m[off + i * 4 + 2])) << 8) |
+                static_cast<uint32_t>(static_cast<unsigned char>(m[off + i * 4 + 3]));
         for (int i = 16; i < 80; ++i) w[i] = rol(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
         uint32_t a = h[0], b = h[1], c = h[2], d = h[3], e = h[4];
         for (int i = 0; i < 80; ++i) {
             uint32_t f, k;
-            if (i < 20) { f = (b & c) | (~b & d); k = 0x5A827999u; }
-            else if (i < 40) { f = b ^ c ^ d; k = 0x6ED9EBA1u; }
-            else if (i < 60) { f = (b & c) | (b & d) | (c & d); k = 0x8F1BBCDCu; }
-            else { f = b ^ c ^ d; k = 0xCA62C1D6u; }
+            if (i < 20) {
+                f = (b & c) | (~b & d);
+                k = 0x5A827999u;
+            } else if (i < 40) {
+                f = b ^ c ^ d;
+                k = 0x6ED9EBA1u;
+            } else if (i < 60) {
+                f = (b & c) | (b & d) | (c & d);
+                k = 0x8F1BBCDCu;
+            } else {
+                f = b ^ c ^ d;
+                k = 0xCA62C1D6u;
+            }
             const uint32_t t = rol(a, 5) + f + e + k + w[i];
-            e = d; d = c; c = rol(b, 30); b = a; a = t;
+            e = d;
+            d = c;
+            c = rol(b, 30);
+            b = a;
+            a = t;
         }
-        h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e;
+        h[0] += a;
+        h[1] += b;
+        h[2] += c;
+        h[3] += d;
+        h[4] += e;
     }
     std::array<unsigned char, 20> out{};
-    for (int i = 0; i < 5; ++i) for (int j = 0; j < 4; ++j) out[static_cast<size_t>(i * 4 + j)] = static_cast<unsigned char>((h[i] >> (24 - j * 8)) & 0xFF);
+    for (int i = 0; i < 5; ++i)
+        for (int j = 0; j < 4; ++j) out[static_cast<size_t>(i * 4 + j)] = static_cast<unsigned char>((h[i] >> (24 - j * 8)) & 0xFF);
     return out;
 }
 std::string utf16le_ascii(const std::string& s) {   // (names are plain ASCII here: "Mousiki")
     std::string o;
-    for (char c : s) { o += c; o += '\0'; }
+    for (char c : s) {
+        o += c;
+        o += '\0';
+    }
     return o;
 }
 std::array<unsigned char, 16> uuid5(const std::array<unsigned char, 16>& ns, const std::string& name) {
@@ -379,7 +416,8 @@ std::string wt_fragment_profile_guid(const std::string& fragment, const std::str
     const auto app = uuid5(terminal_ns, utf16le_ascii(fragment));
     const auto u = uuid5(app, utf16le_ascii(profile));
     char b[48];
-    std::snprintf(b, sizeof b, "{%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x}", u[0], u[1], u[2], u[3], u[4], u[5], u[6], u[7], u[8], u[9], u[10], u[11], u[12], u[13], u[14], u[15]);
+    std::snprintf(b, sizeof b, "{%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x}", u[0], u[1], u[2], u[3], u[4], u[5], u[6], u[7], u[8],
+                  u[9], u[10], u[11], u[12], u[13], u[14], u[15]);
     return b;
 }
 
@@ -391,14 +429,15 @@ std::string wt_fragment_json(const std::string& font, const std::string& command
     if (retrowave) j += std::string("      \"colorScheme\": \"") + kWtSchemeName + "\",\n";
     j += "      \"hidden\": false\n    }\n  ]";
     if (retrowave) {   // (the colours of Mousiki's own look: black, "green" = grey for the status lines)
-        j += std::string(",\n  \"schemes\": [\n    {\n      \"name\": \"") + kWtSchemeName + "\",\n"
-             "      \"background\": \"#000000\", \"foreground\": \"#46BDFF\",\n"
-             "      \"cursorColor\": \"#FFFFFF\", \"selectionBackground\": \"#FFFFFF\",\n"
-             "      \"black\": \"#181A1F\", \"red\": \"#FF16B0\", \"green\": \"#929292\", \"yellow\": \"#FCEE54\",\n"
-             "      \"blue\": \"#46BDFF\", \"purple\": \"#FF92DF\", \"cyan\": \"#DF81FC\", \"white\": \"#FFFFFF\",\n"
-             "      \"brightBlack\": \"#FF16B0\", \"brightRed\": \"#F85353\", \"brightGreen\": \"#FCEE54\", \"brightYellow\": \"#FFFFFF\",\n"
-             "      \"brightBlue\": \"#46BDFF\", \"brightPurple\": \"#FF92DF\", \"brightCyan\": \"#FF901F\", \"brightWhite\": \"#FFFFFF\"\n"
-             "    }\n  ]";
+        j += std::string(",\n  \"schemes\": [\n    {\n      \"name\": \"") + kWtSchemeName +
+            "\",\n"
+            "      \"background\": \"#000000\", \"foreground\": \"#46BDFF\",\n"
+            "      \"cursorColor\": \"#FFFFFF\", \"selectionBackground\": \"#FFFFFF\",\n"
+            "      \"black\": \"#181A1F\", \"red\": \"#FF16B0\", \"green\": \"#929292\", \"yellow\": \"#FCEE54\",\n"
+            "      \"blue\": \"#46BDFF\", \"purple\": \"#FF92DF\", \"cyan\": \"#DF81FC\", \"white\": \"#FFFFFF\",\n"
+            "      \"brightBlack\": \"#FF16B0\", \"brightRed\": \"#F85353\", \"brightGreen\": \"#FCEE54\", \"brightYellow\": \"#FFFFFF\",\n"
+            "      \"brightBlue\": \"#46BDFF\", \"brightPurple\": \"#FF92DF\", \"brightCyan\": \"#FF901F\", \"brightWhite\": \"#FFFFFF\"\n"
+            "    }\n  ]";
     }
     j += "\n}\n";
     return j;
@@ -427,25 +466,32 @@ static std::string apply_impl(const std::string& font_in, const std::string& lau
             const fs::path ico = path_from_utf8(launcher).parent_path() / "mousiki.ico";
             // (the thick round corners: the main font, then the small font that holds them; listed only when it is installed, else Windows Terminal complains)
             const std::string face = (g_corner_wanted.load() && g_corner_ready.load() && !none) ? font + ", " + kCornerFontFamily : font;
-            const std::string json = wt_fragment_json(none ? std::string() : face, "\"" + launcher + "\"", fs::exists(ico, ec) ? path_utf8(ico) : std::string());
-            if (wt_sync_file(wt_fragment_file(), json)) wt_profile_changed = true;   // (written only when it changed: Windows Terminal reloads on every change)
+            const std::string json =
+                wt_fragment_json(none ? std::string() : face, "\"" + launcher + "\"", fs::exists(ico, ec) ? path_utf8(ico) : std::string());
+            if (wt_sync_file(wt_fragment_file(), json)) wt_profile_changed = true; // (written only when it changed: Windows Terminal reloads on every change)
         }
     }
     if (host == Host::WindowsTerminal) {
-        if (wt_profile_changed) wt_poke_reload();   // the running window reloads its settings now (and with them the changed profile)
+        if (wt_profile_changed) wt_poke_reload(); // the running window reloads its settings now (and with them the changed profile)
         return "font: Windows Terminal -- the profile \"Mousiki\" (opened by the Mousiki launchers) uses " + std::string(none ? "its own font" : font);
     }
-    {   // the console window itself
+    { // the console window itself
         std::lock_guard<std::mutex> lk(g_mu);
         HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
         CONSOLE_FONT_INFOEX cur{};
         cur.cbSize = sizeof cur;
         if (!GetCurrentConsoleFontEx(out, FALSE, &cur)) return "font: the console window does not tell its font";
         if (none) {
-            if (g_con_changed) { SetCurrentConsoleFontEx(out, FALSE, &g_con_old); g_con_changed = false; }
+            if (g_con_changed) {
+                SetCurrentConsoleFontEx(out, FALSE, &g_con_old);
+                g_con_changed = false;
+            }
             return "font: the console window's own font";
         }
-        if (!g_con_changed) { g_con_old = cur; g_con_changed = true; }
+        if (!g_con_changed) {
+            g_con_old = cur;
+            g_con_changed = true;
+        }
         CONSOLE_FONT_INFOEX want = cur;
         const std::wstring w = widen(font);
         wcsncpy_s(want.FaceName, LF_FACESIZE, w.c_str(), _TRUNCATE);
@@ -460,30 +506,33 @@ static std::string apply_impl(const std::string& font_in, const std::string& lau
 #if defined(__APPLE__)
         const std::string tty = own_tty();
         if (tty.empty()) return "font: Terminal window not found";
-        background_tasks().spawn("the Terminal font (osascript)", [font, none, tty]() {   // in the background: macOS may first ask whether Mousiki may control Terminal
-            if (none) {
-                std::string name, size;
-                {
-                    std::lock_guard<std::mutex> lk(g_mu);
-                    if (!g_mac_changed) return;
-                    name = g_mac_old_name; size = g_mac_old_size;
-                    g_mac_changed = false;
-                }
-                run_capture({"/usr/bin/osascript", "-e", kMacRestoreScript, tty, name, size});
-                return;
-            }
-            const ProcResult r = run_capture({"/usr/bin/osascript", "-e", kMacSetScript, tty, mac_postscript_name(font)});
-            const std::string out = trim(r.out);
-            const size_t t = out.find('\t');
-            std::lock_guard<std::mutex> lk(g_mu);
-            if (r.ok() && t != std::string::npos && !g_mac_changed) {   // the font the window had before Mousiki's first change
-                g_mac_old_name = out.substr(0, t);
-                g_mac_old_size = out.substr(t + 1);
-                g_mac_tty = tty;
-                g_mac_changed = true;
-            }
-        });
-        return none ? "font: Terminal's own font again" : "font: " + font + " for this Terminal window (macOS may ask once whether Mousiki may control Terminal)";
+        background_tasks().spawn("the Terminal font (osascript)",
+                                 [font, none, tty]() {   // in the background: macOS may first ask whether Mousiki may control Terminal
+                                     if (none) {
+                                         std::string name, size;
+                                         {
+                                             std::lock_guard<std::mutex> lk(g_mu);
+                                             if (!g_mac_changed) return;
+                                             name = g_mac_old_name;
+                                             size = g_mac_old_size;
+                                             g_mac_changed = false;
+                                         }
+                                         run_capture({"/usr/bin/osascript", "-e", kMacRestoreScript, tty, name, size});
+                                         return;
+                                     }
+                                     const ProcResult r = run_capture({"/usr/bin/osascript", "-e", kMacSetScript, tty, mac_postscript_name(font)});
+                                     const std::string out = trim(r.out);
+                                     const size_t t = out.find('\t');
+                                     std::lock_guard<std::mutex> lk(g_mu);
+                                     if (r.ok() && t != std::string::npos && !g_mac_changed) {   // the font the window had before Mousiki's first change
+                                         g_mac_old_name = out.substr(0, t);
+                                         g_mac_old_size = out.substr(t + 1);
+                                         g_mac_tty = tty;
+                                         g_mac_changed = true;
+                                     }
+                                 });
+        return none ? "font: Terminal's own font again"
+                    : "font: " + font + " for this Terminal window (macOS may ask once whether Mousiki may control Terminal)";
 #else
         return "font: not available here";
 #endif
@@ -502,7 +551,12 @@ static std::string apply_impl(const std::string& font_in, const std::string& lau
         const fs::path f = iterm_profile_file();
         const std::string json = iterm_profile_json(mac_postscript_name(font), 13, own);
         std::string old;
-        { std::ifstream in(f, std::ios::binary); std::ostringstream ss; ss << in.rdbuf(); old = ss.str(); }
+        {
+            std::ifstream in(f, std::ios::binary);
+            std::ostringstream ss;
+            ss << in.rdbuf();
+            old = ss.str();
+        }
         if (old != json) {
             std::error_code ec;
             fs::create_directories(f.parent_path(), ec);
@@ -519,7 +573,8 @@ static std::string apply_impl(const std::string& font_in, const std::string& lau
 #endif
     }
     if (host == Host::WindowsTerminal) return "font: Windows Terminal (WSL) -- choose the font in its profile";
-    return none ? "font: the terminal's own font" : "font: " + font + " -- this terminal does not let programs set its font; choose it in the terminal's settings";
+    return none ? "font: the terminal's own font"
+                : "font: " + font + " -- this terminal does not let programs set its font; choose it in the terminal's settings";
 #endif
 }
 
@@ -557,9 +612,10 @@ std::string install_corner_font() {
         if (!out) return "corner font: could not write " + path_utf8(file);
     }
 #if defined(_WIN32)
-    {   // a font of this user: its file in the user's fonts folder and a value in the user's registry (Windows 10 1809 and later)
+    { // a font of this user: its file in the user's fonts folder and a value in the user's registry (Windows 10 1809 and later)
         HKEY key = nullptr;
-        if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts", 0, nullptr, 0, KEY_SET_VALUE, nullptr, &key, nullptr) == ERROR_SUCCESS) {
+        if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts", 0, nullptr, 0, KEY_SET_VALUE, nullptr, &key,
+                            nullptr) == ERROR_SUCCESS) {
             const std::wstring value = file.wstring();
             RegSetValueExW(key, L"Mousiki Corners (TrueType)", 0, REG_SZ, reinterpret_cast<const BYTE*>(value.c_str()),
                            static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t)));
@@ -590,7 +646,7 @@ void use_corner_font(bool wanted) {
         font = g_last_font;
         launcher = g_last_launcher;
     }
-    if (again) muisc::terminal_font::apply(font, launcher);   // (Windows Terminal's profile lists the small font now, or not any more)
+    if (again) mousiki::terminal_font::apply(font, launcher); // (Windows Terminal's profile lists the small font now, or not any more)
 }
 
 std::string last_note() {
@@ -610,7 +666,10 @@ void restore() {
     bool mac = false, iterm = false;
     {
         std::lock_guard<std::mutex> lk(g_mu);
-        mac = g_mac_changed; tty = g_mac_tty; name = g_mac_old_name; size = g_mac_old_size;
+        mac = g_mac_changed;
+        tty = g_mac_tty;
+        name = g_mac_old_name;
+        size = g_mac_old_size;
         iterm = g_iterm_switched;
         g_mac_changed = false;
         g_iterm_switched = false;
@@ -623,4 +682,4 @@ void restore() {
 #endif
 }
 
-} // namespace muisc::terminal_font
+} // namespace mousiki::terminal_font

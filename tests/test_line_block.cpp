@@ -2,8 +2,8 @@
 #include "test_framework.h"
 #include "line_block.h"
 
-using namespace muisc;
-namespace lb = muisc::lineblock;
+using namespace mousiki;
+namespace lb = mousiki::lineblock;
 
 TEST(lineblock_clean_text) {
     CHECK(lb::clean_text("a\r\nb\rc\n") == "a\nb\nc\n");
@@ -28,7 +28,8 @@ TEST(lineblock_join_and_erase) {
 
 TEST(lineblock_paste_whole_lines) {
     std::vector<std::string> l = {"a", "b"};
-    int cy = 1; size_t cx = 1;
+    int cy = 1;
+    size_t cx = 1;
     CHECK(lb::paste_lines(l, cy, cx, "x\ny\n", 500) == 2);
     CHECK((l == std::vector<std::string>{"a", "x", "y", "b"}) && cy == 3 && cx == 0);   // above the caret's line
     CHECK(lb::paste_lines(l, cy, cx, "single", 500) == -1);   // one line: the caller pastes it into the line
@@ -36,11 +37,13 @@ TEST(lineblock_paste_whole_lines) {
 
 TEST(lineblock_paste_in_the_middle_and_limit) {
     std::vector<std::string> l = {"hello world"};
-    int cy = 0; size_t cx = 5;
+    int cy = 0;
+    size_t cx = 5;
     CHECK(lb::paste_lines(l, cy, cx, "AAA\nBBB\nCCC", 500) == 2);
     CHECK((l == std::vector<std::string>{"helloAAA", "BBB", "CCC world"}) && cy == 2 && cx == 3);
     std::vector<std::string> m = {"1", "2", "3"};
-    cy = 0; cx = 0;
+    cy = 0;
+    cx = 0;
     CHECK(lb::paste_lines(m, cy, cx, "a\nb\nc\nd\n", 5) == 2);   // only two lines of room
     CHECK(m.size() == 5);
     cy = 0;

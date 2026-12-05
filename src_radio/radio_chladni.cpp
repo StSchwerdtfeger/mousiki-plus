@@ -11,24 +11,34 @@
 #include "video_player.h"
 #include <chrono>
 
-namespace muisc::radio::detail {
+namespace mousiki::radio::detail {
 
 namespace {
-ChladniEngine& eng() { static ChladniEngine e; return e; }
-struct ChPic { std::string key; };
-ChPic& ch_pic() { static ChPic p; return p; }
-std::chrono::steady_clock::time_point& last_t() { static std::chrono::steady_clock::time_point t; return t; }
-
-VideoLook ch_look(const RadioSettings& c) {
-    return radio_chladni_look(c);
+ChladniEngine& eng() {
+    static ChladniEngine e;
+    return e;
 }
+struct ChPic {
+    std::string key;
+};
+ChPic& ch_pic() {
+    static ChPic p;
+    return p;
+}
+std::chrono::steady_clock::time_point& last_t() {
+    static std::chrono::steady_clock::time_point t;
+    return t;
+}
+
+VideoLook ch_look(const RadioSettings& c) { return radio_chladni_look(c); }
 
 // The newest audio into the engine; returns the seconds since the last call.
 double feed(RadioEngine& engine, const RadioSettings& c) {
     static std::vector<float> mono(8192);
     const size_t n = engine.scope().recent_mono(mono.data(), mono.size());
     const auto now = std::chrono::steady_clock::now();
-    const double dt = std::clamp(last_t() == std::chrono::steady_clock::time_point() ? 1.0 / 30.0 : std::chrono::duration<double>(now - last_t()).count(), 0.004, 0.25);
+    const double dt =
+        std::clamp(last_t() == std::chrono::steady_clock::time_point() ? 1.0 / 30.0 : std::chrono::duration<double>(now - last_t()).count(), 0.004, 0.25);
     last_t() = now;
     const int rate = std::max(8000, engine.status().info.sample_rate);
     eng().analyse(mono.data(), n, rate, c.chladni, dt);
@@ -41,14 +51,16 @@ VideoLook radio_chladni_look(const RadioSettings& c) {
     VideoLook l;
     l.fx = c.chladni.fx_on ? video_fx_canon(std::clamp(c.chladni.fx, 0, kVideoFxCount - 1)) : 0;
     l.dither = std::clamp(c.chladni.dither, 0, kDitherPatterns - 1);
-    l.base = dflt.video_base; l.fxc = dflt.video_fxc;
+    l.base = dflt.video_base;
+    l.fxc = dflt.video_fxc;
     l.black = 0;
     if (video_fx_uses_gradient(l.fx)) {
         int r0, g0, b0, r1, g1, b1;
         l.grad.sat = std::clamp(dflt.video_grad_sat, 0, 100);
         if (color_rgb(c.osci_left, r0, g0, b0) && color_rgb(c.osci_right, r1, g1, b1)) {
             const int v[3][3] = {{r0, g0, b0}, {(r0 + r1) / 2, (g0 + g1) / 2, (b0 + b1) / 2}, {r1, g1, b1}};
-            for (int i = 0; i < 3; ++i) for (int k = 0; k < 3; ++k) l.grad.c[i][k] = static_cast<unsigned char>(std::clamp(v[i][k], 0, 255));
+            for (int i = 0; i < 3; ++i)
+                for (int k = 0; k < 3; ++k) l.grad.c[i][k] = static_cast<unsigned char>(std::clamp(v[i][k], 0, 255));
         }
     }
     return l;
@@ -56,7 +68,9 @@ VideoLook radio_chladni_look(const RadioSettings& c) {
 
 ChladniEngine& radio_chladni_engine() { return eng(); }
 
-namespace { RadioEngine* g_engine = nullptr; }
+namespace {
+RadioEngine* g_engine = nullptr;
+}
 void radio_chladni_set_engine(RadioEngine* e) { g_engine = e; }
 bool build_chladni_preview(const Style& s, const UiModel& m, int w, int h, std::vector<std::string>& rows) {
     if (!g_engine) return false;
@@ -67,14 +81,16 @@ bool build_chladni_preview(const Style& s, const UiModel& m, int w, int h, std::
 void radio_chladni_picture(const Style& s, RadioEngine& engine, int w, int h, std::vector<uint8_t>& rgb, double* dt_out) {
     const double dt = feed(engine, s.c);
     if (dt_out) *dt_out = dt;
-    w = std::max(8, w); h = std::max(8, h);
+    w = std::max(8, w);
+    h = std::max(8, h);
     static std::vector<uint8_t> level, hue;
     eng().render_image(w, h, s.c.chladni, dt, level, hue);
     std::array<std::array<uint8_t, 3>, 256> pal{};
     for (int i = 0; i < 256; ++i) {
         int r = 255, g = 255, b = 255;
         palette_rgb(s, s.c.chladni.palette, static_cast<float>(i) / 255.0f, r, g, b);
-        pal[static_cast<size_t>(i)] = {static_cast<uint8_t>(std::clamp(r, 0, 255)), static_cast<uint8_t>(std::clamp(g, 0, 255)), static_cast<uint8_t>(std::clamp(b, 0, 255))};
+        pal[static_cast<size_t>(i)] = {static_cast<uint8_t>(std::clamp(r, 0, 255)), static_cast<uint8_t>(std::clamp(g, 0, 255)),
+                                       static_cast<uint8_t>(std::clamp(b, 0, 255))};
     }
     const bool by_x = s.c.chladni.palette == 0;
     rgb.resize(static_cast<size_t>(w) * h * 3);
@@ -85,11 +101,14 @@ void radio_chladni_picture(const Style& s, RadioEngine& engine, int w, int h, st
             const auto& c = pal[by_x ? static_cast<size_t>(x * 255 / std::max(1, w - 1)) : hue[i]];
             const float hot = std::max(0.0f, v - 0.80f) * 1.6f;
             uint8_t* o = &rgb[i * 3];
-            for (int k = 0; k < 3; ++k) o[k] = static_cast<uint8_t>(std::min(255.0f, c[static_cast<size_t>(k)] * v + (255.0f - c[static_cast<size_t>(k)] * v) * hot * 0.5f + 0.5f));
+            for (int k = 0; k < 3; ++k)
+                o[k] = static_cast<uint8_t>(std::min(255.0f, c[static_cast<size_t>(k)] * v + (255.0f - c[static_cast<size_t>(k)] * v) * hot * 0.5f + 0.5f));
         }
     if (const VideoLook look = ch_look(s.c); look.active()) {
         VideoFrame vf;
-        vf.w = w; vf.h = h; vf.rgb.swap(rgb);
+        vf.w = w;
+        vf.h = h;
+        vf.rgb.swap(rgb);
         static const auto t0 = std::chrono::steady_clock::now();
         VideoPlayer::apply_look(vf, look, std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(), false, nullptr);
         rgb.swap(vf.rgb);
@@ -105,16 +124,29 @@ std::vector<std::string> radio_chladni_braille(const Style& s, RadioEngine& engi
     for (int i = 0; i < rows; ++i) {
         std::string line, last;
         for (int cell = 0; cell < cols; ++cell) {
-            if (i >= static_cast<int>(cells.size())) { line += ' '; continue; }
+            if (i >= static_cast<int>(cells.size())) {
+                line += ' ';
+                continue;
+            }
             const auto& c = cells[static_cast<size_t>(i)][static_cast<size_t>(cell)];
-            if (c.braille == 0) { line += ' '; continue; }
+            if (c.braille == 0) {
+                line += ' ';
+                continue;
+            }
             const float t = cols > 1 ? static_cast<float>(cell) / static_cast<float>(cols - 1) : 0.0f;
             const float lvl = std::round(c.level / 255.0f * 7.0f) / 7.0f;
             const float k = 0.30f + 0.70f * lvl;
             std::string ansi;
             if (pal == 0) ansi = dim_ansi(s.osci_vivid_at(t), k);
-            else { int r = 255, g = 255, b = 255; palette_rgb(s, pal, c.hue / 255.0f, r, g, b); ansi = rgb_seq(r, g, b, k); }
-            if (ansi != last) { line += ansi; last = ansi; }
+            else {
+                int r = 255, g = 255, b = 255;
+                palette_rgb(s, pal, c.hue / 255.0f, r, g, b);
+                ansi = rgb_seq(r, g, b, k);
+            }
+            if (ansi != last) {
+                line += ansi;
+                last = ansi;
+            }
             const int cp = 0x2800 + c.braille;
             line += static_cast<char>(0xE0 | (cp >> 12));
             line += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
@@ -147,14 +179,27 @@ bool build_chladni_block(const Style& s, const UiModel& m, RadioEngine& engine, 
     const int pw = scope_w * cws, ph = prows * chs;
     const bool tc = m.gfx_proto == GfxProto::Kitty;
     GfxFrame& g = m.gfx;
-    const std::string key = std::to_string(pw) + "x" + std::to_string(ph) + "|" + std::to_string(scope_w) + (tc ? "|t" : "|a") + (s.c.black_background ? "|b" : "|-");
+    const std::string key =
+        std::to_string(pw) + "x" + std::to_string(ph) + "|" + std::to_string(scope_w) + (tc ? "|t" : "|a") + (s.c.black_background ? "|b" : "|-");
     ChPic& st = ch_pic();
     const bool remake = key != st.key || !g.plain || g.w != pw || g.h != ph || g.level.size() != static_cast<size_t>(pw) * ph;
-    g.plain = true; g.direct = true; g.truecolor = tc;
-    g.scale = scale; g.out_cw = cw0; g.out_ch = ch0;
-    g.cols = scope_w; g.rows = prows; g.w = pw; g.h = ph;
-    g.id = 0; g.grid.clear(); g.cut2_w = 0;
-    g.cut_c = 0; g.cut_r = prows - 1; g.cut_w = 0; g.cut_h = 0;
+    g.plain = true;
+    g.direct = true;
+    g.truecolor = tc;
+    g.scale = scale;
+    g.out_cw = cw0;
+    g.out_ch = ch0;
+    g.cols = scope_w;
+    g.rows = prows;
+    g.w = pw;
+    g.h = ph;
+    g.id = 0;
+    g.grid.clear();
+    g.cut2_w = 0;
+    g.cut_c = 0;
+    g.cut_r = prows - 1;
+    g.cut_w = 0;
+    g.cut_h = 0;
     g.opaque = s.c.black_background;
     g.erase = !s.c.black_background;
     g.active = true;
@@ -166,10 +211,15 @@ bool build_chladni_block(const Style& s, const UiModel& m, RadioEngine& engine, 
     if (tc) g.rgb.swap(px);
     else {   // Sixel: up to 240 colours taken from the picture
         VideoFrame vf;
-        vf.w = pw; vf.h = ph; vf.rgb.swap(px);
+        vf.w = pw;
+        vf.h = ph;
+        vf.rgb.swap(px);
         VideoPicParams pp;
-        pp.t = m.t_sec; pp.truecolor = false; pp.adaptive = true;
-        pp.vcols = scope_w; pp.vrows = prows;
+        pp.t = m.t_sec;
+        pp.truecolor = false;
+        pp.adaptive = true;
+        pp.vcols = scope_w;
+        pp.vrows = prows;
         VideoPic vpic;
         video_make_picture(vf, nullptr, pp, vpic);
         g.level.swap(vpic.level);
@@ -211,7 +261,9 @@ std::vector<std::string> build_chladni_overlay(const Style& s, const UiModel& m)
         lines.push_back(row(std::string(sel ? "> " : "  ") + pad_right(chladni_row_label(r), 22) + pad_left(val, inner - 24), sel));
     }
     lines.push_back(row("", false));
-    lines.push_back(box_line(s, s.legend + pad_right(truncate_str("[\xe2\x86\x91\xe2\x86\x93] Select  [\xe2\x86\x90\xe2\x86\x92] Change  [R] Defaults", inner), inner) + kReset, s.border));
+    lines.push_back(box_line(
+        s, s.legend + pad_right(truncate_str("[\xe2\x86\x91\xe2\x86\x93] Select  [\xe2\x86\x90\xe2\x86\x92] Change  [R] Defaults", inner), inner) + kReset,
+        s.border));
     lines.push_back(box_bottom(s, W, "[" + menus_key_label(c, "ChladniMenu") + " / ESC] Close", s.border_bottom));
     return lines;
 }
@@ -225,7 +277,11 @@ std::vector<std::string> build_chladni_full(const Style& s, const UiModel& m, co
         if (!chladni_window_running() && c.chladni.style == 1 && m.gfx_proto != GfxProto::None) {
             std::vector<std::string> r;
             if (build_chladni_block(s, m, engine, W, r, rows_all)) {
-                if (m.gfx.active) { m.gfx.col = 0; m.gfx.row = 0; m.gfx.crop = 0; }
+                if (m.gfx.active) {
+                    m.gfx.col = 0;
+                    m.gfx.row = 0;
+                    m.gfx.crop = 0;
+                }
                 pic = r;
             }
         }
@@ -246,7 +302,11 @@ std::vector<std::string> build_chladni_full(const Style& s, const UiModel& m, co
         std::vector<std::string> r;
         if (build_chladni_block(s, m, engine, cols, r, rows)) {
             image = m.gfx.active;
-            if (image) { m.gfx.col = 1; m.gfx.row = 1; m.gfx.crop = m.overlay == 13 ? std::min(cols, kChladniOverlayW + 1) : 0; }
+            if (image) {
+                m.gfx.col = 1;
+                m.gfx.row = 1;
+                m.gfx.crop = m.overlay == 13 ? std::min(cols, kChladniOverlayW + 1) : 0;
+            }
             body = r;
         }
     }
@@ -260,7 +320,8 @@ std::vector<std::string> build_chladni_full(const Style& s, const UiModel& m, co
     out.push_back(box_top(s, W, truncate_str(title, W - 6), s.border, false));
     for (int r = 0; r < rows; ++r) out.push_back(bar + (r < static_cast<int>(body.size()) ? body[static_cast<size_t>(r)] : spaces(cols)) + bar);
     {
-        const std::string keys = "[" + menus_key_label(c, "ChladniMenu") + "] Options  [f] Picture only  [" + menus_key_label(c, "ChladniWindow") + "] Window  [" + menus_key_label(c, "ChladniFull") + " / ESC] Close";
+        const std::string keys = "[" + menus_key_label(c, "ChladniMenu") + "] Options  [f] Picture only  [" + menus_key_label(c, "ChladniWindow") +
+            "] Window  [" + menus_key_label(c, "ChladniFull") + " / ESC] Close";
         const std::string foot = scope_pick_head({"[←→] Image / Braille  " + keys, keys}, W - 6);
         out.push_back(box_bottom_centred(s, W, foot, s.border_bottom));
     }
@@ -274,9 +335,9 @@ std::vector<std::string> build_chladni_full(const Style& s, const UiModel& m, co
     return out;
 }
 
-} // namespace muisc::radio::detail
+} // namespace mousiki::radio::detail
 
-namespace muisc::radio {
+namespace mousiki::radio {
 
 void chladni_overlay_adjust(RadioSettings& c, int row, int dir, std::string& note) {
     ChladniSettings& s = c.chladni;
@@ -284,7 +345,8 @@ void chladni_overlay_adjust(RadioSettings& c, int row, int dir, std::string& not
     else if (row == kChFx) s.fx = video_fx_step(s.fx, dir == 0 ? 1 : dir);
     else if (row == kChDither) s.dither = (std::clamp(s.dither, 0, kDitherPatterns - 1) + (dir < 0 ? kDitherPatterns - 1 : 1)) % kDitherPatterns;
     else chladni_adjust(s, row, dir == 0 ? 1 : dir);
-    note = std::string("chladni ") + chladni_row_label(row) + ": " + (row == kChFx ? std::string(video_fx_name(video_fx_canon(s.fx))) : chladni_row_value(s, row));
+    note =
+        std::string("chladni ") + chladni_row_label(row) + ": " + (row == kChFx ? std::string(video_fx_name(video_fx_canon(s.fx))) : chladni_row_value(s, row));
 }
 
 // One picture for the extra window (RGB, w x h), the effect over it.
@@ -293,4 +355,4 @@ void chladni_window_frame(const RadioSettings& c, RadioEngine& engine, int w, in
     detail::radio_chladni_picture(s, engine, w, h, rgb, nullptr);
 }
 
-} // namespace muisc::radio
+} // namespace mousiki::radio

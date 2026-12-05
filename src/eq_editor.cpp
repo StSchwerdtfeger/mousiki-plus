@@ -6,11 +6,9 @@
 
 #include "settings.h"
 
-namespace muisc {
+namespace mousiki {
 
-int EqEditor::preset_count(const Settings& s) {
-    return static_cast<int>(kEqPresets.size() + s.eq_custom_presets.size());
-}
+int EqEditor::preset_count(const Settings& s) { return static_cast<int>(kEqPresets.size() + s.eq_custom_presets.size()); }
 
 const EqGains& EqEditor::preset_gains(const Settings& s, int index) {
     const int builtin = static_cast<int>(kEqPresets.size());
@@ -94,7 +92,10 @@ bool EqEditor::commit_name(Settings& s) {
     const int builtin = static_cast<int>(kEqPresets.size());
     int existing = -1;
     for (size_t i = 0; i < s.eq_custom_presets.size(); ++i) {
-        if (eq_name_equal(s.eq_custom_presets[i].name, name)) { existing = static_cast<int>(i); break; }
+        if (eq_name_equal(s.eq_custom_presets[i].name, name)) {
+            existing = static_cast<int>(i);
+            break;
+        }
     }
     if (existing >= 0) {
         s.eq_custom_presets[existing].name = name;
@@ -138,4 +139,4 @@ bool EqEditor::delete_custom(Settings& s, bool confirmed) {
     return true;
 }
 
-}  // namespace muisc
+}  // namespace mousiki

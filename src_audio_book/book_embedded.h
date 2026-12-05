@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 struct EmbeddedChapter {
     double start = 0.0;
@@ -27,4 +27,4 @@ std::vector<EmbeddedChapter> read_embedded_chapters(const std::filesystem::path&
 // two (a folder of 40 .mp3 chapters is not probed one by one every time it opens).
 bool embedded_chapters_worth_asking(const std::filesystem::path& file, size_t files_in_book);
 
-} // namespace muisc
+} // namespace mousiki

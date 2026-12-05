@@ -7,7 +7,7 @@
 #include "win_compat.h"   // win_localtime -- MSVC's localtime_s has swapped arguments
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 // Local time of a unix time (thread safe).
 inline std::tm local_tm(long long unix_sec) {
@@ -44,8 +44,6 @@ inline bool civil_day_number(const std::string& key, long long& out) {
 }
 
 // Weekday of a civil_day_number(), 0 = Monday (1970-01-01 was a Thursday).
-inline int monday_first_weekday(long long days) {
-    return static_cast<int>(((days % 7) + 7 + 3) % 7);
-}
+inline int monday_first_weekday(long long days) { return static_cast<int>(((days % 7) + 7 + 3) % 7); }
 
-} // namespace muisc
+} // namespace mousiki

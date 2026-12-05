@@ -7,7 +7,7 @@
 #include "radio_settings.h"
 #include "radio_textedit.h"
 
-namespace muisc::radio {
+namespace mousiki::radio {
 
 struct EqUi {
     int band = 0;                // selected band
@@ -40,14 +40,19 @@ inline std::string eq_preset_name(const RadioSettings& c, int index) {
 inline int eq_current_preset(const RadioSettings& c, const EqUi& u) {
     const int n = eq_preset_count(c);
     if (u.last_preset >= 0 && u.last_preset < n && eq_gains_equal(eq_preset_gains(c, u.last_preset), c.eq_gains)) return u.last_preset;
-    for (int i = 0; i < n; ++i) if (eq_gains_equal(eq_preset_gains(c, i), c.eq_gains)) return i;
+    for (int i = 0; i < n; ++i)
+        if (eq_gains_equal(eq_preset_gains(c, i), c.eq_gains)) return i;
     return -1;
 }
 
 inline void eq_open(const RadioSettings& c, EqUi& u) {
     const int m = eq_current_preset(c, u);
     if (m >= 0) u.last_preset = m;
-    u.naming = false; u.name.clear(); u.name_edit.reset(); u.status.clear(); u.delete_armed = false;
+    u.naming = false;
+    u.name.clear();
+    u.name_edit.reset();
+    u.status.clear();
+    u.delete_armed = false;
 }
 
 inline void eq_set_gain(RadioSettings& c, int band, float db) {
@@ -77,15 +82,28 @@ inline void eq_begin_naming(const RadioSettings& c, EqUi& u) {
 // ENTER in the "Save as:" prompt. Returns true when the custom presets changed (the caller saves the config).
 inline bool eq_commit_name(RadioSettings& c, EqUi& u) {
     std::string name;
-    for (char ch : u.name) if (static_cast<unsigned char>(ch) >= 32 && ch != '|') name += ch;
+    for (char ch : u.name)
+        if (static_cast<unsigned char>(ch) >= 32 && ch != '|') name += ch;
     while (!name.empty() && name.front() == ' ') name.erase(name.begin());
     while (!name.empty() && name.back() == ' ') name.pop_back();
-    u.naming = false; u.name.clear(); u.name_edit.reset();
-    if (name.empty()) { u.status = "Nothing saved: the name is empty"; return false; }
-    if (eq_name_reserved(name)) { u.status = "\"" + name + "\" is a built-in name, pick another"; return false; }
+    u.naming = false;
+    u.name.clear();
+    u.name_edit.reset();
+    if (name.empty()) {
+        u.status = "Nothing saved: the name is empty";
+        return false;
+    }
+    if (eq_name_reserved(name)) {
+        u.status = "\"" + name + "\" is a built-in name, pick another";
+        return false;
+    }
     const int builtin = static_cast<int>(kEqPresets.size());
     int existing = -1;
-    for (size_t i = 0; i < c.eq_custom_presets.size(); ++i) if (eq_name_equal(c.eq_custom_presets[i].name, name)) { existing = static_cast<int>(i); break; }
+    for (size_t i = 0; i < c.eq_custom_presets.size(); ++i)
+        if (eq_name_equal(c.eq_custom_presets[i].name, name)) {
+            existing = static_cast<int>(i);
+            break;
+        }
     if (existing >= 0) {
         c.eq_custom_presets[static_cast<size_t>(existing)].name = name;
         c.eq_custom_presets[static_cast<size_t>(existing)].gains = c.eq_gains;
@@ -109,13 +127,20 @@ inline bool eq_commit_name(RadioSettings& c, EqUi& u) {
 inline bool eq_delete_custom(RadioSettings& c, EqUi& u, bool confirmed) {
     const int builtin = static_cast<int>(kEqPresets.size());
     const int cur = eq_current_preset(c, u);
-    if (cur < builtin) { u.status = cur < 0 ? "Select a custom preset to delete it" : "Built-in presets cannot be deleted"; return false; }
+    if (cur < builtin) {
+        u.status = cur < 0 ? "Select a custom preset to delete it" : "Built-in presets cannot be deleted";
+        return false;
+    }
     const std::string name = eq_preset_name(c, cur);
-    if (!confirmed) { u.delete_armed = true; u.status = "Press DEL / X again to delete \"" + name + "\""; return false; }
+    if (!confirmed) {
+        u.delete_armed = true;
+        u.status = "Press DEL / X again to delete \"" + name + "\"";
+        return false;
+    }
     c.eq_custom_presets.erase(c.eq_custom_presets.begin() + (cur - builtin));
     u.last_preset = cur - 1;
     u.status = "Deleted \"" + name + "\"";
     return true;
 }
 
-} // namespace muisc::radio
+} // namespace mousiki::radio

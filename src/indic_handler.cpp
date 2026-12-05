@@ -2,7 +2,7 @@
 // own) and how wide each Indic character is drawn.
 #include "indic_handler.h"
 
-namespace muisc {
+namespace mousiki {
 
 bool is_indic_codepoint(uint32_t cp) {
     if (cp >= 0x0900 && cp <= 0x0D7F) return true;
@@ -88,8 +88,6 @@ static bool is_indic_combining(uint32_t cp) {
     return false;
 }
 
-int indic_codepoint_width(uint32_t cp) {
-    return is_indic_combining(cp) ? 0 : 1;
-}
+int indic_codepoint_width(uint32_t cp) { return is_indic_combining(cp) ? 0 : 1; }
 
 }

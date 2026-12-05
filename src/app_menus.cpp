@@ -51,7 +51,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <sys/types.h>
-#include <sys/stat.h>   // file_added_time(): stat() / _wstat64()
+#include <sys/stat.h> // file_added_time(): stat() / _wstat64()
 #if defined(_WIN32)
 #include "win_compat.h"
 #else
@@ -62,7 +62,7 @@
 #include <mach-o/dyld.h>
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 
 // ---------------------------------------------------------------------
@@ -71,14 +71,21 @@ namespace muisc {
 
 std::vector<App::RLField> App::RlState::rl_visible_fields() const {
     std::vector<RLField> f;
-    f.insert(f.end(), {
-        RLField::Title, RLField::Artist, RLField::Ft,
-        RLField::TypeReverb, RLField::TypeSlowed, RLField::TypeUltraSlowed,
-        RLField::TypeSpedup, RLField::TypeRemix, RLField::TypeOther,
-    });
+    f.insert(f.end(),
+             {
+                 RLField::Title,
+                 RLField::Artist,
+                 RLField::Ft,
+                 RLField::TypeReverb,
+                 RLField::TypeSlowed,
+                 RLField::TypeUltraSlowed,
+                 RLField::TypeSpedup,
+                 RLField::TypeRemix,
+                 RLField::TypeOther,
+             });
     if (remix) f.push_back(RLField::RemixText);
     if (other) f.push_back(RLField::OtherText);
-    if (!versions.empty()) f.push_back(RLField::Source);   // the list sits at the bottom of the overlay
+    if (!versions.empty()) f.push_back(RLField::Source); // the list sits at the bottom of the overlay
     return f;
 }
 
@@ -110,7 +117,7 @@ std::string* App::RlState::rl_text_ptr(RLField f) {
 // previous override (or a previous cancel) never leaks stale values
 // from last time.
 void App::rl_open_from_current_track() {
-    edit_owner_.clear();   // fresh fields: the caret starts at the end of the one in focus
+    edit_owner_.clear(); // fresh fields: the caret starts at the end of the one in focus
     rl_->title = metadata_.name;
     rl_->artist = (metadata_.artist == "-") ? "" : metadata_.artist;
     rl_->ft.clear();
@@ -139,7 +146,11 @@ void App::rl_open_from_current_track() {
     rl_->focus = RLField::Title;
     rl_->versions = list_lyrics_versions(current_.path);
     rl_->src_sel = 0;
-    for (size_t i = 0; i < rl_->versions.size(); ++i) if (rl_->versions[i].active) { rl_->src_sel = static_cast<int>(i); break; }
+    for (size_t i = 0; i < rl_->versions.size(); ++i)
+        if (rl_->versions[i].active) {
+            rl_->src_sel = static_cast<int>(i);
+            break;
+        }
     rl_->confirm_delete = false;
     rl_->src_scroll = 0;
     rl_->rl_fix_scroll();
@@ -148,7 +159,11 @@ void App::rl_open_from_current_track() {
 // Over READ LYRICS and over the karaoke screen: the same overlay, for the track that plays (the lyrics engine belongs to it).
 // Closing returns to the screen it came from; the reader loads the new lyrics when the fetch is done (readlyrics_poll()).
 void App::rl_open_over_reader() {
-    if (!readlyrics_track_plays()) { rd_->status = "re-fetch: only for the track that plays -- start it with [p]"; rd_->status_warn = true; return; }
+    if (!readlyrics_track_plays()) {
+        rd_->status = "re-fetch: only for the track that plays -- start it with [p]";
+        rd_->status_warn = true;
+        return;
+    }
     rl_open_from_current_track();
     rl_->from_reader = true;
     rl_->from_karaoke = false;
@@ -185,12 +200,16 @@ void App::RlState::rl_fix_scroll() {
 void App::rl_delete_version() {
     if (rl_->src_sel < 0 || rl_->src_sel >= static_cast<int>(rl_->versions.size())) return;
     const LyricsVersion v = rl_->versions[static_cast<size_t>(rl_->src_sel)];
-    if (!delete_lyrics_version(v)) { status_line_ = "could not delete those lyrics"; return; }
+    if (!delete_lyrics_version(v)) {
+        status_line_ = "could not delete those lyrics";
+        return;
+    }
     rl_->versions = list_lyrics_versions(current_.path);
     rl_->rl_fix_scroll();
     if (v.active) {
         bool embedded = false;
-        for (const auto& x : rl_->versions) if (x.kind == LyricsVersion::Kind::Embedded) embedded = true;
+        for (const auto& x : rl_->versions)
+            if (x.kind == LyricsVersion::Kind::Embedded) embedded = true;
         if (embedded) {
             std::string artist = (metadata_.artist == "-") ? "" : metadata_.artist;
             launch_lyrics_fetch(metadata_.name, artist, current_.path);
@@ -213,14 +232,24 @@ void App::rl_delete_version() {
 void App::rl_choose_version() {
     if (rl_->src_sel < 0 || rl_->src_sel >= static_cast<int>(rl_->versions.size())) return;
     const LyricsVersion v = rl_->versions[static_cast<size_t>(rl_->src_sel)];
-    if (v.active) { status_line_ = "those lyrics are in use already"; return; }
-    if (!activate_lyrics_version(current_.path, v)) { status_line_ = "could not switch the lyrics (is the lyrics folder writable?)"; return; }
+    if (v.active) {
+        status_line_ = "those lyrics are in use already";
+        return;
+    }
+    if (!activate_lyrics_version(current_.path, v)) {
+        status_line_ = "could not switch the lyrics (is the lyrics folder writable?)";
+        return;
+    }
     rl_->versions = list_lyrics_versions(current_.path);
     rl_->src_sel = 0;
-    for (size_t i = 0; i < rl_->versions.size(); ++i) if (rl_->versions[i].active) { rl_->src_sel = static_cast<int>(i); break; }
+    for (size_t i = 0; i < rl_->versions.size(); ++i)
+        if (rl_->versions[i].active) {
+            rl_->src_sel = static_cast<int>(i);
+            break;
+        }
     rl_->rl_fix_scroll();
     std::string artist = (metadata_.artist == "-") ? "" : metadata_.artist;
-    launch_lyrics_fetch(metadata_.name, artist, current_.path);   // loads whatever is in use now (no network)
+    launch_lyrics_fetch(metadata_.name, artist, current_.path); // loads whatever is in use now (no network)
     log_event("lyrics: using " + v.label);
 }
 
@@ -256,7 +285,7 @@ void App::osci_menu_adjust(int dir) {
     if (rows.empty()) return;
     osci_menu_row_ = std::clamp(osci_menu_row_, 0, static_cast<int>(rows.size()) - 1);
     const int id = rows[osci_menu_row_];
-    if (video_layout_menu() && (id == kOrStyle || id == kOrMode)) {   // the layout's own choice (-1 = as in the options): default, then the values
+    if (video_layout_menu() && (id == kOrStyle || id == kOrMode)) { // the layout's own choice (-1 = as in the options): default, then the values
         int& v = id == kOrStyle ? settings_.vl_osci_style : settings_.vl_osci_mode;
         const int top = id == kOrStyle ? 1 : 1;
         v += dir > 0 ? 1 : -1;
@@ -267,7 +296,11 @@ void App::osci_menu_adjust(int dir) {
     osci_adjust(settings_, id, dir);
     // the style row changes which rows exist: keep the cursor on the same one
     const std::vector<int> now = osci_menu_rows();
-    for (size_t i = 0; i < now.size(); ++i) if (now[i] == id) { osci_menu_row_ = static_cast<int>(i); return; }
+    for (size_t i = 0; i < now.size(); ++i)
+        if (now[i] == id) {
+            osci_menu_row_ = static_cast<int>(i);
+            return;
+        }
     osci_menu_row_ = std::clamp(osci_menu_row_, 0, static_cast<int>(now.size()) - 1);
 }
 
@@ -294,18 +327,19 @@ std::vector<std::string> App::build_osci_menu_panel() const {
         if (lay && rows[i] == kOrMode) {
             val = settings_.vl_osci_mode == 0 ? "XY" : settings_.vl_osci_mode == 1 ? "YT" : (lv.osci_mode == 1 ? "YT" : "XY") + std::string(" (default)");
         }
-        const std::string plain = std::string(sel ? "> " : "  ") + pad_right(osci_row_label(rows[i]), 22) +
-                                  pad_left(val, inner - 24);
+        const std::string plain = std::string(sel ? "> " : "  ") + pad_right(osci_row_label(rows[i]), 22) + pad_left(val, inner - 24);
         lines.push_back(row(plain, sel));
     }
     lines.push_back(row("", false));
     auto leg_in = [&](const std::string& plain) {
         const std::string tx = truncate_str(plain, inner);
         const int left = std::max(0, (inner - display_width(tx)) / 2);
-        return bar + " " + border_bottom + std::string(static_cast<size_t>(left), ' ') + tx + std::string(static_cast<size_t>(std::max(0, inner - left - display_width(tx))), ' ') + "\x1b[0m" + " " + bar;
+        return bar + " " + border_bottom + std::string(static_cast<size_t>(left), ' ') + tx +
+            std::string(static_cast<size_t>(std::max(0, inner - left - display_width(tx))), ' ') + "\x1b[0m" + " " + bar;
     };
     auto leg_bot = [&](const std::string& tx) { return centred_bottom(settings_, W, tx, border_bottom); };
-    push_legend_block(lines, W, border_bottom, {"[↑↓] select  [←→] change", "[R] reset  [" + hotkey_text("HKeyOscMenu", "O") + " / ESC] close"}, leg_in, leg_bot);
+    push_legend_block(lines, W, border_bottom, {"[↑↓] select  [←→] change", "[R] reset  [" + hotkey_text("HKeyOscMenu", "O") + " / ESC] close"}, leg_in,
+                      leg_bot);
     return lines;
 }
 
@@ -313,11 +347,14 @@ std::vector<std::string> App::build_osci_menu_panel() const {
 // (LUFS), 2 max boost (dB). The ranges match what settings.cpp clamps on
 // load and what Player::set_normalization() accepts.
 namespace {
-struct NormKnob { const char* label; double lo, hi, step; };
+struct NormKnob {
+    const char* label;
+    double lo, hi, step;
+};
 constexpr NormKnob kNormKnobs[3] = {
-    {"Normalize",     0.0,   1.0,  1.0},   // on/off, handled separately
-    {"Target level",  -40.0, 0.0,  1.0},   // LUFS
-    {"Max boost",     0.0,   24.0, 1.0},   // dB
+    {"Normalize", 0.0, 1.0, 1.0}, // on/off, handled separately
+    {"Target level", -40.0, 0.0, 1.0}, // LUFS
+    {"Max boost", 0.0, 24.0, 1.0}, // dB
 };
 
 // "-16" instead of "-16.0": whole numbers drop the decimal, a value that was
@@ -337,19 +374,16 @@ std::string fmt_loudness(double v) {
 // Pushes the normalisation settings into the audio side. The player glides to
 // the new gain within about a second, so there is no click.
 void App::norm_apply() {
-    player_.set_normalization(settings_.normalize,
-                              static_cast<float>(settings_.normalize_target_lufs),
-                              static_cast<float>(settings_.normalize_max_boost_db));
+    player_.set_normalization(settings_.normalize, static_cast<float>(settings_.normalize_target_lufs), static_cast<float>(settings_.normalize_max_boost_db));
 }
 
 void App::norm_menu_adjust(int dir) {
-    if (norm_menu_row_ == 0) {          // Left = off, Right = on
+    if (norm_menu_row_ == 0) { // Left = off, Right = on
         settings_.normalize = dir > 0;
         norm_apply();
         return;
     }
-    double* v = norm_menu_row_ == 1 ? &settings_.normalize_target_lufs
-                                    : &settings_.normalize_max_boost_db;
+    double* v = norm_menu_row_ == 1 ? &settings_.normalize_target_lufs : &settings_.normalize_max_boost_db;
     const NormKnob& k = kNormKnobs[std::clamp(norm_menu_row_, 0, 2)];
     // Round to the step grid so repeated presses never accumulate drift (and a
     // fractional value from config.txt snaps onto whole numbers).
@@ -394,26 +428,27 @@ std::vector<std::string> App::build_norm_menu_panel() const {
         live = num;
     } else {
         char num[48];
-        std::snprintf(num, sizeof num, "Track %.1f LUFS   applied gain %+.1f dB",
-                      static_cast<double>(lufs), static_cast<double>(player_.normalization_gain_db()));
+        std::snprintf(num, sizeof num, "Track %.1f LUFS   applied gain %+.1f dB", static_cast<double>(lufs),
+                      static_cast<double>(player_.normalization_gain_db()));
         live = num;
     }
 
     std::vector<std::string> lines;
     lines.push_back(box_top("Loudness normalization", W, border));
     for (int i = 0; i < 3; ++i) {
-        const std::string plain = std::string(i == norm_menu_row_ ? "> " : "  ") +
-                                  pad_right(kNormKnobs[i].label, 18) + pad_left(vals[i], 12);
+        const std::string plain = std::string(i == norm_menu_row_ ? "> " : "  ") + pad_right(kNormKnobs[i].label, 18) + pad_left(vals[i], 12);
         lines.push_back(row(plain, i == norm_menu_row_));
     }
     lines.push_back(dim_row(live));
     auto leg_in = [&](const std::string& plain) {
         const std::string tx = truncate_str(plain, inner);
         const int left = std::max(0, (inner - display_width(tx)) / 2);
-        return bar + " " + border_bottom + std::string(static_cast<size_t>(left), ' ') + tx + std::string(static_cast<size_t>(std::max(0, inner - left - display_width(tx))), ' ') + "\x1b[0m" + " " + bar;
+        return bar + " " + border_bottom + std::string(static_cast<size_t>(left), ' ') + tx +
+            std::string(static_cast<size_t>(std::max(0, inner - left - display_width(tx))), ' ') + "\x1b[0m" + " " + bar;
     };
     auto leg_bot = [&](const std::string& tx) { return centred_bottom(settings_, W, tx, border_bottom); };
-    push_legend_block(lines, W, border_bottom, {"[↑↓] select   [←→] change", "[SPACE] on/off  [R] reset  [" + hotkey_text("HKeyNormMenu", "V") + " / ESC] close"}, leg_in, leg_bot);
+    push_legend_block(lines, W, border_bottom,
+                      {"[↑↓] select   [←→] change", "[SPACE] on/off  [R] reset  [" + hotkey_text("HKeyNormMenu", "V") + " / ESC] close"}, leg_in, leg_bot);
     return lines;
 }
 
@@ -435,7 +470,11 @@ void App::lyrics_edit_open() {
 // Over READ LYRICS: the same overlay, for the lyrics of the track that plays (the reader's lines light up with the new offset while it is
 // open). The lyrics engine is started for the track like the karaoke screen does, so the main screen's lyrics field may be off.
 void App::lyrics_edit_open_over_reader() {
-    if (!readlyrics_track_plays()) { rd_->status = "lyrics timing: only for the track that plays -- start it with [p]"; rd_->status_warn = true; return; }
+    if (!readlyrics_track_plays()) {
+        rd_->status = "lyrics timing: only for the track that plays -- start it with [p]";
+        rd_->status_warn = true;
+        return;
+    }
     karaoke_ensure_lyrics();
     std::lock_guard<std::mutex> lk(lyrics_.mutex);
     if (!lyrics_.ready || lyrics_.path != current_.path || lyrics_.result.lines.empty()) {
@@ -491,7 +530,7 @@ std::vector<std::string> App::build_lyrics_edit_panel() const {
 
     std::vector<LyricLine> lines;
     double delay = 0.0;
-    bool translit_held = false;   // (the kanji reader is not through yet: the lyrics stay as they are, see latinize_lyrics())
+    bool translit_held = false; // (the kanji reader is not through yet: the lyrics stay as they are, see latinize_lyrics())
     {
         std::lock_guard<std::mutex> lk(lyrics_.mutex);
         lines = lyrics_.result.lines;
@@ -503,7 +542,8 @@ std::vector<std::string> App::build_lyrics_edit_panel() const {
     const double lyric_t = elapsed - delay;
     int active = 0;
     for (size_t i = 0; i < lines.size(); ++i) {
-        if (lines[i].start_time <= lyric_t) active = static_cast<int>(i); else break;
+        if (lines[i].start_time <= lyric_t) active = static_cast<int>(i);
+        else break;
     }
     auto text_at = [&](int i) { return (i >= 0 && i < static_cast<int>(lines.size())) ? lines[i].full_text : std::string(); };
 
@@ -521,10 +561,12 @@ std::vector<std::string> App::build_lyrics_edit_panel() const {
     auto leg_in = [&](const std::string& plain) {
         const std::string tx = truncate_str(plain, inner);
         const int left = std::max(0, (inner - display_width(tx)) / 2);
-        return bar + " " + border_bottom + std::string(static_cast<size_t>(left), ' ') + tx + std::string(static_cast<size_t>(std::max(0, inner - left - display_width(tx))), ' ') + R + " " + bar;
+        return bar + " " + border_bottom + std::string(static_cast<size_t>(left), ' ') + tx +
+            std::string(static_cast<size_t>(std::max(0, inner - left - display_width(tx))), ' ') + R + " " + bar;
     };
     auto leg_bot = [&](const std::string& tx) { return centred_bottom(settings_, W, tx, border_bottom); };
-    push_legend_block(out, W, border_bottom, {"[←→] -/+ 0.1 s   [↑↓] -/+ 0.5 s", "[SHIFT+←→] seek the track -/+ 5 s", "[R] reset  [ENTER] save  [ESC] cancel"}, leg_in, leg_bot);
+    push_legend_block(out, W, border_bottom, {"[←→] -/+ 0.1 s   [↑↓] -/+ 0.5 s", "[SHIFT+←→] seek the track -/+ 5 s", "[R] reset  [ENTER] save  [ESC] cancel"},
+                      leg_in, leg_bot);
     return out;
 }
 
@@ -537,7 +579,7 @@ void App::sleep_timer_cancel() {
 }
 
 void App::sleep_timer_apply(int row) {
-    player_.set_fade(1.0f);   // (whatever was armed is replaced)
+    player_.set_fade(1.0f); // (whatever was armed is replaced)
     status_line_ = sleep_->arm(row, has_track_, settings_.play_mode == 3, std::chrono::steady_clock::now());
 }
 
@@ -578,8 +620,9 @@ std::vector<std::string> App::build_sleep_timer_panel() const {
     lines.push_back(box_top("Sleep Timer", W, border));
     for (int i = 0; i < 5; ++i) {
         const bool running = sleep_->active() && sleep_->minutes() == SleepTimer::minutes_of_row(i);
-        lines.push_back(row(two(i == sleep_->menu_row, std::to_string(SleepTimer::minutes_of_row(i)) + " minutes",
-                                running ? SleepTimer::countdown(left_secs) + " left" : ""), i == sleep_->menu_row));
+        lines.push_back(row(
+            two(i == sleep_->menu_row, std::to_string(SleepTimer::minutes_of_row(i)) + " minutes", running ? SleepTimer::countdown(left_secs) + " left" : ""),
+            i == sleep_->menu_row));
     }
     lines.push_back(row(two(sleep_->menu_row == 5, "Stop after current song", sleep_->stop_after_track() ? "on" : ""), sleep_->menu_row == 5));
     lines.push_back(row(two(sleep_->menu_row == 6, "Fade out", settings_.sleep_fade ? "on" : "off"), sleep_->menu_row == 6));
@@ -597,7 +640,7 @@ std::vector<std::string> App::build_sleep_timer_panel() const {
 // ---------------------------------------------------------------------
 namespace {
 org::Tree menu_org_tree(bool book) { return book ? org::book_tree() : org::player_tree(); }
-}  // namespace
+} // namespace
 
 org::Theme App::menu_index_theme() const {
     org::Theme th;
@@ -634,7 +677,10 @@ std::string App::build_menu_index_full(int W) const {
     f << "\x1b[?25l";
     f << box_top(audiobook_ ? "AUDIO BOOK MENUS & OVERLAYS" : "MENUS & OVERLAYS", W, border) << "\n";
     for (const auto& r : rows) f << bar << " " << r << " " << bar << "\n";
-    f << box_bottom(W, "[\xe2\x86\x90\xe2\x86\x92] Neighbours  [\xe2\x86\x91] Back  [\xe2\x86\x93] In  [ENTER] Open  [SHIFT+T] Classic  [ESC / " + hotkey_text("HKeyMenus", "<") + "] Close", border_bottom);
+    f << box_bottom(W,
+                    "[\xe2\x86\x90\xe2\x86\x92] Neighbours  [\xe2\x86\x91] Back  [\xe2\x86\x93] In  [ENTER] Open  [SHIFT+T] Classic  [ESC / " +
+                        hotkey_text("HKeyMenus", "<") + "] Close",
+                    border_bottom);
     return f.str();
 }
 
@@ -645,7 +691,8 @@ std::vector<std::string> App::build_menu_index_classic_panel(int W, int& panel_w
     const std::string border = ansi_for(settings_.border_color, false);
     const std::string border_bottom = ansi_for(settings_.border_color_bottom, false);
     const std::string bar = border + settings_.box_vertical + "\x1b[0m";
-    const std::string legend = "[\xe2\x86\x91\xe2\x86\x93] Entry  [\xe2\x86\x90\xe2\x86\x92] Column  [ENTER] Open  [SHIFT+T] Tree  [ESC / " + hotkey_text("HKeyMenus", "<") + "] Close";
+    const std::string legend = "[\xe2\x86\x91\xe2\x86\x93] Entry  [\xe2\x86\x90\xe2\x86\x92] Column  [ENTER] Open  [SHIFT+T] Tree  [ESC / " +
+        hotkey_text("HKeyMenus", "<") + "] Close";
     const org::ClassicPanel pnl = org::render_classic(tree, menu_index_sel_, th, std::max(8, term_rows_ - 2 - 2), std::max(24, W - 6));
     const int inner = std::max(pnl.inner_w, std::min(W - 4, display_width(legend) + 2));
     panel_w = inner + 4;
@@ -658,30 +705,37 @@ std::vector<std::string> App::build_menu_index_classic_panel(int W, int& panel_w
 
 void App::menu_index_key(int key) {
     const bool arrow = last_key_was_arrow();
-    if (!arrow && (key == 27 || key_is("HKeyMenus", key))) { mode_ = Mode::Browse; force_redraw_ = true; return; }
+    if (!arrow && (key == 27 || key_is("HKeyMenus", key))) {
+        mode_ = Mode::Browse;
+        force_redraw_ = true;
+        return;
+    }
     const org::Tree tree = menu_org_tree(audiobook_);
     menu_index_sel_ = settings_.menu_index_classic ? org::classic_sel(tree, menu_index_sel_) : org::clamp_sel(tree, menu_index_sel_);
-    if (arrow && (key == 'A' || key == 'B' || key == 'C' || key == 'D')) {   // up: back, down: in, right / left: the neighbours
+    if (arrow && (key == 'A' || key == 'B' || key == 'C' || key == 'D')) { // up: back, down: in, right / left: the neighbours
         const int dir = key == 'A' ? 0 : key == 'B' ? 1 : key == 'D' ? 2 : 3;
         menu_index_sel_ = settings_.menu_index_classic ? org::move_classic(tree, menu_index_sel_, dir) : org::move(tree, menu_index_sel_, dir);
         return;
     }
-    if (!arrow && key == 'T') {   // SHIFT+t: the tree or the classic category boxes (the last view is kept)
+    if (!arrow && key == 'T') { // SHIFT+t: the tree or the classic category boxes (the last view is kept)
         settings_.menu_index_classic = !settings_.menu_index_classic;
         set_config_value("MenuIndexClassic", settings_.menu_index_classic ? "true" : "false");
         if (settings_.menu_index_classic) menu_index_sel_ = org::classic_sel(tree, menu_index_sel_);
-        force_redraw_ = true;   // (the tree takes the whole screen, the classic view is an overlay over the main screen)
+        force_redraw_ = true; // (the tree takes the whole screen, the classic view is an overlay over the main screen)
         return;
     }
     if (!arrow && (key == '\r' || key == '\n')) {
         const org::Node& e = tree.n[menu_index_sel_];
-        if (!e.action) { menu_index_sel_ = org::move(tree, menu_index_sel_, 1); return; }   // a group: go in
+        if (!e.action) {
+            menu_index_sel_ = org::move(tree, menu_index_sel_, 1);
+            return;
+        } // a group: go in
         const auto it = e.action[0] == '#' ? settings_.hotkeys.end() : settings_.hotkeys.find(e.action);
         mode_ = Mode::Browse;
         force_redraw_ = true;
-        if (std::strcmp(e.action, "#mdoverlay") == 0) {   // MilkDrop Overlay: the big video overlay on the MilkDrop visuals
+        if (std::strcmp(e.action, "#mdoverlay") == 0) { // MilkDrop Overlay: the big video overlay on the MilkDrop visuals
             milkdrop_overlay_open();
-        } else if (e.action[0] == '#') {   // a fixed key
+        } else if (e.action[0] == '#') { // a fixed key
             handle_key(static_cast<unsigned char>(e.fallback[0]));
         } else if (it != settings_.hotkeys.end()) {
             const int k = hotkey_string_to_key(it->second);
@@ -706,8 +760,7 @@ std::vector<std::string> App::build_clear_queue_panel() const {
     auto centred = [&](const std::string& plain) {
         const int fill = std::max(0, inner - display_width(plain));
         const int left = fill / 2;
-        return bar + " " + std::string(static_cast<size_t>(left), ' ') + plain +
-               std::string(static_cast<size_t>(fill - left), ' ') + " " + bar;
+        return bar + " " + std::string(static_cast<size_t>(left), ' ') + plain + std::string(static_cast<size_t>(fill - left), ' ') + " " + bar;
     };
 
     const size_t n = queue_.size();
@@ -715,11 +768,8 @@ std::vector<std::string> App::build_clear_queue_panel() const {
     const int btn_w = display_width(yes) + display_width(gap) + display_width(no);
     const int fill = std::max(0, inner - btn_w);
     const int left = fill / 2;
-    const std::string buttons =
-        bar + " " + std::string(static_cast<size_t>(left), ' ') +
-        (clear_queue_choice_ == 0 ? HI + yes + R : yes) + gap +
-        (clear_queue_choice_ == 1 ? HI + no + R : no) +
-        std::string(static_cast<size_t>(fill - left), ' ') + " " + bar;
+    const std::string buttons = bar + " " + std::string(static_cast<size_t>(left), ' ') + (clear_queue_choice_ == 0 ? HI + yes + R : yes) + gap +
+        (clear_queue_choice_ == 1 ? HI + no + R : no) + std::string(static_cast<size_t>(fill - left), ' ') + " " + bar;
 
     std::vector<std::string> lines;
     lines.push_back(box_top("Clear Queue", W, border));
@@ -748,7 +798,7 @@ std::vector<std::string> App::build_queue_to_playlist_panel() const {
     int skipped = 0;
     const int n = qtp_->track ? 1 : static_cast<int>(queue_local_tracks(skipped).size());
     std::vector<std::string> lines;
-    if (qtp_->stage == 2) {   // SHIFT+a, a new playlist: its name
+    if (qtp_->stage == 2) { // SHIFT+a, a new playlist: its name
         lines.push_back(box_top("New playlist", W, border));
         lines.push_back(row(""));
         lines.push_back(row("Add \"" + atp_track_.title + "\" to a new playlist."));
@@ -757,7 +807,8 @@ std::vector<std::string> App::build_queue_to_playlist_panel() const {
             const std::string prefix = "Name: ";
             const int field_w = std::max(1, inner - static_cast<int>(prefix.size()));
             const bool typed = !qtp_->new_name.empty();
-            EditPaint p = paint_edit_field(qtp_->new_name, edit_caret_, edit_anchor_, field_w, typed ? search_sgr(settings_) : search_idle_sgr(settings_), true);
+            EditPaint p =
+                paint_edit_field(qtp_->new_name, edit_caret_, edit_anchor_, field_w, typed ? search_sgr(settings_) : search_idle_sgr(settings_), true);
             lines.push_back(box_line_field(prefix, search_run(settings_, p.s, typed), p.cols, W, border, search_idle_sgr(settings_)));
         }
         lines.push_back(row(""));
@@ -775,10 +826,10 @@ std::vector<std::string> App::build_queue_to_playlist_panel() const {
         lines.push_back(box_top(qtp_->track ? "Track to playlist" : "Queue to playlist", W, border));
         lines.push_back(centred(""));
         lines.push_back(centred(qtp_->track ? truncate_str("Add \"" + atp_track_.title + "\" to:", inner)
-                                           : "Add the " + std::to_string(n) + " track" + (n == 1 ? "" : "s") + " of the queue to:"));
+                                            : "Add the " + std::to_string(n) + " track" + (n == 1 ? "" : "s") + " of the queue to:"));
         lines.push_back(centred(""));
-        lines.push_back(bar + " " + std::string(static_cast<size_t>(fill / 2), ' ') + (qtp_->choice == 0 ? HI + a + R : a) + gap
-                        + (qtp_->choice == 1 ? HI + b + R : b) + std::string(static_cast<size_t>(fill - fill / 2), ' ') + " " + bar);
+        lines.push_back(bar + " " + std::string(static_cast<size_t>(fill / 2), ' ') + (qtp_->choice == 0 ? HI + a + R : a) + gap +
+                        (qtp_->choice == 1 ? HI + b + R : b) + std::string(static_cast<size_t>(fill - fill / 2), ' ') + " " + bar);
         lines.push_back(centred(""));
         lines.push_back(box_bottom(W, "[n / e]  [ENTER] choose  [ESC] Close", border_bottom));
         return lines;
@@ -795,15 +846,21 @@ std::vector<std::string> App::build_queue_to_playlist_panel() const {
     const int scroll = std::clamp(qtp_->selected - kQtpListRows / 2, 0, std::max(0, total - kQtpListRows));
     for (int r = 0; r < kQtpListRows; ++r) {
         const int idx = scroll + r;
-        if (idx >= total) { lines.push_back(row(total == 0 && r == 0 ? "(no saved playlists match)" : "")); continue; }
+        if (idx >= total) {
+            lines.push_back(row(total == 0 && r == 0 ? "(no saved playlists match)" : ""));
+            continue;
+        }
         const std::string cnt = std::to_string(qtp_->view[static_cast<size_t>(idx)].track_count) + " tracks";
         const int name_w = std::max(1, inner - display_width(cnt) - 2);
         std::string content = pad_right(truncate_str(qtp_->view[static_cast<size_t>(idx)].name, name_w), name_w) + "  " + cnt;
         content = pad_right(truncate_str(content, inner), inner);
-        if (idx == qtp_->selected) lines.push_back(bar + " " + cursor_sgr(settings_.list_cursor_color, settings_.list_cursor_bg_color) + content + R + " " + bar);
+        if (idx == qtp_->selected)
+            lines.push_back(bar + " " + cursor_sgr(settings_.list_cursor_color, settings_.list_cursor_bg_color) + content + R + " " + bar);
         else lines.push_back(bar + " " + content + " " + bar);
     }
-    lines.push_back(box_bottom(W, total > kQtpListRows ? std::to_string(total) + " playlists  [\u2191\u2193] [ENTER] Add  [ESC] Back" : "[\u2191\u2193] [ENTER] Add  [ESC] Back", border_bottom));
+    lines.push_back(box_bottom(
+        W, total > kQtpListRows ? std::to_string(total) + " playlists  [\u2191\u2193] [ENTER] Add  [ESC] Back" : "[\u2191\u2193] [ENTER] Add  [ESC] Back",
+        border_bottom));
     return lines;
 }
 
@@ -818,13 +875,15 @@ std::vector<std::string> App::build_update_panel() const {
         const std::string t = truncate_str(plain, inner);
         return bar + " " + t + std::string(static_cast<size_t>(std::max(0, inner - display_width(t))), ' ') + " " + bar;
     };
-    if (update_kind_ == 1) {   // an old yt-dlp (ytdlp_update.h)
+    if (update_kind_ == 1) { // an old yt-dlp (ytdlp_update.h)
         std::vector<std::string> out;
         out.push_back(box_top("Old yt-dlp", W, border));
         out.push_back(row(""));
         for (const std::string& l : wrap_lines(update_note_, inner, 12)) out.push_back(row(l));
         out.push_back(row(""));
-        for (const std::string& l : wrap_lines("[u] runs the update now (yt-dlp -U, or pip for a pip copy; no administrator rights; a copy that a package manager owns is left alone and the answer names its command).", inner, 6))
+        for (const std::string& l : wrap_lines("[u] runs the update now (yt-dlp -U, or pip for a pip copy; no administrator rights; a copy that a package "
+                                               "manager owns is left alone and the answer names its command).",
+                                               inner, 6))
             out.push_back(row(l));
         out.push_back(row(""));
         out.push_back(box_bottom(W, "[ESC] Close  [u] Update  [o] Releases", border_bottom));
@@ -842,10 +901,15 @@ std::vector<std::string> App::build_update_panel() const {
     lines.push_back(row(""));
     lines.push_back(row(shown_url));
     lines.push_back(row(""));
-    for (const std::string& l : wrap_lines("Your configuration stays the same when you update by installing the newer version. New commands get their default key; if you already use that key for something else, yours is kept and the new command is left unbound (set it under Settings > REFERENCE).", inner, 6))
+    for (const std::string& l :
+         wrap_lines("Your configuration stays the same when you update by installing the newer version. New commands get their default key; if you already use "
+                    "that key for something else, yours is kept and the new command is left unbound (set it under Settings > REFERENCE).",
+                    inner, 6))
         lines.push_back(row(l));
     lines.push_back(row(""));
-    for (const std::string& l : wrap_lines("Note for those using portable versions: unzip the new version over the old folder, or copy your data folder into the new one, and keep portable.txt next to the launcher. Without portable.txt your configs are not found.", inner, 6))
+    for (const std::string& l : wrap_lines("Note for those using portable versions: unzip the new version over the old folder, or copy your data folder into "
+                                           "the new one, and keep portable.txt next to the launcher. Without portable.txt your configs are not found.",
+                                           inner, 6))
         lines.push_back(row(l));
     lines.push_back(row(""));
     lines.push_back(box_bottom(W, "[ESC] Close  [o] Go to release", border_bottom));
@@ -854,8 +918,8 @@ std::vector<std::string> App::build_update_panel() const {
 
 std::vector<std::string> App::build_retry_lyrics_panel() const {
     const int W = kRetryLyricsPanelWidth; // 62, matches the reference design
-    const int label_w = 14;               // left label column, blank on box top/bottom rows
-    const int box_w = W - 2 - label_w;    // 46 -- nested input box width
+    const int label_w = 14; // left label column, blank on box top/bottom rows
+    const int box_w = W - 2 - label_w; // 46 -- nested input box width
     std::string border = ansi_for(settings_.border_color, false);
     std::string obar = border.empty() ? settings_.box_vertical : (border + settings_.box_vertical + "\x1b[0m");
     auto wrap = [&](const std::string& left, const std::string& right) { return obar + left + right + obar; };
@@ -869,11 +933,10 @@ std::vector<std::string> App::build_retry_lyrics_panel() const {
     // actively editing an empty field, show just the cursor rather than
     // the placeholder text glued to it (which would otherwise look like
     // "NOT SELECTED" was real, already-typed content).
-    auto text_field = [&](RLField f, const std::string& lbl, const std::string& value,
-                           const std::string& placeholder, std::vector<std::string>& out) {
+    auto text_field = [&](RLField f, const std::string& lbl, const std::string& value, const std::string& placeholder, std::vector<std::string>& out) {
         out.push_back(wrap(blank_label(), box_top("", box_w, border)));
         bool focused = (rl_->focus == f);
-        if (focused) {   // caret, marked range and block cursor from the shared single-line editor
+        if (focused) { // caret, marked range and block cursor from the shared single-line editor
             const bool mine = edit_owner_ == rl_owner(f);
             const size_t cc = mine ? std::min(edit_caret_, value.size()) : value.size();
             const size_t aa = mine ? std::min(edit_anchor_, value.size()) : value.size();
@@ -916,7 +979,10 @@ std::vector<std::string> App::build_retry_lyrics_panel() const {
         int focus_start = -1, focus_len = 0;
         for (const auto& [f, checked, word] : opts) {
             std::string s = opt_plain(checked, word);
-            if (rl_->focus == f) { focus_start = static_cast<int>(plain.size()); focus_len = static_cast<int>(s.size()); }
+            if (rl_->focus == f) {
+                focus_start = static_cast<int>(plain.size());
+                focus_len = static_cast<int>(s.size());
+            }
             plain += s;
             plain += " ";
         }
@@ -928,13 +994,13 @@ std::vector<std::string> App::build_retry_lyrics_panel() const {
         return padded;
     };
     lines.push_back(wrap(label("TYPE"),
-        type_row({{RLField::TypeReverb, rl_->reverb, "reverb"},
-                  {RLField::TypeSlowed, rl_->slowed, "slowed"},
-                  {RLField::TypeUltraSlowed, rl_->ultra_slowed, "ultra slowed"}})));
+                         type_row({{RLField::TypeReverb, rl_->reverb, "reverb"},
+                                   {RLField::TypeSlowed, rl_->slowed, "slowed"},
+                                   {RLField::TypeUltraSlowed, rl_->ultra_slowed, "ultra slowed"}})));
     lines.push_back(wrap(blank_label(),
-        type_row({{RLField::TypeSpedup, rl_->spedup, "spedup"},
-                  {RLField::TypeRemix, rl_->remix, "remix"},
-                  {RLField::TypeOther, rl_->other, "other /pls specify"}})));
+                         type_row({{RLField::TypeSpedup, rl_->spedup, "spedup"},
+                                   {RLField::TypeRemix, rl_->remix, "remix"},
+                                   {RLField::TypeOther, rl_->other, "other /pls specify"}})));
 
     // REMIX / OTHER: only present while their TYPE toggle is on (the panel grows and shrinks with them).
     if (rl_->remix) text_field(RLField::RemixText, "REMIX", rl_->remix_text, "NOT SELECTED", lines);
@@ -955,19 +1021,18 @@ std::vector<std::string> App::build_retry_lyrics_panel() const {
         } else {
             const std::string leg = legend_sgr(settings_);
             lines.push_back(note_row(leg, "[ENTER] fetches again; the lyrics in use are kept as an"));
-            lines.push_back(note_row(leg, settings_.lyrics_on() ? "older version, so saved timing is never overwritten."
-                                                               : "older version. Lyrics engine is off: see karaoke / READ LYRICS."));
+            lines.push_back(note_row(leg,
+                                     settings_.lyrics_on() ? "older version, so saved timing is never overwritten."
+                                                           : "older version. Lyrics engine is off: see karaoke / READ LYRICS."));
         }
     }
 
-    lines.push_back(obar + std::string(W - 2, ' ') + obar);   // the one empty line between the note and the list
+    lines.push_back(obar + std::string(W - 2, ' ') + obar); // the one empty line between the note and the list
     // --- the versions (below the note): lyrics written into the file, the fetched copy in use and the older ones a refetch put aside.
     // Three rows are shown; with more versions the list scrolls (arrows at the right edge say which way). ---
     {
         const int inner = W - 2;
-        auto heading = [&](const std::string& text) {
-            return obar + border + pad_right(" " + text, inner) + "\x1b[0m" + obar;
-        };
+        auto heading = [&](const std::string& text) { return obar + border + pad_right(" " + text, inner) + "\x1b[0m" + obar; };
         lines.push_back(heading("LYRICS IN USE"));
         constexpr int kShown = 3;
         const int n = static_cast<int>(rl_->versions.size());
@@ -988,8 +1053,9 @@ std::vector<std::string> App::build_retry_lyrics_panel() const {
         }
     }
 
-    lines.push_back(box_bottom(W, rl_->confirm_delete ? "[y] delete  [n] keep" : "[SPACE] choose  [d] delete  [CTRL+n] Add manually  [ENTER] Refetch  [ESC] cancel", border));
+    lines.push_back(box_bottom(
+        W, rl_->confirm_delete ? "[y] delete  [n] keep" : "[SPACE] choose  [d] delete  [CTRL+n] Add manually  [ENTER] Refetch  [ESC] cancel", border));
     return lines;
 }
 
-} // namespace muisc
+} // namespace mousiki

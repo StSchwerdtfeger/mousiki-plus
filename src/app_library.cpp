@@ -64,7 +64,7 @@
 #include <mach-o/dyld.h>
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 // ---------------------------------------------------------------------
 // Search / list state
@@ -115,8 +115,7 @@ std::string App::playlist_row_label(const fs::path& path, const std::string& fil
     return filename_title;
 }
 
-std::string App::marquee_or_truncate(const std::string& text, int width, int row_idx,
-                                      int& tracked_idx, std::chrono::steady_clock::time_point& since) const {
+std::string App::marquee_or_truncate(const std::string& text, int width, int row_idx, int& tracked_idx, std::chrono::steady_clock::time_point& since) const {
     if (row_idx != tracked_idx) {
         tracked_idx = row_idx;
         since = std::chrono::steady_clock::now();
@@ -180,8 +179,7 @@ std::vector<uint32_t> App::filter_and_rank_local_ids(const std::string& raw_quer
     const PreparedQuery pq = prepare_query(query);
     // (the scan is shared between a few threads for a large library; the result is in the order of the list, as with one thread)
     std::vector<std::pair<double, uint32_t>> scored = score_library(search_.idx, pq, scope);
-    std::stable_sort(scored.begin(), scored.end(),
-                      [](const auto& a, const auto& b) { return a.first > b.first; });
+    std::stable_sort(scored.begin(), scored.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
 
     std::vector<uint32_t> result;
     result.reserve(scored.size());
@@ -214,7 +212,9 @@ void App::lib_filters_sync() {
     std::vector<LibFilterEntry> next;
     for (const LibFilterDef& d : load_lib_filters()) {
         LibFilterEntry e;
-        e.name = d.name; e.query = d.query; e.permanent = true;
+        e.name = d.name;
+        e.query = d.query;
+        e.permanent = true;
         parse_lib_filter(e.query, e.terms);
         e.needs_genre = lib_filter_needs_genre(e.terms);
         next.push_back(std::move(e));
@@ -230,7 +230,8 @@ void App::lib_filters_sync() {
 
 const App::LibFilterEntry* App::lib_filter_find(const std::string& name) const {
     const std::string k = ascii_lower_str(name);
-    for (const auto& e : lib_filters_) if (ascii_lower_str(e.name) == k) return &e;
+    for (const auto& e : lib_filters_)
+        if (ascii_lower_str(e.name) == k) return &e;
     return nullptr;
 }
 
@@ -243,7 +244,10 @@ bool App::lib_filter_keep(const LibFilterEntry& f, const LocalTrack& t, const Ro
     }
     r.title = normalize_for_search(rm && !rm->title.empty() ? rm->title : t.title);
     r.artist = normalize_for_search(rm && !rm->artist.empty() ? rm->artist : t.folder_artist);
-    if (rm) { r.album = normalize_for_search(rm->album); r.year = rm->year; }
+    if (rm) {
+        r.album = normalize_for_search(rm->album);
+        r.year = rm->year;
+    }
     const fs::path& p = t.path;
     r.path = normalize_for_search(path_utf8(p));
     r.file = normalize_for_search(path_utf8(p.stem()));
@@ -270,12 +274,21 @@ void App::cycle_local_sort() {
     int cur = local_sort_mode_;
     if (cur == kSortFilter) {
         cur = -1;
-        for (size_t i = 0; i < lib_filters_.size(); ++i) if (ascii_lower_str(lib_filters_[i].name) == ascii_lower_str(lib_filter_active_)) cur = base + static_cast<int>(i);
+        for (size_t i = 0; i < lib_filters_.size(); ++i)
+            if (ascii_lower_str(lib_filters_[i].name) == ascii_lower_str(lib_filter_active_)) cur = base + static_cast<int>(i);
     }
     const int next = (cur + 1) % total;
-    if (next < base) { local_sort_mode_ = next; lib_filter_active_.clear(); }
-    else { local_sort_mode_ = kSortFilter; lib_filter_active_ = lib_filters_[static_cast<size_t>(next - base)].name; }
-    if (local_sort_mode_ == 3) { std::lock_guard<std::mutex> lk(added_time_mutex_); added_time_cache_.clear(); }   // fresh times each time the mode is chosen
+    if (next < base) {
+        local_sort_mode_ = next;
+        lib_filter_active_.clear();
+    } else {
+        local_sort_mode_ = kSortFilter;
+        lib_filter_active_ = lib_filters_[static_cast<size_t>(next - base)].name;
+    }
+    if (local_sort_mode_ == 3) {
+        std::lock_guard<std::mutex> lk(added_time_mutex_);
+        added_time_cache_.clear();
+    }   // fresh times each time the mode is chosen
     refresh_local_view();
     log_event("list: " + local_sort_label());
 }
@@ -307,8 +320,7 @@ void App::apply_local_sort(std::vector<uint32_t>& ids) const {
             const LocalTrack& t = all_local_tracks_[ids[i]];
             keyed.emplace_back(ascii_lower_str(list_row_title(t.path, t.title)), i);
         }
-        std::stable_sort(keyed.begin(), keyed.end(),
-                         [](const auto& a, const auto& b) { return a.first < b.first; });
+        std::stable_sort(keyed.begin(), keyed.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
         std::vector<uint32_t> sorted;
         sorted.reserve(ids.size());
         for (const auto& k : keyed) sorted.push_back(ids[k.second]);
@@ -322,8 +334,7 @@ void App::apply_local_sort(std::vector<uint32_t>& ids) const {
             };
             return ascii_lower_str(artist_of(all_local_tracks_[ia])) < ascii_lower_str(artist_of(all_local_tracks_[ib]));
         });
-    }
-    else if (local_sort_mode_ == 3) {
+    } else if (local_sort_mode_ == 3) {
         // Newest first: the time a file arrived (file_added_time(): later of modification and creation / change time, so
         // a file that was copied or downloaded into the library counts from then). Looked up once per file and kept
         // until the next rescan, because this runs again every time background tags re-filter the list.
@@ -348,7 +359,10 @@ void App::apply_local_sort(std::vector<uint32_t>& ids) const {
 // The pairing of a video with a track: an audio file of the same name in the same folder, or a link made by hand ([ Video Option ], a download).
 bool App::video_is_paired(const fs::path& video) const {
     if (!paired_ok_ || paired_n_ != all_local_tracks_.size() || paired_rev_ != video_rev_) {
-        auto lower = [](std::string t) { for (auto& c : t) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c))); return t; };
+        auto lower = [](std::string t) {
+            for (auto& c : t) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            return t;
+        };
         std::unordered_set<std::string> audio_keys;
         std::unordered_set<std::string> tracks;
         for (const LocalTrack& t : all_local_tracks_) {
@@ -360,15 +374,24 @@ bool App::video_is_paired(const fs::path& video) const {
         paired_song_.clear();
         std::unordered_map<std::string, std::string> audio_of_key;
         for (const LocalTrack& t : all_local_tracks_)
-            if (!LocalSource::is_video_file(t.path)) audio_of_key.emplace(lower(path_utf8(t.path.parent_path())) + "/" + lower(path_utf8(t.path.stem())), path_utf8(t.path));
+            if (!LocalSource::is_video_file(t.path))
+                audio_of_key.emplace(lower(path_utf8(t.path.parent_path())) + "/" + lower(path_utf8(t.path.stem())), path_utf8(t.path));
         for (const LocalTrack& t : all_local_tracks_) {
             if (!LocalSource::is_video_file(t.path)) continue;
             const auto it = audio_of_key.find(lower(path_utf8(t.path.parent_path())) + "/" + lower(path_utf8(t.path.stem())));
-            if (it != audio_of_key.end()) { paired_videos_.insert(path_utf8(t.path)); paired_song_[path_utf8(t.path)] = it->second; }
+            if (it != audio_of_key.end()) {
+                paired_videos_.insert(path_utf8(t.path));
+                paired_song_[path_utf8(t.path)] = it->second;
+            }
         }
         for (const auto& kv : VideoLinks::get().all())   // track -> video, made by hand
-            if (kv.second != "-" && tracks.count(kv.first)) { paired_videos_.insert(kv.second); paired_song_[kv.second] = kv.first; }
-        paired_n_ = all_local_tracks_.size(); paired_rev_ = video_rev_; paired_ok_ = true;
+            if (kv.second != "-" && tracks.count(kv.first)) {
+                paired_videos_.insert(kv.second);
+                paired_song_[kv.second] = kv.first;
+            }
+        paired_n_ = all_local_tracks_.size();
+        paired_rev_ = video_rev_;
+        paired_ok_ = true;
     }
     return paired_videos_.count(path_utf8(video)) > 0;
 }
@@ -406,7 +429,12 @@ bool App::queue_pair_filter(QueueItem& item, std::string* note) const {
     item.local_path = song;   // the song plays with its video
     item.from_video = true;
     item.title = clean_tag_text(path_utf8(song.stem()));
-    for (const LocalTrack& t : all_local_tracks_) if (t.path == song) { item.title = t.title; item.artist = t.folder_artist; break; }
+    for (const LocalTrack& t : all_local_tracks_)
+        if (t.path == song) {
+            item.title = t.title;
+            item.artist = t.folder_artist;
+            break;
+        }
     return true;
 }
 
@@ -418,8 +446,10 @@ void App::queue_merge_pairs() {
     std::vector<QueueItem> out;
     out.reserve(queue_.size());
     auto queued_song = [&](const fs::path& song) {
-        for (const QueueItem& q : out) if (q.is_local && q.local_path == song) return true;
-        for (const QueueItem& q : queue_) if (q.is_local && q.local_path == song) return true;
+        for (const QueueItem& q : out)
+            if (q.is_local && q.local_path == song) return true;
+        for (const QueueItem& q : queue_)
+            if (q.is_local && q.local_path == song) return true;
         return false;
     };
     for (QueueItem q : queue_) {   // (copies: nothing of queue_ is touched unless something changed)
@@ -431,7 +461,12 @@ void App::queue_merge_pairs() {
                 q.local_path = song;
                 q.from_video = true;
                 q.title = clean_tag_text(path_utf8(song.stem()));
-                for (const LocalTrack& t : all_local_tracks_) if (t.path == song) { q.title = t.title; q.artist = t.folder_artist; break; }
+                for (const LocalTrack& t : all_local_tracks_)
+                    if (t.path == song) {
+                        q.title = t.title;
+                        q.artist = t.folder_artist;
+                        break;
+                    }
             }
         }
         out.push_back(std::move(q));
@@ -446,19 +481,23 @@ void App::queue_merge_pairs() {
 
 void App::apply_media_view(std::vector<uint32_t>& ids, int view) const {
     if (view == 1) return;
-    ids.erase(std::remove_if(ids.begin(), ids.end(), [&](uint32_t i) {
-        const LocalTrack& t = all_local_tracks_[i];
-        if (!LocalSource::is_video_file(t.path)) return view == 2;
-        return view == 2 ? false : video_is_paired(t.path);
-    }), ids.end());
+    ids.erase(std::remove_if(ids.begin(), ids.end(),
+                             [&](uint32_t i) {
+                                 const LocalTrack& t = all_local_tracks_[i];
+                                 if (!LocalSource::is_video_file(t.path)) return view == 2;
+                                 return view == 2 ? false : video_is_paired(t.path);
+                             }),
+              ids.end());
 }
 
 void App::apply_media_view(std::vector<LocalTrack>& v, int view) const {
     if (view == 1) return;
-    v.erase(std::remove_if(v.begin(), v.end(), [&](const LocalTrack& t) {
-        if (!LocalSource::is_video_file(t.path)) return view == 2;
-        return view == 2 ? false : video_is_paired(t.path);
-    }), v.end());
+    v.erase(std::remove_if(v.begin(), v.end(),
+                           [&](const LocalTrack& t) {
+                               if (!LocalSource::is_video_file(t.path)) return view == 2;
+                               return view == 2 ? false : video_is_paired(t.path);
+                           }),
+            v.end());
 }
 
 // Takes a "v:" / "x:" (with or without a leading "/") off the front of `query`. Returns the view of the list: v: video, x: video + audio; else the
@@ -489,11 +528,13 @@ std::vector<uint32_t> App::filter_and_rank_local_view_ids(const std::string& que
     if (local_sort_mode_ == kSortFilter) {   // SHIFT+t's library filters
         if (const LibFilterEntry* f = lib_filter_find(lib_filter_active_)) {
             std::lock_guard<std::mutex> lk(row_meta_mutex_);
-            view.erase(std::remove_if(view.begin(), view.end(), [&](uint32_t i) {
-                const LocalTrack& t = all_local_tracks_[i];
-                auto it = row_meta_cache_.find(path_utf8(t.path));
-                return !lib_filter_keep(*f, t, it == row_meta_cache_.end() ? nullptr : &it->second);
-            }), view.end());
+            view.erase(std::remove_if(view.begin(), view.end(),
+                                      [&](uint32_t i) {
+                                          const LocalTrack& t = all_local_tracks_[i];
+                                          auto it = row_meta_cache_.find(path_utf8(t.path));
+                                          return !lib_filter_keep(*f, t, it == row_meta_cache_.end() ? nullptr : &it->second);
+                                      }),
+                       view.end());
         }
     }
     if (folder_filter_.empty()) return view;
@@ -514,7 +555,10 @@ std::vector<LocalTrack> App::filter_and_rank_local_view(const std::string& query
 }
 
 void App::refresh_local_view() {
-    if (audiobook_) { book_refresh_view(); return; }   // (the audio book player has no track list, only the books)
+    if (audiobook_) {
+        book_refresh_view();
+        return;
+    }   // (the audio book player has no track list, only the books)
     local_view_ = filter_and_rank_local_view_ids(last_local_query_);
     selected_ = 0;
     scroll_ = 0;
@@ -532,7 +576,10 @@ void App::resort_local_view_keep_selection() {
     selected_ = 0;
     if (had) {
         for (size_t i = 0; i < local_view_.size(); ++i)
-            if (local_view_[i].path == prev) { selected_ = static_cast<int>(i); break; }
+            if (local_view_[i].path == prev) {
+                selected_ = static_cast<int>(i);
+                break;
+            }
     }
     scroll_ = std::max(0, selected_ - list_nav_rows() / 2);
     if (scroll_ > selected_) scroll_ = selected_;
@@ -616,13 +663,15 @@ std::vector<std::string> App::library_roots() const {
 }
 
 void App::rescan_library() {
-    { std::lock_guard<std::mutex> lk(added_time_mutex_); added_time_cache_.clear(); }   // "recently added" sort: files may have arrived
+    {
+        std::lock_guard<std::mutex> lk(added_time_mutex_);
+        added_time_cache_.clear();
+    }   // "recently added" sort: files may have arrived
     // Keep the streamed-track cache folder in the list even if the edit
     // happened to drop it, for the same reason the constructor injects it
     // at all: downloaded songs belong in the local view.
     std::string cache_dir_str = path_utf8(cache_.cache_dir());
-    if (!audiobook_ && std::find(settings_.local_music_paths.begin(), settings_.local_music_paths.end(), cache_dir_str)
-        == settings_.local_music_paths.end()) {
+    if (!audiobook_ && std::find(settings_.local_music_paths.begin(), settings_.local_music_paths.end(), cache_dir_str) == settings_.local_music_paths.end()) {
         settings_.local_music_paths.push_back(cache_dir_str);
     }
     // And the configured download folder, for the same reason: whatever
@@ -630,9 +679,8 @@ void App::rescan_library() {
     // line, which is what the DOWNLOAD PATH setting promises. Skipped
     // while it is still the default -- that IS the cache dir just above.
     std::string download_dir_str = path_utf8(cache_.download_dir());
-    if (!audiobook_ && download_dir_str != cache_dir_str
-        && std::find(settings_.local_music_paths.begin(), settings_.local_music_paths.end(), download_dir_str)
-               == settings_.local_music_paths.end()) {
+    if (!audiobook_ && download_dir_str != cache_dir_str &&
+        std::find(settings_.local_music_paths.begin(), settings_.local_music_paths.end(), download_dir_str) == settings_.local_music_paths.end()) {
         settings_.local_music_paths.push_back(download_dir_str);
     }
 
@@ -652,7 +700,8 @@ void App::rescan_library() {
         std::vector<std::string> songs, vids;
         bool broken = false;
         std::error_code ec;
-        for (const auto& kv : VideoLinks::get().all()) if (!fs::exists(path_from_utf8(kv.second), ec)) broken = true;
+        for (const auto& kv : VideoLinks::get().all())
+            if (!fs::exists(path_from_utf8(kv.second), ec)) broken = true;
         std::vector<LocalTrack> scanned;
         const std::vector<LocalTrack>* src = &all_local_tracks_;
         if (broken && !settings_.video_mode) {   // (the library list holds no videos while the Video mode is off: look at the folders once)
@@ -665,16 +714,23 @@ void App::rescan_library() {
         for (const auto& t : *src) (LocalSource::is_video_file(t.path) ? vids : songs).push_back(path_utf8(t.path));
         const int a = VideoLinks::get().mend(vids);
         const int b = VideoLinks::get().mend_tracks(songs);
-        if (a + b > 0) { video_for_track_.clear(); ++video_rev_; ConsoleLog::instance().log_basic("video connections: " + std::to_string(a) + " moved video(s) and " + std::to_string(b) + " moved song(s) found again by file name"); }
+        if (a + b > 0) {
+            video_for_track_.clear();
+            ++video_rev_;
+            ConsoleLog::instance().log_basic("video connections: " + std::to_string(a) + " moved video(s) and " + std::to_string(b) +
+                                             " moved song(s) found again by file name");
+        }
     }
-    if (!audiobook_) {   // what is kept per file path (a track's own style and options, the plays of the history) follows a file that was moved outside Mousiki
+    if (!audiobook_) { // what is kept per file path (a track's own style and options, the plays of the history) follows a file that was moved outside Mousiki
         std::vector<std::string> existing;
         existing.reserve(all_local_tracks_.size());
         for (const auto& t : all_local_tracks_) existing.push_back(path_utf8(t.path));
         const int a = cover_store_mend_tracks(existing);
         const int b = history_.mend_ids(existing);
-        if (a + b > 0) ConsoleLog::instance().log_basic("moved files found again by file name: " + std::to_string(a) + " track style(s) / options, " + std::to_string(b) + " title(s) of the listening history");
-        record_file_prints();   // (after the mending: the files that have data of their own, as they are now)
+        if (a + b > 0)
+            ConsoleLog::instance().log_basic("moved files found again by file name: " + std::to_string(a) + " track style(s) / options, " + std::to_string(b) +
+                                             " title(s) of the listening history");
+        record_file_prints(); // (after the mending: the files that have data of their own, as they are now)
     }
     scanned_book_path_ = settings_.audiobook_path;
     rebuild_local_copy_index();
@@ -699,8 +755,11 @@ void App::update_live_search_preview() {
     while (!buf.empty() && buf.front() == ' ') buf.erase(buf.begin());
     while (!buf.empty() && buf.back() == ' ') buf.pop_back();
 
-    if (cli_in_search() || cs_in_search()) {   // "c:" is the command line, "cs:" the search of the scripts: the list stays as it was before the search was opened
-        if (cs_in_search()) { cliov_->filter = cli::trim(buf.substr(buf.find(':') + 1)); cliov_refresh(); }
+    if (cli_in_search() || cs_in_search()) { // "c:" is the command line, "cs:" the search of the scripts: the list stays as it was before the search was opened
+        if (cs_in_search()) {
+            cliov_->filter = cli::trim(buf.substr(buf.find(':') + 1));
+            cliov_refresh();
+        }
         list_source_ = pre_search_list_source_;
         if (audiobook_) folder_view_ = filter_folders(last_folder_query_);
         else local_view_ = filter_and_rank_local_view_ids(pre_search_local_query_);
@@ -708,7 +767,7 @@ void App::update_live_search_preview() {
         scroll_ = 0;
         return;
     }
-    if (audiobook_) {   // the audio book player only searches its books (the folders): plain words, an "f:" in front is allowed
+    if (audiobook_) { // the audio book player only searches its books (the folders): plain words, an "f:" in front is allowed
         std::string q = buf;
         if (q.size() >= 2 && ascii_lower_str(q.substr(0, 2)) == "f:") q = q.substr(2);
         while (!q.empty() && q.front() == ' ') q.erase(q.begin());
@@ -719,7 +778,8 @@ void App::update_live_search_preview() {
         return;
     }
     size_t plen = 0;
-    if (online_prefix(buf, plen) >= 0 || (buf.size() >= 3 && ascii_lower_str(buf.substr(0, 3)) == "yv:")) {   // online (and "yv:", the video search): nothing until ENTER
+    if (online_prefix(buf, plen) >= 0 ||
+        (buf.size() >= 3 && ascii_lower_str(buf.substr(0, 3)) == "yv:")) { // online (and "yv:", the video search): nothing until ENTER
         list_source_ = pre_search_list_source_;
         local_view_ = filter_and_rank_local_view_ids(pre_search_local_query_);
         selected_ = 0;
@@ -763,7 +823,7 @@ void App::submit_search() {
     while (!buf.empty() && buf.front() == ' ') buf.erase(buf.begin());
     while (!buf.empty() && buf.back() == ' ') buf.pop_back();
 
-    if (audiobook_) {   // search the books (see update_live_search_preview())
+    if (audiobook_) { // search the books (see update_live_search_preview())
         std::string q = buf;
         if (q.size() >= 2 && ascii_lower_str(q.substr(0, 2)) == "f:") q = q.substr(2);
         while (!q.empty() && q.front() == ' ') q.erase(q.begin());
@@ -775,13 +835,13 @@ void App::submit_search() {
         return;
     }
     size_t plen = 0;
-    if (buf.size() >= 3 && ascii_lower_str(buf.substr(0, 3)) == "yv:") {   // /yv: search videos on YouTube (SEARCH YT) to download
+    if (buf.size() >= 3 && ascii_lower_str(buf.substr(0, 3)) == "yv:") { // /yv: search videos on YouTube (SEARCH YT) to download
         std::string query = buf.substr(3);
         while (!query.empty() && query.front() == ' ') query.erase(query.begin());
         video_search_open(query);
         return;
     }
-    if (const int src = online_prefix(buf, plen); src >= 0) {   // y: YouTube, sc: SoundCloud, b: Bandcamp
+    if (const int src = online_prefix(buf, plen); src >= 0) { // y: YouTube, sc: SoundCloud, b: Bandcamp
         std::string query = buf.substr(plen);
         while (!query.empty() && query.front() == ' ') query.erase(query.begin());
         last_online_query_ = query;
@@ -797,7 +857,7 @@ void App::submit_search() {
         while (!query.empty() && query.front() == ' ') query.erase(query.begin());
         last_playlist_query_ = query;
         list_source_ = ListSource::Playlist;
-        qst_.focus = false;   // the saved playlists pane takes the focus, also when the queue had it before
+        qst_.focus = false; // the saved playlists pane takes the focus, also when the queue had it before
         playlist_->view = filter_playlists(query);
         selected_ = 0;
         scroll_ = 0;
@@ -844,8 +904,12 @@ std::vector<FolderSummary> App::filter_folders(const std::string& query) const {
     {
         std::string cur;
         for (char c : query) {
-            if (c == ' ') { if (!cur.empty()) { words.push_back(cur); cur.clear(); } }
-            else cur += c;
+            if (c == ' ') {
+                if (!cur.empty()) {
+                    words.push_back(cur);
+                    cur.clear();
+                }
+            } else cur += c;
         }
         if (!cur.empty()) words.push_back(cur);
     }
@@ -855,12 +919,14 @@ std::vector<FolderSummary> App::filter_folders(const std::string& query) const {
     for (auto& [key, f] : by_path) {
         const std::string hay = f.parent + " " + f.name;
         bool ok = true;
-        for (const auto& w : words) if (!contains_ci(hay, w)) { ok = false; break; }
+        for (const auto& w : words)
+            if (!contains_ci(hay, w)) {
+                ok = false;
+                break;
+            }
         if (ok) out.push_back(f);
     }
-    std::stable_sort(out.begin(), out.end(), [](const FolderSummary& a, const FolderSummary& b) {
-        return ascii_lower_str(a.name) < ascii_lower_str(b.name);
-    });
+    std::stable_sort(out.begin(), out.end(), [](const FolderSummary& a, const FolderSummary& b) { return ascii_lower_str(a.name) < ascii_lower_str(b.name); });
     return out;
 }
 
@@ -869,7 +935,10 @@ std::vector<FolderSummary> App::filter_folders(const std::string& query) const {
 // so [c] clears it again and the pane title shows the folder name. Any
 // active local query is dropped so really every file of the folder shows up.
 void App::open_selected_folder() {
-    if (audiobook_) { book_open(selected_); return; }
+    if (audiobook_) {
+        book_open(selected_);
+        return;
+    }
     if (folder_view_.empty() || selected_ < 0 || selected_ >= static_cast<int>(folder_view_.size())) return;
     folder_filter_ = folder_view_[static_cast<size_t>(selected_)].path;
     last_local_query_.clear();
@@ -887,7 +956,8 @@ std::vector<PlaylistSummary> App::filter_playlists(const std::string& query) con
     if (query.empty()) return all;
     std::vector<PlaylistSummary> out;
     out.reserve(all.size());
-    for (auto& p : all) if (contains_ci(p.name, query)) out.push_back(p);
+    for (auto& p : all)
+        if (contains_ci(p.name, query)) out.push_back(p);
     return out;
 }
 
@@ -926,7 +996,7 @@ void App::sync_fallback_playlists() {
     const fs::path cache = cache_.cache_dir();
     const std::string synced = playlists_synced_to_;
     playlist_sync_ = bg_async([pl, music, cache, synced]() {
-        PlaylistSyncResult r;   // key empty: the real folder is away (or the fallback is in use): the next time it is back counts
+        PlaylistSyncResult r; // key empty: the real folder is away (or the fallback is in use): the next time it is back counts
         const fs::path fallback = cache / "playlists", dir = PlaylistManager::default_dir(pl, music, cache);
         std::error_code ec;
         // present: the folder is there, or at least the one it lies in (<music folder>/playlists does not exist before the first playlist is saved)
@@ -1016,30 +1086,41 @@ void App::queue_self_heal(bool force) {
     if (miss.empty()) return;
     auto relocate = [&](const std::vector<size_t>& idx) {
         Playlist q;
-        for (size_t i : idx) { PlaylistTrack t; t.path = queue_[i].local_path; t.missing = true; q.tracks.push_back(std::move(t)); }
+        for (size_t i : idx) {
+            PlaylistTrack t;
+            t.path = queue_[i].local_path;
+            t.missing = true;
+            q.tracks.push_back(std::move(t));
+        }
         relocate_missing_tracks(q);
         int moved = 0;
         std::vector<size_t> left;
         for (size_t k = 0; k < idx.size(); ++k) {
             QueueItem& it = queue_[idx[k]];
-            if (q.tracks[k].missing || q.tracks[k].path == it.local_path) { left.push_back(idx[k]); continue; }
+            if (q.tracks[k].missing || q.tracks[k].path == it.local_path) {
+                left.push_back(idx[k]);
+                continue;
+            }
             if (has_track_ && current_.path == it.local_path) current_.path = q.tracks[k].path;
             it.local_path = q.tracks[k].path;
             it.title = clean_tag_text(path_utf8(it.local_path.stem()));
-            it.artist = folder_artist_for(it.local_path);   // (the tags are read again: row_meta_cache_ gives the artist from them)
+            it.artist = folder_artist_for(it.local_path); // (the tags are read again: row_meta_cache_ gives the artist from them)
             ++moved;
         }
         return std::make_pair(moved, left);
     };
     auto [moved, left] = relocate(miss);
     size_t key = 0;
-    if (!left.empty()) {   // not in the library as it is: the file may be in a folder that was not scanned since it moved here -- one rescan for this set
+    if (!left.empty()) { // not in the library as it is: the file may be in a folder that was not scanned since it moved here -- one rescan for this set
         for (size_t i : left) key = key * 1099511628211ULL + std::hash<std::string>()(path_utf8(queue_[i].local_path));
         if (key != heal_tried_) {
             heal_tried_ = key;
-            rescan_library();   // (refresh_playlists_after_rescan() brings the queue up to date as well)
+            rescan_library(); // (refresh_playlists_after_rescan() brings the queue up to date as well)
             std::vector<size_t> again;
-            for (size_t i : left) { std::error_code ec; if (i < queue_.size() && queue_[i].is_local && !fs::exists(queue_[i].local_path, ec)) again.push_back(i); }
+            for (size_t i : left) {
+                std::error_code ec;
+                if (i < queue_.size() && queue_[i].is_local && !fs::exists(queue_[i].local_path, ec)) again.push_back(i);
+            }
             moved += static_cast<int>(left.size() - again.size());
         }
     }
@@ -1053,7 +1134,11 @@ void App::queue_self_heal(bool force) {
 
 void App::relocate_missing_tracks(Playlist& pl) const {
     bool any = false;
-    for (const auto& t : pl.tracks) if (t.missing) { any = true; break; }
+    for (const auto& t : pl.tracks)
+        if (t.missing) {
+            any = true;
+            break;
+        }
     if (!any) return;
     std::unordered_multimap<std::string, const LocalTrack*> by_name;
     for (const auto& lt : all_local_tracks_) by_name.emplace(ascii_lower_str(path_utf8(lt.path.filename())), &lt);
@@ -1062,8 +1147,11 @@ void App::relocate_missing_tracks(Playlist& pl) const {
         auto range = by_name.equal_range(ascii_lower_str(path_utf8(t.path.filename())));
         std::vector<const LocalTrack*> cand;
         std::vector<fs::path> cand_paths;
-        for (auto it = range.first; it != range.second; ++it) { cand.push_back(it->second); cand_paths.push_back(it->second->path); }
-        const int at = pick_relocated_track(t.path, cand_paths);   // see relocate_pick.h: never a guess between several
+        for (auto it = range.first; it != range.second; ++it) {
+            cand.push_back(it->second);
+            cand_paths.push_back(it->second->path);
+        }
+        const int at = pick_relocated_track(t.path, cand_paths); // see relocate_pick.h: never a guess between several
         if (at < 0) continue;
         const LocalTrack* pick = cand[static_cast<size_t>(at)];
         t.path = pick->path;
@@ -1073,25 +1161,28 @@ void App::relocate_missing_tracks(Playlist& pl) const {
     }
 }
 
-} // namespace muisc
+} // namespace mousiki
 
-namespace muisc {
+namespace mousiki {
 
 void App::record_file_prints() {
     std::set<std::string> keys = history_.local_paths();
     for (const std::string& k : cover_store_track_keys()) keys.insert(k);
-    for (const auto& kv : VideoLinks::get().all()) { keys.insert(kv.first); keys.insert(kv.second); }
-    if (keys.size() > 20000) return;   // (a huge history: not at every scan)
+    for (const auto& kv : VideoLinks::get().all()) {
+        keys.insert(kv.first);
+        keys.insert(kv.second);
+    }
+    if (keys.size() > 20000) return; // (a huge history: not at every scan)
     FilePrints& fp = FilePrints::get();
     for (const std::string& k : keys) {
         if (k.empty() || k.compare(0, 3, "yt:") == 0) continue;
         std::error_code ec;
         const fs::path p = path_from_utf8(k);
         const auto sz = fs::file_size(p, ec);
-        if (ec) continue;   // (not there: the print it had stays -- it is what finds the file again)
+        if (ec) continue; // (not there: the print it had stays -- it is what finds the file again)
         fp.set(k, static_cast<long long>(sz), fp.duration_ms_of(k));
     }
-    if (settings_.leave_out_deleted) fp.forget_missing(60);   // (Leave Out Deleted Files: the ones not seen for 60 days)
+    if (settings_.leave_out_deleted) fp.forget_missing(60); // (Leave Out Deleted Files: the ones not seen for 60 days)
     fp.save_if_dirty();
 }
 
@@ -1101,7 +1192,7 @@ void App::rebuild_local_copy_index() {
     for (const auto& t : all_local_tracks_) {
         if (LocalSource::is_video_file(t.path)) continue;
         // (a download's name is its stem: the same normalisation as the one a title goes through to be a file name)
-        idx->emplace(CacheManager::stem_for(path_utf8(t.path.stem())), path_utf8(t.path));   // (the first of equal names stays)
+        idx->emplace(CacheManager::stem_for(path_utf8(t.path.stem())), path_utf8(t.path)); // (the first of equal names stays)
     }
     std::lock_guard<std::mutex> lk(local_copy_mu_);
     local_copy_idx_ = std::move(idx);
@@ -1110,13 +1201,16 @@ void App::rebuild_local_copy_index() {
 
 fs::path App::local_copy_of(const std::string& stem) const {
     std::shared_ptr<const std::unordered_map<std::string, std::string>> idx;
-    { std::lock_guard<std::mutex> lk(local_copy_mu_); idx = local_copy_idx_; }
+    {
+        std::lock_guard<std::mutex> lk(local_copy_mu_);
+        idx = local_copy_idx_;
+    }
     if (!idx) return {};
     const auto it = idx->find(stem);
     if (it == idx->end()) return {};
     const fs::path p = path_from_utf8(it->second);
     std::error_code ec;
-    return fs::exists(p, ec) ? p : fs::path();   // (a file removed since the scan is not a copy)
+    return fs::exists(p, ec) ? p : fs::path(); // (a file removed since the scan is not a copy)
 }
 
 fs::path App::local_copy_by_id(const std::string& id) const {
@@ -1124,7 +1218,11 @@ fs::path App::local_copy_by_id(const std::string& id) const {
     std::string hit;
     {
         std::lock_guard<std::mutex> lk(row_meta_mutex_);
-        for (const auto& kv : row_meta_cache_) if (kv.second.vid == id) { hit = kv.first; break; }
+        for (const auto& kv : row_meta_cache_)
+            if (kv.second.vid == id) {
+                hit = kv.first;
+                break;
+            }
     }
     if (hit.empty()) return {};
     const fs::path p = path_from_utf8(hit);
@@ -1151,9 +1249,10 @@ int App::download_state_now(const OnlineResult& r) const {
     const bool hist = cache_.in_history(r.video_id);
     if (!local_copy_by_id(r.video_id).empty()) return 1;
     if (!local_copy_of(id_stem).empty()) return 1;
-    if (key != r.title) { if (!local_copy_of(CacheManager::stem_for(key)).empty()) return 1; }
-    else if (hist && !local_copy_of(CacheManager::stem_for(r.title)).empty()) return 1;
+    if (key != r.title) {
+        if (!local_copy_of(CacheManager::stem_for(key)).empty()) return 1;
+    } else if (hist && !local_copy_of(CacheManager::stem_for(r.title)).empty()) return 1;
     return hist ? 2 : 0;
 }
 
-} // namespace muisc
+} // namespace mousiki

@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 // A small Braille-rasterized, audio-reactive 3D sphere — rendered into
 // the lyrics panel whenever synced lyrics aren't available (not found,
@@ -29,4 +29,4 @@ private:
     float yaw_ = 0.0f;
 };
 
-} // namespace muisc
+} // namespace mousiki

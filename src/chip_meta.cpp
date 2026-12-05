@@ -10,7 +10,7 @@
 #include <mutex>
 #include <sstream>
 
-namespace muisc {
+namespace mousiki {
 namespace chipmeta {
 
 using namespace tinyjson;
@@ -30,7 +30,16 @@ std::string to_latin1(const std::string& title, size_t len) {
         const unsigned char c = static_cast<unsigned char>(title[i]);
         unsigned cp = c;
         size_t n = 1;
-        if (c >= 0xF0) { n = 4; cp = c & 0x07; } else if (c >= 0xE0) { n = 3; cp = c & 0x0F; } else if (c >= 0xC0) { n = 2; cp = c & 0x1F; }
+        if (c >= 0xF0) {
+            n = 4;
+            cp = c & 0x07;
+        } else if (c >= 0xE0) {
+            n = 3;
+            cp = c & 0x0F;
+        } else if (c >= 0xC0) {
+            n = 2;
+            cp = c & 0x1F;
+        }
         for (size_t k = 1; k < n && i + k < title.size(); ++k) cp = (cp << 6) | (static_cast<unsigned char>(title[i + k]) & 0x3F);
         i += n;
         bytes += (cp < 256 && cp >= 32) ? static_cast<char>(cp) : '?';
@@ -42,12 +51,18 @@ std::string to_latin1(const std::string& title, size_t len) {
 // Overwrite `len` bytes at `off` of a file.
 bool patch_file(const fs::path& file, long off, const std::string& value, size_t len, std::string& err) {
     std::fstream f(file, std::ios::in | std::ios::out | std::ios::binary);
-    if (!f.is_open()) { err = "could not open the file for writing"; return false; }
+    if (!f.is_open()) {
+        err = "could not open the file for writing";
+        return false;
+    }
     f.seekp(off);
     const std::string bytes = to_latin1(value, len);
     f.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
     f.flush();
-    if (!f) { err = "writing the header failed"; return false; }
+    if (!f) {
+        err = "writing the header failed";
+        return false;
+    }
     return true;
 }
 
@@ -59,25 +74,40 @@ bool write_tracker_title(const fs::path& file, const std::string& title, std::st
     const std::streamsize got = in.gcount();
     long off = -1;
     size_t len = 0;
-    if (got >= 4 && std::string(head, 4) == "IMPM") { off = 4; len = 26; }
-    else if (got >= 17 && std::string(head, 17) == "Extended Module: ") { off = 17; len = 20; }
-    else {
+    if (got >= 4 && std::string(head, 4) == "IMPM") {
+        off = 4;
+        len = 26;
+    } else if (got >= 17 && std::string(head, 17) == "Extended Module: ") {
+        off = 17;
+        len = 20;
+    } else {
         in.clear();
         in.seekg(44);
         char m[4] = {};
         in.read(m, 4);
-        if (std::string(m, 4) == "SCRM") { off = 0; len = 28; }
-        else if (lower_ext(file) == ".mod") { off = 0; len = 20; }
+        if (std::string(m, 4) == "SCRM") {
+            off = 0;
+            len = 28;
+        } else if (lower_ext(file) == ".mod") {
+            off = 0;
+            len = 20;
+        }
     }
     in.close();
-    if (off < 0) { err = "this tracker format has no title field Mousiki can write"; return false; }
+    if (off < 0) {
+        err = "this tracker format has no title field Mousiki can write";
+        return false;
+    }
     return patch_file(file, off, title, len, err);
 }
 
 // SID tune: name at 0x16, author at 0x36 (32 bytes each, Latin-1).
 bool write_sid_field(const fs::path& file, int field, const std::string& value, std::string& err) {
     const SidInfo si = read_sid_header(file);
-    if (!si.ok) { err = "not a PSID / RSID file"; return false; }
+    if (!si.ok) {
+        err = "not a PSID / RSID file";
+        return false;
+    }
     return patch_file(file, field == static_cast<int>(MetaField::Title) ? 0x16 : 0x36, value, 32, err);
 }
 
@@ -131,7 +161,10 @@ bool write_folder(const fs::path& dir, const Folder& f, std::string& err) {
         Value o = Value::make_obj();
         bool any = false;
         for (int i = 1; i < kMetaFieldCount; ++i)
-            if (!kv.second[i].empty()) { o.set(meta_field_name(i), Value::make_str(kv.second[i])); any = true; }
+            if (!kv.second[i].empty()) {
+                o.set(meta_field_name(i), Value::make_str(kv.second[i]));
+                any = true;
+            }
         if (any) files.set(kv.first, std::move(o));
     }
     std::error_code ec;
@@ -150,10 +183,17 @@ bool write_folder(const fs::path& dir, const Folder& f, std::string& err) {
     {
         std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
         out << tinyjson::write(root);
-        if (!out) { err = "could not write " + path_utf8(sc); return false; }
+        if (!out) {
+            err = "could not write " + path_utf8(sc);
+            return false;
+        }
     }
     durable_rename(tmp, sc, ec);
-    if (ec) { err = "could not write " + path_utf8(sc) + ": " + ec.message(); fs::remove(tmp, ec); return false; }
+    if (ec) {
+        err = "could not write " + path_utf8(sc) + ": " + ec.message();
+        fs::remove(tmp, ec);
+        return false;
+    }
     return true;
 }
 
@@ -201,7 +241,10 @@ bool save_tags(const fs::path& media, const MetaEditEntry& e, std::string* err) 
             bool ok = true;
             if (is_tracker_file(media)) ok = write_tracker_title(media, e.value[i], msg);
             else ok = write_sid_field(media, i, e.value[i], msg);
-            if (!ok) { if (err) *err = msg; return false; }
+            if (!ok) {
+                if (err) *err = msg;
+                return false;
+            }
             to_side[i] = true;   // a value kept in the side file from before would hide the new one: clear it
         } else {
             to_side[i] = true;
@@ -215,7 +258,10 @@ bool save_tags(const fs::path& media, const MetaEditEntry& e, std::string* err) 
         if (!to_side[i]) continue;
         v[i] = stored_in_file(media, i) ? std::string() : e.value[i];
     }
-    if (!write_folder(dir, f, msg)) { if (err) *err = msg; return false; }
+    if (!write_folder(dir, f, msg)) {
+        if (err) *err = msg;
+        return false;
+    }
     g_cache.erase(path_utf8(dir));   // re-read with the new time stamp
     return true;
 }
@@ -233,4 +279,4 @@ void rename_entry(const fs::path& folder, const std::string& old_name, const std
 }
 
 } // namespace chipmeta
-} // namespace muisc
+} // namespace mousiki

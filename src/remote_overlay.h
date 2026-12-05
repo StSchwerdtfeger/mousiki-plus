@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc::remote_ui {
+namespace mousiki::remote_ui {
 
 struct Values {               // what the overlay edits
     bool enabled = false;
@@ -40,4 +40,4 @@ bool key(State& st, Values& val, int k, bool arrow, bool& close);
 // The address the QR code carries: http://<lan address>:<port>/#pin=<pin> (the PIN goes along, so scanning logs in).
 std::string scan_url(const Values& val);
 
-} // namespace muisc::remote_ui
+} // namespace mousiki::remote_ui

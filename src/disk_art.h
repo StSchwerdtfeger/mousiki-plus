@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 // Renders the rotating Braille-dot "disk" seen in the mockup. This is a
 // direct port of the rotation algorithm supplied in beta-ui.txt (decode
@@ -30,18 +30,23 @@ public:
 
     // The lit dots at `angle_radians` as positions in dot units (x 0..width()*2, y 0..height()*4; a dot's centre is at +0.5), not
     // rounded to the dot grid -- the rotation is smooth. For drawing the disk as a picture (the pinholes over an album cover).
-    struct RotatedDot { float x, y; };
+    struct RotatedDot {
+        float x, y;
+    };
     std::vector<RotatedDot> rotated_dots(double angle_radians) const;
 
     int width() const { return width_; }
     int height() const { return height_; }
 
 private:
-    struct Dot { double x; double y; };
+    struct Dot {
+        double x;
+        double y;
+    };
 
     std::vector<Dot> dots_;
     int width_ = 0;
     int height_ = 0;
 };
 
-} // namespace muisc
+} // namespace mousiki

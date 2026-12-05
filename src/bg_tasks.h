@@ -14,7 +14,7 @@
 
 #include "task_owner.h"
 
-namespace muisc {
+namespace mousiki {
 
 // True from the moment the program starts to end (set by bg_wait_all()).
 std::atomic<bool>& bg_stopping();
@@ -34,23 +34,32 @@ public:
     BgSlot(const BgSlot&) = delete;
     BgSlot& operator=(const BgSlot&) = delete;
     bool ok() const { return got_; }
+
 private:
     bool got_ = false;
 };
 
 // Runs fn() on a thread of background_tasks(); the result (or the exception) is in the returned future. The future can be dropped at any
 // time. Once the program is ending the task is not started: the future holds an exception then.
-template <class F>
-auto bg_async(F fn) -> std::shared_future<std::invoke_result_t<F>> {
+template <class F> auto bg_async(F fn) -> std::shared_future<std::invoke_result_t<F>> {
     using R = std::invoke_result_t<F>;
     auto prom = std::make_shared<std::promise<R>>();
     std::shared_future<R> fut = prom->get_future().share();
     const bool started = background_tasks().spawn("a cover / preview helper", [prom, fn = std::move(fn)]() mutable {
-        try { prom->set_value(fn()); }
-        catch (...) { try { prom->set_exception(std::current_exception()); } catch (...) {} }
+        try {
+            prom->set_value(fn());
+        } catch (...) {
+            try {
+                prom->set_exception(std::current_exception());
+            } catch (...) {}
+        }
     });
-    if (!started) { try { prom->set_exception(std::make_exception_ptr(std::runtime_error("the program is ending"))); } catch (...) {} }
+    if (!started) {
+        try {
+            prom->set_exception(std::make_exception_ptr(std::runtime_error("the program is ending")));
+        } catch (...) {}
+    }
     return fut;
 }
 
-} // namespace muisc
+} // namespace mousiki

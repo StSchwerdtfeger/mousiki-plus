@@ -51,7 +51,7 @@
 #endif
 #include "app_internal.h"
 
-namespace muisc {
+namespace mousiki {
 
 void App::build_console_screen(std::ostringstream& frame, int W, int target_height) const {
     std::string border = ansi_for(settings_.border_color, false);
@@ -63,11 +63,18 @@ void App::build_console_screen(std::ostringstream& frame, int W, int target_heig
     int log_rows = 3, status_rows = 0, cli_rows = 0;
     {
         const int avail3 = target_height - 6;                  // minus the borders of the three boxes
-        if (avail3 - kCliRows - 3 >= 2) { cli_rows = kCliRows; status_rows = std::clamp(avail3 - kCliRows - 3, 2, 8); log_rows = avail3 - kCliRows - status_rows; }
-        else if (target_height - 4 - kCliRows >= 3) { cli_rows = kCliRows; log_rows = target_height - 4 - kCliRows; }
-        else log_rows = std::max(1, target_height - 2);
+        if (avail3 - kCliRows - 3 >= 2) {
+            cli_rows = kCliRows;
+            status_rows = std::clamp(avail3 - kCliRows - 3, 2, 8);
+            log_rows = avail3 - kCliRows - status_rows;
+        } else if (target_height - 4 - kCliRows >= 3) {
+            cli_rows = kCliRows;
+            log_rows = target_height - 4 - kCliRows;
+        } else log_rows = std::max(1, target_height - 2);
     }
-    console_has_[0] = true; console_has_[1] = status_rows >= 2; console_has_[2] = cli_rows > 0;
+    console_has_[0] = true;
+    console_has_[1] = status_rows >= 2;
+    console_has_[2] = cli_rows > 0;
     if (!console_has_[console_pane_]) console_pane_ = 0;
     const bool two = status_rows >= 2 || cli_rows > 0;         // (more than one pane: the focus mark shows)
     const bool last_is_status = cli_rows == 0;                 // the pane that carries the legend
@@ -78,13 +85,22 @@ void App::build_console_screen(std::ostringstream& frame, int W, int target_heig
         const int inner = std::max(10, W - 4);
         std::vector<std::string> out;
         for (const std::string& s : in) {
-            if (display_width(s) <= inner || s.find('\x1b') != std::string::npos) { out.push_back(s); continue; }
+            if (display_width(s) <= inner || s.find('\x1b') != std::string::npos) {
+                out.push_back(s);
+                continue;
+            }
             size_t ind = 0;
-            if (s.size() > 3 && s[0] == '[') { const size_t c = s.find("] "); if (c != std::string::npos && c <= 12) ind = c + 2; }
+            if (s.size() > 3 && s[0] == '[') {
+                const size_t c = s.find("] ");
+                if (c != std::string::npos && c <= 12) ind = c + 2;
+            }
             // The text after the time is wrapped as a whole to the width left of the indent; the time goes before the first row, the other rows
             // are indented. (Before, the first row was wrapped with the time and the rest was cut out of the original by the first row's length --
             // wrap_lines() changes the text (spaces collapsed, emoji replaced), so the cut fell in the wrong place and a letter was lost.)
-            if (ind == 0 || static_cast<int>(ind) > inner / 2) { for (const std::string& l : wrap_lines(s, inner, 40)) out.push_back(l); continue; }
+            if (ind == 0 || static_cast<int>(ind) > inner / 2) {
+                for (const std::string& l : wrap_lines(s, inner, 40)) out.push_back(l);
+                continue;
+            }
             const std::vector<std::string> rows = wrap_lines(s.substr(ind), inner - static_cast<int>(ind), 40);
             for (size_t k = 0; k < rows.size(); ++k) out.push_back(k == 0 ? s.substr(0, ind) + rows[k] : std::string(ind, ' ') + rows[k]);
         }
@@ -109,17 +125,18 @@ void App::build_console_screen(std::ostringstream& frame, int W, int target_heig
     };
     // the longest legend that fits
     auto legend = [&](const std::vector<std::string>& options) {
-        for (const std::string& o : options) if (display_width(o) <= W - 4) return o;
+        for (const std::string& o : options)
+            if (display_width(o) <= W - 4) return o;
         return options.back();
     };
     const bool verbose = ConsoleLog::instance().level() == LogVerbosity::Verbose;
     const std::string log_title = std::string("CONSOLE / LOGS") + (verbose ? " (verbose)" : "");
     const std::vector<std::string> tab_legend = {"[TAB] other pane | ↑↓ scroll (SHIFT: page) | HOME / END | [v] Verbose log for this session | [t / ESC] close",
                                                  "[TAB] pane | ↑↓ scroll | HOME / END | [v] Verbose log for this session | [t] close",
-                                                 "[TAB] pane | ↑↓ | [v] Verbose log for this session | [t] close",
-                                                 "[TAB] pane | [v] verbose log | [t] close"};
+                                                 "[TAB] pane | ↑↓ | [v] Verbose log for this session | [t] close", "[TAB] pane | [v] verbose log | [t] close"};
     pane(log_title, ConsoleLog::instance().lines(), log_rows, 0,
-         !two ? legend({"↑↓ scroll | HOME / END | [v] Verbose log for this session | [t / ESC] close", "↑↓ | HOME/END | [v] verbose | [t] close"}) : std::string());
+         !two ? legend({"↑↓ scroll | HOME / END | [v] Verbose log for this session | [t / ESC] close", "↑↓ | HOME/END | [v] verbose | [t] close"})
+              : std::string());
     if (status_rows >= 2) pane("STATUS MESSAGES", status_history_, status_rows, 1, last_is_status ? legend(tab_legend) : std::string());
     if (cli_rows > 0) {
         // the command pane: the last replies, then the line being typed (a caret when this pane has the keys)
@@ -141,10 +158,13 @@ void App::build_console_screen(std::ostringstream& frame, int W, int target_heig
         } else {
             frame << box_line("> " + truncate_str(cli_buf_, inner - 2), W, border) << "\n";
         }
-        frame << box_bottom(W, legend(focus ? std::vector<std::string>{"[ENTER] run | ↑↓ history | SHIFT+↑↓ scroll | [TAB] pane | [ESC] clear / close | try: help",
-                                                                         "[ENTER] run | ↑↓ history | SHIFT+↑↓ scroll | [TAB] pane | [ESC] close",
-                                                                         "[ENTER] run | [TAB] pane | [ESC] close"}
-                                               : tab_legend), border) << "\n";
+        frame << box_bottom(W,
+                            legend(focus ? std::vector<std::string>{"[ENTER] run | ↑↓ history | SHIFT+↑↓ scroll | [TAB] pane | [ESC] clear / close | try: help",
+                                                                    "[ENTER] run | ↑↓ history | SHIFT+↑↓ scroll | [TAB] pane | [ESC] close",
+                                                                    "[ENTER] run | [TAB] pane | [ESC] close"}
+                                         : tab_legend),
+                            border)
+              << "\n";
     }
 }
 
@@ -162,36 +182,14 @@ void App::build_console_screen(std::ostringstream& frame, int W, int target_heig
 static constexpr int kKaraokeArtW = 28;
 static constexpr int kKaraokeArtRows = 30;
 static const char* const kKaraokeArt[kKaraokeArtRows] = {
-    "⠀⠀⠀⢠⡞⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⢦⠀⠀⠀⠀⠀",
-    "⠀⠀⠀⢸⡇⠀⠀⢀⡠⠤⡆⠀⠀⠀⠀⠀⠀⠀⢀⠀⠀⠀⢸⡇⠀⠀⠀⠀",
-    "⠀⠀⠀⢸⡇⠀⠀⢸⠀⢀⡇⠀⠀⠀⠀⠀⠀⢤⠜⠣⡤⠀⢸⡇⠀⠀⠀⠀",
-    "⠀⠀⠀⢸⡇⢀⡤⣼⠀⠻⠃⠀⠀⠀⠀⠀⠀⠠⠕⠺⠄⠀⢸⡇⠀⠀⠀⠀",
-    "⠀⠀⠀⢸⡇⠈⠉⠁⠀⠀⠀⠀⣿⣿⡆⠀⠀⠀⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀",
-    "⠀⠀⠀⢸⡇⠀⠀⠀⢰⣿⣿⣿⣿⣿⣿⣿⣿⣷⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀",
-    "⠀⠀⠀⢸⡇⠀⠀⠀⠀⠉⠉⣿⣿⡿⠉⢹⣿⣿⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀",
-    "⠀⠀⠀⢸⡇⠀⠀⠀⠀⢀⣼⣿⡟⠁⠀⢸⣿⡿⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀",
-    "⠀⠀⠀⢸⡇⠀⠀⠀⠸⣿⡿⠋⠀⢾⣿⣿⣿⠃⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀",
-    "⠀⠀⠀⢸⡇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠉⠀⠀⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀",
-    "⠀⠀⠀⢸⡇⠀⠀⠀⠀⢰⣿⣿⣿⣿⣿⣿⡷⠀⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀",
-    "⠀⠀⠀⢸⡇⠀⠀⠀⢀⣤⣤⣤⣤⣤⣤⣤⣤⡄⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀",
-    "⠀⠀⠀⢸⡇⠀⠀⠀⠈⠛⠛⠛⠛⠛⢻⣿⣿⠇⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀",
-    "⠀⠀⠀⢸⡇⠀⠀⠀⠀⠀⠀⠀⣀⣴⣾⣿⠏⠀⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀",
-    "⠀⠀⠀⢸⡇⠀⠀⠀⠀⠀⠰⣿⣿⠿⠋⠁⠀⠀⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀",
-    "⠀⠀⠀⢸⡇⠀⠀⠀⠀⠀⠀⠀⠀⢠⣤⣄⠀⠀⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀",
-    "⠀⠀⠀⢸⡇⠀⠀⠀⢀⣤⣤⣤⣤⣼⣿⣿⣤⣤⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀",
-    "⠀⠀⠀⢸⡇⠀⠀⠀⠈⠛⠛⢻⣿⣿⣼⣿⠛⠛⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀",
-    "⠀⠀⠀⢸⡇⠀⠀⠀⠀⢀⣴⣿⣿⢿⣿⣿⠀⠀⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀",
-    "⠀⠀⠀⢸⡇⠀⠀⠀⠸⣿⡿⠛⣡⣼⣿⡟⠀⠀⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀",
-    "⠀⠀⠀⢸⡇⠀⠀⠀⠀⠀⠀⠀⠛⠛⠛⠁⠀⠀⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀",
-    "⠀⠀⠀⢸⡇⠀⠀⠀⠀⠀⣰⣿⣷⠀⠀⠀⠀⠀⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀",
-    "⠀⠀⠀⢸⡇⠀⠀⠀⠀⣰⣿⣿⣿⣿⣿⣿⣿⣿⠆⠀⠀⠀⢸⡇⠀⠀⠀⠀",
-    "⠀⠀⠀⢸⡇⠀⠀⠀⢾⣿⡟⠁⠀⣹⣿⡏⠀⠀⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀",
-    "⠀⠀⠀⢸⡇⠀⠀⠀⠀⠉⠀⠀⣠⣿⣿⠁⠀⠀⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀",
-    "⠀⠀⠀⢸⡇⠀⠀⠀⠀⠀⣤⣾⣿⡿⠁⠀⠀⢰⠲⣄⠀⠀⢸⡇⠀⠀⠀⠀",
-    "⠀⠀⠀⢸⡇⠀⠀⠀⠀⠀⠈⠛⠁⠀⠀⠀⠀⠸⠀⡸⠀⠀⢸⡇⠀⠀⠀⠀",
-    "⠀⠀⠀⢸⡇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣰⠒⡇⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀",
-    "⠀⠀⠀⢸⡇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠉⠀⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀",
-    "⠀⠀⠀⠈⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠋⠀⠀⠀⠀⠀",
+    "⠀⠀⠀⢠⡞⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⢦⠀⠀⠀⠀⠀", "⠀⠀⠀⢸⡇⠀⠀⢀⡠⠤⡆⠀⠀⠀⠀⠀⠀⠀⢀⠀⠀⠀⢸⡇⠀⠀⠀⠀", "⠀⠀⠀⢸⡇⠀⠀⢸⠀⢀⡇⠀⠀⠀⠀⠀⠀⢤⠜⠣⡤⠀⢸⡇⠀⠀⠀⠀", "⠀⠀⠀⢸⡇⢀⡤⣼⠀⠻⠃⠀⠀⠀⠀⠀⠀⠠⠕⠺⠄⠀⢸⡇⠀⠀⠀⠀",
+    "⠀⠀⠀⢸⡇⠈⠉⠁⠀⠀⠀⠀⣿⣿⡆⠀⠀⠀⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀", "⠀⠀⠀⢸⡇⠀⠀⠀⢰⣿⣿⣿⣿⣿⣿⣿⣿⣷⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀", "⠀⠀⠀⢸⡇⠀⠀⠀⠀⠉⠉⣿⣿⡿⠉⢹⣿⣿⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀", "⠀⠀⠀⢸⡇⠀⠀⠀⠀⢀⣼⣿⡟⠁⠀⢸⣿⡿⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀",
+    "⠀⠀⠀⢸⡇⠀⠀⠀⠸⣿⡿⠋⠀⢾⣿⣿⣿⠃⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀", "⠀⠀⠀⢸⡇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠉⠀⠀⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀", "⠀⠀⠀⢸⡇⠀⠀⠀⠀⢰⣿⣿⣿⣿⣿⣿⡷⠀⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀", "⠀⠀⠀⢸⡇⠀⠀⠀⢀⣤⣤⣤⣤⣤⣤⣤⣤⡄⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀",
+    "⠀⠀⠀⢸⡇⠀⠀⠀⠈⠛⠛⠛⠛⠛⢻⣿⣿⠇⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀", "⠀⠀⠀⢸⡇⠀⠀⠀⠀⠀⠀⠀⣀⣴⣾⣿⠏⠀⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀", "⠀⠀⠀⢸⡇⠀⠀⠀⠀⠀⠰⣿⣿⠿⠋⠁⠀⠀⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀", "⠀⠀⠀⢸⡇⠀⠀⠀⠀⠀⠀⠀⠀⢠⣤⣄⠀⠀⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀",
+    "⠀⠀⠀⢸⡇⠀⠀⠀⢀⣤⣤⣤⣤⣼⣿⣿⣤⣤⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀", "⠀⠀⠀⢸⡇⠀⠀⠀⠈⠛⠛⢻⣿⣿⣼⣿⠛⠛⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀", "⠀⠀⠀⢸⡇⠀⠀⠀⠀⢀⣴⣿⣿⢿⣿⣿⠀⠀⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀", "⠀⠀⠀⢸⡇⠀⠀⠀⠸⣿⡿⠛⣡⣼⣿⡟⠀⠀⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀",
+    "⠀⠀⠀⢸⡇⠀⠀⠀⠀⠀⠀⠀⠛⠛⠛⠁⠀⠀⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀", "⠀⠀⠀⢸⡇⠀⠀⠀⠀⠀⣰⣿⣷⠀⠀⠀⠀⠀⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀", "⠀⠀⠀⢸⡇⠀⠀⠀⠀⣰⣿⣿⣿⣿⣿⣿⣿⣿⠆⠀⠀⠀⢸⡇⠀⠀⠀⠀", "⠀⠀⠀⢸⡇⠀⠀⠀⢾⣿⡟⠁⠀⣹⣿⡏⠀⠀⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀",
+    "⠀⠀⠀⢸⡇⠀⠀⠀⠀⠉⠀⠀⣠⣿⣿⠁⠀⠀⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀", "⠀⠀⠀⢸⡇⠀⠀⠀⠀⠀⣤⣾⣿⡿⠁⠀⠀⢰⠲⣄⠀⠀⢸⡇⠀⠀⠀⠀", "⠀⠀⠀⢸⡇⠀⠀⠀⠀⠀⠈⠛⠁⠀⠀⠀⠀⠸⠀⡸⠀⠀⢸⡇⠀⠀⠀⠀", "⠀⠀⠀⢸⡇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣰⠒⡇⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀",
+    "⠀⠀⠀⢸⡇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠉⠀⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀", "⠀⠀⠀⠈⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠋⠀⠀⠀⠀⠀",
 };
 
 // Decodes UTF-8 into code points (invalid bytes become U+FFFD, which is not in the font).
@@ -200,7 +198,11 @@ static std::vector<char32_t> karaoke_codepoints(const std::string& s) {
     for (size_t i = 0; i < s.size();) {
         const unsigned char c = static_cast<unsigned char>(s[i]);
         int len = c < 0x80 ? 1 : (c >> 5) == 0x6 ? 2 : (c >> 4) == 0xE ? 3 : (c >> 3) == 0x1E ? 4 : 0;
-        if (len == 0 || i + static_cast<size_t>(len) > s.size()) { out.push_back(0xFFFD); ++i; continue; }
+        if (len == 0 || i + static_cast<size_t>(len) > s.size()) {
+            out.push_back(0xFFFD);
+            ++i;
+            continue;
+        }
         char32_t cp = len == 1 ? c : len == 2 ? (c & 0x1F) : len == 3 ? (c & 0x0F) : (c & 0x07);
         for (int k = 1; k < len; ++k) cp = (cp << 6) | (static_cast<unsigned char>(s[i + static_cast<size_t>(k)]) & 0x3F);
         out.push_back(cp);
@@ -225,9 +227,13 @@ static std::vector<char32_t> karaoke_codepoints(const std::string& s) {
 // Returns false -- and leaves `out` alone -- when the line holds a character no
 // font has (emoji, scripts that need shaping, or no CJK font installed); the
 // caller then shows that line as normal text instead.
-static bool render_big_lyric_line(const LyricLine& line, double elapsed, int width, bool is_active, int scale,
-                                  const Settings& st, std::vector<std::string>& out) {
-    struct Word { std::vector<char32_t> cps; double t; bool has_ts; };
+static bool render_big_lyric_line(const LyricLine& line, double elapsed, int width, bool is_active, int scale, const Settings& st,
+                                  std::vector<std::string>& out) {
+    struct Word {
+        std::vector<char32_t> cps;
+        double t;
+        bool has_ts;
+    };
     std::vector<Word> words;
     if (!line.words.empty()) {
         for (const auto& wt : line.words) {
@@ -241,17 +247,23 @@ static bool render_big_lyric_line(const LyricLine& line, double elapsed, int wid
         while (iss >> w) words.push_back({karaoke_codepoints(w), line.start_time, false});
     }
     bool pixel_font = true;   // every character is in the built-in font
-    for (const auto& w : words) for (char32_t cp : w.cps) if (!karaoke_glyph(cp)) pixel_font = false;
-    if (words.empty()) { out.push_back(std::string(static_cast<size_t>(std::max(0, width)), ' ')); return true; }
+    for (const auto& w : words)
+        for (char32_t cp : w.cps)
+            if (!karaoke_glyph(cp)) pixel_font = false;
+    if (words.empty()) {
+        out.push_back(std::string(static_cast<size_t>(std::max(0, width)), ' '));
+        return true;
+    }
 
     // Cell height in dots, and the glyph (width + dots) of every character of the line.
     const int cell_h = pixel_font ? 8 * scale : 8 * scale + 8;
     std::unordered_map<char32_t, RasterGlyph> glyphs;
     if (!pixel_font) {
         if (!glyph_font_available()) return false;
-        for (const auto& w : words) for (char32_t cp : w.cps) {
-            if (!glyphs.count(cp) && !glyph_rasterize(cp, cell_h, glyphs[cp])) return false;
-        }
+        for (const auto& w : words)
+            for (char32_t cp : w.cps) {
+                if (!glyphs.count(cp) && !glyph_rasterize(cp, cell_h, glyphs[cp])) return false;
+            }
         glyphs.erase(U' ');
     }
     // The separator between two words: a pixel-font space, or a quarter of the cell height.
@@ -266,7 +278,9 @@ static bool render_big_lyric_line(const LyricLine& line, double elapsed, int wid
     const int cap = std::max(2, width * 2);                // dots per output row (2 dots per braille column)
     // State per word: 0 inactive line, 1 active line (not sung yet), 2 sung, 3 being sung.
     int singing = -1;
-    if (is_active) for (size_t i = 0; i < words.size(); ++i) if (words[i].has_ts && words[i].t <= elapsed) singing = static_cast<int>(i);
+    if (is_active)
+        for (size_t i = 0; i < words.size(); ++i)
+            if (words[i].has_ts && words[i].t <= elapsed) singing = static_cast<int>(i);
     auto state_of = [&](size_t i) -> int {
         if (!is_active) return 0;
         if (!words[i].has_ts) return 1;
@@ -281,7 +295,11 @@ static bool render_big_lyric_line(const LyricLine& line, double elapsed, int wid
     };
 
     // Word wrap into rows of at most `cap` dots (a word longer than a row is split where the row is full).
-    struct Piece { std::vector<char32_t> cps; int state; bool space; };
+    struct Piece {
+        std::vector<char32_t> cps;
+        int state;
+        bool space;
+    };
     std::vector<std::vector<Piece>> rows(1);
     int used = 0;
     for (size_t i = 0; i < words.size(); ++i) {
@@ -289,20 +307,28 @@ static bool render_big_lyric_line(const LyricLine& line, double elapsed, int wid
         while (!rest.empty()) {
             const int need = used + (used > 0 ? space_w : 0) + text_w(rest, rest.size());   // row length with this word
             if (need <= cap) {
-                if (used > 0) { rows.back().push_back({{}, 0, true}); used += space_w; }
+                if (used > 0) {
+                    rows.back().push_back({{}, 0, true});
+                    used += space_w;
+                }
                 rows.back().push_back({rest, state_of(i), false});
                 used += text_w(rest, rest.size());
                 rest.clear();
             } else if (used > 0) {
-                rows.emplace_back(); used = 0;
+                rows.emplace_back();
+                used = 0;
             } else {
                 size_t n = 0;
                 int w = 0;
-                while (n < rest.size() && w + char_w(rest[n]) <= cap) { w += char_w(rest[n]); ++n; }
+                while (n < rest.size() && w + char_w(rest[n]) <= cap) {
+                    w += char_w(rest[n]);
+                    ++n;
+                }
                 n = std::max<size_t>(n, 1);
                 rows.back().push_back({std::vector<char32_t>(rest.begin(), rest.begin() + static_cast<long>(n)), state_of(i), false});
                 rest.erase(rest.begin(), rest.begin() + static_cast<long>(n));
-                rows.emplace_back(); used = 0;
+                rows.emplace_back();
+                used = 0;
             }
         }
     }
@@ -316,7 +342,10 @@ static bool render_big_lyric_line(const LyricLine& line, double elapsed, int wid
         std::vector<int8_t> px(static_cast<size_t>(std::max(1, pw) * ph), 0);
         int x0 = 0;
         for (const auto& p : row) {
-            if (p.space) { x0 += space_w; continue; }
+            if (p.space) {
+                x0 += space_w;
+                continue;
+            }
             for (char32_t cp : p.cps) {
                 if (pixel_font) {
                     const uint8_t* g = karaoke_glyph(cp);
@@ -330,8 +359,7 @@ static bool render_big_lyric_line(const LyricLine& line, double elapsed, int wid
                     const RasterGlyph& g = glyphs.at(cp);
                     for (int gy = 0; gy < g.h && gy < ph; ++gy)
                         for (int gx = 0; gx < g.w; ++gx)
-                            if (g.dots[static_cast<size_t>(gy * g.w + gx)])
-                                px[static_cast<size_t>(gy * pw + x0 + gx)] = static_cast<int8_t>(p.state + 1);
+                            if (g.dots[static_cast<size_t>(gy * g.w + gx)]) px[static_cast<size_t>(gy * pw + x0 + gx)] = static_cast<int8_t>(p.state + 1);
                 }
                 x0 += char_w(cp);
             }
@@ -349,15 +377,24 @@ static bool render_big_lyric_line(const LyricLine& line, double elapsed, int wid
                         const int x = cx * 2 + dx, y = cy * 4 + dy;
                         if (x >= pw || y >= ph) continue;
                         const int v = px[static_cast<size_t>(y * pw + x)];
-                        if (v) { bits |= kBit[dy][dx]; state = std::max(state, v); }
+                        if (v) {
+                            bits |= kBit[dy][dx];
+                            state = std::max(state, v);
+                        }
                     }
                 if (!bits) {
-                    if (!last.empty()) { line += "\x1b[0m"; last.clear(); }
+                    if (!last.empty()) {
+                        line += "\x1b[0m";
+                        last.clear();
+                    }
                     line += ' ';
                     continue;
                 }
                 const std::string& a = sgr[state - 1];
-                if (a != last) { line += "\x1b[0m" + a; last = a; }
+                if (a != last) {
+                    line += "\x1b[0m" + a;
+                    last = a;
+                }
                 const int cp = 0x2800 + bits;
                 line += static_cast<char>(0xE0 | (cp >> 12));
                 line += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
@@ -403,7 +440,10 @@ void App::build_karaoke_screen(std::ostringstream& frame, int W, int H) {
         if (lyrics_.ready && lyrics_.path == current_.path) {
             for (const auto& l : lyrics_.result.lines) {
                 for (char32_t cp : karaoke_codepoints(shown_text(l.full_text))) {
-                    if (cp >= 0x1100 && !karaoke_glyph(cp) && (cp <= 0x11FF || (cp >= 0x2E80 && cp <= 0xD7FF) || (cp >= 0xF900 && cp <= 0xFFEF))) { wide_script = true; break; }
+                    if (cp >= 0x1100 && !karaoke_glyph(cp) && (cp <= 0x11FF || (cp >= 0x2E80 && cp <= 0xD7FF) || (cp >= 0xF900 && cp <= 0xFFEF))) {
+                        wide_script = true;
+                        break;
+                    }
                 }
                 if (wide_script) break;
             }
@@ -419,8 +459,7 @@ void App::build_karaoke_screen(std::ostringstream& frame, int W, int H) {
         // a ripple rides on it and moves to the right (0.25 cycles per second, the ON AIR sign's default).
         const double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
         const float phase = static_cast<float>(std::fmod(now * 0.25, 1000.0));
-        const std::string c_end = settings_.disk_color_gradient && !settings_.disk_color_end.empty()
-                                  ? settings_.disk_color_end : settings_.disk_color;
+        const std::string c_end = settings_.disk_color_gradient && !settings_.disk_color_end.empty() ? settings_.disk_color_end : settings_.disk_color;
         const int first = std::max(0, (kKaraokeArtRows - body_h) / 2);           // crop evenly on a short terminal
         const int top = std::max(0, (body_h - kKaraokeArtRows) / 2);             // centre on a tall one
         for (int y = first; y < kKaraokeArtRows && top + (y - first) < body_h; ++y) {
@@ -432,13 +471,20 @@ void App::build_karaoke_screen(std::ostringstream& frame, int W, int H) {
                 const int len = c0 < 0x80 ? 1 : (c0 >> 5) == 0x6 ? 2 : (c0 >> 4) == 0xE ? 3 : 4;
                 const std::string g(p, static_cast<size_t>(len));
                 p += len;
-                if (g == "⠀" || g == " ") { line += ' '; ++x; continue; }
+                if (g == "⠀" || g == " ") {
+                    line += ' ';
+                    ++x;
+                    continue;
+                }
                 const float d = static_cast<float>(x) / static_cast<float>(kKaraokeArtW - 1);
                 const float ripple = 0.5f + 0.5f * std::sin(6.2831853f * (d * 1.5f - phase));
                 float t = 0.65f * d + 0.35f * ripple;
                 t = std::round(std::clamp(t, 0.0f, 1.0f) * 32.0f) / 32.0f;
                 const std::string a = gradient_ansi(settings_.disk_color, c_end, t);
-                if (a != last) { line += a; last = a; }
+                if (a != last) {
+                    line += a;
+                    last = a;
+                }
                 line += g;
                 ++x;
             }
@@ -486,10 +532,17 @@ void App::build_karaoke_screen(std::ostringstream& frame, int W, int H) {
         ks.lyrics_animation = 0;
         const double lt = elapsed - delay;
         bool synced = false;
-        for (const auto& l : lines) if (l.start_time > 0.0) { synced = true; break; }
+        for (const auto& l : lines)
+            if (l.start_time > 0.0) {
+                synced = true;
+                break;
+            }
         int active = 0;
         if (synced) {
-            for (size_t i = 0; i < lines.size(); ++i) { if (lines[i].start_time <= lt) active = static_cast<int>(i); else break; }
+            for (size_t i = 0; i < lines.size(); ++i) {
+                if (lines[i].start_time <= lt) active = static_cast<int>(i);
+                else break;
+            }
         } else if (total_sec_ > 0) {   // plain lyrics: scroll along with the song
             active = std::clamp(static_cast<int>(elapsed / static_cast<double>(total_sec_) * lines.size()), 0, static_cast<int>(lines.size()) - 1);
         }
@@ -517,7 +570,10 @@ void App::build_karaoke_screen(std::ostringstream& frame, int W, int H) {
         const int lo = std::max(0, active - reach), hi = std::min(static_cast<int>(lines.size()) - 1, active + reach);
         for (int li = lo; li <= hi; ++li) {
             auto rows = render_line(li);
-            if (li == active) { active_row = static_cast<int>(flat.size()); active_count = static_cast<int>(rows.size()); }
+            if (li == active) {
+                active_row = static_cast<int>(flat.size());
+                active_count = static_cast<int>(rows.size());
+            }
             for (auto& r : rows) flat.push_back(std::move(r));
             flat.push_back(std::string(static_cast<size_t>(lyr_w), ' '));
         }
@@ -544,17 +600,23 @@ void App::build_karaoke_screen(std::ostringstream& frame, int W, int H) {
     frame << box_bottom(W, footer, border_bottom) << "\n";
     const std::string up = hotkey_text("HKeyKaraokeBigger", "*");
     const std::string down = hotkey_text("HKeyKaraokeSmaller", "_");
-    const std::string size_keys = (up == "SHIFT and +" && down == "SHIFT and -") ? "SHIFT and +/-" : up + " / " + down;   // "[SHIFT and +/-]" rather than "[SHIFT and + / SHIFT and -]"
+    const std::string size_keys =
+        (up == "SHIFT and +" && down == "SHIFT and -") ? "SHIFT and +/-" : up + " / " + down;   // "[SHIFT and +/-]" rather than "[SHIFT and + / SHIFT and -]"
     // The legend takes the last TWO terminal rows (no information line here): this overlay's own keys first, then
     // what still works from the main player underneath.
     std::vector<LegendGroup> groups = {
-        {"Overlay", {"[ESC/" + hotkey_text("HKeyKaraoke", "k") + "] Close", "[" + size_keys + "] Lyrics size\001Size", "[" + hotkey_text("HKeyLyricsTiming", "ALT+L") + "] Lyrics timing\001Timing", "[" + hotkey_text("HKeyRetryLyrics", "l") + "] Re-fetch lyrics\001Re-fetch", "[a] Add / Assign lyrics manually\001Add / Assign"}},
-        {"Player", {"[" + hotkey_text("HKeyTogglePlayPause", "p") + "] Play/Pause", "[" + hotkey_text("HKeyPlayNextSong", "n") + "/" + hotkey_text("HKeyPlayPreviousSong", "b") + "] Next/Prev",
-                    "[\u2190\u2192] Seek", "[" + hotkey_text("HKeyIncreaseVolume", "+") + "/" + hotkey_text("HKeyDecreaseVolume", "-") + "] Volume", "[" + hotkey_text("HKeyToggleMute", "x") + "] Mute"}},
+        {"Overlay",
+         {"[ESC/" + hotkey_text("HKeyKaraoke", "k") + "] Close", "[" + size_keys + "] Lyrics size\001Size",
+          "[" + hotkey_text("HKeyLyricsTiming", "ALT+L") + "] Lyrics timing\001Timing",
+          "[" + hotkey_text("HKeyRetryLyrics", "l") + "] Re-fetch lyrics\001Re-fetch", "[a] Add / Assign lyrics manually\001Add / Assign"}},
+        {"Player",
+         {"[" + hotkey_text("HKeyTogglePlayPause", "p") + "] Play/Pause",
+          "[" + hotkey_text("HKeyPlayNextSong", "n") + "/" + hotkey_text("HKeyPlayPreviousSong", "b") + "] Next/Prev", "[\u2190\u2192] Seek",
+          "[" + hotkey_text("HKeyIncreaseVolume", "+") + "/" + hotkey_text("HKeyDecreaseVolume", "-") + "] Volume",
+          "[" + hotkey_text("HKeyToggleMute", "x") + "] Mute"}},
     };
     const auto rows = layout_legend_tree(groups, W - 1, 2);
-    for (size_t i = 0; i < rows.size(); ++i)
-        frame << " " << paint_legend(settings_, rows, i, border, 0, true) << (i + 1 < rows.size() ? "\n" : "");
+    for (size_t i = 0; i < rows.size(); ++i) frame << " " << paint_legend(settings_, rows, i, border, 0, true) << (i + 1 < rows.size() ? "\n" : "");
 }
 
 // ---------------------------------------------------------------------
@@ -564,4 +626,4 @@ void App::build_karaoke_screen(std::ostringstream& frame, int W, int H) {
 // ---------------------------------------------------------------------
 
 
-} // namespace muisc
+} // namespace mousiki

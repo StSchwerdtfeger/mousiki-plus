@@ -38,7 +38,7 @@
 #include <io.h>
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 namespace {
 
@@ -55,7 +55,7 @@ struct Shared {
 
 void write_error(const std::string& msg) {
     std::error_code ec;
-    const std::filesystem::path dir = muisc::app_dirs::cache();
+    const std::filesystem::path dir = mousiki::app_dirs::cache();
     std::filesystem::create_directories(dir, ec);
     std::ofstream(dir / "scope_window_error.txt") << msg << "\n";
 }
@@ -77,8 +77,8 @@ void reader_main(Shared* S) {
     for (;;) {
         uint8_t head[5];
         if (!read_exact(head, sizeof head)) break;
-        const uint32_t len = static_cast<uint32_t>(head[1]) | (static_cast<uint32_t>(head[2]) << 8) |
-                             (static_cast<uint32_t>(head[3]) << 16) | (static_cast<uint32_t>(head[4]) << 24);
+        const uint32_t len = static_cast<uint32_t>(head[1]) | (static_cast<uint32_t>(head[2]) << 8) | (static_cast<uint32_t>(head[3]) << 16) |
+            (static_cast<uint32_t>(head[4]) << 24);
         if (len > (64u << 20)) break;   // nonsense: stop rather than allocate
         payload.resize(len);
         if (len > 0 && !read_exact(payload.data(), len)) break;
@@ -106,9 +106,12 @@ void reader_main(Shared* S) {
 }
 
 // ---- window position and size, kept between runs ----------------------------------------------------------------------
-struct Geometry { int x = sdl::kPosCentered, y = sdl::kPosCentered, w = 720, h = 720; bool full = false, top = false; };
+struct Geometry {
+    int x = sdl::kPosCentered, y = sdl::kPosCentered, w = 720, h = 720;
+    bool full = false, top = false;
+};
 
-std::filesystem::path geometry_file() { return muisc::app_dirs::config() / "scope_window.txt"; }
+std::filesystem::path geometry_file() { return mousiki::app_dirs::config() / "scope_window.txt"; }
 
 Geometry load_geometry(const sdl::Api& A) {
     Geometry g;
@@ -125,7 +128,11 @@ Geometry load_geometry(const sdl::Api& A) {
             sdl::Rect r{};
             if (A.GetDisplayBounds(i, &r) != 0) continue;
             const int mx = x + g.w / 2, my = y + 16;
-            if (mx >= r.x && mx < r.x + r.w && my >= r.y && my < r.y + r.h) { g.x = x; g.y = y; break; }
+            if (mx >= r.x && mx < r.x + r.w && my >= r.y && my < r.y + r.h) {
+                g.x = x;
+                g.y = y;
+                break;
+            }
         }
     }
     return g;
@@ -151,7 +158,10 @@ struct Gpu {
 
 void destroy(const sdl::Api& A, Gpu& g) {
     for (sdl::Texture** t : {&g.accum, &g.half, &g.quarter, &g.eighth, &g.beam, &g.pic})
-        if (*t) { A.DestroyTexture(*t); *t = nullptr; }
+        if (*t) {
+            A.DestroyTexture(*t);
+            *t = nullptr;
+        }
     g.pic_w = g.pic_h = 0;
 }
 
@@ -193,7 +203,10 @@ bool create(const sdl::Api& A, sdl::Renderer* R, Gpu& g, int w, int h) {
 void write_ppm(const std::string& path, const std::vector<uint32_t>& px, int w, int h) {
     std::ofstream o(path, std::ios::binary);
     o << "P6\n" << w << " " << h << "\n255\n";
-    for (uint32_t v : px) { const char c[3] = {static_cast<char>(v >> 16), static_cast<char>(v >> 8), static_cast<char>(v)}; o.write(c, 3); }
+    for (uint32_t v : px) {
+        const char c[3] = {static_cast<char>(v >> 16), static_cast<char>(v >> 8), static_cast<char>(v)};
+        o.write(c, 3);
+    }
 }
 
 // Mono detection, as in the terminal scope: side / mid energy below kMonoFull = phase portrait, above kMonoNone = XY.
@@ -230,7 +243,10 @@ int scope_window_main() {
 
     sdl::Api A;
     std::string err;
-    if (!sdl::load(A, &err)) { write_error(err); return 2; }
+    if (!sdl::load(A, &err)) {
+        write_error(err);
+        return 2;
+    }
     A.SetHint("SDL_WINDOWS_DPI_AWARENESS", "permonitorv2");
     A.SetHint("SDL_VIDEO_X11_NET_WM_BYPASS_COMPOSITOR", "0");
     A.SetHint("SDL_RENDER_SCALE_QUALITY", "1");
@@ -238,36 +254,55 @@ int scope_window_main() {
 #if defined(_WIN32)
     A.SetHint("SDL_RENDER_DRIVER", "direct3d11");
 #endif
-    if (A.Init(sdl::kInitVideo) != 0) { write_error(std::string("scope window: SDL could not start the video system: ") + A.GetError()); return 3; }
+    if (A.Init(sdl::kInitVideo) != 0) {
+        write_error(std::string("scope window: SDL could not start the video system: ") + A.GetError());
+        return 3;
+    }
 
     Geometry geo = load_geometry(A);
     sdl::Window* win = A.CreateWin("Mousiki scope", geo.x, geo.y, geo.w, geo.h, sdl::kWinResizable | sdl::kWinHighDpi | sdl::kWinShown);
-    if (!win) { write_error(std::string("scope window: cannot open a window: ") + A.GetError()); A.Quit(); return 4; }
+    if (!win) {
+        write_error(std::string("scope window: cannot open a window: ") + A.GetError());
+        A.Quit();
+        return 4;
+    }
     sdl::Renderer* R = A.CreateRenderer(win, -1, sdl::kRenAccelerated | sdl::kRenVsync | sdl::kRenTarget);
     if (!R) {   // the preferred driver did not work: let SDL pick any
         A.SetHint("SDL_RENDER_DRIVER", "");
         R = A.CreateRenderer(win, -1, sdl::kRenAccelerated | sdl::kRenVsync | sdl::kRenTarget);
     }
     if (!R) R = A.CreateRenderer(win, -1, sdl::kRenVsync | sdl::kRenTarget);   // software, slow but working
-    if (!R) { write_error(std::string("scope window: no usable renderer: ") + A.GetError()); A.DestroyWindow(win); A.Quit(); return 5; }
+    if (!R) {
+        write_error(std::string("scope window: no usable renderer: ") + A.GetError());
+        A.DestroyWindow(win);
+        A.Quit();
+        return 5;
+    }
     if (geo.full) A.SetWindowFullscreen(win, sdl::kWinFullscreenDesktop);
     if (geo.top && A.SetWindowAlwaysOnTop) A.SetWindowAlwaysOnTop(win, 1);
     sdl::Chrome chrome;
-    chrome.init(A, win, muisc::config_value("ExtraWindowBar"));
+    chrome.init(A, win, mousiki::config_value("ExtraWindowBar"));
 
     // "dst - src": takes the faint rests off the phosphor (not every renderer has it; then only the decay works)
-    const int sub_blend = A.ComposeCustomBlendMode(sdl::kFactorOne, sdl::kFactorOne, sdl::kOpRevSubtract,
-                                                   sdl::kFactorOne, sdl::kFactorOne, sdl::kOpRevSubtract);
+    const int sub_blend =
+        A.ComposeCustomBlendMode(sdl::kFactorOne, sdl::kFactorOne, sdl::kOpRevSubtract, sdl::kFactorOne, sdl::kFactorOne, sdl::kOpRevSubtract);
     const bool sub_ok = A.SetRenderDrawBlendMode(R, sub_blend) == 0;
     A.SetRenderDrawBlendMode(R, sdl::kBlendNone);
 
     Gpu gpu;
     int ow = 0, oh = 0;
     A.GetRendererOutputSize(R, &ow, &oh);
-    if (!create(A, R, gpu, ow, oh)) { write_error(std::string("scope window: cannot create textures: ") + A.GetError()); destroy(A, gpu); A.DestroyRenderer(R); A.DestroyWindow(win); A.Quit(); return 6; }
+    if (!create(A, R, gpu, ow, oh)) {
+        write_error(std::string("scope window: cannot create textures: ") + A.GetError());
+        destroy(A, gpu);
+        A.DestroyRenderer(R);
+        A.DestroyWindow(win);
+        A.Quit();
+        return 6;
+    }
 
     const char* shot_path = std::getenv("MOUSIKI_SCOPE_SHOT");   // tests: save frame N as a PPM picture
-    const int shot_frame = std::getenv("MOUSIKI_SCOPE_SHOT_FRAME") ? muisc::atoi_safe(std::getenv("MOUSIKI_SCOPE_SHOT_FRAME")) : 120;
+    const int shot_frame = std::getenv("MOUSIKI_SCOPE_SHOT_FRAME") ? mousiki::atoi_safe(std::getenv("MOUSIKI_SCOPE_SHOT_FRAME")) : 120;
     const bool shot_exit = std::getenv("MOUSIKI_SCOPE_SHOT_EXIT") != nullptr;
 
     ScopeWinConfig cfg;
@@ -339,12 +374,22 @@ int scope_window_main() {
         {   // remember the windowed position and size (not the fullscreen one)
             const uint32_t fl = A.GetWindowFlags(win);
             geo.full = (fl & sdl::kWinFullscreenDesktop) == sdl::kWinFullscreenDesktop;
-            if (!geo.full && !(fl & sdl::kWinMinimized)) { A.GetWindowPosition(win, &geo.x, &geo.y); A.GetWindowSize(win, &geo.w, &geo.h); }
-            if (fl & (sdl::kWinMinimized | sdl::kWinHidden)) { A.Delay(50); t_last = A.GetPerformanceCounter(); continue; }
+            if (!geo.full && !(fl & sdl::kWinMinimized)) {
+                A.GetWindowPosition(win, &geo.x, &geo.y);
+                A.GetWindowSize(win, &geo.w, &geo.h);
+            }
+            if (fl & (sdl::kWinMinimized | sdl::kWinHidden)) {
+                A.Delay(50);
+                t_last = A.GetPerformanceCounter();
+                continue;
+            }
         }
         if (resized) {
             A.GetRendererOutputSize(R, &ow, &oh);
-            if (!create(A, R, gpu, ow, oh)) { write_error(std::string("scope window: cannot create textures: ") + A.GetError()); break; }
+            if (!create(A, R, gpu, ow, oh)) {
+                write_error(std::string("scope window: cannot create textures: ") + A.GetError());
+                break;
+            }
             have_last = false;
         }
 
@@ -356,17 +401,27 @@ int scope_window_main() {
         uint64_t total;
         {
             std::lock_guard<std::mutex> lk(S.m);
-            if (S.cfg_gen != cfg_seen) { cfg = S.cfg; cfg_seen = S.cfg_gen; }
+            if (S.cfg_gen != cfg_seen) {
+                cfg = S.cfg;
+                cfg_seen = S.cfg_gen;
+            }
             total = S.total;
         }
         {
             std::string t = std::string(cfg.title, strnlen(cfg.title, sizeof cfg.title));
             t = t.empty() ? "Mousiki scope" : t + "  -  Mousiki scope";
-            if (t != title_set) { A.SetWindowTitle(win, t.c_str()); title_set = t; }
+            if (t != title_set) {
+                A.SetWindowTitle(win, t.c_str());
+                title_set = t;
+            }
         }
         const double rate = std::max(8000, static_cast<int>(cfg.rate));
         const double target_lag = 0.035 * rate;
-        if (!started && total > 0) { play = std::max(0.0, static_cast<double>(total) - target_lag); drawn = static_cast<uint64_t>(play); started = true; }
+        if (!started && total > 0) {
+            play = std::max(0.0, static_cast<double>(total) - target_lag);
+            drawn = static_cast<uint64_t>(play);
+            started = true;
+        }
         if (started) {
             play += dt * rate;
             const double backlog = static_cast<double>(total) - play;
@@ -383,7 +438,7 @@ int scope_window_main() {
         // to about 192 000 points per second (384 000 in oscilloscope music mode), so fast strokes are curves, not
         // polygons.
         const int ups = !cfg.interp ? 1   // dots: only the real samples
-                      : std::clamp(static_cast<int>(std::lround((cfg.music ? 384000.0 : 192000.0) / rate)), 1, cfg.music ? 8 : 4);
+                                    : std::clamp(static_cast<int>(std::lround((cfg.music ? 384000.0 : 192000.0) / rate)), 1, cfg.music ? 8 : 4);
         if (ups != lz_ups) {
             lz_ups = ups;
             lz_w.assign(static_cast<size_t>(ups) * 2 * kLz, 0.0f);
@@ -395,11 +450,15 @@ int scope_window_main() {
                     double w;
                     if (std::fabs(x) < 1e-9) w = 1.0;
                     else if (std::fabs(x) >= kLz) w = 0.0;
-                    else { const double px = 3.14159265358979 * x; w = kLz * std::sin(px) * std::sin(px / kLz) / (px * px); }
+                    else {
+                        const double px = 3.14159265358979 * x;
+                        w = kLz * std::sin(px) * std::sin(px / kLz) / (px * px);
+                    }
                     lz_w[static_cast<size_t>(j) * 2 * kLz + k] = static_cast<float>(w);
                     sum += w;
                 }
-                for (int k = 0; k < 2 * kLz; ++k) lz_w[static_cast<size_t>(j) * 2 * kLz + k] = static_cast<float>(lz_w[static_cast<size_t>(j) * 2 * kLz + k] / sum);
+                for (int k = 0; k < 2 * kLz; ++k)
+                    lz_w[static_cast<size_t>(j) * 2 * kLz + k] = static_cast<float>(lz_w[static_cast<size_t>(j) * 2 * kLz + k] / sum);
             }
         }
         rx.resize(n_raw + 2 * kLz);
@@ -408,7 +467,10 @@ int scope_window_main() {
             std::lock_guard<std::mutex> lk(S.m);
             for (size_t i = 0; i < rx.size(); ++i) {   // samples drawn - kLz .. upto + kLz - 1
                 const long long idx = static_cast<long long>(drawn) - kLz + static_cast<long long>(i);
-                if (idx < 0 || static_cast<uint64_t>(idx) >= total || total - static_cast<uint64_t>(idx) > kRing) { rx[i] = ry[i] = 0.0f; continue; }
+                if (idx < 0 || static_cast<uint64_t>(idx) >= total || total - static_cast<uint64_t>(idx) > kRing) {
+                    rx[i] = ry[i] = 0.0f;
+                    continue;
+                }
                 const size_t at = static_cast<size_t>(static_cast<uint64_t>(idx) & (kRing - 1));
                 rx[i] = S.ring[2 * at];
                 ry[i] = S.ring[2 * at + 1];
@@ -435,14 +497,21 @@ int scope_window_main() {
         // The YT modes (SHIFT+o "Scope mode") are drawn by the same scope in either style: the smooth image style only knows the
         // XY beam, so there the dots just get finer (and touch each other) instead of changing the picture.
         if (cfg.braille || cfg.mode != 0) {
-            if (!braille_was) { braille_scope.reset(); braille_was = true; }
+            if (!braille_was) {
+                braille_scope.reset();
+                braille_was = true;
+            }
             if (n_raw > 0) {
                 std::vector<float> lr(2 * n_raw);
-                for (size_t i = 0; i < n_raw; ++i) { lr[2 * i] = rx[kLz + i]; lr[2 * i + 1] = ry[kLz + i]; }   // rx[kLz ..]: the new samples
+                for (size_t i = 0; i < n_raw; ++i) {
+                    lr[2 * i] = rx[kLz + i];
+                    lr[2 * i + 1] = ry[kLz + i];
+                }   // rx[kLz ..]: the new samples
                 braille_scope.push_frames(lr.data(), n_raw);
             }
             OscilloscopeVisualizer::Params p;
-            p.decay = std::pow(std::clamp(cfg.decay, 0.0f, 0.99f), static_cast<float>(std::clamp(dt, 0.004, 0.15) * 30.0));   // per frame at 30 fps, as in the terminal
+            p.decay =
+                std::pow(std::clamp(cfg.decay, 0.0f, 0.99f), static_cast<float>(std::clamp(dt, 0.004, 0.15) * 30.0)); // per frame at 30 fps, as in the terminal
             p.dot_threshold = cfg.dot_threshold;
             p.tail_brightness = cfg.tail;
             p.interpolate = cfg.interp != 0;
@@ -467,7 +536,8 @@ int scope_window_main() {
             const bool wide = cfg.mode != 0;
             const int rows = std::max(6, (wide ? gpu.h : side_px) / (pitch * 4));
             const int cols = wide ? std::max(12, gpu.w / (pitch * 2)) : rows * 2;
-            const auto cells = cfg.braille ? braille_scope.render(cols, rows, p) : std::vector<std::vector<OscilloscopeVisualizer::Cell>>{};   // (image style: no dot grid, see below)
+            const auto cells = cfg.braille ? braille_scope.render(cols, rows, p)
+                                           : std::vector<std::vector<OscilloscopeVisualizer::Cell>>{}; // (image style: no dot grid, see below)
             const int ox = (gpu.w - cols * 2 * pitch) / 2, oy = (gpu.h - rows * 4 * pitch) / 2;
             const int dot = fine ? pitch : std::max(2, static_cast<int>(std::lround(pitch * 0.72)));
             const int pad = (pitch - dot) / 2;
@@ -507,7 +577,10 @@ int scope_window_main() {
                         for (int x = 0; x < iw; ++x) {
                             const size_t at = static_cast<size_t>(y) * iw + x;
                             const float lv = lift[img_level[at]];
-                            if (lv <= 0.0f) { img_px[at] = 0xFF000000u; continue; }
+                            if (lv <= 0.0f) {
+                                img_px[at] = 0xFF000000u;
+                                continue;
+                            }
                             const int h = cfg.color_by_x ? static_cast<int>(std::lround(iw > 1 ? 255.0f * x / (iw - 1) : 0.0f)) : img_hue[at];
                             const uint8_t* pc = cfg.pal[h];
                             const auto ch = [&](int v) { return static_cast<uint32_t>(std::clamp(std::lround((v * 0.90f + 255 * 0.10f) * lv), 0l, 255l)); };
@@ -526,7 +599,8 @@ int scope_window_main() {
                     const float lvl = std::round(c.level / 255.0f * 7.0f) / 7.0f;
                     const float k = 0.30f + 0.70f * lvl;
                     const int h = cfg.color_by_x ? static_cast<int>(std::lround(cols > 1 ? 255.0f * tx / (cols - 1) : 0.0f)) : c.hue;
-                    A.SetRenderDrawColor(R, static_cast<uint8_t>(cfg.pal[h][0] * k), static_cast<uint8_t>(cfg.pal[h][1] * k), static_cast<uint8_t>(cfg.pal[h][2] * k), 255);
+                    A.SetRenderDrawColor(R, static_cast<uint8_t>(cfg.pal[h][0] * k), static_cast<uint8_t>(cfg.pal[h][1] * k),
+                                         static_cast<uint8_t>(cfg.pal[h][2] * k), 255);
                     for (int yy = 0; yy < 4; ++yy)
                         for (int xx = 0; xx < 2; ++xx) {
                             if (c.sub[static_cast<size_t>(yy * 2 + xx)] == 0) continue;
@@ -543,13 +617,13 @@ int scope_window_main() {
             }
             A.RenderPresent(R);
             const double spent_b = static_cast<double>(A.GetPerformanceCounter() - t_now) / freq;
-            if (spent_b < 1.0 / 120.0) A.Delay(static_cast<uint32_t>((1.0 / 120.0 - spent_b) * 1000.0));   // the dot grid needs no more than 120 frames/s
+            if (spent_b < 1.0 / 120.0) A.Delay(static_cast<uint32_t>((1.0 / 120.0 - spent_b) * 1000.0)); // the dot grid needs no more than 120 frames/s
             continue;
         }
         braille_was = false;
 
         // ---- the same signal shaping as the terminal scope ----------------------------------------------------------------
-        const float k30 = static_cast<float>(dt * 30.0);   // the terminal values are per 1/30 s
+        const float k30 = static_cast<float>(dt * 30.0); // the terminal values are per 1/30 s
         if (n > 0) {
             double em = 0.0, es = 0.0;
             for (size_t i = 0; i < n; ++i) {
@@ -579,11 +653,11 @@ int scope_window_main() {
                     ys[i] = ys[i] + (q[i] * pscale - ys[i]) * mono;
                 }
             }
-            {   // keep the newest 2 * kDeriv mids (oldest first) for the next frame
+            { // keep the newest 2 * kDeriv mids (oldest first) for the next frame
                 float comb[2 * kDeriv];
                 for (int i = 0; i < 2 * kDeriv; ++i) {
-                    const long j = static_cast<long>(n) - 2 * kDeriv + i;   // index into this frame's mids
-                    comb[i] = j >= 0 ? mids[static_cast<size_t>(j)] : mid_hist[static_cast<size_t>(i) + n];   // older: from the last frame
+                    const long j = static_cast<long>(n) - 2 * kDeriv + i; // index into this frame's mids
+                    comb[i] = j >= 0 ? mids[static_cast<size_t>(j)] : mid_hist[static_cast<size_t>(i) + n]; // older: from the last frame
                 }
                 std::memcpy(mid_hist, comb, sizeof comb);
             }
@@ -608,7 +682,10 @@ int scope_window_main() {
         A.SetRenderTarget(R, gpu.accum);
         decay_acc += dt;
         int steps = 0;
-        while (decay_acc >= 1.0 / 60.0 && steps < 30) { decay_acc -= 1.0 / 60.0; ++steps; }
+        while (decay_acc >= 1.0 / 60.0 && steps < 30) {
+            decay_acc -= 1.0 / 60.0;
+            ++steps;
+        }
         if (steps >= 30) decay_acc = 0.0;
         if (steps > 0) {
             const float f = std::pow(std::clamp(cfg.decay, 0.0f, 0.99f), 0.5f * static_cast<float>(steps));
@@ -630,14 +707,20 @@ int scope_window_main() {
         const float cx = gpu.w * 0.5f, cy = gpu.h * 0.5f;
         const float amp = side * 0.5f * 0.94f;
         // BEAM THICKNESS AND BRIGHTNESS of the scope window -- the numbers to adjust are the kBeam... constants above.
-        const float big = std::clamp((side - 500.0f) / 600.0f, 0.0f, 1.0f);   // 0 below a 500 px window, 1 from 1100 px up
+        const float big = std::clamp((side - 500.0f) / 600.0f, 0.0f, 1.0f); // 0 below a 500 px window, 1 from 1100 px up
         const float beam_gain = kBeamGainSmall + kBeamGainBig * big;
-        const float hw = std::max(kBeamMinHalfWidth, side * kBeamRelHalfWidth) * (1.0f + kBeamBigWidth * big) * (cfg.music ? 1.0f : 1.5f);   // half width of the beam
+        const float hw =
+            std::max(kBeamMinHalfWidth, side * kBeamRelHalfWidth) * (1.0f + kBeamBigWidth * big) * (cfg.music ? 1.0f : 1.5f); // half width of the beam
         {
             const float want_cell = std::max(4.0f, 6.0f * hw);
             const int ngw = std::max(1, static_cast<int>(std::ceil(gpu.w / want_cell)));
             const int ngh = std::max(1, static_cast<int>(std::ceil(gpu.h / want_cell)));
-            if (ngw != gw || ngh != gh) { gw = ngw; gh = ngh; gcell = want_cell; dens.assign(static_cast<size_t>(gw) * gh, 0.0f); }
+            if (ngw != gw || ngh != gh) {
+                gw = ngw;
+                gh = ngh;
+                gcell = want_cell;
+                dens.assign(static_cast<size_t>(gw) * gh, 0.0f);
+            }
         }
         auto splat = [&](float x0, float y0, float x1, float y1, float len, float wgt) {
             const int k = std::max(1, static_cast<int>(std::ceil(len / (gcell * 0.5f))));
@@ -658,7 +741,7 @@ int scope_window_main() {
             if (cfg.color_by_x) h = static_cast<int>(std::lround(std::clamp((x - (cx - amp)) / (2.0f * amp), 0.0f, 1.0f) * 255.0f));
             else h = static_cast<int>(std::lround(std::clamp(spd_t, 0.0f, 1.0f) * 255.0f));
             const uint8_t* p = cfg.pal[h];
-            v.r = static_cast<uint8_t>(p[0] * 0.90f + 255 * 0.10f);   // a little white: dense parts of the trace burn white
+            v.r = static_cast<uint8_t>(p[0] * 0.90f + 255 * 0.10f); // a little white: dense parts of the trace burn white
             v.g = static_cast<uint8_t>(p[1] * 0.90f + 255 * 0.10f);
             v.b = static_cast<uint8_t>(p[2] * 0.90f + 255 * 0.10f);
             v.a = static_cast<uint8_t>(std::lround(std::clamp(a, 0.0f, 1.0f) * 255.0f));
@@ -667,18 +750,42 @@ int scope_window_main() {
             const int b = static_cast<int>(verts.size());
             sdl::Vertex v[4] = {c0, c0, c1, c1};
             if (dot) {
-                v[0].x = x0 - r; v[0].y = y0 - r; v[0].u = 0; v[0].v = 0;
-                v[1].x = x0 + r; v[1].y = y0 - r; v[1].u = 1; v[1].v = 0;
-                v[2].x = x0 + r; v[2].y = y0 + r; v[2].u = 1; v[2].v = 1;
-                v[3].x = x0 - r; v[3].y = y0 + r; v[3].u = 0; v[3].v = 1;
+                v[0].x = x0 - r;
+                v[0].y = y0 - r;
+                v[0].u = 0;
+                v[0].v = 0;
+                v[1].x = x0 + r;
+                v[1].y = y0 - r;
+                v[1].u = 1;
+                v[1].v = 0;
+                v[2].x = x0 + r;
+                v[2].y = y0 + r;
+                v[2].u = 1;
+                v[2].v = 1;
+                v[3].x = x0 - r;
+                v[3].y = y0 + r;
+                v[3].u = 0;
+                v[3].v = 1;
             } else {
                 const float dx = x1 - x0, dy = y1 - y0;
                 const float len = std::sqrt(dx * dx + dy * dy);
                 const float nx = -dy / len * r, ny = dx / len * r;
-                v[0].x = x0 + nx; v[0].y = y0 + ny; v[0].u = 0.5f; v[0].v = 0.0f;
-                v[1].x = x0 - nx; v[1].y = y0 - ny; v[1].u = 0.5f; v[1].v = 1.0f;
-                v[2].x = x1 - nx; v[2].y = y1 - ny; v[2].u = 0.5f; v[2].v = 1.0f;
-                v[3].x = x1 + nx; v[3].y = y1 + ny; v[3].u = 0.5f; v[3].v = 0.0f;
+                v[0].x = x0 + nx;
+                v[0].y = y0 + ny;
+                v[0].u = 0.5f;
+                v[0].v = 0.0f;
+                v[1].x = x0 - nx;
+                v[1].y = y0 - ny;
+                v[1].u = 0.5f;
+                v[1].v = 1.0f;
+                v[2].x = x1 - nx;
+                v[2].y = y1 - ny;
+                v[2].u = 0.5f;
+                v[2].v = 1.0f;
+                v[3].x = x1 + nx;
+                v[3].y = y1 + ny;
+                v[3].u = 0.5f;
+                v[3].v = 0.0f;
             }
             for (auto& q : v) verts.push_back(q);
             for (int k : {0, 1, 2, 0, 2, 3}) idx.push_back(b + k);
@@ -686,7 +793,11 @@ int scope_window_main() {
         for (size_t i = 0; i < n; ++i) {
             const float x = cx + std::clamp(xs[i] * gain, -1.05f, 1.05f) * amp;
             const float y = cy - std::clamp(ys[i] * gain, -1.05f, 1.05f) * amp;
-            if (!have_last) { last_x = x; last_y = y; have_last = true; }
+            if (!have_last) {
+                last_x = x;
+                last_y = y;
+                have_last = true;
+            }
             const float dx = x - last_x, dy = y - last_y;
             const float len = std::sqrt(dx * dx + dy * dy);
             const float lspd = std::log10(len / side + 1e-5f);
@@ -725,35 +836,38 @@ int scope_window_main() {
             last_x = x;
             last_y = y;
         }
-        if (n > 0) {   // exposure from the busiest 10 % of the places the beam has been
+        if (n > 0) { // exposure from the busiest 10 % of the places the beam has been
             dens_tmp.clear();
-            for (float d : dens) if (d > 0.05f) dens_tmp.push_back(d);
+            for (float d : dens)
+                if (d > 0.05f) dens_tmp.push_back(d);
             if (dens_tmp.size() >= 8) {
                 // music mode: the busiest 1 % (the parts that stand still) set the exposure, so a figure that moves fast
                 // keeps the faint light of its few passes instead of being lifted to full brightness
                 const size_t at = dens_tmp.size() - 1 - dens_tmp.size() / (cfg.crt ? 100 : 10);
                 std::nth_element(dens_tmp.begin(), dens_tmp.begin() + static_cast<long>(at), dens_tmp.end());
                 const float busy = std::max(dens_tmp[at], 1e-3f);
-                const float want = std::clamp(1.8f / busy, 0.02f, cfg.crt ? 40.0f : 0.90f);   // CRT: the dwell weight dims every segment
+                const float want = std::clamp(1.8f / busy, 0.02f, cfg.crt ? 40.0f : 0.90f); // CRT: the dwell weight dims every segment
                 expo += (want - expo) * std::min(1.0f, static_cast<float>(dt) * 4.0f);
             }
         }
-        if (spd_n > 0) {   // the speed palette follows the music: the range spans the recent speeds
+        if (spd_n > 0) { // the speed palette follows the music: the range spans the recent speeds
             const float m = static_cast<float>(spd_sum / spd_n);
             const float k = std::min(1.0f, static_cast<float>(dt) * 2.0f);
             spd_lo += (m - 0.9f - spd_lo) * k;
             spd_hi += (m + 0.9f - spd_hi) * k;
         }
-        if (!idx.empty())
-            A.RenderGeometry(R, gpu.beam, verts.data(), static_cast<int>(verts.size()), idx.data(), static_cast<int>(idx.size()));
+        if (!idx.empty()) A.RenderGeometry(R, gpu.beam, verts.data(), static_cast<int>(verts.size()), idx.data(), static_cast<int>(idx.size()));
 
         // ---- on screen: phosphor + bloom ------------------------------------------------------------------------------
         A.SetTextureBlendMode(gpu.accum, sdl::kBlendNone);
         A.SetTextureBlendMode(gpu.half, sdl::kBlendNone);
         A.SetTextureBlendMode(gpu.quarter, sdl::kBlendNone);
-        A.SetRenderTarget(R, gpu.half);    A.RenderCopy(R, gpu.accum, nullptr, nullptr);
-        A.SetRenderTarget(R, gpu.quarter); A.RenderCopy(R, gpu.half, nullptr, nullptr);
-        A.SetRenderTarget(R, gpu.eighth);  A.RenderCopy(R, gpu.quarter, nullptr, nullptr);
+        A.SetRenderTarget(R, gpu.half);
+        A.RenderCopy(R, gpu.accum, nullptr, nullptr);
+        A.SetRenderTarget(R, gpu.quarter);
+        A.RenderCopy(R, gpu.half, nullptr, nullptr);
+        A.SetRenderTarget(R, gpu.eighth);
+        A.RenderCopy(R, gpu.quarter, nullptr, nullptr);
         A.SetRenderTarget(R, nullptr);
         A.SetRenderDrawColor(R, 0, 0, 0, 255);
         A.RenderClear(R);
@@ -775,8 +889,14 @@ int scope_window_main() {
             const float g = glow * 2.2f;
             for (int pass = 0; pass < 2; ++pass) {
                 const float gq = std::clamp(g * 0.8f - pass, 0.0f, 1.0f), ge = std::clamp(g - pass, 0.0f, 1.0f);
-                if (gq > 0.0f) { A.SetTextureAlphaMod(gpu.quarter, static_cast<uint8_t>(std::lround(gq * 255.0f))); A.RenderCopy(R, gpu.quarter, nullptr, nullptr); }
-                if (ge > 0.0f) { A.SetTextureAlphaMod(gpu.eighth, static_cast<uint8_t>(std::lround(ge * 255.0f))); A.RenderCopy(R, gpu.eighth, nullptr, nullptr); }
+                if (gq > 0.0f) {
+                    A.SetTextureAlphaMod(gpu.quarter, static_cast<uint8_t>(std::lround(gq * 255.0f)));
+                    A.RenderCopy(R, gpu.quarter, nullptr, nullptr);
+                }
+                if (ge > 0.0f) {
+                    A.SetTextureAlphaMod(gpu.eighth, static_cast<uint8_t>(std::lround(ge * 255.0f)));
+                    A.RenderCopy(R, gpu.eighth, nullptr, nullptr);
+                }
             }
         }
         ++frame_no;
@@ -799,4 +919,4 @@ int scope_window_main() {
     return 0;
 }
 
-} // namespace muisc
+} // namespace mousiki

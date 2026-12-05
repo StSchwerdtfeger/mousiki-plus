@@ -3,12 +3,10 @@
 #include "help_search.h"
 #include "wizard.h"
 
-using namespace muisc;
+using namespace mousiki;
 
 namespace {
-helpsearch::Hit hit(const std::string& query, const std::string& text) {
-    return helpsearch::match(helpsearch::split_words(query), text);
-}
+helpsearch::Hit hit(const std::string& query, const std::string& text) { return helpsearch::match(helpsearch::split_words(query), text); }
 std::string marked(const std::string& text, const helpsearch::Hit& h) {
     std::string out;
     size_t pos = 0;
@@ -73,7 +71,10 @@ TEST(wizard_search_finds_chapters_and_opens_them) {
 namespace {
 std::string wiz_text(const wizard::View& v) {
     std::string all;
-    for (const auto& row : v.rows) { for (const auto& sp : row) all += sp.text; all += "\n"; }
+    for (const auto& row : v.rows) {
+        for (const auto& sp : row) all += sp.text;
+        all += "\n";
+    }
     return all + v.title;
 }
 }
@@ -103,7 +104,10 @@ TEST(wizard_part_intro_is_a_chapter_of_its_own) {
         for (const auto& row : v.rows) {
             std::string line;
             bool cursor = false;
-            for (const auto& sp : row) { line += sp.text; if (sp.role == wizard::Role::Cursor) cursor = true; }
+            for (const auto& sp : row) {
+                line += sp.text;
+                if (sp.role == wizard::Role::Cursor) cursor = true;
+            }
             if (cursor && line.find("Radio Player Introduction") != std::string::npos) found = true;
         }
         if (!found) wizard::handle_key(st, wizard::Key::Down);

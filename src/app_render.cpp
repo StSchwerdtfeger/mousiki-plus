@@ -71,7 +71,7 @@
 #include <mach-o/dyld.h>
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 
 // The Console and Settings overlays must always be exactly as tall as
@@ -168,7 +168,7 @@ static std::string soften_fullscreen_frame(const std::string& frame, int cols) {
         // Visible text of this line = everything except CSI escape sequences.
         std::string visible;
         visible.reserve(nl - pos);
-        for (size_t i = pos; i < nl; ) {
+        for (size_t i = pos; i < nl;) {
             if (in[i] == '\x1b' && i + 1 < nl && in[i + 1] == '[') {
                 i += 2;
                 while (i < nl && !(static_cast<unsigned char>(in[i]) >= 0x40 && static_cast<unsigned char>(in[i]) <= 0x7E)) ++i;
@@ -199,7 +199,10 @@ std::string App::overlay_cells(const std::string& line, int x, const std::string
     };
     auto copy_escape = [&](bool keep) {   // line[i] == ESC: one CSI sequence
         size_t j = i + 1;
-        if (j < line.size() && line[j] == '[') { ++j; while (j < line.size() && !(line[j] >= '@' && line[j] <= '~')) ++j; }
+        if (j < line.size() && line[j] == '[') {
+            ++j;
+            while (j < line.size() && !(line[j] >= '@' && line[j] <= '~')) ++j;
+        }
         if (j < line.size()) ++j;
         const std::string seq = line.substr(i, j - i);
         if (!seq.empty() && seq.back() == 'm') sgr = seq == "\x1b[0m" ? std::string() : sgr + seq;
@@ -207,7 +210,10 @@ std::string App::overlay_cells(const std::string& line, int x, const std::string
         i = j;
     };
     while (i < line.size() && col < x) {
-        if (line[i] == '\x1b') { copy_escape(true); continue; }
+        if (line[i] == '\x1b') {
+            copy_escape(true);
+            continue;
+        }
         const size_t j = next_char(i);
         const int w = display_width(line.substr(i, j - i));
         if (col + w > x) break;
@@ -220,7 +226,10 @@ std::string App::overlay_cells(const std::string& line, int x, const std::string
     col = std::max(col, x);
     int skip = text_w;   // the columns under the text
     while (i < line.size() && skip > 0) {
-        if (line[i] == '\x1b') { copy_escape(false); continue; }
+        if (line[i] == '\x1b') {
+            copy_escape(false);
+            continue;
+        }
         const size_t j = next_char(i);
         skip -= display_width(line.substr(i, j - i));
         i = j;
@@ -258,9 +267,7 @@ std::optional<std::string> App::render_takeover_screen(int term_cols, int W, boo
     // out taller than the screen would have its own footer -- hint line
     // plus status line -- chopped off on every single frame, which is the
     // same bug that would otherwise hide Browse's status line entirely.
-    auto overlay_budget = [&](int w) {
-        return std::min(player_view_height(w), std::max(1, term_rows_ - 1));
-    };
+    auto overlay_budget = [&](int w) { return std::min(player_view_height(w), std::max(1, term_rows_ - 1)); };
 
     // Finishes a full-screen frame: clamp to the terminal height, and -- unless
     // this is the frame that switches the mode / resizes (hard_clear) -- repaint
@@ -292,14 +299,21 @@ std::optional<std::string> App::render_takeover_screen(int term_cols, int W, boo
         build_settings_screen(frame, W, overlay_budget(W));
         // The cover preview of the Settings screen is the one picture it may show; any other picture switched on while building the
         // screen (the colour tab's theme preview builds the main screen's disk) must stay off.
-        if (fxpick_.open) { pv_cover_pic_ = false; pv_spectro_area_[0] = -1; }   // (the effect list has a preview of its own: the settings' preview pictures are not drawn under it)
+        if (fxpick_.open) {
+            pv_cover_pic_ = false;
+            pv_spectro_area_[0] = -1;
+        }   // (the effect list has a preview of its own: the settings' preview pictures are not drawn under it)
         if (!pv_cover_pic_) gfx_.active = false;
         gfx2_.active = false;   // (the main screen's second picture -- the oscilloscope next to a cover -- never belongs here)
         gfxs_.ok = gfx_.active;
         if (remote_ov_.open) remote_overlay_draw(frame, W);
+        if (scrobble_ov_.open) scrobble_overlay_draw(frame, W);
         if (mode_ == Mode::AudioDevice) draw_floating_panel(frame, build_audio_device_panel(), kAudioDevicePanelWidth, W);
         if (mode_ == Mode::LibraryCheck) draw_floating_panel(frame, build_libcheck_panel(W), std::clamp(W - 4, 72, 132), W, 0, true);
-        if (fxpick_.open) { draw_fxpick(frame, W); if (fxpick_pic_) gfxs_.ok = true; }   // (the effect list over the settings: its preview is a picture where the terminal shows them)
+        if (fxpick_.open) {
+            draw_fxpick(frame, W);
+            if (fxpick_pic_) gfxs_.ok = true;
+        }   // (the effect list over the settings: its preview is a picture where the terminal shows them)
         return fullscreen_out(frame);
     }
 
@@ -431,7 +445,10 @@ std::optional<std::string> App::render_takeover_screen(int term_cols, int W, boo
         }
         if (meta_->sty_open) {
             std::ostringstream panel;
-            { const auto sty = build_meta_sty_panel(W); draw_floating_panel(panel, sty, meta_sty_panel_width(W), W, 0, false, meta_sty_start_row(static_cast<int>(sty.size()))); }
+            {
+                const auto sty = build_meta_sty_panel(W);
+                draw_floating_panel(panel, sty, meta_sty_panel_width(W), W, 0, false, meta_sty_start_row(static_cast<int>(sty.size())));
+            }
             shown += panel.str();
             gfxs_.ok = gfx_.active;   // (the preview is a real picture when the terminal can show one and [t] says so)
         }
@@ -525,10 +542,17 @@ std::string App::render_frame(TerminalIO& term) {
             status_line_ = "THEME PREVIEW: " + theme_->list[static_cast<size_t>(theme_->sel)].name + "  (↑↓: another theme, any other key goes back)";
             theme_->peek_busy = true;
             force_redraw_ = true;
-            try { peek_frame_ = render_frame(term); } catch (...) { peek_frame_.clear(); }
+            try {
+                peek_frame_ = render_frame(term);
+            } catch (...) { peek_frame_.clear(); }
             theme_->peek_busy = false;
-            settings_ = saved; mode_ = saved_mode; theme_->ui = saved_ui; status_line_ = saved_status;
-            peek_sel_ = theme_->sel; peek_cols_ = term.cols(); peek_rows_ = term.rows();
+            settings_ = saved;
+            mode_ = saved_mode;
+            theme_->ui = saved_ui;
+            status_line_ = saved_status;
+            peek_sel_ = theme_->sel;
+            peek_cols_ = term.cols();
+            peek_rows_ = term.rows();
         }
         return peek_frame_;
     }
@@ -609,15 +633,38 @@ std::string App::render_frame(TerminalIO& term) {
     // leaving any of *those* still forces one, same as a real mode
     // change always has.
     auto mode_family = [this](Mode m) {
-        if ((m == Mode::LyricsEdit && lyrics_.edit_from_reader) || (m == Mode::RetryLyrics && rl_->from_reader)) return 9;   // (drawn on the READ LYRICS screen)
-        if ((m == Mode::LyricsEdit && lyrics_.edit_from_karaoke) || (m == Mode::RetryLyrics && rl_->from_karaoke)) return 7;   // (drawn on the karaoke screen)
-        if (m == Mode::MetaEdit && meta_->sty_open && meta_->sty_from_main) return 0;   // the Style Option panel over the main screen
-        if (m == Mode::AudioDevice) return adev_->from_settings ? 1 : 0;     // over the settings screen or over the main screen
-        if (m == Mode::LibraryCheck) return 1;                                // over the settings screen
+        if ((m == Mode::LyricsEdit && lyrics_.edit_from_reader) || (m == Mode::RetryLyrics && rl_->from_reader)) return 9; // (drawn on the READ LYRICS screen)
+        if ((m == Mode::LyricsEdit && lyrics_.edit_from_karaoke) || (m == Mode::RetryLyrics && rl_->from_karaoke)) return 7; // (drawn on the karaoke screen)
+        if (m == Mode::MetaEdit && meta_->sty_open && meta_->sty_from_main) return 0; // the Style Option panel over the main screen
+        if (m == Mode::AudioDevice) return adev_->from_settings ? 1 : 0; // over the settings screen or over the main screen
+        if (m == Mode::LibraryCheck) return 1; // over the settings screen
         switch (m) {
-            case Mode::Browse: case Mode::Search: case Mode::BulkAdd: case Mode::RetryLyrics: case Mode::ClearQueue: case Mode::UpdateNotice: case Mode::QueueToPlaylist: case Mode::OsciMenu: case Mode::SpectroMenu: case Mode::ChladniMenu: case Mode::NormMenu: case Mode::MilkdropMenu: case Mode::BarsMenu: case Mode::Equalizer: case Mode::SleepTimer: case Mode::Creator: case Mode::LyricsEdit: case Mode::BookOverlay: case Mode::AudioDevice: case Mode::VideoMenu: case Mode::VideoLink: case Mode::VideoSearch: return 0;
-            case Mode::Settings: case Mode::ColorEdit: case Mode::LibraryCheck: return 1;
-            case Mode::MenuIndex: return settings_.menu_index_classic ? 0 : 12;   // the organigram over the whole screen; the classic view is an overlay
+            case Mode::Browse:
+            case Mode::Search:
+            case Mode::BulkAdd:
+            case Mode::RetryLyrics:
+            case Mode::ClearQueue:
+            case Mode::UpdateNotice:
+            case Mode::QueueToPlaylist:
+            case Mode::OsciMenu:
+            case Mode::SpectroMenu:
+            case Mode::ChladniMenu:
+            case Mode::NormMenu:
+            case Mode::MilkdropMenu:
+            case Mode::BarsMenu:
+            case Mode::Equalizer:
+            case Mode::SleepTimer:
+            case Mode::Creator:
+            case Mode::LyricsEdit:
+            case Mode::BookOverlay:
+            case Mode::AudioDevice:
+            case Mode::VideoMenu:
+            case Mode::VideoLink:
+            case Mode::VideoSearch: return 0;
+            case Mode::Settings:
+            case Mode::ColorEdit:
+            case Mode::LibraryCheck: return 1;
+            case Mode::MenuIndex: return settings_.menu_index_classic ? 0 : 12; // the organigram over the whole screen; the classic view is an overlay
             case Mode::Console: return 2;
             case Mode::CliScripts: return 13;
             case Mode::Cheatsheet: return 3;
@@ -634,21 +681,21 @@ std::string App::render_frame(TerminalIO& term) {
     };
     // (the audio book's full-screen faces - notes, bookmarks, chapter marks - count too: closing them clears the whole screen, so no row of
     // their window or legend can stay behind in the main screen)
-    const bool book_big_overlay = audiobook_ && mode_ == Mode::BookOverlay &&
-        (book_->ov_kind == BookOv::Notes || book_->ov_kind == BookOv::Marks || book_->ov_kind == BookOv::Chapters);
+    const bool book_big_overlay =
+        audiobook_ && mode_ == Mode::BookOverlay && (book_->ov_kind == BookOv::Notes || book_->ov_kind == BookOv::Marks || book_->ov_kind == BookOv::Chapters);
     const bool big_overlay_now = list_overlay_active() || convert_overlay_active() || folder_overlay_active() || queue_overlay_active() || book_big_overlay;
     const bool overlay_closed = last_big_overlay_ && !big_overlay_now;
     last_big_overlay_ = big_overlay_now;
     const bool force_was = force_redraw_;
     const Mode prev_mode_for_clear = last_render_mode_;
-    bool hard_clear = overlay_closed || (W != last_render_w_) || (term_rows_ != last_render_rows_) || (mode_family(mode_) != mode_family(last_render_mode_)) || force_redraw_;
+    bool hard_clear =
+        overlay_closed || (W != last_render_w_) || (term_rows_ != last_render_rows_) || (mode_family(mode_) != mode_family(last_render_mode_)) || force_redraw_;
     if (last_render_w_ != -1 && W != last_render_w_) {
         // Verbose-only: raw ioctl terminal size alongside the clamped
         // app-usable width, i.e. "what the OS actually told us" versus
         // what we did with it.
-        ConsoleLog::instance().log_verbose(
-            "terminal resized: " + std::to_string(last_render_w_) + " -> " + std::to_string(W) +
-            " cols (raw ioctl cols=" + std::to_string(term_cols) + ", rows=" + std::to_string(term_rows_) + ")");
+        ConsoleLog::instance().log_verbose("terminal resized: " + std::to_string(last_render_w_) + " -> " + std::to_string(W) +
+                                           " cols (raw ioctl cols=" + std::to_string(term_cols) + ", rows=" + std::to_string(term_rows_) + ")");
     }
     force_redraw_ = false; // one-shot -- consumed by this frame
     last_render_w_ = W;
@@ -661,7 +708,7 @@ std::string App::render_frame(TerminalIO& term) {
         mode_ == Mode::Browse && !(gfxs_.ok && gfx_.active) && !creator_->show && !list_overlay_active() && !convert_overlay_active() &&
         !folder_overlay_active() && !queue_overlay_active() && !book_big_overlay;
     const char* clear_prefix = (hard_clear && !size_only_change) ? "\x1b[2J\x1b[H" : "\x1b[H";
-    if (hard_clear) cf_->pic_key.clear();   // the screen is wiped: a cover preview picture (meta editor, cover menus) must be sent again
+    if (hard_clear) cf_->pic_key.clear(); // the screen is wiped: a cover preview picture (meta editor, cover menus) must be sent again
 
     // The creator's preview (after "Create"): the oscilloscope music or the spectrogram of the new file over the whole screen
     if (creator_->show && mode_ == Mode::Browse) {
@@ -686,17 +733,26 @@ std::string App::render_frame(TerminalIO& term) {
         gfxs_.ok = gfx_.active;
         for (int k = 0; k < 3 && gfx_.active; ++k) {
             GfxFrame& F = k == 0 ? gfx_ : k == 1 ? gfx2_ : gfx3_;
-            if (k == 2 && (!gfx3_.active || fxpick_pic_ == 3)) continue;   // (the third picture: the quartet's oscilloscope; the effect list's own lies in its panel)
+            if (k == 2 && (!gfx3_.active || fxpick_pic_ == 3))
+                continue; // (the third picture: the quartet's oscilloscope; the effect list's own lies in its panel)
             int cut[4] = {-1, -1, -1, -1};
             const int fx = float_rect_[0], fy = float_rect_[1], fw = float_rect_[2], fh = float_rect_[3];
-            const bool own_pic = k == 1 && fxpick_.open && fxpick_pic_ == 2;   // (the effect list's preview picture lies inside its own panel: no hole in it)
+            const bool own_pic = k == 1 && fxpick_.open && fxpick_pic_ == 2; // (the effect list's preview picture lies inside its own panel: no hole in it)
             if (fw > 0 && fh > 0 && !own_pic) {
                 const int c0 = std::max(fx, F.col), c1 = std::min(fx + fw, F.col + F.cols);
                 const int r0 = std::max(fy, F.row), r1 = std::min(fy + fh, F.row + F.rows);
-                if (c0 < c1 && r0 < r1) { cut[0] = c0 - F.col; cut[1] = r0 - F.row; cut[2] = c1 - c0; cut[3] = r1 - r0; }
+                if (c0 < c1 && r0 < r1) {
+                    cut[0] = c0 - F.col;
+                    cut[1] = r0 - F.row;
+                    cut[2] = c1 - c0;
+                    cut[3] = r1 - r0;
+                }
             }
             if (cut[2] > 0) {
-                F.cut_c = cut[0]; F.cut_r = cut[1]; F.cut_w = cut[2]; F.cut_h = cut[3];
+                F.cut_c = cut[0];
+                F.cut_r = cut[1];
+                F.cut_w = cut[2];
+                F.cut_h = cut[3];
                 const int xa = F.cut_c * F.w / F.cols, xb = (F.cut_c + F.cut_w) * F.w / F.cols;
                 const int ya = F.cut_r * F.h / F.rows, yb = (F.cut_r + F.cut_h) * F.h / F.rows;
                 for (int y = ya; y < yb && y < F.h; ++y)
@@ -716,7 +772,8 @@ std::string App::render_frame(TerminalIO& term) {
         frame_main_len_ = out.size();
         if (mode_ == Mode::OsciMenu) {
             std::ostringstream floating;
-            draw_floating_panel(floating, build_osci_menu_panel(), kOsciMenuPanelWidth, W, 0, false, 2);   // starts on row 2 and only grows downwards (braille / image style have different row counts)
+            draw_floating_panel(floating, build_osci_menu_panel(), kOsciMenuPanelWidth, W, 0, false,
+                                2); // starts on row 2 and only grows downwards (braille / image style have different row counts)
             out += floating.str();
         } else if (scope_big_color_edit_) {
             std::ostringstream floating;
@@ -741,7 +798,7 @@ std::string App::render_frame(TerminalIO& term) {
         }
     }
     // the MilkDrop preset overlay (from the visuals overlay): the preset folder and the visuals beside it, over the whole screen
-    if (mode_ == Mode::MilkdropMenu && mdb_open_) {   // (also from Style Option -> More Options, and the big video overlay)
+    if (mode_ == Mode::MilkdropMenu && mdb_open_) { // (also from Style Option -> More Options, and the big video overlay)
         std::string out = build_mdb_screen(W, clear_prefix);
         frame_main_len_ = out.size();
         gfxs_.ok = gfx_.active;
@@ -750,21 +807,28 @@ std::string App::render_frame(TerminalIO& term) {
         return out;
     }
     // HKeyVideoFull: the video over the whole screen
-    if (video_full_ && video_opts_open_ && mode_ == Mode::Browse && !fxpick_.open) {   // the Video key: VIDEO OPTIONS over the whole screen, the video beside the options
+    if (video_full_ && video_opts_open_ && mode_ == Mode::Browse &&
+        !fxpick_.open) { // the Video key: VIDEO OPTIONS over the whole screen, the video beside the options
         // (with the effect list open the menu it came from is not drawn: the big video stands behind the list, still, with the highlighted effect -- below)
         std::string out = build_video_opts_screen(W, clear_prefix);
         if (!out.empty()) {
-            if (vdel_stage_ > 0) { std::ostringstream q; draw_floating_panel(q, build_video_delete_panel(), 64, W, 0, true); out += q.str(); }   // (the question of Delete Current Video / Refetch this Video)
+            if (vdel_stage_ > 0) {
+                std::ostringstream q;
+                draw_floating_panel(q, build_video_delete_panel(), 64, W, 0, true);
+                out += q.str();
+            } // (the question of Delete Current Video / Refetch this Video)
             frame_main_len_ = out.size();
             gfxs_.ok = gfx_.active;
             return out;
         }
     }
-    if (video_full_ && (mode_ == Mode::Browse || mode_ == Mode::OsciMenu || mode_ == Mode::SpectroMenu || mode_ == Mode::MilkdropMenu || mode_ == Mode::Equalizer)) {
+    if (video_full_ &&
+        (mode_ == Mode::Browse || mode_ == Mode::OsciMenu || mode_ == Mode::SpectroMenu || mode_ == Mode::MilkdropMenu || mode_ == Mode::Equalizer)) {
         std::string out = build_video_full(W, clear_prefix);
         frame_main_len_ = out.size();
         gfxs_.ok = gfx_.active;
-        if (mode_ == Mode::OsciMenu || mode_ == Mode::SpectroMenu || mode_ == Mode::MilkdropMenu || mode_ == Mode::Equalizer) {   // the layout's oscilloscope / spectrogram / MilkDrop options, or the equalizer, over the picture
+        if (mode_ == Mode::OsciMenu || mode_ == Mode::SpectroMenu || mode_ == Mode::MilkdropMenu ||
+            mode_ == Mode::Equalizer) { // the layout's oscilloscope / spectrogram / MilkDrop options, or the equalizer, over the picture
             std::ostringstream floating;
             if (mode_ == Mode::Equalizer) draw_floating_panel(floating, build_eq_panel(), kEqPanelWidth, W);
             else if (mode_ == Mode::OsciMenu) draw_floating_panel(floating, build_osci_menu_panel(), kOsciMenuPanelWidth, W);
@@ -774,7 +838,7 @@ std::string App::render_frame(TerminalIO& term) {
             cut_gfx_holes();
             return out;
         }
-        if (video_opts_open_) {   // the Video key: the options panel over the picture
+        if (video_opts_open_) { // the Video key: the options panel over the picture
             std::ostringstream floating;
             // (while the effect list is open it is the only panel, exactly in the middle: the picture is cut for it alone)
             if (fxpick_.open) draw_fxpick(floating, W);
@@ -831,8 +895,7 @@ std::string App::render_frame(TerminalIO& term) {
     // the time, no row at all is reserved when both are absent (see below).
     std::vector<std::string> prompt_lines;
     if (meta_->prompt != MetaPrompt::None && mode_ == Mode::Browse) {
-        prompt_lines = wrap_lines(meta_fetch_disclaimer() + "   [Y]es   [N]o   [ESC] cancel",
-                                  std::max(10, W - 2), 2);
+        prompt_lines = wrap_lines(meta_fetch_disclaimer() + "   [Y]es   [N]o   [ESC] cancel", std::max(10, W - 2), 2);
     }
     // The ONLY things still drawn below the list box are the AcoustID
     // prompt (wrapped, so as many rows as it actually needs) or -- mutually
@@ -847,8 +910,8 @@ std::string App::render_frame(TerminalIO& term) {
     // term_rows_ - 1 lines so that no newline scrolls the screen), so no pane gives a row up for it.
     const bool info_row_on = info_row_shown() && term_rows_ >= 8;
     const std::string info_line = info_row_on ? build_info_row(std::max(1, W - 1)) : std::string();
-    int fixed_h = static_cast<int>(metadata_lines.size() + progress_lines.size() + search_lines.size())
-                + status_rows; // rows really drawn under the list box (0 when none are)
+    int fixed_h = static_cast<int>(metadata_lines.size() + progress_lines.size() + search_lines.size()) +
+        status_rows; // rows really drawn under the list box (0 when none are)
     // The budget counts the box's own top and bottom border rows (build_list_panel() and
     // build_queue_panel() add them to the content rows they are given). clamp_output_rows() keeps
     // term_rows_ - 1 lines, so the frame ends with the prompt or loading row, or with the list box's
@@ -870,7 +933,7 @@ std::string App::render_frame(TerminalIO& term) {
     for (auto& l : search_lines) frame << l << "\n";
 
     int list_h = list_visible_rows_;
-    if (settings_.element_queue || audiobook_) {   // (the audio book always shows its chapters)
+    if (settings_.element_queue || audiobook_) { // (the audio book always shows its chapters)
         int list_w = W / 2;
         int queue_w = W - list_w; // exact 50/50, remainder (odd W) goes to queue
         auto list_lines = build_list_panel(list_w, list_h);
@@ -948,7 +1011,7 @@ std::string App::render_frame(TerminalIO& term) {
     // The panel adds no '\n' (absolute moves only) and draw_floating_panel()
     // already keeps it inside the screen, so it cannot cause a scroll.
     std::ostringstream floating;
-    if (info_row_on) {   // the info row: the last terminal row, stamped by position (no newline, so nothing can scroll); the overlays below may cover it
+    if (info_row_on) { // the info row: the last terminal row, stamped by position (no newline, so nothing can scroll); the overlays below may cover it
         floating << "\x1b[" << term_rows_ << ";1H" << ansi_for(settings_.info_color, false) << pad_right(info_line, std::max(1, W - 1)) << "\x1b[0m";
     }
     if (list_overlay_active()) {
@@ -961,7 +1024,7 @@ std::string App::render_frame(TerminalIO& term) {
         const int start_row = 2; // one background row stays visible above and below
         for (size_t i = 0; i < lines.size(); ++i) {
             const int row = start_row + static_cast<int>(i);
-            if (row > term_rows_) break;   // the legend block may reach the last terminal row (see overlay_legend_shift())
+            if (row > term_rows_) break; // the legend block may reach the last terminal row (see overlay_legend_shift())
             floating << "\x1b[" << row << ";" << start_col << "H" << lines[i];
         }
     } else if (convert_overlay_active()) {
@@ -970,7 +1033,7 @@ std::string App::render_frame(TerminalIO& term) {
         const int start_row = 2;
         for (size_t i = 0; i < lines.size(); ++i) {
             const int row = start_row + static_cast<int>(i);
-            if (row > term_rows_) break;   // the legend block may reach the last terminal row (see overlay_legend_shift())
+            if (row > term_rows_) break; // the legend block may reach the last terminal row (see overlay_legend_shift())
             floating << "\x1b[" << row << ";" << start_col << "H" << lines[i];
         }
     } else if (folder_overlay_active()) {
@@ -979,7 +1042,7 @@ std::string App::render_frame(TerminalIO& term) {
         const int start_row = 2;
         for (size_t i = 0; i < lines.size(); ++i) {
             const int row = start_row + static_cast<int>(i);
-            if (row > term_rows_) break;   // the legend block may reach the last terminal row (see overlay_legend_shift())
+            if (row > term_rows_) break; // the legend block may reach the last terminal row (see overlay_legend_shift())
             floating << "\x1b[" << row << ";" << start_col << "H" << lines[i];
         }
     } else if (queue_overlay_active()) {
@@ -989,7 +1052,7 @@ std::string App::render_frame(TerminalIO& term) {
         const int start_row = 2;
         for (size_t i = 0; i < lines.size(); ++i) {
             const int row = start_row + static_cast<int>(i);
-            if (row > term_rows_) break;   // the legend block may reach the last terminal row (see overlay_legend_shift())
+            if (row > term_rows_) break; // the legend block may reach the last terminal row (see overlay_legend_shift())
             floating << "\x1b[" << row << ";" << start_col << "H" << lines[i];
         }
     }
@@ -1003,20 +1066,25 @@ std::string App::render_frame(TerminalIO& term) {
         draw_floating_panel(floating, build_queue_to_playlist_panel(), kQtpPanelWidth, W);
     } else if (mode_ == Mode::UpdateNotice) {
         draw_floating_panel(floating, build_update_panel(), kUpdatePanelWidth, W);
-    } else if (mode_ == Mode::MenuIndex) {   // "<", classic view: as big as its columns need
+    } else if (mode_ == Mode::MenuIndex) { // "<", classic view: as big as its columns need
         int pw = 0;
         const auto lines = build_menu_index_classic_panel(W, pw);
         draw_floating_panel(floating, lines, pw, W, 0, true);
     } else if (mode_ == Mode::VideoMenu) {
-        if (vdel_stage_ > 0) draw_floating_panel(floating, build_video_delete_panel(), 64, W, 0, true);   // (the question of Delete Current Video / Refetch this Video)
+        if (vdel_stage_ > 0)
+            draw_floating_panel(floating, build_video_delete_panel(), 64, W, 0, true); // (the question of Delete Current Video / Refetch this Video)
         else {
             // (exactly centred, rows and columns; while the effect list is open it takes the menu's place, also exactly centred, and the picture is cut for it alone)
             if (fxpick_.open) draw_fxpick(floating, W);
             else draw_floating_panel(floating, build_video_menu_panel(), kVideoMenuPanelWidth, W, 0, true);
         }
     } else if (mode_ == Mode::VideoLink) {
-        if (vdel_stage_ > 0) { vl_->pic = 0; draw_floating_panel(floating, build_video_delete_panel(), 64, W, 0, true); }   // (the two questions of Delete COMPLETE VIDEO FILE connected to track)
-        else draw_floating_panel(floating, build_video_link_panel(W), std::clamp(W - 2, 70, 150), W);
+        if (vdel_stage_ > 0) {
+            vl_->pic = 0;
+            draw_floating_panel(floating, build_video_delete_panel(), 64, W, 0, true);
+        } // (the two questions of Delete COMPLETE VIDEO FILE connected to track)
+        else
+            draw_floating_panel(floating, build_video_link_panel(W), std::clamp(W - 2, 70, 150), W);
     } else if (mode_ == Mode::VideoSearch) {
         vs_->pic = 0;
         draw_floating_panel(floating, build_video_search_panel(W), std::clamp(W - 2, 70, 112), W);
@@ -1024,14 +1092,14 @@ std::string App::render_frame(TerminalIO& term) {
         draw_floating_panel(floating, build_audio_device_panel(), kAudioDevicePanelWidth, W);
     } else if (mode_ == Mode::OsciMenu) {
         // Centred like the other overlays; a scope image under it is cropped to the columns that stay free.
-        draw_floating_panel(floating, build_osci_menu_panel(), kOsciMenuPanelWidth, W, 0, false, 2);   // starts on row 2 and only grows downwards (braille / image style have different row counts)
+        draw_floating_panel(floating, build_osci_menu_panel(), kOsciMenuPanelWidth, W, 0, false,
+                            2); // starts on row 2 and only grows downwards (braille / image style have different row counts)
     } else if (mode_ == Mode::SpectroMenu) {
         draw_floating_panel(floating, build_spectro_menu_panel(), kSpectroMenuPanelWidth, W);
     } else if (mode_ == Mode::ChladniMenu) {
         draw_floating_panel(floating, build_chladni_menu_panel(), kChladniMenuPanelWidth, W);
-    } else if (mode_ == Mode::BarsMenu) {   // under the upper pane: the spectrum bars (the bottom of its meta column) stay free
-        draw_floating_panel(floating, build_bars_menu_panel(W), kBarsMenuPanelWidth, W, 0, false,
-                            static_cast<int>(build_metadata_panel(W).size()) + 1);
+    } else if (mode_ == Mode::BarsMenu) { // under the upper pane: the spectrum bars (the bottom of its meta column) stay free
+        draw_floating_panel(floating, build_bars_menu_panel(W), kBarsMenuPanelWidth, W, 0, false, static_cast<int>(build_metadata_panel(W).size()) + 1);
     } else if (mode_ == Mode::NormMenu) {
         draw_floating_panel(floating, build_norm_menu_panel(), kNormMenuPanelWidth, W);
     } else if (mode_ == Mode::MilkdropMenu) {
@@ -1041,17 +1109,23 @@ std::string App::render_frame(TerminalIO& term) {
     } else if (mode_ == Mode::SleepTimer) {
         draw_floating_panel(floating, build_sleep_timer_panel(), kSleepTimerPanelWidth, W);
     } else if (mode_ == Mode::BookOverlay) {
-        { const int bw = book_ov_width(W); draw_floating_panel(floating, build_book_overlay_panel(bw), bw, W); }
+        {
+            const int bw = book_ov_width(W);
+            draw_floating_panel(floating, build_book_overlay_panel(bw), bw, W);
+        }
     } else if (mode_ == Mode::Creator) {
         draw_floating_panel(floating, build_creator_panel(), kCreatorPanelWidth, W);
     } else if (mode_ == Mode::Equalizer) {
         draw_floating_panel(floating, build_eq_panel(), kEqPanelWidth, W);
-    } else if (mode_ == Mode::MetaEdit) {   // the Style Option panel of the playing track (HKeyStyleOptions), over the main screen
+    } else if (mode_ == Mode::MetaEdit) { // the Style Option panel of the playing track (HKeyStyleOptions), over the main screen
         meta_refresh_hover_values();
         meta_->sty_pic = 0;
         // (while the effect list is open it takes the panel's place, exactly centred; the panel has no preview picture then -- sty_pic stays 0 -- and the picture is cut for the list alone)
         if (fxpick_.open) draw_fxpick(floating, W);
-        else { const auto sty = build_meta_sty_panel(W); draw_floating_panel(floating, sty, meta_sty_panel_width(W), W, 0, false, meta_sty_start_row(static_cast<int>(sty.size()))); }
+        else {
+            const auto sty = build_meta_sty_panel(W);
+            draw_floating_panel(floating, sty, meta_sty_panel_width(W), W, 0, false, meta_sty_start_row(static_cast<int>(sty.size())));
+        }
     }
     out += floating.str();
     // A picture (not a beam) under a floating panel: only the pixels the panel covers are left out. `full` is the picture as made; the hole
@@ -1067,16 +1141,23 @@ std::string App::render_frame(TerminalIO& term) {
             cut[3] = std::clamp((fy + fh - F.row) * F.h / F.rows + 1, 0, F.h);
         }
         // (the picture's own hole, e.g. the lyric box of the video, stays while no panel covers it: Sixel must not paint over those cells)
-        const int own_c = F.cut_c, own_r = F.cut_r, own_w = F.cut_w, own_h = F.cut_h;   // (the picture's own hole, e.g. the lyric box of the video: Sixel must not paint over those cells)
+        const int own_c = F.cut_c, own_r = F.cut_r, own_w = F.cut_w,
+                  own_h = F.cut_h; // (the picture's own hole, e.g. the lyric box of the video: Sixel must not paint over those cells)
         F.cut2_w = 0;
         if (cut[2] > cut[0] && cut[3] > cut[1]) {
-            F.cut2_c = own_c; F.cut2_r = own_r; F.cut2_w = own_w; F.cut2_h = own_h;   // (kept as the second rectangle while a panel covers the picture too)
+            F.cut2_c = own_c;
+            F.cut2_r = own_r;
+            F.cut2_w = own_w;
+            F.cut2_h = own_h; // (kept as the second rectangle while a panel covers the picture too)
             F.cut_w = 0;
         }
         if (cut[2] > cut[0] && cut[3] > cut[1]) {
             const int c0 = std::max(fx, F.col), c1 = std::min(fx + fw, F.col + F.cols);
             const int r0 = std::max(fy, F.row), r1 = std::min(fy + fh, F.row + F.rows);
-            F.cut_c = c0 - F.col; F.cut_r = r0 - F.row; F.cut_w = c1 - c0; F.cut_h = r1 - r0;
+            F.cut_c = c0 - F.col;
+            F.cut_r = r0 - F.row;
+            F.cut_w = c1 - c0;
+            F.cut_h = r1 - r0;
         }
         const bool changed = std::memcmp(cut, last_cut, sizeof(cut)) != 0;
         const bool new_picture = F.fresh || full.size() != F.level.size();
@@ -1093,7 +1174,9 @@ std::string App::render_frame(TerminalIO& term) {
         const bool floating_mode = mode_ != Mode::Browse && mode_ != Mode::Search;
         const bool covered_all = list_overlay_active() || queue_overlay_active() || folder_overlay_active() || convert_overlay_active();
         if (covered_all || (mode_family(mode_) != 0)) gfx_.active = false;
-        else if ((meta_->sty_pic == 1 && mode_ == Mode::MetaEdit) || (fxpick_.open && fxpick_pic_ == 1) || (vs_->pic == 1 && mode_ == Mode::VideoSearch) || (vl_->pic == 1 && mode_ == Mode::VideoLink)) {   // the preview of the Style Option panel (over the main screen) owns the picture slot: it lies inside the panel
+        else if ((meta_->sty_pic == 1 && mode_ == Mode::MetaEdit) || (fxpick_.open && fxpick_pic_ == 1) || (vs_->pic == 1 && mode_ == Mode::VideoSearch) ||
+                 (vl_->pic == 1 &&
+                  mode_ == Mode::VideoLink)) { // the preview of the Style Option panel (over the main screen) owns the picture slot: it lies inside the panel
             gfx_.crop = 0;
             gfx_.cut_w = 0;
         } else {
@@ -1101,8 +1184,7 @@ std::string App::render_frame(TerminalIO& term) {
             const int fx = float_rect_[0], fy = float_rect_[1], fw = float_rect_[2], fh = float_rect_[3];
             if (gfx_.plain) {
                 plain_hole(gfx_, gfxs_.full_level, gfxs_.last_cut, floating_mode);
-            } else
-            if (floating_mode && fw > 0 && fy < gfx_.row + gfx_.rows && fy + fh > gfx_.row && fx < gfx_.col + gfx_.cols && fx + fw > gfx_.col) {
+            } else if (floating_mode && fw > 0 && fy < gfx_.row + gfx_.rows && fy + fh > gfx_.row && fx < gfx_.col + gfx_.cols && fx + fw > gfx_.col) {
                 // an overlay covers part of the picture: free the columns up to its right edge (all of it when it sits further right)
                 gfx_.crop = fx <= gfx_.col ? std::clamp(fx + fw - gfx_.col, 0, gfx_.cols) : gfx_.cols;
             }
@@ -1112,18 +1194,24 @@ std::string App::render_frame(TerminalIO& term) {
         // the oscilloscope picture next to an album cover (second slot): a floating panel frees its columns as it does for gfx_
         if (gfx_.active && gfx2_.active) {
             gfx2_.crop = 0;
-            const bool own_second = (meta_->sty_pic == 2 && mode_ == Mode::MetaEdit) || (fxpick_.open && fxpick_pic_ == 2) || (vs_->pic == 2 && mode_ == Mode::VideoSearch) || (vl_->pic == 2 && mode_ == Mode::VideoLink);   // the Style Option preview lies inside its own panel
+            const bool own_second = (meta_->sty_pic == 2 && mode_ == Mode::MetaEdit) || (fxpick_.open && fxpick_pic_ == 2) ||
+                (vs_->pic == 2 && mode_ == Mode::VideoSearch) ||
+                (vl_->pic == 2 && mode_ == Mode::VideoLink); // the Style Option preview lies inside its own panel
             const bool floating_mode = !own_second && mode_ != Mode::Browse && mode_ != Mode::Search;
             const int fx = float_rect_[0], fy = float_rect_[1], fw = float_rect_[2], fh = float_rect_[3];
-            if (gfx2_.plain) plain_hole(gfx2_, gfx2_full_level_, gfx2_last_cut_, floating_mode);   // (the video next to the disk: a hole, not a cut-off of whole columns)
+            if (gfx2_.plain)
+                plain_hole(gfx2_, gfx2_full_level_, gfx2_last_cut_, floating_mode); // (the video next to the disk: a hole, not a cut-off of whole columns)
             else if (floating_mode && fw > 0 && fy < gfx2_.row + gfx2_.rows && fy + fh > gfx2_.row && fx < gfx2_.col + gfx2_.cols && fx + fw > gfx2_.col)
                 gfx2_.crop = fx <= gfx2_.col ? std::clamp(fx + fw - gfx2_.col, 0, gfx2_.cols) : gfx2_.cols;
             if (gfx2_.crop != gfx2_last_crop_) gfx2_.fresh = true;
             gfx2_last_crop_ = gfx2_.crop;
         } else gfx2_last_crop_ = -1;
-    } else { gfxs_.last_crop = -1; gfx2_last_crop_ = -1; }
+    } else {
+        gfxs_.last_crop = -1;
+        gfx2_last_crop_ = -1;
+    }
     gfxs_.ok = gfx_.active;
     return out;
 }
 
-} // namespace muisc
+} // namespace mousiki

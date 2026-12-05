@@ -5,7 +5,7 @@
 #include "radio_history.h"
 #include "test_framework.h"
 
-using namespace muisc::radio;
+using namespace mousiki::radio;
 
 namespace {
 RadioStatus live(const std::string& channel, const std::string& artist, const std::string& title) {

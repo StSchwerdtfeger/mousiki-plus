@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc {
+namespace mousiki {
 
 namespace fs = std::filesystem;
 
@@ -59,4 +59,4 @@ void save_snapshot(const SnapshotData& data);
 // snapshot indefinitely.
 void delete_snapshot();
 
-} // namespace muisc
+} // namespace mousiki

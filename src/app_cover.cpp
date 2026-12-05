@@ -30,7 +30,7 @@
 #include "terminal_gfx.h"
 #include "terminal_ui.h"
 
-namespace muisc {
+namespace mousiki {
 
 namespace {
 
@@ -43,31 +43,40 @@ struct DiskColours {
     float vivid = 0.f;       // Cover Gradient Vividness (0 .. 1)
     explicit DiskColours(const Settings& st, int gsat, int viv) : strength(std::clamp(gsat, 0, 100) / 100.0), vivid(std::clamp(viv, 0, 150) / 100.f) {
         if (!try_parse_rgb(st.disk_color, sr, sg, sb)) { sr = sg = sb = 255; }
-        er = sr; eg = sg; eb = sb;
-        if (st.disk_color_gradient && !st.disk_color_end.empty() && !try_parse_rgb(st.disk_color_end, er, eg, eb)) { er = sr; eg = sg; eb = sb; }
+        er = sr;
+        eg = sg;
+        eb = sb;
+        if (st.disk_color_gradient && !st.disk_color_end.empty() && !try_parse_rgb(st.disk_color_end, er, eg, eb)) {
+            er = sr;
+            eg = sg;
+            eb = sb;
+        }
     }
     std::array<uint8_t, 3> at(double u) const {
         // (Cover Gradient Saturation stretches the blend's colours until the middle of a pink -> teal gradient turns a deep blue; the neon edge looks
         // of the video draw the plain blend, a light lavender there. So the more vivid, the less of that stretch: at 100 % only a fifth is left.)
         const double eff = strength * (1.0 - 0.8 * std::min(1.f, vivid));
         auto c = gradient_step(sr, sg, sb, er, eg, eb, u, eff);   // (cover_colour.h: a blend that keeps the colour on the way)
-        if (vivid > 0.f) {   // Cover Gradient Vividness: away from grey, and the brightest channel towards full (the neon edge looks draw the gradient at full strength)
+        if (vivid >
+            0.f) { // Cover Gradient Vividness: away from grey, and the brightest channel towards full (the neon edge looks draw the gradient at full strength)
             float f[3] = {static_cast<float>(c[0]), static_cast<float>(c[1]), static_cast<float>(c[2])};
             vivid_boost(f, vivid);
             for (int k = 0; k < 3; ++k) c[k] = static_cast<uint8_t>(std::clamp(f[k] + 0.5f, 0.f, 255.f));
         }
         return c;
     }
-    float lift(float v) const {   // the dot's brightness (0 .. 255), lifted: a flatter curve, so the middle tones come up
+    float lift(float v) const { // the dot's brightness (0 .. 255), lifted: a flatter curve, so the middle tones come up
         if (vivid <= 0.f) return v;
         const float x = std::clamp(v, 0.f, 255.f) / 255.f;
         const float lifted = std::pow(x, 1.f - 0.6f * std::min(vivid, 1.f) - 0.4f * std::max(0.f, vivid - 1.f));
-        const float k = std::clamp(x / 0.35f, 0.f, 1.f);   // (the lift fades out towards black: a floor of a few percent no longer becomes a mid grey, and 0 and 5 look alike)
+        const float k = std::clamp(x / 0.35f, 0.f,
+                                   1.f); // (the lift fades out towards black: a floor of a few percent no longer becomes a mid grey, and 0 and 5 look alike)
         float l = x + (lifted - x) * k * k * (3.f - 2.f * k);
         // The neon edge looks draw every lit pixel at (nearly) full brightness; the darkness there is the picture's absence, not dim pixels. So above
         // 100 % the dots that are not near black go on towards full brightness (the S curve below keeps the deep darks deep).
-        l += (1.f - l) * 0.7f * std::min(1.f, 2.f * std::max(0.f, vivid - 1.f)) * k * k * (3.f - 2.f * k);   // (above 100 %: flatter still, 0.2 at 150 %)
-        const float w = std::min(0.85f, 0.55f * vivid);   // the lift washes the dark parts out: an S curve on top gives them their depth back (more with more vividness)
+        l += (1.f - l) * 0.7f * std::min(1.f, 2.f * std::max(0.f, vivid - 1.f)) * k * k * (3.f - 2.f * k); // (above 100 %: flatter still, 0.2 at 150 %)
+        const float w =
+            std::min(0.85f, 0.55f * vivid); // the lift washes the dark parts out: an S curve on top gives them their depth back (more with more vividness)
         return 255.f * ((1.f - w) * l + w * l * l * (3.f - 2.f * l));
     }
 };
@@ -87,11 +96,13 @@ double wave_phase_now() {
 } // namespace
 
 // The look of the cover mode: the ASCII modes (5 Cover ASCII, 6 Cover ASCII with Gradient) look like Just Cover (0) / Cover with Gradient (1), in braille dots.
-int App::cover_mode_look() const { return muisc::cover_mode_look(eff_cover_mode()); }
+int App::cover_mode_look() const { return mousiki::cover_mode_look(eff_cover_mode()); }
 
 const char* cover_look_name(int look) {
-    static const char* const kLooks[] = {"Disk (no cover)", "Just Cover", "Cover with Gradient", "Cover behind Disk", "Cover behind Disk v2",
-                                         "Cover behind Disk (Full Anima)", "Cover ASCII", "Cover ASCII with Gradient"};
+    static const char* const kLooks[] = {"Disk (no cover)",      "Just Cover",
+                                         "Cover with Gradient",  "Cover behind Disk",
+                                         "Cover behind Disk v2", "Cover behind Disk (Full Anima)",
+                                         "Cover ASCII",          "Cover ASCII with Gradient"};
     return kLooks[std::clamp(look, 0, kCoverLookCount - 1)];
 }
 
@@ -110,7 +121,7 @@ const CoverStyle& App::track_style() const {
 }
 int App::album_look_override() const {
     if (audiobook_ || !has_track_ || !current_.is_local || current_.path.empty()) return -1;
-    const CoverStyle& st = track_style();   // (also refreshes look_cache_val_)
+    const CoverStyle& st = track_style(); // (also refreshes look_cache_val_)
     if (st.look >= 0) return st.look;
     return look_cache_val_;
 }
@@ -119,7 +130,7 @@ int App::eff_cover_contrast() const { return cover_ovr_.on ? cover_ovr_.contrast
 int App::eff_cover_brightness() const { return cover_ovr_.on ? cover_ovr_.brightness : cover_values(track_style(), settings_).brightness; }
 int App::eff_cover_chroma() const { return cover_ovr_.on ? cover_ovr_.chroma : cover_values(track_style(), settings_).chroma; }
 int App::eff_cover_colors() const { return cover_ovr_.on ? cover_ovr_.colors : cover_values(track_style(), settings_).colors; }
-bool App::cover_style_differs(const CoverStyle& st) const { return muisc::cover_style_differs(st, settings_); }
+bool App::cover_style_differs(const CoverStyle& st) const { return mousiki::cover_style_differs(st, settings_); }
 int App::eff_cover_vivid() const { return cover_ovr_.on ? cover_ovr_.vivid : cover_values(track_style(), settings_).vivid; }
 int App::eff_cover_gsat() const { return cover_ovr_.on ? cover_ovr_.gsat : cover_values(track_style(), settings_).gsat; }
 bool App::eff_album_cover() const { return cover_look_shows_cover(album_look_override(), settings_); }
@@ -129,7 +140,10 @@ int App::eff_cover_mode() const { return cover_look_mode(album_look_override(), 
 // on. Music player: the plain disk, then the seven Cover Modes (Album Cover on). Audio books: the default picture, the cover with
 // the gradient wave, the cover in its own colours. The setting is saved, the status line names the look.
 void App::cycle_cover_look(int dir) {
-    if (!settings_.element_disk) { status_line_ = "cover look: Eliment Disk / Cover is off (Settings -> ANIMA/VIZ -> DISK)"; return; }
+    if (!settings_.element_disk) {
+        status_line_ = "cover look: Eliment Disk / Cover is off (Settings -> ANIMA/VIZ -> DISK)";
+        return;
+    }
     if (audiobook_) {
         const int cur = (book_look_of(settings_) + dir + kBookLookCount) % kBookLookCount;
         book_look_set(settings_, cur);
@@ -143,9 +157,13 @@ void App::cycle_cover_look(int dir) {
     if (own >= 0) {
         const int next = cover_look_step(own, dir);
         const bool of_track = track_style().look >= 0;
-        if (of_track) { CoverStyle st = track_style(); st.look = next; set_cover_track_style(path_utf8(current_.path), st); }
-        else set_cover_album_look(display_metadata().album, path_utf8(current_.path.parent_path()), next);
-        status_line_ = std::string(of_track ? "cover look of this track: " : "cover look of this album: ") + cover_look_name(next) + (next != 0 && !player_cover() ? "  (this track has no cover: the disk is shown)" : "");
+        if (of_track) {
+            CoverStyle st = track_style();
+            st.look = next;
+            set_cover_track_style(path_utf8(current_.path), st);
+        } else set_cover_album_look(display_metadata().album, path_utf8(current_.path.parent_path()), next);
+        status_line_ = std::string(of_track ? "cover look of this track: " : "cover look of this album: ") + cover_look_name(next) +
+            (next != 0 && !player_cover() ? "  (this track has no cover: the disk is shown)" : "");
         force_redraw_ = true;
         return;
     }
@@ -165,18 +183,29 @@ const CoverImage* App::player_cover() const {
     rq.album = md.album == "-" ? std::string() : md.album;
     rq.search = settings_.cover_search;
     rq.store_rev = cover_store_revision();
-    rq.hold_previous = true;   // (a track change: the cover on screen stays while the next one is read, no disk in between)
+    rq.hold_previous = true; // (a track change: the cover on screen stays while the next one is read, no disk in between)
     rq.pair_path = paired_song_for_video(rq.path);
     // Cover, Disk or Thumbnail: the mode of the track itself (meta editor -> COVER OPTIONS / STYLE OPTION) wins; a track without one follows
     // the setting of the VIDEO overlay (and only while the Video mode is on)
-    const int own = cover_track_video_mode(rq.path);   // 0 as in the VIDEO settings, 1 cover, 2 thumbnail, 3 plain disk, 4 thumbnail fallback
+    const int own = cover_track_video_mode(rq.path); // 0 as in the VIDEO settings, 1 cover, 2 thumbnail, 3 plain disk, 4 thumbnail fallback
     if (own == 3) return nullptr;
-    const int vmode = own == 1 ? 0 : own == 2 ? 1 : own == 4 ? 3 : settings_.video_mode ? settings_.video_cover : 0;   // 0 cover, 1 thumbnail, 2 disk, 3 thumbnail fallback
-    if (vmode >= 1) {   // the video of the track is found once per track
-        if (snap_track_ != rq.path || snap_rev_ != video_rev_) { snap_track_ = rq.path; snap_rev_ = video_rev_; snap_video_ = video_source_for(current_.path); }
-        if (vmode == 2 && !snap_video_.empty()) return nullptr;   // Disk: a track with a video shows the plain disk, no cover and no thumbnail
-        if (vmode == 1) rq.snapshot_video = snap_video_;          // Thumbnail: a frame of the video first, then the usual search
-        else if (vmode == 3 && cover_track_choice(rq.path) != kCoverNone) { rq.snapshot_video = snap_video_; rq.thumb_fallback = true; }   // fallback: the cover first
+    const int vmode = own == 1 ? 0
+        : own == 2             ? 1
+        : own == 4             ? 3
+        : settings_.video_mode ? settings_.video_cover
+                               : 0; // 0 cover, 1 thumbnail, 2 disk, 3 thumbnail fallback
+    if (vmode >= 1) { // the video of the track is found once per track
+        if (snap_track_ != rq.path || snap_rev_ != video_rev_) {
+            snap_track_ = rq.path;
+            snap_rev_ = video_rev_;
+            snap_video_ = video_source_for(current_.path);
+        }
+        if (vmode == 2 && !snap_video_.empty()) return nullptr; // Disk: a track with a video shows the plain disk, no cover and no thumbnail
+        if (vmode == 1) rq.snapshot_video = snap_video_; // Thumbnail: a frame of the video first, then the usual search
+        else if (vmode == 3 && cover_track_choice(rq.path) != kCoverNone) {
+            rq.snapshot_video = snap_video_;
+            rq.thumb_fallback = true;
+        } // fallback: the cover first
     }
     return track_cover(rq);
 }
@@ -186,12 +215,13 @@ bool App::album_cover_gfx(int col, int cols, int rows) const {
     // draw their own pictures into the same slot: the playing track's cover must not be written there too, or the two pictures take the slot
     // from each other every frame (the cover of the editor flickers and goes away when another track starts to play).
     if (mode_ == Mode::CoverFetch || mode_ == Mode::VideoFetch || (mode_ == Mode::MetaEdit && !meta_->sty_from_main)) return false;
-    if (gfxs_.proto == GfxProto::None || cols < 8 || rows < 4 || eff_cover_mode() >= 5) return false;   // (5, 6: the ASCII looks are braille dots)
+    if (gfxs_.proto == GfxProto::None || cols < 8 || rows < 4 || eff_cover_mode() >= 5) return false; // (5, 6: the ASCII looks are braille dots)
     const CoverImage* cover = player_cover();
     if (!cover) return false;
     int cw0 = 10, ch0 = 20;
     gfx_cell_pixels(settings_.cell_pixels, cw0, ch0);
-    cw0 = std::max(4, cw0); ch0 = std::max(8, ch0);
+    cw0 = std::max(4, cw0);
+    ch0 = std::max(8, ch0);
     // the cover is shown at the terminal's full resolution (Image Resolution does not apply: it is only sent when it changes, and
     // the cover itself has at most 640 pixels in either direction)
     const int scale = 1;
@@ -203,27 +233,36 @@ bool App::album_cover_gfx(int col, int cols, int rows) const {
 
     // the cover is only built again when something it shows changes (the behind-the-disk picture turns, so that one is due again
     // every few frames)
-    const std::string key = cover->id() + "|" + std::to_string(mode) + "|" + std::to_string(eff_cover_contrast()) + "|" + std::to_string(eff_cover_brightness()) + "|" +
-                            std::to_string(eff_cover_colors()) + "|" + std::to_string(eff_cover_gsat()) + "|" + std::to_string(eff_cover_vivid()) + "|" + std::to_string(eff_cover_chroma()) + "|" + std::to_string(w) + "x" + std::to_string(h) + "|" +
-                            std::to_string(col) + "|" + settings_.disk_color + "|" + (settings_.disk_color_gradient ? settings_.disk_color_end : std::string());
+    const std::string key = cover->id() + "|" + std::to_string(mode) + "|" + std::to_string(eff_cover_contrast()) + "|" +
+        std::to_string(eff_cover_brightness()) + "|" + std::to_string(eff_cover_colors()) + "|" + std::to_string(eff_cover_gsat()) + "|" +
+        std::to_string(eff_cover_vivid()) + "|" + std::to_string(eff_cover_chroma()) + "|" + std::to_string(w) + "x" + std::to_string(h) + "|" +
+        std::to_string(col) + "|" + settings_.disk_color + "|" + (settings_.disk_color_gradient ? settings_.disk_color_end : std::string());
     using clock = std::chrono::steady_clock;
     const auto now = clock::now();
     const bool resized = key != cover_pic_key_ || !g.plain || g.w != w || g.h != h || g.level.size() != static_cast<size_t>(w) * h || g.id != 0 ||
-                         g.col != col || g.cols != cols;
+        g.col != col || g.cols != cols;
     const auto gap = std::chrono::milliseconds(gfxs_.proto == GfxProto::Sixel ? 110 : 40);
     // (the gradient wave of mode 1 moves too). Under the Style Option overlay (SHIFT+s on the main screen) the picture of the main screen
     // stands still: the preview in the panel is the one that moves, and two pictures re-sent all the time flicker in a Sixel / Kitty terminal.
     const bool turning = mode >= 1 && !(mode_ == Mode::MetaEdit && meta_->sty_from_main);
     const bool due = resized || (turning && now - cover_pic_at_ >= gap);
-    g.plain = true; g.truecolor = false;
+    g.plain = true;
+    g.truecolor = false;
     g.direct = mode == 0 || cover_sixel_colours(mode);
     g.scale = scale;
-    g.out_cw = cw0; g.out_ch = ch0;
-    g.cols = cols; g.rows = rows; g.w = w; g.h = h;
-    g.col = col; g.row = 1;
-    g.id = 0; g.grid.clear(); g.cut_w = 0;
-    g.opaque = settings_.black_background;    // Sixel: black behind the picture (the terminal is black) ...
-    g.erase = !settings_.black_background;    // ... or the cells are blanked first (the terminal keeps its own colour)
+    g.out_cw = cw0;
+    g.out_ch = ch0;
+    g.cols = cols;
+    g.rows = rows;
+    g.w = w;
+    g.h = h;
+    g.col = col;
+    g.row = 1;
+    g.id = 0;
+    g.grid.clear();
+    g.cut_w = 0;
+    g.opaque = settings_.black_background; // Sixel: black behind the picture (the terminal is black) ...
+    g.erase = !settings_.black_background; // ... or the cells are blanked first (the terminal keeps its own colour)
     g.active = true;
     g.fresh = due;
     if (!due) return true;
@@ -247,11 +286,16 @@ std::vector<float> dark_lift_map(const std::vector<unsigned char>& v, int w, int
     for (int by = 0; by < gy; ++by)
         for (int bx = 0; bx < gx; ++bx) {
             const int x0 = bx * w / gx, x1 = std::max(x0 + 1, (bx + 1) * w / gx), y0 = by * h / gy, y1 = std::max(y0 + 1, (by + 1) * h / gy);
-            double sum = 0; int n = 0;
-            for (int y = y0; y < y1; ++y) for (int x = x0; x < x1; ++x) { sum += v[static_cast<size_t>(y) * w + x]; ++n; }
+            double sum = 0;
+            int n = 0;
+            for (int y = y0; y < y1; ++y)
+                for (int x = x0; x < x1; ++x) {
+                    sum += v[static_cast<size_t>(y) * w + x];
+                    ++n;
+                }
             mean[static_cast<size_t>(by) * gx + bx] = n ? static_cast<float>(sum / n) : 0.f;
         }
-    auto need = [](float m) {   // 1 for a dark block (mean <= 40), 0 for a bright one (mean >= 120), smooth between
+    auto need = [](float m) { // 1 for a dark block (mean <= 40), 0 for a bright one (mean >= 120), smooth between
         const float t = std::clamp((120.f - m) / 80.f, 0.f, 1.f);
         return t * t * (3.f - 2.f * t);
     };
@@ -272,8 +316,9 @@ std::vector<float> dark_lift_map(const std::vector<unsigned char>& v, int w, int
     }
     return out;
 }
-constexpr float kDarkLift = 0.21f;       // how far (of the way to white) the darkest areas are lifted
-constexpr float kDarkContrast = 0.9f;    // extra local contrast in those areas (0.6: features differ 1.6 times as much from their surroundings), so the lift does not grey them out
+constexpr float kDarkLift = 0.21f; // how far (of the way to white) the darkest areas are lifted
+constexpr float kDarkContrast =
+    0.9f; // extra local contrast in those areas (0.6: features differ 1.6 times as much from their surroundings), so the lift does not grey them out
 // a value with the local contrast added (around the local mean) and the dark lift on top
 inline float dark_enhance(float v, float mean, float strength) {
     const float c = std::clamp(mean + (v - mean) * (1.f + kDarkContrast * strength), 0.f, 255.f);
@@ -296,13 +341,32 @@ Stretch make_stretch(const std::vector<unsigned char>& v, int brightness) {
     st.floor = 1.5f * std::clamp(brightness, 0, 100);
     std::array<int, 256> hist{};
     int n = 0;
-    for (unsigned char x : v) if (x) { ++hist[x]; ++n; }
+    for (unsigned char x : v)
+        if (x) {
+            ++hist[x];
+            ++n;
+        }
     if (n < 16) return st;
     int acc = 0, lo = 0, hi = 255;
-    for (int i = 0; i < 256; ++i) { acc += hist[static_cast<size_t>(i)]; if (acc >= n / 50) { lo = i; break; } }
+    for (int i = 0; i < 256; ++i) {
+        acc += hist[static_cast<size_t>(i)];
+        if (acc >= n / 50) {
+            lo = i;
+            break;
+        }
+    }
     acc = 0;
-    for (int i = 255; i >= 0; --i) { acc += hist[static_cast<size_t>(i)]; if (acc >= n / 50) { hi = i; break; } }
-    if (hi - lo >= 16) { st.lo = static_cast<float>(lo); st.hi = static_cast<float>(hi); }
+    for (int i = 255; i >= 0; --i) {
+        acc += hist[static_cast<size_t>(i)];
+        if (acc >= n / 50) {
+            hi = i;
+            break;
+        }
+    }
+    if (hi - lo >= 16) {
+        st.lo = static_cast<float>(lo);
+        st.hi = static_cast<float>(hi);
+    }
     return st;
 }
 
@@ -325,9 +389,9 @@ std::vector<float> sharpened(const std::vector<float>& v, int w, int h, float am
         }
     return out;
 }
-constexpr float kDetail = 0.8f;   // how strong the unsharp mask is
+constexpr float kDetail = 0.8f; // how strong the unsharp mask is
 
-}  // namespace
+} // namespace
 
 
 // Builds the cover picture (w x h pixels, cws x chs pixels per cell) of `mode` into g.level / g.hue / g.pal; the disk turned to `angle`
@@ -338,8 +402,9 @@ void App::cover_fill(GfxFrame& g, const CoverImage& cover_ref, int mode, double 
     g.level.assign(static_cast<size_t>(w) * h, 0);
     g.hue.assign(static_cast<size_t>(w) * h, 0);
 
-    if (mode == 0) {   // just the cover, in its own colours: fitted into the field with a little room around it
-        const CoverScaled& cs = cover_scaled(*cover, std::max(8, w - 2 * cws), std::max(8, h - chs), true, 0, eff_cover_chroma());   // (Cover Contrast only goes with the gradient looks)
+    if (mode == 0) { // just the cover, in its own colours: fitted into the field with a little room around it
+        const CoverScaled& cs = cover_scaled(*cover, std::max(8, w - 2 * cws), std::max(8, h - chs), true, 0,
+                                             eff_cover_chroma()); // (Cover Contrast only goes with the gradient looks)
         g.pal = cs.pal;
         const int ox = (w - cs.w) / 2, oy = (h - cs.h) / 2;
         for (int y = 0; y < cs.h; ++y)
@@ -356,11 +421,12 @@ void App::cover_fill(GfxFrame& g, const CoverImage& cover_ref, int mode, double 
     for (int i = 0; i < 256; ++i) g.pal[static_cast<size_t>(i)] = dc.at(i / 255.0);
     auto row_hue = [&](int y) { return static_cast<uint8_t>(std::lround(255.0 * y / std::max(1, h - 1))); };
 
-    if (mode == 1) {   // grey cover under the gradient
+    if (mode == 1) { // grey cover under the gradient
         const CoverScaled& cs = cover_scaled(*cover, std::max(8, w - 2 * cws), std::max(8, h - chs), false, eff_cover_contrast());
         const int ox = (w - cs.w) / 2, oy = (h - cs.h) / 2;
-        std::vector<uint8_t> hue_d(static_cast<size_t>(w + h), 0);   // the wave over the diagonal of the field (x + y)
-        for (int k = 0; k < w + h; ++k) hue_d[static_cast<size_t>(k)] = static_cast<uint8_t>(std::lround(255.0 * wave_u(k / std::max(1.0, w + h - 2.0), angle)));
+        std::vector<uint8_t> hue_d(static_cast<size_t>(w + h), 0); // the wave over the diagonal of the field (x + y)
+        for (int k = 0; k < w + h; ++k)
+            hue_d[static_cast<size_t>(k)] = static_cast<uint8_t>(std::lround(255.0 * wave_u(k / std::max(1.0, w + h - 2.0), angle)));
         for (int y = 0; y < cs.h; ++y) {
             if (y + oy < 0 || y + oy >= h) continue;
             for (int x = 0; x < cs.w; ++x) {
@@ -383,8 +449,8 @@ void App::cover_fill(GfxFrame& g, const CoverImage& cover_ref, int mode, double 
     const int cx0 = (cs.w - w) / 2, cy0 = (cs.h - h) / 2;
     // the pinholes: a soft-edged disc at every lit dot of the disk (dot units -> pixels)
     std::vector<unsigned char> hole(static_cast<size_t>(w) * h, 0);
-    const double dpw = disk_.width() * 2.0, dph = disk_.height() * 4.0;   // the disk's field in dots
-    const double px_x = w / dpw, px_y = h / dph;                          // pixels per dot
+    const double dpw = disk_.width() * 2.0, dph = disk_.height() * 4.0; // the disk's field in dots
+    const double px_x = w / dpw, px_y = h / dph; // pixels per dot
     const double radius = 0.40 * std::min(px_x, px_y);
     // mode 2: the dot grid stays and only the disk's pattern turns. mode 3 (v2): the dots themselves turn smoothly. mode 4 (Full
     // Anima): the dots of the braille disk exactly -- rotated and rounded to the dot grid, so some of them come and go as it
@@ -452,7 +518,7 @@ void App::cover_fill(GfxFrame& g, const CoverImage& cover_ref, int mode, double 
             const float v = dc.lift(bright(lum[at]));
             if (!crgb) {
                 const int lv = static_cast<int>(std::lround(v * (hole[at] / 255.0)));
-                if (lv < 4) continue;   // no pinhole here: black (transparent)
+                if (lv < 4) continue; // no pinhole here: black (transparent)
                 g.level[at] = static_cast<unsigned char>(std::min(lv, 255));
                 g.hue[at] = hu;
                 continue;
@@ -463,7 +529,7 @@ void App::cover_fill(GfxFrame& g, const CoverImage& cover_ref, int mode, double 
             if (six) {
                 const float k = hole[at] / 255.f;
                 const int ix = cube_index(c[0] * k, c[1] * k, c[2] * k, x, y);
-                if (ix == 0) continue;   // black: transparent
+                if (ix == 0) continue; // black: transparent
                 g.level[at] = 255;
                 g.hue[at] = static_cast<uint8_t>(ix);
                 continue;
@@ -491,8 +557,10 @@ const std::string* App::player_phone_png(std::string& key) const {
     // the step of the picture: the turn of the disk (modes 2 to 4) or the phase of the gradient wave (mode 1)
     const double unit = mode == 1 ? 0.04 : 0.03;
     const int step = turning ? static_cast<int>(std::lround((mode == 1 ? wave_phase_now() : phone_->angle) / unit)) : 0;
-    key = "cover|" + cover->id() + "|" + std::to_string(eff_cover_contrast()) + "|" + std::to_string(eff_cover_brightness()) + "|" + std::to_string(eff_cover_colors()) + "|" + std::to_string(eff_cover_gsat()) + "|" + std::to_string(eff_cover_vivid()) + "|" + std::to_string(eff_cover_chroma()) + "|" + std::to_string(mode) + "|" + std::to_string(step) + "|" + settings_.disk_color + "|" +
-          (settings_.disk_color_gradient ? settings_.disk_color_end : std::string());
+    key = "cover|" + cover->id() + "|" + std::to_string(eff_cover_contrast()) + "|" + std::to_string(eff_cover_brightness()) + "|" +
+        std::to_string(eff_cover_colors()) + "|" + std::to_string(eff_cover_gsat()) + "|" + std::to_string(eff_cover_vivid()) + "|" +
+        std::to_string(eff_cover_chroma()) + "|" + std::to_string(mode) + "|" + std::to_string(step) + "|" + settings_.disk_color + "|" +
+        (settings_.disk_color_gradient ? settings_.disk_color_end : std::string());
     if (key == cache_key && !cache_png.empty()) return &cache_png;
     // the disk's field is 30 x 15 cells: a cell is 1 : 2, so the picture is square
     const int cols = disk_.width(), rows = disk_.height();
@@ -505,7 +573,10 @@ const std::string* App::player_phone_png(std::string& key) const {
     for (size_t i = 0; i < static_cast<size_t>(w) * h; ++i) {
         if (!g.level[i]) continue;
         const auto& c = g.pal[g.hue[i]];
-        rgba[i * 4] = c[0]; rgba[i * 4 + 1] = c[1]; rgba[i * 4 + 2] = c[2]; rgba[i * 4 + 3] = g.level[i];
+        rgba[i * 4] = c[0];
+        rgba[i * 4 + 1] = c[1];
+        rgba[i * 4 + 2] = c[2];
+        rgba[i * 4 + 3] = g.level[i];
     }
     size_t n = 0;
     void* png = tdefl_write_image_to_png_file_in_memory(rgba.data(), w, h, 4, &n);
@@ -520,15 +591,17 @@ const std::string* App::player_phone_png(std::string& key) const {
 std::vector<std::string> App::album_cover_lines(int cols, int rows) const {
     const CoverImage* cover = player_cover();
     if (!cover || cols < 8 || rows < 4) return {};
-    return album_cover_lines_for(*cover, cover_mode_look(), eff_cover_contrast(), eff_cover_brightness(), eff_cover_colors(), angle_, cols, rows, eff_cover_chroma(), eff_cover_gsat());
+    return album_cover_lines_for(*cover, cover_mode_look(), eff_cover_contrast(), eff_cover_brightness(), eff_cover_colors(), angle_, cols, rows,
+                                 eff_cover_chroma(), eff_cover_gsat());
 }
 
 // The same, for any cover and any style (the Style Option overlay's preview): `mode` 0..4 as Cover Mode (the ASCII modes folded onto 0 / 1).
-std::vector<std::string> App::album_cover_lines_for(const CoverImage& cover_ref, int mode, int contrast, int brightness, int colors, double angle, int cols, int rows, int chroma, int gsat, int vivid) const {
+std::vector<std::string> App::album_cover_lines_for(const CoverImage& cover_ref, int mode, int contrast, int brightness, int colors, double angle, int cols,
+                                                    int rows, int chroma, int gsat, int vivid) const {
     const CoverImage* cover = &cover_ref;
     if (cols < 8 || rows < 4) return {};
     const DiskColours dc(settings_, gsat >= 0 ? gsat : eff_cover_gsat(), vivid >= 0 ? vivid : eff_cover_vivid());
-    const int fw = cols * 2, fh = rows * 4;   // the dot field
+    const int fw = cols * 2, fh = rows * 4; // the dot field
     auto sgr = [](int r, int g, int b) {
         char c[40];
         std::snprintf(c, sizeof c, "\x1b[38;2;%d;%d;%dm", std::clamp(r, 0, 255), std::clamp(g, 0, 255), std::clamp(b, 0, 255));
@@ -543,14 +616,14 @@ std::vector<std::string> App::album_cover_lines_for(const CoverImage& cover_ref,
     std::vector<std::string> lines;
     lines.reserve(static_cast<size_t>(rows));
 
-    if (mode >= 2) {   // the turning disk, every cell lit by the cover under it
+    if (mode >= 2) { // the turning disk, every cell lit by the cover under it
         const double aspect = static_cast<double>(cover->w) / std::max(1, cover->h);
         const int mw = aspect >= 1.0 ? static_cast<int>(std::ceil(fh * aspect)) : fw;
         const int mh = aspect >= 1.0 ? fh : static_cast<int>(std::ceil(fw / aspect));
         const CoverScaled& cs = cover_scaled(*cover, std::max(8, mw), std::max(8, mh), false, contrast);
         const int cx0 = (cs.w - fw) / 2, cy0 = (cs.h - fh) / 2;
         const std::vector<unsigned char> bits = disk_.cells(angle, mode == 2);
-        std::vector<unsigned char> cell_lum(static_cast<size_t>(rows) * cols, 0);   // the brightness under every cell, and from it the lift of the dark areas
+        std::vector<unsigned char> cell_lum(static_cast<size_t>(rows) * cols, 0); // the brightness under every cell, and from it the lift of the dark areas
         for (int r = 0; r < rows; ++r)
             for (int c = 0; c < cols; ++c) {
                 int sum = 0, n = 0;
@@ -558,7 +631,9 @@ std::vector<std::string> App::album_cover_lines_for(const CoverImage& cover_ref,
                     for (int dx = 0; dx < 2; ++dx) {
                         const int sx = c * 2 + dx + cx0, sy = r * 4 + dy + cy0;
                         if (sx < 0 || sy < 0 || sx >= cs.w || sy >= cs.h) continue;
-                        sum += std::min(255, cs.grey[static_cast<size_t>(sy) * cs.w + sx] + static_cast<int>(kBacking * (255 - cs.alpha[static_cast<size_t>(sy) * cs.w + sx])));
+                        sum += std::min(255,
+                                        cs.grey[static_cast<size_t>(sy) * cs.w + sx] +
+                                            static_cast<int>(kBacking * (255 - cs.alpha[static_cast<size_t>(sy) * cs.w + sx])));
                         ++n;
                     }
                 cell_lum[static_cast<size_t>(r) * cols + c] = static_cast<unsigned char>(n ? sum / n : 0);
@@ -580,7 +655,10 @@ std::vector<std::string> App::album_cover_lines_for(const CoverImage& cover_ref,
             const auto base = dc.at(rows > 1 ? static_cast<double>(r) / (rows - 1) : 0.0);
             for (int c = 0; c < cols; ++c) {
                 const int b = bits[static_cast<size_t>(r) * disk_.width() + c];
-                if (!b) { line += ' '; continue; }
+                if (!b) {
+                    line += ' ';
+                    continue;
+                }
                 const float v = dc.lift(std::max(56.f, bright(cl[static_cast<size_t>(r) * cols + c])));
                 std::array<float, 3> rgbv{base[0] * v / 255.f, base[1] * v / 255.f, base[2] * v / 255.f};
                 if (crgb) {
@@ -592,13 +670,18 @@ std::vector<std::string> App::album_cover_lines_for(const CoverImage& cover_ref,
                             if (sx < 0 || sy < 0 || sx >= crgb->w || sy >= crgb->h) continue;
                             const size_t si = static_cast<size_t>(sy) * crgb->w + sx;
                             const float a = crgb->alpha[si] / 255.f, grey = static_cast<float>(kBacking * 255.0) * (1.f - a);
-                            rs += crgb->rgb[si * 3] * a + grey; gs += crgb->rgb[si * 3 + 1] * a + grey; bs += crgb->rgb[si * 3 + 2] * a + grey;
+                            rs += crgb->rgb[si * 3] * a + grey;
+                            gs += crgb->rgb[si * 3 + 1] * a + grey;
+                            bs += crgb->rgb[si * 3 + 2] * a + grey;
                             ++n;
                         }
                     if (n) rgbv = mix_colour(base, v, rs / n, gs / n, bs / n, tcol);
                 }
                 const std::string col = sgr(static_cast<int>(rgbv[0] + 0.5f), static_cast<int>(rgbv[1] + 0.5f), static_cast<int>(rgbv[2] + 0.5f));
-                if (col != last) { line += col; last = col; }
+                if (col != last) {
+                    line += col;
+                    last = col;
+                }
                 braille(line, b);
             }
             line += "\x1b[0m";
@@ -613,13 +696,15 @@ std::vector<std::string> App::album_cover_lines_for(const CoverImage& cover_ref,
     const double wphase = wave_phase_now();
     const CoverScaled& cs = cover_scaled(*cover, fw, fh, own, own ? 0 : contrast, own ? chroma : 0);
     const int ox = std::max(0, (fw - cs.w) / 2), oy = std::max(0, (fh - cs.h) / 2);
-    static const int kBayer[4][2] = {{0, 4}, {6, 2}, {1, 5}, {7, 3}};   // thresholds 0..7 over the 2 x 4 dots of a cell
+    static const int kBayer[4][2] = {{0, 4}, {6, 2}, {1, 5}, {7, 3}}; // thresholds 0..7 over the 2 x 4 dots of a cell
     static const int kBit[4][2] = {{0x01, 0x08}, {0x02, 0x10}, {0x04, 0x20}, {0x40, 0x80}};
     for (int r = 0; r < rows; ++r) {
         std::string line, last;
         auto base = dc.at(rows > 1 ? static_cast<double>(r) / (rows - 1) : 0.0);
         for (int c = 0; c < cols; ++c) {
-            if (mode == 1) base = dc.at(wave_u((c + 2.0 * r) / std::max(1.0, cols + 2.0 * rows - 3.0), wphase));   // the gradient wave runs diagonally, from the upper left to the lower right (a cell is twice as tall as wide)
+            if (mode == 1)
+                base = dc.at(wave_u((c + 2.0 * r) / std::max(1.0, cols + 2.0 * rows - 3.0),
+                                    wphase)); // the gradient wave runs diagonally, from the upper left to the lower right (a cell is twice as tall as wide)
             int bits = 0, n = 0, rs = 0, gs = 0, bs = 0;
             for (int dy = 0; dy < 4; ++dy)
                 for (int dx = 0; dx < 2; ++dx) {
@@ -630,24 +715,35 @@ std::vector<std::string> App::album_cover_lines_for(const CoverImage& cover_ref,
                     if (own) {
                         if (cs.level[at] < 128) continue;
                         const auto& p = cs.pal[cs.hue[at]];
-                        pr = p[0]; pg = p[1]; pb = p[2];
+                        pr = p[0];
+                        pg = p[1];
+                        pb = p[2];
                         lum = (pr * 30 + pg * 59 + pb * 11) / 100;
                     } else {
                         lum = cs.grey[at];
                         pr = pg = pb = lum;
                         if (lum == 0) continue;
                     }
-                    ++n; rs += pr; gs += pg; bs += pb;
+                    ++n;
+                    rs += pr;
+                    gs += pg;
+                    bs += pb;
                     if (std::pow(lum / 255.0, 0.7) * 8.0 > kBayer[dy][dx] + 0.5) bits |= kBit[dy][dx];
                 }
-            if (!bits || !n) { line += ' '; continue; }
+            if (!bits || !n) {
+                line += ' ';
+                continue;
+            }
             std::string col;
             if (own) col = sgr(rs / n, gs / n, bs / n);
             else {
                 const double f = std::max(0.25, std::pow(rs / n / 255.0, 1.4));
                 col = sgr(static_cast<int>(base[0] * f + 0.5), static_cast<int>(base[1] * f + 0.5), static_cast<int>(base[2] * f + 0.5));
             }
-            if (col != last) { line += col; last = col; }
+            if (col != last) {
+                line += col;
+                last = col;
+            }
             braille(line, bits);
         }
         line += "\x1b[0m";
@@ -660,25 +756,34 @@ std::vector<std::string> App::album_cover_lines_for(const CoverImage& cover_ref,
 // (meta editor, cover fetch). Every line is exactly `cols` columns wide; the picture is read in the background ("reading ..." until
 // then). `msg` replaces the picture (no picture to show).
 std::vector<std::string> App::cover_preview_lines(const std::string& file, bool embedded, int cols, int rows, const std::string& msg) const {
-    cols = std::max(cols, 1); rows = std::max(rows, 1);
+    cols = std::max(cols, 1);
+    rows = std::max(rows, 1);
     std::vector<std::string> lines(static_cast<size_t>(rows), std::string(static_cast<size_t>(cols), ' '));
     auto centred_text = [&](const std::string& t) {
         const std::string shown = truncate_str(t, cols);
         const int left = std::max(0, (cols - display_width(shown)) / 2);
-        lines[static_cast<size_t>(rows / 2)] = std::string(static_cast<size_t>(left), ' ') + shown + std::string(static_cast<size_t>(std::max(0, cols - left - display_width(shown))), ' ');
+        lines[static_cast<size_t>(rows / 2)] =
+            std::string(static_cast<size_t>(left), ' ') + shown + std::string(static_cast<size_t>(std::max(0, cols - left - display_width(shown))), ' ');
     };
-    if (!msg.empty() || file.empty()) { centred_text(msg.empty() ? "no picture" : msg); return lines; }
+    if (!msg.empty() || file.empty()) {
+        centred_text(msg.empty() ? "no picture" : msg);
+        return lines;
+    }
     const CoverImage* img = preview_cover(file, embedded);
-    if (!img) { centred_text(preview_cover_loading(file, embedded) ? "reading ..." : "(the picture cannot be read)"); return lines; }
+    if (!img) {
+        centred_text(preview_cover_loading(file, embedded) ? "reading ..." : "(the picture cannot be read)");
+        return lines;
+    }
     return cover_preview_lines_img(*img, cols, rows);
 }
 
 std::vector<std::string> App::cover_preview_lines_img(const CoverImage& image, int cols, int rows) const {
-    cols = std::max(cols, 1); rows = std::max(rows, 1);
+    cols = std::max(cols, 1);
+    rows = std::max(rows, 1);
     std::vector<std::string> lines(static_cast<size_t>(rows), std::string(static_cast<size_t>(cols), ' '));
     const CoverImage* img = &image;
     const int fw = cols * 2, fh = rows * 4;
-    const CoverScaled& cs = cover_scaled(*img, fw, fh, true, 0);   // (previews show the picture as it is: no contrast)
+    const CoverScaled& cs = cover_scaled(*img, fw, fh, true, 0); // (previews show the picture as it is: no contrast)
     const int ox = std::max(0, (fw - cs.w) / 2), oy = std::max(0, (fh - cs.h) / 2);
     static const int kBayer[4][2] = {{0, 4}, {6, 2}, {1, 5}, {7, 3}};
     static const int kBit[4][2] = {{0x01, 0x08}, {0x02, 0x10}, {0x04, 0x20}, {0x40, 0x80}};
@@ -695,14 +800,23 @@ std::vector<std::string> App::cover_preview_lines_img(const CoverImage& image, i
                     if (cs.level[at] < 128) continue;
                     const auto& p = cs.pal[cs.hue[at]];
                     const int lum = (p[0] * 30 + p[1] * 59 + p[2] * 11) / 100;
-                    ++n; rs += p[0]; gs += p[1]; bs += p[2];
+                    ++n;
+                    rs += p[0];
+                    gs += p[1];
+                    bs += p[2];
                     if (std::pow(lum / 255.0, 0.7) * 8.0 > kBayer[dy][dx] + 0.5) bits |= kBit[dy][dx];
                 }
             ++used;
-            if (!bits || !n) { line += ' '; continue; }
+            if (!bits || !n) {
+                line += ' ';
+                continue;
+            }
             char col[40];
             std::snprintf(col, sizeof col, "\x1b[38;2;%d;%d;%dm", rs / n, gs / n, bs / n);
-            if (last != col) { line += col; last = col; }
+            if (last != col) {
+                line += col;
+                last = col;
+            }
             const unsigned cp = 0x2800u + static_cast<unsigned>(bits);
             line += static_cast<char>(0xE0 | (cp >> 12));
             line += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
@@ -715,4 +829,4 @@ std::vector<std::string> App::cover_preview_lines_img(const CoverImage& image, i
     return lines;
 }
 
-} // namespace muisc
+} // namespace mousiki

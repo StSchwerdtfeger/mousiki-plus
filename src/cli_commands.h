@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-namespace muisc::cli {
+namespace mousiki::cli {
 
 struct Command {
     const char* name;
@@ -42,4 +42,4 @@ std::string help_text(bool typed);
 // "usage<TAB>description" of every command (the list of the script overlay, [h]).
 std::vector<std::string> command_list();
 
-}  // namespace muisc::cli
+}  // namespace mousiki::cli

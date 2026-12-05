@@ -25,7 +25,7 @@
 #include <io.h>
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 namespace {
 
@@ -44,7 +44,7 @@ struct Shared {
 
 void write_error(const std::string& msg) {
     std::error_code ec;
-    const std::filesystem::path dir = muisc::app_dirs::cache();
+    const std::filesystem::path dir = mousiki::app_dirs::cache();
     std::filesystem::create_directories(dir, ec);
     std::ofstream(dir / (g_kind == 1 ? "chladni_window_error.txt" : g_kind == 2 ? "video_window_error.txt" : "milkdrop_window_error.txt")) << msg << "\n";
 }
@@ -65,8 +65,8 @@ void reader_main(Shared* S) {
     for (;;) {
         uint8_t head[5];
         if (!read_exact(head, sizeof head)) break;
-        const uint32_t len = static_cast<uint32_t>(head[1]) | (static_cast<uint32_t>(head[2]) << 8) |
-                             (static_cast<uint32_t>(head[3]) << 16) | (static_cast<uint32_t>(head[4]) << 24);
+        const uint32_t len = static_cast<uint32_t>(head[1]) | (static_cast<uint32_t>(head[2]) << 8) | (static_cast<uint32_t>(head[3]) << 16) |
+            (static_cast<uint32_t>(head[4]) << 24);
         if (len > (64u << 20)) break;
         payload.resize(len);
         if (len > 0 && !read_exact(payload.data(), len)) break;
@@ -93,9 +93,14 @@ void reader_main(Shared* S) {
 }
 
 // ---- window position and size, kept between runs ----------------------------------------------------------------------
-struct Geometry { int x = sdl::kPosCentered, y = sdl::kPosCentered, w = 960, h = 540; bool full = false, top = false; };
+struct Geometry {
+    int x = sdl::kPosCentered, y = sdl::kPosCentered, w = 960, h = 540;
+    bool full = false, top = false;
+};
 
-std::filesystem::path geometry_file() { return muisc::app_dirs::config() / (g_kind == 1 ? "chladni_window.txt" : g_kind == 2 ? "video_window.txt" : "milkdrop_window.txt"); }
+std::filesystem::path geometry_file() {
+    return mousiki::app_dirs::config() / (g_kind == 1 ? "chladni_window.txt" : g_kind == 2 ? "video_window.txt" : "milkdrop_window.txt");
+}
 
 Geometry load_geometry(const sdl::Api& A) {
     Geometry g;
@@ -111,7 +116,11 @@ Geometry load_geometry(const sdl::Api& A) {
             sdl::Rect r{};
             if (A.GetDisplayBounds(i, &r) != 0) continue;
             const int mx = x + g.w / 2, my = y + 16;
-            if (mx >= r.x && mx < r.x + r.w && my >= r.y && my < r.y + r.h) { g.x = x; g.y = y; break; }
+            if (mx >= r.x && mx < r.x + r.w && my >= r.y && my < r.y + r.h) {
+                g.x = x;
+                g.y = y;
+                break;
+            }
         }
     }
     return g;
@@ -126,7 +135,10 @@ void save_geometry(const Geometry& g) {
 void write_ppm(const std::string& path, const std::vector<uint32_t>& px, int w, int h) {
     std::ofstream o(path, std::ios::binary);
     o << "P6\n" << w << " " << h << "\n255\n";
-    for (uint32_t v : px) { const char c[3] = {static_cast<char>(v >> 16), static_cast<char>(v >> 8), static_cast<char>(v)}; o.write(c, 3); }
+    for (uint32_t v : px) {
+        const char c[3] = {static_cast<char>(v >> 16), static_cast<char>(v >> 8), static_cast<char>(v)};
+        o.write(c, 3);
+    }
 }
 
 } // namespace
@@ -137,33 +149,54 @@ int milkdrop_window_main(int kind) {
     _setmode(_fileno(stdin), _O_BINARY);
 #endif
     Shared& S = *new Shared;   // never freed: the reader thread may still sit in fread() while the window shuts down
-    std::thread(reader_main, &S).detach();   // detached on purpose (task_owner.h): blocked in fread() until the input ends; the window program ends with _Exit
+    std::thread(reader_main, &S).detach(); // detached on purpose (task_owner.h): blocked in fread() until the input ends; the window program ends with _Exit
 
     sdl::Api A;
     std::string err;
-    if (!sdl::load(A, &err)) { write_error(err); return 2; }
+    if (!sdl::load(A, &err)) {
+        write_error(err);
+        return 2;
+    }
     A.SetHint("SDL_WINDOWS_DPI_AWARENESS", "permonitorv2");
     A.SetHint("SDL_VIDEO_X11_NET_WM_BYPASS_COMPOSITOR", "0");
     A.SetHint("SDL_RENDER_SCALE_QUALITY", "1");
 #if defined(_WIN32)
     A.SetHint("SDL_RENDER_DRIVER", "direct3d11");
 #endif
-    if (A.Init(sdl::kInitVideo) != 0) { write_error(std::string(win_name()) + " window: SDL could not start the video system: " + A.GetError()); return 3; }
+    if (A.Init(sdl::kInitVideo) != 0) {
+        write_error(std::string(win_name()) + " window: SDL could not start the video system: " + A.GetError());
+        return 3;
+    }
 
     Geometry geo = load_geometry(A);
-    sdl::Window* win = A.CreateWin(g_kind == 1 ? "Mousiki Chladni" : g_kind == 2 ? "Mousiki Video" : "Mousiki MilkDrop", geo.x, geo.y, geo.w, geo.h, sdl::kWinResizable | sdl::kWinHighDpi | sdl::kWinShown);
-    if (!win) { write_error(std::string(win_name()) + std::string(" window: cannot open a window: ") + A.GetError()); A.Quit(); return 4; }
+    sdl::Window* win = A.CreateWin(g_kind == 1       ? "Mousiki Chladni"
+                                       : g_kind == 2 ? "Mousiki Video"
+                                                     : "Mousiki MilkDrop",
+                                   geo.x, geo.y, geo.w, geo.h, sdl::kWinResizable | sdl::kWinHighDpi | sdl::kWinShown);
+    if (!win) {
+        write_error(std::string(win_name()) + std::string(" window: cannot open a window: ") + A.GetError());
+        A.Quit();
+        return 4;
+    }
     sdl::Renderer* R = A.CreateRenderer(win, -1, sdl::kRenAccelerated | sdl::kRenVsync);
-    if (!R) { A.SetHint("SDL_RENDER_DRIVER", ""); R = A.CreateRenderer(win, -1, sdl::kRenAccelerated | sdl::kRenVsync); }
+    if (!R) {
+        A.SetHint("SDL_RENDER_DRIVER", "");
+        R = A.CreateRenderer(win, -1, sdl::kRenAccelerated | sdl::kRenVsync);
+    }
     if (!R) R = A.CreateRenderer(win, -1, sdl::kRenVsync);
-    if (!R) { write_error(std::string(win_name()) + std::string(" window: no usable renderer: ") + A.GetError()); A.DestroyWindow(win); A.Quit(); return 5; }
+    if (!R) {
+        write_error(std::string(win_name()) + std::string(" window: no usable renderer: ") + A.GetError());
+        A.DestroyWindow(win);
+        A.Quit();
+        return 5;
+    }
     if (geo.full) A.SetWindowFullscreen(win, sdl::kWinFullscreenDesktop);
     if (geo.top && A.SetWindowAlwaysOnTop) A.SetWindowAlwaysOnTop(win, 1);
     sdl::Chrome chrome;
-    chrome.init(A, win, muisc::config_value("ExtraWindowBar"));
+    chrome.init(A, win, mousiki::config_value("ExtraWindowBar"));
 
-    const char* shot_path = std::getenv("MOUSIKI_MILK_SHOT");   // tests: save the Nth picture shown as a PPM picture
-    const int shot_frame = std::getenv("MOUSIKI_MILK_SHOT_FRAME") ? muisc::atoi_safe(std::getenv("MOUSIKI_MILK_SHOT_FRAME")) : 3;
+    const char* shot_path = std::getenv("MOUSIKI_MILK_SHOT"); // tests: save the Nth picture shown as a PPM picture
+    const int shot_frame = std::getenv("MOUSIKI_MILK_SHOT_FRAME") ? mousiki::atoi_safe(std::getenv("MOUSIKI_MILK_SHOT_FRAME")) : 3;
     const bool shot_exit = std::getenv("MOUSIKI_MILK_SHOT_EXIT") != nullptr;
 
     sdl::Texture* tex = nullptr;
@@ -211,28 +244,49 @@ int milkdrop_window_main(int kind) {
         if (quit) break;
         const uint32_t fl = A.GetWindowFlags(win);
         geo.full = (fl & sdl::kWinFullscreenDesktop) == sdl::kWinFullscreenDesktop;
-        if (!geo.full && !(fl & sdl::kWinMinimized)) { A.GetWindowPosition(win, &geo.x, &geo.y); A.GetWindowSize(win, &geo.w, &geo.h); }
-        if (fl & (sdl::kWinMinimized | sdl::kWinHidden)) { A.Delay(30); continue; }
+        if (!geo.full && !(fl & sdl::kWinMinimized)) {
+            A.GetWindowPosition(win, &geo.x, &geo.y);
+            A.GetWindowSize(win, &geo.w, &geo.h);
+        }
+        if (fl & (sdl::kWinMinimized | sdl::kWinHidden)) {
+            A.Delay(30);
+            continue;
+        }
         const uint64_t t_now = A.GetPerformanceCounter();
 
         int pw = 0, ph = 0;
         bool fresh = false;
         {
             std::lock_guard<std::mutex> lk(S.m);
-            if (S.cfg_gen != cfg_seen) { cfg = S.cfg; cfg_seen = S.cfg_gen; }
-            if (S.fresh) { rgb.swap(S.rgb); pw = S.w; ph = S.h; S.fresh = false; fresh = true; }
+            if (S.cfg_gen != cfg_seen) {
+                cfg = S.cfg;
+                cfg_seen = S.cfg_gen;
+            }
+            if (S.fresh) {
+                rgb.swap(S.rgb);
+                pw = S.w;
+                ph = S.h;
+                S.fresh = false;
+                fresh = true;
+            }
         }
         {
             std::string t = std::string(cfg.title, strnlen(cfg.title, sizeof cfg.title));
             const std::string app = std::string("Mousiki ") + win_name();
             t = t.empty() ? app : t + "  -  " + app;
-            if (t != title_set) { A.SetWindowTitle(win, t.c_str()); title_set = t; }
+            if (t != title_set) {
+                A.SetWindowTitle(win, t.c_str());
+                title_set = t;
+            }
         }
         if (fresh) {
             if (!tex || tw != pw || th != ph) {
                 if (tex) A.DestroyTexture(tex);
                 tex = A.CreateTexture(R, sdl::kFmtARGB8888, sdl::kTexStatic, pw, ph);
-                if (!tex) { write_error(std::string(win_name()) + std::string(" window: cannot create a texture: ") + A.GetError()); break; }
+                if (!tex) {
+                    write_error(std::string(win_name()) + std::string(" window: cannot create a texture: ") + A.GetError());
+                    break;
+                }
                 A.SetTextureBlendMode(tex, sdl::kBlendNone);
                 if (A.SetTextureScaleMode) A.SetTextureScaleMode(tex, sdl::kScaleLinear);
                 if (A.SetWindowSize && (tw != pw || th != ph) && (A.GetWindowFlags(win) & sdl::kWinFullscreenDesktop) != sdl::kWinFullscreenDesktop) {
@@ -242,11 +296,13 @@ int milkdrop_window_main(int kind) {
                     if (cw > 0 && ch > 0 && std::abs(static_cast<double>(cw) / ch - static_cast<double>(pw) / ph) > 0.02)
                         A.SetWindowSize(win, cw, std::max(120, static_cast<int>(std::lround(static_cast<double>(cw) * ph / pw))));
                 }
-                tw = pw; th = ph;
+                tw = pw;
+                th = ph;
             }
             px.resize(static_cast<size_t>(pw) * ph);
             const uint8_t* s = rgb.data();
-            for (size_t i = 0; i < px.size(); ++i, s += 3) px[i] = 0xFF000000u | (static_cast<uint32_t>(s[0]) << 16) | (static_cast<uint32_t>(s[1]) << 8) | s[2];
+            for (size_t i = 0; i < px.size(); ++i, s += 3)
+                px[i] = 0xFF000000u | (static_cast<uint32_t>(s[0]) << 16) | (static_cast<uint32_t>(s[1]) << 8) | s[2];
             A.UpdateTexture(tex, nullptr, px.data(), pw * 4);
             have_pic = true;
         }
@@ -256,14 +312,14 @@ int milkdrop_window_main(int kind) {
         A.RenderClear(R);
         if (have_pic && tex && ow > 0 && oh > 0) {
             sdl::Rect dst{0, 0, ow, oh};
-            if (!cfg.stretch) {   // keep the proportions: black bars
+            if (!cfg.stretch) { // keep the proportions: black bars
                 const double k = std::min(static_cast<double>(ow) / tw, static_cast<double>(oh) / th);
                 dst.w = std::max(1, static_cast<int>(tw * k));
                 dst.h = std::max(1, static_cast<int>(th * k));
                 dst.x = (ow - dst.w) / 2;
                 dst.y = (oh - dst.h) / 2;
             }
-            if (cfg.stretch) {   // fill the window without distorting the picture: the part that does not fit is cropped evenly (a 4:3 picture in a 16:9 window loses the top and the bottom)
+            if (cfg.stretch) { // fill the window without distorting the picture: the part that does not fit is cropped evenly (a 4:3 picture in a 16:9 window loses the top and the bottom)
                 const double k = std::max(static_cast<double>(ow) / tw, static_cast<double>(oh) / th);
                 sdl::Rect src{0, 0, tw, th};
                 src.w = std::clamp(static_cast<int>(std::lround(ow / k)), 1, tw);
@@ -294,4 +350,4 @@ int milkdrop_window_main(int kind) {
     return 0;
 }
 
-} // namespace muisc
+} // namespace mousiki

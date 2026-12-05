@@ -21,7 +21,7 @@
 #include "win_compat.h"
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 // Sidecar lyrics file lives in a "lyrics" folder INSIDE the folder the
 // track itself lives in, same stem, .lrc extension — e.g. "Music/Song
@@ -98,15 +98,16 @@ static fs::path existing_sidecar_file(const fs::path& track_path) {
 // with timestamps wins over plain text; otherwise the longest one. Empty when the file has none (or no ffprobe).
 static std::string read_embedded_lyrics(const fs::path& track_path) {
     if (track_path.empty()) return {};
-    const ProcResult r = run_capture({"ffprobe", "-v", "error", "-of", "json", "-show_entries", "format_tags:stream_tags",
-                                      path_utf8(track_path)}, false);
+    const ProcResult r = run_capture({"ffprobe", "-v", "error", "-of", "json", "-show_entries", "format_tags:stream_tags", path_utf8(track_path)}, false);
     tinyjson::Value root;
     if (!r.ok() || !tinyjson::parse(r.out, root)) return {};
     // The tags sit under "format" and under each entry of "streams".
     std::vector<const tinyjson::Value*> tag_sets;
-    if (const tinyjson::Value* f = root.find("format")) if (const tinyjson::Value* t = f->find("tags")) tag_sets.push_back(t);
+    if (const tinyjson::Value* f = root.find("format"))
+        if (const tinyjson::Value* t = f->find("tags")) tag_sets.push_back(t);
     if (const tinyjson::Value* streams = root.find("streams"))
-        for (const tinyjson::Value& st : streams->arr) if (const tinyjson::Value* t = st.find("tags")) tag_sets.push_back(t);
+        for (const tinyjson::Value& st : streams->arr)
+            if (const tinyjson::Value* t = st.find("tags")) tag_sets.push_back(t);
     static const std::regex ts_re(R"(\[\d+:\d+(?:\.\d+)?\])");
     std::string best_synced, best_plain;
     for (const tinyjson::Value* tags : tag_sets) {
@@ -117,8 +118,9 @@ static std::string read_embedded_lyrics(const fs::path& track_path) {
             if (lk.find("lyr") == std::string::npos) continue;
             const std::string& val = value.str;
             if (val.size() < 8) continue;
-            if (std::regex_search(val, ts_re)) { if (val.size() > best_synced.size()) best_synced = val; }
-            else if (val.size() > best_plain.size()) best_plain = val;
+            if (std::regex_search(val, ts_re)) {
+                if (val.size() > best_synced.size()) best_synced = val;
+            } else if (val.size() > best_plain.size()) best_plain = val;
         }
     }
     return !best_synced.empty() ? best_synced : best_plain;
@@ -143,7 +145,8 @@ static std::string lrc_kind(const std::string& text) {
 }
 
 static std::string safe_name_part(std::string s) {
-    for (auto& c : s) if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '-' || c == '_')) c = '_';
+    for (auto& c : s)
+        if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '-' || c == '_')) c = '_';
     if (s.empty()) s = "fetched";
     return s.substr(0, 24);
 }
@@ -153,12 +156,13 @@ static std::string stamp_of(const fs::path& file, const char* fmt) {
     const auto ft = fs::last_write_time(file, ec);
     std::time_t t = std::time(nullptr);
     if (!ec) {
-        const auto sctp = std::chrono::time_point_cast<std::chrono::system_clock::duration>(
-            ft - fs::file_time_type::clock::now() + std::chrono::system_clock::now());
+        const auto sctp =
+            std::chrono::time_point_cast<std::chrono::system_clock::duration>(ft - fs::file_time_type::clock::now() + std::chrono::system_clock::now());
         t = std::chrono::system_clock::to_time_t(sctp);
     }
     char buf[40];
-    const std::tm tmv = local_tm(static_cast<long long>(t));   // (thread safe, and a time the C library cannot convert gives a zeroed date instead of a null pointer)
+    const std::tm tmv =
+        local_tm(static_cast<long long>(t));   // (thread safe, and a time the C library cannot convert gives a zeroed date instead of a null pointer)
     std::strftime(buf, sizeof buf, fmt, &tmv);
     return buf;
 }
@@ -168,11 +172,12 @@ static fs::path archive_dir(const fs::path& track_path) {
     const fs::path s = sidecar_path(track_path);
     return s.empty() ? fs::path() : s.parent_path();
 }
-static std::string archive_prefix(const fs::path& track_path) {
-    return path_utf8(track_path.stem()) + ".v";
-}
+static std::string archive_prefix(const fs::path& track_path) { return path_utf8(track_path.stem()) + ".v"; }
 
-struct ArchivedCopy { fs::path file; std::string stamp, source; };
+struct ArchivedCopy {
+    fs::path file;
+    std::string stamp, source;
+};
 static std::vector<ArchivedCopy> list_archived(const fs::path& track_path) {
     std::vector<ArchivedCopy> out;
     const fs::path dir = archive_dir(track_path);
@@ -208,14 +213,20 @@ static void archive_current_sidecar(const fs::path& track_path) {
     std::error_code ec;
     for (const auto& a : list_archived(track_path)) {
         std::string other;
-        if (read_text_file(a.file, other) && other == text) { fs::remove(cur, ec); return; }
+        if (read_text_file(a.file, other) && other == text) {
+            fs::remove(cur, ec);
+            return;
+        }
     }
     const fs::path dir = archive_dir(track_path);
     fs::create_directories(dir, ec);
-    const fs::path dst = dir / path_from_utf8(archive_prefix(track_path) + stamp_of(cur, "%Y%m%d-%H%M%S") + "." +
-                                              safe_name_part(lrc_source_tag(text)) + ".lrc");
+    const fs::path dst =
+        dir / path_from_utf8(archive_prefix(track_path) + stamp_of(cur, "%Y%m%d-%H%M%S") + "." + safe_name_part(lrc_source_tag(text)) + ".lrc");
     fs::rename(cur, dst, ec);
-    if (ec) { fs::copy_file(cur, dst, fs::copy_options::overwrite_existing, ec); fs::remove(cur, ec); }
+    if (ec) {
+        fs::copy_file(cur, dst, fs::copy_options::overwrite_existing, ec);
+        fs::remove(cur, ec);
+    }
     // keep the ten newest
     auto all = list_archived(track_path);
     for (size_t i = 10; i < all.size(); ++i) fs::remove(all[i].file, ec);
@@ -235,7 +246,9 @@ static double parse_lrc_delay(const std::string& lrc_text) {
     static const std::regex re(R"(\[\s*offset\s*:\s*([+-]?\d+(?:\.\d+)?)\s*\])", std::regex::icase);
     std::smatch m;
     if (!std::regex_search(lrc_text, m, re)) return 0.0;
-    try { return -std::stod(m[1].str()) / 1000.0; } catch (...) { return 0.0; }
+    try {
+        return -std::stod(m[1].str()) / 1000.0;
+    } catch (...) { return 0.0; }
 }
 
 bool delete_lyrics_version(const LyricsVersion& v) {
@@ -337,9 +350,7 @@ static std::vector<LyricLine> parse_lrc(const std::string& lrc_text, bool enhanc
             }
             for (size_t i = 0; i < marks.size(); ++i) {
                 size_t start = marks[i].second;
-                size_t end_off = (i + 1 < marks.size())
-                    ? rest.find('<', start)
-                    : rest.size();
+                size_t end_off = (i + 1 < marks.size()) ? rest.find('<', start) : rest.size();
                 if (end_off == std::string::npos) end_off = rest.size();
                 std::string word = rest.substr(start, end_off - start);
                 // trim
@@ -418,9 +429,8 @@ static bool load_embedded_result(const fs::path& track_path, double track_second
 static std::atomic<bool> g_name_variants{true};
 void set_lyrics_name_variants(bool on) { g_name_variants.store(on); }
 
-LyricsResult fetch_synced_lyrics(const std::string& title, const std::string& artist,
-                                  const std::string& helper_script_path, const fs::path& track_path,
-                                  bool force_network, double track_seconds) {
+LyricsResult fetch_synced_lyrics(const std::string& title, const std::string& artist, const std::string& helper_script_path, const fs::path& track_path,
+                                 bool force_network, double track_seconds) {
     LyricsResult result;
 
     // 1) Local sidecar file — no subprocess at all if this hits.
@@ -466,8 +476,14 @@ LyricsResult fetch_synced_lyrics(const std::string& title, const std::string& ar
         cmd.push_back("--variants");
         // the Latin spelling (made here: the script has no tables): only passed when it differs
         const std::string lt = transliterate(title), la = transliterate(artist);
-        if (!lt.empty() && lt != title) { cmd.push_back("--alt-title"); cmd.push_back(lt); }
-        if (!la.empty() && la != artist) { cmd.push_back("--alt-artist"); cmd.push_back(la); }
+        if (!lt.empty() && lt != title) {
+            cmd.push_back("--alt-title");
+            cmd.push_back(lt);
+        }
+        if (!la.empty() && la != artist) {
+            cmd.push_back("--alt-artist");
+            cmd.push_back(la);
+        }
     }
     ProcResult r = run_capture(cmd, /*merge_stderr=*/false);
 
@@ -482,8 +498,7 @@ LyricsResult fetch_synced_lyrics(const std::string& title, const std::string& ar
         // python3 ran but the script produced no JSON — crash, timeout,
         // or killed by signal before it could emit().
         result.status = LyricsStatus::Error;
-        result.message = "lyrics helper script produced no output (exit " +
-                         std::to_string(r.exit_code) + ")";
+        result.message = "lyrics helper script produced no output (exit " + std::to_string(r.exit_code) + ")";
         return result;
     }
 
@@ -516,7 +531,7 @@ LyricsResult fetch_synced_lyrics(const std::string& title, const std::string& ar
     result.source = source.empty() ? "better-lyrics" : source;
     result.raw_lrc = lrc;
     result.message = (enhanced ? "word-synced lyrics" : "line-synced lyrics") + std::string(" (") + result.source + ")" +
-                     (variant.empty() ? std::string() : " found with: " + variant);
+        (variant.empty() ? std::string() : " found with: " + variant);
 
     // Lyrics that were added by hand stay in use: the fetched ones are only saved as an older version (they show in LYRICS IN
     // USE and SPACE switches to them), the way a refetch saves its result, without taking the place of the copy in use.
@@ -530,7 +545,10 @@ LyricsResult fetch_synced_lyrics(const std::string& title, const std::string& ar
             bool known = (stored == manual_text || lrc == manual_text);
             for (const auto& a : list_archived(track_path)) {
                 std::string other;
-                if (read_text_file(a.file, other) && (other == stored || other == lrc)) { known = true; break; }
+                if (read_text_file(a.file, other) && (other == stored || other == lrc)) {
+                    known = true;
+                    break;
+                }
             }
             if (!known) {
                 const fs::path dir = archive_dir(track_path);
@@ -550,7 +568,8 @@ LyricsResult fetch_synced_lyrics(const std::string& title, const std::string& ar
             result.raw_lrc = manual_text;
             result.delay = parse_lrc_delay(manual_text);
             result.source = "manual";
-            result.message = std::string("your lyrics (added manually) stay in use; the fetched ones are saved as an older version (SPACE in LYRICS IN USE switches to them)");
+            result.message = std::string(
+                "your lyrics (added manually) stay in use; the fetched ones are saved as an older version (SPACE in LYRICS IN USE switches to them)");
             return result;
         }
     }
@@ -648,7 +667,8 @@ std::vector<LyricLine> lyrics_read_lines(const std::string& raw, double* delay) 
     bool first = true;
     while (std::getline(in, line)) {
         if (first && line.size() >= 3 && static_cast<unsigned char>(line[0]) == 0xEF && static_cast<unsigned char>(line[1]) == 0xBB &&
-            static_cast<unsigned char>(line[2]) == 0xBF) line.erase(0, 3);   // UTF-8 byte order mark
+            static_cast<unsigned char>(line[2]) == 0xBF)
+            line.erase(0, 3);   // UTF-8 byte order mark
         first = false;
         while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) line.pop_back();
         if (std::regex_match(line, tag_re)) continue;
@@ -657,8 +677,14 @@ std::vector<LyricLine> lyrics_read_lines(const std::string& raw, double* delay) 
         std::smatch sm;
         if (std::regex_search(line, sm, first_stamp_re)) {
             double frac = 0.0;
-            if (sm[3].matched) { try { frac = std::stod("0." + sm[3].str()); } catch (...) { frac = 0.0; } }
-            try { ln.start_time = std::stod(sm[1].str()) * 60.0 + std::stod(sm[2].str()) + frac; } catch (...) { ln.start_time = -1.0; }
+            if (sm[3].matched) {
+                try {
+                    frac = std::stod("0." + sm[3].str());
+                } catch (...) { frac = 0.0; }
+            }
+            try {
+                ln.start_time = std::stod(sm[1].str()) * 60.0 + std::stod(sm[2].str()) + frac;
+            } catch (...) { ln.start_time = -1.0; }
             if (line.find('<') != std::string::npos) {   // enhanced LRC: the words with their times (the same reading the player uses)
                 const std::vector<LyricLine> parsed = parse_lrc(line, true);
                 if (!parsed.empty()) ln.words = parsed[0].words;
@@ -672,7 +698,10 @@ std::vector<LyricLine> lyrics_read_lines(const std::string& raw, double* delay) 
         std::string t;
         bool space = false;
         for (char c : line) {
-            if (c == ' ' || c == '\t') { space = true; continue; }
+            if (c == ' ' || c == '\t') {
+                space = true;
+                continue;
+            }
             if (space && !t.empty()) t += ' ';
             space = false;
             t += c;
@@ -696,7 +725,10 @@ std::vector<std::string> lyrics_plain_lines(const std::string& raw) {
 }
 
 bool assign_lyrics_file(const fs::path& track_path, const fs::path& source_file, std::string* error) {
-    auto fail = [&](const char* why) { if (error) *error = why; return false; };
+    auto fail = [&](const char* why) {
+        if (error) *error = why;
+        return false;
+    };
     std::error_code ec;
     if (track_path.empty() || sidecar_path(track_path).empty()) return fail("no track to assign the lyrics to");
     if (source_file.empty() || !fs::is_regular_file(source_file, ec)) return fail("that lyrics file does not exist");
@@ -761,21 +793,32 @@ std::string lyrics_in_use_summary(const fs::path& track_path) {
     static const std::regex ts(R"(^\s*\[\d+:\d+(?:[.:]\d+)?\])");
     while (std::getline(in, l)) {
         if (l.find_first_not_of(" \t\r") == std::string::npos) continue;
-        if (std::regex_search(l, ts)) { timed = true; ++lines; }
-        else if (l.find_first_not_of(" \t\r") != std::string::npos && l[l.find_first_not_of(" \t\r")] != '[') ++lines;
+        if (std::regex_search(l, ts)) {
+            timed = true;
+            ++lines;
+        } else if (l.find_first_not_of(" \t\r") != std::string::npos && l[l.find_first_not_of(" \t\r")] != '[') ++lines;
     }
     const std::string src = lrc_source_tag(text);
-    return (src == "manual" ? std::string("added manually") : src.empty() ? std::string("saved lyrics") : "from " + src) + (timed ? ", synced" : ", plain") + ", " + std::to_string(lines) + " lines";
+    return (src == "manual"   ? std::string("added manually")
+                : src.empty() ? std::string("saved lyrics")
+                              : "from " + src) +
+        (timed ? ", synced" : ", plain") + ", " + std::to_string(lines) + " lines";
 }
 
 bool unassign_lyrics_file(const fs::path& track_path, std::string* error) {
-    auto fail = [&](const char* why) { if (error) *error = why; return false; };
+    auto fail = [&](const char* why) {
+        if (error) *error = why;
+        return false;
+    };
     if (!lyrics_added_manually(track_path)) return fail("the lyrics in use were not added manually");
     std::error_code ec;
     fs::remove(existing_sidecar_file(track_path), ec);     // only the copy in the lyrics folder: the file it came from is never touched
     if (ec) return fail("the lyrics folder cannot be written to");
     for (const auto& v : list_lyrics_versions(track_path))   // the lyrics that were in use before come back (newest older copy)
-        if (v.kind == LyricsVersion::Kind::Archived) { activate_lyrics_version(track_path, v); break; }
+        if (v.kind == LyricsVersion::Kind::Archived) {
+            activate_lyrics_version(track_path, v);
+            break;
+        }
     return true;
 }
 
@@ -802,4 +845,4 @@ bool activate_lyrics_version(const fs::path& track_path, const LyricsVersion& v)
     return true;
 }
 
-} // namespace muisc
+} // namespace mousiki

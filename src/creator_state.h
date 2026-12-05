@@ -24,7 +24,7 @@
 #include "oscilloscope_visualizer.h"
 #include "spectrogram.h"
 
-namespace muisc {
+namespace mousiki {
 
 namespace fs = std::filesystem;
 
@@ -70,4 +70,4 @@ struct CreatorState {
     bool resume = false;
 };
 
-} // namespace muisc
+} // namespace mousiki

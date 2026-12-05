@@ -34,7 +34,7 @@
 #endif
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 namespace {
 
@@ -50,7 +50,8 @@ struct PicSlot {   // the newest picture the player made for a window it feeds (
     bool fresh = false;
 };
 PicSlot g_pic[2];
-std::atomic<int> g_milk_w{1280}, g_milk_h{720};   // what the engine draws for the MilkDrop window   // ~1.4 s at 48 kHz; far more than the sender's 4 ms rhythm needs
+std::atomic<int> g_milk_w{1280},
+    g_milk_h{720};   // what the engine draws for the MilkDrop window   // ~1.4 s at 48 kHz; far more than the sender's 4 ms rhythm needs
 
 struct Link {
     // ---- lock-free single-producer / single-consumer ring: audio thread -> sender thread ---------------------------
@@ -85,27 +86,52 @@ struct Link {
 Link& link_of(int k) {
     static Link links[5];
     static const bool init = [] {
-        links[0].arg = "--scope-window"; links[0].what = "scope window"; links[0].err_name = "scope_window_error.txt";
+        links[0].arg = "--scope-window";
+        links[0].what = "scope window";
+        links[0].err_name = "scope_window_error.txt";
         links[0].cfg.resize(sizeof(ScopeWinConfig));
-        { ScopeWinConfig c; std::memcpy(links[0].cfg.data(), &c, sizeof c); }
+        {
+            ScopeWinConfig c;
+            std::memcpy(links[0].cfg.data(), &c, sizeof c);
+        }
         links[0].rate_at = offsetof(ScopeWinConfig, rate);
-        links[1].arg = "--spectro-window"; links[1].what = "spectrogram window"; links[1].err_name = "spectro_window_error.txt";
+        links[1].arg = "--spectro-window";
+        links[1].what = "spectrogram window";
+        links[1].err_name = "spectro_window_error.txt";
         links[1].cfg.resize(sizeof(SpectroWinConfig));
-        { SpectroWinConfig c; std::memcpy(links[1].cfg.data(), &c, sizeof c); }
+        {
+            SpectroWinConfig c;
+            std::memcpy(links[1].cfg.data(), &c, sizeof c);
+        }
         links[1].rate_at = offsetof(SpectroWinConfig, rate);
-        links[2].arg = "--milkdrop-window"; links[2].what = "MilkDrop window"; links[2].err_name = "milkdrop_window_error.txt";
+        links[2].arg = "--milkdrop-window";
+        links[2].what = "MilkDrop window";
+        links[2].err_name = "milkdrop_window_error.txt";
         links[2].cfg.resize(sizeof(MilkWinConfig));
-        { MilkWinConfig c; std::memcpy(links[2].cfg.data(), &c, sizeof c); }
+        {
+            MilkWinConfig c;
+            std::memcpy(links[2].cfg.data(), &c, sizeof c);
+        }
         links[2].rate_at = offsetof(MilkWinConfig, rate);
         links[2].frames = true;
-        links[3].arg = "--chladni-window"; links[3].what = "Chladni window"; links[3].err_name = "chladni_window_error.txt";
+        links[3].arg = "--chladni-window";
+        links[3].what = "Chladni window";
+        links[3].err_name = "chladni_window_error.txt";
         links[3].cfg.resize(sizeof(MilkWinConfig));
-        { MilkWinConfig c; std::memcpy(links[3].cfg.data(), &c, sizeof c); }
+        {
+            MilkWinConfig c;
+            std::memcpy(links[3].cfg.data(), &c, sizeof c);
+        }
         links[3].rate_at = offsetof(MilkWinConfig, rate);
         links[3].pushed = true;
-        links[4].arg = "--video-window"; links[4].what = "video window"; links[4].err_name = "video_window_error.txt";
+        links[4].arg = "--video-window";
+        links[4].what = "video window";
+        links[4].err_name = "video_window_error.txt";
         links[4].cfg.resize(sizeof(MilkWinConfig));
-        { MilkWinConfig c; std::memcpy(links[4].cfg.data(), &c, sizeof c); }
+        {
+            MilkWinConfig c;
+            std::memcpy(links[4].cfg.data(), &c, sizeof c);
+        }
         links[4].rate_at = offsetof(MilkWinConfig, rate);
         links[4].pushed = true;
         links[4].pic_slot = 1;
@@ -115,9 +141,7 @@ Link& link_of(int k) {
     return links[k];
 }
 
-std::string error_file(const Link& L) {
-    return path_utf8(muisc::app_dirs::cache() / L.err_name);
-}
+std::string error_file(const Link& L) { return path_utf8(mousiki::app_dirs::cache() / L.err_name); }
 
 std::string self_exe() {
 #if defined(_WIN32)
@@ -246,10 +270,15 @@ void sender_main(Link* Lp) {
             if (Milkdrop::instance().take_window_frame(g_milk_w.load(), g_milk_h.load(), frame_rgb, fw, fh) && fw > 0 && fh > 0 &&
                 frame_rgb.size() == static_cast<size_t>(fw) * fh * 3) {
                 VideoLook look;
-                { std::lock_guard<std::mutex> lk(g_look_mu); look = g_look; }
+                {
+                    std::lock_guard<std::mutex> lk(g_look_mu);
+                    look = g_look;
+                }
                 if (look.active()) {   // the effect of the terminal view, on the picture that goes to the window
                     VideoFrame vf;
-                    vf.w = fw; vf.h = fh; vf.rgb.swap(frame_rgb);
+                    vf.w = fw;
+                    vf.h = fh;
+                    vf.rgb.swap(frame_rgb);
                     static const auto t0 = std::chrono::steady_clock::now();
                     VideoPlayer::apply_look(vf, look, std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(), false, nullptr);
                     frame_rgb.swap(vf.rgb);
@@ -267,7 +296,12 @@ void sender_main(Link* Lp) {
             {
                 PicSlot& P = g_pic[L.pic_slot];
                 std::lock_guard<std::mutex> lk(P.mu);
-                if (P.fresh) { frame_rgb.swap(P.rgb); fw = P.w; fh = P.h; P.fresh = false; }
+                if (P.fresh) {
+                    frame_rgb.swap(P.rgb);
+                    fw = P.w;
+                    fh = P.h;
+                    P.fresh = false;
+                }
             }
             if (fw > 0 && fh > 0 && frame_rgb.size() == static_cast<size_t>(fw) * fh * 3) {
                 uint8_t hd[8] = {static_cast<uint8_t>(fw), static_cast<uint8_t>(fw >> 8), static_cast<uint8_t>(fw >> 16), static_cast<uint8_t>(fw >> 24),
@@ -292,9 +326,15 @@ void sender_main(Link* Lp) {
 
 void close_handles(Link& L) {
 #if defined(_WIN32)
-    if (L.pipe_w) { CloseHandle(L.pipe_w); L.pipe_w = nullptr; }
+    if (L.pipe_w) {
+        CloseHandle(L.pipe_w);
+        L.pipe_w = nullptr;
+    }
 #else
-    if (L.pipe_w >= 0) { ::close(L.pipe_w); L.pipe_w = -1; }
+    if (L.pipe_w >= 0) {
+        ::close(L.pipe_w);
+        L.pipe_w = -1;
+    }
 #endif
 }
 
@@ -303,19 +343,34 @@ void reap(Link& L, bool force) {
     int code = 0;
     bool ended = false;
     for (int i = 0; i < (force ? 40 : 1); ++i) {
-        if (process_exited(L, &code)) { ended = true; break; }
+        if (process_exited(L, &code)) {
+            ended = true;
+            break;
+        }
         std::this_thread::sleep_for(std::chrono::milliseconds(25));
     }
 #if defined(_WIN32)
-    if (!ended && L.proc) { TerminateProcess(L.proc, 1); WaitForSingleObject(L.proc, 2000); }
-    if (L.proc) { CloseHandle(L.proc); L.proc = nullptr; }
+    if (!ended && L.proc) {
+        TerminateProcess(L.proc, 1);
+        WaitForSingleObject(L.proc, 2000);
+    }
+    if (L.proc) {
+        CloseHandle(L.proc);
+        L.proc = nullptr;
+    }
 #else
-    if (!ended && L.pid > 0) { kill(L.pid, SIGTERM); int st = 0; waitpid(L.pid, &st, 0); L.pid = -1; }
+    if (!ended && L.pid > 0) {
+        kill(L.pid, SIGTERM);
+        int st = 0;
+        waitpid(L.pid, &st, 0);
+        L.pid = -1;
+    }
 #endif
     if (ended && code != 0) {
         std::ifstream in(error_file(L));
         std::string line, last;
-        while (std::getline(in, line)) if (!line.empty()) last = line;
+        while (std::getline(in, line))
+            if (!line.empty()) last = line;
         L.error = last.empty() ? std::string("the ") + L.what + " ended with an error (code " + std::to_string(code) + ")" : last;
     }
 }
@@ -336,9 +391,15 @@ bool win_running(Link& L) {
 bool win_open(Link& L, std::string* err) {
     if (win_running(L)) return true;
     std::string why;
-    if (!scope_window_available(&why)) { if (err) *err = why; return false; }
+    if (!scope_window_available(&why)) {
+        if (err) *err = why;
+        return false;
+    }
     const std::string exe = self_exe();
-    if (exe.empty()) { if (err) *err = std::string("cannot find the mousiki executable to start the ") + L.what; return false; }
+    if (exe.empty()) {
+        if (err) *err = std::string("cannot find the mousiki executable to start the ") + L.what;
+        return false;
+    }
     std::remove(error_file(L).c_str());
     L.error.clear();
     L.stop.store(false);
@@ -347,7 +408,10 @@ bool win_open(Link& L, std::string* err) {
     sa.nLength = sizeof sa;
     sa.bInheritHandle = TRUE;
     HANDLE rd = nullptr, wr = nullptr;
-    if (!CreatePipe(&rd, &wr, &sa, 1 << 20)) { if (err) *err = std::string("cannot create a pipe for the ") + L.what; return false; }
+    if (!CreatePipe(&rd, &wr, &sa, 1 << 20)) {
+        if (err) *err = std::string("cannot create a pipe for the ") + L.what;
+        return false;
+    }
     SetHandleInformation(wr, HANDLE_FLAG_INHERIT, 0);   // only the read end goes to the child
     HANDLE nul = CreateFileW(L"NUL", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, nullptr);
     // Only the three handles of the child may be inherited: a pipe another thread is creating at this moment (an ffprobe, a
@@ -362,31 +426,48 @@ bool win_open(Link& L, std::string* err) {
     if (nul && nul != INVALID_HANDLE_VALUE) inherit.push_back(nul);
     HandleInheritList handle_list(inherit);
     DWORD flags = CREATE_NO_WINDOW;
-    if (handle_list.valid()) { flags |= EXTENDED_STARTUPINFO_PRESENT; si.lpAttributeList = handle_list.get(); }
-    else si.StartupInfo.cb = sizeof(STARTUPINFOW);
+    if (handle_list.valid()) {
+        flags |= EXTENDED_STARTUPINFO_PRESENT;
+        si.lpAttributeList = handle_list.get();
+    } else si.StartupInfo.cb = sizeof(STARTUPINFOW);
     PROCESS_INFORMATION pi{};
     const std::wstring wexe = win_utf8_to_wide(exe);
     std::wstring cmd = L"\"" + wexe + L"\" " + win_utf8_to_wide(L.arg);
     const BOOL ok = CreateProcessW(wexe.c_str(), cmd.data(), nullptr, nullptr, TRUE, flags, nullptr, nullptr, &si.StartupInfo, &pi);
     CloseHandle(rd);
     if (nul && nul != INVALID_HANDLE_VALUE) CloseHandle(nul);
-    if (!ok) { CloseHandle(wr); if (err) *err = std::string("cannot start the ") + L.what + " process"; return false; }
+    if (!ok) {
+        CloseHandle(wr);
+        if (err) *err = std::string("cannot start the ") + L.what + " process";
+        return false;
+    }
     CloseHandle(pi.hThread);
     L.proc = pi.hProcess;
     L.pipe_w = wr;
 #else
     int fds[2];
-    if (pipe(fds) != 0) { if (err) *err = std::string("cannot create a pipe for the ") + L.what; return false; }
+    if (pipe(fds) != 0) {
+        if (err) *err = std::string("cannot create a pipe for the ") + L.what;
+        return false;
+    }
     // the write end must not leak into other children (ffmpeg, yt-dlp ...): the window would never see its input end
     fcntl(fds[1], F_SETFD, FD_CLOEXEC);
     fcntl(fds[0], F_SETFD, FD_CLOEXEC);
     const pid_t pid = fork();
-    if (pid < 0) { ::close(fds[0]); ::close(fds[1]); if (err) *err = std::string("cannot start the ") + L.what + " process"; return false; }
+    if (pid < 0) {
+        ::close(fds[0]);
+        ::close(fds[1]);
+        if (err) *err = std::string("cannot start the ") + L.what + " process";
+        return false;
+    }
     if (pid == 0) {
         // child: only async-signal-safe calls until exec
         dup2(fds[0], 0);
         const int nul = open("/dev/null", O_WRONLY);
-        if (nul >= 0) { dup2(nul, 1); dup2(nul, 2); }
+        if (nul >= 0) {
+            dup2(nul, 1);
+            dup2(nul, 2);
+        }
         setsid();   // its own session: CTRL+C in the terminal goes to the player only, which then closes the window
         execl(exe.c_str(), exe.c_str(), L.arg, static_cast<char*>(nullptr));
         _exit(127);
@@ -452,7 +533,10 @@ void win_feed_push(Link& L, const float* lr, size_t frames, int rate) {
 
 bool scope_window_available(std::string* why) {
     void* lib = sdl::lib_open();
-    if (!lib) { if (why) *why = sdl::missing_hint(); return false; }
+    if (!lib) {
+        if (why) *why = sdl::missing_hint();
+        return false;
+    }
     const bool geo = sdl::lib_sym(lib, "SDL_RenderGeometry") != nullptr;
     sdl::lib_close(lib);
     if (!geo && why) *why = std::string("SDL2 is too old (SDL_RenderGeometry is missing); ") + sdl::missing_hint();
@@ -478,7 +562,10 @@ bool spectro_window_feed_active() { return link_of(1).feed_on.load(std::memory_o
 
 // ---- the MilkDrop window ----------------------------------------------------------------------------------------------
 bool milkdrop_window_running() { return win_running(link_of(2)); }
-void milkdrop_window_set_look(const VideoLook& l) { std::lock_guard<std::mutex> lk(g_look_mu); g_look = l; }
+void milkdrop_window_set_look(const VideoLook& l) {
+    std::lock_guard<std::mutex> lk(g_look_mu);
+    g_look = l;
+}
 bool milkdrop_window_open(std::string* err) { return win_open(link_of(2), err); }
 void milkdrop_window_close() { win_close(link_of(2)); }
 std::string milkdrop_window_take_error() { return win_take_error(link_of(2)); }
@@ -493,7 +580,9 @@ void chladni_window_push(const uint8_t* rgb, int w, int h) {
     PicSlot& P = g_pic[0];
     std::lock_guard<std::mutex> lk(P.mu);
     P.rgb.assign(rgb, rgb + static_cast<size_t>(w) * h * 3);
-    P.w = w; P.h = h; P.fresh = true;
+    P.w = w;
+    P.h = h;
+    P.fresh = true;
 }
 // ---- the video window (the same picture window as the Chladni and MilkDrop windows) ----
 bool video_window_running() { return win_running(link_of(4)); }
@@ -506,8 +595,13 @@ void video_window_push(const uint8_t* rgb, int w, int h) {
     PicSlot& P = g_pic[1];
     std::lock_guard<std::mutex> lk(P.mu);
     P.rgb.assign(rgb, rgb + static_cast<size_t>(w) * h * 3);
-    P.w = w; P.h = h; P.fresh = true;
+    P.w = w;
+    P.h = h;
+    P.fresh = true;
 }
-void milkdrop_window_set_size(int w, int h) { g_milk_w.store(std::clamp(w, 64, 3840)); g_milk_h.store(std::clamp(h, 64, 2160)); }
+void milkdrop_window_set_size(int w, int h) {
+    g_milk_w.store(std::clamp(w, 64, 3840));
+    g_milk_h.store(std::clamp(h, 64, 2160));
+}
 
-} // namespace muisc
+} // namespace mousiki

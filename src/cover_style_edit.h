@@ -7,7 +7,7 @@
 #include "cover_store.h"
 #include "overlay_rows.h"
 
-namespace muisc {
+namespace mousiki {
 
 struct Settings;
 
@@ -33,4 +33,4 @@ void cover_undo_take_settings(CoverUndo& u, const Settings& s);        // the Se
 void cover_undo_restore_settings(const CoverUndo& u, Settings& s);
 bool cover_undo_same(const CoverUndo& a, const CoverUndo& b);          // nothing changed (the track's names are not compared)
 
-}  // namespace muisc
+}  // namespace mousiki

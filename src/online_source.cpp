@@ -10,7 +10,7 @@
 #include "win_compat.h"
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 // Shared by both search paths -- yt-dlp's flat-playlist -j output and
 // fast_yt_search.py's output are both one JSON object per line, and
@@ -39,13 +39,12 @@ static std::vector<OnlineResult> parse_json_lines(const std::string& out) {
 static std::vector<OnlineResult> search_via_ytdlp(const std::string& query, int count) {
     // The query is user-typed text. It is passed as one argument, so no shell
     // ever sees it: `cost $5` or `"Heroes" (live)` is searched exactly as typed.
-    ProcResult r = run_capture({"yt-dlp", "-4", "--no-warnings", "--match-filters", "categories *= 'Music' & duration >= 90",
-                                "--flat-playlist", "-j", "ytsearch" + std::to_string(count) + ":" + query});
+    ProcResult r = run_capture({"yt-dlp", "-4", "--no-warnings", "--match-filters", "categories *= 'Music' & duration >= 90", "--flat-playlist", "-j",
+                                "ytsearch" + std::to_string(count) + ":" + query});
     return parse_json_lines(r.out);
 }
 
-static std::vector<OnlineResult> search_via_fast_script(const std::string& query, int count,
-                                                          const std::string& script_path) {
+static std::vector<OnlineResult> search_via_fast_script(const std::string& query, int count, const std::string& script_path) {
     Args cmd = python_command();
     if (cmd.empty()) return {};
     cmd.push_back(script_path);
@@ -55,8 +54,7 @@ static std::vector<OnlineResult> search_via_fast_script(const std::string& query
     return parse_json_lines(r.out);
 }
 
-std::vector<OnlineResult> OnlineSource::search(const std::string& query, int count,
-                                                const std::string& fast_script_path) {
+std::vector<OnlineResult> OnlineSource::search(const std::string& query, int count, const std::string& fast_script_path) {
     if (!fast_script_path.empty()) {
         auto results = search_via_fast_script(query, count, fast_script_path);
         if (!results.empty()) return results;
@@ -190,4 +188,4 @@ std::vector<OnlineResult> OnlineSource::list_playlist(const std::string& url, st
     return results;
 }
 
-} // namespace muisc
+} // namespace mousiki

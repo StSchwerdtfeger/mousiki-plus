@@ -7,7 +7,7 @@
 
 #include "app.h"
 
-namespace muisc {
+namespace mousiki {
 
 struct App::SettingsRowDef {
     enum Kind { kFlag, kChoice, kPercent, kVivid };
@@ -25,4 +25,4 @@ struct App::SettingsRowDef {
     void (*status)(App& a, int id, const std::string& note) = nullptr;     // the status line after cycling (nullptr: "TOGGLED -> value")
 };
 
-}  // namespace muisc
+}  // namespace mousiki

@@ -3,7 +3,7 @@
 #include "test_framework.h"
 #include "keyboard_anim.h"
 
-using namespace muisc;
+using namespace mousiki;
 
 namespace {
 std::string key_text(const kbd::Combo& c, bool z) {
@@ -63,7 +63,8 @@ TEST(keyboard_rows_are_60_columns_wide) {
             int end = 0;
             for (const auto& c : row) {
                 int cols = 0;
-                for (unsigned char ch : c.text) if ((ch & 0xC0) != 0x80) ++cols;
+                for (unsigned char ch : c.text)
+                    if ((ch & 0xC0) != 0x80) ++cols;
                 CHECK_EQ(cols, c.w);
                 CHECK(c.x >= end);
                 end = c.x + c.w;
@@ -77,7 +78,9 @@ TEST(keyboard_animation_presses_modifiers_before_the_key) {
     const auto c = kbd::parse_combo("CTRL+SHIFT+U", true);
     auto count = [&](double t, int state) {
         int n = 0;
-        for (const auto& row : kbd::plan(c, true, t)) for (const auto& k : row) if (k.state == state) ++n;
+        for (const auto& row : kbd::plan(c, true, t))
+            for (const auto& k : row)
+                if (k.state == state) ++n;
         return n;
     };
     CHECK_EQ(count(0.1, 1) + count(0.1, 2), 0);   // at rest
@@ -90,7 +93,9 @@ TEST(keyboard_animation_presses_modifiers_before_the_key) {
     // a key without modifiers goes down at once; the shift of a key on the right half is the left one
     const auto s = kbd::parse_combo("s", false);
     int down = 0;
-    for (const auto& row : kbd::plan(s, false, 0.6)) for (const auto& k : row) if (k.state == 2) ++down;
+    for (const auto& row : kbd::plan(s, false, 0.6))
+        for (const auto& k : row)
+            if (k.state == 2) ++down;
     CHECK_EQ(down, 1);
     const auto p = kbd::parse_combo("P", false);   // SHIFT+p: p is on the right, the LEFT shift goes down
     const auto cells = kbd::plan(p, false, 0.6);

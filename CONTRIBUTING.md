@@ -104,6 +104,13 @@ long: parameters are `std::atomic`s the UI thread writes. Gapless playback prelo
 * **Background work** runs on a `TaskOwner` (`task_owner.h`): the App's own `spawn_bg()`, `bg_async()` for helpers with a result,
   `background_tasks().spawn()` for the rest. The threads are joined at the end (within a deadline; a task that loops looks at its
   `StopToken`). Do not `detach()` a thread: `no_detached_threads_but_the_known_ones` lists the few that live as long as the process.
+* **Scrobbling** (`scrobble.*`: the rules and texts, pure and unit tested; `scrobble_service.*`: the worker that sends, with an injectable
+  transport so `tests/test_scrobble.cpp` runs the whole flow against a fake network; `scrobble_overlay.*`: the overlay). Secrets
+  stay out of logs and argument lists: send with `curl_send()` (curl reads the request on stdin through `run_capture_input()`),
+  never with `run_capture()`, which logs the command and the answer -- `scrobbling_keeps_its_secrets_out_of_logs_and_arguments`
+  checks the source. A release build can put the Last.fm API key in: the environment variables `MOUSIKI_LASTFM_API_KEY` / `MOUSIKI_LASTFM_API_SECRET`
+  before the first cmake run (the release workflow sets them from the repository secrets `LASTFM_API_KEY` / `LASTFM_API_SECRET`),
+  or `-D` options of the same names. Never commit them.
 * **Saving a file** the user would miss: write a temp file and `durable_rename()` it over the old one (`durable_file.h`), or use
   `write_text_atomic()` (`settings.h`), which does that. The data is on the disk before the rename, so a power cut leaves the old
   file or the new one, never an empty one.
@@ -157,11 +164,15 @@ This is the most common change, and it touches several places. The tests tell yo
 * **CI:** warnings fail the build on Linux (GCC), macOS (Clang) and Windows (MSVC `/WX`); build with `-DMOUSIKI_WERROR=ON` to see
   them before you push. A pull request also runs cppcheck and clang-tidy on itself and on its base commit: a finding the change
   adds fails it (`tools/static_findings.py`; a false positive: `// cppcheck-suppress <id>` or `// NOLINT(<check>)` at the line).
-* **Fuzzing:** the parsers of outside input, the remote app's requests (with the network command path) and the ID3 writer have
+* **Fuzzing:** the parsers of outside input, the remote app's requests (with the network command path), the ID3 writer and the answers and files of scrobbling have
   libFuzzer targets (`fuzz/README.md`); the same cases run briefly with the unit tests (`tests/test_parser_robustness.cpp`).
 
 ## Conventions that keep the code readable
 
+* **Format with clang-format** (the `.clang-format` at the top; clang-format 14 or newer): `clang-format -i src/the_file.cpp` before a
+  pull request, only on the files you changed. It keeps comments and the order of `#include`s as they are; a table written in
+  columns goes between `// clang-format off` and `// clang-format on`. Objective-C++ (`media_session_mac.mm`) is not formatted.
+* **Names:** the namespace is `mousiki` (the radio's files too), macros and environment variables start with `MOUSIKI_`.
 * **Comments say why**, in plain English, next to the thing they explain; long ones are fine. Keep user-visible texts short.
 * **Behaviour first:** a refactor must not change what the user sees; the smoke test is the proof.
 * **Costs:** nothing that allocates or takes a lock in the audio callback; nothing that scans the library on a key press (use the

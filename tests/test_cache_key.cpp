@@ -3,7 +3,7 @@
 #include "cache_manager.h"
 #include <filesystem>
 
-using namespace muisc;
+using namespace mousiki;
 namespace fs = std::filesystem;
 
 TEST(cache_key_separates_songs_with_the_same_title) {
@@ -47,7 +47,10 @@ TEST(download_history_is_read_for_ids_downloaded_before) {
     c.set_download_dir(dir);
     CHECK(!c.in_history("AAAAAAAAAAA"));
     fs::create_directories(dir / "history");
-    { std::ofstream f(c.download_archive_path(), std::ios::binary); f << "youtube AAAAAAAAAAA\r\nyoutube BBBBBBBBBBB\n"; }   // (a yt-dlp run outside Mousiki, even with Windows line ends)
+    {
+        std::ofstream f(c.download_archive_path(), std::ios::binary);
+        f << "youtube AAAAAAAAAAA\r\nyoutube BBBBBBBBBBB\n";
+    }   // (a yt-dlp run outside Mousiki, even with Windows line ends)
     c.record_download("youtube", "CCCCCCCCCCC");   // (a download of Mousiki: the memory is read again at once)
     CHECK(c.in_history("AAAAAAAAAAA"));
     CHECK(c.in_history("BBBBBBBBBBB"));
@@ -66,7 +69,10 @@ TEST(a_download_moved_into_the_library_is_played_from_there) {
     const fs::path lib = dir / "elsewhere";
     fs::create_directories(lib);
     const fs::path with_id = lib / "intro [aaaaaaaaaaa].opus", plain = lib / "home.opus";
-    { std::ofstream(with_id) << "x"; std::ofstream(plain) << "x"; }
+    {
+        std::ofstream(with_id) << "x";
+        std::ofstream(plain) << "x";
+    }
     y.set_local_finder([&](const std::string& stem, const std::string& id) {
         if (id == "zzzzzzzzzzz") return lib / "renamed.opus";   // (found by the id in its tags)
         if (stem == CacheManager::stem_for("Intro [aaaaaaaaaaa]")) return with_id;

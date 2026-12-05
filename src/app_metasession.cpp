@@ -59,7 +59,7 @@
 #include <mach-o/dyld.h>
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 
 // ---------------------------------------------------------------------
@@ -134,8 +134,8 @@ std::string legend_colored(const Settings& s, const std::string& text) {
 std::string App::meta_fetch_disclaimer() const {
     const std::string head = "Fetching meta data via AcoustID and MusicBrainz; not always accurate. ";
     if (meta_->prompt_opts & 1u) return head + "Only empty tags are filled in; existing tags stay as they are. Continue?";
-    return head + "Existing " + (meta_->prompt_opts & 2u ? std::string("tags") : meta_fetch_opt_summary(meta_->prompt_opts) + " tags")
-         + " are overwritten. Continue?";
+    return head + "Existing " + (meta_->prompt_opts & 2u ? std::string("tags") : meta_fetch_opt_summary(meta_->prompt_opts) + " tags") +
+        " are overwritten. Continue?";
 }
 
 void App::meta_open() {
@@ -157,7 +157,10 @@ void App::meta_open() {
     // The song that plays now is where the list starts (the view is unfiltered here, whatever was typed or filtered before).
     if (has_track_ && current_.is_local) {
         for (size_t i = 0; i < meta_->lib_view.size(); ++i)
-            if (meta_->lib_view[i].path == current_.path) { meta_->lib_selected = static_cast<int>(i); break; }
+            if (meta_->lib_view[i].path == current_.path) {
+                meta_->lib_selected = static_cast<int>(i);
+                break;
+            }
     }
 }
 
@@ -174,8 +177,8 @@ void App::meta_ensure_session_loaded() {
         meta_->session = std::move(entries);
         meta_->fetch_list = std::move(fetch_list);
         meta_->fetch_opts = fetch_opts;
-        meta_->status = "restored autosaved session: " + std::to_string(meta_->session.size())
-                     + " file" + (meta_->session.size() == 1 ? "" : "s") + " with pending edits";
+        meta_->status =
+            "restored autosaved session: " + std::to_string(meta_->session.size()) + " file" + (meta_->session.size() == 1 ? "" : "s") + " with pending edits";
         log_event("restored meta edit session (" + std::to_string(meta_->session.size()) + " files)");
     }
     meta_refresh_lib_view();
@@ -190,7 +193,8 @@ void App::meta_refresh_lib_view() {
     std::string keep;
     if ((meta_->resort_edited || meta_->sort_added) && !meta_->lib_view.empty()) keep = meta_hovering_path();
 
-    meta_->lib_view = filter_local_or_folders(meta_->query, meta_->media);   // (SHIFT+v: audio / video + audio / video; the search, folder view and the missing-tag filters below still apply)
+    meta_->lib_view = filter_local_or_folders(
+        meta_->query, meta_->media);   // (SHIFT+v: audio / video + audio / video; the search, folder view and the missing-tag filters below still apply)
 
     // Missing-tag filter ('x' / Shift+T/A/Y). meta_row_meta() is a native,
     // in-process tag read cached in row_meta_cache_, so the first pass costs
@@ -220,15 +224,14 @@ void App::meta_refresh_lib_view() {
                 return true;
             }
             const int field = (meta_->filter == 3) ? 1   // ARTIST
-                            : (meta_->filter == 2) ? 2   // TITLE
-                            : (meta_->filter == 5) ? 3   // ALBUM
-                            : (meta_->filter == 6) ? 5   // GENRE
-                            : 4;                        // YEAR
+                : (meta_->filter == 2)             ? 2   // TITLE
+                : (meta_->filter == 5)             ? 3   // ALBUM
+                : (meta_->filter == 6)             ? 5   // GENRE
+                                                   : 4;                        // YEAR
             return value_of(t, field).empty();
         };
-        meta_->lib_view.erase(std::remove_if(meta_->lib_view.begin(), meta_->lib_view.end(),
-                                            [&](const LocalTrack& t) { return !matches(t); }),
-                             meta_->lib_view.end());
+        meta_->lib_view.erase(std::remove_if(meta_->lib_view.begin(), meta_->lib_view.end(), [&](const LocalTrack& t) { return !matches(t); }),
+                              meta_->lib_view.end());
     }
 
     if (meta_->sort_added) {   // 'n': newest arrived first; 'r' (below) still lifts the edited files above this order
@@ -250,14 +253,13 @@ void App::meta_refresh_lib_view() {
         // a search is active (so a query's relevance order is never thrown
         // away). Toggling 'r' off simply rebuilds without this step, i.e.
         // straight back to that order.
-        std::stable_sort(meta_->lib_view.begin(), meta_->lib_view.end(),
-                         [this](const LocalTrack& a, const LocalTrack& b) {
-                             auto edited = [this](const LocalTrack& t) {
-                                 const MetaEditEntry* e = meta_entry(path_utf8(t.path));
-                                 return e && e->any_edited();
-                             };
-                             return edited(a) && !edited(b);
-                         });
+        std::stable_sort(meta_->lib_view.begin(), meta_->lib_view.end(), [this](const LocalTrack& a, const LocalTrack& b) {
+            auto edited = [this](const LocalTrack& t) {
+                const MetaEditEntry* e = meta_entry(path_utf8(t.path));
+                return e && e->any_edited();
+            };
+            return edited(a) && !edited(b);
+        });
     }
     if (!keep.empty()) {
         for (size_t i = 0; i < meta_->lib_view.size(); ++i) {
@@ -268,10 +270,8 @@ void App::meta_refresh_lib_view() {
         }
     }
 
-    meta_->lib_selected = std::clamp(meta_->lib_selected, 0,
-        std::max(0, static_cast<int>(meta_->lib_view.size()) - 1));
-    meta_->fetch_selected = std::clamp(meta_->fetch_selected, 0,
-        std::max(0, static_cast<int>(meta_->fetch_list.size()) - 1));
+    meta_->lib_selected = std::clamp(meta_->lib_selected, 0, std::max(0, static_cast<int>(meta_->lib_view.size()) - 1));
+    meta_->fetch_selected = std::clamp(meta_->fetch_selected, 0, std::max(0, static_cast<int>(meta_->fetch_list.size()) - 1));
 }
 
 // 'r': flip the library pane between its normal order and "every file with
@@ -283,9 +283,9 @@ void App::meta_toggle_resort() {
     meta_->lib_selected = 0;   // the view starts at the top again
     if (meta_->resort_edited) {
         int n = 0;
-        for (const auto& e : meta_->session) if (e.any_edited()) ++n;
-        meta_->status = "library resorted: " + std::to_string(n) + " edited file"
-                     + (n == 1 ? "" : "s") + " on top" + meta_filter_note();
+        for (const auto& e : meta_->session)
+            if (e.any_edited()) ++n;
+        meta_->status = "library resorted: " + std::to_string(n) + " edited file" + (n == 1 ? "" : "s") + " on top" + meta_filter_note();
     } else {
         meta_->status = "library order: alphabetical again" + meta_filter_note();
     }
@@ -301,7 +301,10 @@ std::string App::meta_filter_note() const {
 // 'n': flip the library pane between its normal order and "the files that arrived last first" (see added_time_of()).
 void App::meta_toggle_sort_added() {
     meta_->sort_added = !meta_->sort_added;
-    if (meta_->sort_added) { std::lock_guard<std::mutex> lk(added_time_mutex_); added_time_cache_.clear(); }   // fresh times
+    if (meta_->sort_added) {
+        std::lock_guard<std::mutex> lk(added_time_mutex_);
+        added_time_cache_.clear();
+    }   // fresh times
     meta_refresh_lib_view();
     meta_->status = std::string(meta_->sort_added ? "library order: recently added first" : "library order: alphabetical again") + meta_filter_note();
 }
@@ -320,13 +323,20 @@ const char* App::meta_filter_label() const {
 
 // SHIFT+c: the song that plays now is hovered in the list, whatever was typed or filtered (the search text and the missing-tag filter are removed).
 void App::meta_jump_to_current() {
-    if (!has_track_ || !current_.is_local) { meta_->status = "no local song plays right now"; return; }
+    if (!has_track_ || !current_.is_local) {
+        meta_->status = "no local song plays right now";
+        return;
+    }
     meta_->query.clear();
     meta_->filter = 0;
     meta_->folder_hover.clear();
     meta_refresh_lib_view();
     for (size_t i = 0; i < meta_->lib_view.size(); ++i)
-        if (meta_->lib_view[i].path == current_.path) { meta_->lib_selected = static_cast<int>(i); meta_->status = "the song that plays now (search and filters removed)"; return; }
+        if (meta_->lib_view[i].path == current_.path) {
+            meta_->lib_selected = static_cast<int>(i);
+            meta_->status = "the song that plays now (search and filters removed)";
+            return;
+        }
     meta_->status = "the song that plays now is not in the library list";
 }
 
@@ -385,10 +395,18 @@ RowMeta App::meta_row_meta(const fs::path& path) {
         std::lock_guard<std::mutex> lk(row_meta_mutex_);
         auto it = row_meta_cache_.find(key);
         if (it != row_meta_cache_.end()) {
-            if (it->second.tags_resolved) { promote = false; rm = it->second; } // a better answer is already cached
-            else if (!usable) { rm = it->second; }
+            if (it->second.tags_resolved) {
+                promote = false;
+                rm = it->second;
+            } // a better answer is already cached
+            else if (!usable) {
+                rm = it->second;
+            }
         }
-        if (promote) { row_meta_cache_[key] = rm; translit_learn(rm.title, rm.artist, rm.album, key); }
+        if (promote) {
+            row_meta_cache_[key] = rm;
+            translit_learn(rm.title, rm.artist, rm.album, key);
+        }
     }
     if (promote && rm.tags_resolved) row_meta_tags_version_.fetch_add(1, std::memory_order_relaxed);
     return rm;
@@ -400,11 +418,18 @@ RowMeta App::meta_row_meta(const fs::path& path) {
 // is touched.
 void App::meta_play_hovering() {
     const std::string p = meta_hovering_path();
-    if (p.empty()) { meta_->status = "no track selected"; return; }
+    if (p.empty()) {
+        meta_->status = "no track selected";
+        return;
+    }
     LocalTrack t;
     bool found = false;
     for (const auto& lt : all_local_tracks_) {
-        if (path_utf8(lt.path) == p) { t = lt; found = true; break; }
+        if (path_utf8(lt.path) == p) {
+            t = lt;
+            found = true;
+            break;
+        }
     }
     if (!found) { // a fetch-list entry that is no longer in the scanned library
         t.path = path_from_utf8(p);
@@ -444,10 +469,10 @@ std::string App::meta_display_value(const std::string& path, int field, const Me
     RowMeta rm = meta_row_meta(path_from_utf8(path));
     switch (static_cast<MetaField>(field)) {
         case MetaField::Artist: return rm.artist;
-        case MetaField::Title:  return rm.title;
-        case MetaField::Album:  return rm.album;
-        case MetaField::Year:   return rm.year;
-        case MetaField::Genre:  return meta_genre_of(path);
+        case MetaField::Title: return rm.title;
+        case MetaField::Album: return rm.album;
+        case MetaField::Year: return rm.year;
+        case MetaField::Genre: return meta_genre_of(path);
         default: return {};
     }
 }
@@ -473,8 +498,10 @@ void App::rescan_now() {
     if (mode_ == Mode::MetaEdit) meta_refresh_lib_view();
     const long d = static_cast<long>(all_local_tracks_.size()) - static_cast<long>(before);
     std::string msg = "library rescanned: " + std::to_string(all_local_tracks_.size()) + " tracks";
-    if (d > 0) msg += " (+" + std::to_string(d) + ")"; else if (d < 0) msg += " (" + std::to_string(d) + ")";
-    if (mode_ == Mode::MetaEdit) meta_->status = msg; else status_line_ = msg;
+    if (d > 0) msg += " (+" + std::to_string(d) + ")";
+    else if (d < 0) msg += " (" + std::to_string(d) + ")";
+    if (mode_ == Mode::MetaEdit) meta_->status = msg;
+    else status_line_ = msg;
 }
 
 // --- the choice overlay -----------------------------------------------------------------------------------------
@@ -495,15 +522,32 @@ void App::meta_choice_discard() {
 bool App::handle_meta_choice_key(int key) {
     if (!meta_->choice_open) return false;
     const MetaEditEntry* e = meta_entry(meta_hovering_path());
-    const int n = (e && meta_->choice_field >= 0 && meta_->choice_field < kMetaFieldCount)
-                      ? static_cast<int>(e->choices[meta_->choice_field].size()) : 0;
-    if (n == 0) { meta_->choice_open = false; return true; }
+    const int n = (e && meta_->choice_field >= 0 && meta_->choice_field < kMetaFieldCount) ? static_cast<int>(e->choices[meta_->choice_field].size()) : 0;
+    if (n == 0) {
+        meta_->choice_open = false;
+        return true;
+    }
     const bool arrow = last_key_was_arrow();
-    if (key == 27) { meta_->choice_open = false; return true; }
-    if (arrow && key == 'A') { if (meta_->choice_sel > 0) --meta_->choice_sel; return true; }
-    if (arrow && key == 'B') { if (meta_->choice_sel + 1 < n) ++meta_->choice_sel; return true; }
-    if (key == '\r' || key == '\n') { meta_choice_pick(); return true; }
-    if (key == kKeyDelete || key == 127 || key == 8 || (key == 'd' && !arrow)) { meta_choice_discard(); return true; }
+    if (key == 27) {
+        meta_->choice_open = false;
+        return true;
+    }
+    if (arrow && key == 'A') {
+        if (meta_->choice_sel > 0) --meta_->choice_sel;
+        return true;
+    }
+    if (arrow && key == 'B') {
+        if (meta_->choice_sel + 1 < n) ++meta_->choice_sel;
+        return true;
+    }
+    if (key == '\r' || key == '\n') {
+        meta_choice_pick();
+        return true;
+    }
+    if (key == kKeyDelete || key == 127 || key == 8 || (key == 'd' && !arrow)) {
+        meta_choice_discard();
+        return true;
+    }
     return true;   // swallow everything else while the overlay is up
 }
 
@@ -525,7 +569,10 @@ std::vector<std::string> App::build_meta_choice_panel() const {
     const int first = std::clamp(meta_->choice_sel - shown / 2, 0, std::max(0, n - shown));
     for (int r = 0; r < shown; ++r) {
         const int k = first + r;
-        if (k >= n || !e) { lines.push_back(obar + std::string(inner, ' ') + obar); continue; }
+        if (k >= n || !e) {
+            lines.push_back(obar + std::string(inner, ' ') + obar);
+            continue;
+        }
         std::string value = e->choices[f][static_cast<size_t>(k)];
         std::string aux = (static_cast<size_t>(k) < e->choice_aux[f].size()) ? e->choice_aux[f][static_cast<size_t>(k)] : std::string();
         const bool current = (e->value[f] == value);
@@ -571,7 +618,10 @@ bool App::meta_take_linked_tags(const std::string& video) {
             e.value[f] = vals[f];
             any = true;
         }
-        if (any) { meta_persist(); return true; }
+        if (any) {
+            meta_persist();
+            return true;
+        }
     }
     return false;
 }
@@ -579,8 +629,14 @@ bool App::meta_take_linked_tags(const std::string& video) {
 void App::meta_add_hovering_to_fetch() {
     meta_ensure_session_loaded();
     std::string path = meta_hovering_path();
-    if (path.empty()) { meta_->status = "no title selected"; return; }
-    if (meta_take_linked_tags(path)) { meta_->status = "video: took the tags of the track it is paired with (queue it again to fetch its own)"; return; }
+    if (path.empty()) {
+        meta_->status = "no title selected";
+        return;
+    }
+    if (meta_take_linked_tags(path)) {
+        meta_->status = "video: took the tags of the track it is paired with (queue it again to fetch its own)";
+        return;
+    }
     if (meta_->queue_for_fetch(path)) meta_persist();
 }
 
@@ -634,7 +690,8 @@ std::array<bool, kMetaFieldCount> App::meta_want_for(const std::string& path, un
         if (opts & 2u) want[i] = true;                                        // all
         else if (opts & (1u << (i + 1))) want[i] = true;                      // artist .. genre ticked (bits 2..6)
         else if ((opts & 1u) && !(opts & kMetaFetchTagBits) && i != static_cast<int>(MetaField::Genre))
-            want[i] = meta_display_value(path, i, e).empty();   // missing only (the genre is not part of it: it costs two more MusicBrainz requests a song -- tick "genre" or "all")
+            want[i] = meta_display_value(path, i, e)
+                          .empty();   // missing only (the genre is not part of it: it costs two more MusicBrainz requests a song -- tick "genre" or "all")
     }
     return want;
 }
@@ -649,7 +706,10 @@ void App::meta_toggle_fetch_opt(int i) {
 // SHIFT+c on the Fetch List tab. The helper is killed; the answers that had already arrived stay in the session as
 // pending edits, everything not fetched yet stays on the fetch list (see poll_pending_meta_fetch()).
 void App::meta_cancel_fetch() {
-    if (!meta_->fetch_running.load()) { meta_->status = "no fetch is running"; return; }
+    if (!meta_->fetch_running.load()) {
+        meta_->status = "no fetch is running";
+        return;
+    }
     meta_->fetch_cancel.request();
     meta_->status = "AcoustID: cancelling ...";
 }
@@ -673,17 +733,16 @@ void App::meta_start_fetch() {
         r.want = meta_want_for(path, meta_->prompt_opts);
         bool any_wanted = false;
         for (int i = 1; i < kMetaFieldCount; ++i) any_wanted = any_wanted || r.want[i];
-        if (!any_wanted) { ++skipped; continue; }   // missing only, and nothing is missing
+        if (!any_wanted) {
+            ++skipped;
+            continue;
+        }   // missing only, and nothing is missing
         meta_->fetch_want[path] = r.want;
         const MetaEditEntry* e = meta_entry(path);
         RowMeta rm = meta_row_meta(path_from_utf8(path));
-        r.title = (e && e->edited[static_cast<int>(MetaField::Title)])
-                      ? e->value[static_cast<int>(MetaField::Title)]
-                      : rm.title;
+        r.title = (e && e->edited[static_cast<int>(MetaField::Title)]) ? e->value[static_cast<int>(MetaField::Title)] : rm.title;
         if (r.title.empty()) r.title = clean_tag_text(path_utf8(path_from_utf8(path).stem())); // last resort: the file name
-        r.artist = (e && e->edited[static_cast<int>(MetaField::Artist)])
-                       ? e->value[static_cast<int>(MetaField::Artist)]
-                       : rm.artist;
+        r.artist = (e && e->edited[static_cast<int>(MetaField::Artist)]) ? e->value[static_cast<int>(MetaField::Artist)] : rm.artist;
         reqs.push_back(std::move(r));
     }
     meta_->prompt_paths.clear();
@@ -715,13 +774,15 @@ void App::meta_start_fetch() {
             // paces itself to AcoustID's 3-requests-per-second limit, printing
             // a JSON line per lookup, so results are applied to the session as
             // they land instead of only after the last one.
-            MetaFetchOutcome out = run_acoustid_fetch(reqs, meta_->script,
+            MetaFetchOutcome out = run_acoustid_fetch(
+                reqs, meta_->script,
                 [this, total, &done](const MetaFetchResult& r) {
                     std::lock_guard<std::mutex> lk(meta_->fetch_mutex);
                     meta_->fetch_results.push_back(r);
                     ++done;
                     meta_->fetch_progress = std::to_string(done) + "/" + std::to_string(total);
-                }, &meta_->fetch_cancel);
+                },
+                &meta_->fetch_cancel);
             std::lock_guard<std::mutex> lk(meta_->fetch_mutex);
             meta_->fetch_outcome = out;
             meta_->fetch_done = true;
@@ -745,15 +806,19 @@ void App::poll_pending_meta_fetch() {
         incoming.swap(meta_->fetch_results);
         progress = meta_->fetch_progress;
         done = meta_->fetch_done;
-        if (done) { outcome = meta_->fetch_outcome; meta_->fetch_done = false; }
+        if (done) {
+            outcome = meta_->fetch_outcome;
+            meta_->fetch_done = false;
+        }
     }
 
     if (!incoming.empty()) {
         const int applied = meta_->take_fetch_results(incoming);
-        if (applied) { meta_persist(); meta_refresh_lib_view(); }
-        if (!progress.empty()) {
-            (mode_ == Mode::MetaEdit ? meta_->status : status_line_) = "AcoustID: " + progress + " ...";
+        if (applied) {
+            meta_persist();
+            meta_refresh_lib_view();
         }
+        if (!progress.empty()) { (mode_ == Mode::MetaEdit ? meta_->status : status_line_) = "AcoustID: " + progress + " ..."; }
     }
     if (!done) return;
 
@@ -783,7 +848,8 @@ void App::meta_apply_session() {
     meta_->save.active = true;
     meta_->save.todo = meta_->session;   // the working copy; meta_->session itself shrinks as files are written
     meta_->save.started = meta_->save.last_persist = std::chrono::steady_clock::now();
-    (mode_ == Mode::MetaEdit ? meta_->status : status_line_) = "saving " + std::to_string(meta_->save.todo.size()) + " file" + (meta_->save.todo.size() == 1 ? "" : "s") + " ...";
+    (mode_ == Mode::MetaEdit ? meta_->status : status_line_) =
+        "saving " + std::to_string(meta_->save.todo.size()) + " file" + (meta_->save.todo.size() == 1 ? "" : "s") + " ...";
     poll_meta_save();   // a few files are done before the next frame
 }
 
@@ -793,8 +859,7 @@ void App::poll_meta_save() {
     if (!meta_->save.active) return;
     MetaSaveJob& job = meta_->save;
     const auto t0 = std::chrono::steady_clock::now();
-    while (job.next < job.todo.size() && !job.cancel &&
-           std::chrono::steady_clock::now() - t0 < std::chrono::milliseconds(120)) {
+    while (job.next < job.todo.size() && !job.cancel && std::chrono::steady_clock::now() - t0 < std::chrono::milliseconds(120)) {
         const MetaEditEntry& e = job.todo[job.next++];
         std::string err, new_path;
         if (apply_meta_entry(e, &err, &new_path)) {
@@ -812,16 +877,18 @@ void App::poll_meta_save() {
                 // makes the next read actually hit the file again.
                 std::lock_guard<std::mutex> lk(row_meta_mutex_);
                 row_meta_cache_.erase(e.path);
-                { std::lock_guard<std::mutex> gk(genre_mutex_); genre_cache_.erase(e.path); if (!new_path.empty()) genre_cache_.erase(new_path); }
+                {
+                    std::lock_guard<std::mutex> gk(genre_mutex_);
+                    genre_cache_.erase(e.path);
+                    if (!new_path.empty()) genre_cache_.erase(new_path);
+                }
                 search_.idx.clear();   // the tags on disk changed: the index takes them from the cache again
                 if (!new_path.empty() && new_path != e.path) row_meta_cache_.erase(new_path);
             }
             // The playing file now carries these values: make them what the
             // main screen's block is loaded with (it is read once per track),
             // so it keeps showing them after the pending edit is gone.
-            if (has_track_ && current_.is_local && path_utf8(current_.path) == e.path) {
-                overlay_meta_entry(metadata_, e, current_.path);
-            }
+            if (has_track_ && current_.is_local && path_utf8(current_.path) == e.path) { overlay_meta_entry(metadata_, e, current_.path); }
             if (!new_path.empty() && new_path != e.path) {
                 // The file was renamed: keep every in-app reference pointed
                 // at the new name so playback/queue/lyrics don't break.
@@ -829,7 +896,8 @@ void App::poll_meta_save() {
                 for (auto& q : queue_) {
                     if (q.is_local && path_utf8(q.local_path) == e.path) q.local_path = path_from_utf8(new_path);
                 }
-                for (auto& p : meta_->fetch_list) if (p == e.path) p = new_path;
+                for (auto& p : meta_->fetch_list)
+                    if (p == e.path) p = new_path;
                 for (auto& t : playlist_->edit_tracks) {
                     if (path_utf8(t.path) == e.path) {
                         t.path = path_from_utf8(new_path);
@@ -847,7 +915,10 @@ void App::poll_meta_save() {
     // The session on screen (and in the backup file) is always: failures so far + what is still to do.
     meta_->session = job.failed;
     meta_->session.insert(meta_->session.end(), job.todo.begin() + static_cast<long>(job.next), job.todo.end());
-    if (job.next >= job.todo.size() || job.cancel) { meta_save_finish(); return; }
+    if (job.next >= job.todo.size() || job.cancel) {
+        meta_save_finish();
+        return;
+    }
     if (std::chrono::steady_clock::now() - job.last_persist > std::chrono::seconds(2)) {   // survives a crash half-way
         meta_persist();
         job.last_persist = std::chrono::steady_clock::now();
@@ -868,7 +939,8 @@ void App::meta_save_finish() {
         VideoLinks::get().rename_paths(job.renamed);   // the track <-> video pairs follow the files too
         cover_store_rename_paths(job.renamed);          // so do a track's own style and options ...
         if (!audiobook_) history_.rename_ids(job.renamed);   // ... and its plays in the listening history
-        video_for_track_.clear(); ++video_rev_;
+        video_for_track_.clear();
+        ++video_rev_;
     }
     if (job.ok > 0) {
         // Names and tags changed -- rebuild the lists. rescan_library() only
@@ -943,9 +1015,7 @@ void App::meta_discard_session() {
 // lets handle_key() call it unconditionally before its mode dispatch.
 bool App::handle_meta_prompt_key(int key) {
     if (meta_->prompt == MetaPrompt::None) return false;
-    auto say = [this](const std::string& s) {
-        (mode_ == Mode::MetaEdit ? meta_->status : status_line_) = s;
-    };
+    auto say = [this](const std::string& s) { (mode_ == Mode::MetaEdit ? meta_->status : status_line_) = s; };
     if (key == 'y' || key == 'Y') {
         MetaPrompt p = meta_->prompt;
         meta_->prompt = MetaPrompt::None;
@@ -983,4 +1053,4 @@ bool App::handle_meta_prompt_key(int key) {
     return true; // swallow everything else while a confirmation is up
 }
 
-} // namespace muisc
+} // namespace mousiki

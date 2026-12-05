@@ -14,7 +14,7 @@
 
 #include "remote_control.h"
 
-namespace muisc::media {
+namespace mousiki::media {
 
 struct Info {
     std::string state = "stopped";   // "playing" | "paused" | "stopped"
@@ -38,4 +38,4 @@ Info info_from_status(const std::vector<std::pair<std::string, std::string>>& kv
 // supported.
 remote::Command command_for(const std::string& method, long long value, const Info& now);
 
-} // namespace muisc::media
+} // namespace mousiki::media

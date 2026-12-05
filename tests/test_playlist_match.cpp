@@ -2,18 +2,24 @@
 #include "test_framework.h"
 #include "playlist_match.h"
 
-using namespace muisc;
+using namespace mousiki;
 
-static MatchTrack lt(const std::string& path, const std::string& stem, const std::string& folder,
-                     const std::string& tag_title = "", const std::string& tag_artist = "") {
+static MatchTrack lt(const std::string& path, const std::string& stem, const std::string& folder, const std::string& tag_title = "",
+                     const std::string& tag_artist = "") {
     MatchTrack t;
-    t.path = path; t.stem = stem; t.folder = folder; t.tag_title = tag_title; t.tag_artist = tag_artist;
+    t.path = path;
+    t.stem = stem;
+    t.folder = folder;
+    t.tag_title = tag_title;
+    t.tag_artist = tag_artist;
     return t;
 }
 
 static MatchEntry en(const std::string& path, const std::string& artist = "", const std::string& title = "") {
     MatchEntry e;
-    e.path = path; e.extinf_artist = artist; e.extinf_title = title;
+    e.path = path;
+    e.extinf_artist = artist;
+    e.extinf_title = title;
     return e;
 }
 

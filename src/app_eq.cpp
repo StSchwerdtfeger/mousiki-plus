@@ -57,7 +57,7 @@
 #include <mach-o/dyld.h>
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 
 // Equaliser overlay (SHIFT+e).
@@ -75,9 +75,7 @@ void App::eq_open() {
     mode_ = Mode::Equalizer;
 }
 
-void App::eq_apply() {
-    player_.set_equalizer(settings_.eq_enabled, settings_.eq_gains);
-}
+void App::eq_apply() { player_.set_equalizer(settings_.eq_enabled, settings_.eq_gains); }
 
 void App::eq_set_gain(int band, float db) {
     EqEditor::set_gain(settings_, band, db);
@@ -114,9 +112,7 @@ std::vector<std::string> App::build_eq_panel() const {
     const std::string R = "\x1b[0m", HI = "\x1b[7m";
     const std::string bar = border + settings_.box_vertical + R;
     auto framed = [&](const std::string& content) { return bar + " " + content + " " + bar; };
-    auto plain_row = [&](const std::string& plain) {
-        return framed(pad_right(truncate_str(plain, inner), inner));
-    };
+    auto plain_row = [&](const std::string& plain) { return framed(pad_right(truncate_str(plain, inner), inner)); };
     auto centre = [&](const std::string& t) { // exactly kCell columns
         const int w = display_width(t);
         const int left = std::max(0, (kCell - w) / 2);
@@ -153,12 +149,15 @@ std::vector<std::string> App::build_eq_panel() const {
     const bool on = settings_.eq_enabled;
     const int preset = eq_current_preset();
     char pre[24];
-    { const float pa = eq_auto_preamp_db(g); std::snprintf(pre, sizeof pre, pa > -0.05f ? "0.0 dB" : "%+.1f dB", pa); }
+    {
+        const float pa = eq_auto_preamp_db(g);
+        std::snprintf(pre, sizeof pre, pa > -0.05f ? "0.0 dB" : "%+.1f dB", pa);
+    }
 
     std::vector<std::string> lines;
     lines.push_back(box_top("Equalizer", W, border));
-    lines.push_back(plain_row(std::string("Preset: ") + (preset >= 0 ? eq_preset_name(preset) : std::string("Custom")) +
-                              "   EQ: " + (on ? "ON" : "OFF") + "   Preamp: " + pre));
+    lines.push_back(plain_row(std::string("Preset: ") + (preset >= 0 ? eq_preset_name(preset) : std::string("Custom")) + "   EQ: " + (on ? "ON" : "OFF") +
+                              "   Preamp: " + pre));
 
     // Plot: 13 rows of 2 dB each, or 7 rows of 4 dB when the terminal is short.
     const int step = term_rows_ >= 24 ? 2 : 4;
@@ -214,8 +213,7 @@ std::vector<std::string> App::build_eq_panel() const {
     // always present (blank when idle) so the panel keeps the same height.
     if (eq_->naming) {
         const std::string prefix = "Save as: ";
-        const EditPaint p = paint_edit_field(eq_->name_buf, edit_caret_, edit_anchor_,
-                                             std::max(1, inner - display_width(prefix) - 1), "", true);
+        const EditPaint p = paint_edit_field(eq_->name_buf, edit_caret_, edit_anchor_, std::max(1, inner - display_width(prefix) - 1), "", true);
         const int fill = std::max(0, inner - display_width(prefix) - p.cols);
         lines.push_back(framed(prefix + p.s + std::string(fill, ' ')));
     } else {
@@ -223,11 +221,17 @@ std::vector<std::string> App::build_eq_panel() const {
     }
 
     if (eq_->naming) {
-        push_legend_block(lines, W, border_bottom, {"Type a name (max " + std::to_string(kEqNameMaxBytes) + " characters)", "An existing custom name is replaced", "[ENTER] save  [ESC] cancel"}, legend_row, legend_bottom);
+        push_legend_block(
+            lines, W, border_bottom,
+            {"Type a name (max " + std::to_string(kEqNameMaxBytes) + " characters)", "An existing custom name is replaced", "[ENTER] save  [ESC] cancel"},
+            legend_row, legend_bottom);
     } else {
-        push_legend_block(lines, W, border_bottom, {"[</>] band  [↑↓] gain  [,/.] preset  [0] zero", "[S] save preset  [DEL/X] delete preset", "[SPACE] on/off  [R] flat  [" + hotkey_text("HKeyEqualizer", "E") + " / ESC] close"}, legend_row, legend_bottom);
+        push_legend_block(lines, W, border_bottom,
+                          {"[</>] band  [↑↓] gain  [,/.] preset  [0] zero", "[S] save preset  [DEL/X] delete preset",
+                           "[SPACE] on/off  [R] flat  [" + hotkey_text("HKeyEqualizer", "E") + " / ESC] close"},
+                          legend_row, legend_bottom);
     }
     return lines;
 }
 
-} // namespace muisc
+} // namespace mousiki

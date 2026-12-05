@@ -64,7 +64,7 @@
 #include <mach-o/dyld.h>
 #endif
 
-namespace muisc {
+namespace mousiki {
 
 
 void App::handle_key(int key) {
@@ -86,7 +86,10 @@ void App::handle_key(int key) {
 
     // Audio book: the note editor owns every key while it is open (the audio goes on).
     if (audiobook_ && book_->note_edit && mode_ == Mode::Browse) {
-        if (key == kKeyCtrlN && !book_->note_discard_ask) { book_note_to_overlay(); return; }   // CTRL+n: on in the big notes overlay
+        if (key == kKeyCtrlN && !book_->note_discard_ask) {
+            book_note_to_overlay();
+            return;
+        }   // CTRL+n: on in the big notes overlay
         book_note_key(key);
         return;
     }
@@ -119,11 +122,16 @@ void App::handle_key(int key) {
             case Mode::MetaEdit: ok = !text_entry_active() || (meta_->tab == 0 && meta_->focus == 2 && !meta_->field_editing); break;
             case Mode::CoverFetch: ok = !text_entry_active(); break;
             case Mode::VideoFetch: ok = vfs_->focus != 0; break;                       // (the filter field is focus 0; a running download does not matter)
-            case Mode::VideoLink: ok = !(key >= '0' && key <= '9') && !(key >= 'a' && key <= 'z') && !(key >= 'A' && key <= 'Z'); break;   // (typing goes into the search fields there: only a symbol key is taken)
+            case Mode::VideoLink:
+                ok = !(key >= '0' && key <= '9') && !(key >= 'a' && key <= 'z') && !(key >= 'A' && key <= 'Z');
+                break;   // (typing goes into the search fields there: only a symbol key is taken)
             case Mode::Browse: ok = folder_overlay_active() && !fo_->search; break;
             default: break;
         }
-        if (ok) { toggle_latin_letters(); return; }
+        if (ok) {
+            toggle_latin_letters();
+            return;
+        }
     }
 
     if (mode_ == Mode::ColorEdit || mode_ == Mode::Settings) {
@@ -131,8 +139,14 @@ void App::handle_key(int key) {
         return;
     }
 
-    if (mode_ == Mode::Console) { handle_console_key(key); return; }
-    if (mode_ == Mode::CliScripts) { handle_cliov_key(key); return; }
+    if (mode_ == Mode::Console) {
+        handle_console_key(key);
+        return;
+    }
+    if (mode_ == Mode::CliScripts) {
+        handle_cliov_key(key);
+        return;
+    }
 
     if (mode_ == Mode::Playlist) {
         handle_playlist_key(key);
@@ -158,24 +172,60 @@ void App::handle_key(int key) {
         return;
     }
 
-    if (mode_ == Mode::VideoMenu) { video_menu_key(key); return; }
-    if (mode_ == Mode::VideoLink) { video_link_key(key); return; }
-    if (mode_ == Mode::VideoSearch) { video_search_key(key); return; }
-    if (mode_ == Mode::VideoFetch) { video_fetch_key(key); return; }
-    if (mode_ == Mode::AudioDevice) { audio_device_key(key); return; }   // CHOOSE AUDIO DEVICE (src/app_audiodevice.cpp)
-    if (mode_ == Mode::LibraryCheck) { libcheck_key(key); return; }      // MESSY LIBRARY? (src/app_libcheck.cpp)
+    if (mode_ == Mode::VideoMenu) {
+        video_menu_key(key);
+        return;
+    }
+    if (mode_ == Mode::VideoLink) {
+        video_link_key(key);
+        return;
+    }
+    if (mode_ == Mode::VideoSearch) {
+        video_search_key(key);
+        return;
+    }
+    if (mode_ == Mode::VideoFetch) {
+        video_fetch_key(key);
+        return;
+    }
+    if (mode_ == Mode::AudioDevice) {
+        audio_device_key(key);
+        return;
+    }   // CHOOSE AUDIO DEVICE (src/app_audiodevice.cpp)
+    if (mode_ == Mode::LibraryCheck) {
+        libcheck_key(key);
+        return;
+    }      // MESSY LIBRARY? (src/app_libcheck.cpp)
 
-    if (mode_ == Mode::UpdateNotice) { handle_update_notice_key(key); return; }
+    if (mode_ == Mode::UpdateNotice) {
+        handle_update_notice_key(key);
+        return;
+    }
 
-    if (mode_ == Mode::QueueToPlaylist) { handle_qtp_key(key); return; }
+    if (mode_ == Mode::QueueToPlaylist) {
+        handle_qtp_key(key);
+        return;
+    }
 
-    if (mode_ == Mode::ClearQueue) { handle_clear_queue_key(key); return; }
+    if (mode_ == Mode::ClearQueue) {
+        handle_clear_queue_key(key);
+        return;
+    }
 
-    if (mode_ == Mode::SpectroMenu) { handle_spectro_menu_key(key); return; }
-    if (mode_ == Mode::ChladniMenu) { handle_chladni_menu_key(key); return; }
+    if (mode_ == Mode::SpectroMenu) {
+        handle_spectro_menu_key(key);
+        return;
+    }
+    if (mode_ == Mode::ChladniMenu) {
+        handle_chladni_menu_key(key);
+        return;
+    }
     if (chladni_full_ && mode_ == Mode::Browse && chladni_full_key(key)) return;
 
-    if (creator_->show && mode_ == Mode::Browse) { creator_preview_key(key); return; }   // the creator's preview: ESC stops it
+    if (creator_->show && mode_ == Mode::Browse) {
+        creator_preview_key(key);
+        return;
+    }   // the creator's preview: ESC stops it
 
     if (video_full_ && mode_ == Mode::Browse && video_full_key(key)) return;   // the full screen video: UP / DOWN effect, TAB lyrics, ESC closes
 
@@ -184,8 +234,10 @@ void App::handle_key(int key) {
         spectro_adjust(settings_.spectro, (key == 'C' || key == 'D') ? kSrStyle : kSrView, (key == 'C' || key == 'B') ? 1 : -1);
         settings_.spectro_sync();
         if (key == 'C' || key == 'D')
-            status_line_ = settings_.spectro.style == 1 ? (gfxs_.proto == GfxProto::None ? "spectrogram style: image (this terminal has neither Kitty graphics nor Sixel: braille is drawn)" : "spectrogram style: image")
-                                                        : "spectrogram style: braille";
+            status_line_ = settings_.spectro.style == 1
+                ? (gfxs_.proto == GfxProto::None ? "spectrogram style: image (this terminal has neither Kitty graphics nor Sixel: braille is drawn)"
+                                                 : "spectrogram style: image")
+                : "spectrogram style: braille";
         else status_line_ = settings_.spectro.view == 1 ? "spectrogram view: waterfall" : "spectrogram view: spectrogram";
         save_settings(settings_);
         force_redraw_ = true;
@@ -199,35 +251,83 @@ void App::handle_key(int key) {
 
     if (scope_big_ && mode_ == Mode::Browse && scope_big_key(key)) return;   // SHIFT+0 overlay: ESC, SHIFT+a, SHIFT+c, the colour prompt
 
-    if (mode_ == Mode::OsciMenu) { handle_osci_menu_key(key); return; }
+    if (mode_ == Mode::OsciMenu) {
+        handle_osci_menu_key(key);
+        return;
+    }
 
-    if (mode_ == Mode::BarsMenu) { handle_bars_menu_key(key); return; }
+    if (mode_ == Mode::BarsMenu) {
+        handle_bars_menu_key(key);
+        return;
+    }
 
-    if (mode_ == Mode::NormMenu) { handle_norm_menu_key(key); return; }
+    if (mode_ == Mode::NormMenu) {
+        handle_norm_menu_key(key);
+        return;
+    }
 
-    if (mode_ == Mode::MilkdropMenu) { handle_milkdrop_menu_key(key); return; }
+    if (mode_ == Mode::MilkdropMenu) {
+        handle_milkdrop_menu_key(key);
+        return;
+    }
 
-    if (mode_ == Mode::LyricsEdit) { handle_lyrics_edit_key(key); return; }
+    if (mode_ == Mode::LyricsEdit) {
+        handle_lyrics_edit_key(key);
+        return;
+    }
 
-    if (mode_ == Mode::BookOverlay) { book_overlay_key(key); return; }
-    if (mode_ == Mode::Creator) { creator_key(key); return; }
-    if (mode_ == Mode::MenuIndex) { menu_index_key(key); return; }
+    if (mode_ == Mode::BookOverlay) {
+        book_overlay_key(key);
+        return;
+    }
+    if (mode_ == Mode::Creator) {
+        creator_key(key);
+        return;
+    }
+    if (mode_ == Mode::MenuIndex) {
+        menu_index_key(key);
+        return;
+    }
 
-    if (mode_ == Mode::SleepTimer) { handle_sleep_timer_key(key); return; }
+    if (mode_ == Mode::SleepTimer) {
+        handle_sleep_timer_key(key);
+        return;
+    }
 
-    if (mode_ == Mode::Equalizer) { handle_equalizer_key(key); return; }
+    if (mode_ == Mode::Equalizer) {
+        handle_equalizer_key(key);
+        return;
+    }
 
-    if (mode_ == Mode::Karaoke) { handle_karaoke_key(key); return; }
+    if (mode_ == Mode::Karaoke) {
+        handle_karaoke_key(key);
+        return;
+    }
 
-    if (mode_ == Mode::Cheatsheet) { handle_cheatsheet_key(key); return; }
+    if (mode_ == Mode::Cheatsheet) {
+        handle_cheatsheet_key(key);
+        return;
+    }
 
-    if (mode_ == Mode::Wizard) { handle_wizard_key(key); return; }
+    if (mode_ == Mode::Wizard) {
+        handle_wizard_key(key);
+        return;
+    }
 
-    if (mode_ == Mode::BulkAdd) { handle_bulk_add_key(key); return; }
+    if (mode_ == Mode::BulkAdd) {
+        handle_bulk_add_key(key);
+        return;
+    }
 
-    if (mode_ == Mode::RetryLyrics) { handle_retry_lyrics_key(key); return; }
+    if (mode_ == Mode::RetryLyrics) {
+        handle_retry_lyrics_key(key);
+        return;
+    }
 
-    if (mode_ == Mode::Search) { handle_search_key(key); return; }
+    if (mode_ == Mode::Search) {
+        handle_search_key(key);
+        return;
+    }
 
     handle_browse_key(key);
 }
@@ -236,9 +336,9 @@ void App::handle_key(int key) {
 // to the themed groups below (each returns true when it took the key).
 void App::handle_browse_key(int key) {
     size_t list_len = (list_source_ == ListSource::Local) ? local_view_.size()
-                     : (list_source_ == ListSource::Online) ? online_view_.size()
-                     : (list_source_ == ListSource::Folder) ? folder_view_.size()
-                     : playlist_->view.size();
+        : (list_source_ == ListSource::Online)            ? online_view_.size()
+        : (list_source_ == ListSource::Folder)            ? folder_view_.size()
+                                                          : playlist_->view.size();
 
     // Big list overlay (SHIFT+l): SHIFT+Up/Down turn a whole page, ESC closes
     // it. Matched on the raw arrow codes + the shift flag, like SHIFT+b below
@@ -249,7 +349,8 @@ void App::handle_browse_key(int key) {
     // Big folder overlay (SHIFT+f): takes the keys it needs (tree navigation, search, `f`), the playback keys fall through.
     if (folder_overlay_active() && folder_overlay_key(key)) return;
     if (convert_overlay_active() && convert_overlay_key(key)) return;
-    if ((list_overlay_active() || queue_overlay_active()) && !(queue_overlay_active() && qst_.find_edit)) home_end_as_ctrl_arrow(key);   // HOME / END: the first / last row
+    if ((list_overlay_active() || queue_overlay_active()) && !(queue_overlay_active() && qst_.find_edit))
+        home_end_as_ctrl_arrow(key);   // HOME / END: the first / last row
     if (list_overlay_active()) {
         if (last_key_was_arrow() && last_key_was_ctrl() && (key == 'A' || key == 'B')) {   // CTRL+Up / Down: the first / last entry
             list_overlay_edge(key == 'A' ? -1 : 1);
@@ -274,7 +375,10 @@ void App::handle_browse_key(int key) {
     }
     // Big queue overlay (SHIFT+k): same keys as the list overlay above.
     if (queue_overlay_active()) {
-        if (qst_.find_edit) { queue_find_key(key); return; }   // the caret is in the search bar: every key is for it
+        if (qst_.find_edit) {
+            queue_find_key(key);
+            return;
+        }   // the caret is in the search bar: every key is for it
         if (key_is("HKeySearch", key) && !last_key_was_arrow()) {   // "/": search the queue (the bar at the bottom)
             qst_.find_edit = true;
             edit_focus("queue-find", qst_.find);
@@ -289,10 +393,19 @@ void App::handle_browse_key(int key) {
             queue_overlay_page(key == 'A' ? -1 : 1);
             return;
         }
-        if (!last_key_was_arrow() && key == 'S') { queue_shuffle_order(); return; }   // SHIFT+s: shuffle the order
-        if (!last_key_was_arrow() && key == 'U') { queue_undo_shuffle(); return; }    // SHIFT+u: undo the shuffle
+        if (!last_key_was_arrow() && key == 'S') {
+            queue_shuffle_order();
+            return;
+        }   // SHIFT+s: shuffle the order
+        if (!last_key_was_arrow() && key == 'U') {
+            queue_undo_shuffle();
+            return;
+        }    // SHIFT+u: undo the shuffle
         if (key == 27) {
-            if (!qst_.find.empty()) { qst_.find.clear(); return; }   // the first ESC takes the search away
+            if (!qst_.find.empty()) {
+                qst_.find.clear();
+                return;
+            }   // the first ESC takes the search away
             queue_overlay_close();
             return;
         }
@@ -322,10 +435,22 @@ void App::handle_browse_key(int key) {
     // action individually.
     // SHIFT and the + key (the character '*' on a German keyboard): switch to the radio mode. Fixed key. Only here, in the
     // Browse view -- text fields and menus handled their keys above.
-    if (key_is("HKeyModeNext", key)) { request_mode_switch(1); return; }
-    if (key_is("HKeyModePrev", key)) { request_mode_switch(-1); return; }
-    if (key_is("HKeyCoverPrev", key)) { cycle_cover_look(-1); return; }   // CTRL+t / CTRL+z: the cover look back / forward
-    if (key_is("HKeyCoverNext", key)) { cycle_cover_look(1); return; }
+    if (key_is("HKeyModeNext", key)) {
+        request_mode_switch(1);
+        return;
+    }
+    if (key_is("HKeyModePrev", key)) {
+        request_mode_switch(-1);
+        return;
+    }
+    if (key_is("HKeyCoverPrev", key)) {
+        cycle_cover_look(-1);
+        return;
+    }   // CTRL+t / CTRL+z: the cover look back / forward
+    if (key_is("HKeyCoverNext", key)) {
+        cycle_cover_look(1);
+        return;
+    }
     int lookup_key = (key == '\r') ? '\n' : key;
     std::string action = resolve_hotkey_action(lookup_key);
     if (action.empty() && lookup_key >= 'a' && lookup_key <= 'z') action = resolve_hotkey_action(lookup_key - 32);
@@ -337,10 +462,14 @@ void App::handle_browse_key(int key) {
         else if (key_is("HKeyBarsMenu", key)) action = "HKeyBarsMenu";
         else if (!audiobook_) action.clear();
     }
-    if (audiobook_ && key == 'Y' && !last_key_was_arrow()) action = "HKeyBarsMenu";   // SHIFT+y: the spectrum bars' options of the audio book (SHIFT+b is the bookmark there)
+    if (audiobook_ && key == 'Y' && !last_key_was_arrow())
+        action = "HKeyBarsMenu";   // SHIFT+y: the spectrum bars' options of the audio book (SHIFT+b is the bookmark there)
     if (audiobook_ && book_intercept(action, key)) return;   // the audio book player's own keys (and what it does not offer)
     // SPACE: play / pause, unless a hotkey is bound to it or a text field has the keyboard (then the space is typed, as before).
-    if (space_toggles_play(key, last_key_was_arrow(), action) && !text_entry_active()) { act_play_pause(); return; }
+    if (space_toggles_play(key, last_key_was_arrow(), action) && !text_entry_active()) {
+        act_play_pause();
+        return;
+    }
 
     if (browse_open_key(action, key, lookup_key, list_len)) return;
     if (browse_nav_queue_key(action, key, lookup_key, list_len)) return;
@@ -349,4 +478,4 @@ void App::handle_browse_key(int key) {
     if (browse_rest_key(action, key, lookup_key, list_len)) return;
 }
 
-} // namespace muisc
+} // namespace mousiki

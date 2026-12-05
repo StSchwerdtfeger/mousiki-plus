@@ -9,14 +9,16 @@
 #include <thread>
 #include <vector>
 
-using namespace muisc;
+using namespace mousiki;
 
 TEST(bg_async_gives_the_result_and_the_exception) {
     auto ok = bg_async([] { return 41 + 1; });
     CHECK_EQ(ok.get(), 42);
     auto bad = bg_async([]() -> int { throw std::runtime_error("boom"); });
     bool threw = false;
-    try { bad.get(); } catch (const std::runtime_error&) { threw = true; }
+    try {
+        bad.get();
+    } catch (const std::runtime_error&) { threw = true; }
     CHECK(threw);
 }
 
@@ -49,7 +51,10 @@ TEST(kill_all_children_ends_a_running_program) {
     CHECK(child != nullptr);
     if (!child) return;
     auto t0 = std::chrono::steady_clock::now();
-    auto waiter = bg_async([&] { char b[16]; return static_cast<int>(child->read(b, sizeof b)); });   // (blocks: `sleep` writes nothing)
+    auto waiter = bg_async([&] {
+        char b[16];
+        return static_cast<int>(child->read(b, sizeof b));
+    });   // (blocks: `sleep` writes nothing)
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
     CHECK(waiter.wait_for(std::chrono::milliseconds(0)) != std::future_status::ready);
     kill_all_children();

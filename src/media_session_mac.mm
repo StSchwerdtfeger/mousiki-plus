@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-namespace muisc::media::detail {
+namespace mousiki::media::detail {
 
 namespace {
 
@@ -137,6 +137,6 @@ std::vector<remote::Command> backend_poll(const Info&) {
     return out;
 }
 
-} // namespace muisc::media::detail
+} // namespace mousiki::media::detail
 
 #endif

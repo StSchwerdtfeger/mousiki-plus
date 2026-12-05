@@ -23,7 +23,7 @@
 #include "playlist_manager.h"
 #include "local_source.h"
 
-namespace muisc {
+namespace mousiki {
 
 namespace fs = std::filesystem;
 
@@ -106,4 +106,4 @@ struct PlaylistState {
     bool save_renames(const std::string& name) const;
 };
 
-} // namespace muisc
+} // namespace mousiki

@@ -93,6 +93,7 @@ Mousiki Plus is in its essence a terminal music player that was originally built
 <li>Loudness normalization, stereo / mono</li>
 <li>Sleep timer, audio device control</li>
 <li>System media keys / MPRIS / Now Playing</li>
+<li>Scrobbling to Last.fm and ListenBrainz (opt-in, no password typed into Mousiki)</li>
 <li>Buffer control (8-64 MB), optional rate cap</li>
 <li>Audio conversion</li>
 </ul>
@@ -603,6 +604,7 @@ Phone remote (QR code, PIN), Android app, system media controls and a command li
 
 - **Phone remote** (Settings → GENERAL → CLI / REMOTE / UPDATES → Remote App): switch it on, scan the QR code and the phone shows a Mousiki screen drawn by Mousiki itself in your theme: the spinning disk, meta data, working buttons, volume, playback mode, the local list and your playlists (tap: play / into the queue), clear queue, the manual, the radio with its sign, station and the whole station list (tap to tune), and the audio book player with the whole library as a folder tree (tap a chapter to play it). Any phone browser, or the Android app **Mousiki Remote** ([remote_app/](remote_app/)). PIN-protected, home network only, off by default.
 - **System media controls:** on Windows Mousiki uses the **System Media Transport Controls** (media pop-up, lock screen, media keys), on Linux it speaks **MPRIS** (media widgets, `playerctl`, media keys and headset buttons work), on macOS it shows **Now Playing** and answers the media keys; player and radio. A quiet **new-version notice** at start-up (checked once a day, a small window once per version with `[o] Go to release`, never installs anything; `UpdateCheck=false` switches it off). Not tested well, so please report bugs.
+- **Scrobbling** (Settings → GENERAL → SCROBBLING): tell **Last.fm** and/or **ListenBrainz** what you listened to (half a track or 4 minutes heard). Last.fm is connected in your browser (Mousiki never sees your password), ListenBrainz with your user token; disconnecting deletes the key at once. Off until you connect; offline scrobbles are queued and sent later. The key / token is kept owner-only outside `config.txt` and never logged (see [THREAT_MODEL.md](THREAT_MODEL.md)).
 - **Command line remote:** `mousiki --cmd next`, `--cmd volume 60`, `--cmd seek -30`, `mousiki --status` ... (`mousiki --cmd --help` lists all). Bind them to any keys of your system to get global media keys, also on keyboards without them.
 
 <table>

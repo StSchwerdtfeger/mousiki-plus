@@ -17,7 +17,7 @@
 //              is no separate native "pipewire" backend in miniaudio)
 //   Windows -> WASAPI
 //   Android -> OpenSL ES
-namespace muisc {
+namespace mousiki {
 
 // Initializes a ma_context using the platform-appropriate backend list.
 // Returns true on success. Caller owns `out_context` and must call
@@ -41,4 +41,4 @@ std::vector<AudioOutputDevice> list_output_devices(std::string* err = nullptr);
 // (= use the default device).
 bool find_output_device(ma_context& ctx, const std::string& name, ma_device_id& out);
 
-} // namespace muisc
+} // namespace mousiki

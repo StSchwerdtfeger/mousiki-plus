@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <cstdio>
 
-namespace muisc {
+namespace mousiki {
 
 namespace {
 
@@ -26,9 +26,7 @@ std::string length_text(double sec) {
     return buf;
 }
 
-std::string search_text() {
-    return "/ Local   /y: YouTube   /sc: SoundCloud   /b: Bandcamp   /p: Playlists   /f: Folders   /c: Command   [ESC] Cancel/Clear";
-}
+std::string search_text() { return "/ Local   /y: YouTube   /sc: SoundCloud   /b: Bandcamp   /p: Playlists   /f: Folders   /c: Command   [ESC] Cancel/Clear"; }
 
 int64_t one_round_ms(const std::string& text) {   // the time one round of the marquee takes
     return static_cast<int64_t>(display_width(text) + kGap) * 1000 / kColsPerSec;
@@ -127,9 +125,7 @@ std::string info_row_text(const InfoRowInput& in, int width) {
     return std::string();
 }
 
-bool space_toggles_play(int key, bool arrow, const std::string& bound_action) {
-    return key == ' ' && !arrow && bound_action.empty();
-}
+bool space_toggles_play(int key, bool arrow, const std::string& bound_action) { return key == ' ' && !arrow && bound_action.empty(); }
 
 std::string default_legend(const std::function<std::string(const std::string&, const std::string&)>& key_of) {
     // the three big overlays share one "SHIFT+l/k/f" when they all sit on SHIFT+letter, as they do by default
@@ -138,9 +134,8 @@ std::string default_legend(const std::function<std::string(const std::string&, c
     const bool shifted = a.rfind(pre, 0) == 0 && b.rfind(pre, 0) == 0 && c.rfind(pre, 0) == 0;
     const std::string big = shifted ? a + "/" + b.substr(pre.size()) + "/" + c.substr(pre.size()) : a + "/" + b + "/" + c;
     const std::string viz = key_of("HKeyToggleLyricsBack", ",") + "/" + key_of("HKeyToggleLyrics", ".");
-    return "[" + key_of("HKeyMenus", "<") + "] Menu Index" + kSep + "[" + key_of("HKeyWizard", "W") + "] Wizard" + kSep +
-           "[" + key_of("HKeyCheatsheet", "?") + "] Cheat Sheet" + kSep + "[" + key_of("HKeySetting", "s") + "] Settings" + kSep +
-           "[" + big + "] Lib./Queue/Folder" + kSep + "[" + viz + "] Viz.";
+    return "[" + key_of("HKeyMenus", "<") + "] Menu Index" + kSep + "[" + key_of("HKeyWizard", "W") + "] Wizard" + kSep + "[" + key_of("HKeyCheatsheet", "?") +
+        "] Cheat Sheet" + kSep + "[" + key_of("HKeySetting", "s") + "] Settings" + kSep + "[" + big + "] Lib./Queue/Folder" + kSep + "[" + viz + "] Viz.";
 }
 
-}  // namespace muisc
+}  // namespace mousiki

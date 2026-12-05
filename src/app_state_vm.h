@@ -3,7 +3,7 @@
 #pragma once
 #include "app.h"
 
-namespace muisc {
+namespace mousiki {
 
 struct App::VmState {
     std::vector<VMEntry> all;
@@ -17,4 +17,4 @@ struct App::VmState {
     void video_manage_refilter();
 };
 
-} // namespace muisc
+} // namespace mousiki

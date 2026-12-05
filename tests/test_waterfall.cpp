@@ -7,7 +7,7 @@
 #include <sstream>
 #include <vector>
 
-using namespace muisc;
+using namespace mousiki;
 
 namespace {
 // feeds `seconds` of a 1 kHz tone (and a little of a 5 kHz one) through the analyzer
@@ -71,7 +71,10 @@ TEST(waterfall_settings_rows_config_and_visibility) {
         SpectroSettings u;
         std::istringstream in2(o2.str());
         std::string l2;
-        while (std::getline(in2, l2)) { const size_t e = l2.find('='); if (!l2.empty() && l2[0] != '#' && e != std::string::npos) spectro_config_key(u, l2.substr(0, e), l2.substr(e + 1)); }
+        while (std::getline(in2, l2)) {
+            const size_t e = l2.find('=');
+            if (!l2.empty() && l2[0] != '#' && e != std::string::npos) spectro_config_key(u, l2.substr(0, e), l2.substr(e + 1));
+        }
         CHECK_EQ(u.wf_detail, 1);
     }
     spectro_adjust(s, kSrWfDetail, -1);
@@ -93,7 +96,12 @@ TEST(waterfall_picture_has_black_outlines_and_filled_graphs) {
     a.waterfall(s, w, h, false, img);
     CHECK_EQ(img.size(), static_cast<size_t>(w) * h);
     size_t outline = 0, fill = 0, bg = 0;
-    for (uint8_t v : img) { if (v == 1) ++outline; else if (v >= 48) ++fill; else if (v == 0) ++bg; else CHECK(false); }
+    for (uint8_t v : img) {
+        if (v == 1) ++outline;
+        else if (v >= 48) ++fill;
+        else if (v == 0) ++bg;
+        else CHECK(false);
+    }
     CHECK(outline > 500);           // every graph has its black line
     CHECK(fill > 5000);             // and its coloured body
     CHECK(bg > 0);                  // the corners stay empty
@@ -108,7 +116,13 @@ TEST(waterfall_picture_has_black_outlines_and_filled_graphs) {
     a.waterfall(hs, w, h, false, hi);
     CHECK_EQ(hi.size(), static_cast<size_t>(w) * h);
     size_t black = 0, bright = 0, half = 0;
-    for (uint8_t v : hi) { CHECK((v & 3) == 0); const int r = v >> 2; if (r == 0) ++black; else if (r <= 40) ++bright; else ++half; }
+    for (uint8_t v : hi) {
+        CHECK((v & 3) == 0);
+        const int r = v >> 2;
+        if (r == 0) ++black;
+        else if (r <= 40) ++bright;
+        else ++half;
+    }
     CHECK(black > 500 && bright > 5000 && half > 50);
     const auto& hp = spectro_palette_view(hs);
     CHECK(hp[0][0] == 0 && hp[2][1] == 0 && hp[4 * 20][0] + hp[4 * 20][1] + hp[4 * 20][2] > 100);
@@ -117,7 +131,12 @@ TEST(waterfall_picture_has_black_outlines_and_filled_graphs) {
     std::vector<uint8_t> lines;
     a.waterfall(s, w, h, true, lines);
     size_t lit = 0;
-    for (uint8_t v : lines) { if (v != 0) { ++lit; CHECK(v >= 48); } }
+    for (uint8_t v : lines) {
+        if (v != 0) {
+            ++lit;
+            CHECK(v >= 48);
+        }
+    }
     CHECK(lit > 300 && lit < static_cast<size_t>(w) * h / 3);
     // the tiles of a terminal picture are slices of that picture
     std::vector<uint8_t> tile;
@@ -126,7 +145,10 @@ TEST(waterfall_picture_has_black_outlines_and_filled_graphs) {
     bool same = true;
     for (int y = 0; y < h && same; ++y)
         for (int x = 0; x < 40; ++x)
-            if (tile[static_cast<size_t>(y) * 40 + x] != img[static_cast<size_t>(y) * w + 100 + x]) { same = false; break; }
+            if (tile[static_cast<size_t>(y) * 40 + x] != img[static_cast<size_t>(y) * w + 100 + x]) {
+                same = false;
+                break;
+            }
     CHECK(same);
     // the slant leaves room at the right: the graph is narrower than the picture, and the axis labels fit it
     CHECK(spectro_waterfall_plot_width(s, w) < w);
@@ -136,14 +158,23 @@ TEST(waterfall_picture_has_black_outlines_and_filled_graphs) {
     const auto rows = a.braille(s, 60, 20);
     CHECK_EQ(rows.size(), static_cast<size_t>(20));
     size_t dots = 0;
-    for (const std::string& r : rows) for (size_t i = 0; i + 2 < r.size(); ++i) if (static_cast<unsigned char>(r[i]) == 0xE2 && static_cast<unsigned char>(r[i + 1]) >= 0xA0 && static_cast<unsigned char>(r[i + 1]) <= 0xA3) ++dots;
+    for (const std::string& r : rows)
+        for (size_t i = 0; i + 2 < r.size(); ++i)
+            if (static_cast<unsigned char>(r[i]) == 0xE2 && static_cast<unsigned char>(r[i + 1]) >= 0xA0 && static_cast<unsigned char>(r[i + 1]) <= 0xA3)
+                ++dots;
     CHECK(dots > 100);
     a.reset();
 }
 
 TEST(waterfall_goes_to_the_spectrogram_window) {
     SpectroSettings s;
-    s.view = 1; s.wf_graphs = 52; s.wf_spacing = 80; s.wf_slant = 15; s.wf_height = 45; s.wf_detail = 1; s.scale = 1;
+    s.view = 1;
+    s.wf_graphs = 52;
+    s.wf_spacing = 80;
+    s.wf_slant = 15;
+    s.wf_height = 45;
+    s.wf_detail = 1;
+    s.scale = 1;
     SpectroWinConfig c;
     spectro_win_pack(s, c);
     const SpectroSettings u = spectro_win_unpack(c);

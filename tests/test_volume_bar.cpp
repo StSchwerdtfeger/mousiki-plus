@@ -5,7 +5,7 @@
 
 #include <cmath>
 
-using namespace muisc;
+using namespace mousiki;
 
 // The first version: every point of the disc turned and rounded.
 static std::vector<std::string> disk_cells_every_point(double angle) {

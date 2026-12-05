@@ -6,7 +6,7 @@
 #include <cmath>
 #include <vector>
 
-using namespace muisc;
+using namespace mousiki;
 
 namespace {
 
@@ -135,7 +135,8 @@ TEST(scope_braille_cells_are_made_of_the_same_beam) {
     }
     CHECK_EQ(cells.size(), static_cast<size_t>(20));
     size_t dots = 0;
-    for (const auto& row : cells) for (const auto& c : row) dots += c.braille != 0;
+    for (const auto& row : cells)
+        for (const auto& c : row) dots += c.braille != 0;
     CHECK(dots > 20);
 }
 

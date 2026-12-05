@@ -85,15 +85,16 @@ struct State {
     int toc = 0;              // the selected entry of the table of content
     int min_page = 0;         // 1 once the first-start greeting has been left: it is not reachable again
     bool started = false;     // opened at least once by this process
-    bool first_flow = false;  // the first start after an installation: the greeting leads on to the GETTING STARTED page (marked [[First Start]]), then to the contents
+    bool first_flow =
+        false;  // the first start after an installation: the greeting leads on to the GETTING STARTED page (marked [[First Start]]), then to the contents
     double angle = 0.0;       // the disk on the first page
     // the search key ("/", SHIFT+7 on a German keyboard): search the whole text (Key::Search). While `searching`, the frontends hand every key to search_key().
     bool searching = false;
     std::string query;
-    size_t qcaret = 0, qanchor = 0;      // the caret and the other end of the marked range in `query` (byte offsets)
-    int sel = 0;                         // the selected result
-    int first = 0;                       // the first result shown
-    int jump_line = -1;                  // set when a result is opened: the next frame scrolls this line of the page into view
+    size_t qcaret = 0, qanchor = 0; // the caret and the other end of the marked range in `query` (byte offsets)
+    int sel = 0; // the selected result
+    int first = 0; // the first result shown
+    int jump_line = -1; // set when a result is opened: the next frame scrolls this line of the page into view
     // the results of `cache_query`, best first: the page and the line of its best fragment (filled by render())
     std::string cache_query;
     std::vector<std::pair<int, int>> results;
@@ -101,16 +102,16 @@ struct State {
 
 // What the frontend has to draw for one frame.
 struct View {
-    int box_w = 0;            // width of the frame, borders included
-    int left = 0;             // blank columns in front of the frame (centring)
-    std::string title;        // the top border's title, to be drawn in the header colour
-    std::vector<Row> rows;    // the rows between the borders (all exactly box_w - 2 columns wide)
-    int page_no = 0;          // "page n/N" of the bottom border
+    int box_w = 0; // width of the frame, borders included
+    int left = 0; // blank columns in front of the frame (centring)
+    std::string title; // the top border's title, to be drawn in the header colour
+    std::vector<Row> rows; // the rows between the borders (all exactly box_w - 2 columns wide)
+    int page_no = 0; // "page n/N" of the bottom border
     int page_total = 0;
-    bool scrollable = false;  // the page is taller than the frame (a scrollbar is drawn in the last column of every row)
+    bool scrollable = false; // the page is taller than the frame (a scrollbar is drawn in the last column of every row)
     bool can_back = false, can_next = false;
     bool toc_page = false;
-    bool search = false;      // the search view is shown: the bottom border should list the search keys
+    bool search = false; // the search view is shown: the bottom border should list the search keys
 };
 
 // Opens the wizard. `first_launch` (the first start after an installation) shows the greeting with the disk;
@@ -130,13 +131,13 @@ bool handle_key(State& st, Key key);
 void search_key(State& st, int key, bool arrow, bool shifted);
 
 // The frame for a terminal of `cols` columns and `body_rows` rows between the top and the bottom border.
-// `disk` is the current frame of the disk (muisc::DiskArt::frame), may be empty. Clamps st.scroll and sets st.max_scroll.
+// `disk` is the current frame of the disk (mousiki::DiskArt::frame), may be empty. Clamps st.scroll and sets st.max_scroll.
 View render(State& st, int cols, int body_rows, const std::vector<std::string>& disk);
 
 // For tests and tools: number of pages, and the rows a page takes in a frame of `cols` columns.
 int page_count();
 int page_rows(int page, int cols);
-int page_title_width(int page);   // the width of the title shown in the top border (information only)
+int page_title_width(int page); // the width of the title shown in the top border (information only)
 // Non-empty when the text could not be read or has a problem (shown on the first page).
 const std::string& problems();
 
