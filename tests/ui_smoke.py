@@ -8817,10 +8817,14 @@ def main():
     scripts = None
     keep = "--keep" in args
     # a hang must not use up the whole CTest timeout without a trace: after this many seconds Python prints where every
-    # thread is stuck and ends the test (MOUSIKI_SMOKE_LIMIT, default 1500 s -- 63 scenarios two at a time take about 14 minutes on two cores;
-    # the CTest timeout, 1800 s, is longer)
+    # thread is stuck and ends. One scenario (a worker) gets MOUSIKI_SMOKE_SCENARIO_LIMIT, default 600 s (the longest take about 5
+    # minutes on a slow runner): a hang names its scenario. The whole run gets MOUSIKI_SMOKE_LIMIT, default 3000 s (115 scenarios
+    # three at a time took 25 minutes on the macOS runner; the CTest timeout, 3300 s, is longer).
     import faulthandler
-    faulthandler.dump_traceback_later(int(os.environ.get("MOUSIKI_SMOKE_LIMIT", "1500")), exit=True)
+    if "--worker" in args:
+        faulthandler.dump_traceback_later(int(os.environ.get("MOUSIKI_SMOKE_SCENARIO_LIMIT", "600")), exit=True)
+    else:
+        faulthandler.dump_traceback_later(int(os.environ.get("MOUSIKI_SMOKE_LIMIT", "3000")), exit=True)
     if "--scripts" in args:
         scripts = os.path.abspath(args[args.index("--scripts") + 1])
     if not os.path.exists(binary):

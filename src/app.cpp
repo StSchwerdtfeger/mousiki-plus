@@ -241,7 +241,7 @@ std::string App::box_bottom(int total_width, const std::string& footer_in, const
         if (footer.find('\x1b') != std::string::npos) footer = truncate_str(strip_csi(footer), room);
         else {
             for (size_t cut = footer.rfind("  "); cut != std::string::npos && cut > 0 && display_width(footer) > room; cut = footer.rfind("  ", cut - 1))
-                footer = footer.substr(0, cut);
+                footer.resize(cut);
             if (display_width(footer) > room) footer = truncate_str(footer, room);
         }
     }
@@ -639,6 +639,7 @@ static std::string kanji_rules_id() {
 }
 
 App::App(Settings* shared, bool audiobook) : audiobook_(audiobook), settings_(shared ? *shared : own_settings_) {
+    // cppcheck-suppress useInitializationList ; (kept here: in the list it would have to stand in the order the members are declared)
     rd_ = std::make_unique<ReadLyricsState>();
     FilePrints::get().set_duration_lookup([this](const std::string& path) -> long long { // (what the tag sweep read, else the file's own header)
         {

@@ -542,7 +542,7 @@ bool md_browse_key(RadioSettings& c, UiModel& m, int k, bool arrow, std::string&
 void md_favs_reload(); // after the favourites file changed (the engine's list follows)
 int menus_move(int sel, int dir, bool classic = false);
 int menus_classic_sel(int sel); // the classic view has no choosable category headers
-const ::mousiki::org::Node& menus_node(int sel);
+::mousiki::org::Node menus_node(int sel); // (a copy of the entry)
 
 // Name of the active preset ("Default" when none is loaded).
 std::string active_preset_name(const UiModel& m);

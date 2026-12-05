@@ -307,7 +307,9 @@ int menus_move(int sel, int dir, bool classic) {
     return classic ? mousiki::org::move_classic(mousiki::org::radio_tree(), sel, dir) : mousiki::org::move(mousiki::org::radio_tree(), sel, dir);
 }
 int menus_classic_sel(int sel) { return mousiki::org::classic_sel(mousiki::org::radio_tree(), sel); }
-const mousiki::org::Node& menus_node(int sel) {
+// (a copy: radio_tree() builds the tree anew on every call, so a reference into it would point into a tree that is gone when this
+// returns -- the menu index read its entry from freed memory on ENTER; cppcheck: returnReference)
+mousiki::org::Node menus_node(int sel) {
     const mousiki::org::Tree t = mousiki::org::radio_tree();
     return t.n[mousiki::org::clamp_sel(t, sel)];
 }
@@ -1048,6 +1050,7 @@ static std::vector<std::string> render_radio_frame_core(const UiModel& m, const 
     }
     const RadioSettings& cfg = peek ? themed : cfg_in;
     std::vector<std::string> out = render_radio_frame_inner(m, st, engine, cfg, peek);
+    // cppcheck-suppress passedByValue ; (taken by value: it is returned, moved out)
     auto keep = [&](std::vector<std::string> v) {
         if (peek) {
             peek_cache = v;

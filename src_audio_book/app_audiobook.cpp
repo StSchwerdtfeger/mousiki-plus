@@ -1366,7 +1366,7 @@ std::vector<std::string> App::book_phone_picture(int& cols, int& rows) const {
                 const double d = (c + 2.0 * r) / static_cast<double>(std::max(1, cols - 1 + 2 * (rows - 1)));
                 const double ripple = 0.5 + 0.5 * std::sin(6.283185307179586 * (d * 1.5 - phase));
                 const double v = std::clamp(0.5 * d + 0.5 * ripple, 0.0, 1.0);
-                const double f = std::max(0.25, std::pow(rs / n / 255.0, 1.4));
+                const double f = std::max(0.25, std::pow(rs / n / 255.0, 1.4));   // NOLINT(bugprone-integer-division): the same whole average as the colour
                 if (crgb) {
                     const std::array<uint8_t, 3> base = {static_cast<uint8_t>(std::lround(sr + (er - sr) * v)),
                                                          static_cast<uint8_t>(std::lround(sg + (eg - sg) * v)),

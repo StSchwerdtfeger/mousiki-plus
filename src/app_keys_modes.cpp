@@ -455,6 +455,7 @@ void App::handle_bars_menu_key(int key) {
     const bool arrow = last_key_was_arrow();
     const std::vector<int> rows = bars_menu_rows();
     const int n = static_cast<int>(rows.size());
+    if (n == 0) return;   // (never empty; the % n below must not divide by zero)
     int at = 0;
     for (int i = 0; i < n; ++i)
         if (rows[static_cast<size_t>(i)] == bars_menu_row_) at = i;   // exact match: the list order need not follow the ids

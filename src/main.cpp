@@ -200,7 +200,7 @@ int main(int argc, char** argv) {
         // Background tasks of the players (tags, lyrics, waveforms ...) get a moment to finish. One that is still busy after that (a
         // hung ffprobe, a slow network) must not find its App destroyed: that App is then left alive until the process ends.
         for (std::unique_ptr<mousiki::App>* a : {&app, &book_app})
-            if (*a && !(*a)->wait_background(3000)) (void)a->release();
+            if (*a && !(*a)->wait_background(3000)) (void)a->release(); // NOLINT(bugprone-unused-return-value): left on purpose (see above)
         mousiki::media::shutdown(); // the system media controls (MPRIS / Now Playing), if on
         mousiki::remote::net::shutdown(); // the remote app's web server (if on)
         mousiki::scope_window_close(); // the scope window (if open) closes with the program

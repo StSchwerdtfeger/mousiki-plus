@@ -779,7 +779,10 @@ std::vector<float> reverb_channel(const std::vector<float>& in, int rate, int de
         }
     }
     for (int a = 0; a < 2; ++a) {
-        const size_t d = std::max<size_t>(4, static_cast<size_t>(std::lround((ap_ms[a] + detune / 2) * k)));
+        const size_t d =
+            std::max<size_t>(4,
+                             static_cast<size_t>(std::lround((ap_ms[a] + detune / 2) *
+                                                             k))); // NOLINT(bugprone-integer-division): half the detune in whole ms (the sound it always had)
         std::vector<float> buf(d, 0.0f);
         size_t p = 0;
         for (size_t n = 0; n < out.size(); ++n) {
@@ -794,7 +797,7 @@ std::vector<float> reverb_channel(const std::vector<float>& in, int rate, int de
     return out;
 }
 
-}  // namespace
+} // namespace
 
 bool render_spectrogram_sound(const Gray& g, const SpecOptions& opt, Stereo& out) {
     out = Stereo();
@@ -809,14 +812,14 @@ bool render_spectrogram_sound(const Gray& g, const SpecOptions& opt, Stereo& out
     const int cols = small.w;
 
     // loudness per column and row
-    std::vector<float> amp(static_cast<size_t>(cols) * static_cast<size_t>(R), 0.0f);   // [c * R + r], r = 0 lowest pitch
+    std::vector<float> amp(static_cast<size_t>(cols) * static_cast<size_t>(R), 0.0f); // [c * R + r], r = 0 lowest pitch
     float peak_amp = 0;
     for (int c = 0; c < cols; ++c)
         for (int r = 0; r < R; ++r) {
-            const int y = R - 1 - r;                                    // the top of the picture is the highest pitch
+            const int y = R - 1 - r; // the top of the picture is the highest pitch
             double v = small.at(c, y) / 255.0;
             if (opt.invert) v = 1.0 - v;
-            v = std::max(0.0, (v - 0.12) / 0.88);                       // a faint haze (noise, JPEG blocks) stays silent
+            v = std::max(0.0, (v - 0.12) / 0.88); // a faint haze (noise, JPEG blocks) stays silent
             const float a = static_cast<float>(std::pow(v, std::max(0.2, opt.gamma)));
             amp[static_cast<size_t>(c) * static_cast<size_t>(R) + static_cast<size_t>(r)] = a;
             peak_amp = std::max(peak_amp, a);
@@ -830,7 +833,7 @@ bool render_spectrogram_sound(const Gray& g, const SpecOptions& opt, Stereo& out
             std::nth_element(sorted.begin(), sorted.begin() + (opt.polyphony - 1), sorted.end(), std::greater<float>());
             const float cut = sorted[static_cast<size_t>(opt.polyphony - 1)];
             int kept = 0;
-            for (int r = R - 1; r >= 0; --r) {                         // ties: the higher rows win
+            for (int r = R - 1; r >= 0; --r) { // ties: the higher rows win
                 if (col[r] > cut || (col[r] == cut && cut > 0 && kept < opt.polyphony)) ++kept;
                 else col[r] = 0.0f;
             }
@@ -862,13 +865,13 @@ bool render_spectrogram_sound(const Gray& g, const SpecOptions& opt, Stereo& out
         };
         init(main_osc[static_cast<size_t>(r)], freqs[static_cast<size_t>(r)]);
         init(det_osc[static_cast<size_t>(r)], freqs[static_cast<size_t>(r)] * 1.003);
-        const double pos = R > 1 ? static_cast<double>(r) / (R - 1) : 0.5;      // low = a little left, high = a little right
+        const double pos = R > 1 ? static_cast<double>(r) / (R - 1) : 0.5; // low = a little left, high = a little right
         const double ang = (0.5 + (pos - 0.5) * 0.7) * kPi * 0.5;
         pan_l[static_cast<size_t>(r)] = static_cast<float>(std::cos(ang));
         pan_r[static_cast<size_t>(r)] = static_cast<float>(std::sin(ang));
     }
 
-    const double col_len = static_cast<double>(body) / cols;            // samples per column
+    const double col_len = static_cast<double>(body) / cols; // samples per column
     std::vector<int> active;
     active.reserve(static_cast<size_t>(R));
     long active_c0 = -2;
@@ -916,7 +919,7 @@ bool render_spectrogram_sound(const Gray& g, const SpecOptions& opt, Stereo& out
         }
         L[static_cast<size_t>(n)] = sl;
         Rr[static_cast<size_t>(n)] = sr;
-        if ((n & 4095) == 0) {                                          // keep the rotating pairs at length 1
+        if ((n & 4095) == 0) { // keep the rotating pairs at length 1
             for (int r : active) {
                 for (Osc* o : {&main_osc[static_cast<size_t>(r)], &det_osc[static_cast<size_t>(r)]}) {
                     const double len = std::sqrt(o->s * o->s + o->c * o->c);
@@ -990,7 +993,7 @@ bool read_wav16(const std::string& path_utf8, Stereo& out) {
         const std::streamoff at = f.tellg();
         return at < 0 || at > file_len ? static_cast<uint64_t>(0) : static_cast<uint64_t>(file_len - at);
     };
-    constexpr uint64_t kMaxData = 1ull << 30;   // 1 GiB of samples is far more than the creator makes (5 minutes of recording is ~50 MB)
+    constexpr uint64_t kMaxData = 1ull << 30; // 1 GiB of samples is far more than the creator makes (5 minutes of recording is ~50 MB)
     char tag[4];
     uint32_t size = 0;
     if (!f.read(tag, 4) || std::memcmp(tag, "RIFF", 4) != 0 || !rd32(size)) return false;
@@ -1003,14 +1006,14 @@ bool read_wav16(const std::string& path_utf8, Stereo& out) {
             if (!f.read(reinterpret_cast<char*>(b.data()), size)) return false;
             format = b[0] | (b[1] << 8);
             if (format == 0xFFFE && size >= 26)
-                format = b[24] | (b[25] << 8);   // WAVE_FORMAT_EXTENSIBLE (many recorders): the real format is the first two bytes of its sub-format
+                format = b[24] | (b[25] << 8); // WAVE_FORMAT_EXTENSIBLE (many recorders): the real format is the first two bytes of its sub-format
             channels = b[2] | (b[3] << 8);
             rate = b[4] | (b[5] << 8) | (b[6] << 16) | (b[7] << 24);
             bits = b[14] | (b[15] << 8);
             if (size & 1) f.ignore(1);
         } else if (std::memcmp(tag, "data", 4) == 0) {
             if (format != 1 || bits != 16 || (channels != 1 && channels != 2) || rate < 8000 || rate > 192000) return false;
-            const uint64_t take = std::min<uint64_t>({static_cast<uint64_t>(size), left(), kMaxData});   // a streamed file may say 0xFFFFFFFF
+            const uint64_t take = std::min<uint64_t>({static_cast<uint64_t>(size), left(), kMaxData}); // a streamed file may say 0xFFFFFFFF
             if (take == 0) return false;
             std::vector<unsigned char> b(static_cast<size_t>(take));
             f.read(reinterpret_cast<char*>(b.data()), static_cast<std::streamsize>(take));
@@ -1081,4 +1084,4 @@ bool write_wav16(const std::string& path_utf8, const Stereo& s, std::string* err
     return true;
 }
 
-}  // namespace mousiki::creator
+} // namespace mousiki::creator

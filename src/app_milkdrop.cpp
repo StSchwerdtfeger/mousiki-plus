@@ -1483,7 +1483,8 @@ void App::handle_mdb_key(int key) {
         mdb_sel_ = std::clamp(k, 0, n - 1);
         if (mdb_sel_ != was) mdb_preview();
     };
-    auto enter = [&](const MdbItem it) { // (a copy: mdb_list() replaces the list the item came from)
+    // cppcheck-suppress passedByValue ; (a copy: mdb_list() replaces the list the item came from)
+    auto enter = [&](const MdbItem it) {
         if (it.kind == 0) { // up
             const bool from_favs = mdb_in_favs_, from_recs = mdb_in_recs_;
             const std::string from_user = mdb_in_user_;

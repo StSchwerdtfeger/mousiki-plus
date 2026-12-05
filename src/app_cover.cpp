@@ -460,7 +460,9 @@ void App::cover_fill(GfxFrame& g, const CoverImage& cover_ref, int mode, double 
         const std::vector<unsigned char> grid = disk_.dots(angle, mode == 2);
         const int gw = disk_.width() * 2;
         for (size_t i = 0; i < grid.size(); ++i)
-            if (grid[i]) dots.push_back({static_cast<float>(i % static_cast<size_t>(gw)), static_cast<float>(i / static_cast<size_t>(gw))});
+            if (grid[i])
+                dots.push_back({static_cast<float>(i % static_cast<size_t>(gw)),
+                                static_cast<float>(i / static_cast<size_t>(gw))}); // NOLINT(bugprone-integer-division): the row
     } else dots = disk_.rotated_dots(angle);
     for (const DiskArt::RotatedDot& d : dots) {
         const double cx = (d.x + 0.5) * px_x, cy = (d.y + 0.5) * px_y;
@@ -737,7 +739,7 @@ std::vector<std::string> App::album_cover_lines_for(const CoverImage& cover_ref,
             std::string col;
             if (own) col = sgr(rs / n, gs / n, bs / n);
             else {
-                const double f = std::max(0.25, std::pow(rs / n / 255.0, 1.4));
+                const double f = std::max(0.25, std::pow(rs / n / 255.0, 1.4)); // NOLINT(bugprone-integer-division): the same whole average as the colour
                 col = sgr(static_cast<int>(base[0] * f + 0.5), static_cast<int>(base[1] * f + 0.5), static_cast<int>(base[2] * f + 0.5));
             }
             if (col != last) {

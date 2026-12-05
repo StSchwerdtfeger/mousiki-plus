@@ -41,6 +41,9 @@ public:
     void reload();
     std::filesystem::path file() const;
 
+    VideoLinks(const VideoLinks&) = delete;   // (the one instance of the process: get(); never copied)
+    VideoLinks& operator=(const VideoLinks&) = delete;
+
 private:
     VideoLinks();
     void load_locked();

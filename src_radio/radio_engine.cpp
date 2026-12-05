@@ -260,7 +260,7 @@ Args lavfi_args(const std::string& name) {
     if (name == "noise") return {"-re", "-f", "lavfi", "-i", "anoisesrc=color=pink:amplitude=0.25:sample_rate=48000"};
     // "chords": two slowly detuning tones per channel -> a drifting Lissajous figure on the XY scope
     return {"-re", "-f", "lavfi", "-i",
-            "aevalsrc=0.30*sin(2*PI*220*t+2*sin(2*PI*0.20*t))+0.20*sin(2*PI*277.18*t)"
+            "aevalsrc=0.30*sin(2*PI*220*t+2*sin(2*PI*0.20*t))+0.20*sin(2*PI*277.18*t)"   // NOLINT(bugprone-suspicious-missing-comma): one argument
             "|0.30*sin(2*PI*329.63*t+2*sin(2*PI*0.13*t))+0.20*sin(2*PI*220*t):s=48000"};
 }
 

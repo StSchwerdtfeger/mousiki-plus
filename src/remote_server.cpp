@@ -265,6 +265,7 @@ namespace {
 
 // One connection: read the request line, answer, close. Runs on its own short-lived thread, so a browser's idle
 // "preconnect" sockets (opened ahead and never used) cannot hold up the real requests.
+// cppcheck-suppress passedByValue ; (a thread's own copy: the caller's string is gone while this runs)
 void serve_one(sock_t c, std::string ip) {
 #if defined(_WIN32)
     DWORD to = 2000;

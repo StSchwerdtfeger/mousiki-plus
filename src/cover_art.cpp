@@ -492,7 +492,7 @@ bool decode_video_snapshot(const fs::path& video, CoverImage& d) {
 }
 namespace {
 
-CoverImage load_track_cover(CoverRequest rq, std::string key) {
+CoverImage load_track_cover(const CoverRequest& rq, const std::string& key) {
     g_cover_may_wait = true;
     CoverImage d;
     if (bg_stopping().load()) {

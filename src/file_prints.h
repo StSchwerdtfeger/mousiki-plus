@@ -34,10 +34,13 @@ public:
     void set_duration_lookup(std::function<long long(const std::string&)> f);
     long long duration_ms_of(const std::string& path_utf8) const;
 
+    FilePrints(const FilePrints&) = delete;   // (the one instance of the process: get(); never copied)
+    FilePrints& operator=(const FilePrints&) = delete;
+
 private:
     FilePrints();
     struct Impl;
-    Impl* d_;
+    Impl* d_;   // (lives as long as the process: the instance is never destroyed before the end)
 };
 
 }  // namespace mousiki

@@ -569,7 +569,7 @@ bool RadioApp::key_overlays_a(KeyCtx& kc) {
             return true;
         }   // SHIFT+t: the tree or the classic boxes
         if (k == 13 || k == 10) {   // open it: close the index, then handle the entry's key
-            const auto& node = menus_node(orow);
+            const auto node = menus_node(orow);
             if (!node.action) {
                 orow = menus_move(orow, 1);
                 return true;

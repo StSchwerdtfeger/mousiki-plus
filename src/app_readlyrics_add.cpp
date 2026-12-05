@@ -819,6 +819,7 @@ void App::readlyrics_export_key(int key) {
     std::vector<int> fl;
     std::vector<std::string> nm;
     const int n = readlyrics_export_choices(fl, nm);
+    if (n <= 0) return;   // (there is always "Original only"; the % n below must not divide by zero)
     int idx = 0;
     for (int i = 0; i < n; ++i)
         if (fl[static_cast<size_t>(i)] == rd_->exp_choice) idx = i;

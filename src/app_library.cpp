@@ -1072,6 +1072,7 @@ void App::queue_self_heal(bool force) {
     if (!force && now < heal_next_) return;
     heal_next_ = now + std::chrono::seconds(force ? 3 : 20);
     const size_t n = queue_.size();
+    if (n == 0) return; // (checked above already; the % n below must not divide by zero)
     const size_t look = force ? n : std::min<size_t>(n, 300);
     if (heal_cursor_ >= n) heal_cursor_ = 0;
     std::vector<size_t> miss;

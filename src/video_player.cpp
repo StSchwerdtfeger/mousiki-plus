@@ -287,7 +287,7 @@ inline int fx_blue32(int x, int y) {
     static const std::array<uint16_t, 1024> rank = [] {
         constexpr int N = 32, R = 5;
         std::array<float, N * N> energy{};
-        std::array<bool, N * N> used{};
+        std::array<bool, N * N> used{}; // (N * N = 1024 entries; cppcheck reads it as 32: containerOutOfBounds below is a false alarm)
         std::array<float, (2 * R + 1) * (2 * R + 1)> kern{};
         for (int dy = -R; dy <= R; ++dy)
             for (int dx = -R; dx <= R; ++dx)
@@ -301,6 +301,7 @@ inline int fx_blue32(int x, int y) {
         for (int r = 0; r < N * N; ++r) {
             int best = -1;
             for (int i = 0; i < N * N; ++i)
+                // cppcheck-suppress containerOutOfBounds ; (used has N * N = 1024 entries)
                 if (!used[static_cast<size_t>(i)] && (best < 0 || energy[static_cast<size_t>(i)] < energy[static_cast<size_t>(best)])) best = i;
             used[static_cast<size_t>(best)] = true;
             out[static_cast<size_t>(best)] = static_cast<uint16_t>(r);
@@ -1016,7 +1017,7 @@ void VideoPlayer::apply_fx(VideoFrame& f, int fx, double t, bool braille, const 
                 const int y0 = static_cast<int>(fx_rand(slot, 100 + k) * h);
                 const int sh = std::max(2, static_cast<int>((quiet ? 0.02f + 0.04f * fx_rand(slot, 200 + k) : 0.03f + 0.10f * fx_rand(slot, 200 + k)) * h));
                 const int dx = static_cast<int>((fx_rand(slot, 300 + k) - 0.5f) * (quiet ? 0.09f : 0.22f) * w);
-                const int split = std::max(1, w / 120) + static_cast<int>(fx_rand(slot, 400 + k) * (w / 90));
+                const int split = std::max(1, w / 120) + static_cast<int>(fx_rand(slot, 400 + k) * (w / 90)); // NOLINT(bugprone-integer-division): whole steps
                 const bool inv = fx_rand(slot, 500 + k) < 0.12f;
                 for (int y = y0; y < std::min(h, y0 + sh); ++y) {
                     fx_shift_row(&src[static_cast<size_t>(y) * stride], row.data(), w, dx, split);
@@ -1404,7 +1405,7 @@ bool VideoPlayer::next_pts(double& pts) {
 
 // Says in the console log how the video is decoded: asks ffmpeg once more for one picture, verbosely, and reads what it reports (the real decoder
 // is only known to ffmpeg: "-hwaccel auto" silently falls back to the processor when no graphics device can be opened). Runs in its own short-lived thread.
-static void log_decode_path(std::string path, double from, bool hw, int threads) {
+static void log_decode_path(const std::string& path, double from, bool hw, int threads) {
     std::vector<std::string> a = {"ffmpeg", "-v", "verbose", "-nostdin"};
     if (hw) {
         a.push_back("-hwaccel");

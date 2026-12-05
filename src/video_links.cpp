@@ -22,6 +22,7 @@ struct VideoLinks::Impl {
     bool loaded = false;
 };
 
+// cppcheck-suppress noDestructor ; (the one instance lives as long as the process: get())
 VideoLinks::VideoLinks() : d_(new Impl) {}
 
 VideoLinks& VideoLinks::get() {

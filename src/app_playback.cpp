@@ -94,6 +94,7 @@ void App::write_load_timing_log(const std::string& title, bool is_local, double 
     log << "\n";
 }
 
+// cppcheck-suppress passedByValue ; (copies on purpose: the load thread keeps them, and a caller may pass a member that changes meanwhile)
 void App::launch_load_async(fs::path local_path, std::string title, std::string artist, std::string location_label, bool is_local, std::string video_id) {
     if (load_thread_.joinable()) load_thread_.join(); // previous job already signaled done, safe to reap
     swap_pending_ = false;   // (reload_current_audio() sets it again right after this call)
@@ -369,6 +370,7 @@ void App::publish_waveform(const std::shared_ptr<GapJob>& gap, std::vector<float
 // just gets discarded rather than clobbering the new/retried track's
 // lyrics. Shared by the initial per-track fetch (poll_pending_load) and
 // the manual retry hotkey (handle_key's 'l' case).
+// cppcheck-suppress passedByValue ; (copies on purpose: the fetch task keeps them)
 void App::launch_lyrics_fetch(std::string title, std::string artist, fs::path path, bool force_network) {
     lyrics_.ready = false;
     lyrics_.path = path;

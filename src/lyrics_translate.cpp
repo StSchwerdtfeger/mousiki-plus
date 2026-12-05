@@ -136,7 +136,7 @@ std::vector<TranslationInfo> list_lyrics_translations(const fs::path& track_path
         const size_t dot = code.find('.');
         if (dot != std::string::npos) {
             svc = code.substr(dot + 1);
-            code = code.substr(0, dot);
+            code.resize(dot);
             bool known = false;
             for (const auto& s : translate_services())
                 if (s.first == svc) known = true;
