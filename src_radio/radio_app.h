@@ -129,7 +129,7 @@ struct RadioApp {
     bool browse_jump_to_results = false;      // ENTER in a pane: when the results arrive, move to RESULTS
     struct KeyUndo {
         std::map<std::string, std::string> keys;
-        int row;
+        int row = 0;
     };
     std::vector<KeyUndo> key_undo;
     RadioSettings settings_snapshot;
@@ -200,6 +200,7 @@ struct RadioApp {
     // One command of cli_exec(): its name and argument, the job it runs in, the result (fail() sets it false). Each command has a
     // handler (cli_handlers(), radio_cli.cpp); the playback commands go through cli_playback_command().
     struct RadioCliCall {
+        RadioCliCall(const std::string& name_, const std::string& arg_, mousiki::cli::Job& job_, bool& ok_) : name(name_), arg(arg_), job(job_), ok(ok_) {}
         const std::string& name;
         const std::string& arg;
         mousiki::cli::Job& job;

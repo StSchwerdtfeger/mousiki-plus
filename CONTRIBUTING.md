@@ -171,7 +171,7 @@ This is the most common change, and it touches several places. The tests tell yo
 
 * **Format with clang-format** (the `.clang-format` at the top; clang-format 14 or newer): `clang-format -i src/the_file.cpp` before a
   pull request, only on the files you changed. It keeps comments and the order of `#include`s as they are; a table written in
-  columns goes between `// clang-format off` and `// clang-format on`. Objective-C++ (`media_session_mac.mm`) is not formatted.
+  columns goes between `// clang-format off` and `// clang-format on`. Objective-C++ (`media_session_mac.mm`) has its own block in the same file.
 * **Names:** the namespace is `mousiki` (the radio's files too), macros and environment variables start with `MOUSIKI_`.
 * **Comments say why**, in plain English, next to the thing they explain; long ones are fine. Keep user-visible texts short.
 * **Behaviour first:** a refactor must not change what the user sees; the smoke test is the proof.

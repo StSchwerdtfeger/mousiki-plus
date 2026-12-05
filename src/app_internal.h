@@ -10,6 +10,7 @@
 #include "utf8_util.h"
 #include <cstdio>
 #include <filesystem>
+#include <iomanip>
 #include <string>
 #include <utility>
 #include <vector>
@@ -145,7 +146,7 @@ inline std::string stem_of(const std::string& file) { return path_utf8(path_from
 // One framed line: the exact `inner` columns of already coloured content between the two border bars.
 struct Framer {
     std::string bar;
-    int inner;
+    int inner = 0;
     std::string operator()(const std::string& body, int used) const {
         return bar + " " + body + std::string(static_cast<size_t>(std::max(0, inner - used)), ' ') + "\x1b[0m " + bar;
     }
@@ -168,12 +169,7 @@ inline std::string fmt_mmss(double seconds) {
     if (!(seconds >= 0)) return "--:--"; // (also a NaN)
     int total = static_cast<int>(std::min(seconds, 5.9e6)); // (a huge figure from a file stays out of the integer cast)
     std::ostringstream oss;
-    oss.width(2);
-    oss.fill('0');
-    oss << (total / 60) << ":";
-    oss.width(2);
-    oss.fill('0');
-    oss << (total % 60);
+    oss << std::setfill('0') << std::setw(2) << (total / 60) << ":" << std::setw(2) << (total % 60);
     return oss.str();
 }
 

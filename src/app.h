@@ -139,7 +139,7 @@ struct FolderSummary {
 };
 
 struct QueueItem {
-    bool is_local;
+    bool is_local = false;
     std::string title;
     std::string artist;
     fs::path local_path;   // valid if is_local
@@ -1716,11 +1716,13 @@ private:
     // handler (cli_handlers(), app_cli.cpp); the player's commands (`mousiki --cmd`) go through cli_player_command() and their answer
     // handler (cli_answers()), which gets what the playback was before (CliWas) and the track line after.
     struct CliCall {
+        CliCall(const std::string& name_, const std::string& arg_, cli::Job& job_, bool& ok_, bool forced_)
+            : name(name_), arg(arg_), job(job_), ok(ok_), forced(forced_) {}
         const std::string& name;
         const std::string& arg;
         cli::Job& job;
         bool& ok;
-        bool forced;
+        bool forced = false;
         std::string fail(const std::string& m) {
             ok = false;
             return m;

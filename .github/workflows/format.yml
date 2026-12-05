@@ -1,6 +1,6 @@
 # The code style (.clang-format at the top of the repository): a pull request fails when a C++ file it adds or changes is not
 # formatted the way `clang-format -i <file>` would leave it. Only the files of the change are looked at; the whole tree was
-# formatted with clang-format 18, the version used here (ubuntu-24.04). Objective-C++ (.mm) is not checked.
+# formatted with clang-format 18, the version used here (ubuntu-24.04); Objective-C++ (.mm) included.
 name: format
 
 on:
@@ -37,10 +37,10 @@ jobs:
         run: |
           set -euo pipefail
           if [ -n "${BASE_SHA:-}" ]; then
-            files=$(git diff --name-only --diff-filter=AM "$BASE_SHA"...HEAD -- 'src/*.cpp' 'src/*.h' 'src_radio/*.cpp' 'src_radio/*.h' \
+            files=$(git diff --name-only --diff-filter=AM "$BASE_SHA"...HEAD -- 'src/*.cpp' 'src/*.h' 'src/*.mm' 'src_radio/*.cpp' 'src_radio/*.h' \
                     'src_audio_book/*.cpp' 'src_audio_book/*.h' 'tests/*.cpp' 'tests/*.h' 'fuzz/*.cpp' 'fuzz/*.h')
           else   # (started by hand: every file)
-            files=$(git ls-files 'src/*.cpp' 'src/*.h' 'src_radio/*.cpp' 'src_radio/*.h' 'src_audio_book/*.cpp' 'src_audio_book/*.h' \
+            files=$(git ls-files 'src/*.cpp' 'src/*.h' 'src/*.mm' 'src_radio/*.cpp' 'src_radio/*.h' 'src_audio_book/*.cpp' 'src_audio_book/*.h' \
                     'tests/*.cpp' 'tests/*.h' 'fuzz/*.cpp' 'fuzz/*.h')
           fi
           files=$(echo "$files" | grep -v '\.inc$' || true)

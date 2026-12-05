@@ -1,8 +1,8 @@
 # The layout of the C++ sources (clang-format 18). Format a file you changed with:  clang-format -i --style=file <file>
 # Comments are not reflowed and includes are not sorted (some headers depend on their order). A table laid out in columns can
 # keep its columns between  // clang-format off  and  // clang-format on .
-Language: Cpp
-Standard: c++17
+# The first block holds the style of both languages; the blocks after it add what is special to C++ and to Objective-C++
+# (media_session_mac.mm, the macOS Now Playing glue).
 BasedOnStyle: LLVM
 IndentWidth: 4
 ContinuationIndentWidth: 4
@@ -47,3 +47,13 @@ PPIndentWidth: -1
 IndentPPDirectives: None
 InsertNewlineAtEOF: true
 LineEnding: LF
+---
+Language: Cpp
+Standard: c++17
+---
+Language: ObjC
+Standard: c++17
+ObjCBlockIndentWidth: 4
+ObjCSpaceAfterProperty: true
+ObjCSpaceBeforeProtocolList: true
+ObjCBreakBeforeNestedBlockParam: false
