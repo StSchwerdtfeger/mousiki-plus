@@ -8603,7 +8603,7 @@ def scrobbling_overlay(binary, root, scripts):
         for _ in range(3):   # (from the Scrobble row of ListenBrainz up to LAST.FM)
             sess.send(b"\x1b[A", 0.2)
         sess.send(b"\r", 0.8)
-        if "built in" not in sess.text():
+        if "use your own instead" not in sess.text():   # (no key built into this build)
             check("no Last.fm API key" in sess.text(), "scrobbling: Last.fm without an API key says so")
         # an own API key: key, then secret; masked on the screen, kept in the file
         sess.send(b"\x1b[A", 0.3)   # (up from LAST.FM wraps to the last row: LAST.FM API KEY)

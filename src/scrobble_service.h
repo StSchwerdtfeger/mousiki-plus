@@ -32,7 +32,8 @@ class StopToken;
 namespace mousiki::scrobble {
 
 // The application's Last.fm API key and secret, when a build puts one in (cmake -DMOUSIKI_LASTFM_API_KEY=... -DMOUSIKI_LASTFM_API_SECRET=...,
-// see CONTRIBUTING.md). Empty: the user enters a key of their own in the overlay (free at https://www.last.fm/api/account/create).
+// see CONTRIBUTING.md). Empty: the user enters a key of their own in the overlay (https://www.last.fm/api/account/create; creating one
+// now needs a Last.fm Pro subscription).
 std::string builtin_api_key();
 std::string builtin_api_secret();
 

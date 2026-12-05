@@ -3728,7 +3728,8 @@ Settings -> GENERAL -> SCROBBLING -> Last.fm or ListenBrainz -> [ENTER] opens th
 LAST.FM: [[Header]] [ENTER] opens the Last.fm page in your browser: log in THERE and allow Mousiki (Mousiki
 never sees your password). The overlay notices it within seconds: "connected as <name>". No browser here
 (SSH)? Use the address or scan the QR code with the phone. 15 minutes time; [DEL] cancels. Last.fm needs an
-API key of the program: built in, or create your own (free) at last.fm/api/account/create and enter the API
+API key of the program: built in, or create your own at last.fm/api/account/create (Last.fm now asks for a
+Pro subscription for that) and enter the API
 key and shared secret in the row LAST.FM API KEY.
 LISTENBRAINZ: [[Header]] [ENTER], paste your user token (listenbrainz.org -> Settings -> User token) with
 [CTRL+v], [ENTER]: Mousiki checks it and shows "connected as <name>".
@@ -3903,10 +3904,10 @@ MilkDropFrameRate                  30
 MilkDropResolution                 480
 MilkDropWindowResolution           1280
 MilkDropPresetDuration             25
-MilkDropAuto                       false
-MilkDropAutoVideoWas               false
 )WIZ",
-R"WIZ(MilkDropShuffle                    true
+R"WIZ(MilkDropAuto                       false
+MilkDropAutoVideoWas               false
+MilkDropShuffle                    true
 MilkDropShuffleFavourites          false
 MilkDropHardCutSensitivity         20
 MilkDropHardCuts                   true
@@ -4105,10 +4106,10 @@ FadeIn                             false
 FadeOut                            false
 Crossfade                          false
 FadeLength                         4000
-FadeCurve                          0
-TrimSilence                        false
 )WIZ",
-R"WIZ(TrimThreshold                      -60
+R"WIZ(FadeCurve                          0
+TrimSilence                        false
+TrimThreshold                      -60
 NormalizeTargetLufs                -16
 NormalizeMaxBoostDb                9
 EqualizerEnabled                   false

@@ -153,7 +153,7 @@ std::vector<std::string> build(const State& st, const scrobble::View& v, const r
             tail = "[ENTER] use your own instead";
         } else {
             val = "none";
-            tail = "[ENTER] enter your own (Last.fm needs one)";
+            tail = "[ENTER] enter your own (needs Last.fm Pro)";
         }
         row(kRowApiKey, "LAST.FM API KEY", val, tail);
     }
@@ -178,6 +178,10 @@ std::vector<std::string> build(const State& st, const scrobble::View& v, const r
     } else {
         wrap(s.header, "How it works");
         wrap(s.text, "Last.fm: [ENTER] opens last.fm in your browser; you log in there and allow Mousiki. Mousiki never sees your password.");
+        if (!v.lf_has_key)   // (no key built into this build: the user needs an API account of their own)
+            wrap(s.legend,
+                 "Last.fm also needs an API key of the program: none is built into this build. Creating your own API account "
+                 "(last.fm/api/account/create) now needs a Last.fm Pro subscription; then enter it in LAST.FM API KEY.");
         wrap(s.text, "ListenBrainz: copy the user token from listenbrainz.org/settings and paste it here.");
         wrap(s.legend,
              "Sent once half a track (or 4 minutes) was heard: artist, title, album, length and when it played -- nothing else, only to the "
@@ -356,7 +360,7 @@ Action key(State& st, const scrobble::View& v, int k, bool arrow) {
             st.editing = 2;
             st.buffer.clear();
             st.key.clear();
-            st.status = "the API key of your Last.fm API account (last.fm/api/account/create)";
+            st.status = "the API key of your Last.fm API account (last.fm/api/account/create, needs Last.fm Pro)";
             return a;
         default: return a;
     }

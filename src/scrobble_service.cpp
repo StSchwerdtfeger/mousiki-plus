@@ -447,7 +447,8 @@ View Scrobbler::view() const {
 void Scrobbler::lastfm_connect() {
     std::lock_guard<std::mutex> lk(mu_);
     if (api_key_locked().empty() || api_secret_locked().empty()) {
-        lf_note_ = "no Last.fm API key in this build: enter one of your own in the row LAST.FM API KEY (free at last.fm/api/account/create)";
+        lf_note_ = "no Last.fm API key in this build: enter one of your own in the row LAST.FM API KEY (last.fm/api/account/create; Last.fm now asks for a Pro "
+                   "subscription to create one)";
         return;
     }
     lf_stage_ = 1;

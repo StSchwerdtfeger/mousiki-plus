@@ -172,8 +172,8 @@ target_include_directories(mousiki_core PUBLIC "${CMAKE_SOURCE_DIR}/src" "${MINI
 # so a release only has to change that one line.
 target_compile_definitions(mousiki_core PUBLIC MOUSIKI_VERSION="${PROJECT_VERSION}")
 
-# Scrobbling to Last.fm (src/scrobble_service.cpp) needs an API key of the application. A release build can put one in (free at
-# https://www.last.fm/api/account/create): set the environment variables MOUSIKI_LASTFM_API_KEY and MOUSIKI_LASTFM_API_SECRET (32 hex
+# Scrobbling to Last.fm (src/scrobble_service.cpp) needs an API key of the application. A release build can put one in (created at
+# https://www.last.fm/api/account/create, which now needs a Last.fm Pro subscription): set the environment variables MOUSIKI_LASTFM_API_KEY and MOUSIKI_LASTFM_API_SECRET (32 hex
 # digits each) before the first cmake run -- the release workflow takes them from the repository secrets LASTFM_API_KEY /
 # LASTFM_API_SECRET -- or pass -DMOUSIKI_LASTFM_API_KEY=... -DMOUSIKI_LASTFM_API_SECRET=... (the environment keeps them out of logged
 # command lines). Without one, each user enters a key of their own in the SCROBBLING overlay. (ListenBrainz needs nothing.)

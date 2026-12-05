@@ -22,3 +22,11 @@ updates:
     commit-message:
       prefix: "deps"
     open-pull-requests-limit: 3
+    # A new MAJOR version of the Android Gradle plugin needs a new major Gradle (AGP 9 asks for Gradle 9.6+): that is not a pull request
+    # to merge as it is, the wrapper (gradle-wrapper.jar, its checksum in remote-app.yml, distributionSha256Sum) has to move with it.
+    # Minor and patch updates of the plugin still come.
+    ignore:
+      - dependency-name: "com.android.application"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "com.android.tools.build:gradle"
+        update-types: ["version-update:semver-major"]
