@@ -173,6 +173,8 @@ This is the most common change, and it touches several places. The tests tell yo
   A scenario never needs a sound card or the network: `MOUSIKI_NULL_AUDIO=1` for anything that plays (GitHub's runners have no
   sound card), `UseLyrics=false` in its config when tracks play (else the lyrics are looked up online), and nothing that fetches.
   A part that needs ffmpeg checks `shutil.which("ffmpeg")` and prints `skipped:` without it (the Tests workflow has none).
+  Keys whose default differs on a Mac (ALT+L, ALT+C, ALT+V: SHIFT+j / q / d there) are set in the scenario's config. To see what
+  reached the player on another system, `MOUSIKI_KEY_LOG=<file>` appends every key it gets (code and screen) to that file.
 * Audio tests record the output (`MOUSIKI_AUDIO_TAP`) and measure it in samples (see `gapless_playback`, `audio_fades`).
 * **CI:** warnings fail the build on Linux (GCC), macOS (Clang) and Windows (MSVC `/WX`); build with `-DMOUSIKI_WERROR=ON` to see
   them before you push. A pull request also runs cppcheck and clang-tidy on itself and on its base commit: a finding the change

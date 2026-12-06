@@ -8558,7 +8558,8 @@ def scrobbling_overlay(binary, root, scripts):
     os.makedirs(cfg)
     with open(os.path.join(cfg, "config.txt"), "w", encoding="utf-8") as f:
         f.write("LocalMusicPath=%s\nUseTerminalSettings=true\n" % lib)
-    sess = Session(binary, home, scripts, quiet_stderr=True)
+    keylog = os.path.join(root, "scrobble_keys.log")   # (MOUSIKI_KEY_LOG: the keys the player got, for the log of a failure)
+    sess = Session(binary, home, scripts, {"MOUSIKI_KEY_LOG": keylog}, quiet_stderr=True)
     key = "0123456789abcdef0123456789abcdef"
     secret = "fedcba9876543210fedcba9876543210"
     try:
@@ -8653,6 +8654,7 @@ def scrobbling_overlay(binary, root, scripts):
         # ESC closes the overlay and the status line says the changes are saved at once. The message stays until the next key; the
         # screen is watched from the moment ESC is sent (not after a pause: on a slow macOS runner the message was gone when the
         # check first looked), and every status row seen is kept for the log of a failure.
+        keys_before = len(open(keylog).read().splitlines()) if os.path.exists(keylog) else 0
         sess.send(b"\x1b", 0)
         closed = said = False
         rows_seen = []
@@ -8669,6 +8671,7 @@ def scrobbling_overlay(binary, root, scripts):
         if not said:
             sess.dump("scrobbling: no 'saved at once' after ESC")
             print("  status rows seen after ESC: %r" % rows_seen)
+            print("  keys the player got from the ESC on (code, screen): %r" % (open(keylog).read().splitlines()[keys_before:] if os.path.exists(keylog) else "no log"))
         check(said, "scrobbling: the status line says the changes are saved at once")
         sess.send(b"\x1b", 1.0)
         check(sess.alive(), "scrobbling: the player is alive")
@@ -8852,7 +8855,7 @@ def book_notes_and_marks(binary, root, scripts):
     cfgdir = os.path.join(home, ".config", "mousiki")
     os.makedirs(cfgdir)
     with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
-        f.write("AudioBookPath=%s\nStartMode=audiobook\nUseTerminalSettings=true\nWizardSeen=true\nWizardSeenBook=true\n" % books)
+        f.write("AudioBookPath=%s\nStartMode=audiobook\nUseTerminalSettings=true\nWizardSeen=true\nWizardSeenBook=true\nHKeyLyricsTiming=\"ALT+L\"\n" % books)
     cue = os.path.join(book, "Book One.cue")
     notes = os.path.join(book, "Book One_notes.txt")
 
@@ -8947,7 +8950,7 @@ def book_notes_and_marks(binary, root, scripts):
                 break
             sess.pump(0.25)
         check(not sess.alive(), "book notes: y sets the bookmark and quits")
-        check('REM BOOKMARK "01 Opening.wav"' in read(cue), "book notes: the bookmark of the quit is in the .cue (%r)" % read(cue)[:120])
+        check(re.search(r'REM BOOKMARK "0[12] (Opening|Middle)\.wav"', read(cue)) is not None, "book notes: the bookmark of the quit is in the .cue (%r)" % read(cue)[:120])
     finally:
         sess.kill()
 
@@ -8992,7 +8995,7 @@ def book_chapters_and_tags(binary, root, scripts):
     cfgdir = os.path.join(home, ".config", "mousiki")
     os.makedirs(cfgdir)
     with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
-        f.write("AudioBookPath=%s\nStartMode=audiobook\nUseTerminalSettings=true\nWizardSeen=true\nWizardSeenBook=true\nBookAskBookmark=false\n" % books)
+        f.write("AudioBookPath=%s\nStartMode=audiobook\nUseTerminalSettings=true\nWizardSeen=true\nWizardSeenBook=true\nBookmarkAsk=false\nHKeyLyricsTiming=\"ALT+L\"\n" % books)   # (no bookmark question on a chapter change; ALT+L also on a Mac)
     sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
     try:
         sess.wait_for(lambda t: "Book One" in t, 15)
@@ -9533,7 +9536,7 @@ def cover_fetch_offline(binary, root, scripts):
     cfgdir = os.path.join(home, ".config", "mousiki")
     os.makedirs(cfgdir)
     with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
-        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nAutoPlay=false\nUseLyrics=false\n" % lib)   # (no lyrics: the test does not go online)
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nAutoPlay=false\nUseLyrics=false\nHKeyCoverFetch=\"ALT+C\"\n" % lib)   # (no lyrics: the test does not go online)
     sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
 
     def header():

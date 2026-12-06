@@ -1281,7 +1281,14 @@ void App::run_poll_terminal(TerminalIO& term, bool& gfx_shown) {
     // has a complete, valid buffer. This never blocks waiting for
     // more input: poll_key() is non-blocking and returns 0 the
     // moment nothing already-received is left to hand back.
+    // Tests only: MOUSIKI_KEY_LOG=<file> appends every key the loop gets (its code and the screen it went to) -- what a test on
+    // another system can show of the keys that really arrived.
+    static std::ofstream* key_log = [] {
+        const char* p = std::getenv("MOUSIKI_KEY_LOG");
+        return p && *p ? new std::ofstream(p, std::ios::app) : nullptr;
+    }();
     for (int key = term.poll_key(); key != 0; key = term.poll_key()) {
+        if (key_log) *key_log << key << " mode " << static_cast<int>(mode_) << std::endl;
         const bool in_settings = mode_ == Mode::Settings || mode_ == Mode::ColorEdit;
         if (in_settings) status_line_.clear(); // a message stays until the next key; then the "unsaved changes" note shows again
         last_input_ = std::chrono::steady_clock::now();
