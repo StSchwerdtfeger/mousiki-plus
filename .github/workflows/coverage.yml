@@ -29,10 +29,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg libsdl2-2.0-0 libgl1-mesa-dev libegl1-mesa-dev libegl1 libgl1-mesa-dri
-      - name: Build projectM and the presets (the same pinned, checksummed sources as setup.sh)
-        run: |
-          bash tools/milkdrop-unix.sh --cache "$RUNNER_TEMP/milkdrop" || echo "::warning::projectM was not built: the MilkDrop scenarios are skipped"
-
       - name: Install gcovr and pyte
         # (pinned: a report that changes by itself from one week to the next would hide what the code did)
         run: python3 -m pip install --break-system-packages "gcovr==8.3" "pyte==0.8.2"
@@ -46,6 +42,12 @@ jobs:
 
       - name: Build the tests and the player
         run: cmake --build build --target mousiki_tests mousiki --parallel 4
+
+      # next to the program (--exe-dir), not under ~/.local: every UI scenario runs the player with a home folder of its own, so only
+      # what lies beside the program (build/libprojectM-4*, build/milkdrop/presets) is found there
+      - name: Build projectM and the presets (the same pinned, checksummed sources as setup.sh)
+        run: |
+          bash tools/milkdrop-unix.sh --exe-dir "$GITHUB_WORKSPACE/build" --cache "$RUNNER_TEMP/milkdrop" || echo "::warning::projectM was not built: the MilkDrop scenarios are skipped"
 
       # The tests are run for their coverage only: a failure is reported by the Tests workflow, so it does not stop this report.
       - name: Run the unit tests

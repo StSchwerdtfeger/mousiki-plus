@@ -1242,7 +1242,7 @@ def karaoke_timing(binary, root, scripts):
         f.write("[00:00.50]First lyric line here\n[00:03.00]Second lyric line here\n[00:06.00]Third lyric line here\n")
     with open(os.path.join(home, ".config", "mousiki", "config.txt"), "w", encoding="utf-8") as f:
         f.write("LocalMusicPath=%s\nUseTerminalSettings=true\n" % lib)
-    sess = Session(binary, home, scripts)
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"})
     try:
         for _ in range(30):
             sess.pump(0.5)
@@ -2791,6 +2791,8 @@ def queue_search_colors(binary, root, scripts):
         if c is not None:
             check(c.fg == HEADER_FG and c.bg == CURSOR_BG, "queue search colours: a match under the cursor is in the header colour on the cursor's background (fg %s bg %s)" % (c.fg, c.bg))
         sess.send(b"\x1b[A", 0.6)   # the cursor goes to the row above: the match is a plain match again
+        # (a slow machine draws the move a moment later: wait until the match is off the cursor's background, at most 5 s)
+        sess.wait_for(lambda t: (cell_of("Beta Song") is not None and cell_of("Beta Song").bg != CURSOR_BG), 5)
         c = cell_of("Beta Song")
         a = cell_of("Alpha Song")
         if c is not None:
@@ -3157,7 +3159,7 @@ def video_fx_picker_picture(binary, root, scripts):
     cfg = os.path.join(home, ".config", "mousiki", "config.txt")
     with open(cfg, "w", encoding="utf-8") as f:
         f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nVideoMode=true\nHKeyVideo=Y\nWizardSeen=true\n" % lib)
-    sess = Session(binary, home, scripts, {"KITTY_WINDOW_ID": "1", "TERM": "xterm-kitty"}, quiet_stderr=True, gfx=True)
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1", "KITTY_WINDOW_ID": "1", "TERM": "xterm-kitty"}, quiet_stderr=True, gfx=True)
     PIC = b"i=7202,"
     def pic_after(mark, wait=8.0):
         end = time.time() + wait
@@ -8648,12 +8650,25 @@ def scrobbling_overlay(binary, root, scripts):
         sess.wait_for(lambda t: "your own" not in t, 10)
         data = json.load(open(path, encoding="utf-8"))
         check(not data.get("lastfm", {}).get("api_key") and not data.get("lastfm", {}).get("api_secret"), "scrobbling: y deletes the key from the file")
-        sess.send(b"\x1b", 0.8)
-        closed = sess.wait_for(lambda t: "LISTENBRAINZ" not in t, 10)   # (a busy machine draws a moment after the key)
+        # ESC closes the overlay and the status line says the changes are saved at once. The message stays until the next key; the
+        # screen is watched from the moment ESC is sent (not after a pause: on a slow macOS runner the message was gone when the
+        # check first looked), and every status row seen is kept for the log of a failure.
+        sess.send(b"\x1b", 0)
+        closed = said = False
+        rows_seen = []
+        end = time.time() + 10 * SLOW
+        while time.time() < end and not (closed and said):
+            t = sess.text()
+            closed = closed or "LISTENBRAINZ" not in t
+            said = said or "saved at once" in t
+            last = sess.screen.display[ROWS - 1].rstrip()
+            if not rows_seen or rows_seen[-1] != last:
+                rows_seen.append(last)
+            sess.pump(0.05)
         check(closed, "scrobbling: ESC closes the overlay")
-        said = sess.wait_for(lambda t: "saved at once" in t, 10)
         if not said:
             sess.dump("scrobbling: no 'saved at once' after ESC")
+            print("  status rows seen after ESC: %r" % rows_seen)
         check(said, "scrobbling: the status line says the changes are saved at once")
         sess.send(b"\x1b", 1.0)
         check(sess.alive(), "scrobbling: the player is alive")
