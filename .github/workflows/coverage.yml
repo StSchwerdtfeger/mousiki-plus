@@ -19,7 +19,7 @@ permissions:
 jobs:
   coverage:
     runs-on: ubuntu-24.04
-    timeout-minutes: 150
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
 
@@ -54,9 +54,10 @@ jobs:
         run: ./build/mousiki_tests > unit.log 2>&1 || echo "::warning::unit tests failed (see the Tests workflow)"
       - name: Run the UI smoke test
         env:
-          MOUSIKI_SMOKE_JOBS: "2"
+          MOUSIKI_SMOKE_JOBS: "1"         # (one scenario at a time: the build without optimisation and MilkDrop drawn in software
+                                          # on a 2-core runner starved each other with two -- about an hour)
           MOUSIKI_SMOKE_SOFT_KILL: "1"   # (the player ends the normal way after each scenario: only then are its coverage files written)
-          MOUSIKI_SMOKE_LIMIT: "5400"    # (the build without optimisation is slower)
+          MOUSIKI_SMOKE_LIMIT: "7200"    # (the build without optimisation is slower; one scenario at a time)
           MOUSIKI_SMOKE_SCENARIO_LIMIT: "1200"
         run: python3 tests/ui_smoke.py build/mousiki --scripts scripts > ui.log 2>&1 || echo "::warning::UI smoke test failed (see the Tests workflow)"
 

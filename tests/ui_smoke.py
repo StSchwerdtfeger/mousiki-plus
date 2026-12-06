@@ -492,11 +492,18 @@ def radio_settings_preview(binary, root, scripts):
         f.write("LocalMusicPath=%s\nStartMode=radio\nWizardSeen=true\n" % os.path.join(root, "music"))
     sess = Session(binary, home, scripts, {"MOUSIKI_RADIO_NULL": "1"})
 
+    def lit():   # the highlighted row (its value is drawn in reverse video, columns 30-60; the preview box on the right has reverse cells of its own)
+        return next((l for y, l in enumerate(sess.screen.display) if ":" in l and any(c.reverse for x, c in sess.screen.buffer[y].items() if 30 <= x < 60)), "")
+
     def goto(label, down=True):
+        # One key at a time, and the next only when the highlight has moved: a slow machine (the coverage build) drew the rows later than
+        # the keys came, so keys sent on a timer went past the row.
         for _ in range(90):
-            if any(label in l and ("< " in l or "[ENTER]" in l) for l in sess.screen.display):
+            now = lit()
+            if label in now:
                 return True
-            sess.send(b"\x1b[B" if down else b"\x1b[A", 0.1)
+            sess.send(b"\x1b[B" if down else b"\x1b[A", 0)
+            sess.wait_for(lambda t: lit() != now, 3, 0.05)
         return False
 
     def has(*words):
@@ -515,7 +522,12 @@ def radio_settings_preview(binary, root, scripts):
         check(has("Preview: Playback"), "radio settings preview: the first row (Playback) has its play-mode box")
         check(goto("Use Terminal Settings") and sess.wait_for(lambda t: "DESCRIPTION" in t and "leaves the terminal as it is" in t, 4), "radio settings preview: Use Terminal Settings shows its description")
         check(goto("Latin Macrons") and sess.wait_for(lambda t: "Preview: Latin Macrons" in t and "Long vowels of kana" in t, 4), "radio settings preview: Latin Macrons shows the examples")
-        check(goto("Marquee") and sess.wait_for(lambda t: "Preview: Marquee" in t and "Marquee " in t and "Meowsome" in t, 4), "radio settings preview: Marquee shows a scrolling title")
+        # the station line of the preview scrolls: it is not the same a moment later (the whole name is in view only now and then)
+        station = lambda: next((l.split("Station:", 1)[1] for l in sess.screen.display if "Station:" in l), "")
+        okm = goto("Marquee") and sess.wait_for(lambda t: "Preview: Marquee" in t and station() != "", 4)
+        first = station()
+        okm = okm and sess.wait_for(lambda t: station() not in ("", first), 5)
+        check(okm, "radio settings preview: Marquee shows a scrolling title (%r)" % station()[:40])
         sess.send(b"\t", 1.0)                      # ANIMA/VIZ
         sess.pump(0.6)
         check(goto("Main UI Pane Style") and sess.wait_for(lambda t: "Preview: Main UI Pane Style" in t and "station info" in t, 4), "radio settings preview: Main UI Pane Style shows the frame of the pane")
@@ -5248,11 +5260,15 @@ def video_fx_list_frozen(binary, root, scripts):
         sess.send("s", 1.2)
         sess.send(b"\t", 0.5)
         sess.send(b"\t", 0.8)
-        for _ in range(70):   # down to the Video Effect row
-            ys = [y for y, l in enumerate(sess.screen.display) if "Video Effect" in l and "Preview:" not in l and ":" in l]
-            if ys and any(c.reverse for c in sess.screen.buffer[ys[0]].values()):
+        def lit_row():   # the row whose value is drawn in reverse video
+            return next((l for y, l in enumerate(sess.screen.display) if ":" in l and "Preview:" not in l
+                         and any(c.reverse for x, c in sess.screen.buffer[y].items() if 25 <= x < 70)), "")
+        for _ in range(70):   # down to the Video Effect row, one key at a time (the next only when the highlight moved: a slow machine lags)
+            now = lit_row()
+            if "Video Effect " in now and "Toggle" not in now:
                 break
-            sess.send(b"\x1b[B", 0.15)
+            sess.send(b"\x1b[B", 0)
+            sess.wait_for(lambda t: lit_row() != now, 3, 0.05)
         sess.send(b"\r", 2.5)
         check("VIDEO EFFECT" in sess.text(), "effect list: it opens from Settings")
         check(settle_pic(sess, 7201, 40, 15), "effect list in Settings: the preview is a picture (%s)" % sess.pics.get(7201))
@@ -9704,11 +9720,20 @@ def radio_overlays_and_keys(binary, root, scripts):
                 closes(word, what)
         # the console: a command
         if opens("C", "CONSOLE / LOGS", "the console"):
+            sess.send(b"\t", 0.5)   # (TAB: the log -> STATUS MESSAGES -> COMMAND LINE)
             sess.send(b"\t", 0.5)
+            check(sess.wait_for(lambda t: "COMMAND LINE \u25c0" in t, 5), "radio console: TAB twice gives the command line the keys")
             sess.send("volume 40", 0.5)
             sess.send(b"\r", 1.5)
-            check(sess.wait_for(lambda t: "40" in t, 5), "radio console: a command is run (volume 40)")
+            check(sess.wait_for(lambda t: "volume 70% -> 40%" in t, 5), "radio console: the command runs and answers (volume 70% -> 40%)")
             closes("CONSOLE / LOGS", "the console")
+            check(sess.wait_for(lambda t: re.search(r"VOLUME:.*\b40%", t) is not None, 5), "radio console: the volume is 40 % afterwards")
+            sess.send("+", 0.4)
+            sess.send("+", 0.4)
+            sess.send("+", 0.4)
+            sess.send("+", 0.4)
+            sess.send("+", 0.4)
+            sess.send("+", 0.4)   # (back to 70 % for the volume check below)
         # the help wizard: a chapter on
         if opens("W", "HELP WIZARD", "the help wizard"):
             first = sess.text()
