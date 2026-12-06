@@ -168,8 +168,11 @@ This is the most common change, and it touches several places. The tests tell yo
 * Unit tests are plain functions: `TEST(my_thing) { CHECK_EQ(a, b); }` in any `tests/test_*.cpp`. `mt::TempHome home;` gives an
   empty config folder. Test pure logic (parsers, curves, settings) there; a function that needs a terminal belongs in the smoke test.
 * `tests/ui_smoke.py` runs the real program in a pseudo terminal. A scenario is a function (`def my_scenario(binary, root, scripts)`)
-  registered in `run_scenario()` and `SCENARIOS`; `check(condition, "what is true")` records a result. Use `sess.send(keys, wait)`,
+  listed in `SCENARIOS` (`run_scenario()` calls it by its name); `check(condition, "what is true")` records a result. Use `sess.send(keys, wait)`,
   `sess.text()`, `sess.screen.display`, `sess.wait_for(lambda t: ...)`. A flaky wait is a bug in the test: wait for the real row.
+  A scenario never needs a sound card or the network: `MOUSIKI_NULL_AUDIO=1` for anything that plays (GitHub's runners have no
+  sound card), `UseLyrics=false` in its config when tracks play (else the lyrics are looked up online), and nothing that fetches.
+  A part that needs ffmpeg checks `shutil.which("ffmpeg")` and prints `skipped:` without it (the Tests workflow has none).
 * Audio tests record the output (`MOUSIKI_AUDIO_TAP`) and measure it in samples (see `gapless_playback`, `audio_fades`).
 * **CI:** warnings fail the build on Linux (GCC), macOS (Clang) and Windows (MSVC `/WX`); build with `-DMOUSIKI_WERROR=ON` to see
   them before you push. A pull request also runs cppcheck and clang-tidy on itself and on its base commit: a finding the change

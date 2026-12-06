@@ -1954,11 +1954,17 @@ void App::book_poll() {
     if (!has_track_) book_->meta_path.clear();
     // a chapter that was started "at" a time: once it is loaded, go there
     if (book_->seek_pending) {
+        const bool too_long = std::chrono::steady_clock::now() - book_->seek_at > std::chrono::seconds(20);
         if (has_track_ && current_.is_local && path_utf8(current_.path) == book_->seek_file && !load_in_progress_.load()) {
             player_.seek_relative(book_->seek_sec - player_.poll_elapsed());
-            book_->seek_pending = false;
-            book_->prev_elapsed = book_->seek_sec;
-        } else if (std::chrono::steady_clock::now() - book_->seek_at > std::chrono::seconds(20)) book_->seek_pending = false;
+            // Done only when the player is there: right after the start it may not know the chapter's length yet (no ffprobe: a
+            // WAV or MP3 read by the program itself) and clamps the seek to the little it has room for; a moment later it has
+            // more decoded, and the next pass gets there (before, the point to resume from was lost: the chapter began at 0:00).
+            if (std::abs(player_.poll_elapsed() - book_->seek_sec) < 1.0 || too_long) {
+                book_->seek_pending = false;
+                book_->prev_elapsed = player_.poll_elapsed();
+            }
+        } else if (too_long) book_->seek_pending = false;
     }
     book_part_tick();
     book_notes_follow();

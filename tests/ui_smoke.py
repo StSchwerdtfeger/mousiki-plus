@@ -8838,7 +8838,761 @@ def run_scenario(name, binary, root, scripts):
         globals()[name](binary, root, scripts)
 
 
-SCENARIOS = ["cover_look_keys", "cover_options_flow", "milkdrop_menu_flow", "video_settings_menu", "meta_style_overlay", "meta_editor_flow", "playlist_editor_flow", "sleep_timer_overlay", "equalizer_presets", "narrow80", "narrow100", "main", "read_lyrics_play", "karaoke_timing", "book_speed_and_devices", "paging_and_translit_row",
+def book_notes_and_marks(binary, root, scripts):
+    """Audio book: a bookmark (SHIFT+b), a note written in the field (SHIFT+n, CTRL+SHIFT+s), the notes overlay (SHIFT+l: a new
+    note, sorting, export, delete and undo, import, show in the field), the time stamps overlay (SHIFT+k), the question about a
+    bookmark before quitting; then a second start: the bookmark's chapter offers where to resume, and the reading history (H)
+    lists the chapter that played. Everything the book keeps goes into its own folder (<book>.cue, <book>_notes.txt)."""
+    home = os.path.join(root, "bnm_home")
+    books = os.path.join(root, "bnm_books")
+    book = os.path.join(books, "Book One")
+    make_wav(os.path.join(book, "01 Opening.wav"), 60)
+    make_wav(os.path.join(book, "02 Middle.wav"), 60)
+    make_wav(os.path.join(books, "Book Two", "01 Start.wav"), 30)
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
+        f.write("AudioBookPath=%s\nStartMode=audiobook\nUseTerminalSettings=true\nWizardSeen=true\nWizardSeenBook=true\n" % books)
+    cue = os.path.join(book, "Book One.cue")
+    notes = os.path.join(book, "Book One_notes.txt")
+
+    def read(p):
+        return open(p, encoding="utf-8").read() if os.path.exists(p) else ""
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+    try:
+        check(sess.wait_for(lambda t: "Book One" in t and "Book Two" in t, 15), "book notes: the two books are listed")
+        sess.send(b"\r", 1.0)   # open the book: its chapters
+        check(sess.wait_for(lambda t: "01 Opening" in t and "02 Middle" in t, 8), "book notes: ENTER opens the book (its chapters)")
+        sess.send(b"\r", 1.0)   # play the first chapter
+        check(sess.wait_for(lambda t: "Heard" in t and "1/2 01 Opening" in t, 10), "book notes: ENTER plays the first chapter")
+        sess.pump(2.5)          # (a moment of listening: the bookmark and the note get a time after 0:00)
+
+        # SHIFT+b: a bookmark where one is, written into the book's .cue at once
+        sess.send("B", 1.0)
+        check(sess.wait_for(lambda t: 'REM BOOKMARK "01 Opening.wav"' in read(cue), 5), "book notes: SHIFT+b writes the bookmark into the book's .cue (%r)" % read(cue)[:120])
+
+        # SHIFT+n: a note in the field (title, a line), CTRL+SHIFT+s saves it into <book>_notes.txt and shows it
+        sess.send("N", 1.0)
+        check(sess.wait_for(lambda t: "NEW NOTE" in t and "Title:" in t, 5), "book notes: SHIFT+n opens a new note in the field")
+        sess.send("Where it starts", 0.4)
+        sess.send(b"\r", 0.3)
+        sess.send("the first line of the note", 0.6)
+        sess.send(b"\x1b[115;6u", 1.0)   # CTRL+SHIFT+s
+        check(sess.wait_for(lambda t: "Where it starts" in read(notes) and "the first line of the note" in read(notes), 5),
+              "book notes: CTRL+SHIFT+s saves the note into the book's notes file (%r)" % read(notes)[:120])
+        check(sess.wait_for(lambda t: "Where it starts" in t and "[.] away" in t, 5), "book notes: the saved note is shown in the field")
+        sess.send(".", 1.0)
+        check(sess.wait_for(lambda t: "[.] away" not in t and "Book      : Book One" in t, 5), "book notes: '.' puts the note away (the book's info comes back)")
+
+        # SHIFT+l: the notes overlay
+        sess.send("L", 1.2)
+        check(sess.wait_for(lambda t: "Book notes - Book One" in t and "1 note" in t, 5), "book notes: SHIFT+l opens the notes overlay with the note")
+        sess.send("n", 1.0)   # a second note, written in the overlay
+        check(sess.wait_for(lambda t: "THE NOTE (typing)" in t, 5), "book notes: n writes a new note in the overlay")
+        sess.send("Second thought", 0.5)
+        sess.send(b"\x1b[115;6u", 1.0)
+        check(sess.wait_for(lambda t: "2 notes" in t and "note saved: Second thought" in t, 5), "book notes: the second note is saved (2 notes)")
+        sess.send("T", 0.8)
+        check(sess.wait_for(lambda t: "sorted by the last edit" in t, 5), "book notes: SHIFT+t sorts by the last edit")
+        sess.send("T", 0.8)
+        # SHIFT+e: export (the path is offered; ENTER writes it)
+        sess.send("E", 1.0)
+        check(sess.wait_for(lambda t: "Export to:" in t, 5), "book notes: SHIFT+e asks where to export")
+        sess.send(b"\r", 1.2)
+        export = os.path.join(book, "notes", "Book One_notes_export.txt")
+        check(sess.wait_for(lambda t: "exported 2 notes" in t, 5) and "Second thought" in read(export) and "Where it starts" in read(export),
+              "book notes: ENTER exports both notes (%r)" % read(export)[:100])
+        # x: delete (asks), CTRL+SHIFT+u brings it back
+        sess.send("x", 0.8)
+        check(sess.wait_for(lambda t: "Delete this note?" in t, 5), "book notes: x asks before deleting a note")
+        sess.send("y", 1.0)
+        check(sess.wait_for(lambda t: "1 note " in t and "note deleted" in t, 5), "book notes: y deletes it (1 note left)")
+        sess.send(b"\x1b[117;6u", 1.0)   # CTRL+SHIFT+u
+        check(sess.wait_for(lambda t: "2 notes" in t, 5), "book notes: CTRL+SHIFT+u brings the note back")
+        # delete one for good, then import it again from the export (only new ones come in)
+        sess.send("x", 0.8)
+        sess.send("y", 1.0)
+        sess.wait_for(lambda t: "1 note " in t, 5)
+        sess.send("I", 1.0)
+        check(sess.wait_for(lambda t: "Import from:" in t, 5), "book notes: SHIFT+i asks what to import")
+        sess.send(b"\r", 1.2)
+        check(sess.wait_for(lambda t: "imported 1 new note (1 already there)" in t and "2 notes" in t, 5),
+              "book notes: the import brings back only the missing note (%s)" % [l.strip() for l in sess.screen.display if "import" in l][:1])
+        # f: the highlighted note in the field
+        sess.send("f", 1.2)
+        check(sess.wait_for(lambda t: "Book notes - Book One" not in t and "[.] away" in t, 5), "book notes: f shows the note in the field (the overlay closes)")
+        sess.send(".", 0.8)
+
+        # SHIFT+k: the time stamps of every book (the bookmark, the note, the auto-mark)
+        sess.send("K", 1.2)
+        check(sess.wait_for(lambda t: "Time stamps" in t and "Bookmark" in t and "Note" in t, 5), "book notes: SHIFT+k lists the bookmark and the notes")
+        sess.send("T", 0.8)
+        check(sess.wait_for(lambda t: "sorted by book" in t, 5), "book notes: SHIFT+t in the time stamps sorts by book")
+        sess.send(b"\x1b", 1.0)
+        check(sess.wait_for(lambda t: "Time stamps" not in t, 5), "book notes: ESC closes the time stamps")
+
+        # d in the chapter pane: the chapter's bookmark goes (asks first)
+        sess.send("d", 1.0)
+        check(sess.wait_for(lambda t: "Delete this bookmark?" in t, 5), "book notes: d on the chapter asks before deleting its bookmark")
+        sess.send("y", 1.0)
+        check(sess.wait_for(lambda t: "REM BOOKMARK" not in read(cue), 5), "book notes: y deletes the bookmark from the .cue (%r)" % read(cue)[:120])
+
+        # q: the bookmark question comes first; y sets it and quits
+        sess.pump(2.0)
+        sess.send("q", 1.2)
+        check(sess.wait_for(lambda t: "Set a bookmark here?" in t and "Quitting Mousiki" in t, 5), "book notes: quitting asks about a bookmark first")
+        sess.send("y", 1.5)
+        for _ in range(20):
+            if not sess.alive():
+                break
+            sess.pump(0.25)
+        check(not sess.alive(), "book notes: y sets the bookmark and quits")
+        check('REM BOOKMARK "01 Opening.wav"' in read(cue), "book notes: the bookmark of the quit is in the .cue (%r)" % read(cue)[:120])
+    finally:
+        sess.kill()
+
+    # a second start: the bookmark's chapter offers where to resume; the history has the chapter that played
+    with open(cue, "w", encoding="utf-8") as f:
+        f.write('REM BOOKMARK "02 Middle.wav" 25.0 1796530020\n')
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+    try:
+        sess.wait_for(lambda t: "Book One" in t, 15)
+        sess.send(b"\r", 1.0)
+        sess.wait_for(lambda t: "02 Middle" in t, 8)
+        sess.send(b"\x1b[B", 0.5)
+        sess.send(b"\r", 1.2)
+        check(sess.wait_for(lambda t: "Resume" in t and "bookmark at 00:25" in t and "10 seconds before" in t, 5), "book resume: the chapter with the bookmark offers where to resume")
+        sess.send(b"\x1b[B", 0.4)   # 10 seconds before
+        sess.send(b"\r", 1.5)
+        check(sess.wait_for(lambda t: "2/2 02 Middle" in t and "Resume" not in t, 8), "book resume: the choice plays the chapter")
+        heard = sess.wait_for(lambda t: re.search(r"Heard     : 01:1[5-9]|Heard     : 01:2", t) is not None, 8)
+        check(heard, "book resume: it plays from 10 seconds before the bookmark (%s)" % [l.strip() for l in sess.screen.display if "Heard" in l][:1])
+        sess.send("H", 1.2)
+        check(sess.wait_for(lambda t: "READING HISTORY" in t and "01 Opening" in t and "Book One" in t, 5), "book history: H lists the chapter played before")
+        for tab, word in (("2", "TOP CHAPTERS"), ("3", "TOP BOOKS"), ("4", "HABITS"), ("1", "HISTORY")):
+            sess.send(tab, 0.8)
+            check(sess.wait_for(lambda t: "[%s]" % word in t, 5), "book history: %s opens the tab %s" % (tab, word))
+        sess.send(b"\x1b", 1.0)
+        check(sess.wait_for(lambda t: "READING HISTORY" not in t, 5), "book history: ESC closes it")
+        check(sess.alive(), "book notes: the player is alive")
+    finally:
+        sess.kill()
+
+
+def book_chapters_and_tags(binary, root, scripts):
+    """Audio book: the chapter marks overlay (ALT+L: a mark where one listens, a title, a mark typed by time, the cut into chapter
+    files with ffmpeg, the original kept), the book's tag editor (M: a book-wide row saved to every chapter), the library overlay
+    (SHIFT+s), the play mode of a book (on / repeat / stop), the next and the previous chapter and seeking."""
+    import shutil
+    home = os.path.join(root, "bct_home")
+    books = os.path.join(root, "bct_books")
+    book = os.path.join(books, "Book One")
+    make_wav(os.path.join(book, "01 Opening.wav"), 60)
+    make_wav(os.path.join(book, "02 Middle.wav"), 60)
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
+        f.write("AudioBookPath=%s\nStartMode=audiobook\nUseTerminalSettings=true\nWizardSeen=true\nWizardSeenBook=true\nBookAskBookmark=false\n" % books)
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+    try:
+        sess.wait_for(lambda t: "Book One" in t, 15)
+        sess.send(b"\r", 1.0)
+        sess.wait_for(lambda t: "02 Middle" in t, 8)
+        sess.send(b"\r", 1.2)   # the first chapter plays
+        check(sess.wait_for(lambda t: "1/2 01 Opening" in t, 10), "book chapters: the first chapter plays")
+        # the next / previous chapter, seeking, the play mode
+        sess.send("n", 1.2)
+        check(sess.wait_for(lambda t: "2/2 02 Middle" in t, 6), "book chapters: n plays the next chapter")
+        sess.send("b", 1.2)
+        check(sess.wait_for(lambda t: "1/2 01 Opening" in t, 6), "book chapters: b plays the previous chapter")
+        sess.send(b"\x1b[C", 0.6)
+        sess.send(b"\x1b[C", 1.0)
+        check(sess.wait_for(lambda t: re.search(r"Heard     : 00:(1\d|2\d)", t) is not None, 5),
+              "book chapters: RIGHT seeks forward (%s)" % [l.strip() for l in sess.screen.display if "Heard" in l][:1])
+        def mode_box():   # the box right of the speed: L (on to the next chapter), R (repeat the chapter), O (stop after it)
+            m = re.search(r"\d\.\d+x\s*\u2502+\s*([A-Z])\s*\u2502", sess.screen.display[24])
+            return m.group(1) if m else ""
+        seen = [mode_box()]
+        for _ in range(3):
+            sess.send("m", 0.8)
+            seen.append(mode_box())
+        check(seen == ["L", "R", "O", "L"], "book chapters: m cycles the book's three play modes (%s)" % seen)
+        sess.send(b"\x1b[D", 0.6)   # back a little: the marks below come after 0:00
+
+        # ALT+L: chapter marks of the file that plays
+        sess.send(b"\x1bl", 1.2)
+        check(sess.wait_for(lambda t: "Chapter marks - 01 Opening.wav" in t and "no chapter marks yet" in t, 5), "book chapters: ALT+L opens the chapter marks")
+        sess.pump(1.0)
+        sess.send("m", 1.0)
+        check(sess.wait_for(lambda t: "chapter mark set at" in t and "2 chapters when cut" in t, 5), "book chapters: m sets a mark where it plays")
+        sess.send("r", 0.8)
+        check(sess.wait_for(lambda t: "Title: Chapter 2" in t, 5), "book chapters: r edits the title of the mark")
+        sess.send(b"\x15", 0.3)   # (CTRL+u: the line empty)
+        for _ in range(12):
+            sess.send(b"\x7f", 0.05)
+        sess.send("The Turn", 0.4)
+        sess.send(b"\r", 1.0)
+        check(sess.wait_for(lambda t: "The Turn" in t, 5), "book chapters: the mark has the new title")
+        sess.send("a", 0.8)
+        check(sess.wait_for(lambda t: "New mark at (h:mm:ss):" in t, 5), "book chapters: a asks for the time of a new mark")
+        for _ in range(10):
+            sess.send(b"\x7f", 0.05)
+        sess.send("0:00:45", 0.4)
+        sess.send(b"\r", 1.0)
+        sess.send(b"\r", 1.0)   # (then its title: ENTER keeps "Chapter 3")
+        check(sess.wait_for(lambda t: "3 chapters when cut" in t and "0:00:45" in t, 5), "book chapters: the typed mark is added (3 chapters)")
+        if shutil.which("ffmpeg") is None:
+            print("  skipped: book chapters, the cut (ffmpeg is not installed on this machine)")
+            sess.send(b"\x1b", 1.0)
+        else:
+            sess.send("c", 1.0)
+            check(sess.wait_for(lambda t: "Cut into 3 chapters?" in t, 5), "book chapters: c asks before cutting")
+            sess.send("y", 1.0)
+            files = lambda: sorted(f for f in os.listdir(book) if f.endswith(".wav"))
+            cut = sess.wait_for(lambda t: len(files()) == 4, 20)
+            check(cut, "book chapters: the cut makes three chapter files of the first (%s)" % files())
+            check(any("The Turn" in f for f in files()), "book chapters: a cut file is named after the mark's title (%s)" % files())
+            sess.wait_for(lambda t: "4 chapters" in t, 10)
+            check("4 chapters" in sess.text(), "book chapters: the book now has 4 chapters")
+            backups = [f for dp, dn, fn in os.walk(root) for f in fn if "01 Opening" in f and not f.endswith(".wav")]
+            check(len(backups) >= 1 or os.path.exists(os.path.join(book, "01 Opening.wav")), "book chapters: the original is kept (%s)" % backups[:3])
+            if "Chapter marks" in sess.text():
+                sess.send(b"\x1b", 1.0)
+
+        # M: the tag editor of the book; a book-wide row saved to every chapter
+        before = {f: os.path.getmtime(os.path.join(book, f)) for f in os.listdir(book) if f.endswith(".wav")}
+        sess.send("M", 1.2)
+        check(sess.wait_for(lambda t: "Book tags" in t and "Book title" in t, 5), "book tags: M opens the book's tag editor")
+        sess.send(b"\x1b[B", 0.4)
+        sess.send(b"\r", 0.8)
+        check(sess.wait_for(lambda t: "Type the text" in t, 5), "book tags: ENTER edits the row")
+        sess.send("The Long Book", 0.4)
+        sess.send(b"\r", 0.8)
+        check(sess.wait_for(lambda t: "The Long Book" in t, 5), "book tags: the typed title is in the row")
+        sess.send("a", 3.0)
+        changed = lambda: [f for f in before if os.path.exists(os.path.join(book, f)) and os.path.getmtime(os.path.join(book, f)) != before[f]]
+        if shutil.which("ffmpeg") is None:   # (ffmpeg writes the tags)
+            print("  skipped: book tags, writing them (ffmpeg is not installed on this machine)")
+        else:
+            check(sess.wait_for(lambda t: len(changed()) == len(before), 15), "book tags: a writes the book-wide rows into every chapter (%d of %d)" % (len(changed()), len(before)))
+        sess.send(b"\x1b", 1.0)
+        check(sess.wait_for(lambda t: "Book tags" not in t, 5), "book tags: ESC closes the editor")
+
+        # SHIFT+s: the library overlay (books with their chapters)
+        sess.send("S", 1.2)
+        check(sess.wait_for(lambda t: "AUDIO BOOKS" in t and "Book One" in t and "[f] Book to the chapter pane" in t, 5), "book library: SHIFT+s opens the library overlay")
+        sess.send("/", 0.5)
+        sess.send("Middle", 1.0)
+        check(sess.wait_for(lambda t: "02 Middle" in t, 5), "book library: the search finds the chapter")
+        sess.send(b"\x1b", 0.6)
+        sess.send(b"\x1b", 1.0)
+        check(sess.wait_for(lambda t: "[f] Book to the chapter pane" not in t, 5), "book library: ESC closes it")
+        check(sess.alive(), "book chapters: the player is alive")
+    finally:
+        sess.kill()
+
+
+def library_report_and_history(binary, root, scripts):
+    """MESSY LIBRARY? (Settings -> GENERAL): the library report (the duplicate counts, w writes it to a file), the clean-up of
+    duplicates (a mark, m, the word MOVE: the file is set aside in a folder inside the library, nothing deleted; u puts it back;
+    r lets a group rest), then the listening history (H) of the music player with its four tabs."""
+    home = os.path.join(root, "lrh_home")
+    lib = os.path.join(root, "lrh_music")
+    single = os.path.join(lib, "Artist A", "Singles", "Song One.wav")
+    album = os.path.join(lib, "Artist A", "Album X", "01 Song One.wav")
+    make_tagged_wav(album, 20, [("INAM", "Song One"), ("IART", "Artist A"), ("IPRD", "Album X")])
+    make_tagged_wav(single, 20, [("INAM", "Song One"), ("IART", "Artist A"), ("IPRD", "Singles")])
+    make_tagged_wav(os.path.join(lib, "Artist B", "Other", "01 Different.wav"), 15, [("INAM", "Different"), ("IART", "Artist B"), ("IPRD", "Other")])
+    make_wav(os.path.join(lib, "Loose", "untagged.wav"), 5)
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nAutoPlay=false\nUseLyrics=false\n" % lib)   # (no lyrics: the test does not go online)
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+
+    def open_row(label):   # Settings -> GENERAL, down to the row (it is lit), ENTER
+        sess.send("s", 1.2)
+        sess.wait_for(lambda t: "Switch tab" in t, 8)
+        sess.send(b"\t", 1.0)
+        sess.wait_for(lambda t: "[GENERAL]" in t, 5)
+        for _ in range(120):
+            ys = [y for y, l in enumerate(sess.screen.display) if label in l and ":" in l]
+            if ys and any(c.reverse for c in sess.screen.buffer[ys[0]].values()):
+                break
+            sess.send(b"\x1b[B", 0.12)
+        sess.send(b"\r", 1.5)
+    try:
+        sess.wait_for(lambda t: "Artist A" in t or "Song One" in t, 15)
+        open_row("Library Report")
+        opened = sess.wait_for(lambda t: "MESSY LIBRARY?  --  REPORT" in t and "Files looked at: 4" in t, 15)
+        if not opened:
+            sess.dump("library report did not open")
+        check(opened, "library report: it opens and has looked at the 4 files")
+        check(re.search(r"same song, other file \(name \+ length\) \.+ 1 groups", sess.text()) is not None, "library report: the single and the album track are one group")
+        sess.send("w", 1.5)
+        written = sess.wait_for(lambda t: "written: " in t, 5)
+        hist = os.path.join(home, ".cache", "mousiki", "history")
+        reps = [os.path.join(hist, f) for f in os.listdir(hist) if f.startswith("library_report_")] if os.path.isdir(hist) else []
+        check(written and len(reps) == 1 and "Song One" in open(reps[0], encoding="utf-8").read(), "library report: w writes the report to a .txt file (%s)" % reps)
+
+        # the clean-up: mark the copy, m, MOVE
+        sess.send("d", 1.5)
+        check(sess.wait_for(lambda t: "group 1 of 1" in t and "marked to be set aside: 0" in t, 5), "duplicates: d opens the clean-up with the group")
+        sess.send(" ", 0.8)
+        check(sess.wait_for(lambda t: "marked to be set aside: 1" in t, 5), "duplicates: SPACE marks a file")
+        sess.send(" ", 0.6)
+        sess.send(b"\x1b[B", 0.4)
+        sess.send(" ", 0.6)
+        sess.send(b"\x1b[A", 0.4)
+        sess.send(" ", 0.8)   # (both marked: m must refuse to set aside every file of a group)
+        if "marked to be set aside: 2" in sess.text():
+            sess.send("m", 1.0)
+            check(sess.wait_for(lambda t: "SET ASIDE" not in t or "stay" in t.lower(), 5), "duplicates: m with every file marked does not ask to move them all")
+            sess.send(b"\x1b", 0.6) if "Type the word MOVE" in sess.text() else None
+        sess.send("x", 0.8)   # unmark all
+        check(sess.wait_for(lambda t: "marked to be set aside: 0" in t, 5), "duplicates: x unmarks all")
+        sess.send(" ", 0.8)
+        sess.send("m", 1.2)
+        check(sess.wait_for(lambda t: "SET ASIDE 1 FILE?" in t and "Type the word MOVE" in t, 5), "duplicates: m asks for the word MOVE")
+        sess.send("MOVE", 0.5)
+        sess.send(b"\r", 2.0)
+        aside = os.path.join(lib, "Artist A")
+        moved = lambda: not os.path.exists(single) or not os.path.exists(album)
+        check(sess.wait_for(lambda t: moved(), 10), "duplicates: MOVE sets the marked file aside")
+        kept = [os.path.join(dp, f) for dp, dn, fn in os.walk(lib) for f in fn if "duplicates set aside" in dp and f.endswith(".wav")]
+        check(len(kept) == 1, "duplicates: the file is in the set-aside folder inside the library, not deleted (%s)" % kept)
+        # u: the newest batch back
+        for _ in range(4):
+            if "[u] put the last batch back" in sess.text():
+                break
+            sess.send(b"\x1b", 1.0)
+        sess.send("u", 2.0)
+        check(sess.wait_for(lambda t: os.path.exists(single) and os.path.exists(album), 10), "duplicates: u puts the set-aside file back")
+        # r: let the group rest (it is not listed any more)
+        sess.send("c", 3.0)
+        sess.wait_for(lambda t: "1 groups" in t, 10)
+        sess.send("d", 1.5)
+        sess.wait_for(lambda t: "group 1 of 1" in t, 5)
+        sess.send("r", 1.5)
+        check(sess.wait_for(lambda t: "group 1 of 1" not in t or "rest" in t.lower(), 5), "duplicates: r lets the group rest")
+        for _ in range(4):
+            sess.send(b"\x1b", 0.8)
+            if "Switch tab" not in sess.text() and "MESSY LIBRARY" not in sess.text():
+                break
+        if "Unsaved changes" in sess.text():
+            sess.send("d", 1.0)
+
+        # the listening history: two plays, then H
+        sess.wait_for(lambda t: "Switch tab" not in t, 5)
+        sess.send("/", 0.5)
+        sess.send("Different", 1.0)
+        sess.send(b"\r", 1.5)
+        sess.send(b"\r", 2.5)
+        sess.send("n", 3.0)
+        sess.send("H", 1.5)
+        check(sess.wait_for(lambda t: "HISTORY" in t and ("Different" in t or "Song One" in t or "untagged" in t), 5), "history: H lists what played")
+        for tab, word in (("2", "TOP"), ("3", "TOP"), ("4", "HABITS"), ("1", "HISTORY")):
+            sess.send(tab, 0.8)
+            check(sess.wait_for(lambda t: re.search(r"\[[^\]]*%s[^\]]*\]" % word, t) is not None, 5), "history: %s opens a tab (%s)" % (tab, word))
+        sess.send(b"\x1b[B", 0.4)
+        sess.send(b"\x1b[1;2B", 0.4)
+        sess.send(b"\x1b", 1.0)
+        check(sess.wait_for(lambda t: "[HISTORY]" not in t, 5), "history: ESC closes it")
+        check(sess.alive(), "library report: the player is alive")
+    finally:
+        sess.kill()
+
+
+def creator_and_convert(binary, root, scripts):
+    """The Creator (^): text to sound for the oscilloscope (the text typed, another sound, a length), Create writes a WAV into
+    <library>/creator and opens the preview (g: the grid, SPACE: pause, ESC: back), the created file is listed under "Created
+    files..." and plays; the Microphone mode is listed. Then the file conversion (SHIFT+c): the filters, a mark, the target,
+    ENTER converts with ffmpeg into the export folder."""
+    import shutil
+    home = os.path.join(root, "cc_home")
+    lib = os.path.join(root, "cc_music")
+    make_tagged_wav(os.path.join(lib, "Artist A", "Album X", "01 Song One.wav"), 10, [("INAM", "Song One"), ("IART", "Artist A"), ("IPRD", "Album X")])
+    make_tagged_wav(os.path.join(lib, "Artist B", "Other", "01 Different.wav"), 8, [("INAM", "Different"), ("IART", "Artist B"), ("IPRD", "Other")])
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nAutoPlay=false\nUseLyrics=false\n" % lib)   # (no lyrics: the test does not go online)
+    created = os.path.join(lib, "creator")
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+
+    def lit(label):   # the row of the Creator that is lit ("> label")
+        return any("> " + label in l for l in sess.screen.display)
+
+    def to(label, key=b"\x1b[B"):
+        for _ in range(20):
+            if lit(label):
+                return True
+            sess.send(key, 0.2)
+        return False
+    try:
+        sess.wait_for(lambda t: "Song One" in t, 15)
+        sess.send("^", 1.5)
+        check(sess.wait_for(lambda t: "Creator mode" in t and "Text to sound" in t, 5), "creator: ^ opens the Creator (Text to sound)")
+        sess.send(b"\x1b[C", 0.8)
+        check(sess.wait_for(lambda t: "< Microphone >" in t and "Recordings appear" in t, 5), "creator: RIGHT on the mode shows the Microphone mode")
+        sess.send(b"\x1b[D", 0.8)
+        check(sess.wait_for(lambda t: "Text to sound" in t, 5), "creator: LEFT goes back to Text to sound")
+        check(to("Text:"), "creator: the Text row is reached")
+        for _ in range(10):   # (the row is a text field: typing goes into it, BACKSPACE deletes)
+            sess.send(b"\x7f", 0.05)
+        sess.send("HELLO", 0.8)
+        check(sess.wait_for(lambda t: re.search(r"Text: HELLO\W", t) is not None, 5), "creator: the text is typed (HELLO)")
+        check(to("Length"), "creator: the Length row is reached")
+        sess.send(b"\x1b[D", 0.6)
+        check(sess.wait_for(lambda t: "< 10 s >" not in t, 5), "creator: LEFT changes the length (%s)" % [l.strip()[:60] for l in sess.screen.display if "Length" in l][:1])
+        check(to("Create, save and preview"), "creator: the Create row is reached")
+        sess.send(b"\r", 1.0)
+        wavs = lambda: [f for f in os.listdir(created) if f.endswith(".wav")] if os.path.isdir(created) else []
+        check(sess.wait_for(lambda t: "CREATOR PREVIEW" in t and len(wavs()) == 1, 20), "creator: Create writes a WAV into <library>/creator and opens the preview (%s)" % wavs())
+        check(any("HELLO" in w for w in wavs()), "creator: the file is named after the text (%s)" % wavs())
+        sess.send("g", 0.8)
+        sess.send(" ", 0.8)
+        sess.send(" ", 0.8)
+        check(sess.alive() and "CREATOR PREVIEW" in sess.text(), "creator: g and SPACE in the preview")
+        sess.send(b"\x1b", 1.2)
+        check(sess.wait_for(lambda t: "CREATOR PREVIEW" not in t, 5), "creator: ESC closes the preview")
+        if "Creator mode" not in sess.text():
+            sess.send("^", 1.5)
+        check(to("Created files..."), "creator: the Created files row is reached")
+        sess.send(b"\r", 1.2)
+        check(sess.wait_for(lambda t: "HELLO" in t, 5), "creator: Created files lists the new file")
+        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 1.0)
+        sess.wait_for(lambda t: "Creator mode" not in t, 5)
+
+        # the file conversion
+        sess.send("C", 1.5)
+        check(sess.wait_for(lambda t: "FILES TO CONVERT" in t and "01 Song One.wav" in t, 8), "convert: SHIFT+c lists the files to convert")
+        for key, what in (("t", "TYPE"), ("r", "MIN KBPS"), ("h", "HI-RES")):
+            before = next((l for l in sess.screen.display if "TARGET" in l), "")
+            sess.send(key, 0.6)
+            after = next((l for l in sess.screen.display if "TARGET" in l), "")
+            check(before != after, "convert: %s changes the %s filter" % (key, what))
+            sess.send(key, 0.3)
+            for _ in range(6):
+                if next((l for l in sess.screen.display if "TARGET" in l), "") == before:
+                    break
+                sess.send(key, 0.3)
+        sess.send("/", 0.5)
+        sess.send("Different", 1.2)
+        check(sess.wait_for(lambda t: "01 Different.wav" in t and "01 Song One.wav" not in t, 5), "convert: the search keeps the matching file")
+        sess.send(b"\r", 0.8)
+        sess.send(" ", 0.8)
+        check(sess.wait_for(lambda t: "[x] Other/01 Different.wav" in t, 5), "convert: SPACE marks the file")
+        if shutil.which("ffmpeg") is None:
+            print("  skipped: convert, the conversion (ffmpeg is not installed on this machine)")
+        else:
+            sess.send(b"\r", 1.0)
+            if "convert" in sess.text().lower() and ("[y]" in sess.text() or "y]" in sess.text()):
+                sess.send("y", 1.0)
+            out = os.path.join(home, ".cache", "mousiki", "conversion-export")
+            done = lambda: [os.path.join(dp, f) for dp, dn, fn in os.walk(out) for f in fn if f.endswith(".mp3")] if os.path.isdir(out) else []
+            check(sess.wait_for(lambda t: len(done()) == 1, 30), "convert: ENTER converts the marked file into the export folder (%s)" % done())
+        sess.send(b"\x1b", 1.0)
+        sess.send(b"\x1b", 1.0)
+        check(sess.alive(), "creator: the player is alive")
+    finally:
+        sess.kill()
+
+
+def radio_menus_and_settings(binary, root, scripts):
+    """Radio: the STATION LISTS menu (SHIFT+k: a name, stations added and removed, CTRL+s saves, the saved lists tab), the PRESETS
+    menu (P: a station on a preset key, cleared again, a new preset list, renamed and deleted, the search), then the radio's
+    settings keys (GENERAL: values changed with RIGHT, a page down, every tab; s saves into radio_config.txt; a change left with
+    ESC asks first, d discards it)."""
+    home = os.path.join(root, "rms_home")
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    with open(os.path.join(cfgdir, "stations.txt"), "w", encoding="utf-8") as f:
+        f.write("# name | genre | country | codec | kbps | url | [*] favorite\n"
+                "Alpha Radio | Rock | US | MP3 | 128 | http://127.0.0.1:9/a | *\n"
+                "Bravo Radio | Jazz | DE | AAC | 64 | http://127.0.0.1:9/b\n"
+                "Charlie Radio | Pop | FR | MP3 | 96 | http://127.0.0.1:9/c\n")
+    with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nStartMode=radio\nUseTerminalSettings=true\nWizardSeen=true\n" % os.path.join(root, "music"))
+    rcfg = os.path.join(cfgdir, "radio_config.txt")
+    with open(rcfg, "w", encoding="utf-8") as f:
+        f.write("WizardSeen=true\n")
+
+    def files_with(text):
+        out = []
+        for dp, dn, fn in os.walk(home):
+            for f in fn:
+                try:
+                    if text in open(os.path.join(dp, f), encoding="utf-8", errors="replace").read():
+                        out.append(f)
+                except OSError:
+                    pass
+        return out
+    sess = Session(binary, home, scripts, {"MOUSIKI_RADIO_NULL": "1"}, quiet_stderr=True)
+    try:
+        check(sess.wait_for(lambda t: "Alpha Radio" in t and "PRESETS (Default)" in t, 15), "radio menus: the radio starts with its stations")
+
+        # STATION LISTS
+        sess.send("K", 1.5)
+        check(sess.wait_for(lambda t: "STATION LISTS" in t and "[CREATE / EDIT]" in t, 5), "station lists: SHIFT+k opens the menu")
+        sess.send("Road Trip", 0.5)
+        check(sess.wait_for(lambda t: "Name: Road Trip" in t, 5), "station lists: the name is typed")
+        sess.send(b"\t", 0.5)   # (TAB: name -> search -> STATIONS -> LIST CONTENTS)
+        sess.send(b"\t", 0.6)
+        sess.send(b"\r", 0.6)
+        sess.send(b"\x1b[B", 0.3)
+        sess.send(b"\r", 0.6)
+        sess.send(b"\x1b[B", 0.3)
+        sess.send(b"\r", 0.8)
+        check(sess.wait_for(lambda t: "LIST CONTENTS (3)" in t, 5), "station lists: ENTER adds three stations")
+        sess.send(b"\t", 0.6)   # the list contents
+        sess.send(b"\x1b[3~", 0.8)
+        check(sess.wait_for(lambda t: "LIST CONTENTS (2)" in t, 5), "station lists: DEL removes a station from the list")
+        sess.send("5", 0.6)
+        sess.send("4", 0.6)
+        sess.send("T", 0.6)
+        sess.send(b"\x13", 1.2)   # CTRL+s
+        check(sess.wait_for(lambda t: 'saved new list "Road Trip" (2 stations)' in t, 5), "station lists: CTRL+s saves the list")
+        check(len(files_with("Road Trip")) >= 1, "station lists: the list is in a file (%s)" % files_with("Road Trip"))
+        sess.send(b"\x1b[C", 1.0)
+        check(sess.wait_for(lambda t: "[SAVED STATION LISTS]" in t and "Road Trip" in t, 5), "station lists: RIGHT shows the saved lists with the new one")
+        for _ in range(4):
+            sess.send(b"\x1b", 0.8)
+            if "STATION LISTS" not in sess.text():
+                break
+            if "[y]" in sess.text():
+                sess.send("n", 0.8)
+        check(sess.wait_for(lambda t: "STATION LISTS" not in t, 5), "station lists: ESC closes the menu")
+
+        # PRESETS
+        sess.send("P", 1.5)
+        check(sess.wait_for(lambda t: "SELECT PRESET" in t and "PRESETS (Default)" in t, 5), "radio presets: P opens the menu")
+        sess.send(b"\t", 0.4)   # (TAB: search -> SELECT PRESET -> STATIONS)
+        sess.send(b"\t", 0.5)
+        sess.send(b"\x1b[B", 0.4)   # Bravo
+        sess.send("2", 1.0)
+        check(sess.wait_for(lambda t: re.search(r"64k AAC\s+2\s", t) is not None, 5), "radio presets: 2 puts Bravo Radio on preset 2 (its row shows the 2)")
+        sess.send("2", 1.0)
+        check(sess.wait_for(lambda t: re.search(r"64k AAC\s+2\s", t) is None, 5), "radio presets: the same key again clears it")
+        sess.send("3", 0.8)
+        sess.send(b"\x1b[3~", 1.0)
+        check(sess.wait_for(lambda t: re.search(r"64k AAC\s+3\s", t) is None, 5), "radio presets: DEL clears the station's preset")
+        sess.send(b"\t", 0.4)   # STATIONS -> search -> SELECT PRESET
+        sess.send(b"\t", 0.5)
+        sess.send("N", 1.0)
+        check(sess.wait_for(lambda t: "name" in t.lower() and ("New" in t or "new" in t), 5), "radio presets: SHIFT+n asks for the name of a new preset list")
+        sess.send("Evening", 0.5)
+        sess.send(b"\r", 1.0)
+        check(sess.wait_for(lambda t: "Evening" in t, 5), "radio presets: the new preset list is there")
+        sess.send("C", 1.0)
+        for _ in range(10):
+            sess.send(b"\x7f", 0.05)
+        sess.send("Night", 0.5)
+        sess.send(b"\r", 1.0)
+        check(sess.wait_for(lambda t: "Night" in t, 5), "radio presets: SHIFT+c renames it (%s)" % [l.strip()[:60] for l in sess.screen.display if "Even" in l or "Night" in l][:2])
+        sess.send("D", 1.0)   # (twice: the first asks)
+        sess.send("D", 1.0)
+        check(sess.wait_for(lambda t: not any("Night" in l for l in sess.screen.display[2:7]), 5), "radio presets: SHIFT+d twice deletes it (%s)" % [l.strip()[:50] for l in sess.screen.display[2:7] if l.strip()])
+        sess.send("/", 0.5)
+        sess.send("Char", 1.0)
+        check(sess.wait_for(lambda t: "Charlie Radio" in t and "Bravo Radio" not in t.split("PRESETS")[0], 5), "radio presets: the search keeps Charlie Radio")
+        for _ in range(4):
+            sess.send(b"\x1b", 0.8)
+            if "SELECT PRESET" not in sess.text():
+                break
+        check(sess.wait_for(lambda t: "SELECT PRESET" not in t, 5), "radio presets: ESC closes the menu")
+
+        # the radio's settings keys
+        def open_general():
+            sess.send("s", 1.5)
+            sess.wait_for(lambda t: "[COLORS]" in t, 8)
+            sess.send(b"\t", 1.0)
+            sess.wait_for(lambda t: "[GENERAL]" in t, 5)
+
+        def to_row(label):
+            for _ in range(80):
+                ys = [y for y, l in enumerate(sess.screen.display) if label in l and ":" in l]
+                if ys and any(c.reverse for c in sess.screen.buffer[ys[0]].values()):
+                    return True
+                sess.send(b"\x1b[B", 0.12)
+            return False
+
+        def value(label):
+            l = next((l for l in sess.screen.display if label in l and ":" in l), "")
+            return l.split(":", 1)[1].split("│")[0].strip()[:20] if l else ""
+        open_general()
+        check(to_row("Tuning noise"), "radio settings: DOWN reaches Tuning noise")
+        v0 = value("Tuning noise")
+        sess.send(b"\x1b[C", 0.8)
+        check(value("Tuning noise") != v0, "radio settings: RIGHT changes Tuning noise (%s -> %s)" % (v0, value("Tuning noise")))
+        check(to_row("Timeshift buffer"), "radio settings: Timeshift buffer is reached")
+        t0 = value("Timeshift buffer")
+        sess.send(b"\x1b[C", 0.8)
+        check(value("Timeshift buffer") != t0, "radio settings: RIGHT changes the timeshift buffer (%s -> %s)" % (t0, value("Timeshift buffer")))
+        sess.send(b"\x1b[1;2B", 0.6)
+        sess.send(b"\x1b[1;2A", 0.6)
+        seen = []
+        for _ in range(6):
+            sess.send(b"\t", 0.6)
+            m = re.search(r"\[(COLORS|GENERAL|ANIMA/VIZ|PATHS|REFERENCE|ABOUT APP)\]", sess.text())
+            seen.append(m.group(1) if m else "?")
+        check(set(seen) == {"COLORS", "GENERAL", "ANIMA/VIZ", "PATHS", "REFERENCE", "ABOUT APP"}, "radio settings: TAB goes through every tab (%s)" % seen)
+        before = open(rcfg, encoding="utf-8").read()
+        sess.send("s", 1.5)
+        check(sess.wait_for(lambda t: "[COLORS]" not in t and "[GENERAL]" not in t, 5), "radio settings: s saves and leaves")
+        after = open(rcfg, encoding="utf-8").read()
+        check(after != before, "radio settings: radio_config.txt has the changes")
+        # a change left with ESC: the question, d discards
+        open_general()
+        check(to_row("Tuning noise"), "radio settings: Tuning noise is reached again")
+        v1 = value("Tuning noise")
+        sess.send(b"\r", 0.8)   # (ENTER toggles; RIGHT on an on/off row means on, and it is on since the save)
+        check(value("Tuning noise") != v1, "radio settings: ENTER changes it again (%s -> %s)" % (v1, value("Tuning noise")))
+        sess.send(b"\x1b", 1.0)
+        asked = sess.wait_for(lambda t: "Unsaved changes!" in t, 5)
+        if not asked:
+            sess.dump("radio settings: ESC after a change")
+        check(asked, "radio settings: ESC after a change asks first")
+        sess.send("d", 1.2)
+        check(sess.wait_for(lambda t: "[GENERAL]" not in t, 5), "radio settings: d discards and leaves")
+        check(open(rcfg, encoding="utf-8").read() == after, "radio settings: the discarded change is not written")
+        open_general()
+        to_row("Tuning noise")
+        check(value("Tuning noise") == v1, "radio settings: the discarded change is gone (%s)" % value("Tuning noise"))
+        # the settings search, a colour typed in (COLORS), a key changed, its default, the undo (REFERENCE)
+        sess.send("/", 0.5)
+        sess.send("Timeshift", 1.0)
+        sess.send(b"\r", 1.0)
+        check(sess.wait_for(lambda t: any("Timeshift buffer" in l and any(c.reverse for c in sess.screen.buffer[y].values())
+                                          for y, l in enumerate(sess.screen.display)), 5), "radio settings: the search goes to the row")
+        sess.send(b"\x1b[1;2D", 1.0)   # SHIFT+LEFT: COLORS
+        sess.wait_for(lambda t: "[COLORS]" in t, 5)
+        sess.send(b"\x1b[B", 0.4)       # BORDER_COLOR TOP
+        sess.send(b"\r", 0.6)
+        check(sess.wait_for(lambda t: "type a palette number" in t, 5), "radio colours: ENTER edits a colour")
+        for _ in range(4):
+            sess.send(b"\x7f", 0.05)
+        sess.send("99", 0.3)
+        sess.send(b"\r", 0.8)
+        check(sess.wait_for(lambda t: re.search(r"TOP\s+: 99\s", t) is not None, 5), "radio colours: the typed colour is set (99)")
+        sess.send(b"\x1b[1;2D", 0.6)   # ABOUT APP
+        sess.send(b"\x1b[B", 0.4)
+        sess.send(b"\x1b[A", 0.4)
+        sess.send(b"\x1b[1;2D", 1.0)   # REFERENCE
+        check(sess.wait_for(lambda t: "[REFERENCE]" in t and "Next Channel" in t, 5), "radio keys: SHIFT+LEFT reaches REFERENCE")
+        key_of = lambda: next((l.split(":", 1)[1].strip()[:3] for l in sess.screen.display if "Next Channel" in l and ":" in l), "")
+        k0 = key_of()
+        for _ in range(8):
+            if any("Next Channel" in l and any(c.reverse for c in sess.screen.buffer[y].values()) for y, l in enumerate(sess.screen.display)):
+                break
+            sess.send(b"\x1b[B", 0.2)
+        sess.send(b"\r", 0.6)
+        check(sess.wait_for(lambda t: "type one key" in t, 5), "radio keys: ENTER asks for a key")
+        sess.send("Z", 0.4)
+        sess.send(b"\r", 0.8)
+        check(sess.wait_for(lambda t: "ALREADY USED" in t, 5), "radio keys: a key that is taken is refused (Z: the sleep timer)")
+        new_key = ""
+        for c in "<>%&~":   # the first key that is free
+            sess.send(b"\x7f", 0.2)
+            sess.send(c, 0.3)
+            sess.send(b"\r", 0.8)
+            if "type one key" not in sess.text():
+                new_key = c
+                break
+        check(new_key != "" and key_of().startswith(new_key), "radio keys: a free key is taken (%s -> %s)" % (k0, key_of()))
+        sess.send(b"\x1b[3~", 0.8)
+        check(sess.wait_for(lambda t: key_of() == k0, 5), "radio keys: DEL sets the default again (%s)" % key_of())
+        sess.send(b"\x1b[117;6u", 0.8)   # CTRL+SHIFT+u
+        check(sess.wait_for(lambda t: new_key != "" and key_of().startswith(new_key), 5), "radio keys: CTRL+SHIFT+u undoes it (%s)" % key_of())
+        sess.send(b"\x1b", 1.0)
+        check(sess.wait_for(lambda t: "Unsaved changes!" in t, 5), "radio settings: ESC asks about the changes")
+        sess.send("d", 1.2)
+        check(sess.wait_for(lambda t: "[REFERENCE]" not in t, 5), "radio settings: d discards them")
+        check("TOP" not in open(rcfg, encoding="utf-8").read() or "=99" not in open(rcfg, encoding="utf-8").read(), "radio settings: the discarded colour is not saved")
+        check(sess.alive(), "radio menus: the radio is alive")
+    finally:
+        sess.kill()
+
+
+def cover_fetch_offline(binary, root, scripts):
+    """The cover fetch overlay (ALT+C) without the network: the album library (an album with a cover in its folder, one without),
+    opening an album shows its picture, the filters (no cover / one cover / several), the search, t switches ASCII / full, an
+    album goes to the fetch list (a), the FETCH LIST tab, DEL and SHIFT+d empty it again. No fetch is started (it would ask
+    MusicBrainz and the Cover Art Archive)."""
+    import zlib
+    home = os.path.join(root, "cfo_home")
+    lib = os.path.join(root, "cfo_music")
+    make_tagged_wav(os.path.join(lib, "Artist A", "Album X", "01 Song One.wav"), 5, [("INAM", "Song One"), ("IART", "Artist A"), ("IPRD", "Album X")])
+    make_tagged_wav(os.path.join(lib, "Artist B", "Other", "01 Different.wav"), 5, [("INAM", "Different"), ("IART", "Artist B"), ("IPRD", "Other")])
+    raw = b"".join(b"\x00" + b"\xff\x40\x00" * 16 for _ in range(16))
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+    with open(os.path.join(lib, "Artist A", "Album X", "cover.png"), "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 16, 16, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nAutoPlay=false\nUseLyrics=false\n" % lib)   # (no lyrics: the test does not go online)
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+
+    def header():
+        return next((l for l in sess.screen.display if "ALBUM LIBRARY" in l and "COVER FETCH" not in l), "")
+    try:
+        sess.wait_for(lambda t: "Song One" in t, 15)
+        sess.send(b"\x1bc", 2.0)
+        check(sess.wait_for(lambda t: "COVER FETCH" in t and "Album X" in t and "Other" in t, 8), "cover fetch: ALT+C opens the overlay with both albums")
+        # it opens in the search box: a search first, ESC clears it, ENTER goes to the album list
+        sess.send("Oth", 1.0)
+        lib_rows = lambda: [l for l in sess.screen.display[4:30] if "(1 album)" in l]
+        check(sess.wait_for(lambda t: len(lib_rows()) == 1 and "Other" in lib_rows()[0], 5), "cover fetch: the search keeps the matching album (%s)" % [l.strip()[:40] for l in lib_rows()])
+        sess.send(b"\x1b", 1.0)
+        check(sess.wait_for(lambda t: len(lib_rows()) == 2, 5), "cover fetch: ESC clears the search")
+        sess.send(b"\r", 1.0)
+        for key, word in (("x", "NO COVER"), ("o", "ONE COVER"), ("s", "SEVERAL")):
+            sess.send(key, 1.0)
+            check(sess.wait_for(lambda t: word in header().upper(), 5), "cover fetch: %s filters the albums (%s)" % (key, header().strip()[:60]))
+            sess.send(key, 0.8)   # (the same key again: the filter off)
+        sess.send("x", 1.0)
+        check(sess.wait_for(lambda t: "Other" in t and "Album X" not in t.split("ALBUM ART")[0].split("ALBUM LIBRARY")[-1], 5),
+              "cover fetch: the no-cover filter keeps only the album without a cover")
+        sess.send("x", 0.8)
+        sess.send(b"\r", 1.0)   # the first group open
+        sess.send(b"\x1b[B", 0.5)
+        sess.send(b"\r", 1.5)   # the album: its picture
+        art = sess.wait_for(lambda t: re.search(r"now: (cover\.png|no cover)", t) is not None and "Album:  " in t, 5)
+        if not art:
+            sess.dump("cover fetch: the album did not open")
+        check(art, "cover fetch: ENTER on the album shows its picture")
+        sess.send("t", 1.0)
+        sess.send("t", 1.0)
+        check(sess.alive(), "cover fetch: t switches ASCII / full resolution")
+        sess.send(b"\x1b", 1.0)   # back to the list (the cursor on the album)
+        sess.send("a", 1.2)
+        check(sess.wait_for(lambda t: "added to the fetch list" in t, 5), "cover fetch: a puts the album on the fetch list")
+        sess.send(b"\x1b[C", 1.2)
+        check(sess.wait_for(lambda t: "[FETCH LIST]" in t and "FETCH LIST (1)" in t, 5), "cover fetch: RIGHT shows the fetch list with the album")
+        sess.send(b"\x1b[3~", 1.0)
+        check(sess.wait_for(lambda t: "FETCH LIST (0)" in t, 5), "cover fetch: DEL removes it from the list")
+        sess.send(b"\x1b[D", 1.0)
+        sess.send("F", 1.2)   # all searched albums to the list
+        sess.send(b"\x1b[C", 1.2)
+        check(sess.wait_for(lambda t: re.search(r"FETCH LIST \([1-9]\)", t) is not None, 5), "cover fetch: SHIFT+f puts the searched albums on the list")
+        sess.send("D", 1.0)
+        check(sess.wait_for(lambda t: "Empty the fetch list?" in t, 5), "cover fetch: SHIFT+d asks before emptying the list")
+        sess.send("y", 1.0)
+        check(sess.wait_for(lambda t: "FETCH LIST (0)" in t, 5), "cover fetch: y empties the list")
+        for _ in range(4):
+            sess.send(b"\x1b", 0.8)
+            if "COVER FETCH" not in sess.text():
+                break
+        check(sess.wait_for(lambda t: "COVER FETCH" not in t, 5), "cover fetch: ESC closes the overlay")
+        check(sess.alive(), "cover fetch: the player is alive")
+    finally:
+        sess.kill()
+
+
+SCENARIOS = ["book_notes_and_marks", "book_chapters_and_tags", "library_report_and_history", "creator_and_convert", "radio_menus_and_settings", "cover_fetch_offline", "cover_look_keys", "cover_options_flow", "milkdrop_menu_flow", "video_settings_menu", "meta_style_overlay", "meta_editor_flow", "playlist_editor_flow", "sleep_timer_overlay", "equalizer_presets", "narrow80", "narrow100", "main", "read_lyrics_play", "karaoke_timing", "book_speed_and_devices", "paging_and_translit_row",
              "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "queue_search_colors", "queue_marquee", "info_row", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "chladni_views", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "ctrl_up_down_edges", "video_full_lyrics_stops", "index_width_big_library", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch", "scrobbling_overlay"]
 
 
