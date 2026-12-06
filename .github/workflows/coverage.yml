@@ -23,6 +23,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
 
+      # The video, window and MilkDrop scenarios of the UI smoke test need ffmpeg, SDL2 and projectM (each is loaded when it is used,
+      # nothing of it is needed to build); without them those scenarios are skipped and their code shows as not reached.
+      - name: Install ffmpeg, SDL2 and Mesa (OpenGL for projectM)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libsdl2-2.0-0 libgl1-mesa-dev libegl1-mesa-dev libegl1 libgl1-mesa-dri
+      - name: Build projectM and the presets (the same pinned, checksummed sources as setup.sh)
+        run: |
+          bash tools/milkdrop-unix.sh --cache "$RUNNER_TEMP/milkdrop" || echo "::warning::projectM was not built: the MilkDrop scenarios are skipped"
+
       - name: Install gcovr and pyte
         # (pinned: a report that changes by itself from one week to the next would hide what the code did)
         run: python3 -m pip install --break-system-packages "gcovr==8.3" "pyte==0.8.2"
@@ -62,7 +72,8 @@ jobs:
             echo '```'
             cat coverage/totals.txt
             echo '```'
-            echo "### The 25 files with the most lines not reached"
+            echo "UI smoke test: $(grep -E 'checks, [0-9]+ failed$' ui.log | tail -1); scenarios skipped: $(grep -c '  skipped:' ui.log || true)"
+          echo "### The 25 files with the most lines not reached"
             echo '```'
             python3 tools/coverage_least.py coverage/summary.txt 25
             echo '```'
