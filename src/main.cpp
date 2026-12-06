@@ -29,6 +29,21 @@
 #include "win_compat.h"
 #endif
 
+// A build with --coverage (the Coverage workflow) writes what ran when the program ends normally. The extra windows end with
+// std::_Exit (see main()), which skips that, so their counts are written here first. In every other build the symbol is not there
+// (a weak reference: the pointer is null) and this only ends the process. (GCC / Clang only; MSVC has no gcov.)
+#if (defined(__GNUC__) || defined(__clang__)) && !defined(_WIN32)
+extern "C" void __gcov_dump(void) __attribute__((weak)); // NOLINT(bugprone-reserved-identifier)
+#endif
+namespace {
+[[noreturn]] void window_exit(int rc) {
+#if (defined(__GNUC__) || defined(__clang__)) && !defined(_WIN32)
+    if (__gcov_dump != nullptr) __gcov_dump();
+#endif
+    std::_Exit(rc);
+}
+} // namespace
+
 int main(int argc, char** argv) {
     // `mousiki --perf-log`: this session also writes the picture timing summary (every 5 s) to the console log
     for (int i = 1; i < argc; ++i)
@@ -57,33 +72,33 @@ int main(int argc, char** argv) {
         mousiki::win_bootstrap_env();   // HOME, for its position file
 #endif
         // (_Exit: with its reader thread still inside fread() on stdin, a normal exit() waits for stdin's lock for ever -- the window would be gone but the process not)
-        std::_Exit(mousiki::scope_window_main());
+        window_exit(mousiki::scope_window_main());
     }
     if (argc > 1 && std::string(argv[1]) == "--spectro-window") { // the spectrogram window, the same way
 #if defined(_WIN32)
         mousiki::win_bootstrap_env();
 #endif
         // (_Exit: with its reader thread still inside fread() on stdin, a normal exit() waits for stdin's lock for ever -- the window would be gone but the process not)
-        std::_Exit(mousiki::spectro_window_main());
+        window_exit(mousiki::spectro_window_main());
     }
     if (argc > 1 && std::string(argv[1]) == "--milkdrop-window") { // the MilkDrop window (finished pictures from the player's engine)
 #if defined(_WIN32)
         mousiki::win_bootstrap_env();
 #endif
         // (_Exit: with its reader thread still inside fread() on stdin, a normal exit() waits for stdin's lock for ever -- the window would be gone but the process not)
-        std::_Exit(mousiki::milkdrop_window_main());
+        window_exit(mousiki::milkdrop_window_main());
     }
     if (argc > 1 && std::string(argv[1]) == "--video-window") { // the video window (finished pictures from the player)
 #if defined(_WIN32)
         mousiki::win_bootstrap_env();
 #endif
-        std::_Exit(mousiki::milkdrop_window_main(2));
+        window_exit(mousiki::milkdrop_window_main(2));
     }
     if (argc > 1 && std::string(argv[1]) == "--chladni-window") { // the Chladni window (finished pictures from the player)
 #if defined(_WIN32)
         mousiki::win_bootstrap_env();
 #endif
-        std::_Exit(mousiki::milkdrop_window_main(true));
+        window_exit(mousiki::milkdrop_window_main(true));
     }
 #if defined(_WIN32)
     // Order matters. Both of these have to happen before App's constructor

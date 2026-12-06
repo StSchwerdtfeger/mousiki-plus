@@ -2745,11 +2745,15 @@ def queue_search_colors(binary, root, scripts):
     """The search bar of the big queue overlay: a match is written in the header colour -- also under the cursor, where the row keeps the cursor's
     background (before, the cursor colours replaced the header colour and the match was no longer marked there)."""
     home = os.path.join(root, "qc_home")
-    lib = os.path.join(root, "music")
+    # a library of its own with long tracks, played on the silent device: the shared one has 2-second tracks, which end (and leave the
+    # queue) while the checks look at it, and a machine without a sound card (GitHub's runners) cannot play them at all
+    lib = os.path.join(root, "qc_music")
+    for name in ("Alpha Song", "Beta Song", "Gamma Song", "Delta Song"):
+        make_wav(os.path.join(lib, "Alpha Artist", "First Album", name + ".wav"), 60)
     os.makedirs(os.path.join(home, ".config", "mousiki"))
     with open(os.path.join(home, ".config", "mousiki", "config.txt"), "w", encoding="utf-8") as f:
-        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nColorHeader=10\nColorQueueCursorFg=75\nColorQueueCursorBg=240\nColorQueueInactiveBg=0\n" % lib)
-    sess = Session(binary, home, scripts, quiet_stderr=True)
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nColorHeader=10\nColorQueueCursorFg=75\nColorQueueCursorBg=240\nColorQueueInactiveBg=0\nUseLyrics=false\n" % lib)
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
     probe = pyte.Screen(8, 1)
     pyte.ByteStream(probe).feed(b"\x1b[38;5;10mH\x1b[0m\x1b[38;5;75m\x1b[48;5;240mC\x1b[0mP")
     HEADER_FG, CURSOR_FG, CURSOR_BG, PLAIN = probe.buffer[0][0].fg, probe.buffer[0][1].fg, probe.buffer[0][1].bg, probe.buffer[0][2].bg
@@ -7089,12 +7093,13 @@ def meta_editor_flow(binary, root, scripts):
         sess.send(b"\x1b[D", 0.8)                 # back to EDIT (the search box has the keys)
         sess.send(b"\t", 0.6)                     # the library
         sess.send(b"\r", 0.6)                     # the hovered title's fields
+        sess.wait_for(lambda t: "TITLE" in t, 5)   # (a loaded machine draws them a moment later: the arrows must not come first)
         sess.send(b"\x1b[B", 0.3)
         sess.send(b"\x1b[B", 0.3)                 # TITLE
         sess.send(b"\r", 0.5)                     # arm the caret (at the end)
         sess.send("Remixed", 0.8)
         sess.send(b"\r", 0.5)
-        check("Remixed" in sess.text(), "meta editor: the typed tag shows in the field")
+        check(sess.wait_for(lambda t: "Remixed" in t, 5), "meta editor: the typed tag shows in the field")
         files = session_files()
         content = open(files[0], encoding="utf-8").read() if files else ""
         check("Remixed" in content, "meta editor: the edit is kept in the autosaved session (%r)" % files)
@@ -8852,6 +8857,7 @@ def book_notes_and_marks(binary, root, scripts):
     make_wav(os.path.join(book, "01 Opening.wav"), 60)
     make_wav(os.path.join(book, "02 Middle.wav"), 60)
     make_wav(os.path.join(books, "Book Two", "01 Start.wav"), 30)
+    make_png(os.path.join(book, "cover.png"))   # (the book's cover: its picture and the colours taken from it)
     cfgdir = os.path.join(home, ".config", "mousiki")
     os.makedirs(cfgdir)
     with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
@@ -9595,7 +9601,450 @@ def cover_fetch_offline(binary, root, scripts):
         sess.kill()
 
 
-SCENARIOS = ["book_notes_and_marks", "book_chapters_and_tags", "library_report_and_history", "creator_and_convert", "radio_menus_and_settings", "cover_fetch_offline", "cover_look_keys", "cover_options_flow", "milkdrop_menu_flow", "video_settings_menu", "meta_style_overlay", "meta_editor_flow", "playlist_editor_flow", "sleep_timer_overlay", "equalizer_presets", "narrow80", "narrow100", "main", "read_lyrics_play", "karaoke_timing", "book_speed_and_devices", "paging_and_translit_row",
+def radio_overlays_and_keys(binary, root, scripts):
+    """Radio main screen: the cheat sheet (?) and its tabs, the listening history (SHIFT+h) and its tabs, the big oscilloscope (=), the
+    sleep timer (SHIFT+z: one set, the status says so, then off again), the equalizer (SHIFT+e: a band changed makes the preset
+    Custom), the MENUS index (<), the spectrum bars (SHIFT+b), MilkDrop (:), spectrogram options (SHIFT+i) and full screen (SHIFT+u),
+    Chladni full screen (SHIFT+g) and options (>), the loudness normalization (SHIFT+v), the oscilloscope options (SHIFT+o), the
+    console (SHIFT+c, a command), the help wizard (SHIFT+w); and the main keys: next / previous / random channel, volume, the scope
+    block (. and ,), the play mode (m / j), the sort (SHIFT+t), stop (x)."""
+    home = os.path.join(root, "rok_home")
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    with open(os.path.join(cfgdir, "stations.txt"), "w", encoding="utf-8") as f:
+        f.write("# name | genre | country | codec | kbps | url | [*] favorite\n"
+                "Alpha Radio | Rock | US | MP3 | 128 | http://127.0.0.1:9/a | *\n"
+                "Bravo Radio | Jazz | DE | AAC | 64 | http://127.0.0.1:9/b\n"
+                "Charlie Radio | Pop | FR | MP3 | 96 | http://127.0.0.1:9/c\n")
+    with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nStartMode=radio\nUseTerminalSettings=true\nWizardSeen=true\n" % os.path.join(root, "music"))
+    with open(os.path.join(cfgdir, "radio_config.txt"), "w", encoding="utf-8") as f:
+        f.write("WizardSeen=true\n")
+    sess = Session(binary, home, scripts, {"MOUSIKI_RADIO_NULL": "1", "MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+
+    def opens(key, word, what, limit=5):
+        sess.send(key, 1.0)
+        ok = sess.wait_for(lambda t: word in t, limit)
+        if not ok:
+            sess.dump("radio overlays: %s did not open %s" % (key, what))
+        check(ok, "radio overlays: %s opens %s" % (key if isinstance(key, str) else repr(key), what))
+        return ok
+
+    def closes(word, what):
+        for _ in range(3):
+            sess.send(b"\x1b", 0.8)
+            if word not in sess.text():
+                break
+        check(word not in sess.text(), "radio overlays: ESC closes %s" % what)
+    try:
+        check(sess.wait_for(lambda t: "Alpha Radio" in t, 15), "radio overlays: the radio starts")
+        # the cheat sheet and its tabs
+        if opens("?", "CHEATSHEET", "the cheat sheet"):
+            first = sess.text()
+            sess.send(b"\x1b[C", 0.8)
+            check(sess.text() != first, "radio overlays: RIGHT shows the next tab of the cheat sheet")
+            sess.send(b"\t", 0.6)
+            sess.send(b"\x1b[B", 0.4)
+            closes("CHEATSHEET", "the cheat sheet")
+        # the listening history and its tabs
+        if opens("H", "LISTENING HISTORY", "the listening history"):
+            for tab, word in (("2", "[TOP CHANNELS]"), ("3", "[HABITS]"), ("1", "[HISTORY]")):
+                sess.send(tab, 0.6)
+                check(sess.wait_for(lambda t: word in t, 5), "radio history: %s shows %s" % (tab, word))
+            closes("LISTENING HISTORY", "the history")
+        # the big oscilloscope
+        if opens("=", "OSCILLOSCOPE", "the big oscilloscope"):
+            for k in (b"\x1b[C", b"\x1b[D", b"\x1b[A", b"\x1b[B"):
+                sess.send(k, 0.3)
+            closes("RMS", "the big oscilloscope")
+        # the sleep timer: 15 minutes, then off
+        if opens("Z", "Sleep Timer", "the sleep timer"):
+            sess.send(b"\r", 1.0)
+            check(sess.wait_for(lambda t: "sleep timer: the stream stops in 15 min" in t, 5), "radio sleep timer: ENTER sets 15 minutes")
+            sess.send("Z", 1.0)
+            for _ in range(8):   # the last row: off
+                sess.send(b"\x1b[A", 0.2)
+                if any("> " in l and ("off" in l.lower() or "cancel" in l.lower()) for l in sess.screen.display):
+                    break
+            sess.send(b"\r", 1.0)
+            closes("Sleep Timer", "the sleep timer")
+        # the equalizer: a band changed -> the preset is Custom
+        if opens("E", "Equalizer", "the equalizer"):
+            sess.send(b"\x1b[B", 0.4)
+            sess.send(b"\x1b[C", 0.8)
+            check(sess.wait_for(lambda t: "Preset: Custom" in t and "EQ: ON" in t, 5), "radio equalizer: a band changed: the preset is Custom and the EQ on")
+            sess.send(b"\x1b[A", 0.4)
+            for _ in range(12):   # back to Flat
+                if "Preset: Flat" in sess.text():
+                    break
+                sess.send(b"\x1b[C", 0.3)
+            closes("Equalizer", "the equalizer")
+        # the MENUS index
+        if opens("<", "MENUS & OVERLAYS", "the MENUS index"):
+            sess.send(b"\x1b[B", 0.4)
+            sess.send(b"\x1b[C", 0.6)
+            sess.send(b"\x1b[D", 0.6)
+            closes("MENUS & OVERLAYS", "the MENUS index")
+        # the visual overlays
+        for key, word, what in (("B", "Spectrum Bars", "the spectrum bars options"), (":", "Visuals: MilkDrop", "the MilkDrop overlay"),
+                                ("I", "Zero padding", "the spectrogram options"), (">", "Chladni figures", "the Chladni options"),
+                                ("V", "Loudness normalization", "the loudness normalization"), ("O", "Scope mode", "the oscilloscope options")):
+            if opens(key, word, what):
+                sess.send(b"\x1b[B", 0.3)
+                if key != ":":   # (RIGHT on a MilkDrop row can open the preset browser over it)
+                    sess.send(b"\x1b[C", 0.5)
+                    sess.send(b"\x1b[D", 0.5)
+                sess.send(b"\x1b[A", 0.3)
+                closes(word, what)
+        for key, word, what in (("U", "SPECTROGRAM", "the spectrogram full screen"), ("G", "CHLADNI", "the Chladni full screen")):
+            if opens(key, word, what):
+                sess.send(b"\x1b[C", 0.5)
+                sess.send(b"\x1b[A", 0.5)
+                sess.send(b"\x1b[D", 0.5)
+                closes(word, what)
+        # the console: a command
+        if opens("C", "CONSOLE / LOGS", "the console"):
+            sess.send(b"\t", 0.5)
+            sess.send("volume 40", 0.5)
+            sess.send(b"\r", 1.5)
+            check(sess.wait_for(lambda t: "40" in t, 5), "radio console: a command is run (volume 40)")
+            closes("CONSOLE / LOGS", "the console")
+        # the help wizard: a chapter on
+        if opens("W", "HELP WIZARD", "the help wizard"):
+            first = sess.text()
+            sess.send(b"\x1b[C", 0.8)
+            sess.send(b"\x1b[B", 0.5)
+            check(sess.text() != first, "radio wizard: the keys move in the wizard")
+            closes("HELP WIZARD", "the help wizard")
+        # the main keys
+        vol = lambda: (re.search(r"VOLUME:.*?(\d+)%", sess.text()) or [None, ""])[1]
+        v0 = vol()
+        sess.send("+", 0.6)
+        check(vol() != v0, "radio keys: + changes the volume (%s -> %s)" % (v0, vol()))
+        sess.send("-", 0.6)
+        for k in ("n", "b", "#", "x"):
+            sess.send(k, 0.8)
+        seen = set()
+        for k in (".", ".", ".", ",", ","):
+            sess.send(k, 0.6)
+            seen.add(sess.text())
+        check(len(seen) >= 2, "radio keys: . and , change the scope block")
+        box = lambda: (re.search(r"│\s*([A-Z])\s*│\s*$", sess.screen.display[22] if len(sess.screen.display) > 22 else "") or [None, ""])[1]
+        sess.send("m", 0.6)
+        sess.send("j", 0.6)
+        before = [l for l in sess.screen.display if "1|" in l][:1]
+        sess.send("T", 0.8)
+        sess.send("T", 0.8)
+        check(sess.alive(), "radio keys: m, j, SHIFT+t, the channel keys and stop leave the radio running")
+    finally:
+        sess.kill()
+
+
+def scope_spectro_windows(binary, root, scripts):
+    """The oscilloscope window ()) and the spectrogram window (() of the player: the key opens the window (its own process, SDL with
+    the dummy video driver here), the field says where the pictures are, a picture of the playing track reaches the window (the test
+    hook saves one as a PPM picture: not one flat colour), the key closes it again. Skipped without SDL2."""
+    import ctypes.util, subprocess
+    if not (ctypes.util.find_library("SDL2-2.0") or ctypes.util.find_library("SDL2")):
+        print("  skipped: scope / spectrogram windows (SDL2 is not installed on this machine)")
+        return
+    lib = os.path.join(root, "ssw_music")
+    os.makedirs(lib)
+    # a tone that changes (so the scope and the spectrogram have something to draw): a sweep, written as a WAV
+    import math, wave
+    with wave.open(os.path.join(lib, "Sweep Song.wav"), "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(22050)
+        frames = bytearray()
+        for i in range(22050 * 40):
+            t = i / 22050.0
+            f = 200 + 1800 * ((t % 4) / 4)
+            a = int(12000 * math.sin(2 * math.pi * f * t))
+            b = int(12000 * math.sin(2 * math.pi * f * 1.5 * t))
+            frames += struct.pack("<hh", a, b)
+        w.writeframes(bytes(frames))
+    home = os.path.join(root, "ssw_home")
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nAutoPlay=true\nUseLyrics=false\nUseSphere=false\nVizDefault=osci\n"
+                "VideoMode=false\nHKeyScopeWindow=)\nHKeySpectroWindow=(\n" % lib)
+    scope_shot = os.path.join(root, "ssw_scope.ppm")
+    spectro_shot = os.path.join(root, "ssw_spectro.ppm")
+    env = {"MOUSIKI_NULL_AUDIO": "1", "SDL_VIDEODRIVER": "dummy", "SDL_RENDER_DRIVER": "software",
+           "MOUSIKI_SCOPE_SHOT": scope_shot, "MOUSIKI_SCOPE_SHOT_FRAME": "30",
+           "MOUSIKI_SPECTRO_SHOT": spectro_shot, "MOUSIKI_SPECTRO_SHOT_FRAME": "60"}
+    sess = Session(binary, home, scripts, env, quiet_stderr=True)
+
+    def colours(path):
+        try:
+            data = open(path, "rb").read()
+            rest = data.split(b"\n255\n", 1)[1]
+            return len(set(rest[i:i + 3] for i in range(0, len(rest) - 3, 3 * 499)))
+        except (OSError, IndexError, ValueError):
+            return 0
+
+    def child(flag):   # the window is a process of its own, a child of the player (`mousiki --scope-window` / `--spectro-window`)
+        r = subprocess.run(["pgrep", "-P", str(sess.pid), "-f", flag], capture_output=True, text=True)
+        return r.returncode == 0
+
+    def window(key, shot, name, flag):
+        pgrep = shutil.which("pgrep") is not None   # (without pgrep the picture below is the proof that the window runs)
+        sess.send(key, 1.0)
+        if pgrep:
+            check(sess.wait_for(lambda t: child(flag), 8), "%s window: the key starts the window's process" % name)
+        got = False
+        for _ in range(80):
+            if os.path.exists(shot) and os.path.getsize(shot) > 1000 and colours(shot) > 2:
+                got = True
+                break
+            sess.pump(0.5)
+        check(got, "%s window: a picture of the playing track reaches the window (%d colours)" % (name, colours(shot)))
+        sess.send(key, 1.5)
+        if pgrep:
+            check(sess.wait_for(lambda t: not child(flag), 8), "%s window: the key closes it (its process ends)" % name)
+    try:
+        check(sess.wait_for(lambda t: "Sweep Song" in t, 15), "windows: the track is listed")
+        sess.pump(2.0)
+        window(")", scope_shot, "oscilloscope", "scope-window")
+        sess.send(".", 0.8)   # the spectrogram in the field
+        window("(", spectro_shot, "spectrogram", "spectro-window")
+        check(sess.alive(), "windows: the player is still running")
+    finally:
+        sess.kill()
+
+
+def playlist_export_import(binary, root, scripts):
+    """Playlists to and from M3U8 files: a saved playlist exported from SAVED PLAYLISTS (e: the panel with the folder, what to export
+    and the file name; ENTER writes it), an M3U8 in the import folder imported (i: the panel lists it; ENTER makes it a playlist,
+    its paths found in the library), the c / g filters (created here / all), and the imported list deleted again (DEL, y)."""
+    home = os.path.join(root, "pei_home")
+    lib = os.path.join(root, "pei_music")
+    for n in ("Alpha Song", "Beta Song", "Gamma Song"):
+        make_tagged_wav(os.path.join(lib, "Artist A", "Album X", n + ".wav"), 10, [("INAM", n), ("IART", "Artist A"), ("IPRD", "Album X")])
+    imp = os.path.join(lib, "playlists", "import")
+    os.makedirs(imp)
+    with open(os.path.join(imp, "Party Mix.m3u8"), "w", encoding="utf-8") as f:
+        f.write("#EXTM3U\n#EXTINF:10,Artist A - Beta Song\n../../Artist A/Album X/Beta Song.wav\n"
+                "#EXTINF:10,Artist A - Gamma Song\n%s\n" % os.path.join(lib, "Artist A", "Album X", "Gamma Song.wav"))
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nAutoPlay=false\nUseLyrics=false\n" % lib)
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+    try:
+        sess.wait_for(lambda t: "Gamma Song" in t, 15)
+        # a playlist to export
+        sess.send("P", 1.0)
+        sess.send("Road Trip", 0.6)
+        sess.send(b"\r", 0.6)
+        sess.send(b"\r", 0.6)
+        sess.send(b"\x1b[B", 0.4)
+        sess.send(b"\r", 0.6)
+        sess.send(b"\x13", 1.0)
+        check(sess.wait_for(lambda t: 'saved playlist "Road Trip" (2 tracks)' in t, 5), "playlist files: a playlist is saved")
+        sess.send(b"\x1b", 0.8)
+        sess.send("P", 1.0)
+        sess.send(b"\x1b[C", 1.0)
+        check(sess.wait_for(lambda t: "[SAVED PLAYLISTS]" in t and "Road Trip" in t, 5), "playlist files: SAVED PLAYLISTS lists it")
+        # e: export
+        sess.send("e", 1.2)
+        check(sess.wait_for(lambda t: 'EXPORT PLAYLIST "Road Trip"' in t and "Road Trip.m3u8" in t, 5), "playlist export: e opens the export panel")
+        sess.send(b"\r", 1.5)
+        out = os.path.join(lib, "playlists", "export", "Road Trip.m3u8")
+        check(sess.wait_for(lambda t: "exported 1 playlist (2 tracks)" in t, 5), "playlist export: ENTER exports it")
+        text = open(out, encoding="utf-8").read() if os.path.exists(out) else ""
+        check(text.startswith("#EXTM3U") and text.count(".wav") == 2, "playlist export: the M3U8 file has both tracks (%r)" % text[:120])
+        # i: import
+        sess.send("i", 1.5)
+        check(sess.wait_for(lambda t: "Party Mix" in t and "IMPORT" in t.upper(), 5), "playlist import: i lists the M3U8 of the import folder")
+        sess.send(b"\r", 2.0)
+        check(sess.wait_for(lambda t: "imported" in t.lower(), 5), "playlist import: ENTER imports it (%s)" % [l.strip()[:80] for l in sess.screen.display if "mport" in l][-1:])
+        if "IMPORT" in sess.text() and "Party Mix" in sess.text() and "SAVED PLAYLISTS" not in sess.text().split("IMPORT")[0][-40:]:
+            sess.send(b"\x1b", 0.8)
+        check(sess.wait_for(lambda t: re.search(r"Party Mix\s.*\|\s*2 tracks", t) is not None, 5),
+              "playlist import: the imported playlist has both tracks (%s)" % [l.strip()[:90] for l in sess.screen.display if "Party" in l][:2])
+        # the filters and the delete
+        sess.send("c", 0.8)
+        sess.send("g", 0.8)
+        sess.send(b"\x1b[1;5A", 0.6)   # CTRL+UP: the top row (Party Mix, sorted first)
+        sess.send(b"\x1b[3~", 1.0)
+        check(sess.wait_for(lambda t: 'Delete playlist "Party Mix"?' in t, 5), "playlist import: DEL asks before deleting the imported playlist")
+        sess.send("y", 1.0)
+        check(sess.wait_for(lambda t: re.search(r"Party Mix\s.*\|\s*2 tracks", t) is None, 5), "playlist import: DEL deletes the imported playlist")
+        sess.send(b"\x1b", 0.8)
+        check(sess.alive(), "playlist files: the player is alive")
+    finally:
+        sess.kill()
+
+
+def queue_playlist_and_menus(binary, root, scripts):
+    """The queue as a playlist (CTRL+SHIFT+u: n -> a new playlist in the editor with the queue's tracks, a name, CTRL+s; e -> added to
+    an existing one), then the option overlays of the main screen: loudness normalization (SHIFT+v: on / off and the target),
+    spectrogram (SHIFT+i), oscilloscope (SHIFT+o) and spectrum bars (SHIFT+b), each with a value changed and ESC."""
+    home = os.path.join(root, "qpm_home")
+    lib = os.path.join(root, "qpm_music")
+    for n in ("Alpha Song", "Beta Song", "Gamma Song"):
+        make_tagged_wav(os.path.join(lib, "Artist A", "Album X", n + ".wav"), 30, [("INAM", n), ("IART", "Artist A"), ("IPRD", "Album X")])
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    cfg = os.path.join(cfgdir, "config.txt")
+    with open(cfg, "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nAutoPlay=false\nUseLyrics=false\n" % lib)
+    pldir = os.path.join(lib, "playlists")
+
+    def playlists():
+        out = {}
+        if os.path.isdir(pldir):
+            for f in os.listdir(pldir):
+                p = os.path.join(pldir, f)
+                if os.path.isfile(p):
+                    out[f] = open(p, encoding="utf-8", errors="replace").read()
+        return out
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+    try:
+        sess.wait_for(lambda t: "Gamma Song" in t, 15)
+        sess.send("e", 0.6)
+        sess.send(b"\x1b[B", 0.4)
+        sess.send("e", 1.0)
+        check(sess.wait_for(lambda t: "total 01:00" in t, 5), "queue to playlist: two tracks are in the queue (total 01:00)")
+        sess.send(b"\x1b[117;6u", 1.2)   # CTRL+SHIFT+u
+        check(sess.wait_for(lambda t: "Queue to playlist" in t and "New playlist" in t, 5), "queue to playlist: CTRL+SHIFT+u asks: new or existing")
+        sess.send("n", 1.2)
+        check(sess.wait_for(lambda t: "queue -> playlist: 2 tracks" in t and "PLAYLIST TRACKS (2)" in t, 5), "queue to playlist: n opens the editor with the queue's tracks")
+        sess.send("Queue Keep", 0.6)
+        sess.send(b"\x13", 1.2)
+        check(sess.wait_for(lambda t: any("Queue Keep" in f for f in playlists()), 5), "queue to playlist: CTRL+s saves it under the name (%s)" % list(playlists()))
+        for _ in range(3):   # (the first ESC leaves the name field, the next one the editor)
+            sess.send(b"\x1b", 0.8)
+            if "PLAYLIST TRACKS" not in sess.text():
+                break
+        sess.send(b"\x1b[B", 0.4)   # a third track into the queue
+        sess.send("e", 1.0)
+        sess.send(b"\x1b[117;6u", 1.2)
+        sess.send("e", 1.2)
+        check(sess.wait_for(lambda t: "Existing playlist" in t and "Queue Keep" in t, 5), "queue to playlist: e lists the existing playlists")
+        sess.send(b"\r", 1.2)
+        check(sess.wait_for(lambda t: '"Queue Keep": 1 track added, 2 already in it' in t and "PLAYLIST TRACKS (3)" in t, 5),
+              "queue to playlist: ENTER adds what the playlist does not have yet (%s)" % [l.strip()[:70] for l in sess.screen.display if "added" in l][:1])
+        sess.send(b"\x13", 1.0)
+        for _ in range(3):
+            sess.send(b"\x1b", 0.8)
+            if "PLAYLIST TRACKS" not in sess.text():
+                break
+        # SHIFT+a: the highlighted track into a playlist (here: the existing one)
+        sess.send("A", 1.2)
+        check(sess.wait_for(lambda t: "Track to playlist" in t, 5), "track to playlist: SHIFT+a asks: new or existing")
+        sess.send("e", 1.2)
+        check(sess.wait_for(lambda t: "Queue Keep" in t, 5), "track to playlist: e lists the playlists")
+        sess.send(b"\r", 1.5)
+        check(sess.wait_for(lambda t: "Track to playlist" not in t and "Existing playlist" not in t, 5), "track to playlist: ENTER adds it and closes")
+        # SHIFT+x: the queue cleared (asks first)
+        sess.send("X", 1.0)
+        check(sess.wait_for(lambda t: "Want to clear queue?" in t, 5), "clear queue: SHIFT+x asks first")
+        sess.send("y", 1.2)
+        check(sess.wait_for(lambda t: "total 01:" not in t and "Want to clear queue?" not in t, 5), "clear queue: y empties the queue")
+
+        # the option overlays
+        def overlay(key, word, what):
+            sess.send(key, 1.0)
+            ok = sess.wait_for(lambda t: word in t, 5)
+            check(ok, "option overlays: %s opens %s" % (key, what))
+            if not ok:
+                return
+            first = sess.text()
+            for k in (b"\x1b[B", b"\x1b[C", b"\x1b[B", b"\x1b[C", b"\x1b[D", b"\x1b[A", b"\x1b[D"):
+                sess.send(k, 0.3)
+            sess.send(b"\x1b[C", 0.6)
+            check(sess.text() != first, "option overlays: the arrows change %s" % what)
+            for _ in range(3):
+                sess.send(b"\x1b", 0.8)
+                if word not in sess.text():
+                    break
+            check(word not in sess.text(), "option overlays: ESC closes %s" % what)
+        overlay("V", "Loudness normalization", "the loudness normalization")
+        overlay("I", "Zero padding", "the spectrogram options")
+        overlay("O", "Scope mode", "the oscilloscope options")
+        overlay("B", "Spectrum Bars", "the spectrum bars options")   # (SHIFT+b: in the player the bars; a bookmark in the audio book)
+        check(sess.alive(), "option overlays: the player is alive")
+    finally:
+        sess.kill()
+
+
+def themes_and_paths(binary, root, scripts):
+    """Settings, COLORS: CREATE THEME (e: a name, s saves the theme file), EXPORT THEME (SHIFT+e: s writes the file), IMPORT THEMES
+    (SHIFT+i: the exported file is listed, ENTER imports it); PATHS: a new local path (+ new path: ENTER, the folder, ENTER), saved
+    with s into config.txt and its music found."""
+    home = os.path.join(root, "tp_home")
+    lib = os.path.join(root, "tp_music")
+    extra = os.path.join(root, "tp_extra")
+    make_tagged_wav(os.path.join(lib, "Artist A", "Album X", "Alpha Song.wav"), 10, [("INAM", "Alpha Song"), ("IART", "Artist A"), ("IPRD", "Album X")])
+    make_tagged_wav(os.path.join(extra, "Zulu Band", "Far Away.wav"), 10, [("INAM", "Far Away"), ("IART", "Zulu Band"), ("IPRD", "Extra")])
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    cfg = os.path.join(cfgdir, "config.txt")
+    with open(cfg, "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nAutoPlay=false\nUseLyrics=false\n" % lib)
+
+    def files_with(word):
+        return sorted(os.path.relpath(os.path.join(dp, f), home) for dp, dn, fn in os.walk(home) for f in fn if word in f)
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+    try:
+        sess.wait_for(lambda t: "Alpha Song" in t, 15)
+        sess.send("s", 1.2)
+        check(sess.wait_for(lambda t: "[COLORS]" in t, 8), "themes: the settings open on COLORS")
+        # CREATE THEME
+        sess.send("e", 1.2)
+        check(sess.wait_for(lambda t: "CREATE THEME" in t and "(type a name)" in t, 5), "themes: e opens CREATE THEME")
+        sess.send(b"\r", 0.6)
+        sess.send("Night Owl", 0.5)
+        sess.send(b"\r", 0.8)
+        check(sess.wait_for(lambda t: "Night Owl" in t, 5), "themes: the theme gets a name")
+        sess.send("s", 1.5)
+        check(sess.wait_for(lambda t: re.search(r"THEME\s+: Night Owl", t) is not None, 5), "themes: s saves the theme (the THEME row has it)")
+        # EXPORT THEME
+        sess.send("E", 1.2)
+        check(sess.wait_for(lambda t: "EXPORT THEME" in t and "FOLDER" in t, 5), "themes: SHIFT+e opens EXPORT THEME")
+        before = set(files_with(".txt")) | set(files_with(".theme"))
+        sess.send("s", 1.5)
+        after = set(files_with(".txt")) | set(files_with(".theme"))
+        check(sess.wait_for(lambda t: "EXPORT THEME" not in t, 5) and len(after - before) >= 1, "themes: s exports the colours into a file (%s)" % sorted(after - before))
+        # IMPORT THEMES
+        sess.send("I", 1.2)
+        check(sess.wait_for(lambda t: "IMPORT THEMES" in t, 5), "themes: SHIFT+i opens IMPORT THEMES")
+        sess.send(b"\x1b[B", 0.4)
+        sess.send(b"\r", 1.2)
+        check(sess.wait_for(lambda t: "import" in t.lower(), 5), "themes: ENTER imports the highlighted file (%s)" % [l.strip()[:80] for l in sess.screen.display if "mport" in l][-1:])
+        for _ in range(3):
+            if "IMPORT THEMES" not in sess.text():
+                break
+            sess.send(b"\x1b", 0.8)
+        # PATHS: a new local path
+        for _ in range(6):
+            if "[PATHS]" in sess.text():
+                break
+            sess.send(b"\x1b[1;2C", 0.6)
+        check("[PATHS]" in sess.text(), "paths: SHIFT+RIGHT reaches PATHS")
+        for _ in range(10):
+            ys = [y for y, l in enumerate(sess.screen.display) if "+ new path" in l]
+            if ys and any(c.reverse for c in sess.screen.buffer[ys[0]].values()):
+                break
+            sess.send(b"\x1b[B", 0.25)
+        sess.send(b"\r", 0.8)
+        sess.send(extra, 0.6)
+        sess.send(b"\r", 1.2)
+        check(sess.wait_for(lambda t: extra in t, 5), "paths: the new local path is listed")
+        sess.send("s", 2.0)
+        conf = open(cfg, encoding="utf-8").read()
+        check(extra in conf, "paths: s saves it into config.txt")
+        check(sess.wait_for(lambda t: "Zulu Band" in t or "Far Away" in t, 15), "paths: the music of the new path is found")
+        check(sess.alive(), "themes: the player is alive")
+    finally:
+        sess.kill()
+
+
+SCENARIOS = ["book_notes_and_marks", "book_chapters_and_tags", "library_report_and_history", "creator_and_convert", "radio_menus_and_settings", "cover_fetch_offline", "radio_overlays_and_keys", "scope_spectro_windows", "playlist_export_import", "queue_playlist_and_menus", "themes_and_paths", "cover_look_keys", "cover_options_flow", "milkdrop_menu_flow", "video_settings_menu", "meta_style_overlay", "meta_editor_flow", "playlist_editor_flow", "sleep_timer_overlay", "equalizer_presets", "narrow80", "narrow100", "main", "read_lyrics_play", "karaoke_timing", "book_speed_and_devices", "paging_and_translit_row",
              "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "queue_search_colors", "queue_marquee", "info_row", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "chladni_views", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "ctrl_up_down_edges", "video_full_lyrics_stops", "index_width_big_library", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch", "scrobbling_overlay"]
 
 
