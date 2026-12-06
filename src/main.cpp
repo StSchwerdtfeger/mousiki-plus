@@ -31,13 +31,14 @@
 
 // A build with --coverage (the Coverage workflow) writes what ran when the program ends normally. The extra windows end with
 // std::_Exit (see main()), which skips that, so their counts are written here first. In every other build the symbol is not there
-// (a weak reference: the pointer is null) and this only ends the process. (GCC / Clang only; MSVC has no gcov.)
-#if (defined(__GNUC__) || defined(__clang__)) && !defined(_WIN32)
+// (a weak reference: the pointer is null) and this only ends the process. Linux only: the Coverage workflow runs there, and the
+// linker of macOS refuses a weak reference to a symbol no library has (an "undefined symbol" error, not a null pointer).
+#if defined(__linux__) && (defined(__GNUC__) || defined(__clang__))
 extern "C" void __gcov_dump(void) __attribute__((weak)); // NOLINT(bugprone-reserved-identifier)
 #endif
 namespace {
 [[noreturn]] void window_exit(int rc) {
-#if (defined(__GNUC__) || defined(__clang__)) && !defined(_WIN32)
+#if defined(__linux__) && (defined(__GNUC__) || defined(__clang__))
     if (__gcov_dump != nullptr) __gcov_dump();
 #endif
     std::_Exit(rc);

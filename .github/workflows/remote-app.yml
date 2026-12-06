@@ -39,7 +39,7 @@ jobs:
             2db75c40782f5e8ba1fc278a5574bab070adccb2d21ca5a6e5ed840888448046|81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f)
               echo "a wrapper jar published by Gradle" ;;
             *)
-              echo "::error::gradle-wrapper.jar is not a wrapper jar Gradle published (checksum $actual). Replace it with Gradle's own (gradle wrapper --gradle-version 8.14.3) or add its checksum from https://gradle.org/release-checksums/."
+              echo "::error::gradle-wrapper.jar is not a wrapper jar Gradle published (checksum $actual). A changed wrapper (a new Gradle version) needs its jar checksum added here first, from https://gradle.org/release-checksums/ (and a new MAJOR Gradle a matching Android Gradle plugin); a jar that should be 8.14.3: replace it with Gradle's own (gradle wrapper --gradle-version 8.14.3)."
               exit 1 ;;
           esac
       - name: Build the APK

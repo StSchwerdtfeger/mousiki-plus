@@ -30,3 +30,7 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "com.android.tools.build:gradle"
         update-types: ["version-update:semver-major"]
+      # The same for Gradle itself (the wrapper: gradle-wrapper.jar, gradle-wrapper.properties): a new major Gradle goes with a new
+      # major plugin, and its wrapper jar's checksum must first be added to remote-app.yml. Minor and patch updates still come.
+      - dependency-name: "gradle-wrapper"
+        update-types: ["version-update:semver-major"]
