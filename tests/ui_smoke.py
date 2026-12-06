@@ -9022,10 +9022,12 @@ def book_notes_and_marks(binary, root, scripts):
         sess.send("q", 1.2)
         check(sess.wait_for(lambda t: "Set a bookmark here?" in t and "Quitting Mousiki" in t, 5), "book notes: quitting asks about a bookmark first")
         sess.send("y", 1.5)
-        for _ in range(20):
+        # (the program waits for its helper tasks on the way out -- up to about 5 s, its watchdog ends it after 15 s -- and a loaded CI machine
+        # (macOS, three scenarios at a time) is slow to end a process: wait as long as the main scenario's quit does before calling it a hang)
+        for _ in range(80):
             if not sess.alive():
                 break
-            sess.pump(0.25)
+            sess.pump(0.3)
         check(not sess.alive(), "book notes: y sets the bookmark and quits")
         check(re.search(r'REM BOOKMARK "0[12] (Opening|Middle)\.wav"', read(cue)) is not None, "book notes: the bookmark of the quit is in the .cue (%r)" % read(cue)[:120])
     finally:
