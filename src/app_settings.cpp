@@ -2179,10 +2179,11 @@ void App::settings_cycle_status_video(int id, const std::string& note) {
                                             "picture shows garbage, set it to false)"
                                           : "video hardware decoding: false -- the processor decodes the video";
     if (id == kSidWindowBar)
-        status_line_ = settings_.window_bar == "auto"
-            ? "extra window bar: auto -- no title bar; it comes when the mouse touches the top edge of a window, the other edges resize it (the next window you open)"
-            : settings_.window_bar == "never" ? "extra window bar: never -- no title bar (drag the picture to move the window, its edges to resize it, ESC or Q close it)"
-                                              : "extra window bar: always -- the system's title bar";
+        status_line_ = settings_.window_bar == "auto" ? "extra window bar: auto -- no title bar; it comes when the mouse touches the top edge of a window, the "
+                                                        "other edges resize it (the next window you open)"
+            : settings_.window_bar == "never"
+            ? "extra window bar: never -- no title bar (drag the picture to move the window, its edges to resize it, ESC or Q close it)"
+            : "extra window bar: always -- the system's title bar";
     if (id == kSidProcThreads)
         status_line_ = settings_.proc_threads <= 0
             ? "processing threads: auto -- half of the cores, at most 4, share the work on the video"

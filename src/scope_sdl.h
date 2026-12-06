@@ -36,8 +36,8 @@ struct Version {
 };
 // SDL_HitTest: where a point of a window without a border counts as the window's edge (SDL_HitTestResult)
 using HitTestFn = int (*)(Window*, const Point*, void*);
-constexpr int kHitNormal = 0, kHitResizeTopLeft = 2, kHitResizeTop = 3, kHitResizeTopRight = 4, kHitResizeRight = 5,
-              kHitResizeBottomRight = 6, kHitResizeBottom = 7, kHitResizeBottomLeft = 8, kHitResizeLeft = 9;
+constexpr int kHitNormal = 0, kHitResizeTopLeft = 2, kHitResizeTop = 3, kHitResizeTopRight = 4, kHitResizeRight = 5, kHitResizeBottomRight = 6,
+              kHitResizeBottom = 7, kHitResizeBottomLeft = 8, kHitResizeLeft = 9;
 
 constexpr uint32_t kInitVideo = 0x20;
 constexpr uint32_t kWinFullscreenDesktop = 0x1001, kWinResizable = 0x20, kWinHighDpi = 0x2000, kWinShown = 0x4;
