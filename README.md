@@ -3,6 +3,16 @@
 # 📻 Mousiki Plus v5.4.0 - Music (-Video), Radio and Audio Book Player 🎵 
 (Windows · Linux · macOS)  
 
+
+[![Latest installer release](https://img.shields.io/github/v/release/StSchwerdtfeger/mousiki-plus?label=latest%20release&style=for-the-badge&color=2ea44f)](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest)
+
+[![Download for Windows](https://img.shields.io/badge/Windows-Setup_x64-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest/download/Mousiki-5.3.0-windows-x64-setup.exe)
+[![Download for Linux](https://img.shields.io/badge/Linux-.deb_amd64-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest/download/Mousiki-5.3.0-linux-amd64.deb)
+[![Download for macOS (Universal)](https://img.shields.io/badge/macOS-Universal_.dmg-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest/download/Mousiki-5.3.0-macos-universal.dmg)
+[![Download for macOS (Apple silicon)](https://img.shields.io/badge/macOS-Apple_silicon_.dmg-555555?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest/download/Mousiki-5.3.0-macos-arm64.dmg)
+
+<sub>Installers: <b>v5.3.0</b> · Portable: [Windows](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest/download/Mousiki-5.3.0-windows-x64-portable.zip) · [Linux](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest/download/Mousiki-5.3.0-linux-amd64-portable.zip) · [macOS Universal](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest/download/Mousiki-5.3.0-macos-universal-portable.zip) · [macOS Apple silicon](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest/download/Mousiki-5.3.0-macos-arm64-portable.zip) · [all files, checksums and signatures](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest)</sub>
+
 > [!NOTE]
 > **Developer note:** Mousiki is released under the Apache License 2.0.
 > You are free to use, modify, fork, re-distribute, and sell the software,
