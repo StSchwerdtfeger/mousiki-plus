@@ -80,3 +80,26 @@ TEST(video_menu_defaults_and_undo) {
     vm_take_settings(back, s);
     CHECK(vm_same(before, back));
 }
+
+TEST(video_menu_a_value_set_back_by_hand_is_no_change) {
+    Settings s;
+    VideoTrackOpts stored; // the track's own values: none (every row as in Settings)
+    VideoTrackOpts tmp = stored;
+    CHECK(video_temp_row_step(tmp, kVmBrightness, 1, false, s)); // a change ...
+    CHECK(!video_same_in_force(tmp, stored, s));
+    video_temp_row_step(tmp, kVmBrightness, -1, false, s); // ... and back to the general value by hand: now a value of its own
+    CHECK(tmp.brightness == s.video_brightness && stored.brightness == -1);
+    CHECK(video_same_in_force(tmp, stored, s)); // the same in force
+    CHECK(video_values_default(tmp, s));
+    VmSnap a, b;
+    vm_take_settings(a, s);
+    vm_take_settings(b, s);
+    a.tmp = a.base = stored;
+    b.tmp = tmp;
+    b.base = stored;
+    a.tmp_on = b.tmp_on = true;
+    CHECK(!vm_same(a, b));
+    CHECK(vm_same_in_force(a, b, s));
+    b.brightness = s.video_brightness + 5; // a general value that differs is a change
+    CHECK(!vm_same_in_force(a, b, s));
+}

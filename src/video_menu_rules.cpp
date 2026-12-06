@@ -101,6 +101,31 @@ bool video_values_default(const VideoTrackOpts& L, const Settings& s) {
         d(L.dither, s.video_dither) && d(L.gsat, s.video_grad_sat) && d(L.gvivid, s.video_grad_vivid) && d(L.res, s.video_res);
 }
 
+VideoTrackOpts video_in_force(const VideoTrackOpts& L, const Settings& s) {
+    VideoTrackOpts v = L;
+    auto f = [](int& own, int gen) {
+        if (own < 0) own = gen;
+    };
+    f(v.lyrics, s.video_lyrics);
+    f(v.size, s.video_size);
+    f(v.round, s.video_round ? 1 : 0);
+    v.fx = L.fx >= 0 ? video_fx_canon(L.fx) : (s.video_fx_on ? video_fx_canon(s.video_fx) : 0);
+    f(v.base, s.video_base);
+    f(v.fxc, s.video_fxc);
+    f(v.contrast, s.video_contrast);
+    f(v.brightness, s.video_brightness);
+    f(v.colors, s.video_colors);
+    f(v.chroma, s.video_chroma);
+    f(v.dither, s.video_dither);
+    f(v.gsat, s.video_grad_sat);
+    f(v.gvivid, s.video_grad_vivid);
+    f(v.res, s.video_res);
+    v.mp4audio = -1; // (not a value of the menus' rows)
+    return v;
+}
+
+bool video_same_in_force(const VideoTrackOpts& a, const VideoTrackOpts& b, const Settings& s) { return video_in_force(a, s) == video_in_force(b, s); }
+
 bool video_temp_row_step(VideoTrackOpts& o, int row, int dir, bool reset, const Settings& s) {
     auto pct = [&](int cur, int gen) { return percent_ring(cur >= 0 ? cur : gen, dir); };
     auto cyc = [&](int cur, int gen, int n) { return choice_ring(cur >= 0 ? cur : gen, n, dir); };
@@ -248,6 +273,18 @@ bool vm_same(const VmSnap& a, const VmSnap& b) {
         a.base_l == b.base_l && a.fxc == b.fxc && a.contrast == b.contrast && a.brightness == b.brightness && a.colors == b.colors && a.chroma == b.chroma &&
         a.dither == b.dither && a.gsat == b.gsat && a.gvivid == b.gvivid && a.res == b.res && a.fps == b.fps && a.buffer == b.buffer && a.clap == b.clap &&
         a.cover_sat == b.cover_sat;
+}
+
+bool vm_same_in_force(const VmSnap& a, const VmSnap& b, const Settings& now) {
+    Settings sa = now, sb = now;
+    vm_restore_settings(a, sa);
+    vm_restore_settings(b, sb);
+    VmSnap x = a, y = b;
+    x.tmp = video_in_force(a.tmp, sa);
+    x.base = video_in_force(a.base, sa);
+    y.tmp = video_in_force(b.tmp, sb);
+    y.base = video_in_force(b.base, sb);
+    return vm_same(x, y);
 }
 
 }  // namespace mousiki

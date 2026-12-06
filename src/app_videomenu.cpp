@@ -316,9 +316,7 @@ bool App::video_ind_active() const {
 
 bool App::video_changed() const {
     if (!video_ind_active() || !vtmp_on_ || vtmp_track_ != path_utf8(current_.path)) return false;
-    VideoTrackOpts a = vtmp_, b = vtmp_base_;
-    a.mp4audio = b.mp4audio = -1;
-    return a != b;
+    return !video_same_in_force(vtmp_, vtmp_base_, settings_); // (a value set back to the general one by hand is no change)
 }
 
 void App::video_temp_begin() const { // the temporary layer starts as the track's stored settings
@@ -349,12 +347,12 @@ void App::vm_push_undo(const VmSnap& before) {
     if (vm_undo_.size() > 60) vm_undo_.erase(vm_undo_.begin());
     // (the oldest step from before the temporary layer began is the same as a layer that equals the track's stored values)
     VmSnap first = vm_undo_.front();
-    if (!first.tmp_on && now.tmp_on && now.tmp == now.base) {
+    if (!first.tmp_on && now.tmp_on && video_same_in_force(now.tmp, now.base, settings_)) {
         first.tmp = now.tmp;
         first.base = now.base;
         first.tmp_on = true;
     }
-    if (vm_snap_same(first, now)) vm_undo_.clear();
+    if (vm_same_in_force(first, now, settings_)) vm_undo_.clear();
 }
 
 void App::vm_restore(const VmSnap& s) {

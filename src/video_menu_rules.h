@@ -25,6 +25,10 @@ bool video_row_per_track(int row);           // a row the playing track can have
 bool video_track_any(const VideoTrackOpts& o);   // the track has a look of its own (the audio choice and the switch itself do not count)
 // Every value of the track (L: its own values) is the default one: its individual settings change nothing.
 bool video_values_default(const VideoTrackOpts& L, const Settings& s);
+// The values of a track's settings as they are in force: a value of its own, else the general one (-1 = as in Settings). Two sets with the same
+// values in force are the same, whether a value is the track's own or the general one (a value changed and set back to the default by hand).
+VideoTrackOpts video_in_force(const VideoTrackOpts& L, const Settings& s);
+bool video_same_in_force(const VideoTrackOpts& a, const VideoTrackOpts& b, const Settings& s);
 // A row stepped in the temporary layer of the playing track (`o`; a value it has none of starts from the general setting). False for a
 // row that has no per-track value (nothing changed).
 bool video_temp_row_step(VideoTrackOpts& o, int row, int dir, bool reset, const Settings& s);
@@ -45,5 +49,7 @@ struct VmSnap {
 void vm_take_settings(VmSnap& v, const Settings& s);
 void vm_restore_settings(const VmSnap& v, Settings& s);
 bool vm_same(const VmSnap& a, const VmSnap& b);
+// The same, the values compared as they are in force (video_in_force, each step with its own general settings).
+bool vm_same_in_force(const VmSnap& a, const VmSnap& b, const Settings& now);
 
 }  // namespace mousiki
