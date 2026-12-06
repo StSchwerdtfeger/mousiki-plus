@@ -1055,9 +1055,8 @@ void App::handle_search_key(int key) {
             return;
         }
         if (last_key_was_arrow() && (key == 'A' || key == 'B') && last_key_was_shifted()) {   // SHIFT+UP / DOWN: scroll the output
-            cli_up_ = std::max(0, cli_up_ + (key == 'A' ? 3 : -3));
-            force_redraw_ = true;
-            return;
+            cli_up_ = std::max(0, cli_up_ + (key == 'A' ? 3 : -3));   // (the next frame draws the panel; no full redraw: that wiped the
+            return;                                                    // disk and the video pictures, which flickered on every key)
         }
         if (last_key_was_arrow() && (key == 'A' || key == 'B')) {
             if (!cli_hist_.empty()) {
@@ -1076,10 +1075,8 @@ void App::handle_search_key(int key) {
             if (!done.empty()) {
                 search_.buffer = "c:" + done;
                 edit_caret_ = edit_anchor_ = search_.buffer.size();
-                force_redraw_ = true;
                 return;
             }
-            force_redraw_ = true;
             return;   // (candidates or a "no match" note are in the bar's border; CTRL+RIGHT is not a word jump here)
         }
         edit_focus("browse-search", search_.buffer);

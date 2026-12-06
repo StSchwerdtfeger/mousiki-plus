@@ -2430,7 +2430,8 @@ R"WIZ(                                                  picture (sixel): interle
 [Extra Window Bar][[Legend]] always / auto / never: the title bar of the extra windows.
                                                   auto: no bar; it comes when the mouse touches the top
                                                   edge and goes when it leaves. A click on the picture
-                                                  and a drag moves the window (next window you open).
+                                                  and a drag moves the window, its edges resize it
+                                                  (next window you open).
 [Processing Threads][[Legend]]                                 auto / 1 - 16: threads for the video's looks, Sixel
                                                   encoding and decoder (auto = half the cores, at most 4).
 [Video Buffer][[Legend]]                                      MB of decoded frames kept ahead of the picture.
@@ -2497,9 +2498,9 @@ R"WIZ(                                                  picture (sixel): interle
 [Cover Brightness:][[Legend]]                                 0% .. 100% in steps of 5% (default 50%). Cover behind
                                                   Disk looks: the cover is spread over the whole
                                                   brightness range (bright like the plain disk), its dark
-                                                  parts are lifted to at least this share and it is
 )WIZ",
-R"WIZ(                                                  sharpened. Audio book cover with the wave: a brightness
+R"WIZ(                                                  parts are lifted to at least this share and it is
+                                                  sharpened. Audio book cover with the wave: a brightness
                                                   curve, 50% = as it is, more = brighter, less = darker.
 [Cover Colors:][[Legend]]                                     0% .. 100% in steps of 5% (default 0%). How much of the
                                                   cover's own colours shows through the gradient (Cover
@@ -2588,9 +2589,9 @@ R"WIZ(                                                  sharpened. Audio book co
 
 [CHLADNI:][[Header]]
 [Chladni Style:][[Legend]]                                    image or braille (ChladniStyle).
-[Shapes:][[Legend]]                                           shifting (default): the figure changes its
 )WIZ",
-R"WIZ(                                                  shape like a real plate; classic: the cross-like
+R"WIZ([Shapes:][[Legend]]                                           shifting (default): the figure changes its
+                                                  shape like a real plate; classic: the cross-like
                                                   figures only (ChladniShapes).
 [Grains / Voices:][[Legend]]                                  60000 grains, 4 spectral peaks (defaults;
                                                   ChladniGrains, ChladniVoices).
@@ -2679,9 +2680,9 @@ R"WIZ(                                                  shape like a real plate;
 [Bars Fluidity:][[Legend]]                                    sets the stiffness/friction of the bars moving up,
                                                   where a low value means the bars snap upwards instantly.
                                                   The higher the value, the softer the jump.
-[Bars Degradation (1-10):][[Legend]]                          how slow/smooth the value fades, where low values make
 )WIZ",
-R"WIZ(                                                  it fade slowly...
+R"WIZ([Bars Degradation (1-10):][[Legend]]                          how slow/smooth the value fades, where low values make
+                                                  it fade slowly...
 [Bars Viscosity (1-10):][[Legend]]                            How much neighboring bars are blended into each other.
                                                   Higher value means as moother blend. FOR AN ENERGETIC
                                                   LOOK: set low fluidity, high degragation and a low
@@ -2801,9 +2802,9 @@ CONSOLE / LOGS: [[Header]]
 The top pane shows what the app has been doing: the commands it ran with their output (yt-dlp, ffmpeg,
 lyrics and cover fetches ...), sort and filter changes, queue messages, load timings and why a cover
 or a lyrics file was (not) found. It keeps the last 1500 lines of this session, and the end of the
-last session's log stands above them, after a line "the last session". The files are
 )WIZ",
-R"WIZ(~/.cache/mousiki/logs/console.log and console_previous.log.
+R"WIZ(last session's log stands above them, after a line "the last session". The files are
+~/.cache/mousiki/logs/console.log and console_previous.log.
 
 STATUS MESSAGES: [[Header]]
 The pane below (8 rows) keeps every status message with its time, e.g. [14:03:22] Latin letters: on.
@@ -2949,9 +2950,9 @@ LANGUAGE, BITRATE (128 = at least 128, 64-192 = range, -192 = at most), then the
 [ARROW KEYS] Move through the panes...
 [ENTER]      in a field: search. In RESULTS: tune the station.
 [a]          in RESULTS: add it to your station list (a dot in front means you already have it)
-[ESC]        clear a field; on an empty field or in RESULTS: close
 )WIZ",
-R"WIZ(
+R"WIZ([ESC]        clear a field; on an empty field or in RESULTS: close
+
 Every search hides broken streams, sorts by clicks and returns at most 200 results.
 
 [[New Page]]
@@ -3105,10 +3106,10 @@ PATHS: [[Header]]
 Every path is a base folder; the radio makes its own sub folders below it:
 STATION LISTS PATH   stations/ and station_lists/          PRESETS PATH   presets/presets.txt
 DOWNLOAD PATH        radio_downloads/ (or the same folder as the music player)
-HISTORY PATH         radio_history/
-AUDIO BOOK PATH      the player's audio book folder (kept in the player's config.txt, listed here 
 )WIZ",
-R"WIZ(                     so it can be set from every mode)
+R"WIZ(HISTORY PATH         radio_history/
+AUDIO BOOK PATH      the player's audio book folder (kept in the player's config.txt, listed here 
+                     so it can be set from every mode)
 Changed folders are copied, never moved, and nothing is deleted. Playback stops and everything reloads.
 
 REFERENCE: REBINDING THE KEYS OF THE RADIO: [[Header]]
@@ -3229,9 +3230,9 @@ It shows one chapter at a time:
 File name, Book title, Author, Narrator, Chapter, Publisher, Year and Genre.
 
 [UP]/[DOWN]   pick a row, [ENTER] types into it (a second [ENTER] puts the cursor away), 
-[<-]/[->]     go to the other chapters (unsaved changes have to be saved with [s] or dropped 
 )WIZ",
-R"WIZ(              with [d] first). A changed row is drawn in the header colour) 
+R"WIZ([<-]/[->]     go to the other chapters (unsaved changes have to be saved with [s] or dropped 
+              with [d] first). A changed row is drawn in the header colour) 
 [s]           writes this chapter's changes. The audio is copied bit for bit (ffmpeg -c copy). 
               The File name row edits the name only; the ending (.mp3 ...) stays.
 [a]           writes the changed book rows (book title, author, narrator, publisher + year, genre) 
@@ -3352,9 +3353,9 @@ number, time, title, length. You set them while listening:
            the title field opens with it selected:[ENTER] keeps it, typing replaces it.
 [a]        a mark by its time, h:mm:ss (or m:ss), then the title.        
 [t] / [r]  change the time / the title.
-[x]        deletes the mark.                                              
 )WIZ",
-R"WIZ([ENTER]    plays from the mark.
+R"WIZ([x]        deletes the mark.                                              
+[ENTER]    plays from the mark.
 [<-]/[->]  seek: 5 seconds, faster and faster the longer the key is held, up to minutes. [p] pauses.
 
 The marks are saved in the book's .cue after every change (REM CHAPTER lines).

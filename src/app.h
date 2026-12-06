@@ -455,6 +455,7 @@ private:
     void video_temp_begin() const;
     void video_menu_temp(int vm_row, int dir, bool reset); // a row of the VIDEO SETTINGS overlay, changed in the temporary layer
     static bool vm_snap_same(const VmSnap& a, const VmSnap& b);
+    void vm_push_undo(const VmSnap& before);
     void video_menu_fx(int fx);
     void video_menu_step(int vm_row, int dir, bool reset); // a row changed by either menu: the temporary layer or the general settings; with Undo change
     std::string video_vm_text(int vm_row) const; // the value of a row (the effective one) with "(this track)" when the track's individual value is in force

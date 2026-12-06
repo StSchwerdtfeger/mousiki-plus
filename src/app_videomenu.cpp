@@ -340,6 +340,23 @@ App::VmSnap App::vm_snap() const {
 
 bool App::vm_snap_same(const VmSnap& a, const VmSnap& b) { return vm_same(a, b); }
 
+// One step for Undo change (the values before it). A step that brings the values back to where the changes began (the oldest step) empties
+// the list: there is nothing to undo then, and Undo change is drawn in the legend colours again, like the other buttons with nothing to do.
+void App::vm_push_undo(const VmSnap& before) {
+    const VmSnap now = vm_snap();
+    if (vm_snap_same(before, now)) return;
+    vm_undo_.push_back(before);
+    if (vm_undo_.size() > 60) vm_undo_.erase(vm_undo_.begin());
+    // (the oldest step from before the temporary layer began is the same as a layer that equals the track's stored values)
+    VmSnap first = vm_undo_.front();
+    if (!first.tmp_on && now.tmp_on && now.tmp == now.base) {
+        first.tmp = now.tmp;
+        first.base = now.base;
+        first.tmp_on = true;
+    }
+    if (vm_snap_same(first, now)) vm_undo_.clear();
+}
+
 void App::vm_restore(const VmSnap& s) {
     vm_restore_settings(s, settings_);
     vtmp_ = s.tmp;
@@ -392,10 +409,7 @@ void App::video_menu_step(int row, int dir, bool reset) {
         status_line_ = "video: this row has no individual value (the general setting is shown)";
         return;
     } else video_menu_change(row, dir);
-    if (!vm_snap_same(before, vm_snap())) {
-        vm_undo_.push_back(before);
-        if (vm_undo_.size() > 60) vm_undo_.erase(vm_undo_.begin());
-    }
+    vm_push_undo(before);
 }
 
 void App::video_menu_fx(int fx) { // an effect chosen in the effect list (VIDEO SETTINGS / VIDEO OPTIONS)
@@ -406,10 +420,7 @@ void App::video_menu_fx(int fx) { // an effect chosen in the effect list (VIDEO 
         video_pic_key_.clear();
         status_line_ = std::string("video effect: ") + video_fx_name(vtmp_.fx) + " (only until this track is loaded again)";
     } else video_set_fx(fx);
-    if (!vm_snap_same(before, vm_snap())) {
-        vm_undo_.push_back(before);
-        if (vm_undo_.size() > 60) vm_undo_.erase(vm_undo_.begin());
-    }
+    vm_push_undo(before);
 }
 
 // The value of a row of the VIDEO SETTINGS overlay (also of VIDEO OPTIONS): the one in force; with the individual settings of the playing track in force
@@ -467,8 +478,7 @@ void App::video_ind_action(int what) {
             }
             const VmSnap before = vm_snap();
             video_make_default(L, settings_);
-            vm_undo_.push_back(before);
-            if (vm_undo_.size() > 60) vm_undo_.erase(vm_undo_.begin());
+            vm_push_undo(before);
             save_settings(settings_);
             status_line_ = "video: the individual values of this track are now the default settings (Undo change takes them back)";
             video_for_track_.clear();

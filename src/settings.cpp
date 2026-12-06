@@ -4086,7 +4086,7 @@ static void write_settings_body(std::ostream& out, const Settings& s) {
     write_custom_setting(out, s, "ExtraWindowBar");
     out << "## always (default: the system's title bar and border on the extra windows: oscilloscope, spectrogram, MilkDrop, Chladni, video) | auto (no bar; "
            "it comes when the mouse touches the top edge of a window and goes when the mouse leaves) | never (no bar at all: ESC or Q close, F is the full "
-           "screen). Without a bar a click on the picture and a drag moves the window. Takes effect with the next window you open.\n";
+           "screen). Without a bar a click on the picture and a drag moves the window, and its edges resize it (in auto mode not the top edge). Takes effect with the next window you open.\n";
     write_custom_setting(out, s, "ProcessingThreads");
     out << "## auto (default: half of the processor's cores, at most 4) | 1 .. 16 -- how many threads share the work on the video (the picture's looks and "
            "effects, the Sixel encoding, the ffmpeg decoder). More cores smooth a video on a busy machine; the sound is never held back by it. "

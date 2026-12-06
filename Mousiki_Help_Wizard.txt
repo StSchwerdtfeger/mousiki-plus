@@ -2409,7 +2409,8 @@ Latin letters are switched with ["] (SHIFT+' on a US keyboard, SHIFT+2 on a Germ
 [Extra Window Bar][[Legend]] always / auto / never: the title bar of the extra windows.
                                                   auto: no bar; it comes when the mouse touches the top
                                                   edge and goes when it leaves. A click on the picture
-                                                  and a drag moves the window (next window you open).
+                                                  and a drag moves the window, its edges resize it
+                                                  (next window you open).
 [Processing Threads][[Legend]]                                 auto / 1 - 16: threads for the video's looks, Sixel
                                                   encoding and decoder (auto = half the cores, at most 4).
 [Video Buffer][[Legend]]                                      MB of decoded frames kept ahead of the picture.

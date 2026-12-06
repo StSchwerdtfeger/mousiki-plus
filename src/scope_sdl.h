@@ -34,6 +34,10 @@ struct Vertex {
 struct Version {
     uint8_t major, minor, patch;
 };
+// SDL_HitTest: where a point of a window without a border counts as the window's edge (SDL_HitTestResult)
+using HitTestFn = int (*)(Window*, const Point*, void*);
+constexpr int kHitNormal = 0, kHitResizeTopLeft = 2, kHitResizeTop = 3, kHitResizeTopRight = 4, kHitResizeRight = 5,
+              kHitResizeBottomRight = 6, kHitResizeBottom = 7, kHitResizeBottomLeft = 8, kHitResizeLeft = 9;
 
 constexpr uint32_t kInitVideo = 0x20;
 constexpr uint32_t kWinFullscreenDesktop = 0x1001, kWinResizable = 0x20, kWinHighDpi = 0x2000, kWinShown = 0x4;
@@ -98,6 +102,7 @@ struct Api {
     void (*SetWindowBordered)(Window*, int) = nullptr;               // 2.0.0, optional
     void (*SetWindowPosition)(Window*, int, int) = nullptr;          // optional
     uint32_t (*GetGlobalMouseState)(int*, int*) = nullptr;           // 2.0.4, optional
+    int (*SetWindowHitTest)(Window*, HitTestFn, void*) = nullptr;    // 2.0.4, optional
 };
 
 inline void* lib_open() {
@@ -201,6 +206,7 @@ inline bool load(Api& a, std::string* err) {
     get(a.SetWindowBordered, "SDL_SetWindowBordered", false);
     get(a.SetWindowPosition, "SDL_SetWindowPosition", false);
     get(a.GetGlobalMouseState, "SDL_GetGlobalMouseState", false);
+    get(a.SetWindowHitTest, "SDL_SetWindowHitTest", false);
     if (!ok) {
         if (err) *err = "SDL2 is too old (" + missing + " is missing); " + missing_hint();
         lib_close(a.lib);
@@ -213,9 +219,14 @@ inline bool load(Api& a, std::string* err) {
 //   ExtraWindowBar= always (the system's title bar and border, as before), auto (no bar; it comes when the mouse touches the top edge of the window and
 //   goes when the mouse leaves it), never (no bar at all). Where there is no bar a click on the picture and a drag moves the window (a double click
 //   is still the full screen). Everything is polled from the global mouse state each frame: no event of the non-client area is needed.
+//   Without the bar the window has no border either, and so nothing the system resizes it by: the edges of the picture are made the
+//   window's edges (SDL_SetWindowHitTest; the system shows its size arrows there and resizes the window). In auto mode the top edge
+//   is left to bringing the bar back.
 struct Chrome {
+    static constexpr int kEdge = 8, kCorner = 16;   // how far into the picture an edge / a corner reaches (window points)
     int mode = 0;            // 0 always, 1 auto, 2 never
     bool shown = true;
+    Api* api = nullptr;
     bool drag = false, moved = false;
     int gx0 = 0, gy0 = 0, wx0 = 0, wy0 = 0;
     uint64_t away = 0;
@@ -230,10 +241,35 @@ struct Chrome {
         if (mode != 0 && A.SetWindowBordered) {
             A.SetWindowBordered(win, 0);
             shown = false;
+            api = &A;
+            if (A.SetWindowHitTest) A.SetWindowHitTest(win, &Chrome::hit_test, this);   // (-1 where the system has no hit test: no resizing then)
         } else {
             mode = 0;
             shown = true;
         }
+    }
+    // Which edge a point of a window of w x h is on (kHitNormal: none). `top`: the top edge counts too (not in auto mode, where it
+    // brings the bar).
+    static int edge_at(int x, int y, int w, int h, bool top) {
+        const bool l = x < kEdge, r = x >= w - kEdge, t = top && y < kEdge, b = y >= h - kEdge;
+        const bool lc = x < kCorner, rc = x >= w - kCorner, tc = top && y < kCorner, bc = y >= h - kCorner;
+        if ((t && lc) || (l && tc)) return kHitResizeTopLeft;
+        if ((t && rc) || (r && tc)) return kHitResizeTopRight;
+        if ((b && lc) || (l && bc)) return kHitResizeBottomLeft;
+        if ((b && rc) || (r && bc)) return kHitResizeBottomRight;
+        if (l) return kHitResizeLeft;
+        if (r) return kHitResizeRight;
+        if (t) return kHitResizeTop;
+        if (b) return kHitResizeBottom;
+        return kHitNormal;
+    }
+    static int hit_test(Window* win, const Point* p, void* data) {
+        const auto* c = static_cast<const Chrome*>(data);
+        if (!c || !c->api || !p || c->shown || c->drag) return kHitNormal;   // (with the bar the system's own border resizes)
+        if ((c->api->GetWindowFlags(win) & kWinFullscreenDesktop) == kWinFullscreenDesktop) return kHitNormal;
+        int w = 0, h = 0;
+        c->api->GetWindowSize(win, &w, &h);
+        return edge_at(p->x, p->y, w, h, c->mode != 1);
     }
     void mouse_down(Api& A, Window* win, const unsigned char* ev) {   // the left button once: a drag may start
         if (ev[16] != 1 || ev[18] != 1 || !A.GetGlobalMouseState || !A.SetWindowPosition) return;

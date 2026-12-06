@@ -492,18 +492,26 @@ def radio_settings_preview(binary, root, scripts):
         f.write("LocalMusicPath=%s\nStartMode=radio\nWizardSeen=true\n" % os.path.join(root, "music"))
     sess = Session(binary, home, scripts, {"MOUSIKI_RADIO_NULL": "1"})
 
-    def lit():   # the highlighted row (its value is drawn in reverse video, columns 30-60; the preview box on the right has reverse cells of its own)
-        return next((l for y, l in enumerate(sess.screen.display) if ":" in l and any(c.reverse for x, c in sess.screen.buffer[y].items() if 30 <= x < 60)), "")
+    def lit():   # the highlighted row, its label and value only (columns 0-60: the value is drawn in reverse video there; the preview box
+        # on the right is animated, so the whole line changes all the time, highlight moved or not)
+        return next((l[:60] for y, l in enumerate(sess.screen.display) if ":" in l[:60] and any(c.reverse for x, c in sess.screen.buffer[y].items() if 30 <= x < 60)), "")
 
     def goto(label, down=True):
-        # One key at a time, and the next only when the highlight has moved: a slow machine (the coverage build) drew the rows later than
-        # the keys came, so keys sent on a timer went past the row.
-        for _ in range(90):
+        # One key at a time, and the next only when the highlight has moved: a slow machine (the coverage build, a busy macOS runner)
+        # drew the rows later than the keys came, so keys sent on a timer went past the row. Past the end of the list the highlight
+        # stops moving: then the other way (a row that was passed after all is found on the way back, not searched for minutes).
+        key = b"\x1b[B" if down else b"\x1b[A"
+        turned = False
+        for _ in range(120):
             now = lit()
             if label in now:
                 return True
-            sess.send(b"\x1b[B" if down else b"\x1b[A", 0)
-            sess.wait_for(lambda t: lit() != now, 3, 0.05)
+            sess.send(key, 0)
+            if not sess.wait_for(lambda t: lit() != now, 3, 0.05):
+                if turned:
+                    return False
+                turned = True
+                key = b"\x1b[A" if key == b"\x1b[B" else b"\x1b[B"
         return False
 
     def has(*words):
@@ -5261,7 +5269,8 @@ def video_fx_list_frozen(binary, root, scripts):
         sess.send(b"\t", 0.5)
         sess.send(b"\t", 0.8)
         def lit_row():   # the row whose value is drawn in reverse video
-            return next((l for y, l in enumerate(sess.screen.display) if ":" in l and "Preview:" not in l
+            # (the label and value only: the preview box on the right is animated, the whole line changes with the highlight still)
+            return next((l[:60] for y, l in enumerate(sess.screen.display) if ":" in l and "Preview:" not in l
                          and any(c.reverse for x, c in sess.screen.buffer[y].items() if 25 <= x < 70)), "")
         for _ in range(70):   # down to the Video Effect row, one key at a time (the next only when the highlight moved: a slow machine lags)
             now = lit_row()
@@ -7386,6 +7395,20 @@ def video_settings_menu(binary, root, scripts):
         check(go("Undo change"), "video settings: the Undo change row")
         sess.send(b"\r", 0.8)
         check(line("Include Lyrics") == before, "video settings: Undo change takes it back: %r" % line("Include Lyrics").strip()[:60])
+        def enter_dim(label):   # the [ENTER] of a button row is in the legend colours while the button has nothing to do
+            for y, l in enumerate(sess.screen.display):
+                if label in l and "[ENTER]" in l and "> " + label not in l:
+                    return sess.screen.buffer[y][l.index("[ENTER]")].fg != "default"
+            return None
+        for _ in range(45):   # back up to Include Lyrics: a change there and back again
+            if row("Include Lyrics")[0]:
+                break
+            sess.send(b"\x1b[A", 0.15)
+        sess.send(b"\x1b[C", 0.8)
+        check(enter_dim("Undo change") is False, "video settings: after a change Undo change has something to do (its [ENTER] in the text colour)")
+        sess.send(b"\x1b[D", 0.8)
+        check(line("Include Lyrics") == before and enter_dim("Undo change") is True,
+              "video settings: changed and back to where it was, Undo change has nothing to do again ([ENTER] in the legend colours)")
         check(go("Use individual settings for this track"), "video settings: the Use individual settings row %r" % [l.strip()[-80:] for l in sess.screen.display if "ndividual" in l or "Undo" in l])
         sess.send(b"\r", 0.8)
         check("(default)" in line("Contrast"), "video settings: the track has individual settings now, its values are the defaults: %r" % line("Contrast").strip()[:70])
@@ -8566,6 +8589,38 @@ def radio_overlay_switch(binary, root, scripts):
                 break
             sess.send(b"\x1b[B", 0.12)
         check(len(seen) == 3, "radio settings: the OSCI/SPECTRO SETTINGS rows of the player are there (%s)" % sorted(seen))
+    finally:
+        sess.kill()
+
+
+def cli_scroll_no_clear(binary, root, scripts):
+    """The command line in the search bar ("/c:"): SHIFT+UP / DOWN scroll its output in the library pane without wiping the whole screen
+    (a full erase made the disk and video pictures vanish and come back on every key)."""
+    home = os.path.join(root, "csn_home")
+    lib = os.path.join(root, "csn_music")
+    os.makedirs(os.path.join(home, ".config", "mousiki"))
+    os.makedirs(lib)
+    make_wav(os.path.join(lib, "Clip Song.wav"), 40)
+    with open(os.path.join(home, ".config", "mousiki", "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nWizardSeen=true\nUseLyrics=false\n" % lib)
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"})
+    try:
+        sess.wait_for(lambda t: "Clip Song" in t, 10)
+        sess.send("/", 0.5)
+        sess.send("c:", 0.6)
+        for _ in range(4):
+            sess.send("help", 0.2)
+            sess.send(b"\r", 0.8)
+        check(sess.wait_for(lambda t: "COMMAND HISTORY" in t, 5), "cli scroll: the command output is in the library pane")
+        mark = len(sess.raw)
+        for _ in range(4):
+            sess.send(b"\x1b[1;2A", 0.4)
+        check(sess.wait_for(lambda t: "scrolled up 12" in t, 5), "cli scroll: SHIFT+UP scrolls the output back")
+        for _ in range(2):
+            sess.send(b"\x1b[1;2B", 0.4)
+        check(sess.wait_for(lambda t: "scrolled up 6" in t, 5), "cli scroll: SHIFT+DOWN scrolls it forward")
+        check(b"\x1b[2J" not in bytes(sess.raw[mark:]), "cli scroll: scrolling does not erase the whole screen (the pictures stay)")
+        check(sess.alive(), "cli scroll: the player is still running")
     finally:
         sess.kill()
 
@@ -10070,7 +10125,7 @@ def themes_and_paths(binary, root, scripts):
 
 
 SCENARIOS = ["book_notes_and_marks", "book_chapters_and_tags", "library_report_and_history", "creator_and_convert", "radio_menus_and_settings", "cover_fetch_offline", "radio_overlays_and_keys", "scope_spectro_windows", "playlist_export_import", "queue_playlist_and_menus", "themes_and_paths", "cover_look_keys", "cover_options_flow", "milkdrop_menu_flow", "video_settings_menu", "meta_style_overlay", "meta_editor_flow", "playlist_editor_flow", "sleep_timer_overlay", "equalizer_presets", "narrow80", "narrow100", "main", "read_lyrics_play", "karaoke_timing", "book_speed_and_devices", "paging_and_translit_row",
-             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "queue_search_colors", "queue_marquee", "info_row", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "chladni_views", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "ctrl_up_down_edges", "video_full_lyrics_stops", "index_width_big_library", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch", "scrobbling_overlay"]
+             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "queue_search_colors", "queue_marquee", "info_row", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "chladni_views", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "ctrl_up_down_edges", "video_full_lyrics_stops", "index_width_big_library", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch", "scrobbling_overlay", "cli_scroll_no_clear"]
 
 
 def main():
