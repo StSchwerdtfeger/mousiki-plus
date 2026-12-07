@@ -4,7 +4,7 @@
 (Windows · Linux · macOS)  
 
 
-[![Latest installer release](https://img.shields.io/github/v/release/StSchwerdtfeger/mousiki-plus?label=latest%20release&style=for-the-badge&color=2ea44f)](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest)
+[![Latest installer release](https://img.shields.io/github/v/release/StSchwerdtfeger/mousiki-plus?label=latest%20installer%20release&style=for-the-badge&color=2ea44f)](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest)
 
 [![Download for Windows](https://img.shields.io/badge/Windows-Setup_x64-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest/download/Mousiki-5.3.0-windows-x64-setup.exe)
 [![Download for Linux](https://img.shields.io/badge/Linux-.deb_amd64-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest/download/Mousiki-5.3.0-linux-amd64.deb)
