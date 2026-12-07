@@ -33,9 +33,43 @@ Areas where a flaw would be serious:
 
 ## Verifying a download
 
-Every release lists the SHA-256 checksum of each file in `SHA256SUMS.txt`. Compare it with the file you downloaded
-(`certutil -hashfile <file> SHA256` on Windows, `sha256sum <file>` on Linux, `shasum -a 256 <file>` on macOS). The Windows
-installer is not code-signed, so Windows SmartScreen will warn; the checksum is how to check it is the file that was published.
+Every release carries three independent checks. Any one of them shows the file is intact; together they show who made it
+and where it was built.
+
+**1. Checksum.** `SHA256SUMS.txt` lists the SHA-256 of every file. Compare it with the file you downloaded
+(`certutil -hashfile <file> SHA256` on Windows, `sha256sum <file>` on Linux, `shasum -a 256 <file>` on macOS). This catches
+a damaged or incomplete download, but on its own it does not prove who published the file.
+
+**2. GPG signature.** Every package and `SHA256SUMS.txt` has a detached signature next to it (`<file>.asc`), made with the
+release key `mousiki-release-key.asc` (also attached to the release). Key fingerprint:
+
+```
+0C8F 861B 48F4 7145 EE64  30F6 DE24 4FF4 9A0F 0902
+```
+
+```
+gpg --import mousiki-release-key.asc
+gpg --fingerprint            # compare with the fingerprint above
+gpg --verify SHA256SUMS.txt.asc SHA256SUMS.txt
+gpg --verify <file>.asc <file>
+```
+
+`Good signature` with the fingerprint above means the file was signed by the holder of the release key. A warning that the
+key is not certified is normal: you have not personally signed it, so compare the fingerprint instead.
+
+**3. Build provenance.** Each release also has a GitHub build-provenance attestation: a signed record of which repository,
+commit and workflow run built each file. It shows the package came out of this repository's public workflow
+(`.github/workflows/build-installers.yml`) and not from someone's own computer. With the [GitHub CLI](https://cli.github.com/):
+
+```
+gh attestation verify <file> --repo StSchwerdtfeger/mousiki-plus
+```
+
+The release also contains the attestation as a file, `mousiki-release.intoto.jsonl`, so the check works offline too:
+add `--bundle mousiki-release.intoto.jsonl` to the command above.
+
+The Windows installer is not signed with a purchased code-signing certificate, so Windows SmartScreen will warn (and macOS
+Gatekeeper may too); the checks above are how to confirm it is the file that was published.
 
 ## Third-party components
 
