@@ -63,14 +63,14 @@ jobs:
       - name: Analyse (this commit)
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON > /dev/null
-          tools/static_run.sh . build "${{ steps.files.outputs.tidy }}" head
+          bash tools/static_run.sh . build "${{ steps.files.outputs.tidy }}" head
           echo "cppcheck findings: $(grep -c ': \[' head_cppcheck.txt || true), clang-tidy warnings: $(grep -c 'warning:' head_tidy.txt || true)"
       - name: Analyse (the base commit)
         if: steps.files.outputs.gate == 'true'
         run: |
           cmake -S "$RUNNER_TEMP/base" -B "$RUNNER_TEMP/base/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON > /dev/null
           # (a file the change adds has no base version: the script skips what does not exist)
-          ( cd "$RUNNER_TEMP/base" && "$GITHUB_WORKSPACE/tools/static_run.sh" . build "${{ steps.files.outputs.tidy }}" base )
+          ( cd "$RUNNER_TEMP/base" && bash "$GITHUB_WORKSPACE/tools/static_run.sh" . build "${{ steps.files.outputs.tidy }}" base )
           mv "$RUNNER_TEMP/base/base_cppcheck.txt" "$RUNNER_TEMP/base/base_tidy.txt" .
       - name: Summary
         if: always()
