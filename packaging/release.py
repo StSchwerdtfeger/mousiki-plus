@@ -628,7 +628,8 @@ def bundle_windows_tools(stage, dl, a):
                 (bin_dir / ("ffmpeg-" + base + ("" if base.endswith(".txt") else ".txt"))).write_bytes(zf.read(n))
         if got != {"ffmpeg.exe", "ffprobe.exe"}:
             die("ffmpeg.exe/ffprobe.exe not found in the downloaded FFmpeg archive")
-    notices.append("FFmpeg essentials build (GPLv3; source: https://www.gyan.dev/ffmpeg/builds/ and https://ffmpeg.org) - see bin/ffmpeg-LICENSE.txt")
+        write_ffmpeg_source(bin_dir, "ffmpeg-win-essentials.zip", zf.namelist()[0].split("/")[0], "gyan.dev", "https://www.gyan.dev/ffmpeg/builds/")
+    notices.append("FFmpeg essentials build (GPLv3; source: https://www.gyan.dev/ffmpeg/builds/ and https://ffmpeg.org) - see bin/ffmpeg-LICENSE.txt, bin/ffmpeg-SOURCE.txt")
 
     # embeddable Python (for lyrics + metadata scripts) -----------------------
     arch = python_arch_tag()
@@ -747,6 +748,48 @@ def bundle_unix_tools(stage, dl, a, target):
     write_notices(stage, notices)
 
 
+def write_ffmpeg_source(bin_dir, pin_name, archive_root, builder, builder_url):
+    """bin/ffmpeg-SOURCE.txt: what the GPL asks of whoever distributes the FFmpeg binaries -- which exact build this is, where the
+    source of that exact version is, and a written offer. `archive_root`: the top folder of the downloaded archive (it names the
+    version, e.g. ffmpeg-9.1-essentials_build or ffmpeg-7.0.2-amd64-static)."""
+    pin = load_pins().get(pin_name) or {}
+    root = (archive_root or "").strip("/")
+    m = re.search(r"ffmpeg-(?:git-)?(\d[\w.]*?)(?:-|$)", root)
+    version = m.group(1) if m and not root.startswith("ffmpeg-git") else ""
+    if version:
+        upstream = "https://ffmpeg.org/releases/ffmpeg-%s.tar.xz  (https://ffmpeg.org/download.html lists every release)" % version
+    else:
+        upstream = "a git snapshot (%s): the commit is printed by  ffmpeg -version , the source is https://git.ffmpeg.org/ffmpeg.git" % (root or "see ffmpeg -version")
+    lines = [
+        "FFmpeg: source code offer",
+        "=========================",
+        "",
+        "The programs ffmpeg and ffprobe in this folder are FFmpeg, licensed under the GNU General Public License version 3 (GPLv3);",
+        "the licence text is in the ffmpeg-LICENSE / ffmpeg-GPLv3 file next to them. They are separate programs that Mousiki starts as",
+        "processes of their own; they are not linked into Mousiki.",
+        "",
+        "Build        : %s" % (root or "unknown"),
+        "Version      : %s" % (version or "see  ffmpeg -version"),
+        "Built by     : %s  (%s)" % (builder, builder_url),
+        "Downloaded   : %s" % (pin.get("url") or "see THIRD-PARTY.txt"),
+        "SHA-256      : %s" % (pin.get("sha256") or "see packaging/pins.json in the Mousiki source"),
+        "",
+        "Source code of this version:",
+        "  FFmpeg       : %s" % upstream,
+        "  Build recipe : %s  (the scripts and patches the builder used)" % builder_url,
+        "",
+        "The exact build configuration (the ./configure options) is printed by:   ffmpeg -version",
+        "",
+        "Written offer: for three years from the day you received this package, and for as long as Mousiki publishes this version, a",
+        "copy of the complete corresponding source code of the FFmpeg binaries in this folder is available on request, for no more than",
+        "the cost of providing it. Ask at https://github.com/StSchwerdtfeger/mousiki-plus/issues (or by the contact in SECURITY.md).",
+        "",
+        "Mousiki's own source code (Apache-2.0) is at https://github.com/StSchwerdtfeger/mousiki-plus",
+        "",
+    ]
+    (Path(bin_dir) / "ffmpeg-SOURCE.txt").write_text("\n".join(lines), encoding="utf-8")
+
+
 def add_static_ffmpeg_linux(pstage, dl, a):
     arch = linux_arch()
     url = "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-%s-static.tar.xz" % arch
@@ -768,8 +811,10 @@ def add_static_ffmpeg_linux(pstage, dl, a):
     bin_dir.mkdir(parents=True, exist_ok=True)
     got = set()
     with tarfile.open(str(tf), "r:xz") as t:
+        root = ""
         for m in t.getmembers():
             base = m.name.split("/")[-1]
+            root = root or m.name.split("/")[0]
             if m.isfile() and base in ("ffmpeg", "ffprobe"):
                 (bin_dir / base).write_bytes(t.extractfile(m).read())
                 make_exec(bin_dir / base)
@@ -779,8 +824,11 @@ def add_static_ffmpeg_linux(pstage, dl, a):
     if got != {"ffmpeg", "ffprobe"}:
         warn("static ffmpeg/ffprobe not found in archive - portable zip will need a system ffmpeg")
         return
+    pin_name = "ffmpeg-linux-%s-btbn.tar.xz" % arch if "BtbN" in source else "ffmpeg-linux-%s-static.tar.xz" % arch
+    builder_url = "https://github.com/BtbN/FFmpeg-Builds" if "BtbN" in source else "https://johnvansickle.com/ffmpeg/"
+    write_ffmpeg_source(bin_dir, pin_name, root, source.split(" (")[0], builder_url)
     with open(str(pstage / "THIRD-PARTY.txt"), "a", encoding="utf-8") as f:
-        f.write("- FFmpeg static build by %s\n" % source)
+        f.write("- FFmpeg static build by %s - source offer: bin/ffmpeg-SOURCE.txt\n" % source)
 
 
 def write_notices(stage, lines):
