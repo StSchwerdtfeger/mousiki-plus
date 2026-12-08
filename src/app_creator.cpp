@@ -614,7 +614,7 @@ void App::creator_live_start() {
     creator_->spectro_gfx.invalidate();
     SpectroSettings sp;
     sp.style = 1;
-    sp.motion = 1;       // scrolling, as a live picture
+    sp.motion = 0;       // sweep: the newest column is written left to right, a page (the time span) at a time, like Audacity's recording
     sp.scale = 1;
     sp.min_freq = 50;
     sp.max_freq = 12000;

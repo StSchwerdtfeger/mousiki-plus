@@ -863,6 +863,22 @@ def chladni_views(binary, root, scripts):
         check("CHLADNI" not in t and "\u256d" not in t and "\u2570" not in t and any(0x2801 <= ord(ch) <= 0x28FF for ch in t), "chladni full screen: [f] shows the picture alone (no border, no title)")
         sess.send(b"\x1b", 0.8)
         check("CHLADNI" in sess.text(), "chladni full screen: ESC brings the frame back first")
+        cfg = os.path.join(home, ".config", "mousiki", "config.txt")
+
+        def chladni_style():
+            try:
+                with open(cfg, encoding="utf-8") as fh:
+                    return next((l.strip().split("=", 1)[1].strip('"') for l in fh if l.startswith("ChladniStyle=")), "")
+            except OSError:
+                return ""
+        # RIGHT: image, LEFT: braille -- each one its own value (both used to choose image: nothing went back to braille)
+        sess.send(b"\x1b[C", 0.8)
+        check(sess.wait_for(lambda t: chladni_style() == "image", 5), "chladni full screen: RIGHT chooses the image style (%r)" % chladni_style())
+        sess.send(b"\x1b[D", 0.8)
+        check(sess.wait_for(lambda t: chladni_style() == "braille", 5), "chladni full screen: LEFT goes back to braille (%r)" % chladni_style())
+        sess.send(b"\x1b[D", 0.8)
+        check(chladni_style() == "braille", "chladni full screen: LEFT again stays braille")
+        check(any(0x2801 <= ord(ch) <= 0x28FF for ch in sess.text()), "chladni full screen: braille dots are drawn again")
         sess.send(">", 1.0)
         t = sess.text()
         check("Chladni figures" in t and "Shapes" in t and "Grains" in t, "chladni overlay: the rows are listed over the full screen")

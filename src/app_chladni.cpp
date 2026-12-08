@@ -181,7 +181,7 @@ bool App::chladni_full_key(int key) {
     }
     if (!last_key_was_arrow() || (key != 'C' && key != 'D')) return false;
     ChladniSettings& s = settings_.chladni;
-    chladni_adjust(s, kChStyle, 1);
+    chladni_adjust(s, kChStyle, key == 'C' ? 1 : -1);   // RIGHT: image, LEFT: braille (as in the options overlay and the spectrogram's full screen)
     status_line_ = s.style == 1 ? (gfxs_.proto == GfxProto::None ? "chladni style: image (this terminal has neither Kitty graphics nor Sixel: braille is drawn)"
                                                                  : "chladni style: image")
                                 : "chladni style: braille";
