@@ -7887,16 +7887,16 @@ def radio_settings_search(binary, root, scripts):
         sess.pump(0.6)
         check("Random Channel" in sess.text(), "radio settings search: a key row of the REFERENCE tab is found too")
         sess.send("\r", 1.0)
-        check("[REFERENCE]" in sess.text(), "radio settings search: ENTER goes to the REFERENCE tab")
-        sess.send(b"\x1b[1;2C", 0.6)   # SHIFT+RIGHT: the next tab
-        check("[ABOUT APP]" in sess.text(), "radio settings: SHIFT+RIGHT switches to the next tab")
+        check(sess.wait_for(lambda t: "[REFERENCE]" in t and "Search: " not in t, 5), "radio settings search: ENTER goes to the REFERENCE tab")
+        sess.send(b"\x1b[1;2C", 0.6)   # SHIFT+RIGHT: the next tab (waited for: a busy runner draws it later)
+        check(sess.wait_for(lambda t: "[ABOUT APP]" in t, 5), "radio settings: SHIFT+RIGHT switches to the next tab")
         sess.send(b"\x1b[1;2D", 0.5)
         sess.send(b"\x1b[1;2D", 0.6)   # SHIFT+LEFT twice: back over REFERENCE to PATHS
-        check("[PATHS]" in sess.text(), "radio settings: SHIFT+LEFT switches to the previous tab")
+        check(sess.wait_for(lambda t: "[PATHS]" in t, 5), "radio settings: SHIFT+LEFT switches to the previous tab")
         sess.send(b"\x1b[1;2C", 0.4)
         sess.send(b"\x1b[1;2C", 0.4)
         sess.send(b"\x1b[1;2C", 0.6)   # ... ABOUT APP, then round to COLORS
-        check("[COLORS]" in sess.text(), "radio settings: SHIFT+RIGHT goes round from the last tab to the first")
+        check(sess.wait_for(lambda t: "[COLORS]" in t, 5), "radio settings: SHIFT+RIGHT goes round from the last tab to the first")
     finally:
         sess.kill()
 
