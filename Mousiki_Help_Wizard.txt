@@ -249,6 +249,16 @@ The disk and the pictures are braille characters. They look full and round
 with Cascadia Mono, the font Mousiki uses for its own window where the
 terminal allows it (Settings, GENERAL, TEXT AND TRANSLITERATION,
 Terminal Default Font switches that off). A font without braille characters shows small scattered dots.
+Braille dots are separate dots and never fuse into a solid surface. If they look scattered with gaps:
+1. Is the font used in that tab? Open Mousiki through its launcher or with: wt -p Mousiki
+2. Install the fonts by hand and restart the terminal; Windows 10: update Windows Terminal.
+3. Try another font size, and 100% / 200% display scaling instead of 125% / 150%.
+4. Windows Terminal settings.json: "rendering.graphicsAPI": "direct3d11" (not software rendering).
+Terminal: Windows = Windows Terminal with PowerShell 7.6, macOS = iTerm2, Linux = Kitty.
+Cascadia Mono comes with Windows Terminal; Mousiki installs the small font Mousiki Corners (the round frame
+corners) for you. A terminal that was already open may need a restart before it uses a new font. If a font
+is missing, install it by hand and restart the terminal. Mousiki Corners (MousikiCorners.ttf):
+https://github.com/StSchwerdtfeger/mousiki-plus/tree/main/packaging/fonts
 
 Mousiki Plus (Win/Linux/macOS):
 StSchwerdtfeger — github.com/StSchwerdtfeger

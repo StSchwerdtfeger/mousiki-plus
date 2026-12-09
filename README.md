@@ -728,6 +728,10 @@ By default Mousiki therefore uses **its own font**, **Cascadia Mono**, which giv
 - **Windows Terminal:** a profile *Mousiki* that the Mousiki launchers open (Cascadia Mono comes with Windows Terminal).
 - **Other terminals** (GNOME Terminal, Konsole, Kitty, WezTerm, Ghostty ...) do not let programs change their font: choose *Cascadia Mono* in the terminal's profile (Linux: the `.deb` recommends `fonts-cascadia-code`). Ghostty draws braille characters itself, in any font.
 
+**Recommended terminals:** Windows Terminal with PowerShell 7.6, iTerm2 on macOS, Kitty on Linux. Braille dots are separate dots by design. **If they look scattered with gaps:** (1) check the font is really used in that tab: open Mousiki through its launcher or `wt -p Mousiki` (another profile keeps its own font and the terminal borrows braille from another font); (2) install the fonts by hand and restart the terminal, on Windows 10 also update Windows Terminal; (3) try another font size and 100% / 200% display scaling instead of 125% / 150%; (4) in Windows Terminal's `settings.json` try `"rendering.graphicsAPI": "direct3d11"`.
+
+**Fonts and a restart:** Mousiki installs the small font *Mousiki Corners* for you the first time it needs it (and says so in the status line if that fails). A terminal that was already open may need a restart before it uses a new font. If a font is missing, install it by hand and restart the terminal: [MousikiCorners.ttf](https://github.com/StSchwerdtfeger/mousiki-plus/tree/main/packaging/fonts).
+
 **Linux: use Kitty.** Kitty (`sudo apt install kitty`; Fedora: `sudo dnf install kitty`; Arch: `sudo pacman -S kitty`; macOS: `brew install --cask kitty`) is the terminal I recommend on Linux: it shows the real pictures (Kitty graphics) for the disk, covers, video, MilkDrop and the oscilloscope, and it draws the frequent screen updates without flicker. In GNOME Terminal, for example, the same screens are braille only and can flicker a little. If Kitty does not pick Cascadia Mono up by itself, install it (`sudo apt install fonts-cascadia-code`) and set it in `~/.config/kitty/kitty.conf`:
 
 ```

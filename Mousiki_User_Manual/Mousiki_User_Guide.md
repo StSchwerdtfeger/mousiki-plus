@@ -224,6 +224,17 @@ The disk, the pictures, the waveform and the oscilloscope are drawn with **brail
 - **The old Windows console window:** yes, for that window.
 - **Other terminals** (GNOME Terminal, Konsole, Kitty, WezTerm, Ghostty ...): a program cannot change their font. Choose the font in the terminal's profile; on Linux the `.deb` recommends `fonts-cascadia-code`. Ghostty draws braille characters itself, whatever the font.
 
+**Recommended terminals:** Windows Terminal with **PowerShell 7.6**, **iTerm2** on macOS, **Kitty** on Linux.
+
+**Troubleshooting: scattered dots with gaps.** Braille dots are separate dots by design; no font joins them, but with the right font the picture looks full. If it looks scattered:
+
+1. **Is the font really used in that tab?** Open Mousiki through a launcher or with `wt -p Mousiki`. A tab with another profile keeps that profile's font, and the terminal then borrows braille characters from another font (that is what causes the gaps).
+2. **Is Cascadia Mono installed and current?** Install it by hand (<https://github.com/microsoft/cascadia-code/releases>) and restart the terminal. On Windows 10 also update Windows Terminal (Microsoft Store).
+3. **Display scaling and font size:** try another size, and 100% or 200% scaling instead of 125% / 150%.
+4. **Renderer:** in Windows Terminal's `settings.json` try `"rendering.graphicsAPI": "direct3d11"` (not software rendering).
+
+**Fonts and a restart.** Cascadia Mono comes with Windows Terminal (Mousiki.app installs it on macOS). Mousiki installs the small font **Mousiki Corners** (the round frame corners) for the current user the first time it needs it, and shows a message in the status line if that fails. A terminal that was already open may have to be **restarted** before it uses a new font. If a font is still missing, install it by hand and restart the terminal: Mousiki Corners is `MousikiCorners.ttf` in https://github.com/StSchwerdtfeger/mousiki-plus/tree/main/packaging/fonts (Windows: open the file and choose Install; macOS: Font Book; Linux: `~/.local/share/fonts`, then `fc-cache -f`).
+
 ### Rebindable vs. fixed keys
 
 - **Rebindable keys** have an action name like `HKeyPlay` in `config.txt` and appear under **Settings → Reference**. Change them in either place.

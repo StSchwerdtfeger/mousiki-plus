@@ -849,6 +849,54 @@ Delete this file to use the regular user-profile locations instead.
 """
 
 
+FONTS_URL = "https://github.com/StSchwerdtfeger/mousiki-plus/tree/main/packaging/fonts"
+CASCADIA_RELEASES_URL = "https://github.com/microsoft/cascadia-code/releases"
+
+
+def install_notes(target):
+    """What to read after the install: the terminal to use, and the two fonts (Cascadia Mono, Mousiki Corners). One text for the
+    Windows installer's last page, the macOS disk image and the portable packages."""
+    if target == "windows":
+        terminal = ("Terminal\n"
+                    "  Use Windows Terminal with PowerShell 7.6 (winget install Microsoft.PowerShell), not the legacy console window.\n"
+                    "  Start Mousiki from its Start menu / desktop entry (mousiki-wt.cmd): that opens Windows Terminal with the\n"
+                    "  profile \"Mousiki\" and its font.\n")
+        manual = ("  Windows: open the .ttf file and choose \"Install for all users\" / \"Install\" (or copy it to\n"
+                  "  %LOCALAPPDATA%\\Microsoft\\Windows\\Fonts), then restart the terminal.\n")
+        fonts_on = ("Mousiki uses Cascadia Mono (it comes with Windows Terminal and Windows 11) and puts the small font \"Mousiki Corners\"\n"
+                    "  (the thick round frame corners) into your user fonts folder the first time it needs it.\n")
+    elif target == "macos":
+        terminal = ("Terminal\n"
+                    "  Use iTerm2 (https://iterm2.com or: brew install --cask iterm2). Mousiki gives its tab a profile \"Mousiki\"\n"
+                    "  with the font. Terminal.app works too: allow Mousiki once to control it when macOS asks.\n")
+        manual = ("  macOS: open the .ttf file in Font Book and choose Install Font (or copy it to ~/Library/Fonts), then restart the\n"
+                  "  terminal.\n")
+        fonts_on = ("Mousiki.app includes Cascadia Mono and installs it, and the small font \"Mousiki Corners\" (the thick round frame\n"
+                    "  corners), into ~/Library/Fonts the first time it starts.\n")
+    else:
+        terminal = ("Terminal\n"
+                    "  Use Kitty (the real pictures, no flicker), or any UTF-8 terminal with Cascadia Mono chosen as its font.\n")
+        manual = ("  Linux: copy the .ttf file to ~/.local/share/fonts, run  fc-cache -f  and restart the terminal.\n")
+        fonts_on = ("The .deb recommends fonts-cascadia-code (Cascadia Mono). Mousiki puts the small font \"Mousiki Corners\" (the thick\n"
+                    "  round frame corners) into ~/.local/share/fonts the first time it needs it.\n")
+    return (terminal + "\n"
+            "Fonts\n"
+            "  " + fonts_on +
+            "  A terminal that was already open may have to be restarted before it uses a new font. If a font is still missing\n"
+            "  (the disk looks like scattered dots, or the frame corners are thin), install it by hand and restart the terminal:\n"
+            "    Cascadia Mono   " + CASCADIA_RELEASES_URL + "\n"
+            "    Mousiki Corners " + FONTS_URL + "  (MousikiCorners.ttf)\n" + manual +
+            "  Mousiki shows a message in its status line when it could not install the Mousiki Corners font itself.\n"
+            "\n"
+            "If the braille pictures (the disk, the waveform) look like scattered dots with gaps\n"
+            "  1. Check the font is really used in that tab: open Mousiki through its launcher or with  " + ("wt -p Mousiki" if target == "windows" else "the Mousiki profile / launcher") + "\n"
+            "     (a tab opened with another profile keeps that profile's font, and the terminal then borrows braille from another font).\n"
+            "  2. Install the fonts by hand (links above) and restart the terminal." + (" Windows 10: also update Windows Terminal (Microsoft Store)." if target == "windows" else "") + "\n"
+            "  3. Try another font size" + (", and 100% or 200% display scaling instead of 125% / 150%." if target == "windows" else ".") + "\n"
+            + ("  4. Windows Terminal: in settings.json try  \"rendering.graphicsAPI\": \"direct3d11\"  (not software rendering).\n" if target == "windows" else "") +
+            "  Braille dots are separate dots by design; no font joins them. Kitty / sixel pictures are solid.\n")
+
+
 def portable_readme(target, version):
     head = "Mousiki %s - portable (%s)\n%s\n\n" % (version, target, "=" * 40)
     if target == "windows":
@@ -867,7 +915,7 @@ def portable_readme(target, version):
                 "python3 comes with the Xcode Command Line Tools (xcode-select --install).\n"
                 "The scope and spectrogram windows need SDL2:  brew install sdl2\n"
                 "The binaries are not notarized. If macOS blocks them:  xattr -dr com.apple.quarantine <folder>\n")
-    return head + body + "\n" + PORTABLE_TXT
+    return head + body + "\n" + install_notes(target) + "\n" + PORTABLE_TXT
 
 
 def make_portable(stage, ws, dist, name, root_name, target, version, extra=None):
@@ -953,6 +1001,7 @@ def deps_windows(install):
 
 def inno_script(stage, out_dir, base_name, version, license_file, manual_rel=None):
     s = str(stage)
+    write_text(Path(stage) / "INSTALL-NOTES.txt", "Mousiki %s - after the install\n%s\n\n%s" % (version, "=" * 40, install_notes("windows")), newline="\r\n")
     manual_icon = ""
     if manual_rel:
         manual_icon = 'Name: "{group}\\Mousiki User Manual (PDF)"; Filename: "{app}\\%s"\n' % manual_rel.replace("/", "\\")
@@ -974,6 +1023,7 @@ OutputBaseFilename=%(base)s
 SetupIconFile=%(stage)s\mousiki.ico
 UninstallDisplayIcon={app}\mousiki.ico
 LicenseFile=%(lic)s
+InfoAfterFile=%(stage)s\INSTALL-NOTES.txt
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -1524,6 +1574,7 @@ def build_mac_dmg(app, ws, out, ver):
     manual = root / "Mousiki.app" / "Contents" / "Resources" / "Mousiki User Manual.pdf"
     if manual.is_file():
         shutil.copy2(str(manual), str(root / "Mousiki User Manual.pdf"))
+    write_text(root / "Read me - terminal and fonts.txt", "Mousiki %s - terminal and fonts\n%s\n\n%s" % (ver, "=" * 40, install_notes("macos")))
     write_text(root / "Install Terminal Commands (optional).command", MAC_INSTALL_COMMANDS, executable=True)
     write_text(root / "Remove Old Mousiki (pkg install).command", MAC_REMOVE_OLD_PKG, executable=True)
     if out.exists():
