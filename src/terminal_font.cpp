@@ -35,6 +35,7 @@ namespace mousiki::terminal_font {
 namespace {
 
 #include "corner_font_data.inc"   // kCornerFontData: the font "Mousiki Corners" (see make_corner_font.py)
+#include "mono_font_data.inc"     // kMonoFontRegular, kMonoFontBold: the font "Mousiki Mono" (see make_mono_font.py)
 
 std::atomic<bool> g_corner_wanted{false};   // some frame in view asks for the thick round corners
 std::atomic<bool> g_corner_ready{false};    // ... and the font file is in place
@@ -457,6 +458,7 @@ static std::string apply_impl(const std::string& font_in, const std::string& lau
     const std::string font = trim(font_in).empty() ? std::string(kDefaultFont) : trim(font_in);
     const bool none = font == kTerminalDefault;
     const Host host = detect_host();
+    if (font == kMonoFontFamily) install_mono_font();   // (the font file is in place before a profile or a window names it)
 #if defined(_WIN32)
     bool wt_profile_changed = false;
     {   // the Windows Terminal profile "Mousiki" is kept up to date whatever the window is now: the launchers open it
@@ -596,32 +598,121 @@ std::string apply(const std::string& font, const std::string& launcher) {
     return note;
 }
 
+namespace {
+std::mutex g_corner_err_mu;
+std::string g_corner_err; // why the corner font could not be put in place ("" = no problem so far)
+std::string corner_fail(const std::string& why) {
+    std::lock_guard<std::mutex> lk(g_corner_err_mu);
+    g_corner_err = why;
+    return why;
+}
+
+std::mutex g_mono_mu;
+bool g_mono_ready = false;
+std::string g_mono_err; // why the font "Mousiki Mono" could not be put in place ("" = no problem so far); guarded by g_mono_mu
+
+// One font file of Mousiki Mono for the user: the file in the user's fonts folder and, on Windows, the user's registry (no administrator rights).
+std::string install_font_file(const std::string& filename, const unsigned char* data, size_t size, const std::string& reg_name) {
+    const fs::path dir = corner_font_dir();
+    if (dir.empty()) return "font Mousiki Mono: no folder for the user's fonts";
+    std::error_code ec;
+    fs::create_directories(dir, ec);
+    if (ec) return "font Mousiki Mono: could not create " + path_utf8(dir) + " (" + ec.message() + ")";
+    const fs::path file = dir / filename;
+    const bool there = fs::exists(file, ec) && fs::file_size(file, ec) == size;
+    if (!there) {
+        std::ofstream out(file, std::ios::binary | std::ios::trunc);
+        out.write(reinterpret_cast<const char*>(data), static_cast<std::streamsize>(size));
+        out.close();
+        if (!out) return "font Mousiki Mono: could not write " + path_utf8(file) + " (folder not writable, or blocked by a policy or antivirus)";
+    }
+#if defined(_WIN32)
+    HKEY key = nullptr;
+    LONG reg =
+        RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts", 0, nullptr, 0, KEY_SET_VALUE, nullptr, &key, nullptr);
+    if (reg == ERROR_SUCCESS) {
+        const std::wstring name = widen(reg_name), value = file.wstring();
+        reg = RegSetValueExW(key, name.c_str(), 0, REG_SZ, reinterpret_cast<const BYTE*>(value.c_str()),
+                             static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t)));
+        RegCloseKey(key);
+    }
+    const int added = AddFontResourceW(file.c_str());
+    if (reg != ERROR_SUCCESS && added == 0)
+        return "font Mousiki Mono: Windows did not take " + path_utf8(file) + " as a font (registry error " + std::to_string(static_cast<long>(reg)) +
+            "; Windows 10 1809 or newer is needed, or a policy blocks fonts)";
+#else
+    (void)reg_name;
+#endif
+    return "";
+}
+} // namespace
+
+// "Mousiki Mono" (Regular and Bold) for this user, once per run; "" when it is there, else why not.
+std::string install_mono_font() {
+    std::lock_guard<std::mutex> lk(g_mono_mu);
+    if (g_mono_ready) return "";
+    std::string err = install_font_file("MousikiMono-Regular.ttf", kMonoFontRegular, sizeof kMonoFontRegular, "Mousiki Mono (TrueType)");
+    if (err.empty()) err = install_font_file("MousikiMono-Bold.ttf", kMonoFontBold, sizeof kMonoFontBold, "Mousiki Mono Bold (TrueType)");
+    if (!err.empty()) {
+        g_mono_err = err + "; the terminal's font is used (get MousikiMono-Regular.ttf from packaging/fonts on GitHub and install it by hand)";
+        return g_mono_err;
+    }
+#if defined(_WIN32)
+    DWORD_PTR result = 0;
+    SendMessageTimeoutW(HWND_BROADCAST, WM_FONTCHANGE, 0, 0, SMTO_ABORTIFHUNG, 1000, &result);
+#elif !defined(__APPLE__)
+    const fs::path dir = corner_font_dir();
+    if (!dir.empty()) run_capture({"fc-cache", "-f", path_utf8(dir)});
+#endif
+    g_mono_ready = true;
+    g_mono_err.clear();
+    return "";
+}
+
+std::string corner_font_error() {
+    std::string e;
+    {
+        std::lock_guard<std::mutex> lk(g_corner_err_mu);
+        e = g_corner_err;
+    }
+    std::lock_guard<std::mutex> lk(g_mono_mu);
+    if (!g_mono_err.empty()) e += (e.empty() ? "" : "; ") + g_mono_err;
+    return e;
+}
+
 std::string install_corner_font() {
     std::lock_guard<std::mutex> lk(g_corner_mu);
     if (g_corner_ready.load()) return "";
     const fs::path dir = corner_font_dir();
-    if (dir.empty()) return "corner font: no folder for the user's fonts";
+    if (dir.empty()) return corner_fail("corner font: no folder for the user's fonts (the thick corners are drawn thin)");
     std::error_code ec;
     fs::create_directories(dir, ec);
+    if (ec) return corner_fail("corner font: could not create " + path_utf8(dir) + " (" + ec.message() + "); the thick corners are drawn thin");
     const fs::path file = dir / "MousikiCorners.ttf";
     const bool there = fs::exists(file, ec) && fs::file_size(file, ec) == sizeof kCornerFontData;
     if (!there) {
         std::ofstream out(file, std::ios::binary | std::ios::trunc);
         out.write(reinterpret_cast<const char*>(kCornerFontData), static_cast<std::streamsize>(sizeof kCornerFontData));
         out.close();
-        if (!out) return "corner font: could not write " + path_utf8(file);
+        if (!out)
+            return corner_fail("corner font: could not write " + path_utf8(file) +
+                               " (folder not writable, or blocked by a policy or antivirus); the thick corners are drawn thin");
     }
 #if defined(_WIN32)
     { // a font of this user: its file in the user's fonts folder and a value in the user's registry (Windows 10 1809 and later)
         HKEY key = nullptr;
-        if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts", 0, nullptr, 0, KEY_SET_VALUE, nullptr, &key,
-                            nullptr) == ERROR_SUCCESS) {
+        LONG reg =
+            RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts", 0, nullptr, 0, KEY_SET_VALUE, nullptr, &key, nullptr);
+        if (reg == ERROR_SUCCESS) {
             const std::wstring value = file.wstring();
-            RegSetValueExW(key, L"Mousiki Corners (TrueType)", 0, REG_SZ, reinterpret_cast<const BYTE*>(value.c_str()),
-                           static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t)));
+            reg = RegSetValueExW(key, L"Mousiki Corners (TrueType)", 0, REG_SZ, reinterpret_cast<const BYTE*>(value.c_str()),
+                                 static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t)));
             RegCloseKey(key);
         }
-        AddFontResourceW(file.c_str());
+        const int added = AddFontResourceW(file.c_str());
+        if (reg != ERROR_SUCCESS && added == 0)
+            return corner_fail("corner font: Windows did not take " + path_utf8(file) + " as a font (registry error " + std::to_string(static_cast<long>(reg)) +
+                               "; Windows 10 1809 or newer is needed, or a policy blocks fonts); the thick corners are drawn thin");
         DWORD_PTR result = 0;
         SendMessageTimeoutW(HWND_BROADCAST, WM_FONTCHANGE, 0, 0, SMTO_ABORTIFHUNG, 1000, &result);
     }
@@ -629,6 +720,7 @@ std::string install_corner_font() {
     if (!there) run_capture({"fc-cache", "-f", path_utf8(dir)});   // (fontconfig finds the font by itself later anyway; this is quicker)
 #endif
     g_corner_ready = true;
+    corner_fail(""); // (an earlier try failed, this one worked)
     return "";
 }
 
@@ -650,8 +742,14 @@ void use_corner_font(bool wanted) {
 }
 
 std::string last_note() {
-    std::lock_guard<std::mutex> lk(g_note_mu);
-    return g_note;
+    std::string note;
+    {
+        std::lock_guard<std::mutex> lk(g_note_mu);
+        note = g_note;
+    }
+    const std::string err = corner_font_error();
+    if (!err.empty()) note += (note.empty() ? "" : "; ") + err;
+    return note;
 }
 
 void restore() {

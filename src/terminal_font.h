@@ -1,4 +1,4 @@
-// Mousiki's own terminal font: always Cascadia Mono (not a setting). The disk and the pictures are braille characters: with a font that has full braille dots they look like the
+// Mousiki's own terminal font: "Mousiki Mono" (Cascadia Mono as in the Nerd Fonts build, reduced; not a setting). The disk and the pictures are braille characters: with a font that has full braille dots they look like the
 // screenshots, with one that has none the terminal borrows them from another font and they turn into scattered dots.
 //
 // The font belongs to the terminal, not to the program in it, so Mousiki can only set it where the terminal offers a way, and
@@ -16,7 +16,9 @@
 
 namespace mousiki::terminal_font {
 
-inline constexpr const char* kDefaultFont = "Cascadia Mono"; // the default (bundled with the macOS app)
+inline constexpr const char* kMonoFontFamily = "Mousiki Mono";
+inline constexpr const char* kDefaultFont =
+    kMonoFontFamily; // the default: Cascadia Mono in the build of the Nerd Fonts, reduced (packaging/fonts, tools/make_mono_font.py)
 inline constexpr const char* kTerminalDefault = "Terminal Default"; // = leave the terminal's font alone
 
 enum class Host { AppleTerminal, ITerm2, WindowsTerminal, WinConsole, Other };
@@ -42,6 +44,11 @@ void use_corner_font(bool wanted);
 bool corner_font_ready();
 // Puts the font file in place (once per run); "" when it is there, else why not. Exposed for the tests.
 std::string install_corner_font();
+// Why the last install_corner_font() failed ("" when it did not): shown once in the status line, and in the FONT overlay.
+std::string corner_font_error();
+// Puts the font "Mousiki Mono" (Regular and Bold, carried by the program) in the user's fonts (once per run); "" when it is there, else why not
+// (also part of corner_font_error()). No administrator rights: Windows the user's fonts folder and registry, Linux ~/.local/share/fonts, macOS ~/Library/Fonts.
+std::string install_mono_font();
 // The terminal's own font again (at exit). Safe to call when apply() did nothing.
 void restore();
 // The answer of the last apply() ("" before the first): shown in the FONT overlay.

@@ -1070,14 +1070,14 @@ std::vector<std::string> App::build_vf_choice_panel(int w, int h) const {
         const std::string c = truncate_str(t, inner);
         return line(sgr + c + R, display_width(c));
     };
-    out.push_back(
-        text_line(e ? "Song:    " + apply_font_map(e->label, settings_.font_map) + (e->seconds > 0 ? "  (" + fmt_mmss(e->seconds) + ")" : std::string())
-                    : std::string("(no song)"),
-                  hdr));   // (with its length)
+    out.push_back(text_line(e ? "Song:    " + apply_font_map(e->label, settings_.font_map) : std::string("(no song)"), hdr));
+    if (e)
+        out.push_back(
+            text_line("Length:  " + (e->seconds > 0 ? fmt_mmss(e->seconds) : std::string("unknown")), leg));   // (the length the videos are compared with)
     const bool has_tags = e && !e->tags.empty();
     if (has_tags) out.push_back(text_line("Tags:    " + apply_font_map(e->tags, settings_.font_map), leg)); // title / artist / album, when the song has them
     out.push_back(text_line("Search:  " + src_name + "   [CTRL+t] changes it", leg));
-    const int hl = has_tags ? 3 : 2; // the header lines above the list
+    const int hl = (has_tags ? 3 : 2) + (e ? 1 : 0); // the header lines above the list (Song, Length, Tags, Search)
     const int cand_rows = std::clamp((h - 4 - hl) / 2, 2, kCandRows);
     const int n = e ? static_cast<int>(e->cands.size()) : 0;
     const int csel = std::clamp(vfs_->cand_sel, 0, std::max(0, n - 1));

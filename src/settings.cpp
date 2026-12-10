@@ -1594,7 +1594,9 @@ void read_TerminalFont(ConfigRead& r) {
     Settings& s = r.s;
     const std::string& value = r.value;
     const std::string v = trim_ws(unquote(value));
-    if (!v.empty()) s.terminal_font = v;
+    // (Cascadia Mono was the default of the earlier versions, and every config.txt they wrote names it: it counts as the default, whose
+    // braille dots leave no gaps between the lines; another font named by hand stays)
+    if (!v.empty()) s.terminal_font = v == "Cascadia Mono" ? std::string("Mousiki Mono") : v;
     return;
 }
 
@@ -2642,7 +2644,7 @@ const CustomSetting kCustomSettings[] = {
          (void)s;
          out << "TerminalFont=" << s.terminal_font
              << "\n## the font of Mousiki's window where the terminal allows it (Windows Terminal: the profile \"Mousiki\"; macOS Terminal.app, iTerm2, the "
-                "old Windows console): a font installed on the computer; Cascadia Mono is the default\n";
+                "old Windows console): a font installed on the computer; Mousiki Mono (which Mousiki installs) is the default\n";
      }},
     {"BookSpeed", nullptr, read_BookSpeed, nullptr},
     {"LyricsNameVariants", "LyricsNameVariants", read_LyricsNameVariants,

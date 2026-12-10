@@ -249,7 +249,7 @@ live preview. Everything is saved in config.txt and radio_config.txt.
 
 THE TERMINAL FONT: [[Header]]
 The disk and the pictures are braille characters. They look full and round
-with Cascadia Mono, the font Mousiki uses for its own window where the
+with Mousiki Mono (Cascadia Mono, reduced), the font Mousiki uses for its own window where the
 terminal allows it (Settings, GENERAL, TEXT AND TRANSLITERATION,
 Terminal Default Font switches that off). A font without braille characters shows small scattered dots.
 Braille dots are separate dots and never fuse into a solid surface. If they look scattered with gaps:
@@ -258,9 +258,9 @@ Braille dots are separate dots and never fuse into a solid surface. If they look
 3. Try another font size, and 100% / 200% display scaling instead of 125% / 150%.
 4. Windows Terminal settings.json: "rendering.graphicsAPI": "direct3d11" (not software rendering).
 Terminal: Windows = Windows Terminal with PowerShell 7.6, macOS = iTerm2, Linux = Kitty.
-Cascadia Mono comes with Windows Terminal; Mousiki installs the small font Mousiki Corners (the round frame
-corners) for you. A terminal that was already open may need a restart before it uses a new font. If a font
-is missing, install it by hand and restart the terminal. Mousiki Corners (MousikiCorners.ttf):
+Mousiki installs the font Mousiki Mono and the small font Mousiki Corners (the round frame corners) for
+you. A terminal that was already open may need a restart before it uses a new font. If a font
+is missing, install it by hand and restart the terminal (MousikiMono-Regular/Bold.ttf, MousikiCorners.ttf):
 https://github.com/StSchwerdtfeger/mousiki-plus/tree/main/packaging/fonts
 
 Mousiki Plus (Win/Linux/macOS):
@@ -2145,8 +2145,7 @@ R"WIZ(                                                  instant, one outside it 
                                                   logistic (an S-curve). A crossfade keeps the loudness
                                                   even in the middle.
 [Cut Silence:][[Legend]]                                       on = the silence at the start and the end of a track
-                                                  (at most 15 s each) is not played. Measured once per
-                                                  track; costs next to no CPU or memory. Long tracks (over
+                                                  (at most 15 s each) is not played. Long tracks (over
                                                   about 3 minutes at the default 64 MB) are cut too: the
                                                   end once the whole file has been read, a few seconds in.
 [Silence Below:][[Legend]]                                     -40 ... -80 dB (default -60): what counts as silence.
@@ -2202,9 +2201,9 @@ R"WIZ(                                                  instant, one outside it 
                                                   touched for the Reduce Motion Delay: the screen is
                                                   redrawn about 10 times a second (4 when nothing
                                                   moves), also while a track plays; MilkDrop at 10
+                                                  pictures a second. A playing video and a turning
 )WIZ",
-R"WIZ(                                                  pictures a second. A playing video and a turning
-                                                  sphere keep their rate. Needs a terminal that
+R"WIZ(                                                  sphere keep their rate. Needs a terminal that
                                                   reports the focus (most do; tmux: set -g
                                                   focus-events on). The focus coming back brings the
                                                   full rate at once. Low Resource Mode turns it on.
@@ -2281,7 +2280,7 @@ This category is only available in the audio book mode only...
                                                   move...
 
 [TEXT AND TRANSLITERATION (JAP./KOR./CHIN.):][[Header]]
-[Terminal Default Font:][[Legend]]                            false (default) = Mousiki's window uses Cascadia Mono
+[Terminal Default Font:][[Legend]]                            false (default) = Mousiki's window uses Mousiki Mono
                                                   (Windows Terminal: the profile "Mousiki"; macOS
                                                   Terminal, iTerm2, the old console window). true =
                                                   Mousiki leaves the terminal's own font alone. Saved at
@@ -2303,9 +2302,9 @@ NOTE:[[Legend]]
 The below only fully works, when pykakasi is installed (pip install pykakasi for the python
 version that is used by Mousiki, in case you didn't install it via the installer bundle or 
 excluded from your build and want to use it later). Without pykakasi some Kanji signs for
+Japanese transliteration may remain. Less a problem for Chines/Korean Transliteration. With the
 )WIZ",
-R"WIZ(Japanese transliteration may remain. Less a problem for Chines/Korean Transliteration. With the
-package janome too (pip install janome) Japanese lines are cut into words (watashi wa anata ga
+R"WIZ(package janome too (pip install janome) Japanese lines are cut into words (watashi wa anata ga
 suki desu) instead of one long word; Korean keeps the spaces of the text, Chinese is written
 syllable by syllable. This
 has only been tested well with Japanese language, so feel free to report issues in order for
@@ -2408,10 +2407,10 @@ Latin letters are switched with ["] (SHIFT+' on a US keyboard, SHIFT+2 on a Germ
 [Video Brightness][[Legend]]                                  50 % = as it is, lower darker, higher brighter.
 [Video Colors][[Legend]]                                      0 = greyscale .. 100 % as they are.
 [Video Chromatic Aberration][[Legend]]                        Red and blue pushed apart: off / subtle / medium /
-)WIZ",
-R"WIZ(                                                  strong.
+                                                  strong.
 [Video Effect Toggle][[Legend]]                              The effect on or off at once; the choice under Video
-                                                  Effect stays (also in the video menus).
+)WIZ",
+R"WIZ(                                                  Effect stays (also in the video menus).
 [Video Base Layer][[Legend]]                                  The structure under the tube looks: scanlines /
                                                   aperture grille / shadow mask / slot mask / clean
                                                   (default).
@@ -2498,10 +2497,10 @@ R"WIZ(                                                  strong.
                                                   gradient. With Kitty or Sixel looks 1-5 are real
                                                   pictures (the oscilloscope can be an image next to
                                                   them), without them the same looks are drawn in braille
-)WIZ",
-R"WIZ(                                                  dots.
+                                                  dots.
 [Cover Contrast:][[Legend]]                                   0% .. 150% in steps of 5%. Adds contrast to the cover,
-                                                  only where it is shown through the gradient or the disk
+)WIZ",
+R"WIZ(                                                  only where it is shown through the gradient or the disk
                                                   (Cover with Gradient, ASCII with Gradient, Cover behind
                                                   Disk looks; in the audio book mode with the Book
                                                   Gradient Wave on). Just Cover and all previews stay as
@@ -2586,10 +2585,10 @@ R"WIZ(                                                  dots.
 [Duration Variance / Hard Cut Interval / Clean Start:][[Legend]]  off, 20 s, off (defaults): random stray of a
                                                   preset's time, the shortest time between hard cuts,
                                                   start from a blank picture.
-)WIZ",
-R"WIZ([Default Preset / Use Effect:][[Legend]]                      the preset the visuals start with ([ENTER] opens the
+[Default Preset / Use Effect:][[Legend]]                      the preset the visuals start with ([ENTER] opens the
                                                   preset list); Use Effect = off switches the effect over
-                                                  the visuals off. [:] from the big video overlay changes
+)WIZ",
+R"WIZ(                                                  the visuals off. [:] from the big video overlay changes
                                                   the current track only.
 [MilkDrop Dither Pattern:][[Legend]]                          the dots of the effects that dither (Game Boy, EGA 16,
                                                   Dither B/W, Gradient) over the MilkDrop pictures: auto
@@ -2680,10 +2679,10 @@ R"WIZ([Default Preset / Use Effect:][[Legend]]                      the preset t
 [Hi-Fi Gain (dB):][[Legend]]                                  (Hi-Fi only) -20 to 20, moves the levels up or down
                                                   (default: -2).
 [Hi-Fi Range (dB):][[Legend]]                                 (Hi-Fi only) 40 to 100, the dB range from the bottom to
-)WIZ",
-R"WIZ(                                                  the top of the bars; smaller = steeper (default: 68).
+                                                  the top of the bars; smaller = steeper (default: 68).
 [Hi-Fi Color:][[Legend]]                                      (Hi-Fi only) Gradient = left to right as set in the
-                                                  colours, Corresponding = the colours of the spectrogram.
+)WIZ",
+R"WIZ(                                                  colours, Corresponding = the colours of the spectrogram.
 
 [Bars Behavior:][[Legend]]                                    a preset for the three rows below: lively, default,
                                                   smooth or slow ("custom" when you changed a value).
@@ -2795,10 +2794,10 @@ The credits and versions, centred on the tab and placed in its vertical middle, 
 [UP]/[DOWN] scroll it only when the window is too small.
 
 ONLY IN CONFIG.TXT: [[Header]]
-)WIZ",
-R"WIZ(A few settings have no row in Settings: ConsoleVerbosity, AutoSave, AutoSaveDelayInSec, SidPlayLength,
+A few settings have no row in Settings: ConsoleVerbosity, AutoSave, AutoSaveDelayInSec, SidPlayLength,
 WizardSeen, the autosave indicator (AutoSaveIndicator, AutoSaveChr, AutoSaveIndicatorType, AutoSaveC1,
-AutoSaveC2), the frame characters (UpperLeftCorner, UpperRightCorner, BottomLeftCorner, LowerRightCorner,
+)WIZ",
+R"WIZ(AutoSaveC2), the frame characters (UpperLeftCorner, UpperRightCorner, BottomLeftCorner, LowerRightCorner,
 Vertical, Horizontal, Separator, ListSeparator) and font_en (the table of upper and lower case letters
 the keys use). Edit them while Mousiki is closed.
 
@@ -2942,11 +2941,11 @@ SEARCHING YOUR OWN STATIONS: [[Header]]
 [ENTER] tunes the highlighted station and [ESC] clears the search.
 (a name, genre or country)   filters your stations
 [s:]                         back to searching stations
-)WIZ",
-R"WIZ([p:]                         your saved STATION LISTS; [ENTER] fills the pane with that list and tunes
+[p:]                         your saved STATION LISTS; [ENTER] fills the pane with that list and tunes
                              its first station
 While a list is shown the pane title reads STATIONS (LIST: name - ESC: all) and [n], [b] and [#] surf
-only inside that list. [ESC] clears a search still in the box; the next [ESC] returns to all stations.
+)WIZ",
+R"WIZ(only inside that list. [ESC] clears a search still in the box; the next [ESC] returns to all stations.
 The search is fuzzy and typo tolerant; the characters - _ . / count as spaces.
 
 FINDING NEW STATIONS: THE RADIO BROWSER: [[Header]]
@@ -3099,12 +3098,12 @@ GENERAL: [[Header]]
 Playback (shuffle / list, like [m]), Start Mode (music player / radio / audiobook), Use Music Player / Use
 Radio / Use Audio Books and Mode Order 1..3 (the same rows and values as in the player, kept in its
 config.txt), Black Background, Stereo sound, Normalize volume, Tuning noise (static while tuning, off by
-)WIZ",
-R"WIZ(default and never recorded), Timeshift buffer (5 / 15 / 30 / 45 / 60 minutes).
+default and never recorded), Timeshift buffer (5 / 15 / 30 / 45 / 60 minutes).
 
 ANIMA/VIZ: [[Header]]
 ON AIR SIGN: On air ascii, Sign border (the : : column beside the sign; off by default), Pulse wave,
-Gradient wave speed, Pulse wave speed and Sign gradient vividness. SEEK AND VOLUME: Dummy buttons and
+)WIZ",
+R"WIZ(Gradient wave speed, Pulse wave speed and Sign gradient vividness. SEEK AND VOLUME: Dummy buttons and
 Volume indicator (the look of the VOLUME BAR, like in the player). Bars Style with the Hi-Fi rows, Bars
 Gradient Vividness, Bars Behavior, Bars Fluidity /
 Degradation / Viscosity. OSCI/SPECTRO SETTINGS: Use oscilloscope / Use spectrogram, Osci/sphere (osci /
@@ -3220,9 +3219,9 @@ gradient) work on the book's cover too (Settings, ANIMA/VIZ, BOOK COVER).
 
 A book without a cover image keeps the default picture. Switching Book Cover on shows in the 
 status line which protocol is used and the cover file found (or why there is none; the console log, t, 
+has the path). Where the visualizations are, a stack of books builds itself up while no book is loaded.
 )WIZ",
-R"WIZ(has the path). Where the visualizations are, a stack of books builds itself up while no book is loaded.
-
+R"WIZ(
 META DATA: [[Header]] 
 Given are book, author, narrator, chapter (number and title), publisher, genre, the length 
 of the book and how much of it has been heard, then sampling, format and file size.
@@ -3352,9 +3351,9 @@ Given tabs are HISTORY, TOP CHAPTERS, TOP BOOKS, HABITS.
 EMBEDDED CHAPTERS (.m4b, .mka, MP3 with chapters): [[Header]]
 Read when a book opens and listed like separate files: [ENTER], [n] / [b], the bookmark questions and the
 resume choices work the same. Inside one file [n] / [b] jump; "next chapter" plays on without a gap,
+"repeat" returns to the start of the chapter, "stop after the chapter" pauses where the next one starts
 )WIZ",
-R"WIZ("repeat" returns to the start of the chapter, "stop after the chapter" pauses where the next one starts
-([p] goes on). Titles cannot be edited here; the progress bar shows the position in the file.
+R"WIZ(([p] goes on). Titles cannot be edited here; the progress bar shows the position in the file.
 
 A book is sometimes one long file. [ALT+l] (macOS: [SHIFT+j]) opens the chapter marks of the chapter
 that plays (else the chapter under the cursor starts). The window shows where you are and the marks:
@@ -3475,9 +3474,9 @@ WHERE TO TYPE IT: [[Header]]
                                               line, the reply runs along the top border (a long one
                                               scrolls), [ESC] leaves like any search. The library
                                               pane shows COMMAND HISTORY / OUTPUT meanwhile;
+                                              [SHIFT+UP]/[SHIFT+DOWN] scroll it.
 )WIZ",
-R"WIZ(                                              [SHIFT+UP]/[SHIFT+DOWN] scroll it.
- Console      [t], then [TAB] to the 3rd       Full history of lines and replies. The log pane shows
+R"WIZ( Console      [t], then [TAB] to the 3rd       Full history of lines and replies. The log pane shows
               pane (COMMAND LINE)             what commands logged and the errors of scripts.
  Scripts      type  edit  or  /cs:             The script overlay (5.1.6): library and editor. /cs:words
                                               lists the matching scripts in the library pane.
@@ -3588,9 +3587,9 @@ seeks in beta. mousiki --query help gives the list of commands as its answer.
  Command                 What it does                          Example
  ----------------------  ------------------------------------  ----------------------------------
  echo <text>             print text (for scripts)              echo good night
+ log <text>              write a line into the console log     log night mode on
 )WIZ",
-R"WIZ( log <text>              write a line into the console log     log night mode on
- wait <time>             a script waits: 5, 5s, 2m, 1h30m      wait 90s
+R"WIZ( wait <time>             a script waits: 5, 5s, 2m, 1h30m      wait 90s
  in <time> <command>     run a command later (up to 24 h)      in 45m pause
  timers / cancel [n|all] list / cancel timers                  cancel 2
  if <cond> <command>     only when true: playing paused        if playing volume 30
@@ -3715,9 +3714,9 @@ HTTP FOR HOME ASSISTANT AND SCRIPTS ON OTHER COMPUTERS: [[Header]]
 
 LIMITS: [[Header]]
  A name (not an IP address)   needs RemoteAppHosts=name1,name2 in config.txt (DNS rebinding protection: any
+                              other Host is refused)
 )WIZ",
-R"WIZ(                              other Host is refused)
- Who may connect              only the home network; the PIN is needed for every call. Tailscale and some
+R"WIZ( Who may connect              only the home network; the PIN is needed for every call. Tailscale and some
                               phone hotspots use 100.64-127.x: let in only with RemoteAppSharedRange=true
                               in config.txt (internet providers give that range to other customers too)
  Which commands               the restricted set of 5.1.7
@@ -3892,9 +3891,9 @@ VideoDownHeight                    720
 VideoMode                          true
 VideoView                          false
 NoVideoViz                         lyrics
+NoLyricsViz                        osci
 )WIZ",
-R"WIZ(NoLyricsViz                        osci
-UseLyrics                          true
+R"WIZ(UseLyrics                          true
 BookForceNote                      true
 MultiViz                           false
 MultiVizMain                       0
@@ -4066,7 +4065,7 @@ SpectroHistory                     true
 BookmarkAsk                        true
 BookCoverWave                      true
 TerminalDefaultFont                false
-TerminalFont                       Cascadia Mono
+TerminalFont                       Mousiki Mono
 AudioDevice                        (empty)
 BookSpeed                          1.00
 BookCover                          false
@@ -4094,9 +4093,9 @@ ShowModeText                       true
 LeaveOutDeletedFiles               true
 VisualizerDegradationSpeed         8
 VisualizerViscosity                3
+VisualizerStyle                    hifi
 )WIZ",
-R"WIZ(VisualizerStyle                    hifi
-HifiResolution                     fine
+R"WIZ(HifiResolution                     fine
 HifiChannels                       stereo
 HifiScale                          low
 HifiFrequencyScale                 mel

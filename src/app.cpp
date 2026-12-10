@@ -2106,6 +2106,14 @@ int App::run() {
                 else sharpen_corners(frame_str);
             }
             terminal_font::use_corner_font(settings_.thick_borders > 0);
+            if (!corner_font_error_shown_) { // (a failed install of the corner font is told once: the corners are thin then, and nothing else says why)
+                const std::string why = terminal_font::corner_font_error();
+                if (!why.empty()) {
+                    corner_font_error_shown_ = true;
+                    status_line_ = why;
+                    ConsoleLog::instance().log_basic(why);
+                }
+            }
             if (settings_.thick_borders >
                 0) // (the thick round corners only when their small font could be put in place, else heavy lines with thin round corners)
                 thicken_borders(frame_str, terminal_font::corner_font_ready() ? 2 : 1);

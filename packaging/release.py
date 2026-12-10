@@ -534,7 +534,7 @@ if exist "%MOUSIKI_HOME%portable.txt" set "HOME=%MOUSIKI_HOME%data"
 
 WIN_WT_LAUNCHER = r"""@echo off
 rem Opens Mousiki in Windows Terminal (the legacy console window cannot render the UI properly).
-rem Mousiki keeps a Windows Terminal profile "Mousiki" with its own font (Cascadia Mono) and colour scheme;
+rem Mousiki keeps a Windows Terminal profile "Mousiki" with its own font (Mousiki Mono) and colour scheme;
 rem once it exists, the window opens with that profile -- your own profiles are not changed.
 where wt.exe >nul 2>&1
 if errorlevel 1 goto plain
@@ -854,7 +854,7 @@ CASCADIA_RELEASES_URL = "https://github.com/microsoft/cascadia-code/releases"
 
 
 def install_notes(target):
-    """What to read after the install: the terminal to use, and the two fonts (Cascadia Mono, Mousiki Corners). One text for the
+    """What to read after the install: the terminal to use, and the two fonts (Mousiki Mono, Mousiki Corners). One text for the
     Windows installer's last page, the macOS disk image and the portable packages."""
     if target == "windows":
         terminal = ("Terminal\n"
@@ -863,30 +863,31 @@ def install_notes(target):
                     "  profile \"Mousiki\" and its font.\n")
         manual = ("  Windows: open the .ttf file and choose \"Install for all users\" / \"Install\" (or copy it to\n"
                   "  %LOCALAPPDATA%\\Microsoft\\Windows\\Fonts), then restart the terminal.\n")
-        fonts_on = ("Mousiki uses Cascadia Mono (it comes with Windows Terminal and Windows 11) and puts the small font \"Mousiki Corners\"\n"
-                    "  (the thick round frame corners) into your user fonts folder the first time it needs it.\n")
+        fonts_on = ("Mousiki carries its own font, \"Mousiki Mono\" (Cascadia Mono, reduced), and puts it and the small font \"Mousiki Corners\"\n"
+                    "  (the thick round frame corners) into your user fonts folder the first time it starts (no administrator rights).\n")
     elif target == "macos":
         terminal = ("Terminal\n"
                     "  Use iTerm2 (https://iterm2.com or: brew install --cask iterm2). Mousiki gives its tab a profile \"Mousiki\"\n"
                     "  with the font. Terminal.app works too: allow Mousiki once to control it when macOS asks.\n")
         manual = ("  macOS: open the .ttf file in Font Book and choose Install Font (or copy it to ~/Library/Fonts), then restart the\n"
                   "  terminal.\n")
-        fonts_on = ("Mousiki.app includes Cascadia Mono and installs it, and the small font \"Mousiki Corners\" (the thick round frame\n"
-                    "  corners), into ~/Library/Fonts the first time it starts.\n")
+        fonts_on = ("Mousiki carries its own font, \"Mousiki Mono\" (Cascadia Mono, reduced), and puts it and the small font \"Mousiki Corners\"\n"
+                    "  (the thick round frame corners) into ~/Library/Fonts the first time it starts.\n")
     else:
         terminal = ("Terminal\n"
-                    "  Use Kitty (the real pictures, no flicker), or any UTF-8 terminal with Cascadia Mono chosen as its font.\n")
+                    "  Use Kitty (the real pictures, no flicker), or any UTF-8 terminal with the font Mousiki Mono chosen (see below).\n")
         manual = ("  Linux: copy the .ttf file to ~/.local/share/fonts, run  fc-cache -f  and restart the terminal.\n")
-        fonts_on = ("The .deb recommends fonts-cascadia-code (Cascadia Mono). Mousiki puts the small font \"Mousiki Corners\" (the thick\n"
-                    "  round frame corners) into ~/.local/share/fonts the first time it needs it.\n")
+        fonts_on = ("Mousiki carries its own font, \"Mousiki Mono\" (Cascadia Mono, reduced), and puts it and the small font \"Mousiki Corners\"\n"
+                    "  (the thick round frame corners) into ~/.local/share/fonts the first time it starts. Choose \"Mousiki Mono\" as the font\n"
+                    "  of your terminal's profile: a program cannot do that for most Linux terminals.\n")
     return (terminal + "\n"
             "Fonts\n"
             "  " + fonts_on +
             "  A terminal that was already open may have to be restarted before it uses a new font. If a font is still missing\n"
             "  (the disk looks like scattered dots, or the frame corners are thin), install it by hand and restart the terminal:\n"
-            "    Cascadia Mono   " + CASCADIA_RELEASES_URL + "\n"
+            "    Mousiki Mono    " + FONTS_URL + "  (MousikiMono-Regular.ttf and MousikiMono-Bold.ttf)\n"
             "    Mousiki Corners " + FONTS_URL + "  (MousikiCorners.ttf)\n" + manual +
-            "  Mousiki shows a message in its status line when it could not install the Mousiki Corners font itself.\n"
+            "  Mousiki shows a message in its status line when it could not install a font itself.\n"
             "\n"
             "If the braille pictures (the disk, the waveform) look like scattered dots with gaps\n"
             "  1. Check the font is really used in that tab: open Mousiki through its launcher or with  " + ("wt -p Mousiki" if target == "windows" else "the Mousiki profile / launcher") + "\n"
@@ -894,7 +895,8 @@ def install_notes(target):
             "  2. Install the fonts by hand (links above) and restart the terminal." + (" Windows 10: also update Windows Terminal (Microsoft Store)." if target == "windows" else "") + "\n"
             "  3. Try another font size" + (", and 100% or 200% display scaling instead of 125% / 150%." if target == "windows" else ".") + "\n"
             + ("  4. Windows Terminal: in settings.json try  \"rendering.graphicsAPI\": \"direct3d11\"  (not software rendering).\n" if target == "windows" else "") +
-            "  Braille dots are separate dots by design; no font joins them. Kitty / sixel pictures are solid.\n")
+            "  The font Mousiki Mono is Cascadia Mono as in the Nerd Fonts build (CaskaydiaMono Nerd Font Mono), which leaves no gaps between\n"
+            "  the lines of braille dots; plain Cascadia Mono can. Kitty / sixel pictures are solid.\n")
 
 
 def portable_readme(target, version):
@@ -1451,7 +1453,7 @@ def fetch_cascadia_mono(dl, a):
 
 
 # Mousiki.app/Contents/MacOS/Mousiki: copies the bundled font into ~/Library/Fonts once (per user, no password), then opens
-# Mousiki in a new Terminal window. Mousiki itself sets the font of that window (Cascadia Mono; terminal_font.cpp) and gives it back when it quits.
+# Mousiki in a new Terminal window. Mousiki itself sets the font of that window (Mousiki Mono; terminal_font.cpp) and gives it back when it quits.
 MAC_APP_LAUNCHER = r"""#!/bin/sh
 CONTENTS="$(cd "$(dirname "$0")/.." && pwd)"
 RES="$CONTENTS/Resources"

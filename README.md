@@ -263,7 +263,7 @@ Every feature is described with screenshots in [Features at a glance](#features-
 
 </details>
 
-My current setup looks like the pictures above and below. Mousiki comes with Cascadia Mono and applies it on the Mousiki session. In case you want to use your own font, you can either adjust the config or change the settings to terminal default font in the settings under "General"->"Text and Transliteration...". The current default config.txt uses the SeriousMeowershell theme too and is built into Mousiki Plus as a default theme amongst other presets (see the themes below).
+My current setup looks like the pictures above and below. Mousiki comes with its own font, Mousiki Mono, and applies it on the Mousiki session. In case you want to use your own font, you can either adjust the config or change the settings to terminal default font in the settings under "General"->"Text and Transliteration...". The current default config.txt uses the SeriousMeowershell theme too and is built into Mousiki Plus as a default theme amongst other presets (see the themes below).
 
 The appearance is adjusted to fit my cyber-cat themed **MeowerShell** terminal setup [(see GitHub repository for config files)](https://github.com/StSchwerdtfeger/Meower-Shell), which includes FastFetch, Oh-My-Posh and loads of recommendations for lovers of the terminal, e.g. helpful apps like yazi, fzf fuzzy search ...
 
@@ -719,23 +719,23 @@ MinGW-w64 (MSYS2 UCRT64) also builds this — configure with `-G "MinGW Makefile
 
 #### Fonts: the braille dots
 
-The disk, the pictures, the waveform and the oscilloscope are drawn with **braille characters**. How full and round their dots look depends on the font: the screenshots here are Windows Terminal with **Cascadia Mono** (actually CaskaydiaCove Nerd Font, for what it's worth). A font without braille characters makes the terminal borrow them from another font, and the pictures turn into small, scattered dots. A Nerd Font is not needed.
+The disk, the pictures, the waveform and the oscilloscope are drawn with **braille characters**. How full and round their dots look depends on the font: the screenshots here are Windows Terminal with **Cascadia Mono as in the Nerd Fonts build** (CaskaydiaMono Nerd Font Mono). A font without braille characters makes the terminal borrow them from another font, and the pictures turn into small, scattered dots; and with plain Cascadia Mono some terminals leave gaps between the lines of dots.
 
-By default Mousiki therefore uses **its own font**, **Cascadia Mono**, which gives a safe representation (Settings -> *Terminal Default Font* switches that off; `TerminalFont=` in `config.txt` names another font). It uses the font for its own window only and only where the terminal allows a program to do that. Your terminal settings stay as they are:
+By default Mousiki therefore uses **its own font**, **Mousiki Mono**: Cascadia Mono as in that Nerd Fonts build, reduced to what Mousiki draws (about 150 KB per style, no icons) and carried by the program, which installs it for the current user (no administrator rights). It gives a safe representation (Settings -> *Terminal Default Font* switches that off; `TerminalFont=` in `config.txt` names another font). It uses the font for its own window only and only where the terminal allows a program to do that. Your terminal settings stay as they are:
 
-- **macOS Terminal:** the font of Mousiki's window (given back when it quits). Mousiki.app includes Microsoft's Cascadia Mono and installs it for you.
+- **macOS Terminal:** the font of Mousiki's window (given back when it quits). Mousiki installs the font for you.
 - **iTerm2:** a profile *Mousiki* (your profile plus the font) that Mousiki's tab uses while it runs.
-- **Windows Terminal:** a profile *Mousiki* that the Mousiki launchers open (Cascadia Mono comes with Windows Terminal).
-- **Other terminals** (GNOME Terminal, Konsole, Kitty, WezTerm, Ghostty ...) do not let programs change their font: choose *Cascadia Mono* in the terminal's profile (Linux: the `.deb` recommends `fonts-cascadia-code`). Ghostty draws braille characters itself, in any font.
+- **Windows Terminal:** a profile *Mousiki* that the Mousiki launchers open.
+- **Other terminals** (GNOME Terminal, Konsole, Kitty, WezTerm, Ghostty ...) do not let programs change their font: choose *Mousiki Mono* in the terminal's profile (Mousiki installs it for the current user; or take it from [packaging/fonts](https://github.com/StSchwerdtfeger/mousiki-plus/tree/main/packaging/fonts)). Ghostty draws braille characters itself, in any font.
 
 **Recommended terminals:** Windows Terminal with PowerShell 7.6, iTerm2 on macOS, Kitty on Linux. Braille dots are separate dots by design. **If they look scattered with gaps:** (1) check the font is really used in that tab: open Mousiki through its launcher or `wt -p Mousiki` (another profile keeps its own font and the terminal borrows braille from another font); (2) install the fonts by hand and restart the terminal, on Windows 10 also update Windows Terminal; (3) try another font size and 100% / 200% display scaling instead of 125% / 150%; (4) in Windows Terminal's `settings.json` try `"rendering.graphicsAPI": "direct3d11"`.
 
-**Fonts and a restart:** Mousiki installs the small font *Mousiki Corners* for you the first time it needs it (and says so in the status line if that fails). A terminal that was already open may need a restart before it uses a new font. If a font is missing, install it by hand and restart the terminal: [MousikiCorners.ttf](https://github.com/StSchwerdtfeger/mousiki-plus/tree/main/packaging/fonts).
+**Fonts and a restart:** Mousiki installs the fonts *Mousiki Mono* and *Mousiki Corners* (the round frame corners) for you the first time it starts (and says so in the status line if that fails). A terminal that was already open may need a restart before it uses a new font. If a font is missing, install it by hand and restart the terminal: [MousikiMono-Regular.ttf, MousikiMono-Bold.ttf, MousikiCorners.ttf](https://github.com/StSchwerdtfeger/mousiki-plus/tree/main/packaging/fonts).
 
-**Linux: use Kitty.** Kitty (`sudo apt install kitty`; Fedora: `sudo dnf install kitty`; Arch: `sudo pacman -S kitty`; macOS: `brew install --cask kitty`) is the terminal I recommend on Linux: it shows the real pictures (Kitty graphics) for the disk, covers, video, MilkDrop and the oscilloscope, and it draws the frequent screen updates without flicker. In GNOME Terminal, for example, the same screens are braille only and can flicker a little. If Kitty does not pick Cascadia Mono up by itself, install it (`sudo apt install fonts-cascadia-code`) and set it in `~/.config/kitty/kitty.conf`:
+**Linux: use Kitty.** Kitty (`sudo apt install kitty`; Fedora: `sudo dnf install kitty`; Arch: `sudo pacman -S kitty`; macOS: `brew install --cask kitty`) is the terminal I recommend on Linux: it shows the real pictures (Kitty graphics) for the disk, covers, video, MilkDrop and the oscilloscope, and it draws the frequent screen updates without flicker. In GNOME Terminal, for example, the same screens are braille only and can flicker a little. Kitty does not let programs change its font: choose Mousiki Mono (installed by Mousiki on its first start) in `~/.config/kitty/kitty.conf`:
 
 ```
-font_family      Cascadia Mono
+font_family      Mousiki Mono
 font_size        12.0
 ```
 

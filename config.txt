@@ -658,7 +658,7 @@ LowResourceMode=false
 ## true , false (default false) -- true: Mousiki uses as little as it can: the Track Buffer is at most 8 MB (a window of about 24 s), the spectrogram keeps no history (about 11 MB less), the screen is redrawn at most 15 times a second (a video and MilkDrop keep their own rates) and Reduce Motion When Paused is on whatever it says. The settings themselves are not changed: switched off, they all count again
 TerminalDefaultFont=false
 ## true = Mousiki leaves the terminal's own font alone; false = Mousiki's window uses the font of TerminalFont= (Settings -> TEXT AND TRANSLITERATION -> Terminal Default Font)
-TerminalFont=Cascadia Mono
+TerminalFont=Mousiki Mono
 ## the font of Mousiki's window where the terminal allows it (Windows Terminal: the profile "Mousiki"; macOS Terminal, iTerm2, old Windows console); no settings row, only here
 
 ##-------------------------------------------

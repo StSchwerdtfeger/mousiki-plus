@@ -363,8 +363,10 @@ uint32_t parse_flac_duration(int fd) {
     uint8_t buf[42];
     if (pread_at(fd, buf, 42, 0) != 42 || std::memcmp(buf, "fLaC", 4) != 0 || (buf[4] & 0x7F) != 0) return 0;
     uint32_t sample_rate = (uint32_t(buf[18]) << 12) | (uint32_t(buf[19]) << 4) | (uint32_t(buf[20]) >> 4);
+    // After the 20 bits of the sample rate: 3 bits channels - 1, 5 bits bits per sample - 1 (they end in the low nibble of byte 21), then the
+    // 36 bits of the number of samples: the low nibble of byte 21 and bytes 22 ... 25.
     uint64_t total_samples =
-        (uint64_t(buf[20] & 0x0F) << 32) | (uint64_t(buf[21]) << 24) | (uint64_t(buf[22]) << 16) | (uint64_t(buf[23]) << 8) | uint64_t(buf[24]);
+        (uint64_t(buf[21] & 0x0F) << 32) | (uint64_t(buf[22]) << 24) | (uint64_t(buf[23]) << 16) | (uint64_t(buf[24]) << 8) | uint64_t(buf[25]);
     return (sample_rate > 0) ? static_cast<uint32_t>(total_samples / sample_rate) : 0;
 }
 

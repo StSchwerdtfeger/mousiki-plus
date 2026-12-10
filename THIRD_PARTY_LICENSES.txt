@@ -303,6 +303,14 @@ packages are built and listed again in THIRD-PARTY.txt inside each package:
       Exact build, source location and written source offer: bin/ffmpeg-SOURCE.txt
   - yt-dlp .......................... Unlicense - https://github.com/yt-dlp/yt-dlp
   - Python (embeddable, Windows) .... PSF License - https://www.python.org
+  - Mousiki Mono (font, all systems) . SIL Open Font License 1.1 - https://github.com/microsoft/cascadia-code
+      Based on Cascadia Mono, Copyright (c) 2019 - Present, Microsoft Corporation, with Reserved Font Name Cascadia Code
+      (here as in the Nerd Fonts build "CaskaydiaMono Nerd Font Mono", https://www.nerdfonts.com). A modified version,
+      renamed as the licence requires: reduced to the characters Mousiki draws (the private-use icon glyphs and the
+      scripts a terminal takes from its own font fallback are dropped) and merged with Mousiki's own font Mousiki Corners.
+      Built by tools/make_mono_font.py (files: packaging/fonts/MousikiMono-*.ttf, licence text MousikiMono-OFL.txt). The program
+      carries the font and installs it for the user (user fonts folder; Windows also the user's registry). The licence
+      text is in the font file itself and in packaging/fonts/MousikiMono-OFL.txt.
   - Cascadia Mono (font, macOS app) . SIL Open Font License 1.1 - https://github.com/microsoft/cascadia-code
       Copyright (c) 2019 - Present, Microsoft Corporation, with Reserved Font Name Cascadia Code.
       Bundled unmodified in Mousiki.app (Contents/Resources/fonts/) together with its licence text

@@ -1636,6 +1636,7 @@ private:
     bool switch_mode_ = false; // quit_ was set by the mode switch (SHIFT and +, the '*' key): run() returns kExitSwitchMode
     int switch_dir_ = 1; // ... which way (+1 next, -1 previous mode): kExitSwitchMode / kExitSwitchModeBack
     bool force_redraw_ = false;
+    bool corner_font_error_shown_ = false; // the failed install of the corner font was told (status line, console log)
     int last_render_w_ = -1;
     int last_render_rows_ = -1; // terminal height of the previous frame: a height change needs a full repaint too
     Mode last_render_mode_ = Mode::Browse;

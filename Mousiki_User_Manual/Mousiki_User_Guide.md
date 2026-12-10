@@ -216,24 +216,24 @@ Mousiki starts with either of two commands in a terminal: **`mousiki`** or the s
 
 The disk, the pictures, the waveform and the oscilloscope are drawn with **braille characters**. How full and round their dots look depends on the terminal's **font**: the screenshots in this guide are Windows Terminal with **Cascadia Mono**. When a font has no braille characters, the terminal borrows them from another font and the pictures turn into small, scattered dots. A Nerd Font is not needed.
 
-**Mousiki uses its own font**, **Cascadia Mono**, for its own window only (Settings -> GENERAL -> TEXT AND TRANSLITERATION -> *Terminal Default Font* switches that off, see below; another font than Cascadia Mono can be named in `config.txt`: `TerminalFont=`), and gives the terminal's font back when it quits. Where that works:
+**Mousiki uses its own font**, **Mousiki Mono** (Cascadia Mono as in the Nerd Fonts build *CaskaydiaMono Nerd Font Mono*, reduced to what Mousiki draws, about 150 KB per style; the program carries it and installs it for the current user, no administrator rights), for its own window only (Settings -> GENERAL -> TEXT AND TRANSLITERATION -> *Terminal Default Font* switches that off, see below; another font than Mousiki Mono can be named in `config.txt`: `TerminalFont=`), and gives the terminal's font back when it quits. Where that works:
 
-- **macOS Terminal:** yes. Mousiki.app (from the `.dmg`) also installs Cascadia Mono into `~/Library/Fonts` the first time it starts. macOS asks once whether Mousiki may control Terminal: allow it, otherwise the window keeps Terminal's font.
-- **iTerm2:** yes, through a profile *Mousiki* (your profile with Cascadia Mono; iTerm2 *Dynamic Profiles*) that Mousiki's tab switches to while it runs.
-- **Windows Terminal:** through a profile *Mousiki* that the Mousiki launchers open (Start menu, desktop, `mousiki-wt.cmd`); Cascadia Mono comes with Windows Terminal. The profile brings its own colour scheme, *Mousiki Retrowave* (black background), for everybody. The status lines are a fixed grey in every terminal, whatever its colour scheme says. A tab opened another way (your own profile) keeps its font and colours: open Mousiki through a launcher or the *Mousiki* profile (`wt -p Mousiki`).
+- **macOS Terminal:** yes. Mousiki installs the font into `~/Library/Fonts` the first time it starts. macOS asks once whether Mousiki may control Terminal: allow it, otherwise the window keeps Terminal's font.
+- **iTerm2:** yes, through a profile *Mousiki* (your profile with Mousiki Mono; iTerm2 *Dynamic Profiles*) that Mousiki's tab switches to while it runs.
+- **Windows Terminal:** through a profile *Mousiki* that the Mousiki launchers open (Start menu, desktop, `mousiki-wt.cmd`). The profile brings its own colour scheme, *Mousiki Retrowave* (black background), for everybody. The status lines are a fixed grey in every terminal, whatever its colour scheme says. A tab opened another way (your own profile) keeps its font and colours: open Mousiki through a launcher or the *Mousiki* profile (`wt -p Mousiki`).
 - **The old Windows console window:** yes, for that window.
-- **Other terminals** (GNOME Terminal, Konsole, Kitty, WezTerm, Ghostty ...): a program cannot change their font. Choose the font in the terminal's profile; on Linux the `.deb` recommends `fonts-cascadia-code`. Ghostty draws braille characters itself, whatever the font.
+- **Other terminals** (GNOME Terminal, Konsole, Kitty, WezTerm, Ghostty ...): a program cannot change their font. Choose *Mousiki Mono* in the terminal's profile (Mousiki installs it for you; on Linux into `~/.local/share/fonts`). Ghostty draws braille characters itself, whatever the font.
 
 **Recommended terminals:** Windows Terminal with **PowerShell 7.6**, **iTerm2** on macOS, **Kitty** on Linux.
 
 **Troubleshooting: scattered dots with gaps.** Braille dots are separate dots by design; no font joins them, but with the right font the picture looks full. If it looks scattered:
 
 1. **Is the font really used in that tab?** Open Mousiki through a launcher or with `wt -p Mousiki`. A tab with another profile keeps that profile's font, and the terminal then borrows braille characters from another font (that is what causes the gaps).
-2. **Is Cascadia Mono installed and current?** Install it by hand (<https://github.com/microsoft/cascadia-code/releases>) and restart the terminal. On Windows 10 also update Windows Terminal (Microsoft Store).
+2. **Is Mousiki Mono installed?** Install it by hand (`MousikiMono-Regular.ttf` and `MousikiMono-Bold.ttf` from the link below) and restart the terminal. Plain Cascadia Mono can leave gaps between the lines of dots; Mousiki Mono does not. On Windows 10 also update Windows Terminal (Microsoft Store).
 3. **Display scaling and font size:** try another size, and 100% or 200% scaling instead of 125% / 150%.
 4. **Renderer:** in Windows Terminal's `settings.json` try `"rendering.graphicsAPI": "direct3d11"` (not software rendering).
 
-**Fonts and a restart.** Cascadia Mono comes with Windows Terminal (Mousiki.app installs it on macOS). Mousiki installs the small font **Mousiki Corners** (the round frame corners) for the current user the first time it needs it, and shows a message in the status line if that fails. A terminal that was already open may have to be **restarted** before it uses a new font. If a font is still missing, install it by hand and restart the terminal: Mousiki Corners is `MousikiCorners.ttf` in https://github.com/StSchwerdtfeger/mousiki-plus/tree/main/packaging/fonts (Windows: open the file and choose Install; macOS: Font Book; Linux: `~/.local/share/fonts`, then `fc-cache -f`).
+**Fonts and a restart.** Mousiki installs the fonts **Mousiki Mono** and **Mousiki Corners** (the round frame corners) for the current user the first time it starts, and shows a message in the status line if that fails. A terminal that was already open may have to be **restarted** before it uses a new font. If a font is still missing, install it by hand and restart the terminal: `MousikiMono-Regular.ttf`, `MousikiMono-Bold.ttf` and `MousikiCorners.ttf` are in https://github.com/StSchwerdtfeger/mousiki-plus/tree/main/packaging/fonts (Windows: open the file and choose Install; macOS: Font Book; Linux: `~/.local/share/fonts`, then `fc-cache -f`).
 
 ### Rebindable vs. fixed keys
 
@@ -2548,7 +2548,7 @@ With the default thin borders, **three panes I** looks like this:
 
 | Setting | Values | What it does |
 |---|---|---|
-| Terminal Default Font | **false** (default) = Mousiki's window uses **Cascadia Mono** (Windows Terminal: the profile *Mousiki*; macOS Terminal, iTerm2 and the old Windows console: Mousiki's window), **true** = Mousiki leaves the terminal's own font alone. Applied and saved at once (`TerminalDefaultFont=`), one value for all modes. Another font than Cascadia Mono: `TerminalFont=<font name>` in `config.txt` (no row in the settings). |
+| Terminal Default Font | **false** (default) = Mousiki's window uses **Mousiki Mono** (Windows Terminal: the profile *Mousiki*; macOS Terminal, iTerm2 and the old Windows console: Mousiki's window), **true** = Mousiki leaves the terminal's own font alone. Applied and saved at once (`TerminalDefaultFont=`), one value for all modes. Another font than Cascadia Mono: `TerminalFont=<font name>` in `config.txt` (no row in the settings). |
 | Replace Emoji | *All* (default): every emoji in a title is drawn as a single `?`, so the frame borders stay aligned. *Safe*: plain one-codepoint emoji (note, radio, book) are kept; only the ones terminals and fonts draw differently (joined sequences such as the black cat, flags, skin tones, heart-style forms with a variation selector, keycaps) become `?`. *Off* draws every real emoji. (`ReplaceEmoji=true` / `safe` / `false` in `config.txt`.) |
 | Marquee Scrolling | On (default): a name that is too long for its column scrolls -- the hovered book folder and chapter in the audio book mode, the row under the cursor in the lists, Name / Artist / Album of the metadata block, the playlist editor's lists. Off: nothing scrolls anywhere and a too long text is cut off with `...`. (`MarqueeScrolling=` in `config.txt`.) |
 | Latin Macrons | true, false | Default **false**. (`LatinMacrons=`) Japanese long vowels with a macron (`kōhī`) instead of spelled out (`koohii`, `ou`). |
@@ -4081,7 +4081,7 @@ ANIMA/VIZ tab: visuals, video, MilkDrop, the field, emoji, marquee, stereo and l
 | `BookmarkAsk` | `true` | `NormalizeVolume` | `true` |
 | `BookCoverWave` | `true` | `FadeIn` | `false` |
 | `TerminalDefaultFont` | `false` | `FadeOut` | `false` |
-| `TerminalFont` | `Cascadia Mono` | `Crossfade` | `false` |
+| `TerminalFont` | `Mousiki Mono` | `Crossfade` | `false` |
 | `AudioDevice` | (empty) | `FadeLength` | `4000` |
 | `BookSpeed` | `1.00` | `FadeCurve` | `0` |
 | `BookCover` | `false` | `TrimSilence` | `false` |
