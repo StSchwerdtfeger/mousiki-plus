@@ -430,7 +430,7 @@ The `<` organigram is also the map of this guide and of the help wizard: every m
     - **Meta Data Menu** (`SHIFT+m`)
       - **Fetch and Convert**
         - **Fetch Cover** (`ALT+C`)
-        - **Fetch Video Overlay** (`ALT+V`)
+        - **Fetch Video** (`ALT+V`)
         - **File Conversion** (`SHIFT+c`)
       - **Cover and Video Look**
         - **Cover style overlay** (`SHIFT+s`)
@@ -542,7 +542,7 @@ The same map with every category as a box (the keys are the defaults):
 │ Meta Data Menu [SHIFT+m]                  │ │ Spectrum Bars [SHIFT+b] │ │ Refetch Lyrics [l]                  │
 │  ├ Fetch and Convert                      │ │ Spectrogram             │ │ Read and Translate Overlay [CTRL+L] │
 │  │ ├ Fetch Cover [ALT+C]                  │ │  ├ Options [SHIFT+i]    │ │ Karaoke Mode [k]                    │
-│  │ ├ Fetch Video Overlay [ALT+V]          │ │  ├ Overlay [SHIFT+u]    │ │ Lyrics Timing [ALT+L]               │
+│  │ ├ Fetch Video [ALT+V]                  │ │  ├ Overlay [SHIFT+u]    │ │ Lyrics Timing [ALT+L]               │
 │  │ └ File Conversion [SHIFT+c]            │ │  └ Extra Window [(]     │ └─────────────────────────────────────┘
 │  └ Cover and Video Look                   │ │ Oscilloscope            │
 │    └ Cover style overlay [SHIFT+s]   │ │  ├ Options [SHIFT+o]    │

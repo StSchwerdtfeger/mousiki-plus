@@ -30,7 +30,7 @@ TREES = {
         '      Meta Data Menu [SHIFT+m]',
         '        Fetch and Convert',
         '          Fetch Cover [ALT+C]',
-        '          Fetch Video Overlay [ALT+V]',
+        '          Fetch Video [ALT+V]',
         '          File Conversion [SHIFT+c]',
         '        Cover and Video Look',
         '          Style Options (cover look) [SHIFT+s]',

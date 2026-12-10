@@ -41,7 +41,7 @@ inline const Node kPlayerTree[] = {
     {2, "Meta Data Menu", "HKeyMetaEditor", "M"},
     {3, "Fetch and Convert", nullptr, nullptr},
     {4, "Fetch Cover", "HKeyCoverFetch", MUSIKI_ORG_COVER_FETCH_KEY},
-    {4, "Fetch Video Overlay", "HKeyVideoFetch", MUSIKI_ORG_VIDEO_FETCH_KEY},
+    {4, "Fetch Video", "HKeyVideoFetch", MUSIKI_ORG_VIDEO_FETCH_KEY},
     {4, "File Conversion", "HKeyConvertOverlay", "C"},
     {3, "Cover and Video Look", nullptr, nullptr},
     {4, "Style Options (cover look)", "HKeyStyleOptions", "S", "Style Options"},

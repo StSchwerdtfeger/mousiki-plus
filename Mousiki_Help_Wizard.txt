@@ -338,7 +338,7 @@ menus of a mode that you have switched off are not there).
 │ Meta Data Menu [SHIFT+m]                  │
 │  ├ Fetch and Convert                      │
 │  │ ├ Fetch Cover [ALT+C]                  │
-│  │ ├ Fetch Video Overlay [ALT+V]          │
+│  │ ├ Fetch Video [ALT+V]                  │
 │  │ └ File Conversion [SHIFT+c]            │
 │  └ Cover and Video Look                   │
 │    └ Cover style overlay [SHIFT+s]        │
