@@ -228,6 +228,7 @@ struct Chrome {
     bool shown = true;
     Api* api = nullptr;
     bool drag = false, moved = false;
+    bool was_down = false;   // the left button at the last update(): a press is seen as a change, whatever events SDL sent for it
     int gx0 = 0, gy0 = 0, wx0 = 0, wy0 = 0;
     uint64_t away = 0;
     static int parse(const std::string& v) {
@@ -240,6 +241,9 @@ struct Chrome {
         if (const char* e = std::getenv("MOUSIKI_WINDOW_BAR")) mode = parse(e);
         if (mode != 0 && A.SetWindowBordered) {
             A.SetWindowBordered(win, 0);
+            // The click that gives a window the focus is passed on as a click too (SDL drops it by default): the first click on a
+            // window already moves it, as it did with the bar.
+            if (A.SetHint) A.SetHint("SDL_MOUSE_FOCUS_CLICKTHROUGH", "1");
             shown = false;
             api = &A;
             if (A.SetWindowHitTest) A.SetWindowHitTest(win, &Chrome::hit_test, this);   // (-1 where the system has no hit test: no resizing then)
@@ -285,6 +289,23 @@ struct Chrome {
         const bool full = (fl & kWinFullscreenDesktop) == kWinFullscreenDesktop;
         int gx = 0, gy = 0;
         const uint32_t btn = A.GetGlobalMouseState(&gx, &gy);
+        // A press on the picture starts a drag here too, from the mouse state itself: the click that only focuses a window may send no
+        // button event at all, and then the window would move only from the second click.
+        if ((btn & 1) && !was_down && !drag && !full && A.SetWindowPosition && (fl & kWinMouseFocus) && mode != 0) {
+            int px = 0, py = 0, pw = 0, ph = 0;
+            A.GetWindowPosition(win, &px, &py);
+            A.GetWindowSize(win, &pw, &ph);
+            const bool inside = gx >= px && gx < px + pw && gy >= py && gy < py + ph;
+            if (inside && (shown || edge_at(gx - px, gy - py, pw, ph, mode != 1) == kHitNormal)) {
+                gx0 = gx;
+                gy0 = gy;
+                wx0 = px;
+                wy0 = py;
+                drag = true;
+                moved = false;
+            }
+        }
+        was_down = (btn & 1) != 0;
         if (drag) {
             if (!(btn & 1) || full) drag = false;
             else if (moved || std::abs(gx - gx0) + std::abs(gy - gy0) >= 4) {
