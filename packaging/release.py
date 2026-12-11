@@ -863,7 +863,7 @@ def install_notes(target):
                     "  profile \"Mousiki\" and its font.\n")
         manual = ("  Windows: open the .ttf file and choose \"Install for all users\" / \"Install\" (or copy it to\n"
                   "  %LOCALAPPDATA%\\Microsoft\\Windows\\Fonts), then restart the terminal.\n")
-        fonts_on = ("Mousiki carries its own font, \"Mousiki Mono\" (Cascadia Mono, reduced), and puts it and the small font \"Mousiki Corners\"\n"
+        fonts_on = ("Mousiki carries its own font, \"Mousiki Mono\" (a variation of CaskaydiaMono Nerd Font Mono), and puts it and the small font \"Mousiki Corners\"\n"
                     "  (the thick round frame corners) into your user fonts folder the first time it starts (no administrator rights).\n")
     elif target == "macos":
         terminal = ("Terminal\n"
@@ -871,13 +871,13 @@ def install_notes(target):
                     "  with the font. Terminal.app works too: allow Mousiki once to control it when macOS asks.\n")
         manual = ("  macOS: open the .ttf file in Font Book and choose Install Font (or copy it to ~/Library/Fonts), then restart the\n"
                   "  terminal.\n")
-        fonts_on = ("Mousiki carries its own font, \"Mousiki Mono\" (Cascadia Mono, reduced), and puts it and the small font \"Mousiki Corners\"\n"
+        fonts_on = ("Mousiki carries its own font, \"Mousiki Mono\" (a variation of CaskaydiaMono Nerd Font Mono), and puts it and the small font \"Mousiki Corners\"\n"
                     "  (the thick round frame corners) into ~/Library/Fonts the first time it starts.\n")
     else:
         terminal = ("Terminal\n"
                     "  Use Kitty (the real pictures, no flicker), or any UTF-8 terminal with the font Mousiki Mono chosen (see below).\n")
         manual = ("  Linux: copy the .ttf file to ~/.local/share/fonts, run  fc-cache -f  and restart the terminal.\n")
-        fonts_on = ("Mousiki carries its own font, \"Mousiki Mono\" (Cascadia Mono, reduced), and puts it and the small font \"Mousiki Corners\"\n"
+        fonts_on = ("Mousiki carries its own font, \"Mousiki Mono\" (a variation of CaskaydiaMono Nerd Font Mono), and puts it and the small font \"Mousiki Corners\"\n"
                     "  (the thick round frame corners) into ~/.local/share/fonts the first time it starts. Choose \"Mousiki Mono\" as the font\n"
                     "  of your terminal's profile: a program cannot do that for most Linux terminals.\n")
     return (terminal + "\n"
@@ -890,12 +890,13 @@ def install_notes(target):
             "  Mousiki shows a message in its status line when it could not install a font itself.\n"
             "\n"
             "If the braille pictures (the disk, the waveform) look like scattered dots with gaps\n"
+            "  The font must be Mousiki Mono or CaskaydiaMono Nerd Font Mono (plain Cascadia Mono and most other fonts leave gaps).\n"
             "  1. Check the font is really used in that tab: open Mousiki through its launcher or with  " + ("wt -p Mousiki" if target == "windows" else "the Mousiki profile / launcher") + "\n"
             "     (a tab opened with another profile keeps that profile's font, and the terminal then borrows braille from another font).\n"
             "  2. Install the fonts by hand (links above) and restart the terminal." + (" Windows 10: also update Windows Terminal (Microsoft Store)." if target == "windows" else "") + "\n"
             "  3. Try another font size" + (", and 100% or 200% display scaling instead of 125% / 150%." if target == "windows" else ".") + "\n"
             + ("  4. Windows Terminal: in settings.json try  \"rendering.graphicsAPI\": \"direct3d11\"  (not software rendering).\n" if target == "windows" else "") +
-            "  The font Mousiki Mono is Cascadia Mono as in the Nerd Fonts build (CaskaydiaMono Nerd Font Mono), which leaves no gaps between\n"
+            "  The font Mousiki Mono is a variation of CaskaydiaMono Nerd Font Mono, which leaves no gaps between\n"
             "  the lines of braille dots; plain Cascadia Mono can. Kitty / sixel pictures are solid.\n")
 
 

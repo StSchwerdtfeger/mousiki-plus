@@ -1,4 +1,4 @@
-// Mousiki's own terminal font: "Mousiki Mono" (Cascadia Mono as in the Nerd Fonts build, reduced; not a setting). The disk and the pictures are braille characters: with a font that has full braille dots they look like the
+// Mousiki's own terminal font: "Mousiki Mono" (a variation of CaskaydiaMono Nerd Font Mono, reduced; not a setting). The disk and the pictures are braille characters: with a font that has full braille dots they look like the
 // screenshots, with one that has none the terminal borrows them from another font and they turn into scattered dots.
 //
 // The font belongs to the terminal, not to the program in it, so Mousiki can only set it where the terminal offers a way, and
@@ -18,7 +18,7 @@ namespace mousiki::terminal_font {
 
 inline constexpr const char* kMonoFontFamily = "Mousiki Mono";
 inline constexpr const char* kDefaultFont =
-    kMonoFontFamily; // the default: Cascadia Mono in the build of the Nerd Fonts, reduced (packaging/fonts, tools/make_mono_font.py)
+    kMonoFontFamily; // the default: a variation of CaskaydiaMono Nerd Font Mono, reduced (packaging/fonts, tools/make_mono_font.py)
 inline constexpr const char* kTerminalDefault = "Terminal Default"; // = leave the terminal's font alone
 
 enum class Host { AppleTerminal, ITerm2, WindowsTerminal, WinConsole, Other };
@@ -64,6 +64,6 @@ inline constexpr const char* kWtSchemeName = "Mousiki Retrowave";
 // for ANSI green) that is part of the same fragment.
 std::string wt_fragment_json(const std::string& font, const std::string& commandline, const std::string& icon, bool retrowave = true);
 std::string iterm_profile_json(const std::string& postscript_font, int size, const std::string& parent_profile);
-std::string guess_postscript_name(const std::string& family); // "Cascadia Mono" -> "CascadiaMono-Regular"
+std::string guess_postscript_name(const std::string& family); // "Mousiki Mono" -> "MousikiMono-Regular"
 
 } // namespace mousiki::terminal_font

@@ -511,7 +511,7 @@ struct Settings : VizPrefs {
     // The sound output for all modes (Settings -> GENERAL -> AUDIO "Choose Audio Device"; config.txt AudioDevice=<name as the system
     // names it>; empty = the system's default device). A device that is not there plays on the default one.
     std::string audio_device;
-    // The terminal's font in Mousiki's window (terminal_font.h): normally Mousiki Mono (Cascadia Mono, reduced: packaging/fonts). Settings -> GENERAL -> TEXT AND TRANSLITERATION
+    // The terminal's font in Mousiki's window (terminal_font.h): normally Mousiki Mono (a variation of CaskaydiaMono Nerd Font Mono: packaging/fonts). Settings -> GENERAL -> TEXT AND TRANSLITERATION
     // -> "Terminal Default Font" (TerminalDefaultFont=): true = Mousiki leaves the terminal's own font alone. TerminalFont= (config.txt
     // only, no settings row) names another font than Mousiki Mono.
     bool terminal_default_font = false;

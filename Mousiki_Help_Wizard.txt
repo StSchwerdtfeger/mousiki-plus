@@ -246,12 +246,14 @@ live preview. Everything is saved in config.txt and radio_config.txt.
 
 THE TERMINAL FONT: [[Header]]
 The disk and the pictures are braille characters. They look full and round
-with Mousiki Mono (Cascadia Mono, reduced), the font Mousiki uses for its own window where the
-terminal allows it (Settings, GENERAL, TEXT AND TRANSLITERATION,
+with Mousiki Mono (a variation of CaskaydiaMono Nerd Font Mono), the font Mousiki uses for its own window
+where the terminal allows it (Settings, GENERAL, TEXT AND TRANSLITERATION,
 Terminal Default Font switches that off). A font without braille characters shows small scattered dots.
-Braille dots are separate dots and never fuse into a solid surface. If they look scattered with gaps:
+Braille dots are separate dots and never fuse into a solid surface. The font must be Mousiki Mono or
+CaskaydiaMono Nerd Font Mono; plain Cascadia Mono and most other fonts leave gaps. If they look scattered:
 1. Is the font used in that tab? Open Mousiki through its launcher or with: wt -p Mousiki
-2. Install the fonts by hand and restart the terminal; Windows 10: update Windows Terminal.
+2. Install Mousiki Mono (or CaskaydiaMono Nerd Font Mono) by hand and restart the terminal; Windows 10:
+   update Windows Terminal. A font set by hand (TerminalFont= or the terminal's profile): switch back.
 3. Try another font size, and 100% / 200% display scaling instead of 125% / 150%.
 4. Windows Terminal settings.json: "rendering.graphicsAPI": "direct3d11" (not software rendering).
 Terminal: Windows = Windows Terminal with PowerShell 7.6, macOS = iTerm2, Linux = Kitty.

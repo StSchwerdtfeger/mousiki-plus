@@ -719,9 +719,9 @@ MinGW-w64 (MSYS2 UCRT64) also builds this — configure with `-G "MinGW Makefile
 
 #### Fonts: the braille dots
 
-The disk, the pictures, the waveform and the oscilloscope are drawn with **braille characters**. How full and round their dots look depends on the font: the screenshots here are Windows Terminal with **Cascadia Mono as in the Nerd Fonts build** (CaskaydiaMono Nerd Font Mono). A font without braille characters makes the terminal borrow them from another font, and the pictures turn into small, scattered dots; and with plain Cascadia Mono some terminals leave gaps between the lines of dots.
+The disk, the pictures, the waveform and the oscilloscope are drawn with **braille characters**. How full and round their dots look depends on the font: the screenshots here are Windows Terminal with **CaskaydiaMono Nerd Font Mono**. A font without braille characters makes the terminal borrow them from another font, and the pictures turn into small, scattered dots. Even plain *Cascadia Mono* (the font that Windows Terminal ships with) does **not** work properly here: some terminals leave gaps between the lines of dots, while the Nerd Fonts build of the same design fills the cells without them.
 
-By default Mousiki therefore uses **its own font**, **Mousiki Mono**: Cascadia Mono as in that Nerd Fonts build, reduced to what Mousiki draws (about 150 KB per style, no icons) and carried by the program, which installs it for the current user (no administrator rights). It gives a safe representation (Settings -> *Terminal Default Font* switches that off; `TerminalFont=` in `config.txt` names another font). It uses the font for its own window only and only where the terminal allows a program to do that. Your terminal settings stay as they are:
+By default Mousiki therefore uses **its own font**, **Mousiki Mono**. It is a variation of **CaskaydiaMono Nerd Font Mono**: the glyph shapes and metrics are unchanged, but it is reduced to the characters Mousiki draws (no icons, about 150 KB per style), merged with the *Mousiki Corners* font and renamed, as its licence (SIL Open Font License) requires. The program carries it and installs it for the current user (no administrator rights). It gives a safe representation (Settings -> *Terminal Default Font* switches that off; `TerminalFont=` in `config.txt` names another font). It uses the font for its own window only and only where the terminal allows a program to do that. Your terminal settings stay as they are:
 
 - **macOS Terminal:** the font of Mousiki's window (given back when it quits). Mousiki installs the font for you.
 - **iTerm2:** a profile *Mousiki* (your profile plus the font) that Mousiki's tab uses while it runs.
@@ -739,7 +739,7 @@ font_family      Mousiki Mono
 font_size        12.0
 ```
 
-(`kitty +list-fonts` shows the exact names; reload with `Ctrl+Shift+F5`.) Any other font that has the full braille block and draws it **without gaps between the dots** works as well, for example *Cascadia Code*, *JetBrains Mono* or a Nerd Font made from them; fonts that borrow the braille characters from another font show scattered dots.
+(`kitty +list-fonts` shows the exact names; reload with `Ctrl+Shift+F5`.) Any other font that has the full braille block and draws it **without gaps between the dots** works as well, for example *CaskaydiaMono Nerd Font Mono* (which Mousiki Mono is made from), *JetBrains Mono* or a Nerd Font made from it; plain *Cascadia Mono* / *Cascadia Code* can leave gaps; fonts that borrow the braille characters from another font show scattered dots.
 
 
 #### Use Windows Terminal
