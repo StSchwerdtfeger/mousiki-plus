@@ -477,6 +477,10 @@ e.g. in folder with other tracks from the same album, it will then only show the
 the associated folder. Use [c] or [ESC] to clear folder filter.
 [SHIFT+l] opens a BIG LIST OVERLAY[[HEADER]] for a better overview.
 [SHIFT+f] opens the BIG FOLDER OVERLAY[[Header]].
+In the big folder overlay [e] adds the highlighted folder (subfolders included) to the end of the queue,
+[a] as the next tracks, [SHIFT+e] / [SHIFT+a] add the album (the files of that folder with the same album
+tag), and
+[SHIFT+u] takes the last add back. Tracks that are queued already are skipped.
 [SHIFT+k] opens the BIG QUEUE OVERLAY[[Header]].
 In the big queue overlay [SHIFT+s] shuffles the order of the queue, [SHIFT+u] undoes the shuffle.
 The three big overlays switch directly: with one open, press the key of another

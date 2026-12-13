@@ -2149,6 +2149,53 @@ def play_mode_back(binary, root, scripts):
     finally:
         sess.kill()
 
+def folder_overlay_queue(binary, root, scripts):
+    """The big folder overlay (SHIFT+f) queues a folder (e: end, a: next) or an album (SHIFT+e / SHIFT+a: the files of that folder with the same album tag),
+    and SHIFT+u takes the last add back."""
+    home = os.path.join(root, "foq_home")
+    lib = os.path.join(root, "foq_music")
+    os.makedirs(os.path.join(home, ".config", "mousiki"))
+    os.makedirs(lib)
+    make_tagged_wav(os.path.join(lib, "01 One.wav"), 5, [("INAM", "One"), ("IART", "Band"), ("IPRD", "Album X")])
+    make_tagged_wav(os.path.join(lib, "02 Two.wav"), 5, [("INAM", "Two"), ("IART", "Band"), ("IPRD", "Album X")])
+    make_tagged_wav(os.path.join(lib, "03 Live.wav"), 5, [("INAM", "Live"), ("IART", "Band"), ("IPRD", "Album Y")])
+    with open(os.path.join(home, ".config", "mousiki", "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\n" % lib)
+    sess = Session(binary, home, scripts, quiet_stderr=True)
+    try:
+        for _ in range(30):
+            sess.pump(0.5)
+            if "HELP WIZARD" in sess.text():
+                break
+        sess.send(b"\x1b", 0.6)   # first start: ESC shows chapter 1.1 ...
+        sess.send(b"\x1b", 1.0)   # ... the next ESC closes the wizard
+        for _ in range(20):
+            sess.pump(0.5)
+            if "01 One" in sess.text() or "One" in sess.text():
+                break
+        # (the status line is not drawn; every message goes to the console log, which `t` shows after the overlay is closed)
+        sess.send("F", 1.0)        # the folder overlay: the first row is the music folder
+        sess.send("e", 0.8)
+        sess.send("e", 0.8)        # the same again: everything is in the queue already
+        sess.send("U", 0.8)
+        sess.send("\r", 0.6)       # open the folder
+        sess.send(b"\x1b[B", 0.4)  # the first file: 01 One (Album X)
+        sess.send("E", 0.8)
+        sess.send("U", 0.8)
+        sess.send("U", 0.8)
+        sess.send(b"\x1b", 0.8)
+        sess.send("t", 1.5)
+        t = sess.text()
+        check("queued 3 tracks (end) from" in t, "folder overlay: e queues the whole folder at the end")
+        check("nothing added" in t and "3 in the queue already" in t, "folder overlay: a track that is queued already is not queued again")
+        check("took 3 tracks back" in t, "folder overlay: SHIFT+u takes the add back")
+        check('queued 2 tracks (end) from album "Album X"' in t, "folder overlay: SHIFT+e queues the album (the files with the same album tag)")
+        check("took 2 tracks back" in t, "folder overlay: SHIFT+u takes the album back")
+        check(sess.alive(), "folder overlay queue: the program is still running")
+    finally:
+        sess.kill()
+
+
 def translation_create(binary, root, scripts):
     """READ LYRICS: the lyrics files and the translations are two panes side by side; SHIFT+c creates an empty translation file (Manual
     Translation, then Manual Translation 2); LEFT / RIGHT go through the entries of the focused pane and round the ends."""
@@ -10146,7 +10193,7 @@ def themes_and_paths(binary, root, scripts):
 
 
 SCENARIOS = ["book_notes_and_marks", "book_chapters_and_tags", "library_report_and_history", "creator_and_convert", "radio_menus_and_settings", "cover_fetch_offline", "radio_overlays_and_keys", "scope_spectro_windows", "playlist_export_import", "queue_playlist_and_menus", "themes_and_paths", "cover_look_keys", "cover_options_flow", "milkdrop_menu_flow", "video_settings_menu", "meta_style_overlay", "meta_editor_flow", "playlist_editor_flow", "sleep_timer_overlay", "equalizer_presets", "narrow80", "narrow100", "main", "read_lyrics_play", "karaoke_timing", "book_speed_and_devices", "paging_and_translit_row",
-             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "queue_search_colors", "queue_marquee", "info_row", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "chladni_views", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "ctrl_up_down_edges", "video_full_lyrics_stops", "index_width_big_library", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch", "scrobbling_overlay", "cli_scroll_no_clear"]
+             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "folder_overlay_queue", "queue_search_colors", "queue_marquee", "info_row", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "folder_overlay_queue", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "chladni_views", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "ctrl_up_down_edges", "video_full_lyrics_stops", "index_width_big_library", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch", "scrobbling_overlay", "cli_scroll_no_clear"]
 
 
 def main():

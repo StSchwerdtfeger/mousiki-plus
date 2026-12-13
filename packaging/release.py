@@ -1513,7 +1513,7 @@ MAC_INFO_PLIST = """<?xml version="1.0" encoding="UTF-8"?>
     <key>CFBundleShortVersionString</key><string>@@VER@@</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleExecutable</key><string>Mousiki</string>
-    @@ICON@@<key>LSMinimumSystemVersion</key><string>10.15</string>
+    @@ICON@@<key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>NSAppleEventsUsageDescription</key><string>Mousiki sets the font of its own Terminal window (and gives the old one back when it quits).</string>
     <key>NSHighResolutionCapable</key><true/>
 </dict>
@@ -1629,6 +1629,8 @@ def build_macos_one(a, ctx, label, archs):
 def build_macos(a, ctx):
     """--mac-arch both (default): the universal app (Intel + Apple silicon in one) and a separate arm64 one for M chips,
     each as .dmg + portable zip. universal / arm64 / x86_64 build only that one, native = this Mac's own architecture."""
+    # the oldest macOS the build runs on (Ventura, the Intel Macs that stop there): cmake, clang and the projectM script all read this
+    os.environ.setdefault("MACOSX_DEPLOYMENT_TARGET", "13.0")
     deps_macos(a.install_deps)
     host = "arm64" if platform.machine().lower() == "arm64" else "x86_64"
     flavours = {

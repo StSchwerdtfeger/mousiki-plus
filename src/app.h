@@ -882,6 +882,15 @@ private:
     bool folder_overlay_key(int key); // true = consumed
     void folder_overlay_ensure_meta(); // SHIFT+n: the tags of the files in view
     void folder_overlay_filter(); // `f`: show the hovered folder / the folder of the hovered file in the list
+    // Big folder overlay: `e` / `a` queue the hovered folder (with its subfolders) at the END / as NEXT, SHIFT+e / SHIFT+a the album (the files of that folder with the
+    // same album tag); SHIFT+u takes the last add back, step by step. A track that is queued already stays out.
+    void folder_overlay_queue_add(bool album, bool at_end);
+    void folder_overlay_queue_undo();
+    struct QueueAddUndo {
+        std::vector<std::string> paths; // what that add put into the queue (UTF-8)
+        bool at_end = true;
+    };
+    std::vector<QueueAddUndo> fo_queue_undo_;
     void folder_overlay_geometry(int W, int& panel_w, int& rows) const;
     std::vector<LegendRow> folder_overlay_legend(int panel_w) const;
     std::vector<LegendRow> folder_overlay_book_legend(int panel_w) const; // the tree-table legend of the audio book library overlay

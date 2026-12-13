@@ -1757,6 +1757,9 @@ A large window with a search bar and the **LOCAL AUDIO FILES FOLDER** pane: a tr
 | `CTRL+p` | **Play** the highlighted file (the overlay stays open, so you can keep browsing); on a folder it only shows a hint |
 | `/` or `TAB` | Type in the search bar: only folders and files whose name matches (all words) stay in the tree, with the way down to them opened. `ENTER`, `TAB` or `ESC` hand the keyboard back to the tree. |
 | `SHIFT+n` | **Meta data instead of file names**: the files show their title, artist and album in columns (the same switch as `SHIFT+n` in the lists; the columns share the width of the window, so the artist and the album get more room on a wide screen) |
+| `e` / `a` | **Add the folder to the queue**: `e` at the end, `a` as the next tracks. The folder is the highlighted folder, or the folder of the highlighted file; subfolders are included, tracks that are in the queue already are skipped. The status line says how many tracks were added. |
+| `SHIFT+e` / `SHIFT+a` | **Add the album to the queue** (end / next): the files of that folder that carry the same album tag as the highlighted file (on a folder row: as its first file; files without an album tag form one group). |
+| `SHIFT+u` | **Undo add**: takes the last added folder or album (up to 30 steps) back out of the queue. |
 | `ESC` or `SHIFT+f` | Close the overlay |
 
 Playback keys (pause, next / previous, seek, volume, mute, normalize) keep working. The key can be changed with `HKeyFolderOverlay` in `config.txt`. The overlay and the big list / queue overlays exclude each other.

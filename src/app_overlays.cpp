@@ -591,8 +591,131 @@ void App::folder_overlay_filter() {
     log_event("filtered: " + fo_name_of(dir));
 }
 
+// `e` / `a` (the folder) and SHIFT+e / SHIFT+a (the album) in the big folder overlay: the tracks go to the END of the queue / in as NEXT, in file name order.
+// The folder is the hovered folder row or the folder of the hovered file, with its subfolders; the album is the files of the hovered file's folder (a folder row:
+// its first file) whose album tag is the same (no tag: the files of that folder without one). Tracks that are queued already stay out.
+void App::folder_overlay_queue_add(bool album, bool at_end) {
+    if (!fo_ || fo_->view.empty() || fo_->sel < 0 || fo_->sel >= static_cast<int>(fo_->view.size())) return;
+    const FoRow& cur = fo_->view[static_cast<size_t>(fo_->sel)];
+    const std::string dir = cur.is_dir ? cur.path : path_utf8(path_from_utf8(cur.path).parent_path());
+    auto key_of = [](std::string s) {
+        while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back()))) s.pop_back();
+        size_t a = 0;
+        while (a < s.size() && std::isspace(static_cast<unsigned char>(s[a]))) ++a;
+        s = s.substr(a);
+        for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        return s == "-" ? std::string() : s;
+    };
+    const std::string prefix = (!dir.empty() && (dir.back() == '/' || dir.back() == '\\')) ? dir : dir + static_cast<char>(fs::path::preferred_separator);
+    std::vector<const LocalTrack*> found;
+    std::string what = fo_name_of(dir);
+    if (!album) {
+        for (const auto& t : all_local_tracks_)
+            if (path_utf8(t.path).compare(0, prefix.size(), prefix) == 0) found.push_back(&t);
+    } else {
+        std::vector<const LocalTrack*> direct; // the files of that very folder
+        for (const auto& t : all_local_tracks_)
+            if (path_utf8(path_from_utf8(path_utf8(t.path)).parent_path()) == dir) direct.push_back(&t);
+        const LocalTrack* ref = nullptr;
+        for (const LocalTrack* t : direct)
+            if (cur.is_dir || path_utf8(t->path) == cur.path) {
+                ref = t;
+                break;
+            }
+        if (!ref) {
+            status_line_ = "that file is not in the library";
+            return;
+        }
+        const std::string album_tag = meta_row_meta(ref->path).album;
+        const std::string want = key_of(album_tag);
+        for (const LocalTrack* t : direct)
+            if (key_of(meta_row_meta(t->path).album) == want) found.push_back(t);
+        what = want.empty() ? "the files without an album tag in " + fo_name_of(dir) : "album \"" + album_tag + "\"";
+    }
+    std::unordered_set<std::string> queued;
+    for (const auto& q : queue_)
+        if (q.is_local) queued.insert(path_utf8(q.local_path));
+    std::vector<QueueItem> add;
+    QueueAddUndo undo;
+    undo.at_end = at_end;
+    int already = 0, pairs = 0;
+    for (const LocalTrack* t : found) {
+        const std::string p = path_utf8(t->path);
+        if (queued.count(p)) {
+            ++already;
+            continue;
+        }
+        QueueItem item{true, t->title, t->folder_artist, t->path, "", false, ""};
+        if (!queue_pair_filter(item)) { // (a video of a song that is queued is not queued again)
+            ++pairs;
+            continue;
+        }
+        queued.insert(path_utf8(item.local_path));
+        undo.paths.push_back(path_utf8(item.local_path));
+        add.push_back(std::move(item));
+    }
+    const int n = static_cast<int>(add.size());
+    if (n > 0) {
+        if (at_end) {
+            for (auto& it : add) queue_.push_back(std::move(it));
+        } else {
+            const int pos = std::clamp(qst_.next_run, 0, static_cast<int>(queue_.size()));
+            queue_.insert(queue_.begin() + pos, std::make_move_iterator(add.begin()), std::make_move_iterator(add.end()));
+            qst_.next_run += n;
+        }
+        queue_added_at_ = std::chrono::steady_clock::now();
+        clamp_queue_selected();
+        fo_queue_undo_.push_back(std::move(undo));
+        if (fo_queue_undo_.size() > 30) fo_queue_undo_.erase(fo_queue_undo_.begin());
+    }
+    status_line_ = (n == 0 ? std::string("nothing added from ")
+                           : "queued " + std::to_string(n) + " track" + (n == 1 ? "" : "s") + (at_end ? " (end) from " : " (next) from ")) +
+        what + (already > 0 ? " (" + std::to_string(already) + " in the queue already)" : "") +
+        (pairs > 0 ? " (" + std::to_string(pairs) + " video" + (pairs == 1 ? "" : "s") + " of queued songs left out)" : "") +
+        (n > 0 ? "; [" + std::string("SHIFT+u") + "] takes it back" : "");
+    log_event(status_line_);
+    force_redraw_ = true;
+}
+
+// SHIFT+u in the big folder overlay: the last add to the queue from here is taken back (what it put in, as far as it is still in the queue), again and again.
+void App::folder_overlay_queue_undo() {
+    if (fo_queue_undo_.empty()) {
+        status_line_ = "nothing to take back (the adds from this overlay are remembered)";
+        return;
+    }
+    QueueAddUndo u = std::move(fo_queue_undo_.back());
+    fo_queue_undo_.pop_back();
+    int removed = 0;
+    for (const std::string& p : u.paths) {
+        int idx = -1;
+        if (u.at_end) {
+            for (int i = static_cast<int>(queue_.size()) - 1; i >= 0; --i)
+                if (queue_[static_cast<size_t>(i)].is_local && path_utf8(queue_[static_cast<size_t>(i)].local_path) == p) {
+                    idx = i;
+                    break;
+                }
+        } else {
+            for (int i = 0; i < static_cast<int>(queue_.size()); ++i)
+                if (queue_[static_cast<size_t>(i)].is_local && path_utf8(queue_[static_cast<size_t>(i)].local_path) == p) {
+                    idx = i;
+                    break;
+                }
+        }
+        if (idx < 0) continue;
+        queue_.erase(queue_.begin() + idx);
+        if (idx < qst_.next_run) --qst_.next_run;
+        ++removed;
+    }
+    qst_.next_run = std::clamp(qst_.next_run, 0, static_cast<int>(queue_.size()));
+    clamp_queue_selected();
+    status_line_ = "took " + std::to_string(removed) + " track" + (removed == 1 ? "" : "s") + " back out of the queue" +
+        (fo_queue_undo_.empty() ? std::string() : "; [SHIFT+u] again for the add before");
+    log_event(status_line_);
+    force_redraw_ = true;
+}
+
 bool App::folder_overlay_key(int key) {
-    if (!fo_->search) home_end_as_ctrl_arrow(key);   // HOME / END: the first / last row (in the search field they move the caret)
+    if (!fo_->search) home_end_as_ctrl_arrow(key); // HOME / END: the first / last row (in the search field they move the caret)
     const bool arrow = last_key_was_arrow();
     const int total = static_cast<int>(fo_->view.size());
     const int rows = std::max(1, fo_->rows);
@@ -611,20 +734,20 @@ bool App::folder_overlay_key(int key) {
 
     // Up / Down work in the list and in the search field alike.
     if (arrow && (key == 'A' || key == 'B')) {
-        if (last_key_was_ctrl()) move_to(key == 'A' ? 0 : total - 1);   // CTRL+Up / Down: the first / last entry
+        if (last_key_was_ctrl()) move_to(key == 'A' ? 0 : total - 1); // CTRL+Up / Down: the first / last entry
         else if (last_key_was_shifted()) page(key == 'A' ? -1 : 1);
         else move_to(fo_->sel + (key == 'A' ? -1 : 1));
         return true;
     }
 
     const FoRow* cur = (fo_->sel >= 0 && fo_->sel < total) ? &fo_->view[static_cast<size_t>(fo_->sel)] : nullptr;
-    if (key == kKeyCtrlP) {      // CTRL+p: play the hovered file; the overlay stays open
+    if (key == kKeyCtrlP) { // CTRL+p: play the hovered file; the overlay stays open
         if (!cur) return true;
         if (cur->is_dir) {
             status_line_ = "CTRL+p plays a chapter -- open the book (ENTER) and pick one";
             return true;
         }
-        if (audiobook_) {   // plays from its start at once (no questions), the overlay stays
+        if (audiobook_) { // plays from its start at once (no questions), the overlay stays
             if (!book_open_dir(path_utf8(path_from_utf8(cur->path).parent_path()))) return true;
             for (size_t i = 0; i < chapters_.size(); ++i)
                 if (path_utf8(chapters_[i].path) == cur->path) {
@@ -643,7 +766,7 @@ bool App::folder_overlay_key(int key) {
         status_line_ = "file is not in the library";
         return true;
     }
-    if (fo_->search) {   // typing the query
+    if (fo_->search) { // typing the query
         if (key == 27 || key == '\r' || key == '\n' || key == 9) {
             fo_->search = false;
             return true;
@@ -676,7 +799,7 @@ bool App::folder_overlay_key(int key) {
             if (fo_->expanded.count(cur->path)) fo_->expanded.erase(cur->path);
             else fo_->expanded.insert(cur->path);
             fo_->folder_overlay_rebuild_view();
-        } else if (audiobook_) {   // ENTER on a chapter: its book opens and the chapter plays (with the bookmark questions)
+        } else if (audiobook_) { // ENTER on a chapter: its book opens and the chapter plays (with the bookmark questions)
             const std::string file = cur->path;
             folder_overlay_close();
             if (!book_play_file(file)) status_line_ = "that file no longer exists";
@@ -685,14 +808,14 @@ bool App::folder_overlay_key(int key) {
         }
         return true;
     }
-    if (arrow && key == 'C') {   // Right: open
+    if (arrow && key == 'C') { // Right: open
         if (cur && cur->is_dir && !cur->expanded) {
             fo_->expanded.insert(cur->path);
             fo_->folder_overlay_rebuild_view();
         }
         return true;
     }
-    if (arrow && key == 'D') {   // Left: close, or go up to the parent folder
+    if (arrow && key == 'D') { // Left: close, or go up to the parent folder
         if (!cur) return true;
         if (cur->is_dir && cur->expanded && fo_->expanded.count(cur->path)) {
             fo_->expanded.erase(cur->path);
@@ -707,7 +830,7 @@ bool App::folder_overlay_key(int key) {
         return true;
     }
 
-    if (key == 'V' && !arrow && !audiobook_) {   // SHIFT+v: the tree lists audio / video + audio / video
+    if (key == 'V' && !arrow && !audiobook_) { // SHIFT+v: the tree lists audio / video + audio / video
         fo_->media = (fo_->media < 0 ? (settings_.video_mode ? 1 : 0) : fo_->media) + 1;
         if (fo_->media > 2) fo_->media = 0;
         folder_overlay_build_tree();
@@ -718,17 +841,28 @@ bool App::folder_overlay_key(int key) {
 
     // Everything else goes through the hotkeys: `f` (and the overlay key itself) are ours, the playback keys fall
     // through to the normal dispatch, anything that would act on the hidden list is swallowed.
+    if (!audiobook_ && !arrow && key == 'U') { // SHIFT+u: takes the last add to the queue back
+        folder_overlay_queue_undo();
+        return true;
+    }
+    if (!audiobook_ && !arrow && key >= 'A' && key <= 'Z') { // SHIFT+ the key that adds a track to the queue: the album
+        const std::string base = resolve_hotkey_action(key + 32);
+        if (base == "HKeyQueueAddEnd" || base == "HKeyAddHoveringSongToQueue") {
+            folder_overlay_queue_add(true, base == "HKeyQueueAddEnd");
+            return true;
+        }
+    }
     int lookup = (key == '\r') ? '\n' : key;
     std::string action = resolve_hotkey_action(lookup);
     if (action.empty() && lookup >= 'a' && lookup <= 'z') action = resolve_hotkey_action(lookup - 32);
     if (action.empty() && lookup >= 'A' && lookup <= 'Z') action = resolve_hotkey_action(lookup + 32);
-    if (audiobook_ && !fo_->search && book_overlay_switch(key)) return true;   // SHIFT+k / m / l: the other audio book overlays
+    if (audiobook_ && !fo_->search && book_overlay_switch(key)) return true; // SHIFT+k / m / l: the other audio book overlays
     if (action == "HKeyToggleMetaOnly" && !audiobook_ &&
-        !fo_->search) {   // SHIFT+n: the files show their meta data (title, artist, album) instead of their names; the same switch as in the lists
+        !fo_->search) { // SHIFT+n: the files show their meta data (title, artist, album) instead of their names; the same switch as in the lists
         settings_.meta_only = !settings_.meta_only;
         status_line_ = settings_.meta_only ? "lists: metadata only (no filename)" : "lists: filename + metadata";
         log_event(status_line_);
-        resort_local_view_keep_selection();   // "title A-Z" follows the displayed title
+        resort_local_view_keep_selection(); // "title A-Z" follows the displayed title
         force_redraw_ = true;
         return true;
     }
@@ -740,7 +874,7 @@ bool App::folder_overlay_key(int key) {
         folder_overlay_close();
         list_overlay_open();
         return true;
-    }     // switch without closing first
+    } // switch without closing first
     if (action == "HKeyQueueOverlay") {
         folder_overlay_close();
         queue_overlay_open();
@@ -748,6 +882,10 @@ bool App::folder_overlay_key(int key) {
     }
     if (action == "HKeyFilterForFolder") {
         folder_overlay_filter();
+        return true;
+    }
+    if (!audiobook_ && (action == "HKeyQueueAddEnd" || action == "HKeyAddHoveringSongToQueue")) { // `e` / `a`: the folder to the queue
+        folder_overlay_queue_add(false, action == "HKeyQueueAddEnd");
         return true;
     }
     static const char* const kPass[] = {"HKeyTogglePlayPause", "HKeyPlayNextSong",      "HKeyPlayPreviousSong", "HKeyRestartTrack", "HKeyShuffleNext",
@@ -800,6 +938,10 @@ std::vector<LegendRow> App::folder_overlay_legend(int panel_w) const { // (the m
         {"Open",
          {"[ENTER/\u2190\u2192] Open/close folder\001Open/close", "[" + hotkey_text("HKeyFilterForFolder", "f") + "] Folder to list\001To list",
           "[CTRL+p] Play"}},
+        {"Queue",
+         {"[" + hotkey_text("HKeyQueueAddEnd", "e") + "] Folder to queue end\001Folder end",
+          "[" + hotkey_text("HKeyAddHoveringSongToQueue", "a") + "] Folder next\001Next",
+          "[SHIFT+" + hotkey_text("HKeyQueueAddEnd", "e") + "] Album to queue\001Album", "[SHIFT+u] Undo add\001Undo"}},
         {"Switch",
          {"[" + hotkey_text("HKeyListOverlay", "L") + "] List overlay\001List", "[" + hotkey_text("HKeyQueueOverlay", "K") + "] Queue overlay\001Queue"}},
         {"Other",

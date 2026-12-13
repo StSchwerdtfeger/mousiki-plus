@@ -1,4 +1,10 @@
 cmake_minimum_required(VERSION 3.16)
+# macOS: the program (and projectM, see packaging/release.py) runs on macOS 13 (Ventura) and newer. Without this the build targets the
+# SDK it was built with (macOS 26 on a current runner) and an older Mac stops with "Symbol not found ... built for macOS 26.0 which is newer
+# than running OS". Must be set before project(); -DCMAKE_OSX_DEPLOYMENT_TARGET=... or MACOSX_DEPLOYMENT_TARGET in the environment overrides it.
+if(APPLE AND NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET AND "$ENV{MACOSX_DEPLOYMENT_TARGET}" STREQUAL "")
+  set(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" CACHE STRING "Minimum macOS version")
+endif()
 project(mousiki VERSION 5.4.0 LANGUAGES CXX C)
 
 set(CMAKE_CXX_STANDARD 17)

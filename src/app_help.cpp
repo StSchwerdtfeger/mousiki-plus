@@ -327,6 +327,11 @@ void App::build_cheatsheet_screen(std::ostringstream& frame, int W) const {
         {nullptr, "#ESC", "Big list / queue / folder / conversion overlay: close (playback, queue and list keys keep working)"},
         {nullptr, "#ENTER, LEFT/RIGHT", "Big folder overlay: open / close the hovered folder (LEFT on a closed one jumps to its parent)"},
         {nullptr, "#CTRL+p", "Big folder / conversion overlay: play the hovered file (the overlay stays open)"},
+        {nullptr, "#E / A",
+         "Big folder overlay: add the hovered folder (with its subfolders) to the END of the queue (e) / as NEXT (a); tracks already queued stay out"},
+        {nullptr, "#SHIFT+E / SHIFT+A",
+         "Big folder overlay: the same for the ALBUM: the files of that folder with the same album tag (no tag: those without one)"},
+        {nullptr, "#SHIFT+u", "Big folder overlay: undo the last add to the queue from there (step by step)"},
         {nullptr, "#/", "Big folder overlay: search the folder tree (ENTER or ESC leaves the search field)"},
         // --- File conversion: its own category ---
         {"FILE CONVERSION (MAIN UI)", "HKeyConvertOverlay",
