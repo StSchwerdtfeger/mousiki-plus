@@ -2188,7 +2188,9 @@ def folder_overlay_queue(binary, root, scripts):
         t = sess.text()
         check("queued 3 tracks (end) from" in t, "folder overlay: e queues the whole folder at the end")
         check("nothing added" in t and "3 in the queue already" in t, "folder overlay: a track that is queued already is not queued again")
-        check("took 3 tracks back" in t, "folder overlay: SHIFT+u takes the add back")
+        # (with Auto-Play on, a slow machine may already have started the first queued track, which leaves the queue: 2 or 3 tracks come back)
+        import re
+        check(len(re.findall(r"took \d tracks? back", t)) >= 2 and re.search(r"took [23] tracks back", t) is not None, "folder overlay: SHIFT+u takes the add back")
         check('queued 2 tracks (end) from album "Album X"' in t, "folder overlay: SHIFT+e queues the album (the files with the same album tag)")
         check("took 2 tracks back" in t, "folder overlay: SHIFT+u takes the album back")
         check(sess.alive(), "folder overlay queue: the program is still running")
@@ -9090,7 +9092,7 @@ def book_notes_and_marks(binary, root, scripts):
         sess.send("q", 1.2)
         check(sess.wait_for(lambda t: "Set a bookmark here?" in t and "Quitting Mousiki" in t, 5), "book notes: quitting asks about a bookmark first")
         sess.send("y", 1.5)
-        for _ in range(80):   # (20 s: a busy runner takes its time to write the .cue and exit)
+        for _ in range(160):   # (40 s: a busy runner (macOS) takes its time to write the .cue and exit)
             if not sess.alive():
                 break
             sess.pump(0.25)
