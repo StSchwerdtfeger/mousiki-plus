@@ -644,6 +644,7 @@ std::string App::render_frame(TerminalIO& term) {
             case Mode::BulkAdd:
             case Mode::RetryLyrics:
             case Mode::ClearQueue:
+            case Mode::QuitConfirm:
             case Mode::UpdateNotice:
             case Mode::QueueToPlaylist:
             case Mode::OsciMenu:
@@ -1062,6 +1063,8 @@ std::string App::render_frame(TerminalIO& term) {
         draw_floating_panel(floating, build_retry_lyrics_panel(), kRetryLyricsPanelWidth, W, 0, true);
     } else if (mode_ == Mode::ClearQueue) {
         draw_floating_panel(floating, build_clear_queue_panel(), kClearQueuePanelWidth, W);
+    } else if (mode_ == Mode::QuitConfirm) {
+        draw_floating_panel(floating, build_quit_panel(), kQuitPanelWidth, W);
     } else if (mode_ == Mode::QueueToPlaylist) {
         draw_floating_panel(floating, build_queue_to_playlist_panel(), kQtpPanelWidth, W);
     } else if (mode_ == Mode::UpdateNotice) {

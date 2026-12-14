@@ -118,7 +118,7 @@ fs::path meta_session_path() {
     return mousiki::app_dirs::cache() / "meta_session" / "session.json";
 }
 
-bool load_meta_session(std::vector<MetaEditEntry>& entries, std::vector<std::string>& fetch_list, unsigned& fetch_opts) {
+bool load_meta_session(std::vector<MetaEditEntry>& entries, std::vector<std::string>& fetch_list, unsigned& fetch_opts, bool* fetch_active) {
     fs::path p = meta_session_path();
     std::error_code ec;
     if (!fs::exists(p, ec)) return false;
@@ -139,6 +139,9 @@ bool load_meta_session(std::vector<MetaEditEntry>& entries, std::vector<std::str
                 if (item.type == Type::String && !item.str.empty()) fetch_list.push_back(item.str);
             }
         }
+    }
+    if (fetch_active) {
+        if (auto* fa = root.find("fetch_active")) *fetch_active = fa->as_number(0) != 0;
     }
     if (auto* fo = root.find("fetch_options")) {
         const unsigned v = static_cast<unsigned>(fo->as_number(1));
@@ -193,7 +196,7 @@ bool load_meta_session(std::vector<MetaEditEntry>& entries, std::vector<std::str
     return !entries.empty() || !fetch_list.empty();
 }
 
-void save_meta_session(const std::vector<MetaEditEntry>& entries, const std::vector<std::string>& fetch_list, unsigned fetch_opts) {
+void save_meta_session(const std::vector<MetaEditEntry>& entries, const std::vector<std::string>& fetch_list, unsigned fetch_opts, bool fetch_active) {
     fs::path p = meta_session_path();
     std::error_code ec;
     fs::create_directories(p.parent_path(), ec);
@@ -205,6 +208,7 @@ void save_meta_session(const std::vector<MetaEditEntry>& entries, const std::vec
     for (const auto& s : fetch_list) fl.arr.push_back(Value::make_str(s));
     root.set("fetch_list", fl);
     root.set("fetch_options", Value::make_num(static_cast<double>(fetch_opts)));
+    root.set("fetch_active", Value::make_num(fetch_active ? 1 : 0));   // a fetch was running: it goes on at the next start (App::meta_resume_fetch)
 
     Value arr = Value::make_arr();
     for (const auto& e : entries) {

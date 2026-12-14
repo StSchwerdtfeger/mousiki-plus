@@ -63,7 +63,8 @@ struct PlaylistState {
     std::string export_name;     // the playlist being exported
     std::string export_dir;      // the folder field
     bool export_m3u = false;     // false = .m3u8 (UTF-8, the default), true = .m3u
-    int export_field = 0;        // 0 = folder field, 1 = format row, 2 = scope row
+    int export_field = 0;        // 0 = folder field, 1 = format row, 2 = scope row, 3 = files row
+    bool export_files = false;   // false = only the playlist file, true = a folder named like the playlist with the audio files copied in beside it
     bool export_all = false;     // scope: false = the hovered playlist, true = the whole folder (every playlist the list shows)
     std::string export_status;   // shown inside the overlay
     bool import_open = false;

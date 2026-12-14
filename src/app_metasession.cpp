@@ -363,7 +363,7 @@ void App::meta_toggle_filter(int filter) {
 void App::meta_persist() {
     if (!meta_->session_loaded) return;
     if (meta_->session.empty() && meta_->fetch_list.empty()) delete_meta_session();
-    else save_meta_session(meta_->session, meta_->fetch_list, meta_->fetch_opts);
+    else save_meta_session(meta_->session, meta_->fetch_list, meta_->fetch_opts, meta_->fetch_running.load() || meta_fetch_interrupted_);
 }
 
 const MetaEditEntry* App::meta_entry(const std::string& path) const { return meta_->entry(path); }
@@ -748,6 +748,7 @@ void App::meta_start_fetch() {
     meta_->fetch_ok_paths.clear();
     if (reqs.empty()) {
         meta_->fetch_running = false;
+        meta_persist();
         (mode_ == Mode::MetaEdit ? meta_->status : status_line_) =
             "nothing to fetch -- no tag is missing ([SHIFT+n] fetches all tags; or tick tags on the FETCH LIST tab)";
         return;
@@ -763,6 +764,7 @@ void App::meta_start_fetch() {
     }
     (mode_ == Mode::MetaEdit ? meta_->status : status_line_) =
         "AcoustID: fetching " + std::to_string(reqs.size()) + " title" + (reqs.size() == 1 ? "" : "s") + " ...";
+    meta_persist();   // (marks the fetch as running in the session file: when Mousiki closes before it is done, the next start goes on with it)
 
     if (meta_->fetch_thread.joinable()) meta_->fetch_thread.join(); // previous batch already finished (running_ was false)
     meta_->fetch_thread = std::thread([this, reqs]() {
@@ -792,6 +794,27 @@ void App::meta_start_fetch() {
 // Called from the render loop: drains whatever the batch produced since the
 // last frame (each result becomes pending edits, highlighted exactly like
 // typed ones) and finalises it once the worker reports done.
+// Once after the start: a fetch that was running when Mousiki closed goes on. The session file holds the fetch list (the titles that did not come
+// back yet, the ones that did are pending edits already) and the fetch options; the helper is started again with exactly those.
+void App::meta_resume_fetch() {
+    if (meta_resume_checked_) return;
+    meta_resume_checked_ = true;
+    std::vector<MetaEditEntry> entries;
+    std::vector<std::string> fetch_list;
+    unsigned opts = meta_->fetch_opts;
+    bool active = false;
+    if (!load_meta_session(entries, fetch_list, opts, &active) || !active || fetch_list.empty()) return;
+    meta_ensure_session_loaded();
+    if (meta_->fetch_list.empty()) return;
+    meta_->prompt_paths = meta_->fetch_list;
+    meta_->prompt_opts = meta_->fetch_opts;
+    meta_start_fetch();
+    if (meta_->fetch_running.load()) {
+        status_line_ = "AcoustID: the fetch from last time goes on (" + std::to_string(meta_->fetch_list.size()) + " titles left)";
+        log_event(status_line_);
+    }
+}
+
 void App::poll_pending_meta_fetch() {
     std::vector<MetaFetchResult> incoming;
     std::string progress;

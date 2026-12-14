@@ -297,7 +297,8 @@ keyboard) goes to the radio, again to the audio book, and round to the player.
 
 [Lost?][[Header]] [<] (German keyboard) or [SHIFT+,] (English keyboard) shows every menu by
 category, [?] the cheat sheet (tabs: Full, Most important, one per topic; [LEFT/RIGHT] or
-[TAB] change the tab), [SHIFT+w] this wizard, [q] quits.
+[TAB] change the tab), [SHIFT+w] this wizard, [q] quits (after a question; a running file copy or meta data
+fetch goes on at the next start).
 
 [[New Page]]
 1.2 MENU MAP: THE ORGANIGRAM OF THE MENU OVERVIEW [[Header]]
@@ -475,7 +476,9 @@ with the other tags, plain searches ignore it; "add" lasts for the session, "sav
 The command [f] filters the local list by folder, which means, when a highlighted track is
 e.g. in folder with other tracks from the same album, it will then only show the files in
 the associated folder. Use [c] or [ESC] to clear folder filter.
-[SHIFT+l] opens a BIG LIST OVERLAY[[HEADER]] for a better overview.
+[SHIFT+l] opens a BIG LIST OVERLAY[[HEADER]] for a better overview. In it [SHIFT+e] / [SHIFT+a] add the album
+of the highlighted track to the queue (end / next), [SHIFT+u] takes it back and [SHIFT+m] opens the meta
+data editor.
 [SHIFT+f] opens the BIG FOLDER OVERLAY[[Header]].
 In the big folder overlay [e] adds the highlighted folder (subfolders included) to the end of the queue,
 [a] as the next tracks, [SHIFT+e] / [SHIFT+a] add the album (the files of that folder with the same album
@@ -856,6 +859,7 @@ FETCHING META DATA OF SINGLE TRACKS[[Header]]
 
 GENERAL BEHAVIOR OF META DATA EDITOR:[[Header]]
 Every change goes into a pending edit session, autosaved after each keystroke.
+A running AcoustID fetch that is cut off by closing Mousiki goes on by itself at the next start.
 Closing the editor, quitting, even a crash keeps it. Edited fields and their
 library rows are drawn in the header colour, so you can see what will be written.
 Also, when fetching takes a while and you exit the meta data menu, fetching does
@@ -963,6 +967,10 @@ SEARCH AND ADD TO QUEUE: Search and choose a playlist and hit [ENTER] to add to 
 EXPORT/IMPORT: Use [e/i] to import or export playlists in the M3U/M3U8 format (import also reads
 PLS files and old files in Windows-1252 / Latin-1 or UTF-16). Playlists
 created with Mousiki are stored in its own format, but they can be exported in M3U/M3U8.
+The export dialog has a [Files] row: [With the audio files] makes a folder named like the playlist in the
+export folder and copies the playlist file and all its tracks into it.
+The copying runs in the background, its progress shows in the status line of the playlist menu; closing
+Mousiki does not lose it: the job goes on at the next start.
 Both dialogs have a scope row: export: [Currently (filtered) list] writes every playlist the
 (filtered) list shows; import: [Whole folder] takes every file of the folder. Defaults: the 
 "export" and "import" folders inside the playlist folder. Import never touches its files: a 

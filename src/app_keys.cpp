@@ -211,6 +211,10 @@ void App::handle_key(int key) {
         handle_clear_queue_key(key);
         return;
     }
+    if (mode_ == Mode::QuitConfirm) {
+        handle_quit_confirm_key(key);
+        return;
+    }
 
     if (mode_ == Mode::SpectroMenu) {
         handle_spectro_menu_key(key);
@@ -359,6 +363,20 @@ void App::handle_browse_key(int key) {
         if (last_key_was_arrow() && last_key_was_shifted() && (key == 'A' || key == 'B')) {
             list_overlay_page(key == 'A' ? -1 : 1);
             return;
+        }
+        if (!last_key_was_arrow() &&
+            !qst_.find_edit) {   // SHIFT+e / SHIFT+a: the album of the hovered track to the queue (end / next); SHIFT+u takes the add back
+            if (key == 'U') {
+                folder_overlay_queue_undo();
+                return;
+            }
+            if (key >= 'A' && key <= 'Z') {
+                const std::string base = resolve_hotkey_action(key + 32);
+                if (base == "HKeyQueueAddEnd" || base == "HKeyAddHoveringSongToQueue") {
+                    list_overlay_queue_album(base == "HKeyQueueAddEnd");
+                    return;
+                }
+            }
         }
         if (key == 27) {   // ESC: a search / filter of the list is cleared first (the full library again), then the overlay closes
             if (list_source_ != ListSource::Local || !last_local_query_.empty() || !folder_filter_.empty()) {

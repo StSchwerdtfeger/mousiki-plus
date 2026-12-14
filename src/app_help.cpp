@@ -210,7 +210,7 @@ void App::build_cheatsheet_screen(std::ostringstream& frame, int W) const {
         {nullptr, "HKeyMenus",
          "The MENUS index: all menus and overlays as an organigram (Main, categories, menus, lower menus) with their keys (LEFT/RIGHT move between boxes, DOWN "
          "goes in, UP goes back, ENTER opens the menu, SHIFT+T switches to the classic view and back, ESC closes)"},
-        {nullptr, "HKeyQuit", "Quit"},
+        {nullptr, "HKeyQuit", "Quit (asks first; a running export copy or meta data fetch goes on at the next start)"},
         {"BASIC KEYS (MAIN UI)", "#ESC", "Close setting / overlay / menu"},
         {nullptr, "#ENTER", "Confirm / select"},
         {nullptr, "#ARROW KEYS", "Navigate (context-dependent)"},
@@ -331,7 +331,11 @@ void App::build_cheatsheet_screen(std::ostringstream& frame, int W) const {
          "Big folder overlay: add the hovered folder (with its subfolders) to the END of the queue (e) / as NEXT (a); tracks already queued stay out"},
         {nullptr, "#SHIFT+E / SHIFT+A",
          "Big folder overlay: the same for the ALBUM: the files of that folder with the same album tag (no tag: those without one)"},
-        {nullptr, "#SHIFT+u", "Big folder overlay: undo the last add to the queue from there (step by step)"},
+        {nullptr, "#SHIFT+u", "Big folder / list overlay: undo the last add to the queue from there (step by step)"},
+        {nullptr, "#SHIFT+E / SHIFT+A (list)",
+         "Big list overlay: add the ALBUM of the hovered track (same folder, same album tag) to the END of the queue / as NEXT (replaces SHIFT+a = add to "
+         "playlist there)"},
+        {nullptr, "#SHIFT+m (list)", "Big list overlay: open the meta data (tag) editor; ESC brings the overlay back"},
         {nullptr, "#/", "Big folder overlay: search the folder tree (ENTER or ESC leaves the search field)"},
         // --- File conversion: its own category ---
         {"FILE CONVERSION (MAIN UI)", "HKeyConvertOverlay",

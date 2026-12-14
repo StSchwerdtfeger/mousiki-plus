@@ -579,7 +579,7 @@ bool App::browse_rest_key(const std::string& action, int key, int lookup_key, si
     } else if (action == "HKeyQuit") {
         // Only the bound key itself quits: the case fallback above would also make SHIFT+q quit, which is too easy to hit.
         auto qk = settings_.hotkeys.find("HKeyQuit");
-        if (qk != settings_.hotkeys.end() && hotkey_string_to_key(qk->second) == lookup_key) quit_ = true;
+        if (qk != settings_.hotkeys.end() && hotkey_string_to_key(qk->second) == lookup_key) quit_confirm_open(); // "Really quit?" first
     } else if (key == 27) {
         // ESC -- back to the home view: full local library, no filter,
         // from the top. Same destination regardless of how buried you

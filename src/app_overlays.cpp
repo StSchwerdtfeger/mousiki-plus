@@ -106,6 +106,7 @@ bool App::list_overlay_active() const {
         case Mode::BulkAdd:
         case Mode::RetryLyrics:
         case Mode::ClearQueue:
+        case Mode::QuitConfirm:
         case Mode::UpdateNotice:
         case Mode::QueueToPlaylist:
         case Mode::OsciMenu:
@@ -166,10 +167,12 @@ std::vector<LegendRow> App::list_overlay_legend(int panel_w) const {
     const std::vector<LegendGroup> groups = {
         {"Queue",
          {"[" + hotkey_text("HKeyAddHoveringSongToQueue", "a") + "] Add to queue (next)\001Add next",
-          "[" + hotkey_text("HKeyQueueAddEnd", "e") + "] Add to end of queue\001Add to end"}},
+          "[" + hotkey_text("HKeyQueueAddEnd", "e") + "] Add to end of queue\001Add to end",
+          "[SHIFT+" + hotkey_text("HKeyQueueAddEnd", "e") + "] Album to queue\001Album",
+          "[SHIFT+" + hotkey_text("HKeyAddHoveringSongToQueue", "a") + "] Album next\001Alb. next", "[SHIFT+u] Undo add\001Undo"}},
         {"Switch",
-         {"[" + hotkey_text("HKeyQueueOverlay", "K") + "] Queue overlay\001Queue",
-          "[" + hotkey_text("HKeyFolderOverlay", "F") + "] Folder overlay\001Folders"}},
+         {"[" + hotkey_text("HKeyQueueOverlay", "K") + "] Queue overlay\001Queue", "[" + hotkey_text("HKeyFolderOverlay", "F") + "] Folder overlay\001Folders",
+          "[" + hotkey_text("HKeyMetaEditor", "M") + "] Meta data\001Meta"}},
         {"Other", {"[SHIFT+\u2191\u2193] Next/Prev. page\001Page", "[CTRL+\u2191\u2193] Top/bottom\001Top/bot.", "[ESC] Close / Clear"}},
     };
     return layout_legend_tree(groups, std::max(0, panel_w), max_lines);
@@ -632,6 +635,11 @@ void App::folder_overlay_queue_add(bool album, bool at_end) {
             if (key_of(meta_row_meta(t->path).album) == want) found.push_back(t);
         what = want.empty() ? "the files without an album tag in " + fo_name_of(dir) : "album \"" + album_tag + "\"";
     }
+    queue_add_tracks(found, what, at_end);
+}
+
+// The tracks `found` go into the queue (end, or as the next ones), the ones that are in it already left out; the add is remembered for SHIFT+u.
+void App::queue_add_tracks(const std::vector<const LocalTrack*>& found, const std::string& what, bool at_end) {
     std::unordered_set<std::string> queued;
     for (const auto& q : queue_)
         if (q.is_local) queued.insert(path_utf8(q.local_path));
@@ -675,6 +683,30 @@ void App::folder_overlay_queue_add(bool album, bool at_end) {
         (n > 0 ? "; [" + std::string("SHIFT+u") + "] takes it back" : "");
     log_event(status_line_);
     force_redraw_ = true;
+}
+
+// SHIFT+e / SHIFT+a in the big list overlay: the album of the hovered track (the files of its folder with the same album tag) goes into the queue.
+void App::list_overlay_queue_album(bool at_end) {
+    if (list_source_ != ListSource::Local || selected_ < 0 || selected_ >= static_cast<int>(local_view_.size())) {
+        status_line_ = "album: hover a track of the library first";
+        return;
+    }
+    const LocalTrack& cur = local_view_[static_cast<size_t>(selected_)];
+    const std::string dir = path_utf8(path_from_utf8(path_utf8(cur.path)).parent_path());
+    auto key_of = [](std::string s) {
+        while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back()))) s.pop_back();
+        size_t a = 0;
+        while (a < s.size() && std::isspace(static_cast<unsigned char>(s[a]))) ++a;
+        s = s.substr(a);
+        for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        return s == "-" ? std::string() : s;
+    };
+    const std::string album_tag = meta_row_meta(cur.path).album;
+    const std::string want = key_of(album_tag);
+    std::vector<const LocalTrack*> found;
+    for (const auto& t : all_local_tracks_)
+        if (path_utf8(path_from_utf8(path_utf8(t.path)).parent_path()) == dir && key_of(meta_row_meta(t.path).album) == want) found.push_back(&t);
+    queue_add_tracks(found, want.empty() ? "the files without an album tag in " + fo_name_of(dir) : "album \"" + album_tag + "\"", at_end);
 }
 
 // SHIFT+u in the big folder overlay: the last add to the queue from here is taken back (what it put in, as far as it is still in the queue), again and again.
@@ -936,12 +968,13 @@ std::vector<LegendRow> App::folder_overlay_legend(int panel_w) const { // (the m
     const int max_lines = std::clamp(term_rows_ - kListOverlayChromeRows - 5, 1, 3);
     const std::vector<LegendGroup> groups = {
         {"Open",
-         {"[ENTER/\u2190\u2192] Open/close folder\001Open/close", "[" + hotkey_text("HKeyFilterForFolder", "f") + "] Folder to list\001To list",
+         {"[ENTER/\u2190\u2192] Open/close folder\001Open/close", "[" + hotkey_text("HKeyFilterForFolder", "f") + "] Folder to library\001To library",
           "[CTRL+p] Play"}},
         {"Queue",
-         {"[" + hotkey_text("HKeyQueueAddEnd", "e") + "] Folder to queue end\001Folder end",
-          "[" + hotkey_text("HKeyAddHoveringSongToQueue", "a") + "] Folder next\001Next",
-          "[SHIFT+" + hotkey_text("HKeyQueueAddEnd", "e") + "] Album to queue\001Album", "[SHIFT+u] Undo add\001Undo"}},
+         {"[" + hotkey_text("HKeyQueueAddEnd", "e") + "] Folder to queue\001Folder",
+          "[" + hotkey_text("HKeyAddHoveringSongToQueue", "a") + "] Folder next\001Fold. next",
+          "[SHIFT+" + hotkey_text("HKeyQueueAddEnd", "e") + "] Album to queue\001Album",
+          "[SHIFT+" + hotkey_text("HKeyAddHoveringSongToQueue", "a") + "] Album next\001Alb. next", "[SHIFT+u] Undo add\001Undo"}},
         {"Switch",
          {"[" + hotkey_text("HKeyListOverlay", "L") + "] List overlay\001List", "[" + hotkey_text("HKeyQueueOverlay", "K") + "] Queue overlay\001Queue"}},
         {"Other",

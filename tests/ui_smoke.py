@@ -1564,7 +1564,9 @@ def main_session(binary, root, scripts):
 
         progress("main session: quit")
         # --- quit
-        sess.send("q", 0.5)
+        sess.send("q", 0.8)
+        check(sess.wait_for(lambda t: "Really want to quit Mousiki?" in t, 5), "main: q asks before quitting")
+        sess.send("y", 0.5)
         # (the program waits for its helper tasks on the way out -- up to about 5 s -- and a loaded CI machine (macOS, three scenarios at a time) is slow
         # to end a process: wait up to ~25 s before calling it a hang)
         for _ in range(80):
@@ -2193,6 +2195,18 @@ def folder_overlay_queue(binary, root, scripts):
         check(len(re.findall(r"took \d tracks? back", t)) >= 2 and re.search(r"took [23] tracks back", t) is not None, "folder overlay: SHIFT+u takes the add back")
         check('queued 2 tracks (end) from album "Album X"' in t, "folder overlay: SHIFT+e queues the album (the files with the same album tag)")
         check("took 2 tracks back" in t, "folder overlay: SHIFT+u takes the album back")
+        # the big list overlay (SHIFT+l): SHIFT+e / SHIFT+a queue the album of the hovered track, SHIFT+u takes it back
+        sess.send(b"\x1b", 0.8)    # the console log closes
+        sess.send("L", 1.0)
+        sess.send("E", 0.8)
+        sess.send("U", 0.8)
+        sess.send("A", 0.8)
+        sess.send(b"\x1b", 0.8)    # the list overlay closes
+        sess.send("t", 1.5)
+        t = sess.text()
+        check(t.count('queued 2 tracks (end) from album "Album X"') >= 2 and 'queued 2 tracks (next) from album "Album X"' in t,
+              "list overlay: SHIFT+e queues the album of the hovered track, SHIFT+a queues it as the next ones")
+        check("took 2 tracks back" in t, "list overlay: SHIFT+u takes the album add back")
         check(sess.alive(), "folder overlay queue: the program is still running")
     finally:
         sess.kill()
@@ -2626,7 +2640,8 @@ def bulk_add_options(binary, root, scripts):
         check("Save: OFF" in t and "Video: ON" in t, "bulk add: CTRL+o switches the video on")
         sess.send(b"\x1b", 1.0)
         check("BULK ADD" not in sess.text() and sess.alive(), "bulk add: ESC closes the panel")
-        sess.send("q", 1.5)
+        sess.send("q", 1.0)
+        sess.send("y", 1.0)
     finally:
         sess.kill()
     conf = open(cfg, encoding="utf-8").read()
@@ -2649,7 +2664,8 @@ def bulk_add_options(binary, root, scripts):
         t = sess.text()
         check("No Narrative Loaded" in t, "audio book: no narrative loaded shows its message")
         check("to proceed" not in t, "audio book: no \"Hit [n] to proceed\" without a narrative")
-        sess.send("q", 1.5)
+        sess.send("q", 1.0)
+        sess.send("y", 1.0)
     finally:
         sess.kill()
 
@@ -2741,7 +2757,8 @@ fi
                 check(len(files("*.mp4")) <= 1, "bulk add flow (save=%s video=%s): the first video is deleted with its track" % (save, video))
             else:
                 check(len(ops) == 2, "bulk add flow (save=%s video=%s): both files stay: %r" % (save, video, [os.path.basename(x) for x in ops]))
-            sess.send("q", 2.0)
+            sess.send("q", 1.0)
+            sess.send("y", 1.0)
             sess.pump(1.5)
             if save == "false":
                 check(len(files("*.opus")) == 0 and len(files("*.mp4")) == 0, "bulk add flow (save=%s video=%s): nothing is left after quitting" % (save, video))
@@ -3552,7 +3569,8 @@ def book_embedded_chapters(binary, root, scripts):
         check("2/3" in t and "PLAY" in t and "PAUSE" not in t, "embedded chapters: stop after the chapter pauses where the next embedded chapter starts")
         sess.send("p", 1.0)          # on from there: chapter 2 plays
         check("PAUSE" in sess.text() and "2/3" in sess.text(), "embedded chapters: p goes on with chapter 2")
-        sess.send("q", 1.5)
+        sess.send("q", 1.0)
+        sess.send("y", 1.0)
     finally:
         sess.kill()
 
@@ -9090,6 +9108,7 @@ def book_notes_and_marks(binary, root, scripts):
         # q: the bookmark question comes first; y sets it and quits
         sess.pump(2.0)
         sess.send("q", 1.2)
+        sess.send("y", 1.2)    # "Really want to quit Mousiki?" -> Yes
         check(sess.wait_for(lambda t: "Set a bookmark here?" in t and "Quitting Mousiki" in t, 5), "book notes: quitting asks about a bookmark first")
         sess.send("y", 1.5)
         for _ in range(160):   # (40 s: a busy runner (macOS) takes its time to write the .cue and exit)
@@ -10006,6 +10025,21 @@ def playlist_export_import(binary, root, scripts):
         check(sess.wait_for(lambda t: "exported 1 playlist (2 tracks)" in t, 5), "playlist export: ENTER exports it")
         text = open(out, encoding="utf-8").read() if os.path.exists(out) else ""
         check(text.startswith("#EXTM3U") and text.count(".wav") == 2, "playlist export: the M3U8 file has both tracks (%r)" % text[:120])
+        # e again, with the audio files: TAB x3 to the "Files" row, SPACE, ENTER -> a folder named like the playlist, with the list and the copies
+        sess.send("e", 1.2)
+        check(sess.wait_for(lambda t: "Files  :" in t, 5), "playlist export: the panel has the Files row")
+        for _ in range(3):
+            sess.send(b"\t", 0.3)
+        sess.send(" ", 0.4)
+        sess.send(b"\r", 2.0)
+        folder = os.path.join(lib, "playlists", "export", "Road Trip")
+        sess.wait_for(lambda t: "export with files done" in t, 15)   # (the copy runs in the background; the status line shows its end)
+        listing = sorted(os.listdir(folder)) if os.path.isdir(folder) else []
+        text = open(os.path.join(folder, "Road Trip.m3u8"), encoding="utf-8").read() if "Road Trip.m3u8" in listing else ""
+        check(sum(1 for n in listing if n.endswith(".wav")) == 2 and "Road Trip.m3u8" in listing,
+              "playlist export: With the audio files makes a folder with the list and both files (%s)" % listing)
+        check(text.count(".wav") == 2 and os.sep not in text.replace("#PLAYLIST:Road Trip", "") and "/" not in text.replace("#PLAYLIST:Road Trip", ""),
+              "playlist export: the list names the copies relative to itself (%r)" % text[:160])
         # i: import
         sess.send("i", 1.5)
         check(sess.wait_for(lambda t: "Party Mix" in t and "IMPORT" in t.upper(), 5), "playlist import: i lists the M3U8 of the import folder")
@@ -10025,6 +10059,42 @@ def playlist_export_import(binary, root, scripts):
         check(sess.wait_for(lambda t: re.search(r"Party Mix\s.*\|\s*2 tracks", t) is None, 5), "playlist import: DEL deletes the imported playlist")
         sess.send(b"\x1b", 0.8)
         check(sess.alive(), "playlist files: the player is alive")
+    finally:
+        sess.kill()
+
+
+def export_resume(binary, root, scripts):
+    """A playlist export with files that was not finished when Mousiki closed (<cache>/export_jobs/jobs.json) goes on at the next start: the missing
+    copies appear, the one that is complete stays, and the job file is gone when it is done."""
+    home = os.path.join(root, "exr_home")
+    lib = os.path.join(root, "exr_music")
+    for n in ("One", "Two"):
+        make_tagged_wav(os.path.join(lib, n + ".wav"), 4, [("INAM", n), ("IART", "Band"), ("IPRD", "Album X")])
+    out = os.path.join(root, "exr_out", "My List")
+    os.makedirs(out)
+    shutil.copyfile(os.path.join(lib, "One.wav"), os.path.join(out, "One.wav"))   # complete from the first run
+    with open(os.path.join(out, "Two.wav.part"), "wb") as f:                      # cut off
+        f.write(b"RIFF")
+    jobs = os.path.join(home, ".cache", "mousiki", "export_jobs", "jobs.json")
+    os.makedirs(os.path.dirname(jobs))
+    with open(jobs, "w", encoding="utf-8") as f:
+        json.dump({"version": 1, "jobs": [{"name": "My List", "dir": out, "files": [
+            {"src": os.path.join(lib, "One.wav"), "dst": "One.wav"}, {"src": os.path.join(lib, "Two.wav"), "dst": "Two.wav"}]}]}, f)
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nAutoPlay=false\nUseLyrics=false\n" % lib)
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+    try:
+        for _ in range(60):
+            sess.pump(0.5)
+            if os.path.exists(os.path.join(out, "Two.wav")) and not os.path.exists(jobs):
+                break
+        check(os.path.exists(os.path.join(out, "Two.wav")) and os.path.getsize(os.path.join(out, "Two.wav")) == os.path.getsize(os.path.join(lib, "Two.wav")),
+              "export resume: the missing file is copied at the start")
+        check(not os.path.exists(os.path.join(out, "Two.wav.part")), "export resume: no .part file is left")
+        check(not os.path.exists(jobs), "export resume: the job file is removed when the job is done")
+        check(sess.alive(), "export resume: the program is alive")
     finally:
         sess.kill()
 
@@ -10195,7 +10265,7 @@ def themes_and_paths(binary, root, scripts):
 
 
 SCENARIOS = ["book_notes_and_marks", "book_chapters_and_tags", "library_report_and_history", "creator_and_convert", "radio_menus_and_settings", "cover_fetch_offline", "radio_overlays_and_keys", "scope_spectro_windows", "playlist_export_import", "queue_playlist_and_menus", "themes_and_paths", "cover_look_keys", "cover_options_flow", "milkdrop_menu_flow", "video_settings_menu", "meta_style_overlay", "meta_editor_flow", "playlist_editor_flow", "sleep_timer_overlay", "equalizer_presets", "narrow80", "narrow100", "main", "read_lyrics_play", "karaoke_timing", "book_speed_and_devices", "paging_and_translit_row",
-             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "folder_overlay_queue", "queue_search_colors", "queue_marquee", "info_row", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "chladni_views", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "ctrl_up_down_edges", "video_full_lyrics_stops", "index_width_big_library", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch", "scrobbling_overlay", "cli_scroll_no_clear"]
+             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "export_resume", "folder_overlay_queue", "queue_search_colors", "queue_marquee", "info_row", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "chladni_views", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "ctrl_up_down_edges", "video_full_lyrics_stops", "index_width_big_library", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch", "scrobbling_overlay", "cli_scroll_no_clear"]
 
 
 def main():

@@ -32,6 +32,7 @@
 #include "playlist_import.h"
 #include <cstring>
 #include <map>
+#include <set>
 #include <sstream>
 #include <algorithm>
 #include <cctype>
@@ -255,6 +256,7 @@ void App::playlist_export_begin() {
     playlist_->export_dir = settings_.playlist_export_path.empty() ? path_utf8(playlists_dir() / "export") : settings_.playlist_export_path;
     playlist_->export_all = false;
     playlist_->export_m3u = false;
+    playlist_->export_files = false;
     playlist_->export_field = 0;
     playlist_->export_status.clear();
     edit_owner_.clear();   // the folder field takes the caret fresh (at the end)
@@ -295,15 +297,32 @@ void App::playlist_export_run() {
         return;
     }
 
-    int lists = 0, written_total = 0, missing_total = 0;
+    int lists = 0, written_total = 0, missing_total = 0, files_copied = 0;
     std::string last_file, error;
+    std::vector<ExportJob> jobs;   // with the files: what the background worker copies
     for (const std::string& name : names) {
         auto pl = load_playlist(name);
         if (!pl) {
             error = "could not load \"" + name + "\"";
             continue;
         }
-        const fs::path file = folder / path_from_utf8(PlaylistManager::sanitize_name(pl->name) + ext);
+        // With the files: <export folder>/<playlist name>/ holds the playlist file and a copy of every track, which the list names relative to itself
+        // (so the folder can be moved or put on a stick as it is). A name two tracks share gets " (2)", " (3)" ...; a track listed twice is copied once.
+        fs::path list_folder = folder;
+        if (playlist_->export_files) {
+            list_folder = folder / path_from_utf8(PlaylistManager::sanitize_name(pl->name));
+            fs::create_directories(list_folder, ec);
+            if (!fs::is_directory(list_folder, ec)) {
+                error = "cannot create the folder " + path_utf8(list_folder);
+                continue;
+            }
+        }
+        const fs::path file = list_folder / path_from_utf8(PlaylistManager::sanitize_name(pl->name) + ext);
+        ExportJob job;
+        job.name = pl->name;
+        job.dir = path_utf8(list_folder);
+        std::map<std::string, std::string> copied_as; // source path -> the name inside the folder
+        std::set<std::string> taken; // names used in the folder (lower case)
 
         // Extended M3U: one #EXTINF line (length unknown = -1, "Artist - Title")
         // and the absolute path per track. Both formats are written as UTF-8 --
@@ -318,6 +337,21 @@ void App::playlist_export_run() {
                 ++missing;
                 continue;
             }
+            std::string entry = path_utf8(fs::absolute(t.path, ec));
+            if (playlist_->export_files) {
+                const std::string src = path_utf8(t.path);
+                auto done = copied_as.find(src);
+                if (done != copied_as.end()) entry = done->second;
+                else {
+                    const std::string stem = path_utf8(t.path.stem()), ext_of = path_utf8(t.path.extension());
+                    std::string name = stem + ext_of;
+                    for (int n = 2; taken.count(ascii_lower_str(name)) > 0; ++n) name = stem + " (" + std::to_string(n) + ")" + ext_of;
+                    job.files.push_back({src, name}); // (copied by the background worker, see app_exportjob.cpp)
+                    taken.insert(ascii_lower_str(name));
+                    copied_as[src] = name;
+                    entry = name;
+                }
+            }
             std::string title = t.title, artist = t.artist;
             {
                 std::lock_guard<std::mutex> lk(row_meta_mutex_);
@@ -328,7 +362,7 @@ void App::playlist_export_run() {
                 }
             }
             out << "#EXTINF:-1," << (artist.empty() ? title : artist + " - " + title) << "\n";
-            out << path_utf8(fs::absolute(t.path, ec)) << "\n";
+            out << entry << "\n";
             ++written;
         }
         std::ofstream f(file, std::ios::binary | std::ios::trunc);
@@ -342,6 +376,7 @@ void App::playlist_export_run() {
         written_total += written;
         missing_total += missing;
         last_file = path_utf8(file);
+        if (playlist_->export_files && !job.files.empty()) jobs.push_back(std::move(job));
     }
     if (lists == 0) {
         playlist_->export_status = error.empty() ? "nothing exported" : error;
@@ -351,6 +386,11 @@ void App::playlist_export_run() {
     playlist_->status = "exported " + (lists == 1 ? std::string("1 playlist") : std::to_string(lists) + " playlists") + " (" + std::to_string(written_total) +
         " track" + (written_total == 1 ? "" : "s") + ") to " + (lists == 1 ? last_file : dir) +
         (missing_total > 0 ? " (" + std::to_string(missing_total) + " missing, left out)" : "") + (error.empty() ? std::string() : "; " + error);
+    if (!jobs.empty()) { // the lists are written; the audio files are copied in the background, the progress shows in this status line
+        for (const auto& j : jobs) files_copied += static_cast<int>(j.files.size());
+        playlist_->status += "; copying " + std::to_string(files_copied) + " file" + (files_copied == 1 ? "" : "s") + " in the background";
+        export_enqueue(std::move(jobs));
+    }
     log_event(playlist_->status);
 }
 
@@ -367,7 +407,7 @@ std::vector<std::string> App::build_playlist_export_panel(int panel_w) const {
                                                   : "EXPORT PLAYLIST \"" + truncate_str(playlist_->export_name, std::max(4, panel_w - 24)) + "\"",
                             panel_w, border));
     row("", 0);
-    {   // the folder field, with caret while it has the focus
+    { // the folder field, with caret while it has the focus
         const std::string label = "Folder : ";
         const int lw = display_width(label);
         const bool f = playlist_->export_field == 0;
@@ -386,7 +426,7 @@ std::vector<std::string> App::build_playlist_export_panel(int panel_w) const {
         }
         row(header_sgr(settings_) + label + R + painted, lw + cols);
     }
-    {   // the format row
+    { // the format row
         const std::string label = "Format : ";
         const bool f = playlist_->export_field == 1;
         const std::string hi = f ? cursor_sgr(settings_.list_cursor_color, settings_.list_cursor_bg_color) : "\x1b[1m";
@@ -395,7 +435,7 @@ std::vector<std::string> App::build_playlist_export_panel(int panel_w) const {
         row(header_sgr(settings_) + label + R + m8 + "  " + m3 + legend_sgr(settings_) + "   (M3U8 = UTF-8, the default)" + R,
             display_width(label) + 6 + 2 + 5 + display_width("   (M3U8 = UTF-8, the default)"));
     }
-    {   // the scope row: this playlist or the whole folder
+    { // the scope row: this playlist or the whole folder
         const std::string label = "Export : ";
         const bool f = playlist_->export_field == 2;
         const std::string hi = f ? cursor_sgr(settings_.list_cursor_color, settings_.list_cursor_bg_color) : "\x1b[1m";
@@ -404,9 +444,22 @@ std::vector<std::string> App::build_playlist_export_panel(int panel_w) const {
         const std::string a2 = playlist_->export_all ? hi + "[" + all + "]" + R : " " + all + " ";
         row(header_sgr(settings_) + label + R + a1 + "  " + a2, display_width(label) + display_width(one) + 2 + 2 + display_width(all) + 2);
     }
+    { // the files row: the playlist file alone, or a folder with the audio files too
+        const std::string label = "Files  : ";
+        const bool f = playlist_->export_field == 3;
+        const std::string hi = f ? cursor_sgr(settings_.list_cursor_color, settings_.list_cursor_bg_color) : "\x1b[1m";
+        const std::string one = "Playlist file only", all = "With the audio files (own folder per playlist)";
+        const std::string a1 = playlist_->export_files ? " " + one + " " : hi + "[" + one + "]" + R;
+        const std::string a2 = playlist_->export_files ? hi + "[" + all + "]" + R : " " + all + " ";
+        row(header_sgr(settings_) + label + R + a1 + "  " + a2, display_width(label) + display_width(one) + 2 + 2 + display_width(all) + 2);
+    }
     {
-        const std::string file = playlist_->export_all ? "every playlist the (filtered) list shows, one file each"
-                                                       : PlaylistManager::sanitize_name(playlist_->export_name) + (playlist_->export_m3u ? ".m3u" : ".m3u8");
+        const std::string leaf = playlist_->export_files ? "<name>/" : "";
+        const std::string file = playlist_->export_all
+            ? (playlist_->export_files ? "a folder per playlist, with its list and the audio files" : "every playlist the (filtered) list shows, one file each")
+            : leaf.empty() ? PlaylistManager::sanitize_name(playlist_->export_name) + (playlist_->export_m3u ? ".m3u" : ".m3u8")
+                           : PlaylistManager::sanitize_name(playlist_->export_name) + "/" + PlaylistManager::sanitize_name(playlist_->export_name) +
+                (playlist_->export_m3u ? ".m3u" : ".m3u8") + " + the audio files";
         const std::string t = truncate_str("File   : " + file, inner);
         row(t, display_width(t));
     }
@@ -532,7 +585,7 @@ bool import_parse_m3u(const fs::path& file, std::string* name_out, std::vector<f
     }
     if (all.size() >= 2 && static_cast<unsigned char>(all[0]) == 0xFF && static_cast<unsigned char>(all[1]) == 0xFE) all = import_utf16_to_utf8(all, false);
     else if (all.size() >= 2 && static_cast<unsigned char>(all[0]) == 0xFE && static_cast<unsigned char>(all[1]) == 0xFF) all = import_utf16_to_utf8(all, true);
-    if (all.compare(0, 3, "\xEF\xBB\xBF") == 0) all.erase(0, 3);   // UTF-8 BOM
+    if (all.compare(0, 3, "\xEF\xBB\xBF") == 0) all.erase(0, 3); // UTF-8 BOM
 
     std::error_code ec;
     ExtInf pending;
@@ -545,7 +598,7 @@ bool import_parse_m3u(const fs::path& file, std::string* name_out, std::vector<f
         }
         if (line.compare(0, 7, "file://") == 0) {
             line = import_url_decode(line.substr(7));
-            if (line.compare(0, 10, "localhost/") == 0) line.erase(0, 9);                          // file://localhost/home/...
+            if (line.compare(0, 10, "localhost/") == 0) line.erase(0, 9); // file://localhost/home/...
             if (line.size() >= 3 && line[0] == '/' && std::isalpha(static_cast<unsigned char>(line[1])) && line[2] == ':' &&
                 (line.size() == 3 || line[3] == '/' || line[3] == '\\'))
                 line.erase(0, 1); // file:///C:/Music/a.mp3 -> C:/Music/a.mp3 (a drive letter: the slash before it is the URL's)
@@ -1092,15 +1145,19 @@ void App::handle_playlist_key(int key) {
             return;
         }
         if (key == 9 || (arrow && key == 'B')) {
-            playlist_->export_field = (playlist_->export_field + 1) % 3;
+            playlist_->export_field = (playlist_->export_field + 1) % 4;
             return;
         }
         if (arrow && key == 'A') {
-            playlist_->export_field = (playlist_->export_field + 2) % 3;
+            playlist_->export_field = (playlist_->export_field + 3) % 4;
             return;
         }
         if (playlist_->export_field == 1) { // format row: Left/Right or SPACE flip M3U8 <-> M3U
             if ((arrow && (key == 'C' || key == 'D')) || key == ' ') playlist_->export_m3u = !playlist_->export_m3u;
+            return;
+        }
+        if (playlist_->export_field == 3) { // files row: the playlist file only <-> with the audio files
+            if ((arrow && (key == 'C' || key == 'D')) || key == ' ') playlist_->export_files = !playlist_->export_files;
             return;
         }
         if (playlist_->export_field == 2) { // scope row: this playlist <-> the whole folder
@@ -1522,9 +1579,9 @@ std::vector<std::string> App::build_playlist_tracks_panel(int total_width, int h
     }
     std::string label = "PLAYLIST TRACKS (" + std::to_string(playlist_->edit_tracks.size()) + ")" + sel_pos +
         (playlist_->edit_focus == 2 ? focus_indicator(settings_, border_ansi) : ""); // filled triangle: focus indicator,
-        // same purpose as LIBRARY's "\u2588" text
-        // cursor but this panel has no text field
-        // of its own to blink a cursor in
+    // same purpose as LIBRARY's "\u2588" text
+    // cursor but this panel has no text field
+    // of its own to blink a cursor in
     out.push_back(box_top(label, total_width, border_ansi));
 
     int total = static_cast<int>(playlist_->edit_tracks.size());

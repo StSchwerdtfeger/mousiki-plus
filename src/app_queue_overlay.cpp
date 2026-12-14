@@ -76,6 +76,7 @@ bool App::queue_overlay_active() const {
         case Mode::BulkAdd:
         case Mode::RetryLyrics:
         case Mode::ClearQueue:
+        case Mode::QuitConfirm:
         case Mode::UpdateNotice:
         case Mode::QueueToPlaylist:
         case Mode::OsciMenu:

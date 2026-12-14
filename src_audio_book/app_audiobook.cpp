@@ -579,7 +579,7 @@ bool App::book_intercept(const std::string& action, int key) {
         auto qk = settings_.hotkeys.find("HKeyQuit");
         const int lookup = key == '\r' ? '\n' : key;
         if (qk == settings_.hotkeys.end() || hotkey_string_to_key(qk->second) != lookup || !book_ask_due()) return false;
-        book_ask_then("Quitting Mousiki", [this]() { quit_ = true; });
+        quit_confirm_open();   // "Really quit?" first; the bookmark question follows the Yes (quit_confirmed())
         return true;
     }
     if (action == "HKeyToggleLyricsBack" && book_->note_shown && !book_->note_edit) {   // "," on a note that is shown: write it again

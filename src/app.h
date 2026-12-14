@@ -97,6 +97,7 @@ enum class Mode {
     CoverFetch,
     History,
     ClearQueue,
+    QuitConfirm,
     OsciMenu,
     NormMenu,
     BarsMenu,
@@ -886,6 +887,8 @@ private:
     // same album tag); SHIFT+u takes the last add back, step by step. A track that is queued already stays out.
     void folder_overlay_queue_add(bool album, bool at_end);
     void folder_overlay_queue_undo();
+    void queue_add_tracks(const std::vector<const LocalTrack*>& found, const std::string& what, bool at_end);
+    void list_overlay_queue_album(bool at_end);
     struct QueueAddUndo {
         std::vector<std::string> paths; // what that add put into the queue (UTF-8)
         bool at_end = true;
@@ -1159,6 +1162,27 @@ private:
     // Settings -> PATHS -> PLAYLIST EXPORT PATH and can be changed in place.
     void playlist_export_begin(); // opens the overlay for the hovered saved playlist
     void playlist_export_run(); // ENTER in the overlay
+    // Export with the audio files (app_exportjob.cpp): the playlist files are written at once, the audio files are copied by one background
+    // worker; the open jobs are kept in <cache>/export_jobs/jobs.json and picked up again after a restart (files that are complete are skipped).
+    struct ExportFile {
+        std::string src, dst; // dst: the file name inside the job's folder
+    };
+    struct ExportJob {
+        std::string name, dir; // the playlist, the folder the copies go to
+        std::vector<ExportFile> files;
+    };
+    void export_enqueue(std::vector<ExportJob> jobs);
+    void export_worker(const StopToken& stop);
+    void export_jobs_save() const; // (caller holds export_mutex_ or is the only user)
+    void poll_export_job(); // every frame: the progress in the playlist menu's status line, the result when done, the resume at start
+    std::string export_job_note() const; // "" or e.g. "12/40 files copied" for the quit question
+    mutable std::mutex export_mutex_;
+    std::vector<ExportJob> export_jobs_; // open jobs, the one being copied first
+    bool export_worker_running_ = false;
+    bool export_resume_checked_ = false;
+    bool export_batch_active_ = false; // something was queued since the last "done" message
+    int export_total_ = 0, export_done_ = 0, export_failed_ = 0, export_lists_ = 0;
+    std::string export_current_, export_error_, export_first_dir_;
     std::vector<std::string> build_playlist_export_panel(int panel_w) const;
 
     // Import overlay ('i' on the Saved Playlists tab): reads the .m3u / .m3u8 files of a folder
@@ -1427,6 +1451,9 @@ private:
     void meta_prompt_single_fetch(const std::string& path, bool all = false); // Shift+B: missing tags only; Shift+N (meta editor): all tags
     void meta_prompt_list_fetch(); // Enter on tab 1
     void meta_start_fetch();
+    bool meta_resume_checked_ = false;
+    bool meta_fetch_interrupted_ = false; // set when Mousiki closes in the middle of a fetch
+    void meta_resume_fetch(); // once after the start: a fetch that was running when Mousiki closed goes on with the titles that are left
     void poll_pending_meta_fetch();
     void meta_apply_session(); // Ctrl+Shift+S, after Y
     void meta_discard_session(); // Ctrl+Shift+X, after Y
@@ -2385,6 +2412,14 @@ private:
     // actually empties queue_. The default choice is No.
     void queue_clear();
     int clear_queue_choice_ = 1; // 0 = Yes, 1 = No
+    // "q": "Really quit Mousiki?" (Mode::QuitConfirm), which also says when a file copy or a metadata fetch is still going on (both are picked up again
+    // at the next start). y / ENTER on Yes quit, anything else stays.
+    void quit_confirm_open();
+    void quit_confirmed();
+    void handle_quit_confirm_key(int key);
+    std::vector<std::string> build_quit_panel() const;
+    int quit_choice_ = 1; // 0 = Yes, 1 = No
+    static constexpr int kQuitPanelWidth = 62;
     static constexpr int kClearQueuePanelWidth = 40;
     std::vector<std::string> build_clear_queue_panel() const;
 

@@ -1350,6 +1350,8 @@ void App::run_tick() {
     borrow_video_tags();
     poll_pending_row_meta_tags();
     poll_pending_meta_fetch(); // AcoustID results -> pending edits
+    meta_resume_fetch(); // (once: a fetch that was running when Mousiki closed goes on)
+    poll_export_job(); // the playlist export copy: progress, result, and the jobs of the last run (once)
     poll_cover_fetch(); // the cover fetch overlay: index, fetch list
     capture_status(); // the status messages go to the history shown in the console overlay
     poll_kanji_reader(); // kanji of Japanese texts read by pykakasi (when installed), in the background
@@ -2199,6 +2201,7 @@ void App::shutdown() {
     if (search_.thread.joinable()) search_.thread.join();
     if (device_->worker_thread.joinable()) device_->worker_thread.join();
     if (bulk_->add_thread.joinable()) bulk_->add_thread.join();
+    if (meta_->fetch_running.load()) meta_fetch_interrupted_ = true; // the session file keeps the fetch as running: the next start goes on with it
     meta_->fetch_cancel.request(); // quitting must not wait for a long batch; what had arrived is kept below
     if (meta_->fetch_thread.joinable()) meta_->fetch_thread.join();
     poll_pending_meta_fetch();

@@ -76,8 +76,9 @@ std::string meta_fetch_opt_summary(unsigned opts);
 
 // --- autosaved session (a backup of the edits; the files stay untouched) ---
 fs::path meta_session_path();
-bool load_meta_session(std::vector<MetaEditEntry>& entries, std::vector<std::string>& fetch_list, unsigned& fetch_opts);
-void save_meta_session(const std::vector<MetaEditEntry>& entries, const std::vector<std::string>& fetch_list, unsigned fetch_opts);
+bool load_meta_session(std::vector<MetaEditEntry>& entries, std::vector<std::string>& fetch_list, unsigned& fetch_opts,
+                       bool* fetch_active = nullptr);   // fetch_active: a fetch was running when the session was saved
+void save_meta_session(const std::vector<MetaEditEntry>& entries, const std::vector<std::string>& fetch_list, unsigned fetch_opts, bool fetch_active = false);
 // Removes the session file. Used when the last pending edit is applied or the
 // session is explicitly discarded -- never as a side effect of just exiting.
 void delete_meta_session();
