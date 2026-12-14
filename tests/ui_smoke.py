@@ -2162,8 +2162,9 @@ def folder_overlay_queue(binary, root, scripts):
     make_tagged_wav(os.path.join(lib, "02 Two.wav"), 5, [("INAM", "Two"), ("IART", "Band"), ("IPRD", "Album X")])
     make_tagged_wav(os.path.join(lib, "03 Live.wav"), 5, [("INAM", "Live"), ("IART", "Band"), ("IPRD", "Album Y")])
     with open(os.path.join(home, ".config", "mousiki", "config.txt"), "w", encoding="utf-8") as f:
-        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\n" % lib)
-    sess = Session(binary, home, scripts, quiet_stderr=True)
+        # (Auto-Play off: a track that plays leaves the queue while the adds are counted -- these 5 s files end in the middle of the steps)
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nAutoPlay=false\n" % lib)
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
     try:
         for _ in range(30):
             sess.pump(0.5)
@@ -2190,9 +2191,10 @@ def folder_overlay_queue(binary, root, scripts):
         t = sess.text()
         check("queued 3 tracks (end) from" in t, "folder overlay: e queues the whole folder at the end")
         check("nothing added" in t and "3 in the queue already" in t, "folder overlay: a track that is queued already is not queued again")
-        # (with Auto-Play on, a slow machine may already have started the first queued track, which leaves the queue: 2 or 3 tracks come back)
-        import re
-        check(len(re.findall(r"took \d tracks? back", t)) >= 2 and re.search(r"took [23] tracks back", t) is not None, "folder overlay: SHIFT+u takes the add back")
+        undone = "took 3 tracks back" in t and "took 2 tracks back" in t
+        if not undone:
+            sess.dump("folder overlay: SHIFT+u")   # (a CI run cannot be looked at)
+        check(undone, "folder overlay: SHIFT+u takes the add back")
         check('queued 2 tracks (end) from album "Album X"' in t, "folder overlay: SHIFT+e queues the album (the files with the same album tag)")
         check("took 2 tracks back" in t, "folder overlay: SHIFT+u takes the album back")
         # the big list overlay (SHIFT+l): SHIFT+e / SHIFT+a queue the album of the hovered track, SHIFT+u takes it back
@@ -5064,7 +5066,7 @@ def overlays_queue_enter(binary, root, scripts):
         sess.send(b"\x1b", 0.8)
         check("Switch" not in sess.text(), "list overlay: ESC closes it (no search to clear)")
         # the big video overlay: SHIFT+k / SHIFT+l / SHIFT+f open the other big overlays
-        for key, word in (("K", "SEARCH QUEUE"), ("L", "Queue overlay"), ("F", "Folder to list")):
+        for key, word in (("K", "SEARCH QUEUE"), ("L", "Queue overlay"), ("F", "Folder to library")):
             sess.send("v", 1.0)
             check("[SHIFT+k/l/f] Queue/List/Folders" in sess.text(), "big video overlay: the legend names the queue / list / folder overlays (%s)" % key)
             sess.send(key, 1.2)
