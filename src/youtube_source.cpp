@@ -28,7 +28,29 @@ static ProcResult yt_dlp_download(const std::vector<std::string>& options, const
     argv.insert(argv.end(), options.begin(), options.end());
     argv.push_back("--");
     argv.push_back(address);
-    return run_capture(argv, /*merge_stderr=*/true);
+    ProcResult r = run_capture(argv, /*merge_stderr=*/true);
+    // The fixed "android" client is fast, but YouTube changes what each client gets (e.g. SABR-only streams). When it fails, one more try with
+    // yt-dlp's own choice of clients (which it keeps up to date), so a client that stopped working does not stop every download.
+    if (!r.ok()) {
+        std::vector<std::string> plain = {"yt-dlp"};
+        bool dropped = false;
+        for (size_t i = 0; i < options.size(); ++i) {
+            if (options[i] == "--extractor-args" && i + 1 < options.size()) {
+                ++i;
+                dropped = true;
+                continue;
+            }
+            plain.push_back(options[i]);
+        }
+        if (dropped) {
+            plain.push_back("--");
+            plain.push_back(address);
+            ProcResult r2 = run_capture(plain, /*merge_stderr=*/true);
+            if (r2.ok()) return r2;
+            r.out += "\n--- second try with yt-dlp's default clients ---\n" + r2.out;
+        }
+    }
+    return r;
 }
 
 // yt-dlp --print "%(title)s\t%(artist,uploader)s" "ytsearch1:QUERY"

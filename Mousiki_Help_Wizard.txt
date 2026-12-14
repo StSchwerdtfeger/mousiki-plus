@@ -969,6 +969,8 @@ PLS files and old files in Windows-1252 / Latin-1 or UTF-16). Playlists
 created with Mousiki are stored in its own format, but they can be exported in M3U/M3U8.
 The export dialog has a [Files] row: [With the audio files] makes a folder named like the playlist in the
 export folder and copies the playlist file and all its tracks into it.
+A [Convert] row (Off / MP3 320 kbps / MP3 V0 / MP3 192 kbps) turns large lossless files (FLAC, WAV, ...)
+into MP3 in that copy; MP3, AAC and the like are copied as they are, and the list names the new files.
 The copying runs in the background, its progress shows in the status line of the playlist menu; closing
 Mousiki does not lose it: the job goes on at the next start.
 Both dialogs have a scope row: export: [Currently (filtered) list] writes every playlist the

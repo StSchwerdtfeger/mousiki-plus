@@ -5,6 +5,7 @@
 #include "app.h"
 #include "app_dirs.h"
 #include "app_internal.h"
+#include "converter.h"
 #include "durable_file.h"
 #include "path_utf8.h"
 #include "playlist_state.h"
@@ -12,7 +13,9 @@
 
 #include <algorithm>
 #include <fstream>
+#include <chrono>
 #include <sstream>
+#include <thread>
 
 namespace mousiki {
 
@@ -62,6 +65,33 @@ CopyResult copy_one(const fs::path& src, const fs::path& dst, const StopToken& s
     return CopyResult::Done;
 }
 
+// One lossless file to MP3 by the converter (its own ffmpeg thread; waited for here so a stop request ends it within a moment).
+CopyResult convert_one(const fs::path& src, const fs::path& dst, int preset, const StopToken& stop, std::string& why) {
+    std::error_code ec;
+    if (fs::exists(dst, ec)) return CopyResult::Skipped;   // finished in an earlier run (the converter renames only a complete file)
+    Converter conv;
+    ConvertItem it;
+    it.src = src;
+    it.dst = dst;
+    if (!conv.start({it}, preset, path_utf8(dst.parent_path()))) {
+        why = "cannot convert " + path_utf8(src);
+        return CopyResult::Failed;
+    }
+    while (conv.running()) {
+        if (stop.stop_requested()) {
+            conv.cancel();
+            return CopyResult::Stopped;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    const ConvertProgress p = conv.snapshot();
+    if (p.failed > 0 || !fs::exists(dst, ec)) {
+        why = p.errors.empty() ? "cannot convert " + path_utf8(src) : p.errors.front();
+        return CopyResult::Failed;
+    }
+    return CopyResult::Done;
+}
+
 }  // namespace
 
 // What is left to do goes to jobs.json (or the file is removed when nothing is). Called with export_mutex_ held.
@@ -85,6 +115,7 @@ void App::export_jobs_save() const {
             Value o = Value::make_obj();
             o.set("src", Value::make_str(f.src));
             o.set("dst", Value::make_str(f.dst));
+            if (f.preset >= 0) o.set("preset", Value::make_num(f.preset));
             files.arr.push_back(std::move(o));
         }
         v.set("files", files);
@@ -157,7 +188,8 @@ void App::export_worker(const StopToken& stop) {
                 export_current_ = job.name;
             }
             std::string why;
-            const CopyResult r = copy_one(path_from_utf8(f.src), dir / path_from_utf8(f.dst), stop, why);
+            const CopyResult r = f.preset >= 0 ? convert_one(path_from_utf8(f.src), dir / path_from_utf8(f.dst), f.preset, stop, why)
+                                               : copy_one(path_from_utf8(f.src), dir / path_from_utf8(f.dst), stop, why);
             std::lock_guard<std::mutex> lk(export_mutex_);
             if (r == CopyResult::Stopped) {
                 export_worker_running_ = false;
@@ -178,7 +210,7 @@ void App::export_worker(const StopToken& stop) {
 std::string App::export_job_note() const {
     std::lock_guard<std::mutex> lk(export_mutex_);
     if (export_jobs_.empty()) return "";
-    return std::to_string(export_done_) + "/" + std::to_string(export_total_) + " files copied";
+    return std::to_string(export_done_) + "/" + std::to_string(export_total_) + " files done";
 }
 
 // Every frame. First time: jobs left over from the last run are loaded and go on. Then: the progress as the playlist menu's status line while the
@@ -207,6 +239,7 @@ void App::poll_export_job() {
                                         ExportFile f;
                                         if (auto* s = fo.find("src")) f.src = s->as_string();
                                         if (auto* d = fo.find("dst")) f.dst = d->as_string();
+                                        if (auto* pr = fo.find("preset")) f.preset = static_cast<int>(pr->as_number());
                                         if (!f.src.empty() && !f.dst.empty()) j.files.push_back(std::move(f));
                                     }
                                 }

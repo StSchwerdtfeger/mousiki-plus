@@ -1166,6 +1166,7 @@ private:
     // worker; the open jobs are kept in <cache>/export_jobs/jobs.json and picked up again after a restart (files that are complete are skipped).
     struct ExportFile {
         std::string src, dst; // dst: the file name inside the job's folder
+        int preset = -1; // >= 0: converted to MP3 with this converter preset instead of copied
     };
     struct ExportJob {
         std::string name, dir; // the playlist, the folder the copies go to

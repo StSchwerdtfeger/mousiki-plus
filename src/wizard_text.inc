@@ -977,6 +977,8 @@ PLS files and old files in Windows-1252 / Latin-1 or UTF-16). Playlists
 created with Mousiki are stored in its own format, but they can be exported in M3U/M3U8.
 The export dialog has a [Files] row: [With the audio files] makes a folder named like the playlist in the
 export folder and copies the playlist file and all its tracks into it.
+A [Convert] row (Off / MP3 320 kbps / MP3 V0 / MP3 192 kbps) turns large lossless files (FLAC, WAV, ...)
+into MP3 in that copy; MP3, AAC and the like are copied as they are, and the list names the new files.
 The copying runs in the background, its progress shows in the status line of the playlist menu; closing
 Mousiki does not lose it: the job goes on at the next start.
 Both dialogs have a scope row: export: [Currently (filtered) list] writes every playlist the
@@ -1024,10 +1026,10 @@ conversion goes on in the background and reports on the status line.
 WHERE THE FILES GO: [[Header]]
 Into the CONVERSION EXPORT PATH ([s] Settings[[Header]] ->> PATHS[[Header]]), by default the 
 folder conversion-export inside the download folder, in the same sub folders as the originals.
-A file that already exists there is skipped. Tags and cover are copied (not to Opus).
-NOTE: Needs ffmpeg with libmp3lame and libopus; the installers provide it.[[Legend]]
 )WIZ",
-R"WIZ(
+R"WIZ(A file that already exists there is skipped. Tags and cover are copied (not to Opus).
+NOTE: Needs ffmpeg with libmp3lame and libopus; the installers provide it.[[Legend]]
+
 [[New Page]]
 2.3.6 COVER FETCH (ALBUM COVERS) [[Header]]
 
@@ -1141,12 +1143,12 @@ active line only, active word only).
 
 SWITCH LYRICS OFF: [[Header]]
 Use Lyrics Engine = false (settings tab ANIMA/VIZ) which switches the lyrics off completely: 
-nothing is fetched and [,/.] skips this mode.
+)WIZ",
+R"WIZ(nothing is fetched and [,/.] skips this mode.
 
 NO LYRICS FOUND: [[Header]]
 The setting When No Lyrics Show (tab ANIMA/VIZ) decides what is shown while the lyrics view has no
-)WIZ",
-R"WIZ(lyrics: sphere, oscilloscope, spectrogram or nothing. 
+lyrics: sphere, oscilloscope, spectrogram or nothing. 
 
 [[New Page]]
 2.4.2 LYRICS RETRY, TIMING AND READING [[Header]]
@@ -1248,11 +1250,11 @@ translations and the text itself.
                           with several, it goes on round the ends.
 [SHIFT+c:][[Legend]]                  Creates an EMPTY translation file (Manual Translation) for the
                           chosen lyrics file; [SHIFT+e] writes it.
-[Scrolling:][[Legend]]                [UP]/[DOWN] a line, [SHIFT+UP/DOWN] (or [SPACE]/[b]) a page, [HOME] / [END] top
+)WIZ",
+R"WIZ([Scrolling:][[Legend]]                [UP]/[DOWN] a line, [SHIFT+UP/DOWN] (or [SPACE]/[b]) a page, [HOME] / [END] top
                           / bottom.
 [t:][[Legend]]                        Translate overlay (service Google / MyMemory, translate into, lyrics are in);
-)WIZ",
-R"WIZ(                          [ENTER] fetches. One translation is kept per language and service: a Google and
+                          [ENTER] fetches. One translation is kept per language and service: a Google and
                           a MyMemory one live side by side, the same service again replaces only its own.
                           Fetching goes on in the background; asking for another one meanwhile only gives
                           a warning.
@@ -1358,10 +1360,10 @@ Phosphor Amber, Thermal, Vector, Neon Edge, Neon Edge Gradient, Film, Silent Fil
 Halftone, Halftone CMYK, Halftone CMYK High-Res, Dither B/W, Dither Gradient, Pixel, Gradient, Game Boy
 High-Res (+ Gradient, B/W), Game Boy Low-Res (+ Gradient, B/W), EGA 16, CGA, ZX Spectrum, Amstrad CPC,
 C64, Amiga HAM, Teletext (+ High-Res), ASCII. A paused video shows a still effect. Pick one in the
-overlay, with [g] on the video view, or per track with individual video settings. [ENTER] on a Video Effect
-row (Settings, the VIDEO overlay, VIDEO OPTIONS) opens the list of all effects as one panel in
 )WIZ",
-R"WIZ(the middle of the window; the menu it came from is not drawn while the list is open. Two columns of names
+R"WIZ(overlay, with [g] on the video view, or per track with individual video settings. [ENTER] on a Video Effect
+row (Settings, the VIDEO overlay, VIDEO OPTIONS) opens the list of all effects as one panel in
+the middle of the window; the menu it came from is not drawn while the list is open. Two columns of names
 and a large preview of the playing video (the cat of the Settings preview when the track has none) with
 the highlighted effect on it; the video behind the list stands still meanwhile and shows the highlighted
 effect too: the bigger the window, the bigger the preview (three times the old size from about 124
@@ -1456,10 +1458,10 @@ KEY[[Header]]                     ACTION[[Header]]
                         every saved translation of READ LYRICS)
 [SHIFT+UP/DOWN]         layout: video / + oscilloscope / + spectrogram / + both, in a column right
                         of the video / quartet (osci top left, MilkDrop top right, video bottom
-                        left, spectrogram bottom right; when projectM is installed)
-[SHIFT+'] (the " key)   like [TAB], with the Latin letters: lyrics / Latin letters / (with a
 )WIZ",
-R"WIZ(                        saved translation: lyrics + translation / Latin letters + translation) /
+R"WIZ(                        left, spectrogram bottom right; when projectM is installed)
+[SHIFT+'] (the " key)   like [TAB], with the Latin letters: lyrics / Latin letters / (with a
+                        saved translation: lyrics + translation / Latin letters + translation) /
                         no lyrics
 [f]                     the picture alone over the whole window (legend "Video only"; with
                         the MilkDrop visuals "Viz. only"); the lyric line stays over the picture
@@ -1583,10 +1585,10 @@ time) on the left, XY on the right. [SHIFT+o] opens the options on top.
 [SHIFT+a] grid and frame on/off     [SHIFT+v] axis values: percent, milliseconds under YT
 [SHIFT+c] grid color (0-255)        [SHIFT+p] grid metrics: time unit, divisions, calm readouts
 [LEFT/RIGHT] image <-> braille      [UP/DOWN] oscilloscope music mode on / off
-With Osci style: image and a terminal that speaks Kitty graphics or Sixel both pictures are real
-pixel images; otherwise they are drawn in braille dots. 100 % on the axes is the loudest part of the
 )WIZ",
-R"WIZ(signal (full scale in Osci music mode).
+R"WIZ(With Osci style: image and a terminal that speaks Kitty graphics or Sixel both pictures are real
+pixel images; otherwise they are drawn in braille dots. 100 % on the axes is the loudest part of the
+signal (full scale in Osci music mode).
 
 [[New Page]]
 2.5.3 SPECTROGRAM AND EXTRA WINDOWS [[Header]]
@@ -1695,12 +1697,12 @@ while the Video mode / Use MilkDrop are on).
 
 THE WINDOW AND THE SIGNAL: [[Header]]
 [;] (US / UK: [|]) shows the pictures in their own window at the monitor's refresh rate (2.5.3; size:
-MilkDropWindowResolution). All visuals analyze the decoded signal, so volume, equalizer and normalization
+)WIZ",
+R"WIZ(MilkDropWindowResolution). All visuals analyze the decoded signal, so volume, equalizer and normalization
 never change the picture.
 
 [[New Page]]
-)WIZ",
-R"WIZ(2.5.5 CHLADNI FIGURES [[Header]]
+2.5.5 CHLADNI FIGURES [[Header]]
 
 Sand on a vibrating plate: the music drives a metal plate, the sand is shaken off the parts that move
 and piles up along the lines that stand still. Those nodal lines make the old Chladni figures, and
@@ -1836,11 +1838,11 @@ In the radio the footer of the dial then reads MONO.
 
 [[New Page]]
 2.6.3 SAMPLE RATE AND PLAYBACK ENGINE [[Header]]
-
+)WIZ",
+R"WIZ(
 SAMPLE RATE: NOTHING IS CONVERTED ON THE WAY: [[Header]]
 Every file plays at its own sample rate (44.1, 48, 88.2, 96 kHz ...): it is decoded at that rate and
-)WIZ",
-R"WIZ(the audio device is opened with it. Above 96 kHz the track is brought down to 96 kHz, unless
+the audio device is opened with it. Above 96 kHz the track is brought down to 96 kHz, unless
 Settings -> GENERAL -> Rate Cap at 96 kHz is switched off (then it plays at its own rate and
 needs more memory). Where a
 conversion cannot be avoided a long, sharp filter is used, not a cheap linear one.
@@ -1996,10 +1998,10 @@ TEXT EDITING, IN EVERY FIELD: [[Header]]
 THE COLORS TAB: [[Header]]
 A THEME row and the color rows, each with one or two value cells, a swatch and a live preview.
 Colors are numbers of the 256-color terminal palette (1-255) in every field, text or background;
-0 or empty means "no color" (the terminal's own). Black is 16.
-BORDER_COLOR, DISK, METADATA, VIZ, PROGRESS_BAR, LIST, QUEUE, LYRICS, HEADER, LEGEND, TAB_NAMES,
 )WIZ",
-R"WIZ(CHANGE (a field you type in), FOCUS (the [◀] behind the title of an active pane) and INFO (the row
+R"WIZ(0 or empty means "no color" (the terminal's own). Black is 16.
+BORDER_COLOR, DISK, METADATA, VIZ, PROGRESS_BAR, LIST, QUEUE, LYRICS, HEADER, LEGEND, TAB_NAMES,
+CHANGE (a field you type in), FOCUS (the [◀] behind the title of an active pane) and INFO (the row
 at the bottom of the main screen).
 [<-/->] pick the cell, then [ENTER] to type a number.
 The border can fade from the top to the bottom color line by line (BorderGradient smooth / rough).
@@ -2105,9 +2107,9 @@ marquee.
                                                   Windows Terminal: the profile "Mousiki" lists it; in
                                                   your own profile add it to the font list, e.g.
                                                   "CaskaydiaMono Nerd Font Mono, Mousiki Corners", and
-                                                  restart Windows Terminal. Without the font the lines
 )WIZ",
-R"WIZ(                                                  are heavy but the round corners stay thin. Each mode
+R"WIZ(                                                  restart Windows Terminal. Without the font the lines
+                                                  are heavy but the round corners stay thin. Each mode
                                                   keeps its own value.
 
 [AUDIO:][[Header]]
@@ -2200,9 +2202,9 @@ R"WIZ(                                                  are heavy but the round 
                                                   Row of RESOURCES (GENERAL, under TERMINAL).
 
 [Reduce Motion When Paused:][[Legend]]                       true = paused (or nothing playing) and untouched for
-                                                  the Reduce Motion Delay (3 seconds): the screen is
 )WIZ",
-R"WIZ(                                                  redrawn about 10 times a second, and 4 times a second
+R"WIZ(                                                  the Reduce Motion Delay (3 seconds): the screen is
+                                                  redrawn about 10 times a second, and 4 times a second
                                                   once it has stood still for 2 seconds (less CPU, less
                                                   traffic over SSH). MilkDrop is drawn at 10 pictures a
                                                   second then. Any key brings the full rate back. A
@@ -2298,9 +2300,9 @@ This category is only available in the audio book mode only...
                                                   (Windows Terminal: the profile "Mousiki"; macOS
                                                   Terminal, iTerm2, the old console window). true =
                                                   Mousiki leaves the terminal's own font alone. Saved at
-                                                  once, for all modes. Another font: TerminalFont= in
 )WIZ",
-R"WIZ(                                                  config.txt.
+R"WIZ(                                                  once, for all modes. Another font: TerminalFont= in
+                                                  config.txt.
 
 [Replace Emoji:][[Legend]]                                    All (default) = every emoji in a title is drawn as a ?
                                                   (a single one), so the frame borders stay aligned; Safe
@@ -2405,10 +2407,10 @@ Latin letters are switched with ["] (SHIFT+' on a US keyboard, SHIFT+2 on a Germ
                                                   Multi-Viz panes fit the screen. off: Top Pane Ratio.
 [Wide Spectrum Bar][[Legend]]                                 On a wide screen the meta data column with its spectrum
                                                   bar is as wide as the viz field (1:1), not at most 42.
-
-[LYRICS:][[Header]]                          
 )WIZ",
-R"WIZ([Lyrics Alignment][[Legend]]                                  Aligned left / center / right
+R"WIZ(
+[LYRICS:][[Header]]                          
+[Lyrics Alignment][[Legend]]                                  Aligned left / center / right
 [Lyrics Animation][[Legend]]                                  Style full,word by word, letter by letter, active line
                                                   only, active word only, line by line.
 

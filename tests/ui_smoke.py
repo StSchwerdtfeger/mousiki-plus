@@ -10042,6 +10042,22 @@ def playlist_export_import(binary, root, scripts):
               "playlist export: With the audio files makes a folder with the list and both files (%s)" % listing)
         check(text.count(".wav") == 2 and os.sep not in text.replace("#PLAYLIST:Road Trip", "") and "/" not in text.replace("#PLAYLIST:Road Trip", ""),
               "playlist export: the list names the copies relative to itself (%r)" % text[:160])
+        # e again, with the audio files and "Convert": the lossless (WAV) files become MP3, the list names the .mp3 files
+        if shutil.which("ffmpeg"):
+            sess.send("e", 1.2)
+            check(sess.wait_for(lambda t: "Convert:" in t, 5), "playlist export: the panel has the Convert row")
+            for _ in range(3):
+                sess.send(b"\t", 0.3)
+            sess.send(" ", 0.4)
+            sess.send(b"\t", 0.3)
+            sess.send(" ", 0.4)   # Off -> MP3 320 kbps
+            check(sess.wait_for(lambda t: "[MP3 320 kbps]" in t, 5), "playlist export: SPACE on the Convert row picks MP3 320 kbps")
+            sess.send(b"\r", 2.0)
+            sess.wait_for(lambda t: "export with files done" in t, 30)
+            listing = sorted(os.listdir(folder)) if os.path.isdir(folder) else []
+            text = open(os.path.join(folder, "Road Trip.m3u8"), encoding="utf-8").read() if "Road Trip.m3u8" in listing else ""
+            check(sum(1 for n in listing if n.endswith(".mp3")) == 2 and text.count(".mp3") == 2 and ".wav" not in text,
+                  "playlist export: Convert makes MP3 copies and the list names them (%s, %r)" % (listing, text[:160]))
         # i: import
         sess.send("i", 1.5)
         check(sess.wait_for(lambda t: "Party Mix" in t and "IMPORT" in t.upper(), 5), "playlist import: i lists the M3U8 of the import folder")

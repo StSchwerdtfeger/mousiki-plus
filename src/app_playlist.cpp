@@ -257,6 +257,7 @@ void App::playlist_export_begin() {
     playlist_->export_all = false;
     playlist_->export_m3u = false;
     playlist_->export_files = false;
+    playlist_->export_convert = 0;
     playlist_->export_field = 0;
     playlist_->export_status.clear();
     edit_owner_.clear();   // the folder field takes the caret fresh (at the end)
@@ -298,6 +299,12 @@ void App::playlist_export_run() {
     }
 
     int lists = 0, written_total = 0, missing_total = 0, files_copied = 0;
+    bool convert_on = playlist_->export_files && playlist_->export_convert > 0;
+    std::string convert_note;
+    if (convert_on && resolve_program("ffmpeg").empty()) {
+        convert_on = false;
+        convert_note = " (ffmpeg not found: nothing converted)";
+    }
     std::string last_file, error;
     std::vector<ExportJob> jobs;   // with the files: what the background worker copies
     for (const std::string& name : names) {
@@ -343,10 +350,20 @@ void App::playlist_export_run() {
                 auto done = copied_as.find(src);
                 if (done != copied_as.end()) entry = done->second;
                 else {
-                    const std::string stem = path_utf8(t.path.stem()), ext_of = path_utf8(t.path.extension());
+                    const std::string stem = path_utf8(t.path.stem());
+                    std::string ext_of = path_utf8(t.path.extension());
+                    // Large lossless files can become MP3 (the list then names the .mp3); lossy files are always copied as they are.
+                    int preset = -1;
+                    if (convert_on) {
+                        const std::string e = ascii_lower_str(ext_of);
+                        if (e == ".flac" || e == ".wav" || e == ".aiff" || e == ".aif" || e == ".ape" || e == ".wv" || e == ".dsf" || e == ".dff") {
+                            preset = playlist_->export_convert - 1;
+                            ext_of = ".mp3";
+                        }
+                    }
                     std::string name = stem + ext_of;
                     for (int n = 2; taken.count(ascii_lower_str(name)) > 0; ++n) name = stem + " (" + std::to_string(n) + ")" + ext_of;
-                    job.files.push_back({src, name}); // (copied by the background worker, see app_exportjob.cpp)
+                    job.files.push_back({src, name, preset}); // (copied by the background worker, see app_exportjob.cpp)
                     taken.insert(ascii_lower_str(name));
                     copied_as[src] = name;
                     entry = name;
@@ -388,7 +405,11 @@ void App::playlist_export_run() {
         (missing_total > 0 ? " (" + std::to_string(missing_total) + " missing, left out)" : "") + (error.empty() ? std::string() : "; " + error);
     if (!jobs.empty()) { // the lists are written; the audio files are copied in the background, the progress shows in this status line
         for (const auto& j : jobs) files_copied += static_cast<int>(j.files.size());
-        playlist_->status += "; copying " + std::to_string(files_copied) + " file" + (files_copied == 1 ? "" : "s") + " in the background";
+        int converting = 0;
+        for (const auto& j : jobs)
+            for (const auto& f : j.files) converting += f.preset >= 0 ? 1 : 0;
+        playlist_->status += "; copying " + std::to_string(files_copied) + " file" + (files_copied == 1 ? "" : "s") +
+            (converting > 0 ? " (" + std::to_string(converting) + " converted to MP3)" : std::string()) + " in the background" + convert_note;
         export_enqueue(std::move(jobs));
     }
     log_event(playlist_->status);
@@ -452,6 +473,24 @@ std::vector<std::string> App::build_playlist_export_panel(int panel_w) const {
         const std::string a1 = playlist_->export_files ? " " + one + " " : hi + "[" + one + "]" + R;
         const std::string a2 = playlist_->export_files ? hi + "[" + all + "]" + R : " " + all + " ";
         row(header_sgr(settings_) + label + R + a1 + "  " + a2, display_width(label) + display_width(one) + 2 + 2 + display_width(all) + 2);
+    }
+    { // the convert row: lossless files (large) become MP3, the rest is copied as it is
+        const std::string label = "Convert: ";
+        const bool f = playlist_->export_field == 4;
+        const std::string hi = f ? cursor_sgr(settings_.list_cursor_color, settings_.list_cursor_bg_color) : "\x1b[1m";
+        const char* names[] = {"Off", "MP3 320 kbps", "MP3 V0", "MP3 192 kbps"};
+        std::string s = header_sgr(settings_) + label + R;
+        int w = display_width(label);
+        for (int i = 0; i < 4; ++i) {
+            const std::string n = names[i];
+            s += (i > 0 ? " " : "") + (playlist_->export_convert == i ? hi + "[" + n + "]" + R : " " + n + " ");
+            w += (i > 0 ? 1 : 0) + display_width(n) + 2;
+        }
+        row(s, w);
+        if (playlist_->export_files && playlist_->export_convert > 0) {
+            const std::string t = truncate_str("         lossless files (FLAC, WAV ...) only; MP3, AAC, ... are copied as they are", inner);
+            row("\x1b[38;5;246m" + t + R, display_width(t));
+        }
     }
     {
         const std::string leaf = playlist_->export_files ? "<name>/" : "";
@@ -1145,11 +1184,11 @@ void App::handle_playlist_key(int key) {
             return;
         }
         if (key == 9 || (arrow && key == 'B')) {
-            playlist_->export_field = (playlist_->export_field + 1) % 4;
+            playlist_->export_field = (playlist_->export_field + 1) % 5;
             return;
         }
         if (arrow && key == 'A') {
-            playlist_->export_field = (playlist_->export_field + 3) % 4;
+            playlist_->export_field = (playlist_->export_field + 4) % 5;
             return;
         }
         if (playlist_->export_field == 1) { // format row: Left/Right or SPACE flip M3U8 <-> M3U
@@ -1158,6 +1197,12 @@ void App::handle_playlist_key(int key) {
         }
         if (playlist_->export_field == 3) { // files row: the playlist file only <-> with the audio files
             if ((arrow && (key == 'C' || key == 'D')) || key == ' ') playlist_->export_files = !playlist_->export_files;
+            return;
+        }
+        if (playlist_->export_field == 4) { // convert row: Off, MP3 320, V0, 192
+            if (arrow && key == 'C') playlist_->export_convert = (playlist_->export_convert + 1) % 4;
+            else if (arrow && key == 'D') playlist_->export_convert = (playlist_->export_convert + 3) % 4;
+            else if (key == ' ') playlist_->export_convert = (playlist_->export_convert + 1) % 4;
             return;
         }
         if (playlist_->export_field == 2) { // scope row: this playlist <-> the whole folder
