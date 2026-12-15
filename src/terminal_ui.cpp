@@ -1612,9 +1612,40 @@ std::string scrub_controls(const std::string& s) {
     return out;
 }
 
+// "Zalgo" text piles dozens of combining marks on one letter. They take no column, but a terminal draws them above and below the cell, over the
+// rows next to it, so the frame looks broken. At most 2 marks per letter are kept (enough for every real script: a letter with an accent and a
+// dot below); the rest is dropped. Only the general combining blocks are touched, not the vowel signs of Indic scripts.
+bool is_general_combining(uint32_t cp) {
+    return (cp >= 0x0300 && cp <= 0x036F) || (cp >= 0x1AB0 && cp <= 0x1AFF) || (cp >= 0x1DC0 && cp <= 0x1DFF) || (cp >= 0x20D0 && cp <= 0x20FF) ||
+        (cp >= 0xFE20 && cp <= 0xFE2F);
+}
+
+std::string limit_combining_marks(const std::string& s) {
+    // (cheap look first: nearly every string has none of these lead bytes)
+    bool maybe = false;
+    for (size_t i = 0; i + 1 < s.size() && !maybe; ++i) {
+        const unsigned char c = static_cast<unsigned char>(s[i]), d = static_cast<unsigned char>(s[i + 1]);
+        maybe = c == 0xCC || c == 0xCD || (c == 0xE1 && (d == 0xAA || d == 0xAB || d == 0xB7)) || (c == 0xE2 && d == 0x83) || (c == 0xEF && d == 0xB8);
+    }
+    if (!maybe) return s;
+    std::string out;
+    out.reserve(s.size());
+    size_t i = 0;
+    int marks = 0;
+    while (i < s.size()) {
+        const size_t start = i;
+        const uint32_t cp = utf8_decode(s, i);
+        if (is_general_combining(cp)) {
+            if (++marks > 2) continue;
+        } else marks = 0;
+        out.append(s, start, i - start);
+    }
+    return out;
+}
+
 std::string replace_emoji(const std::string& s) {
-    if (utf8_is_valid(s)) return replace_emoji_valid(scrub_controls(s));
-    return replace_emoji_valid(scrub_controls(utf8_repair(s)));
+    if (utf8_is_valid(s)) return replace_emoji_valid(limit_combining_marks(scrub_controls(s)));
+    return replace_emoji_valid(limit_combining_marks(scrub_controls(utf8_repair(s))));
 }
 
 } // namespace

@@ -194,3 +194,12 @@ TEST(emoji_fast_path_sees_every_emoji_start) {
     const std::string line = "\xE2\xA1\x80\xE2\xA3\xBF\xE2\x94\x82\xE2\x94\x80\xE2\x96\x88\xE2\x96\x91";   // braille, box drawing, blocks
     CHECK(truncate_str(line, 10) == line);
 }
+
+TEST(zalgo_text_keeps_at_most_two_marks_per_letter) {
+    std::string zalgo = "H";
+    for (int i = 0; i < 40; ++i) zalgo += (i % 2 == 0) ? "\xCC\x8D" : "\xCC\xB4";   // U+030D, U+0334 piled on the letter
+    zalgo += "i";
+    CHECK(truncate_str(zalgo, 20) == "H\xCC\x8D\xCC\xB4i");
+    CHECK_EQ(display_width(zalgo), 2);
+    CHECK(truncate_str("caf\xC3\xA9 e\xCC\x81", 20) == "caf\xC3\xA9 e\xCC\x81");   // a normal accent stays
+}

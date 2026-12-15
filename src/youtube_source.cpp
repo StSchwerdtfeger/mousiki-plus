@@ -24,33 +24,42 @@ bool valid_track_url(const std::string& url) {
 
 // One download of the best audio into <stem>.<ext>: the address goes last, after `--` (so it can never be read as an option).
 static ProcResult yt_dlp_download(const std::vector<std::string>& options, const std::string& address) {
-    std::vector<std::string> argv = {"yt-dlp"};
-    argv.insert(argv.end(), options.begin(), options.end());
-    argv.push_back("--");
-    argv.push_back(address);
-    ProcResult r = run_capture(argv, /*merge_stderr=*/true);
-    // The fixed "android" client is fast, but YouTube changes what each client gets (e.g. SABR-only streams). When it fails, one more try with
-    // yt-dlp's own choice of clients (which it keeps up to date), so a client that stopped working does not stop every download.
-    if (!r.ok()) {
-        std::vector<std::string> plain = {"yt-dlp"};
-        bool dropped = false;
+    // YouTube changes what each client gets (SABR-only streams, sign-in demands), so one fixed command does not last. The first try is the fast one
+    // (fixed android client, IPv4). When it fails: 2. yt-dlp's own choice of clients (it keeps them up to date), no forced IPv4; 3. also without a
+    // forced format, exactly what a plain `yt-dlp -x <url>` does. The first that works wins; when all fail, the log holds every try.
+    auto without = [&](bool drop_client_args, bool drop_ipv4, bool drop_format) {
+        std::vector<std::string> v;
         for (size_t i = 0; i < options.size(); ++i) {
-            if (options[i] == "--extractor-args" && i + 1 < options.size()) {
+            if (drop_client_args && options[i] == "--extractor-args" && i + 1 < options.size()) {
                 ++i;
-                dropped = true;
                 continue;
             }
-            plain.push_back(options[i]);
+            if (drop_format && options[i] == "-f" && i + 1 < options.size()) {
+                ++i;
+                continue;
+            }
+            if (drop_ipv4 && options[i] == "-4") continue;
+            v.push_back(options[i]);
         }
-        if (dropped) {
-            plain.push_back("--");
-            plain.push_back(address);
-            ProcResult r2 = run_capture(plain, /*merge_stderr=*/true);
-            if (r2.ok()) return r2;
-            r.out += "\n--- second try with yt-dlp's default clients ---\n" + r2.out;
-        }
+        return v;
+    };
+    const std::vector<std::vector<std::string>> tries = {options, without(true, true, false), without(true, true, true)};
+    ProcResult first;
+    std::string log;
+    for (size_t n = 0; n < tries.size(); ++n) {
+        if (n > 0 && tries[n] == tries[n - 1]) continue;   // (a command without those options: nothing new to try)
+        std::vector<std::string> argv = {"yt-dlp"};
+        argv.insert(argv.end(), tries[n].begin(), tries[n].end());
+        argv.push_back("--");
+        argv.push_back(address);
+        ProcResult r = run_capture(argv, /*merge_stderr=*/true);
+        if (r.ok()) return r;
+        if (n == 0) first = r;
+        log += (n == 0 ? std::string() : "\n--- try " + std::to_string(n + 1) + " (yt-dlp's own clients" + (n == 2 ? ", no forced format" : "") + ") ---\n") +
+            r.out;
     }
-    return r;
+    first.out = log;
+    return first;
 }
 
 // yt-dlp --print "%(title)s\t%(artist,uploader)s" "ytsearch1:QUERY"
