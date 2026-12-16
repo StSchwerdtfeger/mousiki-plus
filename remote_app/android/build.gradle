@@ -2,5 +2,5 @@
 // The Android Gradle plugin and the Gradle wrapper go together: AGP 8.x runs on Gradle 8.14.3 (gradle/wrapper); AGP 9 needs Gradle 9.6+
 // (then update the wrapper jar, its checksum in .github/workflows/remote-app.yml and distributionSha256Sum as well).
 plugins {
-    id 'com.android.application' version '8.7.3' apply false
+    id 'com.android.application' version '8.13.2' apply false
 }
