@@ -1,6 +1,8 @@
 // The Settings screen: its tabs, the colour themes (picker, creator, import / export) and the PATHS and REFERENCE rows.
 // Split out of app.cpp. Member functions of App (declared in app.h); the tables are in app_settings_tables.h.
 #include "app.h"
+#include "ytdlp_options.h"
+#include "ytdlp_update.h"
 #include "milkdrop.h"
 #include "app_state_theme.h"
 #include "text_edit.h"
@@ -1290,6 +1292,8 @@ std::string App::settings_get_value(int row, int col) const {
             case kSidScrobbleLastfm: return scrobble_ui::row_value(scrobble::scrobbler().view(), 0); // opens the SCROBBLING overlay
             case kSidScrobbleLb: return scrobble_ui::row_value(scrobble::scrobbler().view(), 1);
             case kSidCheckUpdate: return update_check::check_busy() ? std::string("checking ...") : std::string("[ENTER] to check");
+            case kSidYtReset: return "[ENTER] reset";
+            case kSidYtUpdate: return ytdlp_update::busy() ? std::string("updating ...") : std::string("[ENTER] update");
             case kSidBookSpeed: return speed_label(settings_.book_speed);
             case kSidAudioDevice: return audio_device_label() + "  [ENTER] choose";
             case kSidVideoAuto: v = settings_.video_auto; break;
@@ -1396,6 +1400,8 @@ std::vector<std::string> App::settings_options_for(int tab, int row) const {
             case kSidScrobbleLastfm:
             case kSidScrobbleLb: return {}; // not a switch: ENTER / LEFT / RIGHT open the SCROBBLING overlay
             case kSidCheckUpdate: return {}; // an action: ENTER asks GitHub (handle_settings_key)
+            case kSidYtReset:
+            case kSidYtUpdate: return {}; // actions: ENTER
             case kSidAudioDevice: return {}; // not a switch: ENTER opens the CHOOSE AUDIO DEVICE overlay
             case kSidBookSpeed: { // 0.5x .. 3.0x in steps of 0.05
                 std::vector<std::string> o;
@@ -2249,6 +2255,10 @@ void App::settings_cycle_status_other(int id) {
     if (id == kSidLibDups)
         status_line_ = "clean up duplicates: [ENTER] lists the duplicates. Nothing is deleted: you mark files, type MOVE, and they are only set aside in a "
                        "folder (and can be put back); [r] lets a deliberate copy rest";
+    if (id == kSidYtReset) status_line_ = "set all back to default: [ENTER] puts the YT-DLP switches back to what Mousiki always did (see the description)";
+    if (id == kSidYtUpdate)
+        status_line_ = std::string("update yt-dlp: [ENTER] updates it now (") + (settings_.ytdlp_nightly ? "the nightly build" : "the stable release") +
+            "); an install that belongs to a package manager is not touched, the answer names its command";
     if (id == kSidCheckUpdate) status_line_ = "check update: [ENTER] asks GitHub for the newest release now (needs Python 3 and a network connection)";
     if (id == kSidBookSpeed)
         status_line_ =
@@ -2559,6 +2569,22 @@ bool App::settings_key_action_rows(int key) {
     if (mode_ == Mode::Settings && sscreen_.tab == 1 && settings_item_id(sscreen_.view, 1, sscreen_.row) == kSidCliScripts && (key == '\r' || key == '\n')) {
         cliov_->from_settings = true; // ESC in the overlay comes back to the settings
         cliov_open("", "");
+        return true;
+    }
+    if (mode_ == Mode::Settings && sscreen_.tab == 1 && settings_item_id(sscreen_.view, 1, sscreen_.row) == kSidYtReset && (key == '\r' || key == '\n')) {
+        settings_.ytdlp_android = settings_.ytdlp_ipv4 = settings_.ytdlp_format = settings_.ytdlp_retry = true;
+        settings_.ytdlp_cookies = 0;
+        settings_.ytdlp_nightly = false;
+        ytdlp_opts::set(true, true, true, true, 0);
+        status_line_ = "yt-dlp: all switches are back to their defaults (android client, IPv4, forced audio format and retry on; no cookies; stable updates)";
+        force_redraw_ = true;
+        return true;
+    }
+    if (mode_ == Mode::Settings && sscreen_.tab == 1 && settings_item_id(sscreen_.view, 1, sscreen_.row) == kSidYtUpdate && (key == '\r' || key == '\n')) {
+        ytdlp_update::set_nightly(settings_.ytdlp_nightly);
+        status_line_ =
+            ytdlp_update::update_now() ? "updating yt-dlp ... (the answer comes here and in the console log)" : "an update or a check is still running";
+        force_redraw_ = true;
         return true;
     }
     if (mode_ == Mode::Settings && sscreen_.tab == 1 && settings_item_id(sscreen_.view, 1, sscreen_.row) == kSidCheckUpdate && (key == '\r' || key == '\n')) {

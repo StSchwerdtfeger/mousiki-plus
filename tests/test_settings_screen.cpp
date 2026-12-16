@@ -350,8 +350,8 @@ namespace {
 // update check): their values are recorded, but nothing is committed to them here.
 bool commit_is_unsafe(int id) {
     return id == kSidRemoteApp || id == kSidTermSize || id == kSidFullScreen || id == kSidUseTermSettings || id == kSidTermDefaultFont || id == kSidUseVideo ||
-        id == kSidCheckUpdate || id == kSidVideoAuto || id == kSidMdAuto || id == kSidAudioDevice || id == kSidLibReport || id == kSidLibDups ||
-        id == kSidCliScripts || id == kSidMdPreset || id == kSidMdBrowse || id == kSidMdRandom || id == kSidMdGpu;
+        id == kSidCheckUpdate || id == kSidYtReset || id == kSidYtUpdate || id == kSidVideoAuto || id == kSidMdAuto || id == kSidAudioDevice ||
+        id == kSidLibReport || id == kSidLibDups || id == kSidCliScripts || id == kSidMdPreset || id == kSidMdBrowse || id == kSidMdRandom || id == kSidMdGpu;
 }
 
 const char* const kTyped[] = {"",    "abc", "true", "false",   "TRUE",   "on",    "off",  "-5",  "0",    "1",    "3",  "7",  "50",

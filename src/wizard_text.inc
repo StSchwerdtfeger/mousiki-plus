@@ -2260,6 +2260,25 @@ R"WIZ(                                                  the Reduce Motion Delay 
                                                   keys control Mousiki. Has not been tested well for every
                                                   OS. Feel free to report issues on Github!
 
+[YT-DLP:][[Header]]
+[Android Client:][[Legend]]                                   on (default): YouTube downloads ask yt-dlp for the
+                                                  android client; off: yt-dlp chooses its clients.
+[Force IPv4:][[Legend]]                                       on (default): yt-dlp starts with -4 (IPv4 only).
+[Force Audio Format:][[Legend]]                               on (default): audio downloads ask for -f bestaudio/best;
+                                                  off: yt-dlp picks the format itself.
+[Retry With Defaults:][[Legend]]                              on (default): a failed download is tried again with
+                                                  yt-dlp's own clients, then without the forced format.
+[Cookies From Browser:][[Legend]]                             off (default) or a browser: yt-dlp reads its YouTube
+                                                  cookies (helps against "Sign in to confirm you're not a
+                                                  bot"). Mousiki never reads them itself.
+[Set All Back To Default:][[Legend]]                          [ENTER] resets these rows. Its description explains the
+                                                  command Mousiki starts and why YouTube downloads break
+                                                  every few weeks (a newer yt-dlp is the usual fix).
+[Update yt-dlp:][[Legend]]                                    [ENTER] updates yt-dlp now (program file: itself, pip: pip;
+                                                  a package manager's copy is never touched).
+[Nightly Builds:][[Legend]]                                   on: Update yt-dlp installs the nightly build, which gets
+                                                  YouTube fixes before the stable release.
+
 [SCROBBLING:][[Header]]
 [Last.fm:][[Legend]]                                          [ENTER] opens the SCROBBLING overlay (music player):
                                                   connect your Last.fm account in the browser (no
@@ -2277,7 +2296,8 @@ In the audio book mode some rows carry the book's own names (same meaning as in 
                                                  while MilkDrop fills the field.
 [Notes/Viz Default:] = Lyrics/Viz Default (what the field starts with) and ...
 [When No Notes Show:] = When No Lyrics Show (the book has no notes).
-[Viz Order 1 to 4] set the order of the views for [,/.], 
+)WIZ",
+R"WIZ([Viz Order 1 to 4] set the order of the views for [,/.], 
 [Mode Order 1 to 3] the order of the modes.
 [Book Gradient Wave:][[Legend]] with Book Cover on: true = the colour wave runs over the grey cover, false = the  
         		        coverkeeps its own colours (the row below Book Cover; also in config.txt as 
@@ -2300,8 +2320,7 @@ This category is only available in the audio book mode only...
                                                   (Windows Terminal: the profile "Mousiki"; macOS
                                                   Terminal, iTerm2, the old console window). true =
                                                   Mousiki leaves the terminal's own font alone. Saved at
-)WIZ",
-R"WIZ(                                                  once, for all modes. Another font: TerminalFont= in
+                                                  once, for all modes. Another font: TerminalFont= in
                                                   config.txt.
 
 [Replace Emoji:][[Legend]]                                    All (default) = every emoji in a title is drawn as a ?
@@ -2388,7 +2407,8 @@ Latin letters are switched with ["] (SHIFT+' on a US keyboard, SHIFT+2 on a Germ
 
 [Use Video:][[Legend]]                                        The video mode ([&] key) as a setting; the video view
                                                   is the 5th place of the [,/.] cycle (Viz Order 5).
-                                                  The preview plays a short sample video in a loop.
+)WIZ",
+R"WIZ(                                                  The preview plays a short sample video in a loop.
 [Use Lyrics Engine / Use Oscilloscope / Use Spectrogram / Use Sphere / Use MilkDrop / Use Chladni:][[Legend]]
                                                   When a Viz. is set to false it leaves that view out of
                                                   the [,/.] cycle entirely. The oscilloscope/spectrogram,
@@ -2407,8 +2427,7 @@ Latin letters are switched with ["] (SHIFT+' on a US keyboard, SHIFT+2 on a Germ
                                                   Multi-Viz panes fit the screen. off: Top Pane Ratio.
 [Wide Spectrum Bar][[Legend]]                                 On a wide screen the meta data column with its spectrum
                                                   bar is as wide as the viz field (1:1), not at most 42.
-)WIZ",
-R"WIZ(
+
 [LYRICS:][[Header]]                          
 [Lyrics Alignment][[Legend]]                                  Aligned left / center / right
 [Lyrics Animation][[Legend]]                                  Style full,word by word, letter by letter, active line
@@ -2479,7 +2498,8 @@ R"WIZ(
 [Disk Speed:][[Legend]]                                       with range between 0.01 - 1.00.
 
 [Classic Disk Border:][[Legend]]                              shows or hides the ":  :" column between the disk and
-                                                  the meta data (off by default). Off: the disk sits in
+)WIZ",
+R"WIZ(                                                  the meta data (off by default). Off: the disk sits in
                                                   the middle of the space before the meta data.
 
 [Album Cover (music player):][[Legend]]                       Album Cover (false by default) shows the cover of the
@@ -2500,8 +2520,7 @@ R"WIZ(
                                                   their grid and only the pattern of the disk turns.
                                                   Transparent parts of a cover show a plain grey in the
                                                   dots, so the whole disk stays visible.
-)WIZ",
-R"WIZ(                                                  4. Cover behind Disk v2 - the same, but the dots
+                                                  4. Cover behind Disk v2 - the same, but the dots
                                                   themselves turn smoothly around the centre.
                                                   5. Cover behind Disk (Full Anima) - the same, but the
                                                   dots follow the exact braille animation of the disk:
@@ -2563,7 +2582,8 @@ R"WIZ(                                                  4. Cover behind Disk v2 
                                                   matter), so a folder with tracks of different albums can
                                                   hold one picture per album ("Eclipse.jpg" belongs to the
                                                   tracks of the album Eclipse). If none is close, a
-                                                  picture Eclipse named cover, folder, front, albumart or
+)WIZ",
+R"WIZ(                                                  picture Eclipse named cover, folder, front, albumart or
                                                   album is taken.
                                                   Folder First: the folder first (close name, then
                                                   cover.jpg and its like), the file's picture last
@@ -2586,8 +2606,7 @@ R"WIZ(                                                  4. Cover behind Disk v2 
                                                   format read by ffmpeg; avif, heic and jxl only if your
                                                   ffmpeg can decode them; no camera RAW or other very
                                                   large formats. The name only has to be close.
-)WIZ",
-R"WIZ(
+
 
 [MILKDROP:][[Header]]
 [MilkDrop GPU:][[Legend]]                                     automatic (default), or the graphics card that draws
@@ -2659,7 +2678,8 @@ R"WIZ(
                                                   progress bar. When you seek with the arrow keys, the <<
                                                   or >> label takes the BORDER_COLOR BOTTOM colour for a
                                                   moment. The same happens in the audio book mode.
-
+)WIZ",
+R"WIZ(
 
 [Volume Indicator:][[Legend]]                                 what the VOLUME BAR is drawn with: # or ⠶ or ⣿ or ⡾⣽ (a
                                                   fixed row of braille characters that does not repeat) or
@@ -2683,8 +2703,7 @@ R"WIZ(
 [Hi-Fi Resolution:][[Legend]]                                 (Hi-Fi only) Fine = a step per dot column, Rough = a
                                                   step per two dot columns.
 [Hi-Fi Channels:][[Legend]]                                   (Hi-Fi only) Stereo or Mono (only for the display).
-)WIZ",
-R"WIZ([Hi-Fi Channel Gap:][[Legend]]                                (Hi-Fi only) Add or remove the empty dot column between
+[Hi-Fi Channel Gap:][[Legend]]                                (Hi-Fi only) Add or remove the empty dot column between
                                                   the two channels (default: add).
 [Hi-Fi Height:][[Legend]]                                     (Hi-Fi only) Full, Medium, Low or Very low: Medium, Low
                                                   and Very low keep the middle levels lower, the peaks
@@ -2760,7 +2779,8 @@ each in config.txt)
 [HISTORY PATH][[Header]]                                      holds history.json
 [CONVERSION EXPORT PATH][[Header]]                            where converted files go
 [AUDIO BOOK PATH][[Header]]                                   One folder only, since books are sorted by book folders
-                                                  with the chapters themselves (doesn't happen inside
+)WIZ",
+R"WIZ(                                                  with the chapters themselves (doesn't happen inside
                                                   Mousiki). Every book folder within it with audio files
                                                   is considered one book. A .cue file rests beside each
                                                   book and keeps its narrator, publisher and year and
@@ -2786,8 +2806,7 @@ have unsaved changes.
 
 REFERENCE TAB: [[Header]]
 The longest tab. It lists every rebindable command, grouped like the cheat sheet (PLAYBACK,
-)WIZ",
-R"WIZ(NAVIGATION & VIEW, VIZ, LYRICS & KARAOKE (LYRICS & KARAOKE there), VISUALIZATIONS, SEARCH, QUEUE,
+NAVIGATION & VIEW, VIZ, LYRICS & KARAOKE (LYRICS & KARAOKE there), VISUALIZATIONS, SEARCH, QUEUE,
 PLAYLISTS, META EDITOR, HISTORY, EQUALIZER, DOWNLOADS, LIBRARY, SYSTEM), and the FONT MAP (read-only).
 [ENTER] on a hotkey row, type the new key, [ENTER] again.
 
@@ -2896,7 +2915,8 @@ affects [b]).
 STATIONS and PRESETS:[[Header]] 
 Shows your station list and the 16 slots of the active preset side by side. [SHIFT+<-/->] 
 changes the preset list that can be created in the presets overlay [SHIFT+p] (see 9.2 for
-more details).
+)WIZ",
+R"WIZ(more details).
 
 KEYS ON THE MAIN SCREEN: [[Header]]
 [UP]/[DOWN]  move in the list           [ENTER]  tune the hovered station
@@ -2931,8 +2951,7 @@ preset. The name of the active preset list is in the pane title: e.g. PRESETS (M
 THE PRESETS MENU:[[Header]] 
 [SHIFT+p] opens it and is where preset lists can be created. A small [◀] behind a pane's 
 title shows which pane is focused, just as in the music player. Names are 1 to 24 characters 
-)WIZ",
-R"WIZ(and unique. Every change is written to presets.txt at once.
+and unique. Every change is written to presets.txt at once.
 
 KEYS IN THE PRESETS MENU: [[Header]]
 [TAB]                  SEARCH > SELECT PRESET > STATIONS
@@ -3056,7 +3075,8 @@ volume, mute and the mono fold.
 WHERE IT GOES: [[Header]]
 Into the download folder of the radio ([s] Settings[[Header]] ->> PATHS[[Header]]), which by default is
 the one of the music player. After a rescan ([SHIFT+r] in the player) the recordings are part of
-your local library.
+)WIZ",
+R"WIZ(your local library.
 
 
 [[New Page]]
@@ -3095,8 +3115,7 @@ SEARCHING: [[Header]]
 [/] ([SHIFT+7] on a German keyboard) searches the options of every tab by name, value, description or
 key: the results appear while you type, the tab bar and the preview follow the highlighted one
 ([UP]/[DOWN] choose, [SHIFT+UP/DOWN] jump 5). [ENTER] goes to the option, [ESC] clears the query and
-)WIZ",
-R"WIZ(then goes back to where you were.
+then goes back to where you were.
 
 The settings are stored in radio_config.txt, separate from the config.txt of the player. 
 Colors are not carried over between the two modes: the radio has its own palette and its 
@@ -3192,7 +3211,8 @@ the first row [<- ..] ENTER goes back up or hitting [ESC]. A search shows all bo
 
 PANES: [[Header]]
 BOOKS (left)      only folders: one row per book with its number of chapters. [ENTER] opens the book.
-                  [/] searches the books, [ESC] shows all books again; in the chapter pane [ESC] goes 
+)WIZ",
+R"WIZ(                  [/] searches the books, [ESC] shows all books again; in the chapter pane [ESC] goes 
                   back to the library pane; in a folder of the library pane [<-] and [ESC] go one step 
                   up in the folder hierarchy.
 CHAPTERS (right)  takes the place of the queue: the files of the open book in natural order
@@ -3219,8 +3239,7 @@ PLAYBACK SPEED: [[Header]]
 THE DEFAULT PICTURE: [[Header]] 
 An image of a women rading a book (a grey version of a colour picture) takes the place of the disk. 
 It is drawn as small braille dots (a 60 x 60 dot field) and stays still; the colour wave of the 
-)WIZ",
-R"WIZ(radio's ON AIR sign runs over it diagonally, from the upper left to the lower right. In a terminal 
+radio's ON AIR sign runs over it diagonally, from the upper left to the lower right. In a terminal 
 with Kitty graphics or Sixel (Windows Terminal 1.22+, Kitty, WezTerm ...) it is a real transparent 
 image at full pixel resolution instead of braille dots (a terminal without them gets the braille 
 version, which does not look nice though, to be honest). The original of the beautiful default 
@@ -3312,7 +3331,8 @@ NOTES: [[Header]]
            time stamp is passed.
            [CTRL+n] goes on in the big notes overlay (same text, same caret), there [CTRL+n] comes back.
            A shown note: [CTRL+n] opens it there for editing. The time stamp (@ h:mm:ss) always stays
-           whole.
+)WIZ",
+R"WIZ(           whole.
 [SHIFT+l]  all notes in a full-screen overlay: the list left (chapter, time, title), the note right.
            [ENTER] (or [t]) edits it right there, [f] shows it in the field, [SHIFT+p] plays from that 
            point (the note is in the field after the overlay is closed), the right pane becomes the
@@ -3342,8 +3362,7 @@ book, chapter, time; the newest first, notes last.
 [SHIFT+d]  discards a time stamp of any kind - a warning asks first; [y] confirms this step.
 [SHIFT+b]  turns an auto-mark into a regular bookmark.
 [SHIFT+t]  sorting: by the date the stamp was set (newest first), by book (A-Z, the highest chapter 
-)WIZ",
-R"WIZ(           and the furthest mark first).
+           and the furthest mark first).
 [ESC]      back to the date sorting, and closes.
 [CTRL+SHIFT+u] brings the last discarded one back.
 [ESC]      closes/clears sorting.
@@ -3449,7 +3468,8 @@ Long press on the phone: its own settings (base colours, size of the braille dot
 NO CONNECTION? [[Header]] same Wi-Fi? A VPN blocks the home network unless "local network access" is allowed in it.
 Windows: [f] in the overlay opens the port in the firewall. Test: http://127.0.0.1:4747 on the computer.
 NordVPN: turn OFF "Stay invisible on LAN" (and check Kill Switch / Threat Protection): it blocks the home
-network even while the VPN is disconnected. Other VPNs: "allow local network / LAN access".
+)WIZ",
+R"WIZ(network even while the VPN is disconnected. Other VPNs: "allow local network / LAN access".
 FAQ - IT WORKED BEFORE, NOW NOTHING CONNECTS: [[Header]] on the computer open http://127.0.0.1:4747 and then the
 address the overlay shows (e.g. http://192.168.0.71:4747). First loads, second does not (browser
 "connection failed", curl "Bad access", app "no answer"): something on the computer throws the connection
@@ -3470,8 +3490,7 @@ digits, and the connection is plain HTTP, so the PIN travels unencrypted (anyone
 network traffic sees it). The phone page and the Android app send it in the header X-Mousiki-Pin, so it
 stays out of the address; a script or Home Assistant that writes ?pin=... into the address can leave it in
 a log or history (use the header there too). The lock-out counts per device, and 30 wrong guesses in 10
-)WIZ",
-R"WIZ(minutes shut the door for devices that have not shown the right PIN yet, for twice as long each time again.
+minutes shut the door for devices that have not shown the right PIN yet, for twice as long each time again.
 Use 6 to 8
 digits ([n] makes a random one), only a network you trust, NEVER forward the port to the internet
 (use a VPN into your home network instead), and press [n] for a new PIN if you think it got out.
@@ -3559,7 +3578,8 @@ the folder of the title (the artist folder).
 A title loads in the background. next, prev, shuffle, track <n> and play <words> wait while another
 title is still loading (up to 4 s) and answer when the new title plays, with the title that really
 plays; the commands after them wait too: "next; next; get title" skips two titles, "play beta; seek 30"
-seeks in beta. mousiki --query help gives the list of commands as its answer.
+)WIZ",
+R"WIZ(seeks in beta. mousiki --query help gives the list of commands as its answer.
 
 [[New Page]]
 5.1.5 CLI COMMANDS: QUEUE, LISTS, SCREENS, SETTINGS [[Header]]
@@ -3584,8 +3604,7 @@ seeks in beta. mousiki --query help gives the list of commands as its answer.
  filter use <name> / off show it in the library pane / end it  filter jazz: 12 titles
  filter remove <name>    delete a filter                       removed filter jazz
  rescan                  read the music folders again          scanning the music folders
-)WIZ",
-R"WIZ( window <which> [on|off]  extra windows: scope spectro milkdrop  window all
+ window <which> [on|off]  extra windows: scope spectro milkdrop  window all
                          chladni video, or all at once          scope opened, chladni opened ...
  library-check           open the Messy Library? report        checking the library (Messy Library?)
  update / update yt-dlp  compare / update yt-dlp (scripts:     comparing yt-dlp ... (the answer
@@ -3682,7 +3701,8 @@ The radio understands chains, wait, in, if, run, scripts and timers like the pla
  status                  station, song, volume, behind live    playing: Jazz FM "Artist - Song" ..
  get <what>              volume state station title artist     get station -> Jazz FM
                          muted behind
- window <which> [on|off] scope spectro milkdrop chladni, or all   window all -> scope opened, ...
+)WIZ",
+R"WIZ( window <which> [on|off] scope spectro milkdrop chladni, or all   window all -> scope opened, ...
 Example:  mousiki --cli "tune jazz; volume 40; in 30m stop"
 Scripts in the same cli folder are shared; use commands both modes know in them (or -command).
 WHERE TO TYPE IT: [[Header]]
@@ -3711,8 +3731,7 @@ ALSO IN THE RADIO: [[Header]]
  Command                              What it does
  -----------------------------------  ------------------------------------------------------------
  mousiki --cmd play "tonight"         a name that is no numeric command is a command line
-)WIZ",
-R"WIZ( mousiki --cli "volume 30; next"      send a line, do not wait
+ mousiki --cli "volume 30; next"      send a line, do not wait
  mousiki --query get volume           send, wait, print the reply. Exit: 0 ok, 3 error, 4 no answer,
                                       1 Mousiki not running, 2 wrong usage. (--wait / --timeout)
  mousiki --run meow                   run a script
@@ -3823,7 +3842,8 @@ ColorLyricsActiveLineFg            182
 ColorLyricsActiveLineBg            (empty)
 ColorLyricsActiveWordFg            75
 ColorLyricsActiveWordBg            (empty)
-
+)WIZ",
+R"WIZ(
 [[New Page]]
 6.2 DEFAULT VALUES: GENERAL SETTINGS [[Header]]
 
@@ -3874,8 +3894,7 @@ VideoAuto                          true
 BigVideoMilkdropNoVideo            false
 VideoCover                         cover
 VideoSize                          full
-)WIZ",
-R"WIZ(VideoFx                            off
+VideoFx                            off
 VideoEffectOn                      true
 VideoContrast                      0
 VideoBrightness                    50
@@ -4026,7 +4045,8 @@ ScopeValues                        true
 ScopeGridColor                     (empty)
 ScopeYtTimeUnit                    ms
 ScopeYtTimeDiv                     8
-ScopeYtValueDiv                    4
+)WIZ",
+R"WIZ(ScopeYtValueDiv                    4
 ScopeYtInfo                        both
 ScopeXyDiv                         4
 ScopeXyInfo                        both
@@ -4076,8 +4096,7 @@ BlackBackground                    true
 RemoteApp                          false
 RemoteAppPort                      4747
 RemoteAppPin                       (empty)
-)WIZ",
-R"WIZ(ShareProfiles                      false
+ShareProfiles                      false
 SpectroHistory                     true
 BookmarkAsk                        true
 BookCoverWave                      true
@@ -4099,6 +4118,12 @@ LowResourceMode                    false
 RateCap96                          true
 PauseFade                          true
 AutoPlay                           false
+YtDlpAndroidClient                 true
+YtDlpForceIpv4                     true
+YtDlpForceFormat                   true
+YtDlpRetry                         true
+YtDlpCookies                       0
+YtDlpNightly                       false
 Gapless                            off
 PauseSphere                        false
 MediaKeys                          true
@@ -4227,7 +4252,8 @@ VideoFx                            g
 AddToPlaylist                      A
 QueueUndoClear                     CTRL+SHIFT+Z
 QueueToPlaylist                    CTRL+SHIFT+U
-VideoFxBack                        h
+)WIZ",
+R"WIZ(VideoFxBack                        h
 BulkAdd                            G
 StyleOptions                       S
 VideoFetch                         ALT+V

@@ -70,6 +70,16 @@ const std::vector<SetLine>& settings_layout(const SettingsView& v, int tab) {
         {false, kSidUpdateCheck, "Update Notice"},
         {false, kSidCheckUpdate, "Check Update"},
         {true, -1, ""},
+        {true, -1, "YT-DLP"},   // the arguments of the yt-dlp commands, the update, and "all back to default" (which explains the matter)
+        {false, kSidYtAndroid, "Android Client"},
+        {false, kSidYtIpv4, "Force IPv4"},
+        {false, kSidYtFormat, "Force Audio Format"},
+        {false, kSidYtRetry, "Retry With Defaults"},
+        {false, kSidYtCookies, "Cookies From Browser"},
+        {false, kSidYtReset, "Set All Back To Default"},
+        {false, kSidYtUpdate, "Update yt-dlp"},
+        {false, kSidYtNightly, "Nightly Builds"},
+        {true, -1, ""},
         {true, -1, "SCROBBLING"},   // Last.fm / ListenBrainz: [ENTER] opens the SCROBBLING overlay (connect, disconnect)
         {false, kSidScrobbleLastfm, "Last.fm"},
         {false, kSidScrobbleLb, "ListenBrainz"},

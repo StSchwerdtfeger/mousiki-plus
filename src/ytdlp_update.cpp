@@ -312,6 +312,8 @@ Status compare(const fs::path& script, bool force) {
 
 void log_line(const std::string& line) { ConsoleLog::instance().log_basic("yt-dlp: " + line); }
 
+std::atomic<bool> g_nightly{false};
+
 // The update: ask yt-dlp to update itself; a copy that pip owns is updated with pip; every other owner gets a hint.
 Result run_update() {
     Result res;
@@ -323,8 +325,9 @@ Result run_update() {
         res.message = "yt-dlp was not found: nothing to update (setup.sh / setup.ps1 install it)";
         return res;
     }
-    log_line("update: running  " + command_text({prog, "-U"}));
-    const ProcResult up = run_capture({prog, "-U"}, /*merge_stderr=*/true);
+    const Args self_update = g_nightly.load() ? Args{prog, "--update-to", "nightly"} : Args{prog, "-U"};
+    log_line("update: running  " + command_text(self_update));
+    const ProcResult up = run_capture(self_update, /*merge_stderr=*/true);
     res.after = installed_version(found, err);
     const bool changed = !res.after.empty() && !res.before.empty() && res.after != res.before;
     const Reading rd = read_update_output(up.out);
@@ -355,7 +358,9 @@ Result run_update() {
                 res.message = "this yt-dlp was installed with pip, but Python 3 was not found: python -m pip install --user --upgrade yt-dlp";
                 return res;
             }
-            for (const char* a : {"-m", "pip", "install", "--user", "--upgrade", "yt-dlp"}) pip.push_back(a);
+            for (const char* a : {"-m", "pip", "install", "--user", "--upgrade"}) pip.push_back(a);
+            if (g_nightly.load()) pip.push_back("--pre");
+            pip.push_back("yt-dlp");
             log_line("update: running  " + command_text(pip));
             const ProcResult pr = run_capture(pip, /*merge_stderr=*/true);
             res.after = installed_version(found, err);
@@ -385,6 +390,8 @@ Result run_update() {
 }
 
 } // namespace
+
+void set_nightly(bool on) { g_nightly = on; }
 
 void start(const fs::path& script) {
     if (g_started.exchange(true)) return;

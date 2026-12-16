@@ -3,6 +3,7 @@
 // this one, grouped by topic.
 #include "mem_trim.h"
 #include "app.h"
+#include "ytdlp_options.h"
 #include "native_duration.h"
 #include "file_prints.h"
 #include "corners.h"
@@ -713,6 +714,7 @@ App::App(Settings* shared, bool audiobook) : audiobook_(audiobook), settings_(sh
     history_.set_dir(settings_.history_path);
     history_.load(); // listening history: a missing/corrupt file is not fatal (see HistoryStore::load)
     set_emoji_mode(settings_.emoji_mode);
+    ytdlp_opts::set(settings_.ytdlp_android, settings_.ytdlp_ipv4, settings_.ytdlp_format, settings_.ytdlp_retry, settings_.ytdlp_cookies);
     player_.set_stereo(settings_.stereo);
     player_.set_pause_fade(settings_.pause_fade);
     apply_fade_options();
@@ -1350,6 +1352,7 @@ void App::run_tick() {
     borrow_video_tags();
     poll_pending_row_meta_tags();
     poll_pending_meta_fetch(); // AcoustID results -> pending edits
+    ytdlp_opts::set(settings_.ytdlp_android, settings_.ytdlp_ipv4, settings_.ytdlp_format, settings_.ytdlp_retry, settings_.ytdlp_cookies);
     meta_resume_fetch(); // (once: a fetch that was running when Mousiki closed goes on)
     poll_export_job(); // the playlist export copy: progress, result, and the jobs of the last run (once)
     poll_cover_fetch(); // the cover fetch overlay: index, fetch list

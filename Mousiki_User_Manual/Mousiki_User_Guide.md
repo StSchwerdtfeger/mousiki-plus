@@ -2544,6 +2544,22 @@ With the default thin borders, **three panes I** looks like this:
 | Media Keys | true, false | Default **true**. **Windows:** the media pop-up of the volume flyout / lock screen and the media keys. **Linux:** Mousiki appears in the desktop's media widgets (MPRIS: the volume pop-up, a panel applet, the lock screen, `playerctl`) and its media keys, headphone buttons and sliders control it. **macOS:** Now Playing and the media keys. See [System media controls](#system-media-controls-media-keys-and-now-playing-windows-linux-macos). Read at the next start; player and radio. (`MediaKeys=`) |
 
 
+**YT-DLP** (music player only)
+
+YouTube changes, every few weeks, what it hands out to each kind of client (audio only through its new SABR streaming, a demand to sign in to prove you are no bot, or nothing but storyboard pictures), and the same command can work on one computer and fail on another. These rows let you take an argument out of the yt-dlp commands Mousiki starts, or add one. The defaults are what Mousiki always did and work for most people. A failed download shows its yt-dlp error in the status line and the console log (`t`).
+
+| Setting | Values | What it does |
+|---|---|---|
+| Android Client | true, false | Default **true**: YouTube audio downloads and searches ask yt-dlp for the *android* client (`--extractor-args youtube:player_client=android;player_skip=webpage,configs,js`): fast, and it needs no JavaScript runtime. **false**: yt-dlp chooses its clients itself. Try *false* when a download fails with *Requested format is not available*. (`YtDlpAndroidClient=`) |
+| Force IPv4 | true, false | Default **true**: yt-dlp is started with `-4` (searches, audio and video downloads), because some IPv6 routes are slow or blocked. **false**: it may use IPv6. (`YtDlpForceIpv4=`) |
+| Force Audio Format | true, false | Default **true**: audio downloads ask for `-f bestaudio/best` (saved as Opus). **false**: yt-dlp picks the format itself and only takes the audio out of it, like a plain `yt-dlp -x <link>`. (`YtDlpForceFormat=`) |
+| Retry With Defaults | true, false | Default **true**: a download that failed is tried again, up to twice: the 2nd try with yt-dlp's own clients (no `-4`, no android client), the 3rd also without the forced format. The first that works wins; the console log shows every try. **false**: one try. (`YtDlpRetry=`) |
+| Cookies From Browser | off, firefox, chrome, chromium, edge, brave, safari | Default **off**. A browser: yt-dlp reads that browser's YouTube cookies (`--cookies-from-browser`), which helps against *Sign in to confirm you're not a bot*. Mousiki never reads the cookies itself, yt-dlp does, from the browser's files; log in to YouTube in that browser first. The browser may ask for permission (macOS: Keychain), Safari needs full disk access for the terminal, a running Chrome / Edge can lock its cookies on Windows. Cookies do not fix the SABR problem. (`YtDlpCookies=`: 0 = off, 1 firefox, 2 chrome, 3 chromium, 4 edge, 5 brave, 6 safari) |
+| Set All Back To Default | `[ENTER] reset` | Puts the five switches above and *Nightly Builds* back to their defaults. Its description in Settings explains the matter: the exact command Mousiki starts by default, how the retry works, and why YouTube downloads break. |
+| Update yt-dlp | `[ENTER] update` | Updates yt-dlp now, like the command line's `update yt-dlp`: a copy that was downloaded as a program file updates itself (`yt-dlp -U`), a pip copy is updated with pip. A copy that belongs to a package manager (Homebrew, apt, winget, scoop ...) is never touched: the answer names the command to use. Nothing runs as administrator. The result shows in the status line and the console log. While it runs the row reads *updating ...*. |
+| Nightly Builds | true, false | Default **false**: *Update yt-dlp* installs the stable release. **true**: it installs the nightly build (`yt-dlp --update-to nightly`, with pip `--pre`), which gets fixes for YouTube changes days or weeks before the stable release; nightlies are less tested. (`YtDlpNightly=`) |
+
+
 **SCROBBLING** (music player only)
 
 | Setting | Values | What it does |

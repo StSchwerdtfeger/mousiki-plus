@@ -75,6 +75,8 @@ bool check_now(const std::filesystem::path& script);
 bool take_check(Status& out);
 // `update yt-dlp`. false when a check or an update is already running.
 bool update_now();
+// Nightly builds on / off for the next update_now() (Settings -> GENERAL -> YT-DLP -> Nightly Builds).
+void set_nightly(bool on);
 bool take_update(Result& out);
 bool busy();
 

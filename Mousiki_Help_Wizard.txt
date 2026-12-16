@@ -2241,6 +2241,25 @@ marquee.
                                                   keys control Mousiki. Has not been tested well for every
                                                   OS. Feel free to report issues on Github!
 
+[YT-DLP:][[Header]]
+[Android Client:][[Legend]]                                   on (default): YouTube downloads ask yt-dlp for the
+                                                  android client; off: yt-dlp chooses its clients.
+[Force IPv4:][[Legend]]                                       on (default): yt-dlp starts with -4 (IPv4 only).
+[Force Audio Format:][[Legend]]                               on (default): audio downloads ask for -f bestaudio/best;
+                                                  off: yt-dlp picks the format itself.
+[Retry With Defaults:][[Legend]]                              on (default): a failed download is tried again with
+                                                  yt-dlp's own clients, then without the forced format.
+[Cookies From Browser:][[Legend]]                             off (default) or a browser: yt-dlp reads its YouTube
+                                                  cookies (helps against "Sign in to confirm you're not a
+                                                  bot"). Mousiki never reads them itself.
+[Set All Back To Default:][[Legend]]                          [ENTER] resets these rows. Its description explains the
+                                                  command Mousiki starts and why YouTube downloads break
+                                                  every few weeks (a newer yt-dlp is the usual fix).
+[Update yt-dlp:][[Legend]]                                    [ENTER] updates yt-dlp now (program file: itself, pip: pip;
+                                                  a package manager's copy is never touched).
+[Nightly Builds:][[Legend]]                                   on: Update yt-dlp installs the nightly build, which gets
+                                                  YouTube fixes before the stable release.
+
 [SCROBBLING:][[Header]]
 [Last.fm:][[Legend]]                                          [ENTER] opens the SCROBBLING overlay (music player):
                                                   connect your Last.fm account in the browser (no
@@ -4065,6 +4084,12 @@ LowResourceMode                    false
 RateCap96                          true
 PauseFade                          true
 AutoPlay                           false
+YtDlpAndroidClient                 true
+YtDlpForceIpv4                     true
+YtDlpForceFormat                   true
+YtDlpRetry                         true
+YtDlpCookies                       0
+YtDlpNightly                       false
 Gapless                            off
 PauseSphere                        false
 MediaKeys                          true

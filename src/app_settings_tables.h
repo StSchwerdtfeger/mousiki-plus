@@ -221,6 +221,14 @@ enum SetId {
     kSidChDither,
     kSidChWinRes,
     kSidScrobbleLastfm,
+    kSidYtAndroid, // YT-DLP (GENERAL): one switch per argument of the yt-dlp commands (ytdlp_options.h)
+    kSidYtIpv4,
+    kSidYtFormat,
+    kSidYtRetry,
+    kSidYtCookies,
+    kSidYtReset,  // [ENTER] sets the YT-DLP rows back to their defaults (an action row)
+    kSidYtUpdate, // [ENTER] updates yt-dlp now (an action row)
+    kSidYtNightly,
     kSidScrobbleLb, // SCROBBLING (GENERAL, music player): [ENTER] opens the SCROBBLING overlay (scrobble_overlay.h)
 };
 // Which rows the GENERAL and ANIMA/VIZ tabs list -- part of the App that shows them (App::sscreen_.view), passed to every function

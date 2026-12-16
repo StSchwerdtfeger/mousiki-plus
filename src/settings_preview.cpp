@@ -245,6 +245,42 @@ std::string pv_desc(int id, const Settings& s) {
         case kSidUseTermSettings:
             return "true: Mousiki leaves the terminal as it is. Terminal Size and Full Screen are ignored (they keep their values).\nfalse: Mousiki sets the "
                    "window to Terminal Size / Full Screen at the start.";
+        case kSidYtAndroid:
+            return "on (default): YouTube audio downloads ask yt-dlp for the \"android\" client (--extractor-args youtube:player_client=android;player_skip="
+                   "webpage,configs,js). It is fast and needs no JavaScript runtime.\noff: yt-dlp chooses its clients itself. Try off when a download fails "
+                   "with \"Requested format is not available\" (YouTube changes what each client gets every few weeks).";
+        case kSidYtIpv4:
+            return "on (default): yt-dlp is started with -4, so it uses IPv4 only (searches, audio and video downloads). Some IPv6 routes are slow or "
+                   "blocked.\n"
+                   "off: yt-dlp may use IPv6. Try off when downloads stall on a network that has IPv6 but no good IPv4 route.";
+        case kSidYtFormat:
+            return "on (default): audio downloads ask for -f bestaudio/best, the best audio stream (or the best file when there is none), saved as Opus.\noff: "
+                   "yt-dlp picks the format itself and only takes the audio out of it. A plain `yt-dlp -x <link>` works like that.";
+        case kSidYtRetry:
+            return "on (default): a download that failed is tried again, up to twice: 2nd try with yt-dlp's own clients (no -4, no android client), 3rd try "
+                   "also without the forced format. The first that works wins; the log shows every try.\noff: one try per download.";
+        case kSidYtCookies:
+            return "off (default): yt-dlp starts without cookies.\nA browser: yt-dlp reads that browser's YouTube cookies (--cookies-from-browser), which "
+                   "helps when YouTube says \"Sign in to confirm you're not a bot\". Mousiki never reads the cookies itself; yt-dlp does, from your browser's "
+                   "files. Log in to YouTube in that browser first. The browser may ask for permission (macOS: Keychain); Safari needs full disk access for "
+                   "the terminal; a running Chrome / Edge may lock its cookies on Windows.";
+        case kSidYtReset:
+            return "[ENTER] puts the five switches above and Nightly Builds back to their defaults.\n\nHow Mousiki starts yt-dlp by default: for a YouTube "
+                   "song it runs  yt-dlp -4 --no-warnings --extractor-args youtube:player_client=android;player_skip=webpage,configs,js -x -f bestaudio/best "
+                   "--audio-format opus -o <cache file> <link> . If that fails, it tries again with yt-dlp's own clients (no -4, no extractor arguments), "
+                   "and once more without -f, like a plain  yt-dlp -x <link> . No cookies are used.\n\nThe issue: YouTube is not a fixed service. Every few "
+                   "weeks it changes what it hands out to each kind of client: audio only over its new SABR streaming, a demand to sign in to prove you are no "
+                   "bot, or nothing but storyboard pictures. yt-dlp follows with updates, so the usual fix is a newer yt-dlp (Update yt-dlp below; nightly "
+                   "builds get fixes first). What fails also depends on your network, country and computer: a command that works on one machine can fail on "
+                   "another. These switches let you take an argument out when it is what fails; the defaults are what works for most people.";
+        case kSidYtUpdate:
+            return "[ENTER] updates yt-dlp now: a copy that was downloaded as a program file updates itself (yt-dlp -U), a pip copy is updated with pip. A "
+                   "copy "
+                   "that belongs to a package manager (Homebrew, apt, winget, scoop ...) is never touched: the answer names the command to use. Nothing runs "
+                   "as administrator. The result shows in the status line and the console log. The same as the command line's `update yt-dlp`.";
+        case kSidYtNightly:
+            return "off (default): Update yt-dlp installs the stable release.\non: it installs the nightly build (yt-dlp --update-to nightly), which gets "
+                   "fixes for YouTube changes days or weeks before the stable release. Nightlies are less tested. Package-manager installs ignore this.";
         case kSidScrobbleLastfm:
             return "Tells Last.fm what you listened to (scrobbling). [ENTER] opens the SCROBBLING overlay: the Last.fm page opens in your browser, you log "
                    "in THERE and allow Mousiki -- no password is typed into Mousiki. A track counts when half of it or 4 minutes were heard (longer than "

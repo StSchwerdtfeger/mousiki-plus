@@ -485,6 +485,10 @@ std::vector<std::string> App::build_milkdrop_menu_panel(bool fill) const {
             const bool mine = md_track_has(i, md_trk_);
             const std::string dv = milkdrop_row_value(i, nullptr);
             val = mine ? milkdrop_row_value(i, &md_trk_) : dv;
+            if (i == kMdPreset) { // (the preset that is shown NOW: [N] / [B] step on from the pinned one, the pinned name would not change)
+                val = dv;
+                if (mine && Milkdrop::instance().preset_path() == md_trk_.preset) val += "  (this track's)";
+            }
             if (i == kMdLock) { // (the lock is what the visuals do right now; the default is the setting)
                 const bool locked = Milkdrop::instance().locked();
                 val = locked ? "on" : "off";
@@ -885,6 +889,9 @@ void App::milkdrop_menu_adjust(int row, int dir) {
             milkdrop_pic_key_.clear();
             status_line_ =
                 settings_.milkdrop_fixed_colors ? "milkdrop: the fixed 256 colours (Sixel)" : "milkdrop: the colours taken from each picture (Sixel)";
+            if (!(gfxs_.proto == GfxProto::Sixel || (gfxs_.proto == GfxProto::Kitty && video_res_for() <= 0)))
+                status_line_ += " -- no effect in this terminal: it draws the pictures in true colour (or as characters), only Sixel and Kitty at standard "
+                                "resolution use a palette";
             break;
         case kMdName: settings_.milkdrop_show_name = !settings_.milkdrop_show_name; break;
         case kMdView: milkdrop_auto_set(!settings_.milkdrop_auto); break;

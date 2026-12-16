@@ -3,6 +3,7 @@
 #include "online_source.h"
 #include "process_util.h"
 #include "tiny_json.h"
+#include "ytdlp_options.h"
 #include "utf8_util.h"
 #include <cctype>
 #include <sstream>
@@ -39,8 +40,8 @@ static std::vector<OnlineResult> parse_json_lines(const std::string& out) {
 static std::vector<OnlineResult> search_via_ytdlp(const std::string& query, int count) {
     // The query is user-typed text. It is passed as one argument, so no shell
     // ever sees it: `cost $5` or `"Heroes" (live)` is searched exactly as typed.
-    ProcResult r = run_capture({"yt-dlp", "-4", "--no-warnings", "--match-filters", "categories *= 'Music' & duration >= 90", "--flat-playlist", "-j",
-                                "ytsearch" + std::to_string(count) + ":" + query});
+    ProcResult r = run_capture(ytdlp_opts::command({"--no-warnings", "--match-filters", "categories *= 'Music' & duration >= 90", "--flat-playlist", "-j",
+                                                    "ytsearch" + std::to_string(count) + ":" + query}));
     return parse_json_lines(r.out);
 }
 
@@ -66,7 +67,8 @@ std::vector<OnlineResult> OnlineSource::search(const std::string& query, int cou
 }
 
 std::vector<OnlineResult> OnlineSource::search_videos(const std::string& query, int count) {
-    ProcResult r = run_capture({"yt-dlp", "-4", "--no-warnings", "--ignore-errors", "--flat-playlist", "-j", "ytsearch" + std::to_string(count) + ":" + query});
+    ProcResult r =
+        run_capture(ytdlp_opts::command({"--no-warnings", "--ignore-errors", "--flat-playlist", "-j", "ytsearch" + std::to_string(count) + ":" + query}));
     return parse_json_lines(r.out);
 }
 
@@ -160,7 +162,7 @@ std::vector<OnlineResult> OnlineSource::list_playlist(const std::string& url, st
     // approach as search() above. Works for a playlist URL (many
     // entries) and degrades gracefully to a single entry for a plain
     // video URL.
-    ProcResult r = run_capture({"yt-dlp", "-4", "--no-warnings", "--flat-playlist", "-j", trimmed});
+    ProcResult r = run_capture(ytdlp_opts::command({"--no-warnings", "--flat-playlist", "-j", trimmed}));
     if (!r.ok() || r.out.empty()) {
         if (error_out) *error_out = "yt-dlp couldn't list that link (exit " + std::to_string(r.exit_code) + ")";
         return results;

@@ -568,6 +568,9 @@ struct Settings : VizPrefs {
     // Auto-Play (GENERAL -> AUDIO): false (the default) = when the music player starts, the track it opens with (the restored session or the
     // first of the library) is loaded and stands paused at its place; the play / pause key (p) starts it. true = it starts playing at once. config.txt: AutoPlay=.
     bool auto_play = false;
+    // YT-DLP (GENERAL): the arguments of the yt-dlp commands Mousiki starts (ytdlp_options.h). The defaults are what Mousiki always did.
+    bool ytdlp_android = true, ytdlp_ipv4 = true, ytdlp_format = true, ytdlp_retry = true, ytdlp_nightly = false;
+    int ytdlp_cookies = 0; // 0 = none, 1.. = the browser whose cookies yt-dlp reads (firefox, chrome, chromium, edge, brave, safari)
     // Pause Sphere (ANIMA/VIZ -> SPHERE): true = the sphere stops turning while the track is paused; false (the default) = it goes on
     // turning (at the full frame rate: Reduce Motion When Paused leaves a turning sphere alone). config.txt: PauseSphere=.
     bool pause_sphere = false;

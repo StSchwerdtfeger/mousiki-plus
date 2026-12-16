@@ -5,6 +5,7 @@
 // Search and download run in the background (yt-dlp); the overlay can be closed while a download runs.
 #include "app.h"
 #include "durable_file.h"
+#include "ytdlp_options.h"
 #include "app_state_vf.h"
 #include "app_state_vs.h"
 #include "app_state_vm.h"
@@ -72,25 +73,11 @@ std::string App::video_search_default_query() const {
 // The yt-dlp command for a download (a function of its own: tested without a network).
 std::vector<std::string> video_download_args(const std::string& id, const fs::path& dir, const std::string& base_name, int max_height) {
     const std::string h = std::to_string(std::clamp(max_height, 144, 2160));
-    return {"yt-dlp",
-            "-4",
-            "--no-warnings",
-            "--no-playlist",
-            "--newline",
-            "--progress",
-            "--encoding",
-            "utf-8",
-            "-f",
-            "bv*[height<=" + h + "]+ba/b[height<=" + h + "]/b",
-            "--merge-output-format",
-            "mp4",
-            "--progress-template",
-            "download:PCT %(progress._percent_str)s",
-            "--print",
-            "after_move:FILE:%(filepath)s",
-            "-o",
-            ytdlp_template_literal(path_utf8(dir / path_from_utf8(base_name))) + ".%(ext)s",
-            "https://www.youtube.com/watch?v=" + id};
+    std::vector<std::string> args = ytdlp_opts::command(
+        {"--no-warnings", "--no-playlist", "--newline", "--progress", "--encoding", "utf-8", "-f", "bv*[height<=" + h + "]+ba/b[height<=" + h + "]/b",
+         "--merge-output-format", "mp4", "--progress-template", "download:PCT %(progress._percent_str)s", "--print", "after_move:FILE:%(filepath)s", "-o",
+         ytdlp_template_literal(path_utf8(dir / path_from_utf8(base_name))) + ".%(ext)s", "https://www.youtube.com/watch?v=" + id});
+    return args;
 }
 
 void App::VsState::video_search_start() {

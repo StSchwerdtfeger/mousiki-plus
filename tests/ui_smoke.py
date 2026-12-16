@@ -7585,6 +7585,61 @@ def milkdrop_menu_flow(binary, root, scripts):
         sess.kill()
 
 
+def settings_ytdlp_rows(binary, root, scripts):
+    """Settings -> GENERAL -> YT-DLP: the rows exist, RIGHT switches Force IPv4 off, Set All Back To Default (ENTER) puts it back to true."""
+    home = os.path.join(root, "ytd_home")
+    lib = os.path.join(root, "ytd_music")
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    make_wav(os.path.join(lib, "Alpha Song.wav"), 30)
+    with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\n" % lib)
+    sess = Session(binary, home, scripts, {}, quiet_stderr=True)
+    try:
+        for _ in range(30):
+            sess.pump(0.5)
+            if "HELP WIZARD" in sess.text():
+                break
+        sess.send(b"\x1b", 0.6)
+        sess.send(b"\x1b", 1.0)
+        for _ in range(20):
+            sess.pump(0.5)
+            if "Alpha Song" in sess.text():
+                break
+        sess.send("s", 1.5)
+        sess.send(b"\t", 0.6)
+
+        def find(label):
+            for line in sess.screen.display:
+                if label in line and "Preview:" not in line:
+                    return line
+            return ""
+
+        def down_to(label):
+            for _ in range(90):
+                if "\u2194" in find(label) or "[ENTER]" in find(label) and label in find(label) and "\u2194" in find(label):
+                    return True
+                sess.send(b"\x1b[B", 0.12)
+            return False
+
+        check(down_to("Force IPv4"), "yt-dlp rows: Force IPv4 is reachable in GENERAL")
+        sess.pump(0.4)
+        check("true" in find("Force IPv4"), "yt-dlp rows: Force IPv4 is true by default: %r" % find("Force IPv4"))
+        sess.send(b"\x1b[C", 0.6)
+        check("false" in find("Force IPv4"), "yt-dlp rows: RIGHT switches Force IPv4 off: %r" % find("Force IPv4"))
+        for _ in range(4):   # Force Audio Format, Retry With Defaults, Cookies From Browser, Set All Back To Default
+            sess.send(b"\x1b[B", 0.2)
+        sess.pump(0.6)
+        check("SABR" in sess.text() or "storyboard" in sess.text(), "yt-dlp rows: the description of Set All Back To Default explains the issue")
+        sess.send(b"\r", 0.8)
+        for _ in range(4):
+            sess.send(b"\x1b[A", 0.2)
+        sess.pump(0.4)
+        check("true" in find("Force IPv4"), "yt-dlp rows: ENTER on Set All Back To Default brings Force IPv4 back to true: %r" % find("Force IPv4"))
+    finally:
+        sess.kill()
+
+
 def settings_cli_row(binary, root, scripts):
     """Settings -> GENERAL: the category CLI / REMOTE / UPDATES with the row CLI Scripts (ENTER opens the script overlay, ESC returns) and
     the Pause Fade row in AUDIO."""
@@ -8863,6 +8918,8 @@ def run_scenario(name, binary, root, scripts):
         search_wav_tags(binary, root, scripts)
     elif name == "cli_commands":
         cli_commands(binary, root, scripts)
+    elif name == "settings_ytdlp_rows":
+        settings_ytdlp_rows(binary, root, scripts)
     elif name == "settings_cli_row":
         settings_cli_row(binary, root, scripts)
     elif name == "sleep_timer_overlay":
@@ -10283,7 +10340,7 @@ def themes_and_paths(binary, root, scripts):
 
 
 SCENARIOS = ["book_notes_and_marks", "book_chapters_and_tags", "library_report_and_history", "creator_and_convert", "radio_menus_and_settings", "cover_fetch_offline", "radio_overlays_and_keys", "scope_spectro_windows", "playlist_export_import", "queue_playlist_and_menus", "themes_and_paths", "cover_look_keys", "cover_options_flow", "milkdrop_menu_flow", "video_settings_menu", "meta_style_overlay", "meta_editor_flow", "playlist_editor_flow", "sleep_timer_overlay", "equalizer_presets", "narrow80", "narrow100", "main", "read_lyrics_play", "karaoke_timing", "book_speed_and_devices", "paging_and_translit_row",
-             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "export_resume", "folder_overlay_queue", "queue_search_colors", "queue_marquee", "info_row", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "chladni_views", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "ctrl_up_down_edges", "video_full_lyrics_stops", "index_width_big_library", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch", "scrobbling_overlay", "cli_scroll_no_clear"]
+             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "export_resume", "folder_overlay_queue", "queue_search_colors", "queue_marquee", "info_row", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "settings_ytdlp_rows", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "chladni_views", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "ctrl_up_down_edges", "video_full_lyrics_stops", "index_width_big_library", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch", "scrobbling_overlay", "cli_scroll_no_clear"]
 
 
 def main():

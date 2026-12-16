@@ -1290,6 +1290,29 @@ const SimpleSetting kSimpleSettings[] = {
     SIMPLE_FLAG("AutoPlay", nullptr, auto_play,
                 "\n## true , false (default false) -- false: when the music player starts, the track it opens with (the restored session or the first track of "
                 "the library) is loaded and stands paused; the play / pause key (p) starts it. true: it starts playing at once\n"),
+    SIMPLE_FLAG(
+        "YtDlpAndroidClient", nullptr, ytdlp_android,
+        "\n## true , false (default true) -- Settings -> GENERAL -> YT-DLP: true = YouTube downloads ask for the \"android\" client "
+        "(--extractor-args youtube:player_client=android;player_skip=webpage,configs,js): fast, and it needs no JavaScript runtime. YouTube changes what "
+        "that client gets from time to time; false = yt-dlp chooses its clients itself\n"),
+    SIMPLE_FLAG(
+        "YtDlpForceIpv4", nullptr, ytdlp_ipv4,
+        "\n## true , false (default true) -- true = yt-dlp is started with -4 (IPv4 only: some IPv6 routes are slow or blocked). false = it may use IPv6\n"),
+    SIMPLE_FLAG(
+        "YtDlpForceFormat", nullptr, ytdlp_format,
+        "\n## true , false (default true) -- true = audio downloads ask for -f bestaudio/best. false = yt-dlp picks the format itself (then -x takes the "
+        "audio out of it)\n"),
+    SIMPLE_FLAG(
+        "YtDlpRetry", nullptr, ytdlp_retry,
+        "\n## true , false (default true) -- true = a download that failed is tried again, first with yt-dlp's own clients (no -4, no android client), then "
+        "also without the forced format. false = one try only\n"),
+    SIMPLE_NUM("YtDlpCookies", nullptr, ytdlp_cookies, 0, 6,
+               "\n## 0 - 6 (default 0 = off; 1 firefox, 2 chrome, 3 chromium, 4 edge, 5 brave, 6 safari) -- yt-dlp reads the YouTube cookies of that browser "
+               "(--cookies-from-browser). Helps when YouTube asks to sign in to prove you are no bot. Mousiki never reads the cookies itself; yt-dlp does\n"),
+    SIMPLE_FLAG(
+        "YtDlpNightly", nullptr, ytdlp_nightly,
+        "\n## true , false (default false) -- true = Settings -> GENERAL -> YT-DLP -> Update yt-dlp installs the nightly build (yt-dlp --update-to nightly), "
+        "which gets YouTube fixes days before the stable release. false = the stable release\n"),
     SIMPLE_FLAG("ReduceMotionUnfocused", nullptr, reduce_motion_unfocused,
                 "\n## true , false (default false) -- true: when the terminal window has lost the keyboard focus (you are in another window) and nothing was "
                 "touched for the ReduceMotionDelay, the screen is redrawn only about 10 times a second (4 when nothing moves) even while a track plays; "
@@ -4237,6 +4260,12 @@ static void write_settings_body(std::ostream& out, const Settings& s) {
     write_simple_setting(out, s, "RateCap96");
     write_simple_setting(out, s, "PauseFade");
     write_simple_setting(out, s, "AutoPlay");
+    write_simple_setting(out, s, "YtDlpAndroidClient");
+    write_simple_setting(out, s, "YtDlpForceIpv4");
+    write_simple_setting(out, s, "YtDlpForceFormat");
+    write_simple_setting(out, s, "YtDlpRetry");
+    write_simple_setting(out, s, "YtDlpCookies");
+    write_simple_setting(out, s, "YtDlpNightly");
     write_custom_setting(out, s, "Gapless");
     write_simple_setting(out, s, "PauseSphere");
     write_simple_setting(out, s, "MediaKeys");

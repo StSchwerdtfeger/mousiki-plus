@@ -4,6 +4,7 @@
 #include <vector>
 #include "path_utf8.h"
 #include "process_util.h"
+#include "ytdlp_options.h"
 #include <sstream>
 
 namespace mousiki {
@@ -20,6 +21,19 @@ bool valid_track_url(const std::string& url) {
     for (unsigned char c : url)
         if (c <= 32 || c == 127) return false;   // no spaces / control characters
     return true;
+}
+
+// The options of one audio download, as the YT-DLP switches of the settings want them (ytdlp_options.h).
+static std::vector<std::string> audio_download_options(const fs::path& cached) {
+    std::vector<std::string> o = ytdlp_opts::ipv4_args();
+    o.push_back("--no-warnings");
+    for (const std::string& x : ytdlp_opts::android_args()) o.push_back(x);
+    for (const std::string& x : ytdlp_opts::cookie_args()) o.push_back(x);
+    o.push_back("-x");
+    for (const std::string& x : ytdlp_opts::format_args()) o.push_back(x);
+    for (const char* x : {"--audio-format", "opus", "--audio-quality", "0", "-o"}) o.push_back(x);
+    o.push_back(ytdlp_template_literal(path_utf8(cached.parent_path() / cached.stem())) + ".%(ext)s");
+    return o;
 }
 
 // One download of the best audio into <stem>.<ext>: the address goes last, after `--` (so it can never be read as an option).
@@ -43,7 +57,11 @@ static ProcResult yt_dlp_download(const std::vector<std::string>& options, const
         }
         return v;
     };
-    const std::vector<std::vector<std::string>> tries = {options, without(true, true, false), without(true, true, true)};
+    std::vector<std::vector<std::string>> tries = {options};
+    if (ytdlp_opts::state().retry.load()) {
+        tries.push_back(without(true, true, false));
+        tries.push_back(without(true, true, true));
+    }
     ProcResult first;
     std::string log;
     for (size_t n = 0; n < tries.size(); ++n) {
@@ -65,9 +83,13 @@ static ProcResult yt_dlp_download(const std::vector<std::string>& options, const
 // yt-dlp --print "%(title)s\t%(artist,uploader)s" "ytsearch1:QUERY"
 // gives us a title before we commit to a deterministic cache filename.
 static bool probe_title(const std::string& query, std::string& id, std::string& title, std::string& artist) {
-    ProcResult r =
-        run_capture({"yt-dlp", "-4", "--no-warnings", "--extractor-args", "youtube:player_client=android;player_skip=webpage,configs,js", "--match-filters",
-                     "categories *= 'Music' & duration >= 90", "--flat-playlist", "--print", "%(id)s\t%(title)s\t%(uploader)s", "ytsearch10:" + query});
+    std::vector<std::string> rest = {"--no-warnings"};
+    for (const std::string& x : ytdlp_opts::android_args()) rest.push_back(x);
+    for (const std::string& x : ytdlp_opts::cookie_args()) rest.push_back(x);
+    for (const char* x : {"--match-filters", "categories *= 'Music' & duration >= 90", "--flat-playlist", "--print", "%(id)s\t%(title)s\t%(uploader)s"})
+        rest.push_back(x);
+    rest.push_back("ytsearch10:" + query);
+    ProcResult r = run_capture(ytdlp_opts::command(rest));
     if (!r.ok() || r.out.empty()) return false;
 
     // First line only (in case yt-dlp prints extra diagnostics).
@@ -113,10 +135,7 @@ std::optional<SongResult> YoutubeSource::resolve(const std::string& query, std::
         return std::nullopt;
     }
     const std::string url = "https://www.youtube.com/watch?v=" + id;
-    ProcResult r = yt_dlp_download({"-4", "--no-warnings", "--extractor-args", "youtube:player_client=android;player_skip=webpage,configs,js", "-x", "-f",
-                                    "bestaudio/best", "--audio-format", "opus", "--audio-quality", "0", "-o",
-                                    ytdlp_template_literal(path_utf8(cached.parent_path() / cached.stem())) + ".%(ext)s"},
-                                   url);
+    ProcResult r = yt_dlp_download(audio_download_options(cached), url);
 
     if (!cache_.is_cached(key, "opus")) {
         if (error_out) *error_out = "yt-dlp download failed:\n" + r.out;
@@ -191,10 +210,7 @@ std::optional<SongResult> YoutubeSource::resolve_by_id(const std::string& video_
         }
     }
     const std::string url = "https://www.youtube.com/watch?v=" + video_id;
-    ProcResult r = yt_dlp_download({"-4", "--no-warnings", "--extractor-args", "youtube:player_client=android;player_skip=webpage,configs,js", "-x", "-f",
-                                    "bestaudio/best", "--audio-format", "opus", "--audio-quality", "0", "-o",
-                                    ytdlp_template_literal(path_utf8(cached.parent_path() / cached.stem())) + ".%(ext)s"},
-                                   url);
+    ProcResult r = yt_dlp_download(audio_download_options(cached), url);
 
     if (!cache_.is_cached(key, "opus")) {
         if (error_out) *error_out = "yt-dlp download failed:\n" + r.out;

@@ -12,6 +12,7 @@
 // there. Adding a switch, a pick or a percentage = one entry here plus its line in the layout (app_settings_tables.cpp).
 // (tests: tests/test_settings_screen.cpp drives every row of both tabs.)
 #include "app.h"
+#include "ytdlp_options.h"
 
 #include <algorithm>
 #include <cctype>
@@ -108,6 +109,9 @@ const App::SettingsRowDef* App::settings_row_def(int wanted) {
     };
     // shared by several rows
     static const AfterFn redraw = [](App& a, bool) { a.force_redraw_ = true; };
+    static const AfterFn ytdlp_apply = [](App& a, bool) {
+        ytdlp_opts::set(a.settings_.ytdlp_android, a.settings_.ytdlp_ipv4, a.settings_.ytdlp_format, a.settings_.ytdlp_retry, a.settings_.ytdlp_cookies);
+    };
     static const AfterFn video_pic = [](App& a, bool) { a.video_pic_key_.clear(); };
     static const AfterFn milkdrop_pic = [](App& a, bool) { a.milkdrop_pic_key_.clear(); };
     static const AfterFn fades = [](App& a, bool) { a.apply_fade_options(); };
@@ -185,6 +189,43 @@ const App::SettingsRowDef* App::settings_row_def(int wanted) {
                     ? "auto-play: on -- the track the music player opens with starts playing at once (next start)"
                     : "auto-play: off -- the track the music player opens with stands paused at its place (the play / pause key (p) starts it; next start)";
             }),
+        // ---- YT-DLP: one switch per argument of the yt-dlp commands (ytdlp_options.h) ----
+        flag_row(kSidYtAndroid, "YtDlpAndroidClient", FLAG(ytdlp_android), ytdlp_apply,
+                 [](App& a, int, const std::string&) {
+                     a.status_line_ = a.settings_.ytdlp_android
+                         ? "android client: on -- YouTube downloads ask for the android client (--extractor-args youtube:player_client=android;...), as before"
+                         : "android client: off -- yt-dlp chooses its clients itself (slower, may need Deno / Node for the JavaScript of the page)";
+                 }),
+        flag_row(kSidYtIpv4, "YtDlpForceIpv4", FLAG(ytdlp_ipv4), ytdlp_apply,
+                 [](App& a, int, const std::string&) {
+                     a.status_line_ = a.settings_.ytdlp_ipv4 ? "force IPv4: on -- yt-dlp is started with -4 (searches, audio and video downloads)"
+                                                             : "force IPv4: off -- yt-dlp may use IPv6";
+                 }),
+        flag_row(kSidYtFormat, "YtDlpForceFormat", FLAG(ytdlp_format), ytdlp_apply,
+                 [](App& a, int, const std::string&) {
+                     a.status_line_ = a.settings_.ytdlp_format ? "force audio format: on -- audio downloads ask for -f bestaudio/best"
+                                                               : "force audio format: off -- yt-dlp picks the format itself, the audio is taken out of it";
+                 }),
+        flag_row(kSidYtRetry, "YtDlpRetry", FLAG(ytdlp_retry), ytdlp_apply,
+                 [](App& a, int, const std::string&) {
+                     a.status_line_ = a.settings_.ytdlp_retry
+                         ? "retry with defaults: on -- a failed download is tried again with yt-dlp's own clients, then without the forced format"
+                         : "retry with defaults: off -- one try per download";
+                 }),
+        choice_row(
+            kSidYtCookies, "YtDlpCookies", NUM(ytdlp_cookies), {"off", "firefox", "chrome", "chromium", "edge", "brave", "safari"}, {}, 0, 0, ytdlp_apply,
+            [](App& a, int, const std::string&) {
+                a.status_line_ = a.settings_.ytdlp_cookies == 0
+                    ? "cookies from browser: off -- yt-dlp starts without cookies"
+                    : std::string("cookies from browser: ") + ytdlp_opts::cookie_browser(a.settings_.ytdlp_cookies) +
+                        " -- yt-dlp reads that browser's YouTube cookies (the browser may ask for permission; Safari needs full disk access for the terminal)";
+            }),
+        flag_row(kSidYtNightly, "YtDlpNightly", FLAG(ytdlp_nightly), nullptr,
+                 [](App& a, int, const std::string&) {
+                     a.status_line_ = a.settings_.ytdlp_nightly
+                         ? "nightly builds: on -- Update yt-dlp installs the nightly build (YouTube fixes arrive days earlier)"
+                         : "nightly builds: off -- Update yt-dlp installs the stable release";
+                 }),
         flag_row(kSidPauseSphere, "PauseSphere", FLAG(pause_sphere), nullptr,
                  [](App& a, int, const std::string&) {
                      a.status_line_ = a.settings_.pause_sphere ? "pause sphere: on -- the sphere stops turning while the track is paused"
