@@ -226,7 +226,7 @@ enum SetId {
     kSidYtFormat,
     kSidYtRetry,
     kSidYtCookies,
-    kSidYtReset,  // [ENTER] sets the YT-DLP rows back to their defaults (an action row)
+    kSidYtReset, // [ENTER] sets the YT-DLP rows back to their defaults (an action row)
     kSidYtUpdate, // [ENTER] updates yt-dlp now (an action row)
     kSidYtNightly,
     kSidScrobbleLb, // SCROBBLING (GENERAL, music player): [ENTER] opens the SCROBBLING overlay (scrobble_overlay.h)
