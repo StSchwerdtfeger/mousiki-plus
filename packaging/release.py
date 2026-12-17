@@ -850,7 +850,6 @@ Delete this file to use the regular user-profile locations instead.
 
 
 FONTS_URL = "https://github.com/StSchwerdtfeger/mousiki-plus/tree/main/packaging/fonts"
-CASCADIA_RELEASES_URL = "https://github.com/microsoft/cascadia-code/releases"
 
 
 def install_notes(target):
@@ -1363,7 +1362,7 @@ Architecture: %s
 Installed-Size: %d
 Maintainer: Mousiki release toolkit <noreply@localhost>
 Depends: libc6, libstdc++6, python3, ffmpeg, curl, libasound2 | libasound2t64, libpulse0
-Recommends: pulseaudio-utils | pipewire-pulse, xclip | wl-clipboard, xdg-utils, libsdl2-2.0-0, fonts-cascadia-code, libegl1, libgl1
+Recommends: pulseaudio-utils | pipewire-pulse, xclip | wl-clipboard, xdg-utils, libsdl2-2.0-0, libegl1, libgl1
 Homepage: https://github.com/StSchwerdtfeger/mousiki-plus
 Description: Terminal music player and online radio (TUI)
  Mousiki plays local files and online sources (via the bundled yt-dlp) in the
@@ -1425,46 +1424,11 @@ def deps_macos(install):
             die("%s not found - this must run on macOS" % t)
 
 
-CASCADIA_VERSION = "2407.24"   # github.com/microsoft/cascadia-code releases; 'release.py pin' fixes the file and its SHA-256
-CASCADIA_ZIP = "CascadiaCode-%s.zip" % CASCADIA_VERSION
-CASCADIA_URL = "https://github.com/microsoft/cascadia-code/releases/download/v%s/%s" % (CASCADIA_VERSION, CASCADIA_ZIP)
-CASCADIA_LICENSE = HERE / "fonts" / "CascadiaCode-OFL.txt"   # SIL Open Font License 1.1, shipped next to the font
-
-
-def fetch_cascadia_mono(dl, a):
-    """Cascadia Mono (the font of the README pictures: full braille dots) as {file name: bytes}; {} when it cannot be had.
-    The variable font when the release has it, else the static Regular and Bold."""
-    try:
-        z = fetch_pinned(CASCADIA_ZIP, dl / CASCADIA_ZIP, a)
-        if z is None:
-            z = fetch(CASCADIA_URL, dl / CASCADIA_ZIP, a.refresh_tools, tries=2)
-    except DownloadFailed:   # (a SHA-256 mismatch stops the build)
-        warn("Cascadia Mono could not be downloaded - the app is built without the font")
-        return {}
-    out = {}
-    with zipfile.ZipFile(str(z)) as zf:
-        names = zf.namelist()
-        var = [n for n in names if n.lower().endswith("ttf/cascadiamono.ttf")]
-        pick = var or [n for n in names if n.lower().split("/")[-1] in ("cascadiamono-regular.ttf", "cascadiamono-bold.ttf")]
-        for n in pick:
-            out[n.split("/")[-1]] = zf.read(n)
-    if not out:
-        warn("Cascadia Mono not found in %s - the app is built without the font" % z.name)
-    return out
-
-
-# Mousiki.app/Contents/MacOS/Mousiki: copies the bundled font into ~/Library/Fonts once (per user, no password), then opens
-# Mousiki in a new Terminal window. Mousiki itself sets the font of that window (Mousiki Mono; terminal_font.cpp) and gives it back when it quits.
+# Mousiki.app/Contents/MacOS/Mousiki: opens Mousiki in a new Terminal window. Mousiki itself puts its font Mousiki Mono into ~/Library/Fonts
+# (terminal_font.cpp, once per user, no password), sets the font of that window and gives it back when it quits.
 MAC_APP_LAUNCHER = r"""#!/bin/sh
 CONTENTS="$(cd "$(dirname "$0")/.." && pwd)"
 RES="$CONTENTS/Resources"
-if [ -d "$RES/fonts" ]; then
-    mkdir -p "$HOME/Library/Fonts"
-    for f in "$RES"/fonts/*.ttf; do
-        [ -e "$f" ] || continue
-        [ -e "$HOME/Library/Fonts/$(basename "$f")" ] || cp "$f" "$HOME/Library/Fonts/" 2>/dev/null
-    done
-fi
 exec open -a Terminal "$RES/Mousiki.command"
 """
 
@@ -1538,8 +1502,8 @@ def mac_icon(src, res):
     return ok and (res / "mousiki.icns").is_file()
 
 
-def build_mac_app(stage, src, app, ver, fonts):
-    """Mousiki.app: everything inside the bundle (program, tools, scripts, font, manual), so moving the app to the Bin removes it."""
+def build_mac_app(stage, src, app, ver):
+    """Mousiki.app: everything inside the bundle (program, tools, scripts, manual), so moving the app to the Bin removes it."""
     rmtree(app)
     contents = app / "Contents"
     res = contents / "Resources"
@@ -1548,14 +1512,6 @@ def build_mac_app(stage, src, app, ver, fonts):
     shutil.copytree(str(stage), str(res / "mousiki"), symlinks=True)
     write_text(contents / "MacOS" / "Mousiki", MAC_APP_LAUNCHER, executable=True)
     write_text(res / "Mousiki.command", MAC_APP_COMMAND, executable=True)
-    if fonts:
-        (res / "fonts").mkdir()
-        for name, data in fonts.items():
-            (res / "fonts" / name).write_bytes(data)
-        shutil.copy2(str(CASCADIA_LICENSE), str(res / "fonts" / "CascadiaCode-OFL.txt"))
-        with open(str(res / "mousiki" / "THIRD-PARTY.txt"), "a", encoding="utf-8") as f:
-            f.write("- Cascadia Mono %s (SIL Open Font License 1.1, Microsoft) - https://github.com/microsoft/cascadia-code - "
-                    "Mousiki.app/Contents/Resources/fonts\n" % CASCADIA_VERSION)
     manual = find_manual_pdf(stage)
     if manual:
         shutil.copy2(str(manual), str(res / "Mousiki User Manual.pdf"))
@@ -1614,7 +1570,7 @@ def build_macos_one(a, ctx, label, archs):
     outputs = []
     # the app (with the font) on a disk image: drag it to Applications; moving it to the Bin removes Mousiki again
     app = ws / "Mousiki.app"
-    build_mac_app(stage, src, app, ver, fetch_cascadia_mono(ctx["dl"], a))
+    build_mac_app(stage, src, app, ver)
     run(["xattr", "-cr", app], check=False)
     run(["codesign", "--force", "--deep", "--sign", sign_id] + sign_opts + [app], check=False)
     out = dist / ("Mousiki-%s-macos-%s.dmg" % (ver, label))
@@ -2131,11 +2087,6 @@ def cmd_pin(a):
             put(name, url, get(url, work / name))
         except SystemExit:
             warn("%s: download failed - keeping the old pin" % name)
-    # Cascadia Mono for the macOS app (fixed version, see CASCADIA_VERSION)
-    try:
-        put(CASCADIA_ZIP, CASCADIA_URL, get(CASCADIA_URL, work / CASCADIA_ZIP))
-    except SystemExit:
-        warn("%s: download failed - keeping the old pin" % CASCADIA_ZIP)
     for k, v in old.items():           # whatever could not be refreshed this time stays as it was
         files.setdefault(k, v)
     pin_kanji_packages(work)

@@ -311,11 +311,6 @@ packages are built and listed again in THIRD-PARTY.txt inside each package:
       Built by tools/make_mono_font.py (files: packaging/fonts/MousikiMono-*.ttf, licence text MousikiMono-OFL.txt). The program
       carries the font and installs it for the user (user fonts folder; Windows also the user's registry). The licence
       text is in the font file itself and in packaging/fonts/MousikiMono-OFL.txt.
-  - Cascadia Mono (font, macOS app) . SIL Open Font License 1.1 - https://github.com/microsoft/cascadia-code
-      Copyright (c) 2019 - Present, Microsoft Corporation, with Reserved Font Name Cascadia Code.
-      Bundled unmodified in Mousiki.app (Contents/Resources/fonts/) together with its licence text
-      (CascadiaCode-OFL.txt); the app copies the font into the user's ~/Library/Fonts. On Windows the font
-      comes with Windows Terminal, on other systems the user installs it; Mousiki does not ship it there.
     (the Python scripts use only Python's standard library: no PyPI packages are bundled)
   - projectM (Windows: app/projectM-4.dll, app/projectM-4-playlist.dll; the MilkDrop visuals) .... LGPL-2.1
       https://github.com/projectM-visualizer/projectm -- built UNCHANGED from the source of commit
