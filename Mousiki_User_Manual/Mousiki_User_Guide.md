@@ -1,4 +1,4 @@
-# Mousiki User Guide v5.4.0 (Windows · Linux · macOS) – music (-video) player, radio and audio book player
+# Mousiki User Guide v5.5.0 (Windows · Linux · macOS) – music (-video) player, radio and audio book player
 
 ## Welcome: a quick tour
 
@@ -197,7 +197,7 @@ The key shown for each command is the **default binding**. Your own bindings may
 - **[16. Default values](#16-default-values)**
 - **[About this app](#about-this-app)**
   - [Original developer of v1.0](#original-developer-of-v10)
-  - [Windows port, incl. extensive modifications up to v5.4.0 (including the radio and audio book modes)](#windows-port-incl-extensive-modifications-up-to-v540-including-the-radio-and-audio-book-modes)
+  - [Windows port, incl. extensive modifications up to v5.5.0 (including the radio and audio book modes)](#windows-port-incl-extensive-modifications-up-to-v550-including-the-radio-and-audio-book-modes)
   - [Third-party software and licences](#third-party-software-and-licences)
   
 ---
@@ -4218,12 +4218,12 @@ The hotkeys as they are bound without a `HKey...=` line in `config.txt` (the wor
 | **Email** | itz.ender5820@gmail.com | **Version** | original and final v1.0 |
 | | | **Licence** | Apache Licence 2.0 |
 
-### Windows port, incl. extensive modifications up to v5.4.0 (including the radio and audio book modes)
+### Windows port, incl. extensive modifications up to v5.5.0 (including the radio and audio book modes)
 
 | | | | |
 |---|---|---|---|
 | **Developer** | Steffen Schwerdtfeger | **GitHub** | [StSchwerdtfeger](https://github.com/StSchwerdtfeger) |
-| **Email** | fanti.blub@gmail.com | **Version** | current v5.4.0 |
+| **Email** | fanti.blub@gmail.com | **Version** | current v5.5.0 |
 | | | **Licence** | Apache Licence 2.0 |
 
 ### Third-party software and licences

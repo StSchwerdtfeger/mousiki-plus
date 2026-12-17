@@ -1,17 +1,17 @@
 <div align="center">
     
-# 📻 Mousiki Plus v5.4.0 - Music (-Video), Radio and Audio Book Player 🎵 
+# 📻 Mousiki Plus v5.5.0 - Music (-Video), Radio and Audio Book Player 🎵 
 (Windows · Linux · macOS)  
 
 
 [![Latest installer release](https://img.shields.io/github/v/release/StSchwerdtfeger/mousiki-plus?label=latest%20installer%20release&style=for-the-badge&color=2ea44f)](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest)
 
-[![Download for Windows](https://img.shields.io/badge/Windows-Setup_x64-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest/download/Mousiki-5.4.0-windows-x64-setup.exe)
-[![Download for Linux](https://img.shields.io/badge/Linux-.deb_amd64-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest/download/Mousiki-5.4.0-linux-amd64.deb)
-[![Download for macOS (Universal)](https://img.shields.io/badge/macOS-Universal_.dmg-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest/download/Mousiki-5.4.0-macos-universal.dmg)
-[![Download for macOS (Apple silicon)](https://img.shields.io/badge/macOS-Apple_silicon_.dmg-555555?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest/download/Mousiki-5.4.0-macos-arm64.dmg)
+[![Download for Windows](https://img.shields.io/badge/Windows-Setup_x64-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest/download/Mousiki-5.5.0-windows-x64-setup.exe)
+[![Download for Linux](https://img.shields.io/badge/Linux-.deb_amd64-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest/download/Mousiki-5.5.0-linux-amd64.deb)
+[![Download for macOS (Universal)](https://img.shields.io/badge/macOS-Universal_.dmg-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest/download/Mousiki-5.5.0-macos-universal.dmg)
+[![Download for macOS (Apple silicon)](https://img.shields.io/badge/macOS-Apple_silicon_.dmg-555555?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest/download/Mousiki-5.5.0-macos-arm64.dmg)
 
-<sub>Installers: <b>v5.4.0</b> · Portable: [Windows](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest/download/Mousiki-5.4.0-windows-x64-portable.zip) · [Linux](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest/download/Mousiki-5.4.0-linux-amd64-portable.zip) · [macOS Universal](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest/download/Mousiki-5.4.0-macos-universal-portable.zip) · [macOS Apple silicon](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest/download/Mousiki-5.4.0-macos-arm64-portable.zip) · [all files, checksums and signatures](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest)</sub>
+<sub>Installers: <b>v5.5.0</b> · Portable: [Windows](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest/download/Mousiki-5.5.0-windows-x64-portable.zip) · [Linux](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest/download/Mousiki-5.5.0-linux-amd64-portable.zip) · [macOS Universal](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest/download/Mousiki-5.5.0-macos-universal-portable.zip) · [macOS Apple silicon](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest/download/Mousiki-5.5.0-macos-arm64-portable.zip) · [all files, checksums and signatures](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest)</sub>
 
 > [!NOTE]
 > **Developer note:** Mousiki is released under the Apache License 2.0.
@@ -307,7 +307,7 @@ The help wizard and the cheat sheet both have a search function, so you don't ha
 - [Overview](#overview)
 - [Getting started](#getting-started)
 - [About this fork of Mousiki v1.0.0](#about-this-fork-of-mousiki-v100)
-- [Current Status of the Port and Modification (v5.4.0)](#current-status-of-the-port-and-modification-v540)
+- [Current Status of the Port and Modification (v5.5.0)](#current-status-of-the-port-and-modification-v550)
 - [Performance](#performance)
 - [Features at a glance](#features-at-a-glance)
   - [Music player](#music-player)
@@ -334,7 +334,7 @@ The help wizard and the cheat sheet both have a search function, so you don't ha
 - [Images](#images)
 
 
-## Current Status of the Port and Modification (v5.4.0)
+## Current Status of the Port and Modification (v5.5.0)
 
 For now the Mousiki port and feature expansion works well and also includes everything I at least wanted and made sense to me for a music player, so there might be no further major releases that add new major features. The project will be continuously maintained though and a lot of automatic workflows have been implemented to track changes in dependencies and more, so bug fixes, polishing, more testing on Linux and macOS and the performance work will continue (feel free to start discussions or report issues!!). Since v2.5.0 my version of Mousiki also builds on macOS/Linux again (`setup.sh`). Linux was tested on WSL and now also in a virtual machine (VMware, Ubuntu 24.04) with **Kitty**, where it works well; macOS builds are less tested than the Windows and Linux one, so reports from users on those platforms would help finalize it more (confirmed to run on iTerm2).
 
@@ -373,7 +373,7 @@ The latest larger feature additions are the mentioned **[radio player mode](#rad
 
 ## Features at a glance
 
-Everything below is in the current version (v5.4.0) and works the same on Windows, Linux and macOS but was mainly tested on Windows, and on Linux in WSL and in a virtual machine (Ubuntu 24.04 with Kitty). The **[user manual](Mousiki_User_Manual/Mousiki_User_Guide.md)** describes every key and every setting; inside the app `?` opens the cheat sheet, `<` (German keyboard; `SHIFT+,` on an English one) a list of all menus and overlays to choose from, and `SHIFT+w` the help wizard. All pictures of this README are in the folder **[readme_images/](readme_images/)**.
+Everything below is in the current version (v5.5.0) and works the same on Windows, Linux and macOS but was mainly tested on Windows, and on Linux in WSL and in a virtual machine (Ubuntu 24.04 with Kitty). The **[user manual](Mousiki_User_Manual/Mousiki_User_Guide.md)** describes every key and every setting; inside the app `?` opens the cheat sheet, `<` (German keyboard; `SHIFT+,` on an English one) a list of all menus and overlays to choose from, and `SHIFT+w` the help wizard. All pictures of this README are in the folder **[readme_images/](readme_images/)**.
 
 ### Music player
 
