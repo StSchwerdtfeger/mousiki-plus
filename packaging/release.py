@@ -2038,7 +2038,11 @@ def cmd_pin(a):
         except SystemExit:
             warn("gyan.dev: %s is not available - pinning the current 'release' file (its URL changes with the next release)" % url)
             url, f2 = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip", f
-        put("ffmpeg-win-essentials.zip", url, f2, version_of(root))
+        # gyan.dev publishes the same file on GitHub too: the second address when gyan.dev does not answer
+        ver, mirrors = version_of(root), None
+        if ver and url.endswith("/%s.zip" % root):
+            mirrors = ["https://github.com/GyanD/codexffmpeg/releases/download/%s/%s.zip" % (ver, root)]
+        put("ffmpeg-win-essentials.zip", url, f2, ver, mirrors)
     except SystemExit:
         warn("FFmpeg for Windows: download failed - keeping the old pin")
     # static FFmpeg for the Linux portable zip (John Van Sickle): old-releases keeps the versioned files

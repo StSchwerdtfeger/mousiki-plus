@@ -11,7 +11,10 @@
     },
     "ffmpeg-win-essentials.zip": {
       "sha256": "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd",
-      "url": "https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-9.1-essentials_build.zip"
+      "url": "https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-9.1-essentials_build.zip",
+      "mirrors": [
+        "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip"
+      ]
     },
     "python-3.13.14-embed-amd64.zip": {
       "sha256": "90b4e5b9898b72d744650524bff92377c367f44bd5fbd09e3148656c080ad907",
