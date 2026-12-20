@@ -1,6 +1,6 @@
 # Privacy policy - Mousiki Plus
 
-*Applies to Mousiki Plus (all versions) - last updated 2026-12-13*
+*Applies to Mousiki Plus (all versions) - last updated 2026-12-20*
 
 Mousiki Plus is a free, open-source terminal music, radio and audio-book player by Steffen Schwerdtfeger. It runs on **your computer**, with your
 user rights. It has **no account, no server of its own, no analytics and no telemetry**. The author does not receive, collect or store any data
@@ -10,20 +10,27 @@ Contact for privacy questions: open an issue at https://github.com/StSchwerdtfeg
 
 ## 1. What is stored on your computer
 
-Everything below stays in your user profile (the program's config / cache folder) and is never sent anywhere by Mousiki itself:
+Everything below stays on your computer and is never sent anywhere by Mousiki itself. The two folders it uses are:
+
+| | Windows | macOS | Linux |
+|---|---|---|---|
+| **Config folder** | `%USERPROFILE%\.config\mousiki\` | `~/.config/mousiki/` | `$XDG_CONFIG_HOME/mousiki/`, otherwise `~/.config/mousiki/` |
+| **Cache folder** | `%USERPROFILE%\.cache\mousiki\` | `~/.cache/mousiki/` | `$XDG_CACHE_HOME/mousiki/`, otherwise `~/.cache/mousiki/` |
+
+(On Linux the `XDG_...` folder is used only when the variable holds an absolute path and the folder exists or no older `~/.config/mousiki` / `~/.cache/mousiki` is in use. Folders you choose yourself in Settings->Paths -- music, playlists, downloads -- are wherever you set them.)
 
 | Data | Why | Where |
 |---|---|---|
 | Settings (`config.txt`, `radio_config.txt`) | keeps your setting choices | config folder |
-| Playlists and the play queue | so they are there on the next start | config folder or the manually set folder via Settings->Paths for playlists |
-| Listening history, play counts, last-played session state | the History list, resume, "recently played" | config folder or set folder |
+| Playlists and the play queue | so they are there on the next start | the playlists folder set in Settings->Paths, else a `playlists` folder in your first music folder, else `playlists` in the cache folder |
+| Listening history, play counts | the History list, "recently played" | cache folder (`history/history.json`) |
+| Audio book positions, bookmarks and notes | resume where you stopped | in the book's own folder, next to the audio files (`<folder name>.cue` and a notes file), wherever you keep your books |
 | Log files | troubleshooting; they can contain file names, track titles and error messages | cache folder |
 | Cache (covers, lyrics, metadata answers, downloaded videos / helper tools) | speed, offline use | cache folder |
 | Credentials you enter yourself (a Last.fm session key, a ListenBrainz token (in case current one becomes invalid), AcoustID token (in case current one becomes invalid) the Remote app PIN) | the features you switched on | config folder |
 
 **Retention and deletion:** the data stays until you delete it. Mousiki keeps it for as long as the files exist and has no automatic expiry. There is no
-"delete all my data" command in the program in order to avoid unintentional data loss: you delete the folders/files by hand, by removing the files or folders listed above in your user profile (on Linux and macOS the
-settings are in `~/.config/mousiki/`; on Windows in your user profile's Mousiki folder; the cache folder holds the cache and the logs). Deleting a single playlist
+"delete all my data" command in the program in order to avoid unintentional data loss: you delete the folders/files by hand, by removing the files or folders listed above in your user profile (the config folder holds the settings, the cache folder holds the cache, the history and the logs; their paths are in the table above). Deleting a single playlist
 or file there removes just that. Uninstalling the program does not remove this folder on purpose (so a reinstall keeps your settings); delete it to remove everything.
 Nothing is held anywhere else, so there is nothing to request from the author.
 

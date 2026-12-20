@@ -2054,7 +2054,8 @@ private:
     void load_job(const LoadJob& j); // the load itself (its own thread): probe, then the decode threads
     void load_publish(const LoadJob& j, PendingLoad pl);
     bool load_published(const LoadJob& j);
-    void publish_waveform(const std::shared_ptr<GapJob>& gap, std::vector<float> envelope);
+    void publish_waveform(const std::shared_ptr<GapJob>& gap, const StreamingPcm* owner, std::vector<float> envelope);
+    void drop_stale_pending_waveform(const StreamingPcm* now);
     void poll_pending_load();
 
     // Gapless playback (Settings -> GENERAL -> AUDIO -> Gapless Playback; app_gapless.cpp). In the last seconds of a track the one that
@@ -2092,6 +2093,7 @@ private:
     static void write_load_timing_log(const std::string& title, bool is_local, double t_resolve, double t_probe, double t_total, const std::string& error);
 
     std::vector<float> pending_waveform_envelope_;
+    const StreamingPcm* pending_waveform_for_ = nullptr; // the track pending_waveform_envelope_ was made for
     void poll_pending_waveform();
 
     std::vector<OnlineResult> pending_search_results_;

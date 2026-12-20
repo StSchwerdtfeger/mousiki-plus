@@ -192,6 +192,7 @@ void App::recompute_waveform_for_current_track() {
             std::lock_guard<std::mutex> lk(waveform_.mutex);
             if (my_epoch != waveform_.epoch.load()) return;
             pending_waveform_envelope_ = std::move(envelope);
+            pending_waveform_for_ = pcm.get();
             waveform_.pending_ready = true;
             return;
         }
@@ -203,6 +204,7 @@ void App::recompute_waveform_for_current_track() {
         std::lock_guard<std::mutex> lk(waveform_.mutex);
         if (my_epoch != waveform_.epoch.load()) return; // superseded — discard
         pending_waveform_envelope_ = std::move(envelope);
+        pending_waveform_for_ = pcm.get();
         waveform_.pending_ready = true;
     });
 }

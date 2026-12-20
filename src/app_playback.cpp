@@ -307,7 +307,7 @@ void App::load_job(const LoadJob& j) {
                     if (!abandoned() && !keep->env_sumsq.empty()) {
                         auto envelope =
                             WaveformQuantizer::envelope_from_bins(keep->env_sumsq, StreamingPcm::kEnvGran, keep->total_frames.load(), 4096, waveform_smooth);
-                        publish_waveform(gapjob, std::move(envelope));
+                        publish_waveform(gapjob, keep.get(), std::move(envelope));
                     }
                     keep->internal_refs.fetch_sub(1); // before `keep` itself goes (never counted low)
                 });
@@ -328,7 +328,7 @@ void App::load_job(const LoadJob& j) {
                 // playback started, because it doubled the working-set
                 // size and stalled the RMS pass behind a large memcpy.
                 auto envelope = WaveformQuantizer::generate_high_res_envelope(pcm->data, 4096, waveform_smooth, pcm->channels);
-                publish_waveform(gapjob, std::move(envelope));
+                publish_waveform(gapjob, pcm.get(), std::move(envelope));
             }
         });
     });
@@ -350,7 +350,7 @@ void App::load_job(const LoadJob& j) {
 
 // The waveform of a finished decode: shown at once -- or, for a gapless preload whose track does not play yet, kept in its GapJob
 // until it does (poll_pending_load() hands it over then; a preload that is dropped takes it along).
-void App::publish_waveform(const std::shared_ptr<GapJob>& gap, std::vector<float> envelope) {
+void App::publish_waveform(const std::shared_ptr<GapJob>& gap, const StreamingPcm* owner, std::vector<float> envelope) {
     if (gap) {
         std::lock_guard<std::mutex> lk(gap->mu);
         if (!gap->live) {
@@ -361,6 +361,7 @@ void App::publish_waveform(const std::shared_ptr<GapJob>& gap, std::vector<float
     }
     std::lock_guard<std::mutex> lk(waveform_.mutex);
     pending_waveform_envelope_ = std::move(envelope);
+    pending_waveform_for_ = owner; // the track it belongs to: a result that arrives before its track is taken over stays, a stale one is dropped
     waveform_.pending_ready = true;
 }
 
@@ -458,7 +459,7 @@ void App::poll_pending_load() {
         resume_start_sec_ = swap_pos_;
         waveform_.envelope.clear();
         waveform_.ready = false;
-        waveform_.pending_ready = false;
+        drop_stale_pending_waveform(pl.pcm.get());
         ++waveform_.epoch;
         hifi().reset();
         fft_.reset();
@@ -517,7 +518,8 @@ void App::poll_pending_load() {
     history_begin_current_play();
     waveform_.envelope.clear();
     waveform_.ready = false;
-    waveform_.pending_ready = false;
+    drop_stale_pending_waveform(
+        pl.pcm.get()); // (the waveform of THIS track may be here already: a short file at start-up is decoded before the main loop takes it over)
     ++waveform_.epoch; // any waveform still being computed for the previous track is now stale
     if (pl.gapless && gap_.taken_job) { // the waveform the preload made (or goes on making) is this track's
         std::lock_guard<std::mutex> lk(gap_.taken_job->mu);
@@ -525,6 +527,7 @@ void App::poll_pending_load() {
         if (gap_.taken_job->wave_ready) {
             std::lock_guard<std::mutex> wl(waveform_.mutex);
             pending_waveform_envelope_ = std::move(gap_.taken_job->wave);
+            pending_waveform_for_ = pl.pcm.get();
             waveform_.pending_ready = true;
         }
     }
@@ -701,14 +704,22 @@ void App::device_worker_loop() {
     }
 }
 
+// A finished waveform that is not for the track that plays now is dropped; one that is for it stays.
+void App::drop_stale_pending_waveform(const StreamingPcm* now) {
+    std::lock_guard<std::mutex> lk(waveform_.mutex);
+    if (waveform_.pending_ready.load() && pending_waveform_for_ != now) waveform_.pending_ready = false;
+}
+
 void App::poll_pending_waveform() {
     if (!waveform_.pending_ready.load()) return;
     std::vector<float> envelope;
     {
         std::lock_guard<std::mutex> lk(waveform_.mutex);
+        if (pending_waveform_for_ != current_.pcm.get())
+            return; // not the playing track's: of one that is gone (the next track switch drops it) or one not taken over yet
         envelope = std::move(pending_waveform_envelope_);
+        waveform_.pending_ready = false;
     }
-    waveform_.pending_ready = false;
     waveform_.envelope = std::move(envelope);
     waveform_.ready = true;
     waveform_.reveal_start = std::chrono::steady_clock::now(); // starts the 700ms left-to-right reveal
