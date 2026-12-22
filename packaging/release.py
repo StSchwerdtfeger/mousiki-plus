@@ -469,8 +469,9 @@ def cmake_build(src, build, extra=None, config="Release"):
     run(["cmake", "--build", build, "--config", config, "--parallel", str(os.cpu_count() or 2)])
 
 
-def stage_common(stage, src, exe, target):
-    """app/<exe>, scripts/ (+fpcalc), docs, license, config template."""
+def stage_common(stage, src, exe, target, manual_pdf=None):
+    """app/<exe>, scripts/ (+fpcalc), docs, license, config template. manual_pdf: a ready-made user-manual PDF (release.py --manual-pdf,
+    made by tools/make_manual_pdf.py in CI); it replaces a PDF that may be in the source tree."""
     exe_name = "mousiki.exe" if target == "windows" else "mousiki"
     (stage / "app").mkdir(parents=True, exist_ok=True)
     shutil.copy2(str(exe), str(stage / "app" / exe_name))
@@ -498,6 +499,14 @@ def stage_common(stage, src, exe, target):
     manual = next(iter(sorted(src.glob("Mousiki_User_Manual*"))), None)
     if manual and manual.is_dir():
         shutil.copytree(str(manual), str(stage / "docs"), ignore=shutil.ignore_patterns("*.gif", "*.zip"))
+    if manual_pdf:
+        pdf = Path(manual_pdf).expanduser().resolve()
+        if not pdf.is_file():
+            die("--manual-pdf: %s does not exist" % pdf)
+        (stage / "docs").mkdir(parents=True, exist_ok=True)
+        for old in (stage / "docs").glob("*.pdf"):
+            old.unlink()
+        shutil.copy2(str(pdf), str(stage / "docs" / "Mousiki_User_Guide.pdf"))
     if target == "windows" and (src / "mousiki.ico").is_file():
         shutil.copy2(str(src / "mousiki.ico"), str(stage / "mousiki.ico"))
     if os.name != "nt":
@@ -512,7 +521,7 @@ def find_manual_pdf(stage):
     docs = stage / "docs"
     pdfs = sorted(docs.rglob("*.pdf")) if docs.is_dir() else []
     if not pdfs:
-        warn("no user-manual PDF found in the source tree - the manual shortcuts/entries are skipped")
+        warn("no user-manual PDF - the manual shortcuts/entries are skipped. Make one with tools/make_manual_pdf.py and pass --manual-pdf <file>")
         return None
     pdfs.sort(key=lambda p: (0 if re.search(r"guide|manual", p.name, re.I) else 1, len(p.parts)))
     return pdfs[0]
@@ -1224,7 +1233,7 @@ def build_windows(a, ctx):
         return out
     stage = ws / "stage"
     rmtree(stage)
-    stage_common(stage, src, exe, "windows")
+    stage_common(stage, src, exe, "windows", getattr(a, "manual_pdf", None))
     if phase == "package":
         overlay_signed(stage, a.signed_binaries)
     write_launchers(stage, "windows")
@@ -1393,7 +1402,7 @@ def build_linux(a, ctx):
             run(["strip", fp], check=False)
     stage = ws / "stage"
     rmtree(stage)
-    stage_common(stage, src, exe, "linux")
+    stage_common(stage, src, exe, "linux", getattr(a, "manual_pdf", None))
     write_launchers(stage, "linux")
     if not a.no_bundle_tools:
         bundle_unix_tools(stage, ctx["dl"], a, "linux")
@@ -1552,7 +1561,7 @@ def build_macos_one(a, ctx, label, archs):
     exe = find_built(build, "mousiki")
     stage = ws / "stage"
     rmtree(stage)
-    stage_common(stage, src, exe, "macos")
+    stage_common(stage, src, exe, "macos", getattr(a, "manual_pdf", None))
     write_launchers(stage, "macos")
     if not a.no_bundle_tools:
         bundle_unix_tools(stage, ctx["dl"], a, "macos")   # (yt-dlp_macos is one universal binary: the same in every flavour)
@@ -1631,7 +1640,7 @@ def archive_old_dist(dist, version):
 
 
 def write_checksums(dist):
-    pats = ("*.exe", "*.zip", "*.deb", "*.dmg", "*.pkg", "*.cdx.json")
+    pats = ("*.exe", "*.zip", "*.deb", "*.dmg", "*.pkg", "*.cdx.json", "*.pdf")
     files = sorted({p for pat in pats for p in dist.glob(pat)})
     if not files:
         return
@@ -1657,7 +1666,7 @@ def gpg_key_of(a):
 
 def gpg_sign_release(dist, key):
     """Detached, ASCII-armoured signatures for SHA256SUMS.txt (covers every file) and for every package
-    (.exe / .zip / .deb / .dmg) and the SBOM (.cdx.json), plus the public key.
+    (.exe / .zip / .deb / .dmg), the SBOM (.cdx.json) and the manual (.pdf), plus the public key.
     Verify with:  gpg --verify SHA256SUMS.txt.asc SHA256SUMS.txt   or   gpg --verify <package>.asc <package>"""
     gpg = gpg_binary()
     if not gpg:
@@ -1665,7 +1674,7 @@ def gpg_sign_release(dist, key):
     sums = dist / "SHA256SUMS.txt"
     if not sums.is_file():
         die("no SHA256SUMS.txt in %s - nothing to sign" % dist)
-    packages = sorted({p for pat in ("*.exe", "*.zip", "*.deb", "*.dmg", "*.pkg", "*.cdx.json") for p in dist.glob(pat)})
+    packages = sorted({p for pat in ("*.exe", "*.zip", "*.deb", "*.dmg", "*.pkg", "*.cdx.json", "*.pdf") for p in dist.glob(pat)})
     for t in [sums] + packages:
         asc = t.with_name(t.name + ".asc")
         if asc.exists():
@@ -2201,6 +2210,8 @@ def main():
     common.add_argument("--update-repo", action="store_true", help="'all': first copy the zip into the git repo and push it")
     common.add_argument("--message", help="commit message for update-repo")
     common.add_argument("--no-push", action="store_true", help="update-repo: commit but do not push")
+    common.add_argument("--manual-pdf", help="a ready-made user-manual PDF to put into the packages (CI: made by tools/make_manual_pdf.py; "
+                                             "default: the PDF in the source tree, if there is one)")
     common.add_argument("--gpg-key", help="GPG key id/fingerprint: sign SHA256SUMS.txt and the .deb (env: MOUSIKI_GPG_KEY)")
     common.add_argument("--phase", choices=["full", "compile", "package"], default="full",
                         help="Windows only (CI signing flow): compile | package; default full")
