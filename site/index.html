@@ -1,0 +1,48 @@
+<section class="frame player">
+  <div class="disk">
+    <canvas id="disk" width="564" height="564" role="img" aria-label="The spinning disk of the player"></canvas>
+    <button id="play" type="button" hidden>Pause</button>
+  </div>
+  <div>
+    <h1>Music, radio and audio books in your terminal</h1>
+    <dl class="meta">
+      <dt>Version</dt><dd>{{version}}</dd>
+      <dt>Runs on</dt><dd>Windows, Linux, macOS</dd>
+      <dt>Plays</dt><dd>MP3, FLAC, WAV, OGG, OPUS, M4A and more</dd>
+      <dt>Memory</dt><dd>{{memory}}</dd>
+      <dt>Themes</dt><dd>{{theme_count}} to try with the picker above</dd>
+      <dt>Build</dt><dd><a href="status.html">{{build_state}}</a></dd>
+    </dl>
+  </div>
+</section>
+
+<section class="frame" id="download">
+  <h2>Download</h2>
+  <ul class="downloads">{{downloads}}</ul>
+  <p>Portable versions, checksums and signatures are on the <a href="{{repo_url}}/releases/latest">release page</a>. To build it yourself, see the <a href="{{repo_url}}#quick-start">quick start</a>.</p>
+</section>
+
+<section class="frame mode">
+  <h2>Music</h2>
+  <div>
+    <p>Search a library of 100,000 tracks with typos and all. Gapless playback, crossfade, a 10-band equalizer, synchronized lyrics and a karaoke mode are built in.</p>
+    <p>Oscilloscope, spectrogram and MilkDrop visuals draw as real pictures in Kitty and Sixel terminals, and as braille everywhere else.</p>
+  </div>
+  <img src="img/intro_main_ui.jpg" alt="The music player with disk, waveform, track list and queue" loading="lazy">
+</section>
+
+<section class="frame mode">
+  <h2>Radio</h2>
+  <div>
+    <p>Find stations through Radio Browser, keep your favourites as presets, and pause, rewind or record a live show.</p>
+  </div>
+  <img src="img/intro_radio_ui.jpg" alt="The radio with its ON AIR sign, tuning dial and presets" loading="lazy">
+</section>
+
+<section class="frame mode">
+  <h2>Audio books</h2>
+  <div>
+    <p>Books in one pane, chapters in the other, with bookmarks and notes. One key switches between the three players.</p>
+  </div>
+  <img src="img/audio_book_main_ui.jpg" alt="The audio book player with books and chapters" loading="lazy">
+</section>
