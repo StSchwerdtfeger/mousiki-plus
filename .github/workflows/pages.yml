@@ -1,0 +1,116 @@
+# The project website on GitHub Pages: start page, status page (results of the other workflows, coverage, performance, releases) and the
+# manual, built by tools/make_site.py from what is in the repository. Rebuilt when its sources change, after every check on the main
+# branch, and once a day. A pull request that touches it only builds it (artifact "site-preview"), nothing is published.
+#
+# To switch it on (once): Settings -> Pages -> Build and deployment -> Source: "GitHub Actions". Until then the site is built but not
+# published, and the run stays green.
+name: Website
+
+on:
+  push:
+    branches: [main]
+    paths: &sources
+      - "site/**"
+      - "tools/make_site.py"
+      - "tools/make_manual_pdf.py"
+      - "README.md"
+      - "Mousiki_User_Manual/**"
+      - "readme_images/**"
+      - "src/themes.cpp"
+      - "tests/performance_test/results/**"
+      - ".github/workflows/pages.yml"
+  pull_request:
+    paths: *sources
+  workflow_run:
+    workflows: [Tests, CodeQL, Coverage, Fuzz, static-analysis, format, pins-watch, vendored-watch, build-installers]
+    types: [completed]
+  schedule:
+    - cron: "37 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time; a waiting run is replaced by a newer one, a running deployment is never cut off
+concurrency:
+  group: website-${{ github.event_name == 'pull_request' && github.ref || 'live' }}
+  cancel-in-progress: false
+
+env:
+  # Whose results are shown. The project itself also when a fork builds the site, so a fork can try it out with real data.
+  STATUS_REPO: StSchwerdtfeger/mousiki-plus
+
+jobs:
+  build:
+    # (after another workflow: only for its runs on the main branch, not for pull requests)
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event != 'pull_request' &&
+       github.event.workflow_run.head_branch == github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read   # the runs of the other workflows and the coverage artifact
+      issues: read    # the issues of pins-watch and vendored-watch
+      pages: read     # is Pages switched on?
+    outputs:
+      publish: ${{ steps.pages.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0   # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install Python-Markdown
+        run: python -m pip install "markdown==3.11"
+
+      # (artifacts are kept 30 days; without one the page says that there is no report)
+      - name: Get the last coverage report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh run list --repo "$STATUS_REPO" --workflow coverage.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)
+          [ -n "$id" ] && gh run download "$id" --repo "$STATUS_REPO" -n coverage -D "$RUNNER_TEMP/coverage" || echo "::notice::no coverage report"
+
+      - name: Build the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/make_site.py --repo "$STATUS_REPO" --coverage "$RUNNER_TEMP/coverage/coverage" --out _site
+
+      - name: Is Pages switched on?
+        id: pages
+        if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>/dev/null)" = "workflow" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Not published: set Settings -> Pages -> Source to \"GitHub Actions\" first"
+          fi
+
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf   # v5.0.1
+        if: steps.pages.outputs.publish == 'true'
+        with:
+          path: _site
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
+        if: github.event_name == 'pull_request'
+        with:
+          name: site-preview
+          path: _site
+          retention-days: 7
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write   # Pages checks that the deployment comes from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346   # v5.0.1
