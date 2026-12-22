@@ -245,7 +245,7 @@ Mousiki Plus is in its essence a terminal music player that was originally built
 Every feature is described with screenshots in [Features at a glance](#features-at-a-glance) below, and in full in the [user manual](Mousiki_User_Manual/Mousiki_User_Guide.md).
 
 
-**Build yourself** (see [prerequisites](#prerequisites-windows) below) **or use the installer/portable (x64) version** that is included in every new release (since v2.1.0). A full **[user manual](Mousiki_User_Manual/Mousiki_User_Guide.md)** (also as [PDF](Mousiki_User_Manual/Mousiki_User_Guide.pdf)) walks through every entry of the in-app cheat sheet, every settings tab and every overlay. For a quick start, see [Getting started](#getting-started) below: set a path for your music files first, then go through the first basic keys of the music player. The manual has a short intro as well.  
+**Build yourself** (see [prerequisites](#prerequisites-windows) below) **or use the installer/portable (x64) version** that is included in every new release (since v2.1.0). A full **[user manual](Mousiki_User_Manual/Mousiki_User_Guide.md)** (also as [PDF](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest/download/Mousiki_User_Guide.pdf), in every release) walks through every entry of the in-app cheat sheet, every settings tab and every overlay. For a quick start, see [Getting started](#getting-started) below: set a path for your music files first, then go through the first basic keys of the music player. The manual has a short intro as well.  
 
 <table>
 <tr><td colspan="3"><hr></td></tr>
@@ -593,7 +593,7 @@ Help wizard, cheat sheet, menus index, settings for every key, and the user manu
 <details>
 <summary>Details and screenshots</summary>
 
-- A **help wizard** (`SHIFT+w`, opens by itself after the first install), a categorized **cheat sheet** (`?`, shows the keys you actually have bound), a **menus index** (`<`: every menu and overlay as an organigram, ENTER opens one), this **[manual](Mousiki_User_Manual/Mousiki_User_Guide.md)** (also as [PDF](Mousiki_User_Manual/Mousiki_User_Guide.pdf)).
+- A **help wizard** (`SHIFT+w`, opens by itself after the first install), a categorized **cheat sheet** (`?`, shows the keys you actually have bound), a **menus index** (`<`: every menu and overlay as an organigram, ENTER opens one), this **[manual](Mousiki_User_Manual/Mousiki_User_Guide.md)** (also as [PDF](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest/download/Mousiki_User_Guide.pdf), in every release).
 
 <table>
 <tr><td align="center" valign="bottom"><b>The help wizard</b></td><td></td></tr>

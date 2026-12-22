@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Builds Mousiki_User_Manual/Mousiki_User_Guide.pdf from Mousiki_User_Guide.md with Chromium (through Playwright).
+The PDF is not kept in git: the release workflow (build-installers.yml) makes it for every release, this makes a local copy.
 
     python3 tools/make_manual_pdf.py                      # preset "compact"
     python3 tools/make_manual_pdf.py --preset dense       # fewer pages still
@@ -66,9 +67,31 @@ def nested_lists_for_python_markdown(md_text):
     return "\n".join(out)
 
 
-def build_html(md_text, base_dir, p):
+def plain_picture_texts(md_text):
+    """A picture description (alt="...") is plain text, but Python-Markdown turns `code` inside an <img> tag into <code>...</code>,
+    which breaks the tag. GitHub shows the backticks as they are; here they are dropped (what is inside stays)."""
+    def fix(m):
+        return re.sub(r"(alt|title)=\"([^\"]*)\"", lambda a: '%s="%s"' % (a.group(1), a.group(2).replace("`", "")), m.group(0))
+    return re.sub(r"<img\b[^>]*>", fix, md_text)
+
+
+def project_version():
+    """The version the release uses (as packaging/release.py finds it): the README title, else CMakeLists.txt; None if neither has one."""
+    readme, cmake = ROOT / "README.md", ROOT / "CMakeLists.txt"
+    if readme.is_file():
+        m = re.search(r"^#\s*\W*Mousiki(?:\s+Plus)?\s+v?(\d+\.\d+\.\d+)", readme.read_text(encoding="utf-8", errors="replace"), re.M)
+        if m:
+            return m.group(1)
+    if cmake.is_file():
+        m = re.search(r"project\s*\(\s*\w+\s+VERSION\s+([\d.]+)", cmake.read_text(encoding="utf-8", errors="replace"), re.I)
+        if m:
+            return m.group(1)
+    return None
+
+
+def build_html(md_text, base_dir, p, version=None):
     import markdown
-    md_text = nested_lists_for_python_markdown(md_text)
+    md_text = plain_picture_texts(nested_lists_for_python_markdown(md_text))
     body = markdown.markdown(
         md_text, extensions=["tables", "fenced_code", "toc", "sane_lists"],
         extension_configs={"toc": {"slugify": github_slugger()}})
@@ -89,8 +112,8 @@ blockquote{border-left:3px solid #d0d7de;padding:0 .8em;color:#57606a}
 hr{border:0;border-top:1px solid #d0d7de;margin:.8em 0}
 @page{size:A4;margin:%(margin)smm}
 """ % dict(p, padx=p["pad"] + 3)
-    return '<!doctype html><html><head><meta charset="utf-8"><title>Mousiki User Guide v5.5.0</title><base href="%s"><style>%s</style></head><body>%s</body></html>' % (
-        base_dir.as_uri() + "/", css, body)
+    return '<!doctype html><html><head><meta charset="utf-8"><title>%s</title><base href="%s"><style>%s</style></head><body>%s</body></html>' % (
+        htmllib.escape("Mousiki User Guide" + (" v" + version if version else "")), base_dir.as_uri() + "/", css, body)
 
 
 def render(html_text, out_pdf, chrome, margin_mm, numbers):
@@ -193,6 +216,7 @@ def main():
     ap.add_argument("--no-page-numbers", action="store_true")
     ap.add_argument("--input", default=str(MANUAL))
     ap.add_argument("--out", default=str(DEFAULT_OUT))
+    ap.add_argument("--version", help="version in the PDF title (default: the README title, else CMakeLists.txt)")
     ap.add_argument("--chrome", help="path to a Chrome / Chromium to use instead of Playwright's own")
     ap.add_argument("--compare", action="store_true", help="only print the page count of every preset (writes to a temp folder)")
     a = ap.parse_args()
@@ -210,6 +234,7 @@ def main():
 
     md_path = Path(a.input)
     md_text = md_path.read_text(encoding="utf-8")
+    version = (a.version or "").lstrip("v") or project_version()
 
     def params(name):
         p = dict(PRESETS[name])
@@ -224,12 +249,12 @@ def main():
             for name in PRESETS:
                 p = params(name)
                 out = Path(d) / (name + ".pdf")
-                render(build_html(md_text, md_path.parent, p), out, a.chrome, p["margin"], False)
+                render(build_html(md_text, md_path.parent, p, version), out, a.chrome, p["margin"], False)
                 print("%-8s %4d pages  (text %.1f px, tables %.1f px, margin %.0f mm)" % (name, page_count(out), p["font"], p["table"], p["margin"]))
         return
     p = params(a.preset)
     out = Path(a.out)
-    render(build_html(md_text, md_path.parent, p), out, a.chrome, p["margin"], not a.no_page_numbers)
+    render(build_html(md_text, md_path.parent, p, version), out, a.chrome, p["margin"], not a.no_page_numbers)
     print("%s: %d pages (preset %s: text %.1f px, tables %.1f px, code %.1f px, margin %.0f mm)" % (
         out, page_count(out), a.preset, p["font"], p["table"], p["code"], p["margin"]))
 

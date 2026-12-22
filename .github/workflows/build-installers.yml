@@ -5,6 +5,7 @@
 #             -> package -> SignPath signs the setup.exe
 #   linux   : .deb + portable zip (Ubuntu 22.04 runner, so the binary also runs on older distros)
 #   macos   : universal .dmg (Mousiki.app) + portable zip, and the same for Apple silicon only (arm64)
+#   manual  : the user manual as PDF (tools/make_manual_pdf.py): in every package and, with checksum etc., in the release artifact
 #   release : SHA256SUMS.txt, GPG signatures for every package (if GPG_PRIVATE_KEY is set),
 #             GitHub build-provenance attestations (public repositories), one artifact "mousiki-release"
 #
@@ -42,7 +43,31 @@ env:
   BUILD_ARGS: ${{ inputs.version != '' && format('--version {0}', inputs.version) || '' }} ${{ inputs.clean == 'true' && '--clean' || '' }}
 
 jobs:
+  manual:
+    # The user manual as a PDF, made from the Markdown manual of this commit (it is not kept in the repository). Every package gets it.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0   # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Tools for the PDF
+        run: |
+          python -m pip install markdown==3.11.4 playwright==1.66.1 pypdf==7.4.2
+          python -m playwright install --with-deps chromium
+      - name: Build the manual PDF
+        env:
+          VERSION_ARG: ${{ inputs.version != '' && format('--version {0}', inputs.version) || '' }}
+        run: python tools/make_manual_pdf.py --out "$RUNNER_TEMP/Mousiki_User_Guide.pdf" $VERSION_ARG
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
+        with:
+          name: manual-pdf
+          path: ${{ runner.temp }}/Mousiki_User_Guide.pdf
+          if-no-files-found: error
+
   windows:
+    needs: manual
     if: contains(inputs.targets, 'windows')
     runs-on: windows-latest
     defaults:
@@ -52,6 +77,10 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8.0.2
+        with:
+          name: manual-pdf
+          path: ${{ runner.temp }}/manual
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0   # v7.1.0
         with:
           python-version: "3.12"
@@ -77,7 +106,7 @@ jobs:
         env:   # the Last.fm API key built into the release, only for the step that compiles (no other action of the job can read it)
           MOUSIKI_LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
           MOUSIKI_LASTFM_API_SECRET: ${{ secrets.LASTFM_API_SECRET }}
-        run: python packaging/release.py build --target windows $SRC_ARGS $BUILD_ARGS
+        run: python packaging/release.py build --target windows $SRC_ARGS $BUILD_ARGS --manual-pdf "$RUNNER_TEMP/manual/Mousiki_User_Guide.pdf"
 
       # ---- signed (SignPath) ----
       - name: Compile
@@ -122,7 +151,7 @@ jobs:
           print(sorted(p.name for p in out.iterdir()))
           PY
           python packaging/release.py build --target windows --phase package --signed-binaries "$RUNNER_TEMP/signed-bin" \
-            --installer-to-sign-dir "$RUNNER_TEMP/installer-to-sign" $SRC_ARGS $BUILD_ARGS
+            --installer-to-sign-dir "$RUNNER_TEMP/installer-to-sign" $SRC_ARGS $BUILD_ARGS --manual-pdf "$RUNNER_TEMP/manual/Mousiki_User_Guide.pdf"
       - name: Upload installer to sign
         if: inputs.sign == 'true'
         id: up-setup
@@ -176,12 +205,17 @@ jobs:
           if-no-files-found: error
 
   linux:
+    needs: manual
     if: contains(inputs.targets, 'linux')
     runs-on: ubuntu-22.04
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8.0.2
+        with:
+          name: manual-pdf
+          path: ${{ runner.temp }}/manual
       - name: Source selection
         run: |
           if [ "${{ inputs.source }}" = "checkout" ]; then
@@ -196,7 +230,7 @@ jobs:
         env:   # the Last.fm API key built into the release, only for the step that compiles (no other action of the job can read it)
           MOUSIKI_LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
           MOUSIKI_LASTFM_API_SECRET: ${{ secrets.LASTFM_API_SECRET }}
-        run: python3 packaging/release.py build --target linux --install-deps $SRC_ARGS $BUILD_ARGS
+        run: python3 packaging/release.py build --target linux --install-deps $SRC_ARGS $BUILD_ARGS --manual-pdf "$RUNNER_TEMP/manual/Mousiki_User_Guide.pdf"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
         with:
           name: dist-linux
@@ -206,12 +240,17 @@ jobs:
           if-no-files-found: error
 
   macos:
+    needs: manual
     if: contains(inputs.targets, 'macos')
     runs-on: macos-latest
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8.0.2
+        with:
+          name: manual-pdf
+          path: ${{ runner.temp }}/manual
       - name: Source selection
         run: |
           if [ "${{ inputs.source }}" = "checkout" ]; then
@@ -226,7 +265,7 @@ jobs:
         env:   # the Last.fm API key built into the release, only for the step that compiles (no other action of the job can read it)
           MOUSIKI_LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
           MOUSIKI_LASTFM_API_SECRET: ${{ secrets.LASTFM_API_SECRET }}
-        run: python3 packaging/release.py build --target macos --install-deps $SRC_ARGS $BUILD_ARGS
+        run: python3 packaging/release.py build --target macos --install-deps $SRC_ARGS $BUILD_ARGS --manual-pdf "$RUNNER_TEMP/manual/Mousiki_User_Guide.pdf"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
         with:
           name: dist-macos
@@ -238,7 +277,7 @@ jobs:
 
   release:
     # checksums + GPG signatures + provenance attestations for whatever was built
-    needs: [windows, linux, macos]
+    needs: [manual, windows, linux, macos]
     if: ${{ !cancelled() && (needs.windows.result == 'success' || needs.linux.result == 'success' || needs.macos.result == 'success') }}
     runs-on: ubuntu-22.04
     permissions:
@@ -255,10 +294,15 @@ jobs:
           pattern: dist-*
           path: collected
           merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8.0.2
+        with:
+          name: manual-pdf
+          path: collected-manual
       - name: Collect the packages
         run: |
           mkdir -p packaging/dist
           cp collected/* packaging/dist/
+          cp collected-manual/Mousiki_User_Guide.pdf packaging/dist/     # the manual: checksum, signature and attestation like the packages
           ls -l packaging/dist
       # What the packages were built from, attested and summed with them: with source=checkout the commit is the whole answer; an
       # uploaded zip is not part of git history, so its SHA-256 is recorded next to the commit the run started on.
@@ -315,6 +359,7 @@ jobs:
             packaging/dist/*.deb
             packaging/dist/*.dmg
             packaging/dist/*.cdx.json
+            packaging/dist/*.pdf
             packaging/dist/SOURCE.txt
       - name: Keep the attestation bundle
         if: ${{ steps.attest.outputs.bundle-path != '' }}

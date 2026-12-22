@@ -2,6 +2,8 @@ packaging/work/
 packaging/dist/
 packaging/input/*.zip
 __pycache__/
+# the manual PDF is made for releases (tools/make_manual_pdf.py, build-installers.yml), not kept in git
+Mousiki_User_Manual/Mousiki_User_Guide.pdf
 packaging/aur/out/
 *.pkg.tar.zst
 .vscode/
