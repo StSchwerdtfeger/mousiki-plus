@@ -41,8 +41,34 @@ jobs:
         if: runner.os != 'Windows'
         run: python3 -m pip install --break-system-packages pyte || python3 -m pip install pyte
 
+      # (Windows: the screen tests have a job of their own below, so that this one says at once how the program and its unit tests fare)
       - name: Run the tests
-        run: ctest --test-dir build -C Release --output-on-failure
+        shell: bash
+        run: ctest --test-dir build -C Release --output-on-failure ${{ runner.os == 'Windows' && '-E ui_smoke' || '' }}
+
+  # The UI smoke test on Windows: the real player in a pseudo console (tests/win_console.py).
+  windows-screens:
+    name: Windows (screen tests)
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DMOUSIKI_BUILD_TESTS=ON
+
+      - name: Build the player
+        run: cmake --build build --config Release --target mousiki --parallel 4
+
+      - name: Install pyte, and ffmpeg for the video scenarios
+        shell: bash
+        run: |
+          python -m pip install pyte
+          choco install ffmpeg -y --no-progress
+
+      - name: Run the screen tests
+        shell: bash
+        run: ctest --test-dir build -C Release -R ui_smoke --output-on-failure
 
   # The same tests with AddressSanitizer + UndefinedBehaviorSanitizer (and leak detection): finds out-of-bounds reads / writes,
   # use after free, integer overflow and the like in the file parsers that normal runs can miss.

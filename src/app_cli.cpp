@@ -890,6 +890,16 @@ std::string App::cli_cmd_queue(CliCall& call) {
             r += "\n  " + std::to_string(i + 1) + ". " + name;
         }
         if (queue_.size() > 100) r += "\n  ... (" + std::to_string(queue_.size() - 100) + " more)";
+        // the saved playlists the queue's entries came from, in the order they first appear
+        std::vector<std::pair<std::string, size_t>> from;
+        for (const QueueItem& q : queue_) {
+            if (q.playlist.empty()) continue;
+            auto it = std::find_if(from.begin(), from.end(), [&q](const auto& p) { return p.first == q.playlist; });
+            if (it == from.end()) from.emplace_back(q.playlist, 1);
+            else ++it->second;
+        }
+        if (!from.empty()) r += "\nplaylists added to the queue:";
+        for (const auto& [name, n] : from) r += "\n  " + name + " (" + std::to_string(n) + (n == 1 ? " title)" : " titles)");
         return r;
     }
     if (ls == "clear") {

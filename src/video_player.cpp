@@ -989,8 +989,8 @@ void VideoPlayer::apply_fx(VideoFrame& f, int fx, double t, bool braille, const 
         fx_technicolor(ctx);
     } else if (fx == 35) {
         fx_vector(ctx);
-    } else if (fx == 37) {
-        fx_ascii(ctx);
+    } else if (fx == 37 || fx == 44) {
+        fx_ascii(ctx, fx == 44); // (44: the smaller characters)
     } else if (fx == 38) {
         fx_thermal(ctx);
     } else if (fx == 39) {

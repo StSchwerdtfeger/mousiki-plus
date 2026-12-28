@@ -32,7 +32,7 @@ BrailleColumn WaveformQuantizer::get_column(int level) {
 }
 
 std::vector<float> WaveformQuantizer::generate_high_res_envelope(const std::vector<float>& pcm_data, int resolution, bool smooth, int channels) {
-    std::vector<float> high_res(resolution, 0.0f);
+    std::vector<float> high_res(static_cast<size_t>(std::max(0, resolution)), 0.0f); // (a negative size would ask for all memory)
     if (pcm_data.empty() || resolution <= 0) return high_res;
 
     const size_t ch = channels >= 2 ? 2 : 1;
@@ -72,7 +72,10 @@ std::vector<float> WaveformQuantizer::generate_high_res_envelope(const std::vect
 // From the per-bin RMS to the 0..1 model (smoothing, normalization, contrast curve).
 std::vector<float> WaveformQuantizer::finish_envelope(const std::vector<float>& raw_rms, int resolution, bool smooth) {
     std::vector<float> high_res(resolution, 0.0f);
-    const std::vector<float>* source = &raw_rms;
+    std::vector<float> finite = raw_rms; // (a broken float file can hold NaN / infinity: such a bin is silence)
+    for (float& v : finite)
+        if (!std::isfinite(v)) v = 0.0f;
+    const std::vector<float>* source = &finite;
     std::vector<float> smoothed;
     if (smooth) {
         smoothed.assign(resolution, 0.0f);
@@ -86,7 +89,7 @@ std::vector<float> WaveformQuantizer::finish_envelope(const std::vector<float>& 
             for (int j = -1; j <= 1; ++j) {
                 int idx = i + j;
                 if (idx >= 0 && idx < resolution) {
-                    sum += raw_rms[idx] * weights[j + 1];
+                    sum += finite[idx] * weights[j + 1];
                     weight_sum += weights[j + 1];
                 }
             }
@@ -115,11 +118,11 @@ std::vector<float> WaveformQuantizer::envelope_from_bins(const std::vector<float
     // the same bins as generate_high_res_envelope (total / resolution frames each), summed from the fine bins; a fine
     // bin that straddles a boundary counts in proportion
     std::vector<double> prefix(sumsq.size() + 1, 0.0);
-    for (size_t i = 0; i < sumsq.size(); ++i) prefix[i + 1] = prefix[i] + sumsq[i];
+    for (size_t i = 0; i < sumsq.size(); ++i) prefix[i + 1] = prefix[i] + (std::isfinite(sumsq[i]) ? sumsq[i] : 0.0f);
     auto cum = [&](size_t f) {   // sum of squares of frames [0, f)
         const size_t b = f / gran;
         if (b >= sumsq.size()) return prefix.back();
-        return prefix[b] + sumsq[b] * static_cast<double>(f - b * gran) / static_cast<double>(gran);
+        return prefix[b] + (prefix[b + 1] - prefix[b]) * static_cast<double>(f - b * gran) / static_cast<double>(gran);
     };
     size_t chunk = total_frames / static_cast<size_t>(resolution);
     if (chunk == 0) chunk = 1;

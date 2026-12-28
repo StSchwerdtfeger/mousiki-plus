@@ -188,6 +188,10 @@ void App::handle_key(int key) {
         video_fetch_key(key);
         return;
     }
+    if (mode_ == Mode::Listen) {
+        listen_key(key);
+        return;
+    }
     if (mode_ == Mode::AudioDevice) {
         audio_device_key(key);
         return;
@@ -489,6 +493,24 @@ void App::handle_browse_key(int key) {
         return;
     }
 
+    // SHIFT+Left / Right: one minute back / forward (fixed keys). The lyrics timing overlay has its own meaning for them (5 s) and never gets here.
+    if ((key == kKeyShiftLeft || key == kKeyShiftRight) && !audiobook_) {
+        if (has_track_) {
+            const int dir = key == kKeyShiftLeft ? -1 : 1;
+            player_.seek_relative(dir * kLongSeekSeconds);
+            seek_flash(dir);
+        }
+        return;
+    }
+    if (action == "HKeyListen") {
+        if (audiobook_) status_line_ = "listening is part of the music player";
+        else listen_open();
+        return;
+    }
+    if (listening_ && (action == "HKeyToggleLyrics" || action == "HKeyToggleLyricsBack")) { // (no lyrics while listening: "." walks the visuals)
+        listen_viz_step(action == "HKeyToggleLyricsBack" ? -1 : 1);
+        return;
+    }
     if (browse_open_key(action, key, lookup_key, list_len)) return;
     if (browse_nav_queue_key(action, key, lookup_key, list_len)) return;
     if (browse_playback_key(action, key, lookup_key, list_len)) return;

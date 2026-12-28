@@ -477,13 +477,15 @@ if(MOUSIKI_BUILD_TESTS)
   target_compile_definitions(mousiki_tests PRIVATE MOUSIKI_SOURCE_DIR="${CMAKE_SOURCE_DIR}")   # (test_config_example.cpp reads the example config.txt of the source tree)
   add_test(NAME mousiki_tests COMMAND mousiki_tests)
 
-  # Python tests (Linux / macOS; need `pip install pyte` for the UI test, else CTest reports them as skipped).
+  # Python tests (the UI test needs `pip install pyte`, else CTest reports it as skipped; on Windows it runs the player in a pseudo console).
   # Build the player too (cmake --build ... --target mousiki mousiki_tests) so the UI test has a program to run.
   find_package(Python3 COMPONENTS Interpreter QUIET)
-  if(Python3_Interpreter_FOUND AND NOT WIN32)
+  if(Python3_Interpreter_FOUND)
     add_test(NAME ui_smoke COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/ui_smoke.py" $<TARGET_FILE:mousiki>
              --scripts "${CMAKE_SOURCE_DIR}/scripts")
-    set_tests_properties(ui_smoke PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 3300)
+    set_tests_properties(ui_smoke PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 5400)
+  endif()
+  if(Python3_Interpreter_FOUND AND NOT WIN32)
     add_test(NAME milkdrop_window COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/test_milkdrop_window.py" $<TARGET_FILE:mousiki>)
     set_tests_properties(milkdrop_window PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
   endif()

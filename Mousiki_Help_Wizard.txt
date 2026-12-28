@@ -1303,6 +1303,7 @@ may have different sizing options.
 
 KEYS THAT KEEP WORKING IN KARAOKE: [[Header]]
 [p] / [SPACE] play/pause   [n] / [b] next / previous   [#] shuffle   [<-/->] seek   [+/-] volume
+[SHIFT+<-/->] seek one minute, [CTRL+a] listen to another sound (visuals only).
 [x] mute   [m] mode
 [ALT+L] (macOS [SHIFT+j]) the lyrics timing overlay, right over the big lyrics: easiest to judge an offset
 
@@ -1348,9 +1349,9 @@ Off, Scanlines, CRT, VHS, LaserDisc, Interlace, Glitch, Quiet Glitch, Phosphor G
 Phosphor Amber, Thermal, Vector, Neon Edge, Neon Edge Gradient, Film, Silent Film, Technicolor, Risograph,
 Halftone, Halftone CMYK, Halftone CMYK High-Res, Dither B/W, Dither Gradient, Pixel, Gradient, Game Boy
 High-Res (+ Gradient, B/W), Game Boy Low-Res (+ Gradient, B/W), EGA 16, CGA, ZX Spectrum, Amstrad CPC,
-C64, Amiga HAM, Teletext (+ High-Res), ASCII. A paused video shows a still effect. Pick one in the
-overlay, with [g] on the video view, or per track with individual video settings. [ENTER] on a Video Effect
-row (Settings, the VIDEO overlay, VIDEO OPTIONS) opens the list of all effects as one panel in
+C64, Amiga HAM, Teletext (+ High-Res), ASCII (+ High-Res). A paused video shows a still effect. Pick one in
+the overlay, with [g] on the video view, or per track with individual video settings. [ENTER] on a Video
+Effect row (Settings, the VIDEO overlay, VIDEO OPTIONS) opens the list of all effects as one panel in
 the middle of the window; the menu it came from is not drawn while the list is open. Two columns of names
 and a large preview of the playing video (the cat of the Settings preview when the track has none) with
 the highlighted effect on it; the video behind the list stands still meanwhile and shows the highlighted
@@ -1370,12 +1371,13 @@ Interlace (two fields that comb on motion), Film / Silent Film (grain, halation,
 sepia and an iris), Technicolor (three-strip colour), ZX Spectrum (two colours in every 8 x 8 cell: the
 colour clash), Amstrad CPC (27 colours, wide pixels), C64, Amiga HAM (hold-and-modify: colour smears to
 the right), Teletext (40 x 24 mosaic cells, two colours each; High-Res: 80 x 48, faces keep their eyes),
-ASCII (about 180 characters across, 224 different ones: ASCII, Latin-1, symbols; edges are drawn as lines
-along them, | / \ - _, every other cell gets the character whose shape and brightness fit the picture
-there), Thermal (ironbow palette at full resolution, nothing drawn over it), Vector (only bright lines,
-like Asteroids), Risograph (blue and pink ink, a little out of register), Halftone CMYK (four-colour
-print: dots at 15, 75, 0, 45 degrees; High-Res: a much finer screen; Video Effect Contrast sets how strong
-the print is: full 100 %, reduced 70 % (default), low 50 % over the picture).
+ASCII (plain characters in a heavy font, about 98 across on black, each picked by its shape; blacks
+crushed and colours strong; a character stays until another fits clearly better, so it does not
+flicker; a soft bloom around the characters; High-Res: about 160 across, finer and costs more), Thermal
+(ironbow palette at full resolution, nothing drawn over it), Vector (only bright lines, like Asteroids),
+Risograph (blue and pink ink, a little out of register), Halftone CMYK (four-colour print: dots at 15, 75,
+0, 45 degrees; High-Res: a much finer screen; Video Effect Contrast sets how strong the print is: full 100
+%, reduced 70 % (default), low 50 % over the picture).
 
 [PICTURE TUNING (Settings, tab ANIMA/VIZ, per track in the Cover style overlay / individual video settings):][[Header]]
 SETTING[[Header]]                       [WHAT IT DOES][[Header]]
@@ -1867,6 +1869,24 @@ The player pauses (the position is kept, [p] resumes), the radio stops the strea
 changes the play mode, and it is gone after a restart.
 
 [[New Page]]
+LISTEN: VISUALS FOR ANOTHER SOUND [[Header]]
+
+OPEN:[[Header]] [CTRL+a] in the music player (rebindable: Settings, REFERENCE; in tmux or screen CTRL+a
+is their own key: press it twice or choose another). config.txt: HKeyListen.
+
+All                      everything this computer plays
+Window                   one program's sound, picked by its window (Windows 10 version 2004 or newer)
+Input                    a recording device: microphone, line in, a virtual cable
+
+[ENTER] listens, [r] reads the list again, [ESC] closes. While listening, spectrum bars, sphere,
+oscilloscope, spectrogram, MilkDrop and Chladni figures follow that sound; [.] / [,] pick the visual.
+Your track is paused and lyrics and video are off. [CTRL+a] again and OFF returns to the track;
+starting a track (or [p]) ends listening too.
+
+Linux needs PulseAudio or PipeWire (their "Monitor of" device carries the output); one window alone is
+not offered there. macOS cannot record its own output: install a virtual device such as BlackHole.
+
+[[New Page]]
 2.6.5 AUDIO DEVICE [[Header]]
 
 OPEN:[[Header]] [°] (German keyboards: [SHIFT+^]; other keyboards: [&]) opens the CHOOSE AUDIO DEVICE
@@ -2023,14 +2043,17 @@ the transliteration examples, the emoji (note, radio, space invader, book, black
 marquee.
 
 [MAIN UI INFO BAR:][[Header]]
-[Info Row:][[Legend]]                                         shows or hides the last row of the terminal (no pane
-                                                  gets smaller for it). Hover over a track: Title,
-                                                  Artist, Year, Genre, Format and time for 2.5 s. When a
-                                                  track starts: Lyrics [+/-], Transl. [+/-] and Plays
-                                                  for 5 s. The queue explains locked / unlocked for
-                                                  8 s; the search box shows its prefixes. A text that
-                                                  is too wide scrolls (Marquee Scrolling). Colour: INFO
-                                                  in the Colors tab. (InfoBar=true / false.)
+[Bottom Row:][[Legend]]                                       what the last row of the terminal shows. info row: hover
+                                                  over a track: Title, Artist, Year, Genre, Format and
+                                                  time for 2.5 s. When a track starts: Lyrics [+/-],
+                                                  Transl. [+/-] and Plays for 5 s. The queue explains
+                                                  locked / unlocked for 8 s; the search box shows its
+                                                  prefixes. status bar: the same, and each status
+                                                  message shows for 5 s before the row goes back to the
+                                                  track. off: no row, the library and queue panes use
+                                                  the last line. A text that is too wide scrolls (Marquee
+                                                  Scrolling). Colour: INFO in the Colors tab.
+                                                  (InfoBar=info / status / off.)
 
 [Info Legend:][[Legend]]                                      the legend of the basic commands ([<] Menu Index
                                                   · [SHIFT+w] Wizard · [?] Cheat Sheet · [s] Settings ·
@@ -2075,6 +2098,11 @@ marquee.
                                                   smaller than the disk. Multi-Viz keeps working. Does
                                                   not apply to small terminals like the default 120x34:
                                                   there the pane stays as tall as the disk.
+
+[Focus Highlight:][[Legend]]                                  (FocusHighlight) on = the whole frame of the pane that
+                                                  has the keys takes the focus colour (FOCUS in the
+                                                  Colors tab), in the main screen and the radio; off
+                                                  (default) = only its title and the focus mark.
 
 [Sharp Corners:][[Legend]]                                    true = sharp frame corners everywhere (the Settings
                                                   screen, sharp by itself, gets round ones then); default
@@ -3555,7 +3583,7 @@ seeks in beta. mousiki --query help gives the list of commands as its answer.
 
  Command                 What it does                          Answer, for example
  ----------------------  ------------------------------------  ----------------------------------
- queue                   show the queue                        queue: 2 titles / 1. Cupid de Locke
+ queue                   show the queue (and its playlists)    queue: 2 titles / 1. Cupid de Locke
  queue <words>           add the first match to the end        queued Cupid de Locke - The Smashing
                                                                Pumpkins  (queue 2)
  queue next <words>      add it after the current title        queued next: Romance sengen - Kaneko
@@ -3847,7 +3875,7 @@ CoverChroma                        off
 CoverSearch                        default
 ElimentDummyButtons                true
 ElimentQueue                       true
-InfoBar                            true
+InfoBar                            info
 InfoLegend                         1
 ElimentWaveForm                    true
 VolumeIndicator                    disk

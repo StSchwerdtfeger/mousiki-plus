@@ -57,6 +57,8 @@
 #include "wizard.h"
 #include "creator.h"
 #include "mic_capture.h"
+#include "focus_frame.h"
+#include "app_state_listen.h"
 #include "process_util.h"
 #include "app_internal.h"
 #include "scripts_env.h"
@@ -185,6 +187,13 @@ std::string focus_sgr(const Settings& s) {
 std::string focus_indicator(const Settings& s, const std::string&) { return " " + focus_sgr(s) + "◀" + "\x1b[0m" + "\001"; }
 
 
+void App::highlight_focus(std::string& line) const {
+    if (!settings_.focus_highlight) return;
+    focus_frame(line, {ansi_for(settings_.border_color, false), ansi_for(settings_.border_color_bottom, false)}, ansi_for(settings_.focus_color, false),
+                {settings_.box_vertical, settings_.box_horizontal, settings_.box_upper_left, settings_.box_upper_right, settings_.box_lower_left,
+                 settings_.box_lower_right});
+}
+
 std::string App::box_top(const std::string& label_in, int total_width, const std::string& border_ansi, bool bold_ok) const {
     // A title wider than the pane is cut with "..." so the top border keeps its width. A wider line
     // would reach the terminal's right edge and shift everything below it. A focus indicator at the end
@@ -209,7 +218,8 @@ std::string App::box_top(const std::string& label_in, int total_width, const std
         }
     }
     if (settings_.thick_borders > 0 && bold_ok && !label.empty()) label = bold_title(label); // (Thick Borders: the title of the pane in bold, nothing after it)
-    std::string lbl = label.empty() ? "" : (" " + label + " ");
+    // A pane that has the keys (its title ends with the focus indicator): the title takes the focus colour as well.
+    std::string lbl = label.empty() ? "" : (" " + (back_to_border ? focus_sgr(settings_) : std::string()) + label + " ");
     if (back_to_border && !label.empty()) lbl += border_ansi;
     std::string prefix = settings_.box_upper_left + settings_.box_horizontal + lbl;
     // The label may carry colour escapes (the focus indicator's "◀" in the
@@ -666,6 +676,7 @@ App::App(Settings* shared, bool audiobook) : audiobook_(audiobook), settings_(sh
     eq_ = std::make_unique<EqEditor>();
     device_ = std::make_unique<DeviceState>();
     adev_ = std::make_unique<AdevState>();
+    listen_ = std::make_unique<ListenState>();
     lc_ = std::make_unique<LcState>();
     vs_ = std::make_unique<VsState>();
     qtp_ = std::make_unique<QtpState>();
@@ -801,6 +812,7 @@ static const NamedComboKey kComboKeys[] = {
     {"CTRL+G", kKeyCtrlG},
     {"CTRL+W", kKeyCtrlW},
     {"CTRL+E", kKeyCtrlE},
+    {"CTRL+A", kKeyCtrlA},
     {"°", kKeyDegree}, // SHIFT+^ on a German keyboard: two UTF-8 bytes, joined into one key by poll_key()
 };
 
@@ -1018,6 +1030,7 @@ void App::main_translit_key() {
 
 void App::log_event(const std::string& msg) {
     status_line_ = msg;
+    ++status_serial_;
     ConsoleLog::instance().log_basic(msg);
 }
 
@@ -1269,6 +1282,7 @@ bool App::text_entry_wanted() const {
 void App::run_poll_terminal(TerminalIO& term, bool& gfx_shown) {
     run_probe_terminal(gfx_shown);
     set_text_entry(text_entry_wanted());
+    set_ctrl_arrows(audiobook_ && mode_ == Mode::Browse);
     // Drain every key already queued before rendering, rather than
     // one per frame. A single keystroke can arrive as more than one
     // poll_key() call's worth of data -- any non-ASCII character (a
@@ -1397,6 +1411,7 @@ void App::run_tick() {
     creator_resume_tick();
     player_.set_scope_raw(settings_.osci().music); // oscilloscope music mode: the scopes get the unprocessed signal
     apply_processing_options();
+    listen_tick();
     scope_window_sync();
     spectro_window_sync();
     milkdrop_window_sync();
@@ -1409,7 +1424,7 @@ void App::run_tick() {
         if (has_track_ && !player_.is_paused()) book_->anim_t += dt;
         if (!has_track_) book_->idle_t += dt;
     }
-    if (has_track_ && !player_.is_paused()) {
+    if (listening_ || (has_track_ && !player_.is_paused())) {
         angle_ = std::fmod(angle_ + kAngularVelocity * settings_.disk_rotation_speed * dt, 2.0 * 3.14159265358979323846);
     }
     // The wizard's welcome disk has an angle of its own: a fixed 0.10,
@@ -1663,6 +1678,9 @@ void App::run_frame_text(RunLoop& loop, std::string& frame_str, std::string& wir
         last_frame_str = std::move(frame_str);
         last_frame_written_at = frame_now;
         gfx_fill_holes(wire, sixel_on && !((floating_changed || resend_pic) && gfx_.active));
+        // InfoBar=off: a line of this frame stands on the last terminal row. With autowrap off its last column can never scroll the screen
+        // (the old Windows console wraps at once there).
+        if (frame_fills_last_row_ && !wire.empty()) wire = "\x1b[?7l" + wire + "\x1b[?7h";
     }
 }
 
@@ -1944,7 +1962,7 @@ void App::run_wait_next_frame(RunLoop& loop, TerminalIO& term, std::chrono::stea
         pin.reduce_motion = settings_.effective_reduce_motion();
         pin.reduce_unfocused = settings_.effective_reduce_unfocused();
         pin.main_screen = mode_ == Mode::Browse;
-        pin.playing = has_track_ && !player_.is_paused();
+        pin.playing = listening_ || (has_track_ && !player_.is_paused());
         pin.focused = focused;
         pin.video_runs = has_track_ && !player_.is_paused() && settings_.video_mode && (settings_.video_view || video_full_) && video_.has_video();
         pin.sphere_turning = sphere_turning_;

@@ -255,6 +255,10 @@ bool App::book_cm_key(int key) {
         book_seek(-1);
         return true;
     }
+    if (key == kKeyShiftLeft || key == kKeyShiftRight) {
+        book_long_seek(key == kKeyShiftLeft ? -1 : 1);
+        return true;
+    }
     if (arrow) return true;
     {
         const int lk = (key == '\r') ? '\n' : key;

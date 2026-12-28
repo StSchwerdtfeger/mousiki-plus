@@ -32,6 +32,11 @@ void SettingsScreen::page(int dir, int rows_shown, int max_row) {
     if (tab != kColorsTab) col = 0;
 }
 
+void SettingsScreen::jump(int dir, int max_row) {
+    row = dir < 0 ? 0 : std::max(0, max_row);
+    if (tab != kColorsTab) col = 0;
+}
+
 void SettingsScreen::scroll_text(int dir, int max_row) {
     if (dir < 0) {
         if (row > 0) --row;

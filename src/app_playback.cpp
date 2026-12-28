@@ -570,6 +570,7 @@ void App::poll_pending_load() {
 }
 
 void App::launch_device_play_async() {
+    listen_stop(false); // (a track starts: the player feeds the pictures again)
     int my_gen = ++device_->gen;
     // Raise the handoff guard BEFORE the request is visible to the worker:
     // from here until player_.play() returns, finished_ still describes the

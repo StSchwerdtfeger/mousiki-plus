@@ -1,5 +1,6 @@
 #pragma once
-// Microphone input for the creator (the ^ overlay, "Microphone" mode): the default capture device through miniaudio,
+// Sound coming INTO Mousiki through miniaudio: the microphone of the creator (the ^ overlay) and the sources of LISTEN (CTRL+a: what the computer
+// plays, one window of it, an input),
 // delivered to the UI thread as interleaved stereo frames. A mono microphone arrives as the same signal on both channels.
 #include <atomic>
 #include <cstddef>
@@ -27,6 +28,19 @@ private:
     std::atomic<size_t> dropped_{0};
 };
 
+// What LISTEN can be fed from.
+struct CaptureSource {
+    enum class Kind { Output, Window, Input }; // everything the computer plays, one program's window, a recording device
+    Kind kind = Kind::Input;
+    std::string name;     // as the list shows it
+    std::string device;   // the recording device's name (Input, and Output where that is a "monitor" device); else empty
+    unsigned long pid = 0; // Window: the process (with its child processes) whose sound is taken
+};
+// The sources on this computer. Windows: everything, every window with a title, the inputs. Linux (PulseAudio / PipeWire): everything (the
+// monitor of the default output), the other monitors and inputs. macOS has no way to record its output: the inputs, among them a virtual
+// device such as BlackHole. `note` gets a line for the list when something a user may look for is missing.
+std::vector<CaptureSource> list_capture_sources(std::string& note);
+
 class MicCapture {
 public:
     MicCapture();
@@ -36,6 +50,8 @@ public:
     // Opens the default microphone at about `rate` Hz and starts capturing. False with a short reason in `error` (no device,
     // access refused ...).
     bool start(int rate, std::string& error);
+    // The same for a source of list_capture_sources().
+    bool start_source(const CaptureSource& src, int rate, std::string& error);
     void stop();
     bool running() const;
     int rate() const;                                // the rate of the frames read() gives (after start())

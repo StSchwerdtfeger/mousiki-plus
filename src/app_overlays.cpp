@@ -101,6 +101,7 @@ bool App::list_overlay_active() const {
     if (!list_overlay_open_) return false;
     if (mode_ == Mode::AudioDevice) return !adev_->from_settings;
     switch (mode_) {
+        case Mode::Listen:
         case Mode::Browse:
         case Mode::Search:
         case Mode::BulkAdd:

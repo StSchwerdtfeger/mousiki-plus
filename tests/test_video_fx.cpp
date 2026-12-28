@@ -340,7 +340,7 @@ TEST(video_fx_list_names_and_order) {
     CHECK(video_fx_pos(42) == video_fx_pos(41) + 1);   // the fine screen sits right below the plain one
     CHECK_EQ(video_fx_from("teletext high-res"), 43);
     CHECK(video_fx_pos(43) == video_fx_pos(31) + 1);   // the high-res teletext sits right below the plain one
-    CHECK_EQ(kVideoFxShown, 41);
+    CHECK_EQ(kVideoFxShown, 42);
     CHECK_EQ(video_fx_canon(-1), -1);   // (-1 = "as in Settings" stays)
     CHECK(video_fx_pos(26) == video_fx_pos(8) + 1);   // the glow variant sits right below Phosphor Green
     CHECK_EQ(video_fx_step(28, 1), kVideoFxOrder[(video_fx_pos(28) + 1) % kVideoFxShown]);
@@ -665,7 +665,7 @@ TEST(video_computer_looks_follow_their_hardware) {
         VideoPlayer::apply_fx(f, 5, 0.0);
         CHECK(colours_in(f, 0, 0, 320, 180) <= 32);
     }
-    { // ASCII: about 180 characters across (cells of 3 x 6 pixels at 480 wide), many different characters, and in every cell one colour on its dark background
+    { // ASCII: many different characters on a black ground
         VideoFrame f = retro_test_picture(480, 270);
         VideoPlayer::apply_fx(f, 37, 0.0);
         std::set<uint64_t> shapes;
@@ -687,7 +687,7 @@ TEST(video_computer_looks_follow_their_hardware) {
                         mask = mask * 2 + (q[0] + q[1] + q[2] > (lo + hi) / 2 ? 1 : 0);
                     }
                 if (hi - lo > 60) shapes.insert(mask);
-                if (lo > 120) ok = false; // (the darkest pixel of a cell is the dark background: no cell is lit everywhere)
+                if (lo > 420) ok = false; // (the darkest pixel of a cell is the background, lifted by the glow at most: no cell is lit everywhere)
             }
         CHECK(ok);
         CHECK(shapes.size() >= 40); // (dozens of different characters on a smooth picture)
@@ -1030,75 +1030,47 @@ TEST(video_vhs_is_steady_and_slips_only_now_and_then) {
         std::printf("  vhs: %d steady, %d wobbly, %d with the band, of %d frames\n", steady, wobbly, banded, n);
 }
 
-// ASCII (batch 275): an edge is drawn as a line along it (| / \\ - _), the rest with characters by shape and brightness. A bright disc and a bright bar on a
-// dark ground: the cells on the bar's left and right side carry a vertical stroke (ink in at most two of the cell's four columns, in most of its rows); the
-// cells on the disc's rim carry a stroke that follows the rim: rising on its upper left and lower right, falling on its upper right and lower left.
-TEST(video_ascii_draws_edges_as_lines_along_them) {
-    const int W = 640, H = 360, cw = 4, ch = 8; // (cells of 4 x 8 at 640 wide)
-    VideoFrame f;
-    f.w = W;
-    f.h = H;
-    f.rgb.assign(static_cast<size_t>(W) * H * 3, 20);
+// ASCII: characters on black, the same characters while the picture barely changes, with a glow around them; ASCII High-Res (44) the same in smaller characters.
+TEST(video_ascii_is_calm_between_frames_and_high_res_draws_finer) {
+    const int W = 640, H = 360;
+    VideoFrame src;
+    src.w = W;
+    src.h = H;
+    src.rgb.resize(static_cast<size_t>(W) * H * 3);
     for (int y = 0; y < H; ++y)
         for (int x = 0; x < W; ++x) {
-            const double dx = x - 420.0, dy = y - 180.0;
-            const bool lit = (x >= 63 && x < 160 && y > 30 && y < 330) || dx * dx + dy * dy < 120.0 * 120.0;
-            if (lit) {
-                uint8_t* q = &f.rgb[(static_cast<size_t>(y) * W + x) * 3];
-                q[0] = 230;
-                q[1] = 200;
-                q[2] = 120;
-            }
+            uint8_t* q = &src.rgb[(static_cast<size_t>(y) * W + x) * 3];
+            const double dx = x - 320.0, dy = y - 180.0;
+            const bool lit = dx * dx + dy * dy < 130.0 * 130.0;
+            q[0] = static_cast<uint8_t>(lit ? 120 + x / 6 : 0);
+            q[1] = static_cast<uint8_t>(lit ? 60 + y / 3 : 0);
+            q[2] = static_cast<uint8_t>(lit ? 200 : 0);
         }
-    VideoPlayer::apply_fx(f, 37, 0.0);
-    auto ink = [&](int cx, int cy, int& cols, int& rows,
-                   double& slope) { // which of the cell's columns / rows have ink, and how the ink leans (+ = rises to the right)
-        bool cu[64] = {}, ru[64] = {};
-        double sx = 0, sy = 0, sxy = 0, sxx = 0;
-        int n = 0;
-        for (int y = 0; y < ch; ++y)
-            for (int x = 0; x < cw; ++x) {
-                const uint8_t* q = &f.rgb[(static_cast<size_t>(cy * ch + y) * W + cx * cw + x) * 3];
-                if (q[0] + q[1] + q[2] > 300) {
-                    cu[x] = ru[y] = true;
-                    sx += x;
-                    sy += -y;
-                    sxy += -static_cast<double>(x) * y;
-                    sxx += x * x;
-                    ++n;
-                }
-            }
-        cols = rows = 0;
-        for (int i = 0; i < cw; ++i) cols += cu[i];
-        for (int i = 0; i < ch; ++i) rows += ru[i];
-        const double d = n * sxx - sx * sx;
-        slope = n > 2 && std::fabs(d) > 1e-9 ? (n * sxy - sx * sy) / d : 0.0;
-    };
-    int vertical = 0, checked = 0;
-    for (int cy = 6; cy < 38; ++cy) {
-        for (int cx : {15, 39}) { // (the bar's sides: x = 63 lies in cell 15, x = 159 in cell 39)
-            int cols = 0, rows = 0;
-            double sl = 0;
-            ink(cx, cy, cols, rows, sl);
-            ++checked;
-            if (cols <= 2 && rows >= 5) ++vertical;
-        }
+    VideoFrame a = src, noisy = src, fine = src;
+    VideoPlayer::apply_fx(a, 37, 0.0);
+    for (size_t i = 0; i < noisy.rgb.size(); ++i)
+        if (noisy.rgb[i] > 0) noisy.rgb[i] = static_cast<uint8_t>(noisy.rgb[i] + (i % 7 == 0 ? 1 : 0)); // (a little noise, as of a video's own)
+    VideoPlayer::apply_fx(noisy, 37, 0.04);
+    size_t lit = 0, moved = 0;
+    for (size_t i = 0; i < a.rgb.size(); ++i) {
+        if (a.rgb[i] > 40) ++lit;
+        if (std::abs(static_cast<int>(a.rgb[i]) - static_cast<int>(noisy.rgb[i])) > 40) ++moved;
     }
-    CHECK(vertical >= checked * 3 / 4);
-    if (vertical < checked * 3 / 4) std::printf("  ascii edges: %d of %d cells on the bar's sides are a vertical stroke\n", vertical, checked);
-    // the disc's rim at 45 degrees runs like a circle drawn by hand: rising (/) on the upper left and the lower right, falling on the upper right and the lower left
-    auto lean = [&](double ang_deg) {
-        const double a = ang_deg * 3.14159265 / 180.0;
-        const int x = static_cast<int>(420.0 + 120.0 * std::cos(a)), y = static_cast<int>(180.0 - 120.0 * std::sin(a));
-        int cols = 0, rows = 0;
-        double sl = 0;
-        ink(x / cw, y / ch, cols, rows, sl);
-        return sl;
-    };
-    CHECK(lean(135.0) > 0.5); // upper left: rising
-    CHECK(lean(315.0) > 0.5); // lower right: rising
-    CHECK(lean(45.0) < -0.5); // upper right: falling
-    CHECK(lean(225.0) < -0.5); // lower left: falling
+    CHECK(lit > a.rgb.size() / 40);
+    CHECK(moved < lit / 100);
+    CHECK_EQ(static_cast<int>(a.rgb[0]), 0); // (the dark corner stays black)
+    VideoPlayer::apply_fx(fine, 44, 0.0);
+    size_t changed = 0, fine_lit = 0;
+    for (size_t i = 0; i < a.rgb.size(); ++i) {
+        if (fine.rgb[i] > 40) ++fine_lit;
+        if (std::abs(static_cast<int>(a.rgb[i]) - static_cast<int>(fine.rgb[i])) > 40) ++changed;
+    }
+    CHECK(fine_lit > fine.rgb.size() / 40);
+    CHECK(changed > a.rgb.size() / 50); // (other cells, other characters)
+    CHECK_EQ(static_cast<int>(fine.rgb[0]), 0);
+    CHECK_EQ(video_fx_from("ascii glow"), 37);
+    CHECK_EQ(video_fx_from("ascii high-res"), 44);
+    CHECK(video_fx_pos(44) == video_fx_pos(37) + 1);
 }
 
 // The MilkDrop pictures on Sixel: the palette taken from the picture keeps a picture of few hues (a dark blue gradient with a little

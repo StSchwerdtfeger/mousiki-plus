@@ -1173,11 +1173,36 @@ TEST(settings_milkdrop_dither_is_its_own) {
 }
 
 TEST(info_bar_setting_round_trips_and_defaults_on) {
-    CHECK(Settings{}.info_bar);
+    CHECK_EQ(Settings{}.info_bar, 1);
     mt::TempHome home;
     Settings s = load_settings();
-    CHECK(s.info_bar);
-    s.info_bar = false;
+    CHECK_EQ(s.info_bar, 1);
+    s.info_bar = 0;
     save_settings(s);
-    CHECK(!load_settings().info_bar);
+    CHECK_EQ(load_settings().info_bar, 0);
+}
+
+TEST(info_bar_is_written_as_a_word_and_reads_the_old_flag) {
+    mt::TempHome home;
+    save_settings(load_settings());
+    auto read = [&](const std::string& text) {
+        {
+            std::ofstream o(config_path(), std::ios::binary | std::ios::trunc);
+            o << "# test\n" << text;
+        }
+        return load_settings().info_bar;
+    };
+    CHECK_EQ(read("InfoBar=off\n"), 0);
+    CHECK_EQ(read("InfoBar=info\n"), 1);
+    CHECK_EQ(read("InfoBar=status\n"), 2);
+    CHECK_EQ(read("InfoBar=false\n"), 0); // (older versions wrote a flag)
+    CHECK_EQ(read("InfoBar=true\n"), 1);
+    CHECK_EQ(read("InfoBar=nonsense\n"), 1); // the default stays
+    Settings s;
+    std::string key;
+    CHECK_EQ(cli_setting_set(s, "infobar", "status", &key), std::string());
+    CHECK_EQ(s.info_bar, 2);
+    CHECK_EQ(cli_setting_get(s, "InfoBar", nullptr), std::string("status"));
+    CHECK(!cli_setting_set(s, "InfoBar", "maybe").empty());
+    CHECK(settings_to_text(s).find("InfoBar=status") != std::string::npos);
 }

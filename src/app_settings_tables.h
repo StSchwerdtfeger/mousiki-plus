@@ -230,6 +230,7 @@ enum SetId {
     kSidYtUpdate, // [ENTER] updates yt-dlp now (an action row)
     kSidYtNightly,
     kSidScrobbleLb, // SCROBBLING (GENERAL, music player): [ENTER] opens the SCROBBLING overlay (scrobble_overlay.h)
+    kSidFocusHighlight, // PANE FOCUS
 };
 // Which rows the GENERAL and ANIMA/VIZ tabs list -- part of the App that shows them (App::sscreen_.view), passed to every function
 // below (it was two global flags, which the music player's and the audio book's App, both alive at once, shared).

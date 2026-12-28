@@ -480,6 +480,7 @@ void apply_default_hotkeys(Settings& s) {
             {"HKeyKaraokeSmaller", default_size_mode_key(false)},
             {"HKeyConsole", "t"},
             {"HKeyAudioDevice", default_audio_device_key()},   // "°" (SHIFT+^) on German / Austrian / Swiss keyboards, else "&"
+            {"HKeyListen", "CTRL+A"}, // LISTEN: another sound of the computer drives the visuals (src/app_listen.cpp)
             {"HKeyToggleMute", "x"},
             {"HKeyCheatsheet", "?"},
             {"HKeyMenus", "<"},   // the index of all menus and overlays
@@ -1010,6 +1011,8 @@ static std::string lower_copy(std::string v) {
     for (char& c : v) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     return v;
 }
+const char* const kBottomRowNames[] = {"off", "info", "status"};
+
 struct SimpleSetting {
     const char* key;
     const char* legacy; // the key of older versions (also read), or nullptr
@@ -1026,6 +1029,7 @@ struct SimpleSetting {
     int words = 0; // a flag: 0 = true only for yes / true / 1; 1 = true for true / 1 / on / yes (any case, quotes allowed);
         // 2 = true for anything but false / 0 / off / no (a flag whose default is true stays true on a typo)
     bool no_cli = false; // not offered to the command line's "set" (the flags that were never offered there)
+    const char* const* names = nullptr; // a number written as a word: the words of 0..hi (the flag spellings of older versions are still read)
 };
 #define SIMPLE_FLAG(key, legacy, member, after) \
     { \
@@ -1043,6 +1047,11 @@ struct SimpleSetting {
 #define SIMPLE_NUM(key, legacy, member, lo, hi, after) \
     { \
         key, legacy, nullptr, [](Settings& s) -> int& { return s.member; }, nullptr, lo, hi, false, 0, false, false, after \
+    }
+// a number written as one of the words of `words` (words[0] = 0, words[1] = 1 ...); lo is 0
+#define SIMPLE_CHOICE(key, member, words, hi, after) \
+    { \
+        key, nullptr, nullptr, [](Settings& s) -> int& { return s.member; }, nullptr, 0, hi, false, 0, false, false, after, nullptr, 0, false, words \
     }
 #define SIMPLE_COLOUR(key, legacy, member) \
     { \
@@ -1333,6 +1342,9 @@ const SimpleSetting kSimpleSettings[] = {
                "\n## 0 , 1 (default 0) -- 0 = thin frame lines, 1 = thick frame lines with thick round corners and bold pane titles (the whole frame is drawn "
                "with the small font \"Mousiki Corners\", which Mousiki installs; the terminal font list needs it after the main font, else the lines are heavy "
                "but the round corners stay thin). An older value 2 counts as 1\n"),
+    SIMPLE_FLAG("FocusHighlight", nullptr, focus_highlight,
+                "\n## true , false (default false) -- the whole frame of the pane that has the keys is drawn in the focus colour (ColorFocus), not only "
+                "its title and the focus mark\n"),
     SIMPLE_FLAG(
         "SharpCorners", "sharp_corners", sharp_corners,
         "\n## true , false -- the frames have sharp corners instead of round ones everywhere; the Settings screen (sharp by itself) gets round corners then\n"),
@@ -1367,10 +1379,11 @@ const SimpleSetting kSimpleSettings[] = {
                "\n## -90 - -20 (default -60) -- dBFS below which the start / end of a track counts as silence\n"),
     SIMPLE_FLAG("EqualizerEnabled", nullptr, eq_enabled, "\n"), SIMPLE_FLAG2("ElimentDisk", "Eliment_disk", "Element_disk", element_disk, "\n"),
     SIMPLE_FLAG2("ElimentQueue", "Eliment_queue", "Element_queue", element_queue, "\n"),
-    SIMPLE_FLAG("InfoBar", nullptr, info_bar,
-                "\n## true , false (default true) -- the info row, the last row of the terminal: title, artist, year, genre, format and time of the "
-                "highlighted track for 2.5 s, what a track that has just started has (lyrics, translation, plays) for 5 s, the search box prefixes and the "
-                "queue lock hint; its colour is ColorInfo\n"),
+    SIMPLE_CHOICE("InfoBar", info_bar, kBottomRowNames, 2,
+                  "\n## info , status , off (default info) -- the last row of the terminal. info: the info row (title, artist, year, genre, format and time of "
+                  "the highlighted track for 2.5 s, what a track that has just started has for 5 s, the search box prefixes and the queue lock hint; its "
+                  "colour is ColorInfo). status: the same, and every status message shows there for 5 s before the row goes back to the track. off: no "
+                  "row, the library and queue panes use the last line\n"),
     SIMPLE_NUM("InfoLegend", nullptr, info_legend, 0, 2,
                "\n## 0 , 1 , 2 (default 1) -- the legend of the basic commands in the info row: 0 off, 1 on (temp.): for 5 s after the other texts, 2 on "
                "(perm.): whenever no other text is shown\n"),
@@ -1458,6 +1471,16 @@ bool cli_setting_allowed(const SimpleSetting& e) {
         if (k.find(bad) != std::string::npos) return false;
     return true;
 }
+// The number a word of a SIMPLE_CHOICE stands for, -1 if it is none. true / false are what the flag of older versions wrote (info / off).
+static int choice_value(const SimpleSetting& e, const std::string& value) {
+    const std::string v = lower_copy(trim_ws(unquote(value)));
+    for (int i = 0; i <= e.hi; ++i)
+        if (v == e.names[i]) return i;
+    if (v == "true" || v == "on" || v == "yes" || v == "1") return 1;
+    if (v == "false" || v == "no" || v == "0") return 0;
+    return -1;
+}
+
 const SimpleSetting* cli_find_setting(const std::string& key) {
     auto lower = [](std::string x) {
         for (char& c : x) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
@@ -1483,6 +1506,7 @@ std::string cli_setting_get(const Settings& cs, const std::string& key, bool* fo
     if (found) *found = e != nullptr;
     if (!e) return "";
     Settings& s = const_cast<Settings&>(cs); // (the accessors give a reference; the value is only read)
+    if (e->names) return e->names[std::clamp(e->num(s), 0, e->hi)];
     return e->flag ? (e->flag(s) ? "true" : "false") : (e->lo == -1 && e->num(s) < 0) ? std::string("as disk") : std::to_string(e->num(s));
 }
 
@@ -1507,6 +1531,16 @@ std::string cli_setting_set(Settings& s, const std::string& key, const std::stri
             return "";
         }
         return std::string(e->key) + " is on / off (or toggle)";
+    }
+    if (e->names) {
+        const int w = choice_value(*e, v);
+        if (w < 0) {
+            std::string list;
+            for (int i = 0; i <= e->hi; ++i) list += std::string(i ? " / " : "") + e->names[i];
+            return std::string(e->key) + " is " + list;
+        }
+        e->num(s) = w;
+        return "";
     }
     if (e->lo == -1 && lower_copy(v).rfind("as", 0) == 0) {
         e->num(s) = -1;
@@ -1535,7 +1569,10 @@ static bool apply_simple_setting(Settings& s, const std::string& key, const std:
         const std::string v = lower_copy(trim_ws(unquote(value)));
         e->flag(s) = e->words == 1 ? (v == "true" || v == "1" || v == "on" || v == "yes") : !(v == "false" || v == "0" || v == "off" || v == "no");
     } else if (e->flag) e->flag(s) = parse_bool(value);
-    else if (e->num && e->step) { // a percent value: rounded to steps of 5
+    else if (e->names) {
+        const int n = choice_value(*e, value);
+        if (n >= 0) e->num(s) = n;
+    } else if (e->num && e->step) { // a percent value: rounded to steps of 5
         const std::string v = trim_ws(unquote(value));
         if (!(e->digit_first && (v.empty() || !std::isdigit(static_cast<unsigned char>(v[0])))))
             e->num(s) = std::clamp((mousiki::atoi_safe(v.c_str()) + e->step / 2) / e->step * e->step, e->lo, e->hi);
@@ -1560,6 +1597,7 @@ static void write_simple_setting(std::ostream& out, const Settings& cs, const ch
     out << e->key << "=";
     if (e->quoted) out << "\"";
     if (e->flag) out << (e->flag(s) ? "true" : "false");
+    else if (e->names) out << e->names[std::clamp(e->num(s), 0, e->hi)];
     else if (e->num && e->lo == -1 && e->num(s) < 0) out << "as disk";
     else if (e->num) out << e->num(s);
     else out << e->str(s);
@@ -4082,7 +4120,7 @@ static void write_settings_body(std::ostream& out, const Settings& s) {
            "glitch | phosphor green | phosphor green glow | phosphor amber | thermal | vector | neon edge | neon edge gradient | film | silent film | "
            "technicolor | risograph | halftone | halftone cmyk | halftone cmyk high-res | dither b/w | dither gradient | pixel | gradient | game boy high-res "
            "(+ gradient, b/w) | game boy low-res (+ gradient, b/w) | ega 16 | cga | zx spectrum | amstrad cpc | c64 | amiga ham | teletext | teletext high-res "
-           "| ascii\n";
+           "| ascii | ascii high-res\n";
     write_simple_setting(out, s, "VideoEffectOn");
     write_simple_setting(out, s, "VideoContrast");
     write_simple_setting(out, s, "VideoBrightness");
@@ -4240,7 +4278,7 @@ static void write_settings_body(std::ostream& out, const Settings& s) {
         char sp[16];
         std::snprintf(sp, sizeof sp, "%.2f", s.book_speed);
         out << "BookSpeed=" << sp
-            << "\n## 0.50 - 3.00 -- audio book mode: playback speed (steps of 0.05; the pitch stays the same). SHIFT+LEFT / SHIFT+RIGHT change it while you "
+            << "\n## 0.50 - 3.00 -- audio book mode: playback speed (steps of 0.05; the pitch stays the same). CTRL+LEFT / CTRL+RIGHT change it while you "
                "listen\n";
     }
     write_simple_setting(out, s, "BookCover");
@@ -4663,6 +4701,7 @@ void copy_look(const Settings& src, Settings& dst) {
     MOUSIKI_LOOK(disk_border);
     MOUSIKI_LOOK(top_pane_style);
     MOUSIKI_LOOK(sharp_corners);
+    MOUSIKI_LOOK(focus_highlight);
     MOUSIKI_LOOK(thick_borders);
     MOUSIKI_LOOK(element_dummy_buttons);
     MOUSIKI_LOOK(element_queue);

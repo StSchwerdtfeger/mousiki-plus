@@ -202,6 +202,9 @@ void App::build_cheatsheet_screen(std::ostringstream& frame, int W) const {
         {nullptr, "HKeyConsole",
          "Console: logs, status messages and a command line (TAB pane, arrows scroll; v Verbose log for this session; the log keeps 1500 lines and the end of "
          "the last session)"},
+        {nullptr, "HKeyListen",
+         "Listen: the sound of the computer, of one window (Windows) or of an input drives the visuals while your track waits; no lyrics, no video. "
+         "ENTER picks the source, ESC closes; the key again, then OFF, returns to your track"},
         {nullptr, "HKeyAudioDevice",
          "Choose the audio device: the sound outputs of this computer, the one in use marked (UP/DOWN, ENTER switches at once, ESC closes); also Settings -> "
          "GENERAL -> AUDIO"},
@@ -719,6 +722,7 @@ void App::build_cheatsheet_screen(std::ostringstream& frame, int W) const {
             {nullptr, "HKeyVisualsMenu", "MilkDrop visuals overlay"},
             {nullptr, "HKeyKaraoke", "Karaoke overlay"},
             {nullptr, "HKeyAudioDevice", "Choose the audio device"},
+            {nullptr, "HKeyListen", "Listen: visuals for another sound of the computer"},
             {nullptr, "HKeyModeNext", "Next mode (music player / radio / audio books)"},
             {nullptr, "HKeyQuit", "Quit"},
             {nullptr, "#ESC", "Close the overlay / menu / this sheet"},
@@ -733,7 +737,8 @@ void App::build_cheatsheet_screen(std::ostringstream& frame, int W) const {
             {nullptr, "HKeyPlayPreviousSong", "Previous chapter"},
             {nullptr, "HKeySeekForward", "Seek forward (faster the longer the key is held)"},
             {nullptr, "HKeySeekBackward", "Seek backward"},
-            {nullptr, "#SHIFT+LEFT / SHIFT+RIGHT", "Playback speed slower / faster (0.5x - 3.0x)"},
+            {nullptr, "#CTRL+LEFT / CTRL+RIGHT", "Playback speed slower / faster (0.5x - 3.0x)"},
+            {nullptr, "#SHIFT+LEFT / SHIFT+RIGHT", "One minute back / forward"},
             {nullptr, "HKeyIncreaseVolume", "Volume up"},
             {nullptr, "HKeyDecreaseVolume", "Volume down"},
             {nullptr, "HKeyBookmark", "Set a bookmark at the exact time"},

@@ -90,6 +90,7 @@ void FftVisualizer::compute_bands_locked(const std::array<float, kFftSize>& ring
         }
         e /= static_cast<float>(hi - lo);
         float db = 10.0f * std::log10(e / norm_ref + 1e-12f);
+        if (!std::isfinite(db)) db = -120.0f; // (absurdly large samples overflow the sums)
         right[b] = std::clamp(db + 70.0f, 0.0f, 70.0f);
     }
 
@@ -114,7 +115,7 @@ void FftVisualizer::push_samples(const float* samples, size_t count, int sample_
     std::lock_guard<std::mutex> lk(mtx_);
     sample_rate_ = sample_rate > 0 ? sample_rate : sample_rate_;
     for (size_t i = 0; i < count; ++i) {
-        ring_[ring_write_] = samples[i];
+        ring_[ring_write_] = std::isfinite(samples[i]) ? samples[i] : 0.0f; // (one NaN would stay in the smoothed bands for good)
         ring_write_ = (ring_write_ + 1) % kFftSize;
     }
 }

@@ -115,6 +115,7 @@ enum class Mode {
     QueueToPlaylist,
     BookOverlay,
     AudioDevice,
+    Listen, // LISTEN: the list of sound sources (src/app_listen.cpp)
     VideoMenu,
     VideoLink,
     VideoSearch,
@@ -952,6 +953,11 @@ private:
     mutable std::string info_plays_id_;
     mutable size_t info_plays_n_ = static_cast<size_t>(-1);
     mutable int info_plays_ = -1;
+    // InfoBar=status: the last status message the row has seen (its text, and the number log_event() gives each one)
+    mutable std::string info_status_seen_, info_status_text_;
+    mutable unsigned info_serial_seen_ = 0;
+    unsigned status_serial_ = 0;
+    bool frame_fills_last_row_ = false; // InfoBar=off: this frame draws on the last terminal row
     int info_play_count() const; // plays of the track that plays now (-1: not countable)
     static constexpr int kQueueSearchRows = 3; // the bar's box
     bool queue_find_match(const std::string& query, size_t idx) const;
@@ -2469,6 +2475,20 @@ private:
     std::vector<std::string> build_libcheck_panel(int W) const;
     struct AdevState; // defined in app_state_adev.h (only the files that use it include that)
     std::unique_ptr<AdevState> adev_; // allocated in the constructor
+
+    // LISTEN (src/app_listen.cpp): another sound drives the visualisations while the player is paused.
+    struct ListenState; // defined in app_state_listen.h
+    std::unique_ptr<ListenState> listen_; // allocated in the constructor
+    bool listening_ = false;
+    int listen_viz_ = 0; // the visual in the field while listening (area_viz codes)
+    bool listen_viz_possible(int viz) const;
+    void listen_viz_step(int dir);
+    void listen_open();
+    void listen_start(const CaptureSource& src);
+    void listen_stop(bool resume);
+    void listen_tick();
+    void listen_key(int key);
+    std::vector<std::string> build_listen_panel() const;
     std::string audio_device_label() const; // "System Default" or the chosen name (Settings row, status line)
     void audio_device_open(bool from_settings);
     void audio_device_close();
@@ -2789,6 +2809,8 @@ private:
     // Playback speed (audio book player only; time_stretch.h): set rounds to 0.05 and clamps to 0.5 .. 3.0, applies it at once and
     // says so in the status line (save: written to config.txt now, as the keys do); step moves it by one 0.05 step (SHIFT+LEFT / RIGHT).
     void book_speed_set(double speed, bool save);
+    static constexpr double kLongSeekSeconds = 60.0; // SHIFT+Left / Right
+    void book_long_seek(int dir);
     void book_speed_step(int dir);
     bool book_intercept(const std::string& action, int key); // keys of the audio book player (true = used)
     std::vector<std::string> build_chapter_panel(int total_width, int height) const;
@@ -2939,6 +2961,7 @@ private:
                         bool bold_ok = true) const; // (bold_ok: Thick Borders sets the title in bold; false for a label that is a song title)
     std::string local_pane_label(int total_width) const; // LOCAL AUDIO FILES title, folder name shortened to fit
     std::string box_bottom(int total_width, const std::string& footer = "", const std::string& border_ansi = "") const;
+    void highlight_focus(std::string& line) const; // PANE FOCUS "Focus Highlight": this line of the focused pane in the focus colour (when on)
     std::string box_line(const std::string& content, int total_width, const std::string& border_ansi = "") const;
     // box_top()/box_line() for a row whose TAIL is a text field with a caret
     // and a marked range: the field arrives already painted (it carries
@@ -2963,6 +2986,7 @@ private:
     std::vector<std::string> build_search_bar(int width) const;
     std::vector<std::string> build_list_panel(int width, int height) const;
     bool info_row_shown() const; // the InfoBar setting, on the music player's main screen
+    int main_frame_rows() const; // the rows the main screen's boxes may fill: all of them with InfoBar=off, else one less
     std::string build_info_row(int width) const; // the info row at the bottom of the main screen (plain text, exactly `width` columns or "")
     std::vector<std::string> build_queue_panel(int width, int height,
                                                bool wide_artist = false) const; // wide_artist: the big overlay gives the artist column twice the room

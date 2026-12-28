@@ -11,10 +11,10 @@
 namespace mousiki {
 
 // What the row is about since it last changed (InfoRowInput::ms_since_change counts from that moment).
-enum class InfoKind { Hover, Lock, Play, Search };
+enum class InfoKind { Hover, Lock, Play, Search, Status };
 
 struct InfoRowInput {
-    bool enabled = true;                // the InfoBar setting
+    bool enabled = true; // the InfoBar setting (info row or status bar)
     int legend_mode = 1; // the InfoLegend setting: 0 off, 1 on (temp.): 5 s after the other texts, 2 on (perm.): whenever no other text is shown
     InfoKind kind =
         InfoKind::Hover; // what changed last: another track highlighted (Hover), the queue lock (Lock), a track started (Play), the search box (Search)
@@ -24,6 +24,7 @@ struct InfoRowInput {
     std::string title, artist, year, genre, format; // the highlighted track ("" = not known: left out)
     double duration_sec = -1.0; // <= 0: unknown
     std::string play_text; // what a track that has just started shows (play_info_text()); "" = nothing
+    std::string status_text; // the status message (Status: InfoBar=status)
     std::string legend; // the legend of the basic commands (default_legend())
     int64_t ms_since_change = 0; // since what the row is about last changed
     bool scroll = true; // the Marquee setting: a text that is too wide scrolls (off: it is cut with "...")

@@ -2262,7 +2262,7 @@ void App::settings_cycle_status_other(int id) {
     if (id == kSidCheckUpdate) status_line_ = "check update: [ENTER] asks GitHub for the newest release now (needs Python 3 and a network connection)";
     if (id == kSidBookSpeed)
         status_line_ =
-            "playback speed: " + speed_label(settings_.book_speed) + " -- the voice keeps its pitch; SHIFT+LEFT / SHIFT+RIGHT change it while you listen";
+            "playback speed: " + speed_label(settings_.book_speed) + " -- the voice keeps its pitch; CTRL+LEFT / CTRL+RIGHT change it while you listen";
     if (id == kSidAudioDevice) status_line_ = "choose audio device: " + audio_device_label() + " -- [ENTER] lists the devices (also % on the main screen)";
     if (id == kSidUseTermSettings)
         status_line_ = settings_.use_terminal_settings
@@ -2395,6 +2395,11 @@ bool App::settings_key_screen(int key) {
     // "/" (SHIFT+7 on a German keyboard): search the options of every tab
     if (mode_ == Mode::Settings && sscreen_.leave_prompt == 0 && !last_key_was_arrow() && key_is("HKeySearch", key)) {
         settings_search_open();
+        return true;
+    }
+    // CTRL+up / down: the first / last row of the tab
+    if ((key == 'A' || key == 'B') && last_key_was_arrow() && last_key_was_ctrl()) {
+        sscreen_.jump(key == 'A' ? -1 : 1, settings_max_row());
         return true;
     }
     // SHIFT+up / down: a page, on every tab that scrolls

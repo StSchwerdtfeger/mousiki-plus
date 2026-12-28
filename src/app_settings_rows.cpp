@@ -154,8 +154,14 @@ const App::SettingsRowDef* App::settings_row_def(int wanted) {
         flag_row(kSidDummy, "ElimentDummyButtons", FLAG(element_dummy_buttons)),
         flag_row(kSidDiskBorder, "ElimentDiskBorder", FLAG(disk_border)),
         flag_row(kSidSharpCorners, "SharpCorners", FLAG(sharp_corners), redraw),
+        flag_row(kSidFocusHighlight, "FocusHighlight", FLAG(focus_highlight), redraw),
         flag_row(kSidQueue, "ElimentQueue", FLAG(element_queue)),
-        flag_row(kSidInfoBar, "InfoBar", FLAG(info_bar)),
+        choice_row(kSidInfoBar, "InfoBar", NUM(info_bar), {"off", "info row", "status bar"}, {1, 2, 0}, 0, 1, nullptr,
+                   [](App& a, int, const std::string&) {
+                       a.status_line_ = a.settings_.info_bar == 2 ? "bottom row: status bar -- status messages show in the last line, then the info row again"
+                           : a.settings_.info_bar == 1            ? "bottom row: info row -- the highlighted track, the track that starts, the search hints"
+                                                                  : "bottom row: off -- the library and queue panes use the last line";
+                   }),
         flag_row(kSidWave, "ElimentWaveForm", FLAG(element_waveform)),
         flag_row(kSidVizField, "VizLyricsField", FLAG(element_vizfield), nullptr,
                  [](App& a, int, const std::string& note) {

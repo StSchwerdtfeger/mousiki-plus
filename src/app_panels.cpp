@@ -3,6 +3,7 @@
 // Split out of app.cpp; the includes are the same as there.
 #include "terminal_font.h"
 #include "app.h"
+#include "app_state_listen.h"
 #include "info_row.h"
 #include "vivid.h"
 #include "sleep_timer.h"
@@ -391,7 +392,7 @@ bool App::show_metadata_panel(int total_width) const {
     if (total_width - 4 - 2 < kMetaMinW) return false;
     const int panel_rows = disk_.height() + 2;
     const int chrome = static_cast<int>(build_progress_panel(total_width).size() + build_search_bar(total_width).size());
-    return term_rows_ - 1 - 2 - (panel_rows + chrome) >= kMinListRows;
+    return main_frame_rows() - 2 - (panel_rows + chrome) >= kMinListRows;
 }
 
 // The width of an artist column in a list: `base` columns (16: what a pane of a normal window has), but a wider pane gives it `percent` of its width, so on a
@@ -427,7 +428,7 @@ App::TopLayout App::top_layout(int total_width) const {
         t.wall_w = 2;
         t.lyrics_w -= 2;
     }
-    if (settings_.multiviz && t.show_viz && has_track_) {
+    if (settings_.multiviz && t.show_viz && (has_track_ || listening_)) {
         int n = 0;
         for (const int pk : {settings_.mv_2, settings_.mv_3})
             if (pk >= 1 && pk <= 6) ++n;
@@ -448,7 +449,7 @@ int App::top_pane_height(int total_width) const {
     if (r == 0) return base;
     static const int kTop[] = {0, 1, 1, 3, 2}, kBottom[] = {0, 2, 1, 2, 1};
     const int chrome = static_cast<int>(build_progress_panel(total_width).size() + build_search_bar(total_width).size());
-    const int t = term_rows_ - 1 - chrome; // the rows for the top box and the list box together (the last row of the terminal stays empty)
+    const int t = main_frame_rows() - chrome; // the rows for the top box and the list box together
     const int box = t * kTop[r] / (kTop[r] + kBottom[r]); // the top box with its two border rows
     const int most = t - 2 - 2 - kMinListRows; // (the list box has two border rows as well)
     return std::max(base, std::min(box - 2, most));
@@ -609,7 +610,7 @@ void App::meta_panel_info(MetaPanel& m) const {
     // meta content rows
     meta_rows.assign(panel_h, std::string());
     // (bars: see MetaPanel) // computed once below, reused by the sphere visualizer fallback further down
-    if (has_track_) {
+    if (has_track_ || listening_) {
         int meta_row_cursor_ = 1; // row 0 stays blank: the metadata block starts below the panel's top edge (the idle message is centred in the column instead)
         std::string k_col = settings_.meta_key_color.empty() ? ansi_for(settings_.list_color) : ansi_for(settings_.meta_key_color);
         std::string v_col = settings_.meta_val_color.empty() ? ansi_for(settings_.list_color) : ansi_for(settings_.meta_val_color);
@@ -674,7 +675,7 @@ void App::meta_panel_info(MetaPanel& m) const {
         // The first line follows SHIFT+n (HKeyToggleMetaOnly), like the list rows do: "Title" is the title tag (the
         // file name when the file has none), "File" is the file name -- also with a pending FILE rename applied.
         // Streams have no file name and always show "Title".
-        const bool show_file = has_track_ && current_.is_local && !current_.path.empty() && !settings_.meta_only;
+        const bool show_file = !listening_ && has_track_ && current_.is_local && !current_.path.empty() && !settings_.meta_only;
         std::string first_value = shown.name;
         if (show_file) {
             first_value = clean_tag_text(path_utf8(current_.path.stem()));
@@ -683,7 +684,10 @@ void App::meta_panel_info(MetaPanel& m) const {
                 if (me->edited[fn] && !me->value[fn].empty()) first_value = me->value[fn];
             }
         }
-        if (audiobook_) {
+        if (listening_) {
+            kv("Listening", listen_->source, 1, 0);
+            kv("Track", has_track_ ? shown.name + " (waits)" : std::string("-"), 1, 1);
+        } else if (audiobook_) {
             // The audio book's block: everything that matters for a book (tags read by book_poll(), "-" while they load).
             const bool tags_ready = book_->meta_path == path_utf8(current_.path);
             auto tag = [&](int i) {
@@ -867,7 +871,7 @@ void App::meta_panel_field(MetaPanel& m) const {
     lyrics_avail = false;
     bool translit_held = false; // the lyrics wait for the kanji reader: they stay in their own letters until it has read all lines
     lyrics_delay = 0.0; // lyrics timing correction (ALT+L), seconds, + = lyrics later
-    if (!m.secondary) {
+    if (!m.secondary && !listening_) {
         std::lock_guard<std::mutex> lock(lyrics_.mutex);
         if (audiobook_) {
             // the audio book mode fetches no lyrics: its field shows the notes (or the visualization), never a "fetching" caption
@@ -916,7 +920,7 @@ void App::meta_panel_field(MetaPanel& m) const {
         for (int i = 0; i < static_cast<int>(st.size()) && start + i < panel_h && lyrics_w >= sw; ++i)
             lyric_rows[static_cast<size_t>(start + i)] = std::string(static_cast<size_t>(left), ' ') + st[static_cast<size_t>(i)] +
                 std::string(static_cast<size_t>(std::max(0, lyrics_w - left - sw)), ' ');
-    } else if (!has_track_) {
+    } else if (!has_track_ && !listening_) {
         // Nothing is playing, so there is no lyric visual and no lyric line to draw
         // and this column would just be empty. Fill it with the braille
         // cassette picture (kTapeArt above -- 15 rows of 30 cells, the disk's
@@ -1039,7 +1043,7 @@ void App::meta_panel_field(MetaPanel& m) const {
         double status_age = std::chrono::duration<double>(std::chrono::steady_clock::now() - lyrics_.status_shown_at).count();
         bool show_caption = status_age < 1.75 && !lyrics_status.empty() && m.force_viz < 0;
 
-        if (has_track_ && lyrics_w >= 6 && panel_h >= 3) {
+        if ((has_track_ || listening_) && lyrics_w >= 6 && panel_h >= 3) {
             // Fill the panel with the audio-reactive placeholder visual
             // instead of leaving it blank -- which one is picked by
             // Settings -> ANIMA/VIZ -> "Lyrics/Viz" / "When No Lyrics Show":
@@ -1279,7 +1283,7 @@ void App::meta_panel_field(MetaPanel& m) const {
                 // otherwise it goes on turning and the main loop keeps the full frame rate for it (sphere_turning_)
                 m.viz_drawn = true;
                 m.used_mask |= 1;
-                const bool sphere_still = settings_.pause_sphere && has_track_ && player_.is_paused();
+                const bool sphere_still = settings_.pause_sphere && !listening_ && has_track_ && player_.is_paused();
                 const int lead = (m.wall_w > 0 && !m.secondary && lyrics_w > 8) ? 1 : 0; // (three panes: centred between the wall and the right border)
                 auto sphere_rows = sphere_.render(lyrics_w - lead, viz_rows_h, bars, sphere_still ? 0.0 : viz_dt_);
                 sphere_turning_ = !sphere_still;
@@ -1495,7 +1499,7 @@ std::vector<std::string> App::build_metadata_panel(int total_width) const {
     // least kMultiVizPaneMin columns wide; the 3rd pane goes first when the field is too narrow, then the 2nd.
     std::vector<int> mv_picks; // the visual codes of the further panes (settings: 1 sphere, 2 oscilloscope, 3 spectrogram, 4 video, 5 MilkDrop, 6 Chladni)
     int mv_main_w = lyrics_w;
-    const bool mv_on = settings_.multiviz && show_viz && has_track_ && panel_h >= 4;
+    const bool mv_on = settings_.multiviz && show_viz && (has_track_ || listening_) && panel_h >= 4;
     if (mv_on) {
         for (const int pk : {settings_.mv_2, settings_.mv_3})
             if (pk >= 1 && pk <= 6) mv_picks.push_back(pk);
@@ -1524,7 +1528,10 @@ std::vector<std::string> App::build_metadata_panel(int total_width) const {
     {
         const int mp = settings_.mv_main; // the first pane: 0 = the field as it is, else a fixed visual (when that cannot be drawn, the field as it is)
         const int code = mp >= 4 ? mp : mp - 1; // (area_viz codes)
-        if (!mv_picks.empty() && mp >= 1 && mp <= 6) {
+        if (listening_) { // (the chosen visual, whatever the field showed before: no lyrics, no video)
+            m.force_viz = listen_viz_;
+            meta_panel_field(m);
+        } else if (!mv_picks.empty() && mp >= 1 && mp <= 6) {
             MetaPanel keep = m;
             m.force_viz = code;
             meta_panel_field(m);
@@ -1543,7 +1550,7 @@ std::vector<std::string> App::build_metadata_panel(int total_width) const {
         int cand[4] = {mv_picks[pi] >= 4 ? mv_picks[pi] : mv_picks[pi] - 1, 1, 2, 0};
         bool done = false;
         for (int c : cand) {
-            if (m.used_mask & (1 << c)) continue;
+            if ((m.used_mask & (1 << c)) || (c == 4 && listening_)) continue;
             MetaPanel pm = m;
             pm.secondary = true;
             pm.force_viz = c;
@@ -1916,9 +1923,11 @@ std::vector<std::string> App::build_search_bar(int total_width) const {
     const std::string letter_top = settings_.box_upper_left + mode_dash + settings_.box_upper_right;
     const std::string letter_bottom = settings_.box_lower_left + mode_dash + settings_.box_lower_right;
     if (mode_ == Mode::Search) label += focus_indicator(settings_, border_ansi); // the search box has the keys
-    out.push_back(box_top(label, search_w, border_ansi) +
-                  (speed_box ? border_ansi + settings_.box_upper_left + dash + settings_.box_upper_right : std::string()) + border_ansi + letter_top +
-                  "\x1b[0m");
+    const bool search_focused = mode_ == Mode::Search;
+    std::string search_top = box_top(label, search_w, border_ansi);
+    if (search_focused) highlight_focus(search_top);
+    out.push_back(search_top + (speed_box ? border_ansi + settings_.box_upper_left + dash + settings_.box_upper_right : std::string()) + border_ansi +
+                  letter_top + "\x1b[0m");
     // Play-mode indicator: L=list, R=repeat, S=shuffle, Q=queue then stop,
     // O=stop -- one letter for whichever of the five settings_.play_mode
     // states is active, cycled with a single "m" press
@@ -1951,12 +1960,14 @@ std::vector<std::string> App::build_search_bar(int total_width) const {
         line = bar + " " + search_idle_sgr(settings_) + pre + search_run(settings_, qry, !qry.empty()) + std::string(static_cast<size_t>(fill), ' ') +
             "\x1b[0m " + bar;
     }
+    if (search_focused) highlight_focus(line);
     const std::string speed_cell =
         speed_box ? border_ansi + settings_.box_vertical + "\x1b[0m " + speed_txt + " " + border_ansi + settings_.box_vertical + "\x1b[0m" : std::string();
     out.push_back(line + speed_cell + border_ansi + settings_.box_vertical + mode_inner + border_ansi + settings_.box_vertical + "\x1b[0m");
-    out.push_back(box_bottom(search_w, "", border_ansi_bottom) +
-                  (speed_box ? border_ansi_bottom + settings_.box_lower_left + dash + settings_.box_lower_right : std::string()) + border_ansi_bottom +
-                  letter_bottom + "\x1b[0m");
+    std::string search_bottom = box_bottom(search_w, "", border_ansi_bottom);
+    if (search_focused) highlight_focus(search_bottom);
+    out.push_back(search_bottom + (speed_box ? border_ansi_bottom + settings_.box_lower_left + dash + settings_.box_lower_right : std::string()) +
+                  border_ansi_bottom + letter_bottom + "\x1b[0m");
     return out;
 }
 
@@ -2175,6 +2186,8 @@ std::vector<std::string> App::build_list_panel(int total_width, int height) cons
     int remaining = static_cast<int>(total) - (scroll_ + height);
     if (remaining > 0) footer = "( " + std::to_string(remaining) + " more )";
     out.push_back(box_bottom(total_width, footer, border_ansi_bottom));
+    if (!qst_.focus && mode_ != Mode::Search)
+        for (std::string& l : out) highlight_focus(l);
     return out;
 }
 
@@ -2278,6 +2291,10 @@ std::vector<std::string> App::build_queue_panel(int total_width, int height, boo
                 color_ansi = header_sgr(settings_) + bg;
                 if (is_row_hovering && bg.empty())
                     color_ansi = "\x1b[7m" + header_sgr(settings_); // (no cursor background chosen: reverse video, so the cursor is never invisible)
+            } else if (wide_artist && is_row_hovering && is_row_playing) {
+                // The big overlay, the cursor on the song that plays: the text in the header colour on the cursor's background.
+                const std::string bg = bg_ansi_for(settings_.queue_cursor_bg_color);
+                color_ansi = (bg.empty() ? "\x1b[7m" : bg) + header_sgr(settings_);
             } else if (is_row_hovering) color_ansi = cursor_sgr(settings_.queue_cursor_color, settings_.queue_cursor_bg_color);
             else if (is_row_playing) color_ansi = ansi_for(settings_.queue_playing_color, true) + bg_ansi_for(settings_.queue_playing_bg_color);
             else color_ansi = ansi_for(settings_.queue_color, false) + bg_ansi_for(settings_.queue_inactive_bg_color);
@@ -2315,12 +2332,17 @@ std::vector<std::string> App::build_queue_panel(int total_width, int height, boo
         footer = footer.empty() ? total_text : total_text + "  " + footer;
     }
     out.push_back(box_bottom(total_width, footer, border_ansi_bottom));
+    if (qst_.focus)
+        for (std::string& l : out) highlight_focus(l);
     return out;
 }
 
 
 // The info row (info_row.h) is drawn under the list and queue panes on the music player's main screen, when the InfoBar setting is on.
-bool App::info_row_shown() const { return settings_.info_bar && !audiobook_; }
+bool App::info_row_shown() const { return settings_.info_bar != 0 && !audiobook_; }
+
+// The last terminal row is left to the info row; with the row off the panes use it. The audio book player has no info row: its panes always do.
+int App::main_frame_rows() const { return settings_.info_bar == 0 || audiobook_ ? term_rows_ : term_rows_ - 1; }
 
 // How often the track that plays has been played (the live record included), counted in the history; -1 = not countable.
 int App::info_play_count() const {
@@ -2392,10 +2414,23 @@ std::string App::build_info_row(int width) const {
     const std::string pk =
         has_track_ ? std::to_string(static_cast<long long>(load_started_at_.time_since_epoch().count())) + "|" + path_utf8(current_.path) : std::string();
     const clock::time_point now = clock::now();
+    // InfoBar=status: a new status message takes the row (not while the search box is open: it shows then, afterwards).
+    const bool new_status = settings_.info_bar == 2 && info_init_ && !searching && !status_line_.empty() &&
+        (status_line_ != info_status_seen_ || status_serial_ != info_serial_seen_);
+    if (!searching || !info_init_) {
+        info_status_seen_ = status_line_;
+        info_serial_seen_ = status_serial_;
+    }
     if (!info_init_) {
         info_init_ = true;
         info_kind_ = has_track_ ? InfoKind::Play : InfoKind::Hover;
         info_since_ = now;
+    } else if (new_status) {
+        info_kind_ = InfoKind::Status;
+        info_since_ = now;
+        info_status_text_ = status_line_;
+        for (char& c : info_status_text_)
+            if (static_cast<unsigned char>(c) < 0x20 || c == 0x7f) c = ' ';
     } else if (searching != info_search_ || qf != info_qfocus_ || toggles != info_toggles_) {
         if (searching) info_kind_ = InfoKind::Search;
         else if ((qf && !info_qfocus_) || toggles != info_toggles_) info_kind_ = InfoKind::Lock;
@@ -2426,6 +2461,15 @@ std::string App::build_info_row(int width) const {
         lyr = !lines.empty();
         if (lyr) tr = !video_translations(lines).empty();
         in.play_text = play_info_text(lyr, tr, info_play_count());
+    }
+    if (info_kind_ == InfoKind::Status) {
+        in.status_text = info_status_text_;
+        // after the message the row goes back to the highlighted track
+        if (settings_.info_bar != 2 || in.ms_since_change >= info_message_ms(in, width)) {
+            info_kind_ = in.kind = InfoKind::Hover;
+            info_since_ = now;
+            in.ms_since_change = 0;
+        }
     }
     return info_row_text(in, width);
 }

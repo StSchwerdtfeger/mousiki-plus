@@ -8,7 +8,7 @@ namespace mousiki {
 const std::vector<SetLine>& settings_layout(const SettingsView& v, int tab) {
     static const std::vector<SetLine> on_off = {
         {true, -1, "MAIN UI INFO BAR"},
-        {false, kSidInfoBar, "Info Row"},
+        {false, kSidInfoBar, "Bottom Row"},
         {false, kSidInfoLegend, "Info Legend"},
         {true, -1, ""},
         {true, -1, "MAIN UI PANE STYLE"},
@@ -17,6 +17,9 @@ const std::vector<SetLine>& settings_layout(const SettingsView& v, int tab) {
         {false, kSidDiskBorder, "Classic Disk Border"},
         {false, kSidSharpCorners, "Sharp Corners"},
         {false, kSidThickBorders, "Thick Borders"},
+        {true, -1, ""},
+        {true, -1, "PANE FOCUS"},
+        {false, kSidFocusHighlight, "Focus Highlight"},
         {true, -1, ""},
         {true, -1, "MODES"},
         {false, kSidPlayback, "Playback"},

@@ -15,14 +15,13 @@ The scenarios run in parallel worker processes (MOUSIKI_SMOKE_JOBS=n, default: t
 `--only a,b` runs some of them: main, read_lyrics_play, karaoke_timing, book_speed_and_devices, paging_and_translit_row, mode_keys,
 kitty_cover_options, radio_latin_toggle, selftest_command).
 
-Needs Linux or macOS and the Python package `pyte` (pip install pyte). Without them the test reports "skipped"
-(exit code 77, which CTest treats as skipped).
+Needs the Python package `pyte` (pip install pyte); without it the test reports "skipped" (exit code 77, which CTest treats as
+skipped). Linux and macOS use a pseudo terminal, Windows (10 1809 and newer) a pseudo console (tests/win_console.py).
 """
 import base64
 import json
 import os
 import re
-import select
 import shutil
 import signal
 import struct
@@ -33,13 +32,21 @@ import time
 import wave
 import zlib
 
+WINDOWS = sys.platform == "win32"
+# Windows: the scenarios read and write their files as UTF-8, as on the other systems (Python's UTF-8 mode, not the code page)
+if __name__ == "__main__" and WINDOWS and not sys.flags.utf8_mode:
+    sys.exit(subprocess.call([sys.executable, "-X", "utf8"] + sys.argv))
 try:
-    import fcntl
-    import pty
-    import select
-    import termios
+    if WINDOWS:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import win_console
+    else:
+        import fcntl
+        import pty
+        import select
+        import termios
     import pyte
-except Exception as exc:  # no pty (Windows) or pyte missing
+except Exception as exc:  # pyte missing, or a Windows without pseudo consoles
     print("skipped: %s" % exc)
     sys.exit(77)
 
@@ -57,6 +64,57 @@ def make_tagged_mp3(path, genre, seconds=8):
     frame = b"\xff\xfb\x90\x64" + b"\x00" * 413   # 128 kbit/s, 44.1 kHz: 417 bytes, 26.1 ms
     with open(path, "wb") as f:
         f.write(b"ID3\x03\x00\x00" + syn + body + frame * int(seconds * 38.28))
+
+
+def console_works():
+    """Windows: does the pseudo console hand over what a program in it writes? Without that every scenario would fail the same way."""
+    c = win_console.Console([os.environ.get("COMSPEC", "cmd.exe"), "/c", "echo mousiki-console"], dict(os.environ), tempfile.gettempdir(), ROWS, COLS)
+    out, end = b"", time.time() + 20
+    while b"mousiki-console" not in out and time.time() < end:
+        out += c.read(0.2) or b""
+    c.kill()
+    return b"mousiki-console" in out
+
+
+def make_tool(folder, name, source):
+    """A stand-in for an external program (yt-dlp ...), written in Python so that it runs on every system: `source` sees the arguments
+    in `args` and its own folder in `here`. Linux / macOS: an executable file `name`; Windows: `name`.cmd that starts it."""
+    os.makedirs(folder, exist_ok=True)
+    head = "import os, shutil, sys\nargs = sys.argv[1:]\nhere = os.path.dirname(os.path.abspath(__file__))\n"
+    if WINDOWS:
+        script = os.path.join(folder, name + "_fake.py")
+        with open(os.path.join(folder, name + ".cmd"), "w", encoding="utf-8", newline="\r\n") as f:
+            f.write('@"%s" "%s" %%*\n' % (sys.executable, script))
+    else:
+        script = os.path.join(folder, name)
+        head = "#!%s\n" % sys.executable + head
+    with open(script, "w", encoding="utf-8") as f:
+        f.write(head + source)
+    os.chmod(script, 0o755)
+    return script
+
+
+def skip(what):
+    """A check that this system cannot make: said, not counted."""
+    print("  (skipped: %s)" % what, flush=True)
+
+
+# a yt-dlp that knows its version (kept in the file "ver" beside it) and can update itself
+YTDLP_VERSIONS = """
+ver = os.path.join(here, "ver")
+def read():
+    with open(ver) as f:
+        return f.read().strip()
+if args[:1] == ["--version"]:
+    print(read())
+elif args[:1] == ["-U"]:
+    if read() == "2026.10.26":
+        print("yt-dlp is up to date (stable@2026.10.26 from yt-dlp/yt-dlp)")
+    else:
+        with open(ver, "w") as f:
+            f.write("2026.10.26\\n")
+        print("Updated yt-dlp to stable@2026.10.26 from yt-dlp/yt-dlp")
+"""
 
 
 def make_wav(path, seconds=2):
@@ -111,25 +169,30 @@ class Session:
             env["MOUSIKI_SCRIPTS_DIR"] = scripts
         env["MOUSIKI_NO_YTDLP_CHECK"] = "1"   # (no yt-dlp notice over the screens; the yt-dlp scenario turns it on again)
         env.update(env_extra or {})
-        self.pid, self.fd = pty.fork()
-        if self.pid == 0:
-            # the size is set here, before the program starts: set only afterwards (by the parent, below) a slow machine
-            # could start the program first and let it read a 0 x 0 terminal
-            try:
-                fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, COLS, 0, 0))
-            except OSError:
-                pass
-            if quiet_stderr:   # (ALSA writes its complaints about a missing sound card onto the screen)
+        self.win = None
+        if WINDOWS:
+            self.win = win_console.Console([binary], env, home, ROWS, COLS)   # (no ALSA to complain: quiet_stderr is moot)
+            self.pid, self.fd = self.win.pid, None
+        else:
+            self.pid, self.fd = pty.fork()
+            if self.pid == 0:
+                # the size is set here, before the program starts: set only afterwards (by the parent, below) a slow machine
+                # could start the program first and let it read a 0 x 0 terminal
                 try:
-                    os.dup2(os.open(os.devnull, os.O_WRONLY), 2)
+                    fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, COLS, 0, 0))
                 except OSError:
                     pass
-            try:
-                os.chdir(home)   # (the program also reads/writes ./radio_config.txt: never the one of the project folder)
-            except OSError:
-                pass
-            os.execve(binary, [binary], env)
-        fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, COLS, 0, 0))
+                if quiet_stderr:   # (ALSA writes its complaints about a missing sound card onto the screen)
+                    try:
+                        os.dup2(os.open(os.devnull, os.O_WRONLY), 2)
+                    except OSError:
+                        pass
+                try:
+                    os.chdir(home)   # (the program also reads/writes ./radio_config.txt: never the one of the project folder)
+                except OSError:
+                    pass
+                os.execve(binary, [binary], env)
+            fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, COLS, 0, 0))
         self.screen = pyte.Screen(COLS, ROWS)
         self.stream = pyte.ByteStream(self.screen)
         self.exit_status = None
@@ -137,11 +200,42 @@ class Session:
     def alive(self):
         if self.exit_status is not None:
             return False
+        if self.win:
+            self.exit_status = self.win.exit_code()
+            return self.exit_status is None
         pid, status = os.waitpid(self.pid, os.WNOHANG)
         if pid:
             self.exit_status = status
             return False
         return True
+
+    def read(self, timeout):
+        """Output of the program: None when nothing came within `timeout` seconds, b"" when the terminal is closed."""
+        if self.win:
+            data = self.win.read(timeout)
+            if data and b"\x1b[c" in data:   # (the console asks what terminal this is and waits for the answer)
+                self.win.write(b"\x1b[?62;22c")
+            return data
+        if not select.select([self.fd], [], [], timeout)[0]:
+            return None
+        try:
+            return os.read(self.fd, 65536)
+        except OSError:
+            return b""
+
+    def write(self, data):
+        if self.win:
+            self.win.write(data)
+        else:
+            os.write(self.fd, data)
+
+    def resize(self, rows, cols):
+        """The terminal window changes its size (the program is told the way a real terminal tells it)."""
+        if self.win:
+            self.win.resize(rows, cols)
+        else:
+            fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+            os.kill(self.pid, signal.SIGWINCH)
 
     def pump(self, seconds):
         end = time.time() + seconds * SLOW
@@ -150,12 +244,8 @@ class Session:
         # so the checks never see half a frame (on a slow machine that happened now and then: "frame broken" on a good frame).
         hard_end = end + 1.0
         while time.time() < end or (time.time() < hard_end and self._sync_open):
-            r, _, _ = select.select([self.fd], [], [], 0.1)
-            if r:
-                try:
-                    data = os.read(self.fd, 65536)
-                except OSError:
-                    return
+            data = self.read(0.1)
+            if data is not None:
                 if not data:
                     return
                 at = max(0, len(self.raw) - 8)
@@ -223,7 +313,7 @@ class Session:
 
     def send(self, keys, wait=0.8):
         try:
-            os.write(self.fd, keys if isinstance(keys, bytes) else keys.encode())
+            self.write(keys if isinstance(keys, bytes) else keys.encode())
         except OSError:
             # the program has just ended and closed its terminal (macOS reports EIO on the write; the quit test
             # sends a key while the program is on its way out): nothing left to send to
@@ -255,6 +345,9 @@ class Session:
         print("---- end of screen (alive=%s) ----" % self.alive())
 
     def kill(self):
+        if self.win:
+            self.win.kill()
+            return
         # MOUSIKI_SMOKE_SOFT_KILL=1 (the coverage workflow): SIGTERM first -- the program ends the normal way (SIGTERM is its "quit"), so
         # what it ran is written out (the .gcda files of --coverage are written at a normal end only); SIGKILL after 8 s if it is still there.
         if os.environ.get("MOUSIKI_SMOKE_SOFT_KILL") == "1":
@@ -299,7 +392,7 @@ checks = 0
 
 # Every wait is multiplied by this: the macOS CI runners are slow (builds and program alike), a screen that is not there after
 # 0.8 s may be there after 1.6 s. MOUSIKI_SMOKE_SLOW overrides (1 = as written).
-SLOW = float(os.environ.get("MOUSIKI_SMOKE_SLOW", "2.0" if sys.platform == "darwin" else "1.0"))
+SLOW = float(os.environ.get("MOUSIKI_SMOKE_SLOW", "2.0" if sys.platform in ("darwin", "win32") else "1.0"))
 
 
 T0 = time.time()
@@ -1176,7 +1269,7 @@ def settings_viz_field_previews(binary, root, scripts):
 
 
 def book_speed_and_devices(binary, root, scripts):
-    """Audio book: SHIFT+LEFT / SHIFT+RIGHT change the playback speed, shown in a box left of the play mode (and saved);
+    """Audio book: CTRL+LEFT / CTRL+RIGHT change the playback speed, shown in a box left of the play mode (and saved);
     the CHOOSE AUDIO DEVICE overlay opens from the main screen of the audio book and the radio and lists System Default;
     the GENERAL tab has the Playback Speed and Choose Audio Device rows."""
     home = os.path.join(root, "book_home")
@@ -1206,12 +1299,13 @@ def book_speed_and_devices(binary, root, scripts):
                 break
         check("Book One" in sess.text(), "audio book: the book is listed")
         check("1.0x" in sess.text(), "audio book: the speed box shows 1.0x")
+        check(sess.screen.display[-1].startswith(("\u2570", "\u2514")), "audio book: the panes reach the last terminal row: %r" % sess.screen.display[-1])
         check_frame(sess, "audio book main screen", frame=False)
-        sess.send(b"\x1b[1;2C", 0.8)   # SHIFT+RIGHT
-        check("1.05x" in sess.text(), "audio book: SHIFT+RIGHT makes it 1.05x")
-        sess.send(b"\x1b[1;2D", 0.5)
-        sess.send(b"\x1b[1;2D", 0.8)   # SHIFT+LEFT twice
-        check("0.95x" in sess.text(), "audio book: SHIFT+LEFT twice makes it 0.95x")
+        sess.send(b"\x1b[1;5C", 0.8)   # CTRL+RIGHT
+        check("1.05x" in sess.text(), "audio book: CTRL+RIGHT makes it 1.05x")
+        sess.send(b"\x1b[1;5D", 0.5)
+        sess.send(b"\x1b[1;5D", 0.8)   # CTRL+LEFT twice
+        check("0.95x" in sess.text(), "audio book: CTRL+LEFT twice makes it 0.95x")
         check_frame(sess, "audio book main screen with 0.95x", frame=False)
         with open(os.path.join(cfgdir, "config.txt"), encoding="utf-8") as f:
             check("BookSpeed=0.95" in f.read(), "audio book: the speed is saved (BookSpeed=0.95)")
@@ -2690,28 +2784,20 @@ def bulk_add_flow(binary, root, scripts):
     if r.returncode != 0:
         print("  (skipped: ffmpeg could not make the test clip)")
         return
-    yt = os.path.join(fake, "yt-dlp")
-    with open(yt, "w") as f:
-        f.write("""#!/bin/bash
-if [[ "$*" == *"--flat-playlist"* ]]; then
-  echo '{"id":"AAAAAAAAAAA","title":"Bulk One","uploader":"Chan","duration":20}'
-  echo '{"id":"BBBBBBBBBBB","title":"Bulk Two","uploader":"Chan","duration":20}'
-  exit 0
-fi
-out=""; audio=0
-for a in "$@"; do if [ "$a" = "-x" ]; then audio=1; fi; done
-while [ $# -gt 0 ]; do if [ "$1" = "-o" ]; then out="$2"; fi; shift; done
-if [ $audio = 1 ]; then
-  f="${out/\\%(ext)s/opus}"
-  cp "@WAV@" "$f"
-else
-  f="${out/\\%(ext)s/mp4}"
-  echo "download:PCT 50.0%"
-  cp "@CLIP@" "$f"
-  echo "FILE:$f"
-fi
-""".replace("@CLIP@", clip).replace("@WAV@", wav))
-    os.chmod(yt, os.stat(yt).st_mode | stat.S_IEXEC)
+    make_tool(fake, "yt-dlp", """
+if "--flat-playlist" in " ".join(args):
+    print('{"id":"AAAAAAAAAAA","title":"Bulk One","uploader":"Chan","duration":20}')
+    print('{"id":"BBBBBBBBBBB","title":"Bulk Two","uploader":"Chan","duration":20}')
+    sys.exit(0)
+out = args[args.index("-o") + 1]
+if "-x" in args:
+    shutil.copyfile(@WAV@, out.replace("%(ext)s", "opus"))
+else:
+    f = out.replace("%(ext)s", "mp4")
+    print("download:PCT 50.0%")
+    shutil.copyfile(@CLIP@, f)
+    print("FILE:" + f)
+""".replace("@CLIP@", repr(clip)).replace("@WAV@", repr(wav)))
 
     def run(save, video):
         cfg = os.path.join(home, ".config", "mousiki", "config.txt")
@@ -3443,8 +3529,7 @@ def video_fx_picker_sizes(binary, root, scripts):
     def resize(c, r):
         global COLS, ROWS
         COLS, ROWS = c, r
-        fcntl.ioctl(sess.fd, termios.TIOCSWINSZ, struct.pack("HHHH", r, c, 0, 0))
-        os.kill(sess.pid, signal.SIGWINCH)
+        sess.resize(r, c)
         sess.screen = pyte.Screen(c, r)
         sess.stream = pyte.ByteStream(sess.screen)
         sess.raw = bytearray()
@@ -3663,22 +3748,16 @@ def video_fetch_flow(binary, root, scripts):
     if r.returncode != 0:
         print("  (skipped: ffmpeg could not make the test clip)")
         return
-    yt = os.path.join(fake, "yt-dlp")
-    with open(yt, "w") as f:
-        f.write("""#!/bin/bash
-if [[ "$*" == *"ytsearch"* ]]; then
-  echo '{"id":"AAAAAAAAAAA","title":"Alpha Song (Official Video)","uploader":"Chan One","duration":212}'
-  echo '{"id":"BBBBBBBBBBB","title":"Alpha Song live","channel":"Chan Two","duration":301}'
-  exit 0
-fi
-out=""
-while [ $# -gt 0 ]; do if [ "$1" = "-o" ]; then out="$2"; fi; shift; done
-f="${out/\\%(ext)s/mp4}"
-echo "download:PCT 50.0%"
-cp "@CLIP@" "$f"
-echo "FILE:$f"
-""".replace("@CLIP@", clip))
-    os.chmod(yt, os.stat(yt).st_mode | stat.S_IEXEC)
+    make_tool(fake, "yt-dlp", """
+if "ytsearch" in " ".join(args):
+    print('{"id":"AAAAAAAAAAA","title":"Alpha Song (Official Video)","uploader":"Chan One","duration":212}')
+    print('{"id":"BBBBBBBBBBB","title":"Alpha Song live","channel":"Chan Two","duration":301}')
+    sys.exit(0)
+f = args[args.index("-o") + 1].replace("%(ext)s", "mp4")
+print("download:PCT 50.0%")
+shutil.copyfile(@CLIP@, f)
+print("FILE:" + f)
+""".replace("@CLIP@", repr(clip)))
     with open(os.path.join(home, ".config", "mousiki", "config.txt"), "w", encoding="utf-8") as f:
         f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nHKeyVideoFetch=ALT+V\n" % lib)   # (ALT+V is the default on Linux / Windows only: on macOS it is SHIFT+d)
     sess = Session(binary, home, scripts, {"PATH": fake + os.pathsep + os.environ.get("PATH", "")}, quiet_stderr=True)
@@ -4072,7 +4151,7 @@ def video_fullscreen_sizes(binary, root, scripts):
         check("< Scanlines >" in sess.text(), "video overlay: the effect row cycles to scanlines")
         sess.send(b"\x1b[D", 0.5)
         sess.send(b"\x1b[D", 0.5)
-        check("< ASCII >" in sess.text(), "video overlay: LEFT from off goes round to the last effect of the list (ASCII)")
+        check("< ASCII High-Res >" in sess.text(), "video overlay: LEFT from off goes round to the last effect of the list (ASCII High-Res)")
         sess.send(b"\x1b[C", 0.5)                              # back to off
         sess.send(b"\x1b", 0.8)
         conf = open(cfg, encoding="utf-8").read()
@@ -6910,12 +6989,7 @@ def ytdlp_update_flow(binary, root, scripts):
     ver = os.path.join(fake, "ver")
     with open(ver, "w", encoding="utf-8") as f:
         f.write("2026.07.01\n")
-    prog = os.path.join(fake, "yt-dlp")
-    with open(prog, "w", encoding="utf-8") as f:
-        f.write('#!/bin/sh\nv="$(dirname "$0")/ver"\ncase "$1" in\n  --version) cat "$v" ;;\n'
-                '  -U) if [ "$(cat "$v")" = 2026.10.26 ]; then echo "yt-dlp is up to date (stable@2026.10.26 from yt-dlp/yt-dlp)"; '
-                'else echo 2026.10.26 > "$v"; echo "Updated yt-dlp to stable@2026.10.26 from yt-dlp/yt-dlp"; fi ;;\nesac\n')
-    os.chmod(prog, 0o755)
+    make_tool(fake, "yt-dlp", YTDLP_VERSIONS)
     sess = Session(binary, home, scripts, {"PATH": fake + os.pathsep + os.environ.get("PATH", ""), "MOUSIKI_NO_YTDLP_CHECK": "0"}, quiet_stderr=True)
     try:
         for _ in range(30):
@@ -6977,12 +7051,7 @@ def radio_ytdlp_update(binary, root, scripts):
     ver = os.path.join(fake, "ver")
     with open(ver, "w", encoding="utf-8") as f:
         f.write("2026.07.01\n")
-    prog = os.path.join(fake, "yt-dlp")
-    with open(prog, "w", encoding="utf-8") as f:
-        f.write('#!/bin/sh\nv="$(dirname "$0")/ver"\ncase "$1" in\n  --version) cat "$v" ;;\n'
-                '  -U) if [ "$(cat "$v")" = 2026.10.26 ]; then echo "yt-dlp is up to date (stable@2026.10.26 from yt-dlp/yt-dlp)"; '
-                'else echo 2026.10.26 > "$v"; echo "Updated yt-dlp to stable@2026.10.26 from yt-dlp/yt-dlp"; fi ;;\nesac\n')
-    os.chmod(prog, 0o755)
+    make_tool(fake, "yt-dlp", YTDLP_VERSIONS)
     with open(os.path.join(cfgdir, "cli", "upd.cli"), "w", encoding="utf-8") as f:
         f.write("update yt-dlp\n")
     sess = Session(binary, home, scripts, {"PATH": fake + os.pathsep + os.environ.get("PATH", ""), "MOUSIKI_RADIO_NULL": "1", "MOUSIKI_NO_YTDLP_CHECK": "0"}, quiet_stderr=True)
@@ -8100,6 +8169,227 @@ def info_row(binary, root, scripts):
             s2.kill()
 
 
+def listen_focus_seek(binary, root, scripts):
+    """SHIFT+RIGHT / LEFT jump one minute; CTRL+a lists sound sources, listening shows them in the panel and pauses the track, OFF goes back;
+    Focus Highlight draws the focused pane's frame in the focus colour."""
+    home = os.path.join(root, "ls_home")
+    lib = os.path.join(root, "ls_music")
+    os.makedirs(os.path.join(home, ".config", "mousiki"))
+    make_wav(os.path.join(lib, "Long Song.wav"), 200)
+    with open(os.path.join(home, ".config", "mousiki", "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nUseLyrics=false\nFocusHighlight=true\n" % lib)
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+    try:
+        sess.wait_for(lambda t: "Long Song" in t, 10)
+        sess.pump(1.0)
+
+        def corners():
+            out = {}
+            for y, line in enumerate(sess.screen.display):
+                for x, c in enumerate(line):
+                    if c in "\u256d\u250c":
+                        out[(x, y)] = sess.screen.buffer[y][x].fg
+            return out
+
+        def pane_corners():   # the library and the queue pane, side by side in one row (so the theme's gradient does not count)
+            row = [y for x, y in corners() if "LOCAL AUDIO" in sess.screen.display[y]][0]
+            return [v for (x, y), v in sorted(corners().items()) if y == row]
+
+        sess.send("e", 1.0)   # the song into the queue, so that the queue can take the focus
+        left, right = pane_corners()
+        check(left != right, "focus highlight: the focused pane's frame has its own colour: %r / %r" % (left, right))
+        sess.send(b"\t", 0.8)
+        left2, right2 = pane_corners()
+        check(left2 == right and right2 == left, "focus highlight: it goes with the focus: %r / %r" % (left2, right2))
+        sess.send(b"\t", 0.8)
+
+        sess.send("\r", 1.5)
+        check(sess.wait_for(lambda t: "00:0" in t, 8), "seek: the track plays")
+        sess.send(b"\x1b[1;2C", 1.0)
+        check(sess.wait_for(lambda t: "01:0" in t, 5), "seek: SHIFT+RIGHT is one minute on")
+        sess.send(b"\x1b[1;2D", 1.0)
+        check(sess.wait_for(lambda t: "01:0" not in t, 5), "seek: SHIFT+LEFT is one minute back")
+
+        sess.send(b"\x01", 0.8)
+        check("Everything this computer plays" in sess.text(), "listen: CTRL+a lists the sources")
+        check_frame(sess, "listen list", frame=False)
+        sess.send("\r", 1.5)
+        check("Listening" in sess.text(), "listen: the panel names the source")
+        sess.send(".", 0.6)
+        sess.send(".", 0.6)
+        sess.send(",", 0.8)
+        check("Listening" in sess.text(), "listen: . and , change the visual and listening goes on")
+        check_frame(sess, "listening", frame=False)
+        sess.send(b"\x01", 0.8)
+        check("OFF" in sess.text(), "listen: CTRL+a again offers OFF")
+        sess.send("\r", 1.2)
+        t = sess.text()
+        check("Listening" not in t and "PAUSE" in t, "listen: OFF goes back to the playing track")
+    finally:
+        sess.kill()
+
+
+def bottom_row(binary, root, scripts):
+    """InfoBar=off: the panes reach the last terminal row and nothing scrolls. InfoBar=status: a status message takes the last row for a while.
+    The focused pane's title has the focus colour; the big queue overlay marks the playing song under the cursor in the header colour; `queue`
+    names the playlists in the queue; CTRL+DOWN / UP go to the last / first row of a Settings tab."""
+    def start(tag, extra):
+        home = os.path.join(root, "br_home_" + tag)
+        lib = os.path.join(root, "br_music_" + tag)
+        os.makedirs(os.path.join(home, ".config", "mousiki"))
+        make_wav(os.path.join(lib, "Alpha Song.wav"), 60)
+        make_wav(os.path.join(lib, "Beta Song.wav"), 60)
+        os.makedirs(os.path.join(lib, "playlists"), exist_ok=True)
+        with open(os.path.join(lib, "playlists", "Road Trip.txt"), "w", encoding="utf-8") as f:
+            f.write(os.path.join(lib, "Alpha Song.wav") + "\n" + os.path.join(lib, "Beta Song.wav") + "\n")
+        with open(os.path.join(home, ".config", "mousiki", "config.txt"), "w", encoding="utf-8") as f:
+            f.write("LocalMusicPath=%s\nPlaylistPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nUseLyrics=false\n%s" % (lib, os.path.join(lib, "playlists"), extra))
+        sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+        sess.wait_for(lambda t: "Alpha Song" in t, 10)
+        return sess
+
+    bottom = lambda sess: sess.screen.display[-1]
+    corner = lambda line: line.startswith("\u2570") or line.startswith("\u2514")
+    sess = start("off", "InfoBar=off\n")
+    try:
+        sess.pump(1.5)
+        check(corner(bottom(sess)) and bottom(sess).rstrip()[-1] in "\u256f\u2518", "bottom row off: the panes' bottom border is the last terminal row, corners included: %r" % bottom(sess))
+        top = sess.screen.display[0]
+        sess.pump(3.0)
+        check(sess.screen.display[0] == top and corner(bottom(sess)), "bottom row off: nothing scrolls while the screen is redrawn")
+        sess.send("s", 1.0)
+        sess.send("q", 1.5)
+        check(corner(bottom(sess)), "bottom row off: still so after Settings: %r" % bottom(sess))
+    finally:
+        sess.kill()
+
+    sess = start("status", "InfoBar=status\n")
+    try:
+        sess.send("/c:queue Road Trip", 0.3)
+        sess.send(b"\x1b", 0.3)
+        sess.send(b"\x1b", 0.5)
+        sess.send("e", 0.6)
+        check(sess.wait_for(lambda t: "queue" in bottom(sess).lower() or "added" in bottom(sess).lower(), 3), "status bar: the message of an action shows in the last row: %r" % bottom(sess).strip())
+        said = bottom(sess).strip()
+        check(sess.wait_for(lambda t: bottom(sess).strip() != said, 12), "status bar: then the row goes back to the info row")
+    finally:
+        sess.kill()
+
+    sess = start("queue", "")
+    try:
+        header_fg = lambda y, word: sess.screen.buffer[y][sess.screen.display[y].index(word)].fg
+        find = lambda word: next(y for y, l in enumerate(sess.screen.display) if word in l)
+        y = find("LOCAL AUDIO")
+        lib_focused, queue_idle = header_fg(y, "LOCAL AUDIO"), header_fg(y, "QUEUE")
+        check(lib_focused != queue_idle, "pane header: the focused library title has the focus colour (%s, idle %s)" % (lib_focused, queue_idle))
+        sess.send(b"\t", 0.8)
+        check(header_fg(y, "QUEUE") == lib_focused and header_fg(y, "LOCAL AUDIO") == queue_idle, "pane header: TAB moves the colour to the queue title")
+        sess.send(b"\t", 0.6)
+        sess.send("/c:queue Alpha", 0.3)
+        sess.send(b"\r", 0.6)
+        sess.send(b"\x15", 0.1)
+        sess.send("queue", 0.2)
+        sess.send(b"\r", 0.8)
+        check("playlists added to the queue" not in sess.text(), "queue command: no playlist line for hand-picked titles")
+        sess.send(b"\x1b", 0.3)
+        sess.send(b"\x1b", 0.6)
+        sess.send("/p:", 0.3)
+        sess.send(b"\r", 0.8)
+        sess.send(b"\r", 1.0)                      # the saved playlist goes into the queue
+        sess.send("/c:queue", 0.3)
+        sess.send(b"\r", 1.0)
+        check("playlists added to the queue:" in sess.text() and "Road Trip (2 titles)" in sess.text(), "queue command: the playlists in the queue close the output")
+        sess.send(b"\x1b", 0.3)
+        sess.send(b"\x1b", 0.6)
+        sess.send("K", 1.2)                        # the big queue overlay
+        def cursor_cell(word):
+            rows = [y for y, l in enumerate(sess.screen.display) if word in l]
+            y = rows[0]
+            return sess.screen.buffer[y][sess.screen.display[y].index(word)]
+        titles = [l for l in sess.screen.display if "Song" in l]
+        playing = cursor_cell("Alpha Song")        # (the first row is under the cursor, and Alpha Song plays)
+        a_fg, a_bg = playing.fg, playing.bg
+        sess.send(b"\x1b[B", 0.8)
+        sess.send(b"\x1b[B", 0.8)                  # a row of a song that does not play
+        other = cursor_cell("Beta Song")
+        check(a_bg == other.bg and a_fg != other.fg, "queue overlay: the cursor on the playing song has the header colour on the cursor's background (playing %s/%s, other %s/%s) %r" % (a_fg, a_bg, other.fg, other.bg, titles[:4]))
+        sess.send(b"\x1b", 0.8)
+        sess.send("s", 1.2)
+        sess.send(b"\t", 0.8)                      # GENERAL
+        first = sess.text()
+        sess.send(b"\x1b[1;5B", 0.8)
+        last = sess.text()
+        sess.send(b"\x1b[1;5A", 0.8)
+        check(last != first and sess.text() == first, "settings: CTRL+DOWN goes to the last row of the tab, CTRL+UP back to the first")
+    finally:
+        sess.kill()
+
+
+def signal_children(binary, root, scripts):
+    """kill -INT of Mousiki alone takes its child programs with it (Ctrl+C reaches them by itself); ESC and q typed at once are two keys."""
+    if WINDOWS:
+        skip("process groups and SIGINT are Linux / macOS")
+        return
+    import subprocess
+    home = os.path.join(root, "sg_home")
+    lib = os.path.join(root, "sg_music")
+    tools = os.path.join(root, "sg_bin")
+    os.makedirs(os.path.join(home, ".config", "mousiki"))
+    os.makedirs(tools)
+    make_wav(os.path.join(lib, "Alpha Song.wav"), 30)
+    mark = os.path.join(root, "sg_pid")
+    with open(os.path.join(tools, "yt-dlp"), "w", encoding="utf-8") as f:
+        f.write("#!/bin/sh\necho $$ $PPID >> '%s'\nexec sleep 60\n" % mark)
+    os.chmod(os.path.join(tools, "yt-dlp"), 0o755)
+    with open(os.path.join(home, ".config", "mousiki", "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\n" % lib)
+
+    def running(pid):
+        try:
+            with open("/proc/%d/stat" % pid) as f:
+                return f.read().rsplit(")", 1)[1].split()[0] != "Z"
+        except OSError:
+            return subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()[:1] not in ("", "Z")
+
+    # Mousiki under a shell, as in a real terminal: as the leader of the pseudo terminal's session its end would send SIGHUP to its
+    # children, and they would end with or without the fix.
+    shell = os.path.join(tools, "run")
+    with open(shell, "w", encoding="utf-8") as f:
+        f.write("#!/bin/sh\nset -m\n'%s'\nexec sleep 30\n" % binary)
+    os.chmod(shell, 0o755)
+    sess = Session(shell, home, scripts, {"PATH": tools + os.pathsep + os.environ["PATH"], "MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+    try:
+        sess.wait_for(lambda t: "Alpha Song" in t, 10)
+        sess.wait_for(lambda t: os.path.exists(mark), 10)
+        with open(mark) as f:
+            child, player = [int(x) for x in f.read().split()[:2]]
+        check(running(child), "signal: a child program is running")
+        os.kill(player, signal.SIGINT)
+        end = time.time() + 5 * SLOW            # (not pump(): it returns at once when the terminal closes)
+        while running(child) and time.time() < end:
+            time.sleep(0.05)
+        check(not running(child), "signal: kill -INT of Mousiki ends its child programs too")
+    finally:
+        sess.kill()
+        if os.path.exists(mark):
+            with open(mark) as f:
+                for pid in f.read().split()[::2]:
+                    try:
+                        os.kill(int(pid), signal.SIGKILL)
+                    except OSError:
+                        pass
+
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+    try:
+        sess.wait_for(lambda t: "Alpha Song" in t, 10)
+        sess.send(b"\x1bq", 1.0)                   # ESC, and the q (= quit, which asks first) right behind it
+        check(sess.wait_for(lambda t: "QUIT" in t.upper(), 3), "keys: ESC and q typed at once are both taken (the quit question shows)")
+        sess.send("y", 2.0)
+        check(not sess.alive(), "keys: ... and y answers it")
+    finally:
+        sess.kill()
+
+
 def settings_search(binary, root, scripts):
     """Settings: "/" (SHIFT+7 on a German keyboard) searches the options of every tab; the highlighted result moves the tab and the cursor (so the
     preview follows), ENTER keeps the place, ESC goes back to where the cursor was."""
@@ -8383,8 +8673,7 @@ def shrinking_window(binary, root, scripts):
         global COLS, ROWS
         same = (sess.screen.columns, sess.screen.lines) == (c, r)
         COLS, ROWS = c, r
-        fcntl.ioctl(sess.fd, termios.TIOCSWINSZ, struct.pack("HHHH", r, c, 0, 0))
-        os.kill(sess.pid, signal.SIGWINCH)
+        sess.resize(r, c)
         if not same:   # (a real terminal keeps what it shows when the size stays the same: only a new size makes a new screen)
             sess.screen = pyte.Screen(c, r)
             sess.stream = pyte.ByteStream(sess.screen)
@@ -10340,7 +10629,7 @@ def themes_and_paths(binary, root, scripts):
 
 
 SCENARIOS = ["book_notes_and_marks", "book_chapters_and_tags", "library_report_and_history", "creator_and_convert", "radio_menus_and_settings", "cover_fetch_offline", "radio_overlays_and_keys", "scope_spectro_windows", "playlist_export_import", "queue_playlist_and_menus", "themes_and_paths", "cover_look_keys", "cover_options_flow", "milkdrop_menu_flow", "video_settings_menu", "meta_style_overlay", "meta_editor_flow", "playlist_editor_flow", "sleep_timer_overlay", "equalizer_presets", "narrow80", "narrow100", "main", "read_lyrics_play", "karaoke_timing", "book_speed_and_devices", "paging_and_translit_row",
-             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "export_resume", "folder_overlay_queue", "queue_search_colors", "queue_marquee", "info_row", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "settings_ytdlp_rows", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "chladni_views", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "ctrl_up_down_edges", "video_full_lyrics_stops", "index_width_big_library", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch", "scrobbling_overlay", "cli_scroll_no_clear"]
+             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "export_resume", "folder_overlay_queue", "queue_search_colors", "queue_marquee", "signal_children", "info_row", "bottom_row", "listen_focus_seek", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "settings_ytdlp_rows", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "chladni_views", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "ctrl_up_down_edges", "video_full_lyrics_stops", "index_width_big_library", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch", "scrobbling_overlay", "cli_scroll_no_clear"]
 
 
 def main():
@@ -10365,6 +10654,9 @@ def main():
     if not os.path.exists(binary):
         print("skipped: the player is not built (%s); build the target `mousiki` too" % binary)
         return 77
+    if WINDOWS and "--worker" not in sys.argv and not console_works():
+        print("FAIL: the pseudo console gives no output (tests/win_console.py)")
+        return 1
 
     if "--worker" in args:   # one scenario, in the folder the parent made for it
         name = args[args.index("--worker") + 1]

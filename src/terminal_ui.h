@@ -133,6 +133,8 @@ constexpr int kKeyCtrlG = 336;
 constexpr int kKeyCtrlW = 337;
 // Ctrl+E (control byte 0x05): the video window (HKeyVideoExtraWindow).
 constexpr int kKeyCtrlE = 338;
+// Ctrl+A (control byte 0x01): LISTEN, another sound of the computer drives the visuals (HKeyListen).
+constexpr int kKeyCtrlA = 339;
 
 // The character '°' (SHIFT+^ on a German / Austrian / Swiss keyboard): outside text fields poll_key() joins its two UTF-8 bytes
 // (C2 B0) into this one key, so it can be a hotkey (the CHOOSE AUDIO DEVICE overlay, HKeyAudioDevice). In a text field the bytes
@@ -285,6 +287,8 @@ inline int nav_jump(int page) { return last_key_was_ctrl() ? 1000000 : (last_key
 // them), and the caller restores it by calling with false again. Safe to
 // call every frame with the same value.
 void set_text_entry(bool on);
+// CTRL+Left / Right outside text fields are reported too (the audio book player changes its speed with them).
+void set_ctrl_arrows(bool on);
 // What the last set_text_entry() call said: a text field has the keyboard right now (so a typed capital is text, not a command).
 bool text_entry_active();
 

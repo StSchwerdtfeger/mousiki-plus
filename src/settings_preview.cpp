@@ -215,10 +215,13 @@ std::string pv_desc(int id, const Settings& s) {
             return "The end of a track and the start of the next one overlap for the Length set below; the next track is loaded early (this switches Gapless "
                    "Playback to full while it is on). A track shorter than twice the Length gets a shorter overlap. Not in the audio book player.";
         case kSidFadeLen: return "How long a fade in, fade out or crossfade lasts. A short track gets a shorter fade.";
+        case kSidFocusHighlight:
+            return "on: the whole frame of the pane that has the keys is drawn in the focus colour (FOCUS in the Colors tab), in the main screen and the "
+                   "radio.\noff (default): only its title and the focus mark take that colour.";
         case kSidInfoBar:
-            return "The info row is the last row of the terminal; no pane gets smaller for it. Hover over a track and it shows Title, Artist, Year, Genre, "
-                   "Format and Time for 2.5 s. When a track starts it shows Lyrics [+/-], Transl. [+/-] and Plays for 5 s. The search box shows its prefixes, "
-                   "the queue explains its lock for 2.5 s. A text that is too wide scrolls (Marquee Scrolling). Colour: INFO in the Colors tab.";
+            return "The last row of the terminal. INFO ROW: hover over a track and it shows Title, Artist, Year, Genre, Format and Time for 2.5 s; a track "
+                   "that starts shows Lyrics [+/-], Transl. [+/-] and Plays. STATUS BAR: the same, and each status message shows for 5 s before the row "
+                   "goes back to the track. OFF: no row, the library and queue panes use the last line. Colour: INFO in the Colors tab.";
         case kSidInfoLegend:
             return "The legend of the basic commands in the info row ([<] Menu Index, Wizard, Cheat Sheet, Settings, Lib./Queue/Folder, Viz.).\non (temp.): "
                    "for 5 s after the other texts.\non (perm.): always, whenever the info row has nothing else to show; it steps aside for the other texts and "

@@ -75,6 +75,7 @@ static size_t g_bg_restore_len = 0;
 static volatile sig_atomic_t g_bg_restore_armed = 0;
 
 static volatile sig_atomic_t g_quit_signalled = 0;
+static int g_pending_byte = -1; // a byte read ahead that belongs to the next key (-1: none)
 bool terminal_quit_signalled() { return g_quit_signalled != 0; }
 
 static void fatal_signal_handler(int sig) {
@@ -83,6 +84,7 @@ static void fatal_signal_handler(int sig) {
         alarm(5);               // ... and if it does not within 5 s, SIGALRM ends it like the signal would have
         return;
     }
+    mousiki::kill_children_from_signal(); // (yt-dlp, ffmpeg ...: none is left running)
     if (g_signals_installed) {
         tcsetattr(STDIN_FILENO, TCSANOW, &g_orig_termios);
         static const char kLeave[] = "\x1b[?25h\x1b[?1049l";
@@ -527,6 +529,13 @@ bool last_key_was_ctrl() { return g_last_key_was_ctrl; }
 // ---------------------------------------------------------------------------
 static bool g_text_entry_requested = false;
 bool text_entry_active() { return g_text_entry_requested; }
+static bool g_ctrl_arrows_wanted = false;
+void set_ctrl_arrows(bool on) {
+    g_ctrl_arrows_wanted = on;
+#if defined(_WIN32)
+    win_set_ctrl_arrows(on);
+#endif
+}
 void set_text_entry(bool on) {
     g_text_entry_requested = on;
 #if defined(_WIN32)
@@ -711,6 +720,7 @@ bool TerminalIO::wait_input(int ms) const {
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
     return true;
 #else
+    if (g_pending_byte >= 0) return true;
     struct pollfd p;
     p.fd = STDIN_FILENO;
     p.events = POLLIN;
@@ -754,7 +764,10 @@ int TerminalIO::poll_key_raw() {
         }
         return q == '\n' ? '\r' : q;
     }
-    if (read(STDIN_FILENO, &c, 1) != 1) {
+    if (g_pending_byte >= 0) {
+        c = static_cast<unsigned char>(g_pending_byte);
+        g_pending_byte = -1;
+    } else if (read(STDIN_FILENO, &c, 1) != 1) {
         g_last_key_was_arrow = false;
         return 0;
     }
@@ -812,6 +825,12 @@ int TerminalIO::poll_key_raw() {
         if (seq[0] == 'f') {
             g_last_key_was_arrow = false;
             return kKeyAltRight;
+        }
+        // ESC and then q (or ESC again) within one read are two keys pressed quickly, not a sequence: keep the second one.
+        if (seq[0] == 'q' || seq[0] == 'Q' || seq[0] == '\x1b') {
+            g_pending_byte = seq[0];
+            g_last_key_was_arrow = false;
+            return 27;
         }
         if (read(STDIN_FILENO, &seq[1], 1) != 1) {
             g_last_key_was_arrow = false;
@@ -996,6 +1015,10 @@ int TerminalIO::poll_key_raw() {
                     g_last_key_was_arrow = false;
                     return kKeyCtrlG;
                 } // Ctrl+G
+                if (mod == 5 && (code == 'a' || code == 'A')) {
+                    g_last_key_was_arrow = false;
+                    return kKeyCtrlA;
+                } // Ctrl+A
                 if (mod == 5 && (code == 'e' || code == 'E')) {
                     g_last_key_was_arrow = false;
                     return kKeyCtrlE;
@@ -1039,7 +1062,8 @@ int TerminalIO::poll_key_raw() {
                             g_last_key_was_ctrl = true;
                             return tail;
                         }
-                        if (((m - 1) & 4) != 0 && !alt && g_text_entry_requested && (tail == 'C' || tail == 'D')) {   // a word to the side / mark a word
+                        if (((m - 1) & 4) != 0 && !alt && (g_text_entry_requested || g_ctrl_arrows_wanted) &&
+                            (tail == 'C' || tail == 'D')) {   // a word to the side / mark a word
                             g_last_key_was_arrow = false;
                             return tail == 'D' ? (shift ? kKeyCtrlShiftLeft : kKeyCtrlLeft) : (shift ? kKeyCtrlShiftRight : kKeyCtrlRight);
                         }
@@ -1137,6 +1161,10 @@ int TerminalIO::poll_key_raw() {
         g_last_key_was_arrow = false;
         return kKeyCtrlW;
     }   // Ctrl+W: the Chladni window
+    if (c == 0x01) {
+        g_last_key_was_arrow = false;
+        return kKeyCtrlA;
+    }   // Ctrl+A: listen
     if (c == 0x05) {
         g_last_key_was_arrow = false;
         return kKeyCtrlE;

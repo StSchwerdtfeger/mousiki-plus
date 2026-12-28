@@ -79,6 +79,7 @@ public:
     void step_row(int dir, int max_row);
     // SHIFT+UP / DOWN: a page (one row less than the rows shown, at least one), within 0 .. max_row; as step_row for the field.
     void page(int dir, int rows_shown, int max_row);
+    void jump(int dir, int max_row); // the first / last row
     // UP / DOWN on About App: the text scrolls one row (no fields there).
     // LEFT / RIGHT (dir -1 / +1) on a row with fields of its own (id: the row's SetId, -1 off the GENERAL / ANIMA tabs): Volume
     // Indicator (the look | gradient), Terminal Size (columns | rows | "Set back to default") and Track Buffer (the number | "Set back

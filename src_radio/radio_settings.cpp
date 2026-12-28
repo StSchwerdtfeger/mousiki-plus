@@ -1584,6 +1584,7 @@ RadioSettings load_radio_settings(std::string* source_out) {
     }
     if (auto v = get("SignBorder")) s.sign_border = as_bool(*v, s.sign_border);
     if (auto v = get("SharpCorners")) s.sharp_corners = as_bool(*v, s.sharp_corners);
+    s.focus_highlight = ascii_lower_str(player_config_value("focushighlight")) == "true"; // (the music player's setting, config.txt)
     if (auto v = get("ThickBorders")) {
         const std::string t = ascii_lower_str(*v);
         if (t == "off" || t == "0") s.thick_borders = 0;

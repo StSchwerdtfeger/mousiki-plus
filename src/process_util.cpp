@@ -1,5 +1,6 @@
 // Running external programs (ffmpeg, ffprobe, yt-dlp, the helper scripts): quoting of arguments,
 // capturing output, and child processes that can be read and killed.
+#include <atomic>
 #include <cstdint>
 #include "process_util.h"
 #include "win_handle_list.h"
@@ -146,6 +147,26 @@ bool quote_arg_for_cmd(const std::string& arg, std::string& out) {
 // =====================================================================
 #if !defined(_WIN32)
 
+// The pids of the running children once more, in a form a signal handler may read (no lock, no allocation): a signal that ends
+// Mousiki at once must take them with it. (Ctrl+C reaches them by itself, a "kill -INT" of Mousiki alone does not.)
+namespace {
+constexpr int kSignalSlots = 64;
+std::atomic<pid_t> g_signal_pids[kSignalSlots];
+void signal_slot_swap(pid_t from, pid_t to) {
+    for (auto& slot : g_signal_pids) {
+        pid_t expected = from;
+        if (slot.compare_exchange_strong(expected, to)) return;
+    }
+}
+} // namespace
+
+void kill_children_from_signal() {
+    for (const auto& slot : g_signal_pids) {
+        const pid_t pid = slot.load();
+        if (pid > 0) ::kill(pid, SIGKILL);
+    }
+}
+
 struct ChildProcess::Impl {
     int out_fd = -1;
     pid_t pid = -1;
@@ -187,6 +208,7 @@ int ChildProcess::wait() {
     impl_->reaped = true;
     int status = 0;
     if (impl_->pid > 0 && waitpid(impl_->pid, &status, 0) == impl_->pid && WIFEXITED(status)) { impl_->exit_code = WEXITSTATUS(status); }
+    if (impl_->pid > 0) signal_slot_swap(impl_->pid, 0); // (reaped: the number may be given to another program)
     return impl_->exit_code;
 }
 
@@ -315,6 +337,7 @@ std::unique_ptr<ChildProcess> detail::spawn_capture_with(const Args& args, bool 
     std::unique_ptr<ChildProcess> child(new ChildProcess());
     child->impl_->out_fd = out_pipe[0];
     child->impl_->pid = pid;
+    signal_slot_swap(0, pid);
     return child;
 }
 

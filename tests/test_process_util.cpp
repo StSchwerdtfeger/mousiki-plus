@@ -2,9 +2,12 @@
 // cmd.exe reads that command line before the program does, so text from a search field must neither end its argument
 // ("BatBadBut") nor expand %NAME%. The text checks run on every platform; the round trip through a real cmd.exe on Windows.
 #include "test_framework.h"
+#include "fft_visualizer.h"
 #include "process_util.h"
+#include "waveform.h"
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <fstream>
 #include <thread>
 #include <string>
@@ -127,3 +130,30 @@ TEST(resolve_program_follows_path_and_flags_relative_entries) {
     setenv("PATH", saved.c_str(), 1);
 }
 #endif
+
+TEST(waveform_negative_resolution_and_broken_samples_are_harmless) {
+    const std::vector<float> pcm(1000, 0.5f);
+    CHECK(mousiki::WaveformQuantizer::generate_high_res_envelope(pcm, -4, true, 1).empty());
+    std::vector<float> broken = pcm;
+    broken[10] = std::nanf("");
+    broken[500] = INFINITY;
+    for (float v : mousiki::WaveformQuantizer::generate_high_res_envelope(broken, 10, true, 1)) CHECK(std::isfinite(v));
+    const std::vector<float> bins = {1.0f, std::nanf(""), 1.0f, 1.0f};
+    const auto env = mousiki::WaveformQuantizer::envelope_from_bins(bins, 100, 400, 4, false);
+    CHECK_EQ(env.size(), static_cast<size_t>(4));
+    CHECK(env[3] > 0.5f); // (the bins after the broken one are still there)
+}
+
+TEST(fft_bars_recover_after_a_nan_sample) {
+    mousiki::FftVisualizer fft;
+    std::vector<float> tone(4096);
+    for (size_t i = 0; i < tone.size(); ++i) tone[i] = 0.5f * std::sin(0.2f * static_cast<float>(i));
+    const std::vector<float> bad(4096, std::nanf(""));
+    fft.push_samples(bad.data(), bad.size(), 48000);
+    fft.compute_bars(16, 0.05);
+    fft.push_samples(tone.data(), tone.size(), 48000);
+    int sum = 0;
+    for (int k = 0; k < 20; ++k)
+        for (int v : fft.compute_bars(16, 0.05)) sum += v;
+    CHECK(sum > 0);
+}

@@ -71,6 +71,7 @@ bool App::queue_overlay_active() const {
     if (!qst_.overlay_open) return false;
     if (mode_ == Mode::AudioDevice) return !adev_->from_settings;
     switch (mode_) {
+        case Mode::Listen:
         case Mode::Browse:
         case Mode::Search:
         case Mode::BulkAdd:

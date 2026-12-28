@@ -476,6 +476,12 @@ void App::book_speed_set(double speed, bool save) {
 
 void App::book_speed_step(int dir) { book_speed_set(settings_.book_speed + dir * Settings::kBookSpeedStep, true); }
 
+void App::book_long_seek(int dir) {
+    if (!has_track_) return;
+    player_.seek_relative(dir * kLongSeekSeconds);
+    seek_flash(dir);
+}
+
 void App::book_seek(int dir) {
     if (!has_track_) return;
     using clock = std::chrono::steady_clock;
@@ -606,12 +612,12 @@ bool App::book_intercept(const std::string& action, int key) {
         book_step(-1);
         return true;
     }
-    if (key == kKeyShiftLeft) {
-        book_speed_step(-1);
+    if (key == kKeyShiftLeft || key == kKeyShiftRight) { // SHIFT+LEFT / SHIFT+RIGHT: one minute back / forward (fixed keys)
+        book_long_seek(key == kKeyShiftLeft ? -1 : 1);
         return true;
-    }    // SHIFT+LEFT / SHIFT+RIGHT: slower / faster (fixed keys)
-    if (key == kKeyShiftRight) {
-        book_speed_step(1);
+    }
+    if (key == kKeyCtrlLeft || key == kKeyCtrlRight) { // CTRL+LEFT / CTRL+RIGHT: slower / faster (fixed keys)
+        book_speed_step(key == kKeyCtrlLeft ? -1 : 1);
         return true;
     }
     if (action == "HKeySeekForward") {
@@ -1918,7 +1924,7 @@ void App::book_finish_job(BookTagJob& job) {
 
 // Render loop: reads the tags of a newly loaded chapter (for the metadata block) and runs one file of a tag save per frame.
 void App::book_poll() {
-    player_.set_speed(settings_.book_speed);   // the playback speed (Settings, SHIFT+LEFT / SHIFT+RIGHT): an atomic, cheap every frame
+    player_.set_speed(settings_.book_speed);   // the playback speed (Settings, CTRL+LEFT / CTRL+RIGHT): an atomic, cheap every frame
     {   // the picture in the field changes between nothing (cover being read), the cover and the standard picture: wipe the old image
         static std::string shown_kind;
         const std::string kind = !settings_.book_cover ? "std" : (current_cover(book_->dir) ? "cover:" + book_->dir : "other:" + book_->dir);

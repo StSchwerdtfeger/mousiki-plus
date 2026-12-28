@@ -79,6 +79,7 @@ bool App::request_mode_switch(int dir) {
         status_line_ = "this is the only mode switched on (Settings -> GENERAL -> MODES)";
         return false;
     }
+    listen_stop(false);
     switch_dir_ = dir;
     if (audiobook_ && book_ask_due()) {   // leaving the audio book: the question about a bookmark first
         book_ask_then(dir > 0 ? "Switching to the next mode" : "Switching to the previous mode", [this]() {

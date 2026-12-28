@@ -612,7 +612,7 @@ bool g_mono_ready = false;
 std::string g_mono_err; // why the font "Mousiki Mono" could not be put in place ("" = no problem so far); guarded by g_mono_mu
 
 // One font file of Mousiki Mono for the user: the file in the user's fonts folder and, on Windows, the user's registry (no administrator rights).
-std::string install_font_file(const std::string& filename, const unsigned char* data, size_t size, const std::string& reg_name) {
+std::string install_font_file(const std::string& filename, const unsigned char* data, size_t size, const std::string& reg_name, bool& wrote) {
     const fs::path dir = corner_font_dir();
     if (dir.empty()) return "font Mousiki Mono: no folder for the user's fonts";
     std::error_code ec;
@@ -621,6 +621,7 @@ std::string install_font_file(const std::string& filename, const unsigned char* 
     const fs::path file = dir / filename;
     const bool there = fs::exists(file, ec) && fs::file_size(file, ec) == size;
     if (!there) {
+        wrote = true;
         std::ofstream out(file, std::ios::binary | std::ios::trunc);
         out.write(reinterpret_cast<const char*>(data), static_cast<std::streamsize>(size));
         out.close();
@@ -651,8 +652,9 @@ std::string install_font_file(const std::string& filename, const unsigned char* 
 std::string install_mono_font() {
     std::lock_guard<std::mutex> lk(g_mono_mu);
     if (g_mono_ready) return "";
-    std::string err = install_font_file("MousikiMono-Regular.ttf", kMonoFontRegular, sizeof kMonoFontRegular, "Mousiki Mono (TrueType)");
-    if (err.empty()) err = install_font_file("MousikiMono-Bold.ttf", kMonoFontBold, sizeof kMonoFontBold, "Mousiki Mono Bold (TrueType)");
+    bool wrote = false; // a font file was new (or changed) this time
+    std::string err = install_font_file("MousikiMono-Regular.ttf", kMonoFontRegular, sizeof kMonoFontRegular, "Mousiki Mono (TrueType)", wrote);
+    if (err.empty()) err = install_font_file("MousikiMono-Bold.ttf", kMonoFontBold, sizeof kMonoFontBold, "Mousiki Mono Bold (TrueType)", wrote);
     if (!err.empty()) {
         g_mono_err = err + "; the terminal's font is used (get MousikiMono-Regular.ttf from packaging/fonts on GitHub and install it by hand)";
         return g_mono_err;
@@ -662,7 +664,7 @@ std::string install_mono_font() {
     SendMessageTimeoutW(HWND_BROADCAST, WM_FONTCHANGE, 0, 0, SMTO_ABORTIFHUNG, 1000, &result);
 #elif !defined(__APPLE__)
     const fs::path dir = corner_font_dir();
-    if (!dir.empty()) run_capture({"fc-cache", "-f", path_utf8(dir)});
+    if (wrote && !dir.empty()) run_capture({"fc-cache", "-f", path_utf8(dir)}); // (not at every start: it can take seconds)
 #endif
     g_mono_ready = true;
     g_mono_err.clear();

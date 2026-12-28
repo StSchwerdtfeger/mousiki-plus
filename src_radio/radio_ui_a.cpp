@@ -1,6 +1,7 @@
 // Radio mode screen (part of radio_ui.cpp, split for the build time; the helpers are declared in radio_ui_internal.h).
 #include "terminal_font.h"
 #include "radio_ui_internal.h"
+#include "focus_frame.h"
 
 namespace mousiki::radio {
 namespace detail {
@@ -115,7 +116,9 @@ std::string box_edge(const Style& s, bool top, int w, const std::vector<Seg>& la
 }
 std::string box_top(const Style& s, int w, const std::string& label, const std::string& ansi, bool bold_ok) {
     std::vector<Seg> lab;
-    if (!label.empty()) lab.push_back({"", s.c.thick_borders > 0 && bold_ok ? mousiki::bold_title(label) : label});
+    // (a focused pane's title starts with the focus colour: the bold of Thick Borders goes behind it)
+    const size_t lead = !s.focus.empty() && label.compare(0, s.focus.size(), s.focus) == 0 ? s.focus.size() : 0;
+    if (!label.empty()) lab.push_back({"", s.c.thick_borders > 0 && bold_ok ? label.substr(0, lead) + mousiki::bold_title(label.substr(lead)) : label});
     return box_edge(s, true, w, lab, ansi);
 }
 std::string box_bottom(const Style& s, int w, const std::string& label, const std::string& ansi) {
@@ -1025,7 +1028,15 @@ std::vector<std::string> build_lists(const Style& s, const UiModel& m, const Rad
 // same border colour (the caller's `s.border`), the same way the player
 // recolours its own focus indicators (see focus_indicator() in app.cpp).
 // ===========================================================================================
-std::string pane_title(const Style& s, const std::string& t, bool focused) { return focused ? t + " " + s.focus + "\u25C0" + kReset + s.border : t; }
+std::string pane_title(const Style& s, const std::string& t, bool focused) { return focused ? s.focus + t + " \u25C0" + kReset + s.border : t; }
+
+// PANE FOCUS "Focus Highlight": the frame of the pane that has the keys, rows `from` on, in the focus colour.
+void highlight_pane(const Style& s, std::vector<std::string>& rows, bool focused, size_t from = 0) {
+    if (!focused || !s.c.focus_highlight) return;
+    for (size_t i = from; i < rows.size(); ++i)
+        mousiki::focus_frame(rows[i], {s.border, s.border_bottom}, s.focus,
+                             {s.c.box_vertical, s.c.box_horizontal, s.c.box_upper_left, s.c.box_upper_right, s.c.box_lower_left, s.c.box_lower_right});
+}
 
 // "SELECT PRESET": the user's named presets in a 4-column grid, scrolling by rows.
 std::vector<std::string> build_preset_pane(const Style& s, const UiModel& m, int W) {
@@ -1068,6 +1079,7 @@ std::vector<std::string> build_preset_pane(const Style& s, const UiModel& m, int
     }
     const int hidden = std::max(0, pv - (first_row + R) * C);
     out.push_back(box_bottom(s, W, hidden > 0 ? "( " + std::to_string(hidden) + " more )" : "", s.border_bottom));
+    highlight_pane(s, out, mn.focus == MenuFocus::Presets);
     return out;
 }
 
@@ -1172,6 +1184,7 @@ std::vector<std::string> build_menu(const Style& s, const UiModel& m, const Radi
         out.push_back(box_top(s, W, pane_title(s, search_presets ? "SEARCH PRESET" : "SEARCH STATION", mn.focus == MenuFocus::Search), s.border));
         out.push_back(box_line(s, row, s.border));
         out.push_back(box_bottom(s, W, "", s.border_bottom));
+        highlight_pane(s, out, mn.focus == MenuFocus::Search, out.size() - 3);
     }
 
     // --- SELECT PRESET (4 columns) ----------------------------------------------------------
@@ -1255,6 +1268,7 @@ std::vector<std::string> build_menu(const Style& s, const UiModel& m, const Radi
         }
     }
     right.push_back(box_bottom(s, right_w, "", s.border_bottom));
+    highlight_pane(s, left, mn.focus == MenuFocus::Stations);
     for (size_t i = 0; i < left.size(); ++i) out.push_back(left[i] + right[i]);
 
     // --- hints (same style as the playlist menu), status line, filler ---------------------------
@@ -1441,6 +1455,7 @@ std::vector<std::string> build_lists_menu(const Style& s, const UiModel& m, cons
         out.push_back(box_top(s, W, pane_title(s, "SEARCH ALL STATIONS", sf), s.border));
         out.push_back(box_line(s, field_row(s.search_idle, "Search: ", lm.search, lm.search_edit, sf, inner, counter, s.header, true, s.search), s.border));
         out.push_back(box_bottom(s, W, "", s.border_bottom));
+        highlight_pane(s, out, sf, out.size() - 3);
 
         // --- STATIONS (all, or the search results)  |  LIST CONTENTS --------------------------
         const int L = std::max(4, rows - top_rows - 3 - 2 - hint_rows);
@@ -1448,15 +1463,17 @@ std::vector<std::string> build_lists_menu(const Style& s, const UiModel& m, cons
         const std::string sort = lm.sort_az ? "sort: A-Z" : "sort: list order";
         const std::string ltitle = lm.search.empty() ? "STATIONS (" + sort + ")" : "STATIONS (results for: " + utf8_take(lm.search, 16) + ", " + sort + ")";
         const bool stations_hover = lm.focus == ListFocus::Stations || lm.focus == ListFocus::Search;
-        const auto left = lists_station_pane(s, m, st, left_w, L, pane_title(s, ltitle, lm.focus == ListFocus::Stations), lm.visible, lm.cursor, stations_hover,
-                                             true, &lm.items, lm.marquee_row, lm.marquee_since, "no station matches");
+        auto left = lists_station_pane(s, m, st, left_w, L, pane_title(s, ltitle, lm.focus == ListFocus::Stations), lm.visible, lm.cursor, stations_hover, true,
+                                       &lm.items, lm.marquee_row, lm.marquee_since, "no station matches");
         const int n_items = static_cast<int>(lm.items.size());
         std::string rtitle = "LIST CONTENTS (" + std::to_string(n_items) + ")";
         if (lm.focus == ListFocus::Contents && n_items > 0)
             rtitle += "  " + std::to_string(std::clamp(lm.item_cursor, 0, n_items - 1) + 1) + "/" + std::to_string(n_items);
-        const auto right =
+        auto right =
             lists_station_pane(s, m, st, right_w, L, pane_title(s, rtitle, lm.focus == ListFocus::Contents), lm.items, lm.item_cursor,
                                lm.focus == ListFocus::Contents, false, nullptr, lm.marquee2_row, lm.marquee2_since, "empty - ENTER on a station adds it");
+        highlight_pane(s, left, lm.focus == ListFocus::Stations);
+        highlight_pane(s, right, lm.focus == ListFocus::Contents);
         for (size_t i = 0; i < left.size(); ++i) out.push_back(left[i] + right[i]);
     } else {
         // --- SEARCH STATION LISTS -------------------------------------------------------------
@@ -1467,6 +1484,7 @@ std::vector<std::string> build_lists_menu(const Style& s, const UiModel& m, cons
         out.push_back(box_top(s, W, pane_title(s, "SEARCH LISTS OF STATIONS", sf), s.border));
         out.push_back(box_line(s, field_row(s.search_idle, "Search: ", lm.msearch, lm.msearch_edit, sf, inner, counter, s.header, true, s.search), s.border));
         out.push_back(box_bottom(s, W, "", s.border_bottom));
+        highlight_pane(s, out, sf, out.size() - 3);
 
         // --- STATION LISTS (the search results) -----------------------------------------------
         const int L = std::max(4, rows - top_rows - 3 - 2 - hint_rows);
@@ -1475,6 +1493,7 @@ std::vector<std::string> build_lists_menu(const Style& s, const UiModel& m, cons
         const std::string sep = s.c.list_separator;
         const int idx_w = index_width(static_cast<size_t>(std::max(0, vn))), count_w = 13;
         const int name_w = std::max(5, inner - idx_w - (2 * display_width(sep) + 3) - count_w);
+        const size_t lists_from = out.size();
         out.push_back(box_top(s, W, pane_title(s, "STATION LISTS (" + std::to_string(vn) + ")", lm.mfocus == ListManageFocus::List), s.border));
         bool any_hover = false;
         for (int r = 0; r < L; ++r) {
@@ -1501,6 +1520,7 @@ std::vector<std::string> build_lists_menu(const Style& s, const UiModel& m, cons
         if (!any_hover) lm.marquee_row = -1;
         const int hidden = std::max(0, vn - (first + L));
         out.push_back(box_bottom(s, W, hidden > 0 ? "( " + std::to_string(hidden) + " more )" : "", s.border_bottom));
+        highlight_pane(s, out, lm.mfocus == ListManageFocus::List, lists_from);
     }
 
     // --- hints / prompt, status line, filler --------------------------------------------------------

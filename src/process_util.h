@@ -130,6 +130,10 @@ std::string resolve_program(const std::string& name, bool* from_relative_dir = n
 // Writes the path and the version of ffmpeg, ffprobe, yt-dlp (and python3) that Mousiki will start into the console log, with a warning when one comes from a relative PATH entry or is not there.
 // Takes a moment: run it in the background.
 void log_tool_diagnostics();
+#if !defined(_WIN32)
+// Kills every running child; safe to call from a signal handler (for a signal that ends the program at once).
+void kill_children_from_signal();
+#endif
 // The memory this process holds (working set), in KiB; -1 where it cannot be read (Linux, Windows).
 long process_rss_kib();
 

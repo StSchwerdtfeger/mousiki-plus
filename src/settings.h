@@ -78,7 +78,7 @@ struct Settings : VizPrefs {
     bool element_dummy_buttons = true;
     bool element_queue = true; // replaces the old queue_visible
     int info_legend = 1; // the legend of the basic commands in the info row: 0 off, 1 on (temp.), 2 on (perm.)
-    bool info_bar = true; // the info row at the bottom of the main screen (info_row.h)
+    int info_bar = 1; // the info row at the bottom of the main screen (info_row.h)
     bool element_waveform = true;
     // "Volume Indicator" (GENERAL tab): what the VOLUME BAR is drawn with. 0 = "#", 1 = "⠶", 2 = "⣿", 3 = "⡾⣽" (a fixed row of
     // braille characters that is not repeating), 4 = "disk" (the dots of the disk animation, see volume_bar.h).
@@ -332,6 +332,7 @@ struct Settings : VizPrefs {
     int top_pane_style = 0; // MAIN UI PANE STYLE: 0 one box round disk | meta data | lyrics / viz field, 1-3 three panes that share their walls (pane_style.h)
     int thick_borders =
         0; // ThickBorders=: 0 thin, 1 thick lines with thick round corners (the font "Mousiki Corners"; without it heavy ━ ┃ with thin round corners) and bold pane titles
+    bool focus_highlight = false; // FocusHighlight=: the frame of the focused pane is drawn in the focus colour too
     bool sharp_corners =
         false; // SharpCorners=: the frames have sharp corners (┌ ┐ └ ┘) instead of round ones; the Settings screen, which is sharp by itself, gets the round ones then
     bool disk_border = false; // the ":  :" column between the disk and the meta data (false: the disk is centred in the space instead)
@@ -506,7 +507,7 @@ struct Settings : VizPrefs {
     // (config.txt: BookCoverWave=true|false). The standard picture always has the wave.
     bool book_cover_wave = true;
     // Audio book mode: the playback speed, 0.5 - 3.0 in steps of 0.05, the pitch stays (Settings -> GENERAL -> AUDIO "Playback Speed",
-    // SHIFT+LEFT / SHIFT+RIGHT in the audio book player; config.txt: BookSpeed=1.25). The music player and the radio always play at 1.0.
+    // CTRL+LEFT / CTRL+RIGHT in the audio book player; config.txt: BookSpeed=1.25). The music player and the radio always play at 1.0.
     double book_speed = 1.0;
     // The sound output for all modes (Settings -> GENERAL -> AUDIO "Choose Audio Device"; config.txt AudioDevice=<name as the system
     // names it>; empty = the system's default device). A device that is not there plays on the default one.

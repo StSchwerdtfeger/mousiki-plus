@@ -88,6 +88,8 @@ ElimentDisk=true
 ElimentDiskBorder=false
 ## true , false -- the frames have sharp corners instead of round ones everywhere; the Settings screen (sharp by itself) gets round corners then
 SharpCorners=false
+## true , false (default false) -- the whole frame of the pane that has the keys is drawn in the focus colour (ColorFocus), not only its title and the focus mark
+FocusHighlight=false
 ## 0 , 1 (default 0) -- 0 = thin frame lines, 1 = thick frame lines with thick round corners and bold pane titles (the whole frame is drawn with the small font "Mousiki Corners", which Mousiki installs; the terminal font list needs it after the main font, else the lines are heavy but the round corners stay thin). An older value 2 counts as 1
 ThickBorders=0
 ## 0 , 1 , 2 , 3 , 4 , 5 , 6 (default 0) -- the frame of the upper pane (disk | meta data | lyrics / viz field): 0 = one box round all three; 1, 2, 3 = three panes I, II, III that share their walls; 4 = two panes (the disk, and meta data + lyrics / viz field in one); 5 = gap (one box with four gaps in its lines); 6 = three panes T (one box, the walls joined to its lines with T pieces); see the preview in Settings
@@ -132,8 +134,8 @@ CoverChroma=off
 CoverSearch=default
 ElimentDummyButtons=true
 ElimentQueue=true
-## true , false (default true) -- the info row, the last row of the terminal: title, artist, year, genre, format and time of the highlighted track for 2.5 s, what a track that has just started has (lyrics, translation, plays) for 5 s, the search box prefixes and the queue lock hint (a text that is too wide scrolls); its colour is ColorInfo
-InfoBar=true
+## info , status , off (default info) -- the last row of the terminal. info: the info row (title, artist, year, genre, format and time of the highlighted track for 2.5 s, what a track that has just started has for 5 s, the search box prefixes and the queue lock hint; its colour is ColorInfo). status: the same, and every status message shows there for 5 s before the row goes back to the track. off: no row, the library and queue panes use the last line
+InfoBar=info
 ## 0 , 1 , 2 (default 1) -- the legend of the basic commands in the info row: 0 off, 1 on (temp.): for 5 s after the other texts, 2 on (perm.): whenever no other text is shown
 InfoLegend=1
 ## Progress Waveform = the braille waveform in the progress bar (off: a plain bar)
@@ -163,7 +165,7 @@ VideoCover=cover
 VideoSize=full
 ## the video's picture in the small field: regular = the whole picture | cropped = two columns cut off each side | full = fills the field (the oscilloscope's space), cropped to fit, the lyric line as a small black box over it | framed = like full, but one row and two columns smaller on every side (an empty frame)
 VideoFx=off
-## a retro effect on the video's picture (small field and full screen): off | scanlines | crt | vhs | laserdisc | interlace | glitch | quiet glitch | phosphor green | phosphor green glow | phosphor amber | thermal | vector | neon edge | neon edge gradient | film | silent film | technicolor | risograph | halftone | halftone cmyk | halftone cmyk high-res | dither b/w | dither gradient | pixel | gradient | game boy high-res (+ gradient, b/w) | game boy low-res (+ gradient, b/w) | ega 16 | cga | zx spectrum | amstrad cpc | c64 | amiga ham | teletext | teletext high-res | ascii
+## a retro effect on the video's picture (small field and full screen): off | scanlines | crt | vhs | laserdisc | interlace | glitch | quiet glitch | phosphor green | phosphor green glow | phosphor amber | thermal | vector | neon edge | neon edge gradient | film | silent film | technicolor | risograph | halftone | halftone cmyk | halftone cmyk high-res | dither b/w | dither gradient | pixel | gradient | game boy high-res (+ gradient, b/w) | game boy low-res (+ gradient, b/w) | ega 16 | cga | zx spectrum | amstrad cpc | c64 | amiga ham | teletext | teletext high-res | ascii | ascii high-res | ascii glow
 VideoEffectOn=true
 ## true , false (default true) -- the effect (VideoFx) is put on the video; false: none, the choice stays (the Effect Toggle of the video menus; a track can have its own effect: individual video settings)
 VideoContrast=0
@@ -641,7 +643,7 @@ SpectroHistory=true
 ##-------------------------------------------
 
 BookSpeed=1.00
-## 0.50 - 3.00 -- audio book mode: playback speed (steps of 0.05; the pitch stays the same). SHIFT+LEFT / SHIFT+RIGHT change it while you listen
+## 0.50 - 3.00 -- audio book mode: playback speed (steps of 0.05; the pitch stays the same). CTRL+LEFT / CTRL+RIGHT change it while you listen
 BookmarkAsk=true
 ## true , false -- audio book mode: changing the chapter, the mode or quitting asks first whether to set a bookmark at the exact time (the audio is paused meanwhile); SHIFT+b always sets one
 BookCover=false
@@ -953,6 +955,8 @@ HKeyConvertOverlay="C"
 HKeyQueueOverlay="K"
 HKeyShuffleNext="#"
 HKeyToggleMute="x"
+## LISTEN (music player): the sound of the computer, of one window (Windows) or of an input drives the visualisations
+HKeyListen="CTRL+A"
 HKeyToggleWaveform="w"
 HKeyEqualizer="E"
 HKeySleepTimer="Z"

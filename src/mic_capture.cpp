@@ -1,11 +1,25 @@
 // Microphone input for the visualisations: a lock-free stereo ring buffer that the capture thread
 // fills and the visualisers read.
 #include "mic_capture.h"
+#include "audio_backend.h"
+#include "win_process_loopback.h"
 
 #include <algorithm>
 #include <cstring>
+#include <set>
 
 #include "miniaudio.h"
+
+#include <cstdlib>
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 namespace mousiki {
 
@@ -42,7 +56,13 @@ size_t StereoRing::read(float* lr, size_t max_frames) {
 struct MicCapture::Impl {
     StereoRing ring{1u << 17};      // about 3 s at 44.1 kHz
     ma_device device{};
+    ma_context context{}; // (only for a device chosen by name: it has to live as long as the device)
+    bool own_context = false;
     bool started = false;
+#ifdef _WIN32
+    ProcessLoopback process; // one program's sound (instead of a miniaudio device)
+    bool process_capture = false;
+#endif
     int rate = 44100;
     std::string name;
     static void callback(ma_device* dev, void*, const void* input, ma_uint32 frames) {
@@ -82,10 +102,200 @@ bool MicCapture::start(int rate, std::string& error) {
 }
 
 void MicCapture::stop() {
+#ifdef _WIN32
+    if (impl_ && impl_->process_capture) {
+        impl_->process.stop();
+        impl_->process_capture = false;
+        impl_->started = false;
+    }
+#endif
     if (impl_ && impl_->started) {
         ma_device_uninit(&impl_->device);
         impl_->started = false;
     }
+    if (impl_ && impl_->own_context) {
+        ma_context_uninit(&impl_->context);
+        impl_->own_context = false;
+    }
+}
+
+namespace {
+bool null_audio() {
+    const char* e = std::getenv("MOUSIKI_NULL_AUDIO");
+    return e && *e == '1';
+}
+bool open_context(ma_context& ctx) {
+    if (!null_audio()) return init_platform_audio_context(ctx);
+    ma_backend nb[] = {ma_backend_null};
+    return ma_context_init(nb, 1, nullptr, &ctx) == MA_SUCCESS;
+}
+
+#ifdef _WIN32
+std::string utf8_of(const wchar_t* w) {
+    const int n = WideCharToMultiByte(CP_UTF8, 0, w, -1, nullptr, 0, nullptr, nullptr);
+    if (n <= 1) return {};
+    std::string s(static_cast<size_t>(n), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w, -1, s.data(), n, nullptr, nullptr);
+    s.resize(static_cast<size_t>(n) - 1);
+    for (char& c : s)
+        if (static_cast<unsigned char>(c) < 0x20) c = ' '; // (a title is someone else's text: no control characters reach the terminal)
+    return s;
+}
+BOOL CALLBACK add_window(HWND hwnd, LPARAM arg) {
+    auto& out = *reinterpret_cast<std::vector<CaptureSource>*>(arg);
+    if (!IsWindowVisible(hwnd) || GetWindow(hwnd, GW_OWNER) || (GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TOOLWINDOW)) return TRUE;
+    wchar_t title[256] = {};
+    if (GetWindowTextW(hwnd, title, 256) <= 0) return TRUE;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    if (!pid || pid == GetCurrentProcessId()) return TRUE;
+    for (const CaptureSource& s : out)
+        if (s.pid == pid) return TRUE; // (one row a program: its sound cannot be told apart by window)
+    std::string exe;
+    if (HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
+        wchar_t path[1024] = {};
+        DWORD len = 1024;
+        if (QueryFullProcessImageNameW(p, 0, path, &len)) {
+            const wchar_t* base = path;
+            for (const wchar_t* c = path; *c; ++c)
+                if (*c == L'\\') base = c + 1;
+            exe = utf8_of(base);
+        }
+        CloseHandle(p);
+    }
+    CaptureSource s;
+    s.kind = CaptureSource::Kind::Window;
+    s.pid = pid;
+    s.name = (exe.empty() ? std::string() : exe + ": ") + utf8_of(title);
+    out.push_back(s);
+    return TRUE;
+}
+#endif
+} // namespace
+
+std::vector<CaptureSource> list_capture_sources(std::string& note) {
+    std::vector<CaptureSource> out;
+    note.clear();
+    const auto everything = [&](const std::string& device) {
+        CaptureSource s;
+        s.kind = CaptureSource::Kind::Output;
+        s.name = "Everything this computer plays";
+        s.device = device;
+        out.insert(out.begin(), s);
+    };
+    ma_context ctx;
+    if (!open_context(ctx)) {
+        note = "no audio backend available";
+        return out;
+    }
+    ma_device_info* play = nullptr;
+    ma_device_info* rec = nullptr;
+    ma_uint32 n_play = 0, n_rec = 0;
+    std::string default_output;
+    if (ma_context_get_devices(&ctx, &play, &n_play, &rec, &n_rec) == MA_SUCCESS) {
+        for (ma_uint32 i = 0; i < n_play; ++i)
+            if (play[i].isDefault) default_output = play[i].name;
+        for (ma_uint32 i = 0; i < n_rec; ++i) {
+            CaptureSource s;
+            s.name = s.device = rec[i].name;
+            out.push_back(s);
+        }
+    }
+    ma_context_uninit(&ctx);
+#ifdef _WIN32
+    std::vector<CaptureSource> windows;
+    EnumWindows(add_window, reinterpret_cast<LPARAM>(&windows));
+    const std::set<unsigned long> audible = audio_program_pids(); // (a program without sound has nothing to show)
+    windows.erase(std::remove_if(windows.begin(), windows.end(), [&](const CaptureSource& s) { return !audible.count(s.pid); }), windows.end());
+    note = "A program is listed once it has played sound (r: look again).";
+    out.insert(out.begin(), windows.begin(), windows.end());
+    everything({});
+#else
+    // the monitor of the default output (PulseAudio / PipeWire), or a virtual device that carries the output (macOS)
+    std::string monitor;
+    for (const CaptureSource& s : out) {
+        const bool mon = s.device.rfind("Monitor of ", 0) == 0;
+        if (mon && (monitor.empty() || s.device == "Monitor of " + default_output)) monitor = s.device;
+        else if (monitor.empty() && (s.device.find("BlackHole") != std::string::npos || s.device.find("Soundflower") != std::string::npos)) monitor = s.device;
+    }
+    if (null_audio()) everything({});
+    else if (!monitor.empty()) everything(monitor);
+    else
+        note = "To see what the computer plays, a device that records the output is needed (PulseAudio / PipeWire: a \"Monitor of\" device; "
+               "macOS: a virtual device such as BlackHole).";
+#endif
+    return out;
+}
+
+bool MicCapture::start_source(const CaptureSource& src, int rate, std::string& error) {
+    stop();
+    bool loopback = false;
+#ifdef _WIN32
+    loopback = !null_audio() && src.kind != CaptureSource::Kind::Input;
+    if (loopback && src.kind == CaptureSource::Kind::Window) {
+        if (!impl_->process.start(src.pid, impl_->ring, error)) return false;
+        impl_->process_capture = true;
+        impl_->started = true;
+        impl_->rate = ProcessLoopback::kRate;
+        impl_->name = src.name;
+        float old[512];
+        while (impl_->ring.read(old, 256) > 0) {} // nothing from before
+        return true;
+    }
+#endif
+    ma_device_config cfg = ma_device_config_init(loopback ? ma_device_type_loopback : ma_device_type_capture);
+    cfg.capture.format = ma_format_f32;
+    cfg.capture.channels = 2;
+    cfg.sampleRate = static_cast<ma_uint32>(std::clamp(rate, 8000, 96000));
+    cfg.dataCallback = Impl::callback;
+    cfg.pUserData = impl_.get();
+    ma_device_id id;
+    ma_result res = MA_SUCCESS;
+    if (loopback) {
+#ifdef _WIN32
+        ma_backend wasapi[] = {ma_backend_wasapi};
+        res = ma_device_init_ex(wasapi, 1, nullptr, &cfg, &impl_->device);
+#endif
+    } else {
+        if (!open_context(impl_->context)) {
+            error = "no audio backend available";
+            return false;
+        }
+        impl_->own_context = true;
+        if (!src.device.empty()) {
+            ma_device_info* rec = nullptr;
+            ma_uint32 n_rec = 0;
+            bool found = false;
+            if (ma_context_get_devices(&impl_->context, nullptr, nullptr, &rec, &n_rec) == MA_SUCCESS)
+                for (ma_uint32 i = 0; i < n_rec && !found; ++i)
+                    if (src.device == rec[i].name) {
+                        id = rec[i].id;
+                        cfg.capture.pDeviceID = &id;
+                        found = true;
+                    }
+            if (!found) {
+                error = "that device is not there any more";
+                stop();
+                return false;
+            }
+        }
+        res = ma_device_init(&impl_->context, &cfg, &impl_->device);
+    }
+    if (res == MA_SUCCESS) {
+        res = ma_device_start(&impl_->device);
+        if (res != MA_SUCCESS) ma_device_uninit(&impl_->device);
+    }
+    if (res != MA_SUCCESS) {
+        error = std::string(ma_result_description(res));
+        stop();
+        return false;
+    }
+    impl_->started = true;
+    impl_->rate = static_cast<int>(impl_->device.sampleRate);
+    impl_->name = src.name;
+    float drain[512];
+    while (impl_->ring.read(drain, 256) > 0) {} // nothing from before
+    return true;
 }
 
 bool MicCapture::running() const { return impl_ && impl_->started; }

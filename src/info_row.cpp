@@ -59,6 +59,7 @@ std::string message_text(const InfoRowInput& in) {
         case InfoKind::Play: return in.play_text;
         case InfoKind::Search: return search_text();
         case InfoKind::Hover: return in.is_track ? info_track_text(in) : std::string();
+        case InfoKind::Status: return in.status_text;
     }
     return std::string();
 }
@@ -103,6 +104,7 @@ int64_t info_message_ms(const InfoRowInput& in, int width) {
         case InfoKind::Lock: return shown_ms(in, info_lock_text(in), width, kLockMs, 2);
         case InfoKind::Play: return shown_ms(in, in.play_text, width, kPlayMs, 2);
         case InfoKind::Hover: return in.is_track ? shown_ms(in, info_track_text(in), width, kHoverMs, 2) : 0;
+        case InfoKind::Status: return shown_ms(in, in.status_text, width, kPlayMs, 1); // (5 s; a long one until it has scrolled through once)
     }
     return 0;
 }

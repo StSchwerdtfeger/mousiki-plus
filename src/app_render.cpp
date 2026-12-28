@@ -557,6 +557,7 @@ std::string App::render_frame(TerminalIO& term) {
         return peek_frame_;
     }
     frame_main_len_ = std::string::npos;   // set by the main screen: where its line part ends (the overlays follow)
+    frame_fills_last_row_ = false;
     spectro_.used = false;
     spectro_.area[0] = -1;
     layout_spectro_on_ = false;
@@ -659,6 +660,7 @@ std::string App::render_frame(TerminalIO& term) {
             case Mode::LyricsEdit:
             case Mode::BookOverlay:
             case Mode::AudioDevice:
+            case Mode::Listen:
             case Mode::VideoMenu:
             case Mode::VideoLink:
             case Mode::VideoSearch: return 0;
@@ -918,7 +920,7 @@ std::string App::render_frame(TerminalIO& term) {
     // term_rows_ - 1 lines, so the frame ends with the prompt or loading row, or with the list box's
     // bottom border when there is none. The last terminal row stays blank, and a trailing newline on
     // the final line can never scroll the screen.
-    int available_for_list = term_rows_ - fixed_h - 1 - 2;
+    int available_for_list = main_frame_rows() - fixed_h - 2;
     // No upper cap: the list and queue panes take every row the terminal leaves, so a maximised
     // window is filled to its last row.
     list_visible_rows_ = std::max(0, available_for_list);
@@ -983,7 +985,10 @@ std::string App::render_frame(TerminalIO& term) {
         for (const auto& l : prompt_lines) frame << "\x1b[43;30m " << l << " \x1b[0m\n";
     }
 
-    frame << "\x1b[0J";
+    // InfoBar=off: the boxes reach the last terminal row. Its line then has no newline (that would scroll) and no erase after it (with
+    // the cursor parked in the last column that would take the corner).
+    const bool to_last_row = main_frame_rows() == term_rows_;
+    if (!to_last_row) frame << "\x1b[0J";
 
     // Hard safety net on top of the list_visible_rows_ sizing above: even
     // if the fixed chrome alone (metadata+progress+search bar) is taller
@@ -992,8 +997,18 @@ std::string App::render_frame(TerminalIO& term) {
     // the actual byte stream handed to the terminal never contains more
     // rows than the terminal has, so it structurally cannot scroll no
     // matter what future panels/config combinations produce.
-    std::string out = clamp_output_rows(frame.str(), term_rows_);
-    if (size_only_change) out = soften_fullscreen_frame(out, W);
+    std::string out = clamp_output_rows(frame.str(), to_last_row ? term_rows_ + 1 : term_rows_);
+    bool filled = false;
+    if (to_last_row) {
+        filled = std::count(out.begin(), out.end(), '\n') >= term_rows_ && out.back() == '\n';
+        if (filled) out.pop_back();
+        else out += "\x1b[0J";
+    }
+    if (size_only_change) {
+        out = soften_fullscreen_frame(out, W);
+        if (filled && out.size() >= 4 && out.compare(out.size() - 4, 4, "\x1b[0J") == 0) out.erase(out.size() - 4);
+    }
+    frame_fills_last_row_ = filled;
     frame_main_len_ = out.size();
 
     // Bulk Add / Retry Lyrics / Clear Queue: stamp their floating panel on top
@@ -1093,6 +1108,8 @@ std::string App::render_frame(TerminalIO& term) {
         draw_floating_panel(floating, build_video_search_panel(W), std::clamp(W - 2, 70, 112), W);
     } else if (mode_ == Mode::AudioDevice) {
         draw_floating_panel(floating, build_audio_device_panel(), kAudioDevicePanelWidth, W);
+    } else if (mode_ == Mode::Listen) {
+        draw_floating_panel(floating, build_listen_panel(), 72, W);
     } else if (mode_ == Mode::OsciMenu) {
         // Centred like the other overlays; a scope image under it is cropped to the columns that stay free.
         draw_floating_panel(floating, build_osci_menu_panel(), kOsciMenuPanelWidth, W, 0, false,

@@ -324,6 +324,9 @@ std::string win_take_paste() {
     t.swap(g_win_paste_text);
     return t;
 }
+static bool g_ctrl_arrows = false;
+void win_set_ctrl_arrows(bool on) { g_ctrl_arrows = on; }
+
 void win_set_text_entry(bool on) {
     if (g_text_entry == on) return;
     g_text_entry = on;
@@ -546,7 +549,7 @@ int win_poll_key() {
             g_last_key_was_ctrl = ctrl_held;
             return 'B';
         case VK_RIGHT:
-            if (ctrl_held && g_text_entry) {
+            if (ctrl_held && (g_text_entry || g_ctrl_arrows)) {
                 g_last_key_was_arrow = false;
                 return shifted ? kKeyCtrlShiftRight : kKeyCtrlRight;
             }
@@ -561,7 +564,7 @@ int win_poll_key() {
             g_last_key_was_arrow = true;
             return 'C';
         case VK_LEFT:
-            if (ctrl_held && g_text_entry) {
+            if (ctrl_held && (g_text_entry || g_ctrl_arrows)) {
                 g_last_key_was_arrow = false;
                 return shifted ? kKeyCtrlShiftLeft : kKeyCtrlLeft;
             }
@@ -716,6 +719,10 @@ int win_poll_key() {
             if (k.wVirtualKeyCode == 'G' && (wc_ctrl == 0x07 || wc_ctrl == 0)) {
                 g_last_key_was_arrow = false;
                 return kKeyCtrlG;
+            }
+            if (k.wVirtualKeyCode == 'A' && (wc_ctrl == 0x01 || wc_ctrl == 0)) {
+                g_last_key_was_arrow = false;
+                return kKeyCtrlA;
             }
             if (k.wVirtualKeyCode == 'E' && (wc_ctrl == 0x05 || wc_ctrl == 0)) {
                 g_last_key_was_arrow = false;
