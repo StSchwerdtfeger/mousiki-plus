@@ -193,6 +193,43 @@ def downloads():
     return items, found[0][1]
 
 
+def features(out, repo_url):
+    """"Features at a glance" of README.md as one frame per part, with its screenshots, so the site says what the README says."""
+    import markdown
+    from make_manual_pdf import nested_lists_for_python_markdown
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    found = re.search(r"^## Features at a glance\n(.*?)^## ", readme, re.S | re.M)
+    if not found:
+        sys.exit("make_site.py: README.md has no 'Features at a glance'")
+
+    def to_html(text):
+        text = re.sub(r"<img\b[^>]*>", lambda m: m.group(0).replace("`", ""), nested_lists_for_python_markdown(text))
+        return markdown.markdown(text, extensions=["tables", "fenced_code", "sane_lists"])
+
+    def picture(m):
+        source = ROOT / m.group(1)
+        if not source.is_file():
+            print("::warning::README.md shows %s, which does not exist" % m.group(1))
+            return m.group(0)
+        shutil.copyfile(source, out / "img" / source.name)
+        return 'loading="lazy" src="img/%s"' % source.name
+
+    frames = []
+    for part in re.split(r"^### ", found.group(1), flags=re.M)[1:]:   # (what stands before the first part is about the README itself)
+        title, _, text = part.partition("\n")
+        intro, _, details = text.partition("<details>")
+        details = re.sub(r"<summary>.*?</summary>", "", details.partition("</details>")[0], flags=re.S)
+        body = to_html(intro.strip())
+        if details.strip():
+            body += "<details><summary>Details and screenshots</summary>%s</details>" % to_html(details.strip())
+        body = re.sub(r'src="(readme_images/[^"]+)"', picture, body)
+        # links into the repository lead to GitHub
+        body = re.sub(r'href="#([^"]*)"', lambda m: 'href="%s#%s"' % (repo_url, m.group(1)), body)
+        body = re.sub(r'href="(?!https?:|mailto:)([^"]+)"', lambda m: 'href="%s/blob/main/%s"' % (repo_url, m.group(1)), body)
+        frames.append('<section class="frame features"><h2>%s</h2>%s</section>' % (escape(title.strip()), body))
+    return "\n".join(frames)
+
+
 def performance():
     data = {o: json.loads((ROOT / "tests/performance_test/results" / o / "results.json").read_text(encoding="utf-8-sig"))
             for o in ("linux", "windows")}
@@ -282,7 +319,7 @@ def main():
                                 encoding="utf-8")
 
     page("index.html", "Mousiki Plus", "A music, radio and audio book player for the terminal on Windows, Linux and macOS.", fill("index.html", dict(
-        version=version, memory=memory, theme_count=len(all_themes), downloads=items, repo_url=repo_url,
+        features=features(out, repo_url), version=version, memory=memory, theme_count=len(all_themes), downloads=items, repo_url=repo_url,
         build_state={"ok": "Tests passed", "bad": "Tests failed"}.get(states["tests.yml"], "See the status page"))), "index.html")
     page("status.html", "Status of Mousiki Plus", "Test results, coverage, performance and releases of Mousiki Plus.", fill("status.html", dict(
         overall_class=overall_class, overall=escape(overall_text), built=now.strftime("%d %b %Y, %H:%M UTC"), built_iso=now.isoformat(timespec="seconds"),
@@ -296,10 +333,8 @@ def main():
     for name in ("style.css", "site.js", "demo.json"):
         shutil.copyfile(SITE / name, out / name)
     shutil.copyfile(ROOT / "mousiki.ico", out / "mousiki.ico")
-    for name in ("intro_main_ui.jpg", "intro_radio_ui.jpg", "audio_book_main_ui.jpg",
-                 # the preview gifs of the start page, and the visuals that are screenshots
-                 "mousiki_intro.gif", "mousiki_visualisations.gif", "mousiki_themes.gif", "mousiki_pane_styles.gif", "mousiki_xy_mode_osci.gif",
-                 "milkdrop_with_effect.png", "video_effect_1.jpg", "waterfall_image.jpg"):
+    for name in ("intro_main_ui.jpg", "intro_radio_ui.jpg", "audio_book_main_ui.jpg",   # the three players and the preview gifs
+                 "mousiki_visualisations.gif", "mousiki_intro.gif", "mousiki_themes.gif", "mousiki_pane_styles.gif", "mousiki_xy_mode_osci.gif"):
         shutil.copyfile(ROOT / "readme_images" / name, out / "img" / name)
     (out / "fonts").mkdir()
     for name in ("MousikiMono-Regular.ttf", "MousikiMono-Bold.ttf", "MousikiMono-OFL.txt"):

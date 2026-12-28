@@ -10,22 +10,10 @@
       <dt>Runs on</dt><dd>Windows, Linux, macOS</dd>
       <dt>Plays</dt><dd>MP3, FLAC, WAV, OGG, OPUS, M4A and more</dd>
       <dt>Memory</dt><dd>{{memory}}</dd>
-      <dt>Themes</dt><dd>{{theme_count}} to try with the picker above</dd>
+      <dt>Themes</dt><dd>{{theme_count}} of the built-in ones in the picker above</dd>
       <dt>Build</dt><dd><a href="status.html">{{build_state}}</a></dd>
     </dl>
   </div>
-</section>
-<section class="frame" id="visuals">
-  <h2>Visuals and lyrics</h2>
-  <div class="switch" hidden>
-    <button id="next-visual" type="button">Switch visual &#9656;</button>
-    <div id="visual-list" role="group" aria-label="Choose a visual"></div>
-  </div>
-  <div class="field">
-    <canvas id="field" width="770" height="320" role="img" aria-label="A visual of the player"></canvas>
-    <img id="field-picture" alt="" hidden>
-  </div>
-  <p class="dim" id="visual-note" aria-live="polite">The visuals move when the page is served with JavaScript.</p>
 </section>
 <section class="frame" id="download">
   <h2>Download</h2>
@@ -57,10 +45,15 @@
   </div>
   <img src="img/audio_book_main_ui.jpg" alt="The audio book player with books and chapters" loading="lazy">
 </section>
+<section class="frame" id="visualizations">
+  <h2>Visualizations</h2>
+  <img class="wide" src="img/mousiki_visualisations.gif" alt="Oscilloscope (XY and YT), 2D and 3D spectrogram, sphere, Chladni figures and MilkDrop" loading="lazy">
+</section>
+<h2 class="section" id="features">Features</h2>
+{{features}}
 <section class="frame previews">
   <h2>Previews</h2>
   <figure><img src="img/mousiki_intro.gif" alt="Mousiki Plus in use" loading="lazy"><figcaption>A tour of the player</figcaption></figure>
-  <figure><img src="img/mousiki_visualisations.gif" alt="Oscilloscope, spectrogram, sphere, Chladni figures and MilkDrop" loading="lazy"><figcaption>Visualizations</figcaption></figure>
   <figure><img src="img/mousiki_themes.gif" alt="Mousiki Plus going through its colour themes" loading="lazy"><figcaption>Colour themes</figcaption></figure>
   <figure><img src="img/mousiki_pane_styles.gif" alt="The frames of the top pane, thin and thick borders" loading="lazy"><figcaption>Pane styles</figcaption></figure>
   <figure><img src="img/mousiki_xy_mode_osci.gif" alt="The oscilloscope in XY mode" loading="lazy"><figcaption>Oscilloscope in XY mode</figcaption></figure>

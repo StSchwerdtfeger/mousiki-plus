@@ -35,19 +35,21 @@ button { cursor: pointer; }
 .disk canvas { width: 100%; max-width: 320px; height: auto; display: block; margin: 0 auto; }
 .player h1 { margin-bottom: .15em; }
 .subtitle { color: var(--head); font-size: 1.1rem; margin-bottom: 1.1em; }
-/* the visuals: the switch, the list and the field they play in */
-.switch { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-start; margin-bottom: 14px; }
-.switch[hidden] { display: none; }
-#visual-list { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 420px; }
-#visual-list button { border-color: #404040; font-size: .86rem; padding: 3px 9px; }
-#visual-list button[aria-pressed="true"] { border-color: var(--head); color: var(--head); }
-.field { display: flex; align-items: center; justify-content: center; aspect-ratio: 770 / 440; margin-bottom: 12px; }
-.field canvas, .field img { max-width: 100%; max-height: 100%; height: auto; }
-.field canvas[hidden], .field img[hidden] { display: none; }
-.previews { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; align-items: start; }
-.previews figure { margin: 0; min-width: 0; }
-.previews figure:first-of-type { grid-column: 1 / -1; justify-self: center; }
-.previews img { border-radius: 4px; margin: 0 auto; }
+.wide { width: 100%; border-radius: 4px; }
+.section { color: var(--head); margin: 0 0 28px; }
+/* the features: the text of README.md, its screenshots behind "Details and screenshots" */
+.features p { max-width: none; }
+.features summary { cursor: pointer; color: var(--key); }
+.features details[open] summary { margin-bottom: 1em; }
+.features ul { padding-left: 1.2em; } .features li { margin-bottom: .5em; overflow-wrap: anywhere; }
+.features table { table-layout: fixed; margin: 0 0 1em; }
+.features td { padding: 4px 6px; border: 0; text-align: center; font-size: .84rem; }
+.features img { width: 100%; height: auto; border-radius: 4px; }
+.features h4 { color: var(--head); margin: 1.4em 0 .5em; }
+.features code { color: var(--list); overflow-wrap: anywhere; }
+.previews { display: flex; flex-direction: column; align-items: center; gap: 28px; }
+.previews figure { margin: 0; width: 100%; max-width: 760px; }
+.previews img { width: 100%; border-radius: 4px; }
 .previews figcaption { color: var(--dim); text-align: center; margin-top: 6px; font-size: .9rem; }
 .meta { display: grid; grid-template-columns: max-content 1fr; gap: 2px 20px; margin: 0; }
 .meta dt { color: var(--key); }
@@ -96,7 +98,8 @@ details.contents nav > div > ul { padding-left: 0; }
 details.contents a { display: block; padding: 2px 0; text-decoration: none; }
 
 @media (max-width: 720px) {
-  .previews { grid-template-columns: 1fr; }
+  .features table, .features tbody, .features tr, .features td { display: block; }
+  .features td:empty { display: none; }
   .player, .mode { grid-template-columns: 1fr; }
   .frame { padding: 26px 14px 16px; }
   tbody th { min-width: 11em; }
