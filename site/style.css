@@ -97,6 +97,24 @@ details.contents ul { list-style: none; margin: 0; padding-left: 14px; }
 details.contents nav > div > ul { padding-left: 0; }
 details.contents a { display: block; padding: 2px 0; text-decoration: none; }
 
+/* the manual's search, left of CONTENTS; the header moves down so that the two buttons cover nothing */
+body:has(details.contents) { padding-top: 62px; }
+details.search { position: fixed; top: 12px; right: 140px; z-index: 11; }
+details.search summary { cursor: pointer; list-style: none; background: #000; color: var(--head); border: 1px solid var(--b1); border-radius: 6px; padding: 5px 12px; }
+details.search summary::-webkit-details-marker { display: none; }
+details.search > div { position: fixed; top: 56px; right: 12px; width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 68px); display: flex; flex-direction: column; gap: 8px; padding: 12px; background: #000; border: 1px solid var(--b1); border-radius: 8px; font-size: .86rem; }
+details.search:not([open]) > div { display: none; }
+details.search input { font: inherit; color: var(--text); background: #000; border: 1px solid var(--b2); border-radius: 6px; padding: 7px 10px; width: 100%; }
+details.search .modes { display: flex; gap: 6px; }
+details.search .modes button[aria-pressed="true"] { border-color: var(--head); color: var(--head); }
+details.search .modes button { border-color: #404040; padding: 2px 10px; }
+details.search p { margin: 0; }
+details.search ol { list-style: none; margin: 0; padding: 0; overflow: auto; overscroll-behavior: contain; min-height: 0; }
+details.search li button { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid #303030; border-radius: 0; padding: 7px 2px; overflow-wrap: anywhere; }
+details.search li button:hover { background: #1c1c1c; }
+details.search li b { display: block; color: var(--key); font-weight: 400; }
+details.search mark { background: var(--head); color: #000; }
+.manual .found { outline: 2px solid var(--head); outline-offset: 4px; border-radius: 4px; }
 @media (max-width: 720px) {
   .features table, .features tbody, .features tr, .features td { display: block; }
   .features td:empty { display: none; }
