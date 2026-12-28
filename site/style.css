@@ -32,7 +32,23 @@ button { cursor: pointer; }
 
 .player { display: grid; grid-template-columns: minmax(220px, 320px) 1fr; gap: 28px 40px; align-items: center; }
 .disk { text-align: center; }
-.disk canvas { width: 100%; max-width: 300px; aspect-ratio: 1; display: block; margin: 0 auto 12px; }
+.disk canvas { width: 100%; max-width: 320px; height: auto; display: block; margin: 0 auto; }
+.player h1 { margin-bottom: .15em; }
+.subtitle { color: var(--head); font-size: 1.1rem; margin-bottom: 1.1em; }
+/* the visuals: the switch, the list and the field they play in */
+.switch { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-start; margin-bottom: 14px; }
+.switch[hidden] { display: none; }
+#visual-list { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 420px; }
+#visual-list button { border-color: #404040; font-size: .86rem; padding: 3px 9px; }
+#visual-list button[aria-pressed="true"] { border-color: var(--head); color: var(--head); }
+.field { display: flex; align-items: center; justify-content: center; aspect-ratio: 770 / 440; margin-bottom: 12px; }
+.field canvas, .field img { max-width: 100%; max-height: 100%; height: auto; }
+.field canvas[hidden], .field img[hidden] { display: none; }
+.previews { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; align-items: start; }
+.previews figure { margin: 0; min-width: 0; }
+.previews figure:first-of-type { grid-column: 1 / -1; justify-self: center; }
+.previews img { border-radius: 4px; margin: 0 auto; }
+.previews figcaption { color: var(--dim); text-align: center; margin-top: 6px; font-size: .9rem; }
 .meta { display: grid; grid-template-columns: max-content 1fr; gap: 2px 20px; margin: 0; }
 .meta dt { color: var(--key); }
 .meta dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
@@ -70,8 +86,17 @@ footer { color: var(--dim); font-size: .9rem; }
 .manual code { font-family: var(--mono); font-size: .9em; color: var(--list); }
 .manual pre { overflow-x: auto; padding: 12px; border: 1px solid #303030; border-radius: 6px; line-height: 1.2; }
 .manual img { margin: 1em 0; border-radius: 4px; }
+/* CONTENTS: stays in the upper right corner of the manual */
+details.contents { position: fixed; top: 12px; right: 12px; z-index: 10; max-width: calc(100vw - 24px); }
+details.contents summary { cursor: pointer; list-style: none; width: max-content; margin-left: auto; background: #000; color: var(--head); border: 1px solid var(--b1); border-radius: 6px; padding: 5px 12px; }
+details.contents summary::-webkit-details-marker { display: none; }
+details.contents nav { width: 440px; max-width: 100%; max-height: calc(100vh - 80px); overflow: auto; overscroll-behavior: contain; margin-top: 6px; padding: 10px 14px; background: #000; border: 1px solid var(--b1); border-radius: 8px; font-size: .86rem; }
+details.contents ul { list-style: none; margin: 0; padding-left: 14px; }
+details.contents nav > div > ul { padding-left: 0; }
+details.contents a { display: block; padding: 2px 0; text-decoration: none; }
 
 @media (max-width: 720px) {
+  .previews { grid-template-columns: 1fr; }
   .player, .mode { grid-template-columns: 1fr; }
   .frame { padding: 26px 14px 16px; }
   tbody th { min-width: 11em; }

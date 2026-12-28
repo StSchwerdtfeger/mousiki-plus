@@ -201,7 +201,8 @@ def performance():
     for key, name in PERFORMANCE:
         cells = ["%.1f %%" % by[o][key]["CpuTotalPct"] if key in by[o] else "-" for o in by]
         cells += ["%.0f MB" % by[o][key]["WorkingSetMB"] if key in by[o] else "-" for o in by]
-        rows.append('<tr><th scope="row">%s</th>%s</tr>' % (escape(name), "".join('<td class="num">%s</td>' % c for c in cells)))
+        star = " *" if key.startswith("milkdrop") else ""
+        rows.append('<tr><th scope="row">%s%s</th>%s</tr>' % (escape(name), star, "".join('<td class="num">%s</td>' % c for c in cells)))
     versions = sorted({m.group(0) for d in data.values() for m in [re.search(r"v[\d.]+", d["system"]["Mousiki"])] if m})
     memory = "about %.0f MB paused on Linux" % by["linux"]["idle-paused"]["WorkingSetMB"]
     return "\n".join(rows), "Measured with %s, one run each; later runs on Windows measured about 2 %% when paused." % " and ".join(versions), memory
@@ -226,6 +227,10 @@ def manual(out, repo_url):
     text = re.sub(r"<img\b[^>]*>", lambda m: m.group(0).replace("`", ""), text)
     html = markdown.markdown(text, extensions=["tables", "fenced_code", "toc", "sane_lists"],
                              extension_configs={"toc": {"slugify": github_slugger()}})
+    converter = markdown.Markdown(extensions=["toc", "sane_lists", "tables", "fenced_code"],
+                                  extension_configs={"toc": {"slugify": github_slugger(), "toc_depth": "2-4"}})
+    converter.convert(text)
+    contents = '<details class="contents"><summary>Contents</summary><nav aria-label="Table of contents">%s</nav></details>' % converter.toc
 
     def picture(m):
         src = m.group(1)
@@ -240,7 +245,7 @@ def manual(out, repo_url):
 
     html = re.sub(r'<img\b[^>]*?\bsrc="([^"]+)"[^>]*>', picture, html)
     # links to other files of the project lead to GitHub
-    return re.sub(r'href="(?!https?:|#|mailto:)([^"]+)"',
+    return contents, re.sub(r'href="(?!https?:|#|mailto:)([^"]+)"',
                   lambda m: 'href="%s/blob/main/%s"' % (repo_url, os.path.normpath("Mousiki_User_Manual/" + m.group(1)).replace(os.sep, "/")), html)
 
 
@@ -283,14 +288,18 @@ def main():
         overall_class=overall_class, overall=escape(overall_text), built=now.strftime("%d %b %Y, %H:%M UTC"), built_iso=now.isoformat(timespec="seconds"),
         platforms=platforms_list(gh, tests), checks=checks, coverage=coverage(a.coverage, out), performance=perf_rows,
         performance_note=perf_note, releases=releases_list(gh), repo_url=repo_url)), "status.html")
+    contents, text = manual(out, repo_url)
     page("manual/index.html", "Mousiki Plus manual", "The user guide of Mousiki Plus.",
-         '<article class="manual">%s</article>' % manual(out, repo_url), "manual/index.html")
+         '%s\n<article class="manual">%s</article>' % (contents, text), "manual/index.html")
 
     (out / "themes.json").write_text(json.dumps(all_themes), encoding="utf-8")
-    for name in ("style.css", "site.js"):
+    for name in ("style.css", "site.js", "demo.json"):
         shutil.copyfile(SITE / name, out / name)
     shutil.copyfile(ROOT / "mousiki.ico", out / "mousiki.ico")
-    for name in ("intro_main_ui.jpg", "intro_radio_ui.jpg", "audio_book_main_ui.jpg"):
+    for name in ("intro_main_ui.jpg", "intro_radio_ui.jpg", "audio_book_main_ui.jpg",
+                 # the preview gifs of the start page, and the visuals that are screenshots
+                 "mousiki_intro.gif", "mousiki_visualisations.gif", "mousiki_themes.gif", "mousiki_pane_styles.gif", "mousiki_xy_mode_osci.gif",
+                 "milkdrop_with_effect.png", "video_effect_1.jpg", "waterfall_image.jpg"):
         shutil.copyfile(ROOT / "readme_images" / name, out / "img" / name)
     (out / "fonts").mkdir()
     for name in ("MousikiMono-Regular.ttf", "MousikiMono-Bold.ttf", "MousikiMono-OFL.txt"):
