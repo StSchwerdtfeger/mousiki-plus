@@ -3626,6 +3626,7 @@ seeks in beta. mousiki --query help gives the list of commands as its answer.
  search                  clear the filter                      filter cleared: 120 titles
  playlists               the saved playlists, numbered         1. Meow-Music
  playlist <n>            queue playlist n (starts it if idle)  playlist 1 queued: 4 titles  now: ...
+ load <file>             queue a playlist file (full path)     load /home/me/list.m3u
  filter                  list the library filters (SHIFT+t)    * jazz = artist:coltrane (permanent)
  filter add <name> <q>   a filter for this session             filter jazz = artist:coltrane ...
  filter save <name> <q>  a permanent filter (cli/filters.txt)  filter 90s = year:1990-1999 saved
@@ -3703,9 +3704,9 @@ hooks.cli (edit hooks) runs commands when something happens, one line each:
  * No command deletes anything: scripts go to cli/deleted/, files are never removed.
  * set changes flags and numbers only (never paths, keys, the PIN).
  * Typed at the keyboard, quit / clear-queue / queue clear ask: type  yes  within 20 seconds.
- * force <command> runs such a command without asking. In scripts, timers, hooks and from outside it
 )WIZ",
-R"WIZ(   is needed, because nobody is there to confirm:  force queue clear
+R"WIZ( * force <command> runs such a command without asking. In scripts, timers, hooks and from outside it
+   is needed, because nobody is there to confirm:  force queue clear
  * From the network (5.1.9) there is no quit, force, yes, set, alias, unalias, edit, open,
    clear-queue, queue clear, rescan, wizard, switch-mode, update. Scripts started from the network run with
    the same limits.
@@ -3821,9 +3822,9 @@ and the remote app cannot reach it. Sending needs curl (Windows 10+ and macOS ha
 6 DEFAULT VALUES [[Header]]
 
 What each setting is when config.txt does not mention it. Generated from the program's own defaults.
-The radio (radio_config.txt) and the audio book mode (audiobook_config.txt) keep their own files.
 )WIZ",
-R"WIZ(
+R"WIZ(The radio (radio_config.txt) and the audio book mode (audiobook_config.txt) keep their own files.
+
 6.1 DEFAULT VALUES: COLORS [[Header]]
 
 Colour numbers of the 256-colour palette (ColorCodes=palette).
@@ -4026,11 +4027,11 @@ ChladniBrailleLineWidth            25
 ChladniBrailleGlow                 10
 ChladniBrailleAfterglow            25
 ChladniBrailleColors               gradient
-ChladniBrailleFrameRate            30
+)WIZ",
+R"WIZ(ChladniBrailleFrameRate            30
 ChladniBrailleDotThreshold         40
 ChladniBrailleEffect               off
-)WIZ",
-R"WIZ(ChladniBrailleEffectOn             true
+ChladniBrailleEffectOn             true
 ChladniBrailleDither               auto
 VizOrder                           sphere,osci,spectro,lyrics,video,m
 OsciDecay                          0.80
@@ -4229,11 +4230,11 @@ SeekForward                        ARROW_KEY_RIGHT
 SeekBackward                       ARROW_KEY_LEFT
 IncreaseVolume                     +
 DecreaseVolume                     -
-AddHoveringSongToQueue             a
+)WIZ",
+R"WIZ(AddHoveringSongToQueue             a
 RemoveHoveringSongFromQueue        d
 SwitchBetweenCards                 TAB
-)WIZ",
-R"WIZ(FilterForFolder                    f
+FilterForFolder                    f
 ClearFilter                        c
 Quit                               q
 DownloadStream                     y

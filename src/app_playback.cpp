@@ -9,6 +9,8 @@
 #include "app_state_device.h"
 #include "app_state_qtp.h"
 #include "playlist_state.h"
+#include "playlist_import.h"
+#include "string_util.h"
 #include "hifi_bars.h"
 #include "text_edit.h"
 #include "overlay_common.h"
@@ -1159,8 +1161,40 @@ void App::playlist_add_selected_to_queue() {
 std::string App::queue_playlist(const std::string& name) {
     auto pl = load_playlist(name);
     if (!pl) return "could not load \"" + name + "\"";
+    return queue_tracks(*pl, name);
+}
+
+// `load <file>`: the titles of a playlist file from anywhere into the queue. Nothing is copied or saved; the queue names them after the file.
+std::string App::queue_playlist_file(const fs::path& file, bool* ok) {
+    *ok = false;
+    const std::string shown = path_utf8(file.filename());
+    const std::string ext = ascii_lower_str(path_utf8(file.extension()));
+    if (ext != ".m3u" && ext != ".m3u8" && ext != ".pls" && ext != ".txt") return "load takes a .m3u, .m3u8, .pls or .txt file";
+    std::error_code ec;
+    if (!fs::is_regular_file(file, ec)) return "no such file: " + path_utf8(file);
+    if (fs::file_size(file, ec) > 8u * 1024 * 1024 || ec) return shown + " is too large for a playlist (8 MB at most)";
+    std::vector<fs::path> paths;
+    int urls = 0;
+    if (!import_parse_m3u(file, nullptr, &paths, &urls)) return "could not read " + shown;
+    if (paths.empty()) return "no local titles in " + shown + (urls > 0 ? " (web addresses are not loaded)" : "");
+    Playlist pl;
+    for (const fs::path& p : paths) {
+        PlaylistTrack t;
+        t.path = p;
+        t.title = path_utf8(p.stem());
+        t.artist = folder_artist_for(p);
+        t.missing = !fs::is_regular_file(p, ec);
+        pl.tracks.push_back(std::move(t));
+    }
+    const size_t before = queue_.size();
+    const std::string msg = queue_tracks(pl, path_utf8(file.stem()));
+    *ok = queue_.size() > before;
+    return msg + (urls > 0 ? " (" + std::to_string(urls) + " web address" + (urls == 1 ? "" : "es") + ", skipped)" : "");
+}
+
+std::string App::queue_tracks(const Playlist& pl, const std::string& name) {
     int added = 0, skipped = 0, skipped_pairs = 0;
-    for (auto& t : pl->tracks) {
+    for (const auto& t : pl.tracks) {
         if (t.missing) {
             ++skipped;
             continue;

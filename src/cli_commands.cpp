@@ -29,6 +29,7 @@ const std::vector<Command>& commands() {
         {"wizard", "", "open / close the help wizard", 0, false, true, false},
         {"playlist", "<n>", "queue saved playlist n (see playlists)", 2, false, true, true},
         {"playlists", "", "the saved playlists with their numbers", 0, false, false, true},
+        {"load", "<file>", "add the titles of a playlist file (m3u, m3u8, pls, txt; full path) to the queue; nothing is saved", 3, false, false, false},
         {"track", "<n>", "play title n of the list", 2, false, true, true},
         {"book-open", "<n>", "audio book: open / play row n of the library tree", 2, false, true, true},
         {"queue", "[words | next words | remove n | shuffle | clear]", "the queue: show; add the first match to its end / next; remove title n; shuffle; clear",

@@ -409,6 +409,7 @@ const std::vector<std::pair<const char*, App::CliHandler>>& App::cli_handlers() 
         {"filter", &App::cli_cmd_filter},
         {"search", &App::cli_cmd_search},
         {"playlists", &App::cli_cmd_playlists},
+        {"load", &App::cli_cmd_load},
     };
     return kHandlers;
 }
@@ -975,6 +976,30 @@ std::string App::cli_cmd_playlists(CliCall& /*call*/) {
     for (size_t i = 0; i < pls.size() && i < 12; ++i) r += (i ? "\n" : "") + std::to_string(i + 1) + ". " + pls[i].name;
     if (pls.size() > 12) r += "\n... (" + std::to_string(pls.size()) + " in all)";
     return r;
+}
+
+std::string App::cli_cmd_load(CliCall& call) {
+    auto fail = [&call](const std::string& m) { return call.fail(m); };
+    if (audiobook_) return fail("the audio book player has no queue");
+    std::string arg = cli::unquote(cli::trim(call.arg));
+    if (arg.empty()) return fail("load <playlist file>, with its full path");
+    if (arg.compare(0, 2, "~/") == 0) {
+        const char* home = std::getenv("HOME");
+        if (home) arg = std::string(home) + arg.substr(1);
+    }
+    const std::filesystem::path file = path_from_utf8(arg);
+    // (a relative path would be looked up where Mousiki was started, not where the command was typed)
+    if (!file.is_absolute()) return fail("load needs the full path of the file");
+    const bool idle = !has_track_;
+    bool loaded = false;
+    std::string msg = queue_playlist_file(file, &loaded);
+    if (!loaded) return fail(msg);
+    status_line_ = msg;
+    if (idle) {
+        play_next_from_queue();
+        msg += " -- playing";
+    }
+    return msg + "  (queue " + std::to_string(queue_.size()) + ")";
 }
 
 std::string App::cli_ans_pause(CliCall& call, const CliWas& was, const std::string& track) {

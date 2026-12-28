@@ -4492,6 +4492,15 @@ def cli_commands(binary, root, scripts):
         check("-> 42%" in sess.text(), "cli: volume 42 sets the volume and says what it was")
         sess.send("bogus\r", 0.8)
         check("unknown command" in sess.text(), "cli: an unknown command is named")
+        other = os.path.join(root, "cli_other")   # a playlist file from elsewhere: relative entries count from its own folder
+        os.makedirs(other)
+        with open(os.path.join(other, "from tool.m3u"), "w", encoding="utf-8") as f:
+            f.write("#EXTM3U\n%s\n../cli_music/Alpha Song.wav\nmissing.wav\n" % os.path.join(lib, "Beta Tune.wav"))
+        sess.send("load %s\r" % os.path.join(other, "from tool.m3u"), 1.0)
+        check('queued 2 tracks from "from tool" (1 missing, skipped)' in sess.text(), "cli: load <file> adds the titles of a playlist file to the queue")
+        check(not os.path.exists(os.path.join(lib, "playlists", "from tool.txt")), "cli: load saves no playlist")
+        sess.send("load from.m3u\r", 0.8)
+        check("full path" in sess.text(), "cli: load refuses a relative path")
         sess.send("queue alpha\r", 0.8)
         check("queued Alpha Song" in sess.text(), "cli: queue <words> adds the first match")
         sess.send("pla", 0.4)

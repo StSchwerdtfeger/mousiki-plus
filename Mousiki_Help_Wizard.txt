@@ -3595,6 +3595,7 @@ seeks in beta. mousiki --query help gives the list of commands as its answer.
  search                  clear the filter                      filter cleared: 120 titles
  playlists               the saved playlists, numbered         1. Meow-Music
  playlist <n>            queue playlist n (starts it if idle)  playlist 1 queued: 4 titles  now: ...
+ load <file>             queue a playlist file (full path)     load /home/me/list.m3u
  filter                  list the library filters (SHIFT+t)    * jazz = artist:coltrane (permanent)
  filter add <name> <q>   a filter for this session             filter jazz = artist:coltrane ...
  filter save <name> <q>  a permanent filter (cli/filters.txt)  filter 90s = year:1990-1999 saved

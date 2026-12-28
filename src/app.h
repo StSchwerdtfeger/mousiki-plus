@@ -1845,6 +1845,7 @@ private:
     std::string cli_cmd_filter(CliCall& call);
     std::string cli_cmd_search(CliCall& call);
     std::string cli_cmd_playlists(CliCall& call);
+    std::string cli_cmd_load(CliCall& call);
     std::string cli_ans_pause(CliCall& call, const CliWas& was, const std::string& track);
     std::string cli_ans_play_pause(CliCall& call, const CliWas& was, const std::string& track);
     std::string cli_ans_next(CliCall& call, const CliWas& was, const std::string& track);
@@ -2950,6 +2951,8 @@ private:
     std::vector<FoRow> phone_book_rows() const;
     void phone_book_reveal(); // opens the way to the book that is open and sets the page that shows it
     std::string queue_playlist(const std::string& name); // every title of a saved playlist into the queue; the message
+    std::string queue_playlist_file(const std::filesystem::path& file, bool* ok); // the CLI's `load`: the same for a playlist file anywhere
+    std::string queue_tracks(const Playlist& pl, const std::string& name); // what both of them do with the titles
     void ensure_visible_row_meta();
     void ensure_queue_row_meta(); // lengths of the queued local files (for the queue's total running time)
     void recompute_waveform_for_current_track();
