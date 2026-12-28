@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<link rel="icon" href="{{root}}mousiki.ico">
+<link rel="stylesheet" href="{{root}}style.css">
+</head>
+<body data-root="{{root}}">
+<nav class="top" aria-label="Site">
+  <a class="name" href="{{root}}index.html">Mousiki Plus</a>
+  {{nav}}
+  <a href="{{repo_url}}">GitHub</a>
+  <label hidden>Theme <select id="theme"></select></label>
+</nav>
+<main>
+{{body}}
+</main>
+<footer>
+  <p>Mousiki Plus is free software under the Apache License 2.0. It is a fork of <a href="https://github.com/itzender5820/mousiki">Mousiki</a> by itzender5820, who made the original design and core.</p>
+</footer>
+<script src="{{root}}site.js"></script>
+</body>
+</html>

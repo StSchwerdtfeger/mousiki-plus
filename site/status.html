@@ -1,0 +1,38 @@
+<h1>Project status</h1>
+<section class="frame">
+  <h2>Now</h2>
+  <p class="summary {{overall_class}}">{{overall}}</p>
+  <p class="dim">Read from GitHub on <time datetime="{{built_iso}}">{{built}}</time>. The page is built again after every check on the main branch, and once a day.</p>
+</section>
+
+<section class="frame">
+  <h2>Tests of the last run</h2>
+  {{platforms}}
+</section>
+
+<section class="frame">
+  <h2>Checks</h2>
+  <div class="scroll" tabindex="0" role="region" aria-label="Checks"><table>
+    <thead><tr><th scope="col">Check</th><th scope="col">Result</th><th scope="col">Last run</th><th scope="col">Recent runs, newest on the right</th></tr></thead>
+    <tbody>{{checks}}</tbody>
+  </table></div>
+</section>
+
+<section class="frame">
+  <h2>Test coverage</h2>
+  {{coverage}}
+</section>
+
+<section class="frame">
+  <h2>Performance</h2>
+  <div class="scroll" tabindex="0" role="region" aria-label="Performance"><table>
+    <thead><tr><th scope="col">Situation</th><th scope="col" class="num">CPU Linux</th><th scope="col" class="num">CPU Windows</th><th scope="col" class="num">Memory Linux</th><th scope="col" class="num">Memory Windows</th></tr></thead>
+    <tbody>{{performance}}</tbody>
+  </table></div>
+  <p class="dim">100 % CPU is one busy core. {{performance_note}} See <a href="{{repo_url}}/tree/main/tests/performance_test">how it is measured</a>.</p>
+</section>
+
+<section class="frame">
+  <h2>Releases</h2>
+  {{releases}}
+</section>

@@ -1,0 +1,78 @@
+/* The project website (tools/make_site.py). The look is the program's own: titled frames on black, the font Mousiki Mono, and the colours of
+   the built-in themes. The theme colours (--b1 ... --lf) are set by site.js from themes.json; the values here are "Vaporwave". */
+@font-face { font-family: "Mousiki Mono"; src: url("fonts/MousikiMono-Regular.ttf"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Mousiki Mono"; src: url("fonts/MousikiMono-Bold.ttf"); font-weight: 700; font-display: swap; }
+
+:root {
+  color-scheme: dark;
+  --b1: #ffafd7; --b2: #87ffff; --d1: #ffafd7; --d2: #af87ff; --key: #87ffff; --head: #ffafd7; --list: #d7afff;
+  --text: #dcdcdc; --dim: #a3a3a3;
+  --ok: #5fd787; --bad: #ff8787; --warn: #ffd75f;
+  --mono: "Mousiki Mono", ui-monospace, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0 auto; padding: 20px 16px 48px; max-width: 1080px; background: #000; color: var(--text); font: 16px/1.55 var(--mono); }
+a { color: var(--key); text-underline-offset: .2em; }
+a:focus-visible, button:focus-visible, select:focus-visible, .scroll:focus-visible { outline: 2px solid var(--head); outline-offset: 3px; }
+h1, h2, h3 { line-height: 1.25; text-wrap: balance; }
+h1 { font-size: clamp(1.6rem, 4.4vw, 2.5rem); margin: 0 0 .6em; }
+p { max-width: 68ch; margin: 0 0 1em; }
+.frame p:last-child { margin-bottom: 0; } .frame dl + p, .scroll + p { margin-top: 1em; }
+img { max-width: 100%; height: auto; display: block; }
+
+.top { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; margin-bottom: 24px; }
+.top .name { font-weight: 700; color: var(--text); text-decoration: none; margin-right: auto; }
+.top a[aria-current] { color: var(--head); text-decoration: none; }
+select, button { font: inherit; color: var(--text); background: #000; border: 1px solid var(--b1); border-radius: 6px; padding: 5px 10px; max-width: 100%; }
+button { cursor: pointer; }
+
+/* a frame of the program: the title sits in the border */
+.frame { position: relative; border: 1px solid var(--b1); border-radius: 8px; padding: 28px 20px 20px; margin: 0 0 36px; min-width: 0; }
+.frame > h2 { position: absolute; top: -.75em; left: 14px; margin: 0; padding: 0 8px; background: #000; color: var(--head); font-size: 1rem; line-height: 1.5; }
+
+.player { display: grid; grid-template-columns: minmax(220px, 320px) 1fr; gap: 28px 40px; align-items: center; }
+.disk { text-align: center; }
+.disk canvas { width: 100%; max-width: 300px; aspect-ratio: 1; display: block; margin: 0 auto 12px; }
+.meta { display: grid; grid-template-columns: max-content 1fr; gap: 2px 20px; margin: 0; }
+.meta dt { color: var(--key); }
+.meta dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.downloads { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 0 0 16px; padding: 0; list-style: none; }
+.downloads a { display: block; height: 100%; padding: 12px 14px; border: 1px solid var(--b2); border-radius: 6px; text-decoration: none; }
+.downloads a:hover { background: #1c1c1c; }
+.downloads b { display: block; color: var(--text); }
+
+.mode { display: grid; grid-template-columns: 1fr 1.5fr; gap: 24px; align-items: center; }
+.mode img { border-radius: 4px; }
+
+.state { font-weight: 700; white-space: nowrap; }
+.ok { color: var(--ok); } .bad { color: var(--bad); } .warn { color: var(--warn); } .none { color: var(--dim); }
+.summary { font-size: clamp(1.3rem, 3.5vw, 1.9rem); font-weight: 700; margin: 0 0 .3em; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; vertical-align: top; padding: 8px 20px 8px 0; border-bottom: 1px solid #303030; }
+th { color: var(--key); font-weight: 400; } tbody th { color: var(--text); font-weight: 700; }
+td small, th small { display: block; color: var(--dim); font-weight: 400; font-size: .84rem; }
+.num, .date { white-space: nowrap; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.runs { display: flex; gap: 3px; }
+.runs a { display: block; width: 9px; height: 22px; background: currentColor; }
+.runs a.bad { height: 12px; margin-top: 10px; }
+.runs a.none, .runs a.warn { height: 6px; margin-top: 16px; }
+.dim { color: var(--dim); }
+footer { color: var(--dim); font-size: .9rem; }
+
+/* the manual is a long read: a text font, the frame look stays in the header */
+.manual { font: 17px/1.65 system-ui, "Segoe UI", Roboto, sans-serif; max-width: 860px; margin: 0 auto; overflow-wrap: break-word; }
+.manual h1, .manual h2, .manual h3, .manual h4 { font-family: var(--mono); margin: 1.8em 0 .6em; scroll-margin-top: 12px; }
+.manual h2 { color: var(--head); border-top: 1px solid var(--b1); padding-top: 1em; }
+.manual p { max-width: none; } .manual table { display: block; overflow-x: auto; font-size: .92rem; }
+.manual td, .manual th { padding: 6px 14px 6px 0; }
+.manual code { font-family: var(--mono); font-size: .9em; color: var(--list); }
+.manual pre { overflow-x: auto; padding: 12px; border: 1px solid #303030; border-radius: 6px; line-height: 1.2; }
+.manual img { margin: 1em 0; border-radius: 4px; }
+
+@media (max-width: 720px) {
+  .player, .mode { grid-template-columns: 1fr; }
+  .frame { padding: 26px 14px 16px; }
+  tbody th { min-width: 11em; }
+}

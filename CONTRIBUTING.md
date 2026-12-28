@@ -29,6 +29,7 @@ Never start a build while you edit a header: the precompiled header (`app.h`) go
 | `tests/` | `test_*.cpp` unit tests (picked up by a glob, `TEST(name) { CHECK(...); }`) and `ui_smoke.py` (the real program in a pseudo terminal, read through `pyte`). |
 | `tests/performance_test/` | The performance scripts (`mousiki_perf.ps1` for Windows, `mousiki_perf.py` for Linux / macOS), their README and the results. |
 | `tools/` | Developer scripts: `wizard_to_inc.py`, `make_manual_pdf.py`, `make_corner_font.py` (the tiny font "Mousiki Corners" for Thick Borders = thick round; writes `packaging/fonts/MousikiCorners.ttf` and `src/corner_font_data.inc`), generators for tables. |
+| `site/` | The project website: page parts, style and script. `python3 tools/make_site.py --offline` (needs `markdown`) builds it into `_site/`; the workflow *Website* (`pages.yml`) publishes it with the results of the other workflows. |
 | `packaging/` | Installers, the release toolkit (`release.py`), signing, AUR. |
 | `Mousiki_User_Manual/`, `Mousiki_Help_Wizard.txt`, `config.txt` | The manual, the in-program help text and the example config (all three are tested or generated, see below). |
 
