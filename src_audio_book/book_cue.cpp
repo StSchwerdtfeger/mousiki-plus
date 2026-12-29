@@ -27,14 +27,28 @@ fs::path BookCue::path_for(const fs::path& book_dir) {
     return d / path_from_utf8(path_utf8(d.filename()) + ".cue");
 }
 
+bool read_book_file(const fs::path& file, std::string& out, bool& unreadable) {
+    out.clear();
+    std::error_code ec;
+    const bool there = fs::exists(file, ec) || (ec && ec != std::errc::no_such_file_or_directory);
+    unreadable = there;
+    if (!there) return false;
+    const auto size = fs::file_size(file, ec);
+    std::ifstream in(file, std::ios::binary);
+    if (ec || !in) return false;
+    std::stringstream ss;
+    ss << in.rdbuf();
+    out = ss.str();
+    if (in.bad() || out.size() < size) return false;   // (opened, but not read: a lock of another program)
+    unreadable = false;
+    return true;
+}
+
 bool BookCue::load(const fs::path& file) {
     lines_.clear();
     bom_ = crlf_ = false;
-    std::ifstream in(file, std::ios::binary);
-    if (!in) return false;
-    std::stringstream ss;
-    ss << in.rdbuf();
-    std::string all = ss.str();
+    std::string all;
+    if (!read_book_file(file, all, unreadable_)) return false;
     if (all.size() >= 3 && static_cast<unsigned char>(all[0]) == 0xEF && static_cast<unsigned char>(all[1]) == 0xBB &&
         static_cast<unsigned char>(all[2]) == 0xBF) {
         bom_ = true;
@@ -52,6 +66,7 @@ bool BookCue::load(const fs::path& file) {
 }
 
 bool BookCue::save(const fs::path& file) const {
+    if (unreadable_) return false;
     std::string text;
     if (bom_) text += "\xEF\xBB\xBF";
     for (const std::string& l : lines_) text += l + (crlf_ ? "\r\n" : "\n");

@@ -1,6 +1,7 @@
 // The audio book player: the same engine as the music player (App), with the AUDIO BOOK PATH as its library. Its left pane
 // lists the books (folders), the right pane lists the chapters of the open book instead of the queue; next / previous and
 // the end of a chapter walk the chapters. Split out of app.cpp; the shared helpers are in app_internal.h.
+#include "ffmpeg_copy.h"
 #include "app.h"
 #include "durable_file.h"
 #include "book_state.h"
@@ -2006,7 +2007,8 @@ void App::book_poll() {
     std::error_code ec;
     const std::string ext = path_utf8(file.extension());
     const fs::path tmp = file.parent_path() / (path_utf8(file.stem()) + ".mousiki-tmp" + ext);
-    Args cmd = {"ffmpeg", "-y", "-v", "error", "-i", path_utf8(file), "-map", "0", "-map_metadata", "0", "-c", "copy"};
+    Args cmd = ffmpeg_copy_input(path_utf8(file));
+    cmd.insert(cmd.end(), {"-map_metadata", "0", "-c", "copy"});
     auto meta = [&](const std::string& k, const std::string& v) {
         cmd.push_back("-metadata");
         cmd.push_back(k + "=" + v);

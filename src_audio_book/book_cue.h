@@ -4,9 +4,14 @@
 #pragma once
 #include <filesystem>
 #include <string>
+#include <system_error>
 #include <vector>
 
 namespace mousiki {
+
+// The whole of a file. False when there is no such file or it cannot be read (locked by another program, no permission);
+// `unreadable` tells the two apart: it is true when something is there that must not be written over.
+bool read_book_file(const std::filesystem::path& file, std::string& out, bool& unreadable);
 
 // One bookmark: REM BOOKMARK "<file name>" <seconds> <when set, seconds since 1970> (the last number is missing in old files = 0).
 struct BookMark {
@@ -25,7 +30,8 @@ public:
 
     // Reads the file (BOM and CRLF aware). False when it does not exist or cannot be read; the object is then empty.
     bool load(const std::filesystem::path& file);
-    // Writes the file again with the line endings (and BOM) it was read with. False on a write error.
+    // Writes the file again with the line endings (and BOM) it was read with. False on a write error, and always after a load() of a
+    // file that is there but could not be read: saving then would replace all it holds with the few lines added since.
     bool save(const std::filesystem::path& file) const;
 
     // A header line: key is the text before the value, e.g. "REM NARRATOR", "REM PUBLISHER", "REM DATE", "PERFORMER", "TITLE".
@@ -51,6 +57,7 @@ private:
     std::vector<std::string> lines_;
     bool bom_ = false;
     bool crlf_ = false;
+    bool unreadable_ = false;
     size_t header_end() const;   // index of the first FILE line (lines_.size() when there is none)
     static bool is_key(const std::string& line, const std::string& key);
 };

@@ -3,6 +3,9 @@
 #include "string_util.h"
 #include "path_utf8.h"
 #include "settings.h"   // write_text_atomic()
+#include "book_cue.h"
+#include <mutex>
+#include <set>
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -117,17 +120,32 @@ std::string format(const std::vector<BookNote>& notes) {
     return out;
 }
 
+// The notes files that are there but could not be read: nothing is written over them until a load has worked.
+static std::mutex g_unreadable_m;
+static std::set<fs::path> g_unreadable;
+
 bool load(const fs::path& file, std::vector<BookNote>& out) {
     out.clear();
-    std::ifstream in(file, std::ios::binary);
-    if (!in) return false;
-    std::stringstream ss;
-    ss << in.rdbuf();
-    out = parse(ss.str());
+    std::string text;
+    bool unreadable = false;
+    const bool ok = read_book_file(file, text, unreadable);
+    {
+        std::lock_guard<std::mutex> lk(g_unreadable_m);
+        if (unreadable) g_unreadable.insert(file);
+        else g_unreadable.erase(file);
+    }
+    if (!ok) return false;
+    out = parse(text);
     return true;
 }
 
-bool save(const fs::path& file, const std::vector<BookNote>& notes) { return write_text_atomic(file, format(notes), true); }
+bool save(const fs::path& file, const std::vector<BookNote>& notes) {
+    {
+        std::lock_guard<std::mutex> lk(g_unreadable_m);
+        if (g_unreadable.count(file)) return false;
+    }
+    return write_text_atomic(file, format(notes), true);
+}
 
 int merge(std::vector<BookNote>& into, const std::vector<BookNote>& from) {
     int added = 0;

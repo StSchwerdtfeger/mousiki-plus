@@ -1,5 +1,6 @@
 // The meta data editor: the field names and labels, the edit state per file, and the options of the
 // online meta fetch (which fields to fill in).
+#include "ffmpeg_copy.h"
 #include "app_dirs.h"
 #include "durable_file.h"
 #include "meta_editor.h"
@@ -369,7 +370,8 @@ bool apply_meta_entry(const MetaEditEntry& e, std::string* err, std::string* new
         // -map 0 keeps every stream (including embedded cover art); explicit
         // -map_metadata 0 copies the existing tags so only the keys passed
         // below are replaced -- an edit to ARTIST can't wipe the album.
-        Args cmd = {"ffmpeg", "-y", "-v", "error", "-i", path_utf8(old_path), "-map", "0", "-map_metadata", "0", "-c", "copy"};
+        Args cmd = ffmpeg_copy_input(path_utf8(old_path));
+        cmd.insert(cmd.end(), {"-map_metadata", "0", "-c", "copy"});
         if (is_mp3_name(ext)) {
             cmd.push_back("-id3v2_version");
             cmd.push_back("3");

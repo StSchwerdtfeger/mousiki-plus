@@ -1,6 +1,7 @@
 // The radio engine: plays the station streams, keeps a 10 second timeshift ring, records to file and
 // switches between stations.
 #include "radio_engine.h"
+#include "timeshift_store.h"
 #include "task_owner.h"
 #include "path_utf8.h"
 #include "scope_window.h"
@@ -30,8 +31,6 @@ namespace mousiki::radio {
 
 namespace {
 
-constexpr int kRate = 48000;
-constexpr int kChannels = 2;
 constexpr size_t kRingFrames = static_cast<size_t>(kRate) * 10; // 10 s
 constexpr size_t kPrebufferFrames = static_cast<size_t>(kRate) * 3 / 2; // start (or resume) at 1.5 s
 
@@ -118,112 +117,6 @@ struct Ring {
     }
 };
 
-// ---------------------------------------------------------------------------
-// Timeshift store: the last N minutes of the tuned station as 16-bit stereo PCM in a ring FILE on disk
-// (~/.cache/mousiki/radio_timeshift.pcm; 48 kHz * 4 bytes = 11.5 MB per minute, so 30 min = 345 MB). On disk rather
-// than in memory so a long buffer costs no RAM, and the write rate (192 KB/s) is nothing for any disk. Frames are
-// numbered from the first audio of the tune (`end` = frames written so far); the file keeps
-// [max(0, end - cap), end). The worker writes, the timeshift feeder and the recorder read -- one FILE under a mutex,
-// with a seek before every access.
-// ---------------------------------------------------------------------------
-struct TimeshiftStore {
-    mutable std::mutex m;
-    FILE* f = nullptr;
-    std::string path;
-    long long cap = 0;                    // frames the file holds
-    std::atomic<long long> end{0};        // frames written since the tune
-    unsigned gen = 0;                     // bumped by reset(): a stale worker's writes are refused
-    std::vector<int16_t> scratch;
-
-    bool open(const std::string& p, long long cap_frames) {
-        std::lock_guard<std::mutex> lk(m);
-        if (f) {
-            std::fclose(f);
-            f = nullptr;
-        }
-        path = p;
-        cap = std::max<long long>(cap_frames, kRate * 60);
-        std::error_code ec;
-        std::filesystem::create_directories(mousiki::path_from_utf8(p).parent_path(), ec);
-        f = mousiki::fopen_utf8(p, "w+b");
-        end.store(0);
-        return f != nullptr;
-    }
-    void close_and_remove() {
-        std::lock_guard<std::mutex> lk(m);
-        if (f) {
-            std::fclose(f);
-            f = nullptr;
-        }
-        std::error_code ec;
-        if (!path.empty()) std::filesystem::remove(mousiki::path_from_utf8(path), ec);
-    }
-    unsigned reset() {
-        std::lock_guard<std::mutex> lk(m);
-        end.store(0);
-        return ++gen;
-    }
-    long long oldest() const { return std::max<long long>(0, end.load() - cap); }
-    // Appends `frames` (float stereo); false if `g` is stale.
-    bool write(unsigned g, const float* in, size_t frames) {
-        std::lock_guard<std::mutex> lk(m);
-        if (g != gen) return false;
-        if (!f || frames == 0) {
-            if (g == gen) end.fetch_add(static_cast<long long>(frames));
-            return true;
-        }
-        scratch.resize(frames * kChannels);
-        for (size_t i = 0; i < scratch.size(); ++i) scratch[i] = static_cast<int16_t>(std::lround(std::clamp(in[i], -1.0f, 1.0f) * 32767.0f));
-        long long pos = end.load();
-        size_t done = 0;
-        while (done < frames) {
-            const long long slot = pos % cap;
-            const size_t n = static_cast<size_t>(std::min<long long>(static_cast<long long>(frames - done), cap - slot));
-            fseek_abs(slot);
-            std::fwrite(scratch.data() + done * kChannels, sizeof(int16_t) * kChannels, n, f);
-            done += n;
-            pos += static_cast<long long>(n);
-        }
-        end.store(pos);
-        return true;
-    }
-    // Reads up to `frames` frames starting at stream position `abs` as raw 16-bit (the recorder) -- clamped to what is
-    // still stored. Returns the frames read.
-    size_t read_raw(long long abs, int16_t* out, size_t frames) {
-        std::lock_guard<std::mutex> lk(m);
-        if (!f) return 0;
-        const long long e = end.load(), o = std::max<long long>(0, e - cap);
-        if (abs < o || abs >= e) return 0;
-        frames = static_cast<size_t>(std::min<long long>(static_cast<long long>(frames), e - abs));
-        size_t done = 0;
-        while (done < frames) {
-            const long long slot = (abs + static_cast<long long>(done)) % cap;
-            const size_t n = static_cast<size_t>(std::min<long long>(static_cast<long long>(frames - done), cap - slot));
-            fseek_abs(slot);
-            const size_t got = std::fread(out + done * kChannels, sizeof(int16_t) * kChannels, n, f);
-            done += got;
-            if (got < n) break;
-        }
-        return done;
-    }
-    size_t read(long long abs, float* out, size_t frames) {
-        std::vector<int16_t> tmp(frames * kChannels);
-        const size_t n = read_raw(abs, tmp.data(), frames);
-        for (size_t i = 0; i < n * kChannels; ++i) out[i] = static_cast<float>(tmp[i]) / 32768.0f;
-        return n;
-    }
-
-private:
-    void fseek_abs(long long slot) {
-        const long long byte = slot * static_cast<long long>(sizeof(int16_t) * kChannels);
-#if defined(_WIN32)
-        _fseeki64(f, byte, SEEK_SET);
-#else
-        fseeko(f, static_cast<off_t>(byte), SEEK_SET);
-#endif
-    }
-};
-
 // One tune() = one Session. Workers hold it (and the ring) by shared_ptr, so a
 // cancelled session can finish winding down after the engine is gone.
 struct Session {
@@ -293,6 +186,7 @@ struct Recorder {
     std::shared_ptr<TimeshiftStore> store;
     std::thread th;
     std::atomic<long long> frames{0};       // written to the WAV so far
+    std::atomic<bool> write_failed{false};   // the WAV or the buffer could not be written: the recording ends there
     std::atomic<long long> start_abs{0};
     std::atomic<long long> stop_at{-1};     // -1 = follow the stream
     std::atomic<bool> active{false};
@@ -328,6 +222,7 @@ struct Recorder {
         title = t;
         store = std::move(st);
         frames.store(0);
+        write_failed.store(false);
         start_abs.store(std::max(from, store->oldest()));
         stop_at.store(-1);
         active.store(true);
@@ -338,18 +233,31 @@ struct Recorder {
     void copy_loop() {
         std::vector<int16_t> buf(static_cast<size_t>(kRate) * kChannels);
         long long pos = start_abs.load();
+        int stalled = 0;
         for (;;) {
             const long long stop = stop_at.load();
             const long long end = stop >= 0 ? std::min(stop, store->end.load()) : store->end.load();
             if (pos < store->oldest()) pos = store->oldest();   // fell out of the buffer (cannot happen while it follows)
+            if (pos >= store->bad_from.load()) {
+                write_failed.store(true);
+                break;
+            }
             if (pos < end) {
                 const size_t n = store->read_raw(pos, buf.data(), static_cast<size_t>(std::min<long long>(kRate, end - pos)));
                 if (n == 0) {
+                    if (stop >= 0 && ++stalled > 100) {   // about 2 s with nothing to read: give up, never keep the stop waiting
+                        write_failed.store(true);
+                        break;
+                    }
                     std::this_thread::sleep_for(std::chrono::milliseconds(20));
                     continue;
                 }
+                stalled = 0;
                 std::lock_guard<std::mutex> lk(m);
-                if (f) std::fwrite(buf.data(), sizeof(int16_t) * kChannels, n, f);
+                if (f && std::fwrite(buf.data(), sizeof(int16_t) * kChannels, n, f) != n) {
+                    write_failed.store(true);
+                    break;
+                }
                 frames.fetch_add(static_cast<long long>(n));
                 pos += static_cast<long long>(n);
                 continue;
@@ -366,12 +274,14 @@ struct Recorder {
         if (th.joinable()) th.join();
         std::string w, o, t;
         long long fr;
+        bool cut_short;
         {
             std::lock_guard<std::mutex> lk(m);
             active.store(false);
             if (!f) return;
             fr = frames.load();
-            const unsigned data = static_cast<unsigned>(fr * kChannels * 2);
+            const uint32_t data = wav_data_bytes(fr);
+            cut_short = write_failed.load();
             unsigned char b[4];
             std::fseek(f, 4, SEEK_SET);
             put_u32(b, 36 + data);
@@ -386,7 +296,7 @@ struct Recorder {
             t = title;
         }
         converting.fetch_add(1);
-        background_tasks().spawn("the mp3 conversion of a recording", [this, w, o, t, fr]() {
+        background_tasks().spawn("the mp3 conversion of a recording", [this, w, o, t, fr, cut_short]() {
             std::string result;
             try {
                 if (fr < kRate / 2) {   // under half a second: nothing worth keeping
@@ -394,10 +304,15 @@ struct Recorder {
                     std::filesystem::remove(mousiki::path_from_utf8(w), ec);
                     result = "recording too short, discarded";
                 } else {
-                    const Args cmd = {"ffmpeg", "-nostdin", "-v", "error", "-y", "-i", w, "-c:a", "libmp3lame", "-q:a", "2", "-metadata", "title=" + t, o};
+                    // -ignore_length: read the WAV to its end. Its header cannot say more than 4 GB (about 6 h 12 min).
+                    const Args cmd = {"ffmpeg", "-nostdin", "-v",         "error", "-y", "-ignore_length", "1",          "-i",
+                                      w,        "-c:a",     "libmp3lame", "-q:a",  "2",  "-metadata",      "title=" + t, o};
                     ProcResult r = run_capture(cmd, true);
                     std::error_code ec;
-                    if (r.ok() && std::filesystem::exists(mousiki::path_from_utf8(o), ec)) {
+                    const bool made = r.ok() && std::filesystem::exists(mousiki::path_from_utf8(o), ec);
+                    if (cut_short) {
+                        result = "disk full? the recording ends early -- saved " + (made ? o : w);
+                    } else if (made) {
                         std::filesystem::remove(mousiki::path_from_utf8(w), ec);
                         result = "saved " + o;
                     } else result = "mp3 conversion failed, kept " + w;
@@ -589,7 +504,7 @@ struct RadioEngine::Impl {
                 std::this_thread::sleep_for(std::chrono::milliseconds(20));
                 continue;
             }
-            std::lock_guard<std::mutex> sw(*switch_m);
+            std::unique_lock<std::mutex> sw(*switch_m);
             if (!shifted->load() || paused.load()) continue;
             long long pos = feed_pos.load();
             const long long margin = kRate * 2;   // never read where the writer is about to overwrite
@@ -607,7 +522,15 @@ struct RadioEngine::Impl {
             // Copy at most a quarter second at a time; if the rest up to the live edge is short, copy it all and go live.
             const size_t n = static_cast<size_t>(std::min<long long>(kRate / 4, end - pos));
             const size_t got = store->read(pos, buf.data(), n);
-            if (got == 0) continue;
+            if (got == 0) {
+                if (pos >= store->bad_from.load()) {   // what could not be written cannot be played later: back to live
+                    ring->clear(end);
+                    shifted->store(false);
+                }
+                sw.unlock();
+                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+                continue;
+            }
             ring->write(g, buf.data(), got, pos);
             feed_pos.store(pos + static_cast<long long>(got));
             if (pos + static_cast<long long>(got) >= end) shifted->store(false);
@@ -1028,6 +951,10 @@ bool RadioEngine::start_recording(const std::string& dir, const std::string& ste
             if (err) *err = "nothing tuned";
             return false;
         }
+    }
+    if (impl_->store->failed()) {
+        if (err) *err = "the timeshift buffer cannot be written (is the disk full?)";
+        return false;
     }
     const std::filesystem::path base = mousiki::path_from_utf8(dir) / mousiki::path_from_utf8(stem);
     if (from_frame < 0) from_frame = impl_->ring->heard_abs();

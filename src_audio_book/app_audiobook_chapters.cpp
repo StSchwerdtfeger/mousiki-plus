@@ -3,6 +3,7 @@
 // (h:mm:ss), [t] changes the time, [r] the title, [x] deletes. The marks are kept in the book's .cue (REM CHAPTER lines). [c] cuts the
 // file at the marks: ffmpeg copies the parts losslessly into the book folder, the original stays as <name>.<ending>.mousiki-backup
 // until it is deleted on purpose ([SHIFT+d]), and the bookmark and the notes are moved to the new files. Member functions of App.
+#include "ffmpeg_copy.h"
 #include "app.h"
 #include "book_state.h"
 #include "string_util.h"
@@ -452,13 +453,14 @@ void App::book_cut_step() {
     const fs::path out = path_from_utf8(job.dir) / path_from_utf8(p.file);
     char t[40];
     std::snprintf(t, sizeof t, "%.3f", p.start);
-    Args cmd = {"ffmpeg", "-y", "-v", "error", "-ss", std::string(t), "-i", path_utf8(job.src)};
+    Args cmd = ffmpeg_copy_input(path_utf8(job.src), {"-ss", std::string(t)});
     if (p.end >= 0) {
         std::snprintf(t, sizeof t, "%.3f", p.end - p.start);
         cmd.push_back("-t");
         cmd.push_back(t);
     }
-    cmd.insert(cmd.end(), {"-map", "0", "-map_chapters", "-1", "-map_metadata", "0", "-c", "copy"});
+    const Args codec = ffmpeg_cut_codec(path_utf8(job.src));
+    cmd.insert(cmd.end(), codec.begin(), codec.end());
     cmd.insert(cmd.end(), {"-metadata", "title=" + p.title});
     cmd.insert(cmd.end(), {"-metadata", "track=" + std::to_string(job.next + 1) + "/" + std::to_string(job.parts.size())});
     cmd.push_back(path_utf8(out));

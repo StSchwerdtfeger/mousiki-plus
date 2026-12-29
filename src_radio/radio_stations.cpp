@@ -6,6 +6,8 @@
 #include "string_util.h"
 #include "path_utf8.h"
 #include "settings.h"   // write_text_atomic()
+#include <cstdio>
+#include <cmath>
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
@@ -182,7 +184,7 @@ static std::vector<Station> parse_file(const fs::path& p) {
         }
         if (f.size() < 6 || f[0].empty() || f[5].empty()) continue;
         Station s;
-        s.name = f[0];
+        s.name = f[0].rfind("\\#", 0) == 0 ? f[0].substr(1) : f[0];   // "\#1 Hits": a name, not a comment (station_line())
         s.genre = f[1];
         s.country = f[2];
         s.codec_hint = f[3];
@@ -225,9 +227,18 @@ static std::string clean_field(std::string v) {
 }
 
 static std::string station_line(const Station& s) {
-    std::string l = clean_field(s.name) + " | " + clean_field(s.genre) + " | " + clean_field(s.country) + " | " + clean_field(s.codec_hint) + " | " +
+    std::string name = clean_field(s.name);
+    if (!name.empty() && name[0] == '#') name.insert(0, 1, '\\');   // a line that begins with "#" is a comment
+    std::string l = name + " | " + clean_field(s.genre) + " | " + clean_field(s.country) + " | " + clean_field(s.codec_hint) + " | " +
         std::to_string(std::max(0, s.bitrate_hint)) + " | " + clean_field(s.url);
+    const bool own_dial = s.dial_mhz > 0.0 && std::fabs(s.dial_mhz - dial_for_name(s.name)) > 0.05;
     if (s.favorite) l += " | *";
+    else if (own_dial) l += " | ";
+    if (own_dial) {
+        char mhz[24];
+        std::snprintf(mhz, sizeof mhz, " | %.1f", s.dial_mhz);
+        l += mhz;
+    }
     return l;
 }
 
@@ -271,7 +282,7 @@ bool append_station_to_file(const Station& st, const std::vector<Station>& all, 
         return false;
     }
     out << "# Mousiki radio mode -- station list (written by the radio; see radio/stations.txt for the format)\n"
-           "# name | genre | country | codec | kbps | url | [*] favorite\n";
+           "# name | genre | country | codec | kbps | url | [*] favorite | [dial MHz]\n";
     for (const auto& s : all) out << station_line(s) << "\n";
     if (where) *where = mousiki::path_utf8(target);
     return static_cast<bool>(out);
@@ -304,7 +315,7 @@ bool save_all_stations(const std::vector<Station>& all, std::string* where, std:
     }
     if (head.empty())
         head = "# Mousiki radio mode -- station list (written by the radio; see radio/stations.txt for the format)\n"
-               "# name | genre | country | codec | kbps | url | [*] favorite\n";
+               "# name | genre | country | codec | kbps | url | [*] favorite | [dial MHz]\n";
     std::error_code ec;
     if (target.has_parent_path()) fs::create_directories(target.parent_path(), ec);
     fs::path tmp = target;
