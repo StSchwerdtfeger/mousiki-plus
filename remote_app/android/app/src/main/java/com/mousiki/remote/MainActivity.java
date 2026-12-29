@@ -7,6 +7,7 @@ import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Insets;
+import android.net.http.SslError;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -15,6 +16,7 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.SslErrorHandler;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -55,7 +57,7 @@ public class MainActivity extends Activity {
     // ahead of it: a page that asks for the connect screen keeps running until the connect screen replaces it, and must not find the
     // bridge open meanwhile (get("pin"), connect(...)).
     private volatile boolean onRemote = false;
-    private String remoteBase = "";        // "http://192.168.1.20:4747"
+    private String remoteBase = "";        // "http://192.168.1.20:4747" (https:// through a reverse proxy)
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -110,15 +112,24 @@ public class MainActivity extends Activity {
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (Build.VERSION.SDK_INT >= 23 && request.isForMainFrame() && onRemote)
-                    showConnect("No answer from " + remoteBase.replace("http://", "")
+                    showConnect("No answer from " + RemoteAddress.shown(remoteBase)
                             + " -- is Mousiki running with Remote App on, in the same network?");
+            }
+
+            // A certificate the phone does not trust is never accepted: without this the page would just stay black.
+            @Override
+            public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
+                handler.cancel();
+                if (onRemote && error.getUrl() != null && RemoteAddress.isUnder(error.getUrl(), remoteBase))
+                    showConnect("The certificate of " + RemoteAddress.shown(remoteBase)
+                            + " is not trusted -- install the certificate authority of the proxy on this phone (manual: HTTPS).");
             }
 
             @SuppressWarnings("deprecation")
             @Override
             public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
                 if (Build.VERSION.SDK_INT < 23 && onRemote && failingUrl != null && failingUrl.startsWith(remoteBase))
-                    showConnect("No answer from " + remoteBase.replace("http://", "")
+                    showConnect("No answer from " + RemoteAddress.shown(remoteBase)
                             + " -- is Mousiki running with Remote App on, in the same network?");
             }
         });
@@ -137,7 +148,7 @@ public class MainActivity extends Activity {
     private boolean leaveApp(String url) {
         if (url == null) return false;
         if (url.startsWith("file:///android_asset/")) return false;
-        if (!remoteBase.isEmpty() && url.startsWith(remoteBase)) return false;
+        if (RemoteAddress.isUnder(url, remoteBase)) return false;
         openExternal(url);
         return true;
     }
@@ -160,7 +171,7 @@ public class MainActivity extends Activity {
     }
 
     private void connect(String host, String port, String pin) {
-        remoteBase = "http://" + host.trim() + ":" + port.trim();
+        remoteBase = RemoteAddress.base(host, port);
         onRemote = true;
         web.loadUrl(remoteBase + "/#pin=" + Uri.encode(pin.trim()));
     }
@@ -196,7 +207,7 @@ public class MainActivity extends Activity {
 
     // ---- what the pages may call ---------------------------------------------------------------------------------------
     private class Bridge {
-        // The page of a Mousiki (http, from whatever address was typed in) may only use haptic(), openUrl() and connectScreen(): what is
+        // The page of a Mousiki (from whatever address was typed in) may only use haptic(), openUrl() and connectScreen(): what is
         // stored here (host, PIN) and what changes it (connect, setOption, scan) belongs to the connect screen of this app. So a rogue
         // device that answers like a Mousiki cannot read the stored PIN or rewrite the address.
         @JavascriptInterface

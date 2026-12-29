@@ -47,4 +47,6 @@ The server only answers in the local network (it listens on the computer's addre
 the internet unless you set that up). It also turns away every address that is not one of the home network (or the computer itself). Every command needs the PIN;
 10 wrong PINs in a row lock that device out for a minute (only that one: another device cannot lock your phone out). The
 connection is plain HTTP, so use it on a network you trust; a new PIN (REMOTE APP overlay) ends every lock-out.
+For HTTPS put a reverse proxy in front (user manual, *HTTPS through a reverse proxy*); app 1.1.0 and newer accepts an
+`https://` address and trusts the certificate authorities installed on the phone.
 Only the fixed remote commands exist -- nothing can read or change files. Turn Remote App off when you do not use it.

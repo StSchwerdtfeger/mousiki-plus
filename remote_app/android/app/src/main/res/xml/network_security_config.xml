@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 7 and newer. Mousiki itself speaks plain HTTP in the home network. For HTTPS through a reverse proxy with a certificate
+     authority of your own (manual: HTTPS), the app also trusts the authorities you installed on the phone, as the browser does. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

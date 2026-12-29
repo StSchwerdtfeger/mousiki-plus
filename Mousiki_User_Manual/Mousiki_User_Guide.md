@@ -3928,9 +3928,42 @@ The phone shows a narrow version of the main screen, **drawn by Mousiki itself**
 
 The boxes are labelled with the keys of the computer (your own key bindings). Settings rows `RemoteApp=`, `RemoteAppPort=` (default 4747) and `RemoteAppPin=` are in `config.txt`, and `RemoteAppCli=` (default `false`: also answer `/api/cli`, the command line over HTTP; see *The command line (CLI)*). **Security:** off by default; only the home network can reach it (nothing is forwarded to the internet unless you set that up in your router); it answers only addresses of the home network and the computer itself (192.168.x, 10.x, 172.16-31.x, link-local; anything else is turned away -- Tailscale and some phone hotspots use 100.64-127.x, which is let in only with `RemoteAppSharedRange=true` in `config.txt`, because carrier-grade NAT gives that range to other customers of an internet provider too; the REMOTE APP overlay names the setting when it turned such a device away); every command needs the PIN, and 10 wrong PINs in a row lock **that device** out for a minute (another device on the Wi-Fi cannot lock your phone out by guessing; and 30 wrong PINs within 10 minutes from devices that never showed the right one close the door to *new* devices for 10 minutes, and for twice as long each time it happens again (up to 12 hours; a new PIN set at the computer ends it), so guessing with many addresses gets nowhere, while a phone that already connected keeps working); only the fixed remote commands exist; a request that a **web page in a browser** sends (the browser marks it as cross-site) is refused; the request's **Host** must be an IP address (or `localhost`), so a web page in your browser that points its own domain name at your computer (*DNS rebinding*) is turned away.
 
-Reaching Mousiki by a name (`mousiki.home`, a reverse proxy, Home Assistant with a DNS name) needs that name in `RemoteAppHosts=` (comma separated) in `config.txt`. The connection is plain HTTP, like most remotes for the home network: someone who can read your Wi-Fi traffic can read the PIN, so use it on a network you trust, and change the PIN in the REMOTE APP overlay if you think it got out. On Windows the firewall asks once whether Mousiki may accept connections: allow *private networks*.
+Reaching Mousiki by a name (`mousiki.home`, a reverse proxy, Home Assistant with a DNS name) needs that name in `RemoteAppHosts=` (comma separated) in `config.txt`. The connection is plain HTTP, like most remotes for the home network: someone who can read your Wi-Fi traffic can read the PIN, so use it on a network you trust, and change the PIN in the REMOTE APP overlay if you think it got out. For an encrypted connection see *HTTPS through a reverse proxy* below. On Windows the firewall asks once whether Mousiki may accept connections: allow *private networks*.
 
 **About the PIN.** The PIN keeps other people on your Wi-Fi from using the remote; it is not a strong lock. It has only 4 to 8 digits, and because the connection is plain HTTP it travels **unencrypted**: it is visible to anyone who can read the traffic of your network, the page of the remote (phone browser and Android app) sends it in the header `X-Mousiki-Pin`, so it stays out of the address, but anything that writes `...?pin=...` into the address (a script, Home Assistant, an old bookmark) can leave it in the history of a browser or in the logs of a router or proxy (use the header there too), and the lock-outs only slow a guesser down: 10 tries per device, 30 per 10 minutes for all devices that have not shown the right PIN yet. So: use **6 to 8 digits** (`n` makes a random one), use the remote only on a network you trust, **never forward its port to the internet** (no port forwarding, no public address; if you need it away from home, use a VPN into your home network), and press `n` for a new PIN if you think it got out.
+
+#### HTTPS through a reverse proxy
+
+Mousiki itself speaks plain HTTP. For HTTPS, a **reverse proxy** takes the encrypted connection and passes it on to Mousiki; this is for users who are at home with certificates. The example uses [Caddy](https://caddyserver.com) (`winget install CaddyServer.Caddy`, or the package of your system) on the **same computer** as Mousiki, with the address `192.168.1.20` (put in your own, and give the computer a fixed address in your router). It was tried on Linux with a desktop browser and `curl`, not with a real phone.
+
+1. Switch the remote app on as usual.
+2. Save this as a file named `Caddyfile`:
+
+```
+{
+    auto_https disable_redirects
+    default_sni 192.168.1.20
+}
+https://192.168.1.20:8443 {
+    bind 192.168.1.20
+    tls internal
+    reverse_proxy 127.0.0.1:4747
+}
+```
+
+3. In that folder run `caddy run`, and allow it in the firewall for the private network.
+4. Caddy signs the certificate with an authority of its own. Copy its `root.crt` (the folder `pki/authorities/local` in Caddy's data folder: `%AppData%\Caddy` on Windows, `~/.local/share/caddy` on Linux, `~/Library/Application Support/Caddy` on macOS) to the phone and install it. Android: *Settings → Security → Encryption & credentials → Install a certificate → CA certificate* (the names differ between phones). iPhone: open the file, install the profile, then switch it on under *Settings → General → About → Certificate Trust Settings*. Copy only `root.crt`, never `root.key`: whoever has the key can fake any website for your phone.
+5. Open `https://192.168.1.20:8443` in the phone's browser, or type `https://192.168.1.20:8443` as the address in the Android app (version 1.1.0 or newer). The search for Mousiki in the app finds only the plain HTTP address.
+
+For **Home Assistant**, use `https://192.168.1.20:8443/api/cli?...` and send the PIN in the header `X-Mousiki-Pin`. Its REST integrations check certificates by default; either make Home Assistant trust `root.crt` or set `verify_ssl: false` (still encrypted, but it no longer checks who answers).
+
+Three things to know:
+
+- **Never forward the proxy's port to the internet.** Mousiki sees only the proxy (`127.0.0.1`), so its rule "home network only" cannot turn anyone away. The `bind` line and your router are what keep others out.
+- **All devices share the wrong-PIN lockout**, for the same reason: use an 8 digit PIN.
+- Mousiki still answers on `http://...:4747`. To leave only HTTPS reachable, block Mousiki's port for the home network in the firewall; the proxy on the same computer is not affected.
+
+For use away from home, a VPN (for example Tailscale, with `RemoteAppSharedRange=true`) encrypts the connection without any of this.
 
 ### System media controls: media keys and now playing (Windows, Linux, macOS)
 

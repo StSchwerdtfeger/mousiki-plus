@@ -73,8 +73,13 @@ opt("keep", "keep_on");
 opt("auto", "auto");
 
 $("go").addEventListener("click", () => {
-  const host = $("host").value.trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  const typed = $("host").value.trim();
+  const secure = /^https:\/\//i.test(typed);                 // a reverse proxy with a certificate in front of Mousiki
+  const host = typed.replace(/^https?:\/\//i, "").replace(/\/.*$/, "");
   let port = $("port").value.trim() || "4747";
+  // the port field holds Mousiki's own port until something else is typed: an https:// address means 443 then, and back again
+  if (secure && port === "4747") port = "443";
+  if (!secure && port === "443") port = "4747";
   const m = /^(.*):(\d+)$/.exec(host);
   let h = host;
   if (m) { h = m[1]; port = m[2]; }
@@ -82,7 +87,7 @@ $("go").addEventListener("click", () => {
   if (!h) { $("msg").textContent = "Enter the address of the computer Mousiki runs on."; return; }
   if (pin.length < 4) { $("msg").textContent = "Enter the PIN (4 to 8 digits)."; return; }
   $("msg").textContent = "connecting ...";
-  if (A) A.connect(h, port, pin);
+  if (A) A.connect((secure ? "https://" : "") + h, port, pin);
 });
 
 window.mousikiFound = list => {
@@ -104,7 +109,8 @@ $("scan").addEventListener("click", () => {
   $("scan").disabled = true;
   $("scan").textContent = "searching ...";
   $("msg").textContent = "";
-  A.scan($("port").value.trim() || "4747");
+  const p = $("port").value.trim() || "4747";
+  A.scan(p === "443" ? "4747" : p);                             // (the search asks Mousiki itself, never a proxy)
 });
 </script>
 </body>

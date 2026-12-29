@@ -3529,6 +3529,8 @@ minutes shut the door for devices that have not shown the right PIN yet, for twi
 Use 6 to 8
 digits ([n] makes a random one), only a network you trust, NEVER forward the port to the internet
 (use a VPN into your home network instead), and press [n] for a new PIN if you think it got out.
+HTTPS: a reverse proxy such as Caddy in front of Mousiki encrypts the connection (user manual, HTTPS
+through a reverse proxy); the Android app 1.1.0 accepts an https:// address.
 
 [[New Page]]
 5.1.3 THE COMMAND LINE (CLI): OVERVIEW [[Header]]

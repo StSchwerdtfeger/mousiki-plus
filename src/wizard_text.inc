@@ -3559,6 +3559,8 @@ minutes shut the door for devices that have not shown the right PIN yet, for twi
 Use 6 to 8
 digits ([n] makes a random one), only a network you trust, NEVER forward the port to the internet
 (use a VPN into your home network instead), and press [n] for a new PIN if you think it got out.
+HTTPS: a reverse proxy such as Caddy in front of Mousiki encrypts the connection (user manual, HTTPS
+through a reverse proxy); the Android app 1.1.0 accepts an https:// address.
 
 [[New Page]]
 5.1.3 THE COMMAND LINE (CLI): OVERVIEW [[Header]]
@@ -3577,10 +3579,10 @@ WHERE TO TYPE IT: [[Header]]
                                               pane shows COMMAND HISTORY / OUTPUT meanwhile;
                                               [SHIFT+UP]/[SHIFT+DOWN] scroll it.
  Console      [t], then [TAB] to the 3rd       Full history of lines and replies. The log pane shows
-              pane (COMMAND LINE)             what commands logged and the errors of scripts.
- Scripts      type  edit  or  /cs:             The script overlay (5.1.6): library and editor. /cs:words
 )WIZ",
-R"WIZ(                                              lists the matching scripts in the library pane.
+R"WIZ(              pane (COMMAND LINE)             what commands logged and the errors of scripts.
+ Scripts      type  edit  or  /cs:             The script overlay (5.1.6): library and editor. /cs:words
+                                              lists the matching scripts in the library pane.
               Settings -> GENERAL -> CLI / REMOTE / UPDATES -> CLI Scripts [ENTER] opens it too.
  From outside mousiki --cli "..."             A running Mousiki does it (5.1.9).
 
@@ -3691,10 +3693,10 @@ seeks in beta. mousiki --query help gives the list of commands as its answer.
  echo <text>             print text (for scripts)              echo good night
  log <text>              write a line into the console log     log night mode on
  wait <time>             a script waits: 5, 5s, 2m, 1h30m      wait 90s
- in <time> <command>     run a command later (up to 24 h)      in 45m pause
- timers / cancel [n|all] list / cancel timers                  cancel 2
 )WIZ",
-R"WIZ( if <cond> <command>     only when true: playing paused        if playing volume 30
+R"WIZ( in <time> <command>     run a command later (up to 24 h)      in 45m pause
+ timers / cancel [n|all] list / cancel timers                  cancel 2
+ if <cond> <command>     only when true: playing paused        if playing volume 30
                          stopped muted unmuted queue-empty
                          queue-nonempty volume>50  (! = not)
  run <script>            run a script                          run night
@@ -3818,9 +3820,9 @@ LIMITS: [[Header]]
  A name (not an IP address)   needs RemoteAppHosts=name1,name2 in config.txt (DNS rebinding protection: any
                               other Host is refused)
  Who may connect              only the home network; the PIN is needed for every call. Tailscale and some
-                              phone hotspots use 100.64-127.x: let in only with RemoteAppSharedRange=true
 )WIZ",
-R"WIZ(                              in config.txt (internet providers give that range to other customers too)
+R"WIZ(                              phone hotspots use 100.64-127.x: let in only with RemoteAppSharedRange=true
+                              in config.txt (internet providers give that range to other customers too)
  Which commands               the restricted set of 5.1.7
 
 HOME ASSISTANT (configuration.yaml): [[Header]]
@@ -3997,11 +3999,11 @@ NoLyricsViz                        osci
 UseLyrics                          true
 BookForceNote                      true
 MultiViz                           false
-MultiVizMain                       0
+)WIZ",
+R"WIZ(MultiVizMain                       0
 MultiViz2                          3
 MultiViz3                          0
-)WIZ",
-R"WIZ(TopPaneRatio                       2
+TopPaneRatio                       2
 MultiVizRatio                      0
 TopPaneWideSpectrum                false
 UseOscilloscope                    true
@@ -4199,11 +4201,11 @@ RemoteAppSharedRange               false
 PlaybackMode                       list
 ShowModeText                       true
 LeaveOutDeletedFiles               true
-VisualizerDegradationSpeed         8
+)WIZ",
+R"WIZ(VisualizerDegradationSpeed         8
 VisualizerViscosity                3
 VisualizerStyle                    hifi
-)WIZ",
-R"WIZ(HifiResolution                     fine
+HifiResolution                     fine
 HifiChannels                       stereo
 HifiScale                          low
 HifiFrequencyScale                 mel
