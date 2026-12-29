@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import ssl
 import sys
 import urllib.error
@@ -302,6 +303,14 @@ def get_lrclib_lyrics(song, artist):
     }
 
 
+def _longer_than_track(lrc_text):
+    """True when the last line starts after the end of the playing track: the lyrics of another, longer version."""
+    if DURATION <= 0:
+        return False
+    times = [int(m) * 60 + float(s) for m, s in re.findall(r"\[(\d+):(\d+(?:\.\d+)?)\]", lrc_text or "")]
+    return bool(times) and max(times) > DURATION + 5
+
+
 def get_lyrics(song, artist):
     """
     Lyrics resolution order:
@@ -319,14 +328,18 @@ def get_lyrics(song, artist):
     # diagnostic noise belongs; it's discarded by the caller either way.
 
     # Settings -> LyricsBetterSource=false (the program sets MOUSIKI_LYRICS_BETTER=0): only LRCLIB is asked.
+    spare = None  # Better Lyrics of a longer version: used only if LRCLIB has nothing
     if os.environ.get("MOUSIKI_LYRICS_BETTER", "1") != "0":
         try:
             print("Trying Better Lyrics...", file=sys.stderr)
 
-            return get_better_lyrics(
+            better = get_better_lyrics(
                 song,
                 artist
             )
+            if not _longer_than_track(better.get("lrc")):
+                return better
+            spare = better
 
         except Exception as e:
 
@@ -347,6 +360,9 @@ def get_lyrics(song, artist):
         print(
             f"LRCLIB failed: {e}", file=sys.stderr
         )
+
+    if spare is not None:
+        return spare
 
     raise RuntimeError(
         "No synchronized lyrics found."

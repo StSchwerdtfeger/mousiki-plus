@@ -9557,6 +9557,38 @@ def book_notes_and_marks(binary, root, scripts):
         sess.kill()
 
 
+def book_mark_on_close(binary, root, scripts):
+    """Audio book: closing the terminal (SIGHUP) keeps the place as the auto-mark, not the one of up to 30 s before."""
+    if WINDOWS:
+        return
+    home = os.path.join(root, "bmc_home")
+    books = os.path.join(root, "bmc_books")
+    book = os.path.join(books, "Book One")
+    make_wav(os.path.join(book, "01 Opening.wav"), 60)
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
+        f.write("AudioBookPath=%s\nStartMode=audiobook\nUseTerminalSettings=true\nWizardSeen=true\nWizardSeenBook=true\n" % books)
+    cue = os.path.join(book, "Book One.cue")
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
+    try:
+        check(sess.wait_for(lambda t: "Book One" in t, 15), "book mark on close: the book is listed")
+        sess.send(b"\r", 1.0)
+        check(sess.wait_for(lambda t: "01 Opening" in t, 8), "book mark on close: the book opens")
+        sess.send(b"\r", 1.0)
+        check(sess.wait_for(lambda t: "Heard" in t, 10), "book mark on close: the chapter plays")
+        sess.pump(12)
+        os.kill(sess.pid, signal.SIGHUP)
+        sess.pump(3)
+        text = open(cue, encoding="utf-8").read() if os.path.exists(cue) else ""
+        mark = next((l for l in text.splitlines() if l.startswith("REM AUTOMARK")), "")
+        m = re.search(r'" ([0-9.]+) ', mark)
+        sec = float(m.group(1)) if m else -1
+        check(sec >= 9, "book mark on close: the auto-mark holds the place where the terminal was closed (%r)" % mark)
+    finally:
+        sess.kill()
+
+
 def book_chapters_and_tags(binary, root, scripts):
     """Audio book: the chapter marks overlay (ALT+L: a mark where one listens, a title, a mark typed by time, the cut into chapter
     files with ffmpeg, the original kept), the book's tag editor (M: a book-wide row saved to every chapter), the library overlay
@@ -10689,7 +10721,7 @@ def themes_and_paths(binary, root, scripts):
         sess.kill()
 
 
-SCENARIOS = ["book_notes_and_marks", "book_chapters_and_tags", "library_report_and_history", "creator_and_convert", "radio_menus_and_settings", "cover_fetch_offline", "radio_overlays_and_keys", "scope_spectro_windows", "playlist_export_import", "queue_playlist_and_menus", "themes_and_paths", "cover_look_keys", "cover_options_flow", "milkdrop_menu_flow", "video_settings_menu", "meta_style_overlay", "meta_editor_flow", "playlist_editor_flow", "sleep_timer_overlay", "equalizer_presets", "narrow80", "narrow100", "main", "read_lyrics_play", "karaoke_timing", "book_speed_and_devices", "paging_and_translit_row",
+SCENARIOS = ["book_notes_and_marks", "book_chapters_and_tags", "book_mark_on_close", "library_report_and_history", "creator_and_convert", "radio_menus_and_settings", "cover_fetch_offline", "radio_overlays_and_keys", "scope_spectro_windows", "playlist_export_import", "queue_playlist_and_menus", "themes_and_paths", "cover_look_keys", "cover_options_flow", "milkdrop_menu_flow", "video_settings_menu", "meta_style_overlay", "meta_editor_flow", "playlist_editor_flow", "sleep_timer_overlay", "equalizer_presets", "narrow80", "narrow100", "main", "read_lyrics_play", "karaoke_timing", "book_speed_and_devices", "paging_and_translit_row",
              "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "export_resume", "folder_overlay_queue", "queue_search_colors", "queue_marquee", "signal_children", "info_row", "bottom_row", "listen_focus_seek", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "settings_ytdlp_rows", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "chladni_views", "big_view_cycle", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "ctrl_up_down_edges", "video_full_lyrics_stops", "index_width_big_library", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch", "scrobbling_overlay", "cli_scroll_no_clear"]
 
 

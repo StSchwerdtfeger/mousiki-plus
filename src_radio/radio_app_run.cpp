@@ -644,6 +644,7 @@ void RadioApp::frame_tick() {
             }
             hm.yt_cursor = std::clamp(hm.yt_cursor, 0, std::max(0, static_cast<int>(hm.yt.items.size()) - 1));
         }
+        if (rs.record_failed) engine.stop_recording(); // (else REC would go on counting while nothing is saved)
         if (rs.record_serial != record_serial_seen) {
             record_serial_seen = rs.record_serial;
             ui.model.notice = rs.record_note;

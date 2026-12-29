@@ -71,6 +71,7 @@ struct RadioStatus {
     // Recording (key y): the stream is written to a WAV while it runs and converted to MP3 when it stops.
     bool recording = false;
     double recording_sec = 0.0;
+    bool record_failed = false;    // the recording cannot go on (full disk): the UI stops it, record_note then says what was saved
     std::string record_note;       // result of the last finished recording ("saved <file>" / "failed: ..."); empty until one finished
     int record_serial = 0;         // counts finished recordings, so the UI can notice a new note
     // Timeshift (pause / rewind live radio): the last minutes of the station are kept in a buffer on disk.

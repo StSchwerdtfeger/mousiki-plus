@@ -424,6 +424,14 @@ void App::book_cut_start(bool trim) {
         history_end_current_play();
     }
     book_->seek_pending = false;
+    // The parts are written into a folder of their own and moved into the book when all are there: a cut that is interrupted leaves
+    // no half set of parts behind. (What an interrupted cut left in it goes now.)
+    fs::remove_all(dir / kBookCutFolder, ec);
+    fs::create_directories(dir / kBookCutFolder, ec);
+    if (ec) {
+        book_->ov_status = "cannot write into the book folder: " + ec.message();
+        return;
+    }
     job.active = true;
     if (trim) { // ffmpeg looks for blank stretches first (in the background: a long file takes a while), the parts are trimmed with the result
         job.trim = job.detecting = true;
@@ -450,7 +458,7 @@ void App::book_cut_step() {
         return;
     }
     const SplitPart& p = job.parts[job.next];
-    const fs::path out = path_from_utf8(job.dir) / path_from_utf8(p.file);
+    const fs::path out = path_from_utf8(job.dir) / kBookCutFolder / path_from_utf8(p.file);
     if (!job.running.valid()) { // ffmpeg runs on its own thread: the screen and the sound stay alive
         char t[40];
         std::snprintf(t, sizeof t, "%.3f", p.start);
@@ -475,6 +483,7 @@ void App::book_cut_step() {
     if (!r.ok() || !fs::exists(out, ec) || fs::file_size(out, ec) == 0) {
         job.error = "ffmpeg could not write " + p.file;
         for (const fs::path& f : job.made) fs::remove(f, ec); // nothing is left half done; the original was not touched
+        fs::remove_all(path_from_utf8(job.dir) / kBookCutFolder, ec);
         job.active = false;
         book_->ov_status = "cutting failed: " + job.error + " -- the original is unchanged";
         status_line_ = book_->ov_status;
@@ -483,6 +492,7 @@ void App::book_cut_step() {
     ++job.next;
     book_->ov_status = "cutting " + std::to_string(job.next) + "/" + std::to_string(job.parts.size()) + " ...";
     if (job.next >= job.parts.size()) book_cut_finish();
+    else book_cut_step(); // the next part starts in the same tick
 }
 
 // The parts are all there: the original becomes the backup, the .cue and the notes follow the new files.
@@ -531,11 +541,36 @@ void App::book_cut_finish() {
     if (ec) {
         const std::string reason = book_->cut_error;
         for (const fs::path& f : job.made) fs::remove(f, ec);
+        fs::remove_all(path_from_utf8(job.dir) / kBookCutFolder, ec);
         job.active = false;
         book_->ov_status = "could not move the original aside, even after waiting 90 s: " + reason + " (" + path_utf8(job.src.filename()) +
             ") -- nothing changed. Close whatever else has the file open (a preview, a virus scanner, a sync client) and cut again.";
         status_line_ = book_->ov_status;
         return;
+    }
+    // the parts move from their folder into the book; if one cannot, everything goes back to how it was
+    {
+        const fs::path book = path_from_utf8(job.dir);
+        std::vector<fs::path> moved;
+        std::error_code why;
+        for (const fs::path& f : job.made) {
+            fs::rename(f, book / f.filename(), why);
+            if (why) break;
+            moved.push_back(book / f.filename());
+        }
+        if (why) {
+            for (const fs::path& f : moved) fs::remove(f, ec);
+            fs::rename(backup, job.src, ec);
+        }
+        fs::remove_all(book / kBookCutFolder, ec);
+        if (why) {
+            job.active = false;
+            book_->ov_status = "cutting failed: a part could not be moved into the book folder (" + why.message() + ") -- the original is unchanged";
+            status_line_ = book_->ov_status;
+            return;
+        }
+        job.made = std::move(moved);
+        ec.clear();
     }
     // the .cue: the marks are used up; the bookmark moves to the part that holds its place
     const fs::path cp = BookCue::path_for(path_from_utf8(job.dir));

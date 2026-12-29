@@ -2187,7 +2187,7 @@ std::string App::build_video_full(int W, const char* clear_prefix) const {
         hotkey_text("HKeyListOverlay", "L").substr(hotkey_text("HKeyListOverlay", "L").rfind('+') + 1) + "/" +
         hotkey_text("HKeyFolderOverlay", "F").substr(hotkey_text("HKeyFolderOverlay", "F").rfind('+') + 1) + "] Queue/List/Folders";
     const bool md_vis = VL.source_md || VL.kind == 1; // (the visuals are on the screen: their preset keys)
-    const std::string pre = md_vis ? "  [CTRL+←→] Preset" : std::string();
+    const std::string pre = md_vis ? "  [CTRL/ALT+←→] Preset" : std::string();
     const std::string l2 = pick({opts + pre + "   " + ovl_short + "   " + keys, opts + "   " + ovl_short + "   " + keys, opts + "   " + keys,
                                  "[" + hotkey_text("HKeyVideo", "&") + "] Options  [f] " + std::string(VL.source_md ? "Viz. only" : "Video only") + pre +
                                      "   " + ovl_short + "   " + keys,

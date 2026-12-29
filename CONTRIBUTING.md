@@ -89,7 +89,8 @@ previous frame and writes only what changed, so the terminal output stays small.
 
 ### Audio
 
-`player.cpp` decodes a whole track into a `StreamingPcm` buffer (a ring window for very long files) and a miniaudio callback
+`player.cpp` decodes a track into a `StreamingPcm` buffer (the whole track when it fits the Track Buffer, 24 MB by default, else a
+moving window of it) and a miniaudio callback
 (`Player::data_callback_impl` -> `render()`) mixes it: volume, loudness normalisation, EQ, soft limiter, pause ramp,
 sleep-timer fade, fades and crossfade (`audio_fade.h`), the audio book time stretch. The callback never allocates or locks for
 long: parameters are `std::atomic`s the UI thread writes. Gapless playback preloads the next track into the same player

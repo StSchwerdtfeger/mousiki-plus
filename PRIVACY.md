@@ -1,6 +1,6 @@
 # Privacy policy - Mousiki Plus
 
-*Applies to Mousiki Plus (all versions) - last updated 2026-12-20*
+*Applies to Mousiki Plus (all versions) - last updated 2026-12-29*
 
 Mousiki Plus is a free, open-source terminal music, radio and audio-book player by Steffen Schwerdtfeger. It runs on **your computer**, with your
 user rights. It has **no account, no server of its own, no analytics and no telemetry**. The author does not receive, collect or store any data
@@ -34,26 +34,27 @@ Everything below stays on your computer and is never sent anywhere by Mousiki it
 or file there removes just that. Uninstalling the program does not remove this folder on purpose (so a reinstall keeps your settings); delete it to remove everything.
 Nothing is held anywhere else, so there is nothing to request from the author.
 
-## 2. What is sent over the network, and only when you use the feature
+## 2. What is sent over the network
 
-Mousiki contacts a service **only** when you use the feature that needs it. Requests go directly from your computer to that service; the author is
+Most requests happen only when you use the feature that needs them. **Two are on by default and run by themselves:** the lyrics lookup and the update check. Requests go directly from your computer to that service; the author is
 not a party in between. Each service has its own privacy policy and receives what any web request contains (your IP address, the time) plus the data named here.
 
 | Feature (default) | Service ("processor") | What is sent |
 |---|---|---|
-| Internet radio search / station lists (when you open radio mode) | radio-browser.info servers | your search text, the station chosen |
+| Internet radio search / station lists (when you open radio mode) | radio-browser.info servers | your search text, the station chosen; tuning a station from a search result also counts one click for it (its Radio Browser ID) |
 | Playing a station | the station's own stream server | a normal stream request |
 | YouTube search, playback, video fetch (when you use them) | YouTube / Google, through `yt-dlp` | search text, video ID |
-| Lyrics (when you open lyrics) | lrclib.net, lyrics-api.boidu.dev | artist, title, album, duration |
+| Lyrics (**on by default:** looked up for each track you play that has none saved) | lrclib.net, lyrics-api.boidu.dev | artist and title; lrclib.net also the length of the track |
 | Lyrics translation (when you use it) | translate.googleapis.com or api.mymemory.translated.net | the lyric text to translate |
 | Metadata and cover fetch (when you use it) | MusicBrainz, Cover Art Archive, AcoustID (an audio fingerprint of the file), Bandcamp | artist / album / title, fingerprint |
 | Scrobbling (**off** by default; you log in first) | Last.fm (ws.audioscrobbler.com) and / or ListenBrainz (api.listenbrainz.org) | what you play (artist, title, album, time) to **your own** account |
-| Update check / download of helper tools (when you use them) | GitHub (api.github.com, github.com), PyPI | a normal web request; no data about you |
+| Update check (**on by default:** at start-up, at most once a day) | GitHub (api.github.com) | a normal web request; no data about you |
+| Download of helper tools (when you use it) | GitHub, PyPI | a normal web request; no data about you |
 
 Anything not listed is not sent. Mousiki can be used completely offline with local files.
 
-**Consent:** nothing in the table runs in the background without your action, and scrobbling needs your explicit login. You withdraw consent by not using
-the feature, switching it off in the Settings (lyrics engine is on by default!), or (scrobbling) logging out and revoking the key at Last.fm / ListenBrainz.
+**Your choice:** scrobbling needs your explicit login. You can switch off the lyrics lookup in the Settings, and the update check there or with `UpdateCheck=false`
+in `config.txt`. For the rest, you withdraw consent by not using the feature, switching it off, or (scrobbling) logging out and revoking the key at Last.fm / ListenBrainz.
 
 ## 3. The Remote app (phone remote) - off by default
 

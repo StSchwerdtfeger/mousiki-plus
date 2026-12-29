@@ -135,6 +135,16 @@ TEST(a_recording_over_4_gb_keeps_a_usable_header) {
 TEST(a_timeshift_buffer_that_cannot_be_written_says_so) {
     std::error_code ec;
     if (!fs::exists("/dev/full", ec)) return;   // (Linux only: a disk that is always full)
+    {   // a file that cannot even be opened (its folder is a file): failed from the start, and still so after a new tune
+        const auto blocker = std::filesystem::temp_directory_path() / "mousiki_ts_blocker";
+        { std::ofstream(blocker) << "a file, not a folder"; }
+        radio::TimeshiftStore none;
+        CHECK(!none.open((blocker / "shift.pcm").string(), 48000));
+        CHECK(none.failed());
+        none.reset();
+        CHECK(none.failed());
+        std::filesystem::remove(blocker);
+    }
     radio::TimeshiftStore st;
     if (!st.open("/dev/full", radio::kRate * 60)) return;
     const std::vector<float> sound(static_cast<size_t>(radio::kRate) * radio::kChannels, 0.25f);

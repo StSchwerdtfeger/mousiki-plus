@@ -163,6 +163,7 @@ std::vector<LocalTrack> LocalSource::scan(const std::vector<std::string>& custom
             { // into a folder (symbolic links to folders are not followed, as before)
                 std::error_code dec;
                 if (entry.is_directory(dec) && !dec && !entry.is_symlink(dec)) {
+                    if (entry.path().filename() == ".mousiki_cut") continue; // (the parts of an unfinished cut, see kBookCutFolder)
                     fs::directory_iterator sub(entry.path(), fs::directory_options::skip_permission_denied, dec);
                     if (dec) {
                         if (++walk_errors > 100) {

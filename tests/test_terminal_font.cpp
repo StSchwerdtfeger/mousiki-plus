@@ -106,6 +106,7 @@ TEST(corner_font_is_installed_for_the_user_and_the_frames_ask_for_it) {
     setenv("XDG_DATA_HOME", dir, 1);
     setenv("HOME", dir, 1);
     CHECK_EQ(terminal_font::install_corner_font(), std::string());
+    terminal_font::restore(); // waits for the font cache run in the background (else: a thread left at the end)
 #if defined(__APPLE__)
     const std::filesystem::path f = std::filesystem::path(dir) / "Library" / "Fonts" / "MousikiCorners.ttf";
 #else
@@ -130,6 +131,7 @@ TEST(mono_font_is_installed_for_the_user_regular_and_bold) {
     setenv("XDG_DATA_HOME", dir, 1);
     setenv("HOME", dir, 1);
     CHECK_EQ(terminal_font::install_mono_font(), std::string());
+    terminal_font::restore(); // waits for the font cache run in the background (else: a thread left at the end)
     for (const char* name : {"MousikiMono-Regular.ttf", "MousikiMono-Bold.ttf"}) {
 #if defined(__APPLE__)
         const std::filesystem::path f = std::filesystem::path(dir) / "Library" / "Fonts" / name;

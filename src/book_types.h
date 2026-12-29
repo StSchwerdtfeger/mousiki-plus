@@ -53,6 +53,9 @@ struct BookStamp {
     BookNote note;                        // kind 2: the whole note (for the undo; carries the dates it was set and last changed)
 };
 
+// Where the parts of a cut are written first (inside the book folder; the library scan skips it).
+inline constexpr const char* kBookCutFolder = ".mousiki_cut";
+
 struct BookCutJob {
     bool active = false;
     fs::path src;

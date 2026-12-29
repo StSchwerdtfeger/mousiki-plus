@@ -2038,6 +2038,7 @@ int App::run_finish(TerminalIO& term, bool& gfx_shown) {
         // Switching to the radio: the player is only SUSPENDED (kept in memory, so coming back is instant and shows
         // the very same screen). Playback is paused, the terminal is handed over without a flash of the shell.
         if (has_track_ && !player_.is_paused()) player_.pause();
+        if (audiobook_) book_automark_tick(true); // (no tick comes while the mode waits)
         terminal_hold_alt_screen();
         term.restore();
         save_settings(settings_);
@@ -2193,6 +2194,7 @@ bool App::wait_background(int ms) {
 void App::shutdown() {
     if (suspended_) sync_after_radio(); // quit from the radio: its rows may have changed them
     suspended_ = false;
+    if (audiobook_) book_automark_tick(true); // where one leaves, also when the terminal is closed (SIGHUP) or the process is ended
     history_end_current_play();
     history_.save();
     device_stop(); // closed by the thread that opened it

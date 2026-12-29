@@ -311,7 +311,7 @@ struct Recorder {
                     std::error_code ec;
                     const bool made = r.ok() && std::filesystem::exists(mousiki::path_from_utf8(o), ec);
                     if (cut_short) {
-                        result = "disk full? the recording ends early -- saved " + (made ? o : w);
+                        result = "disk full? the recording ends early -- saved " + (made ? o + " (the WAV is kept too: " + w + ")" : w);
                     } else if (made) {
                         std::filesystem::remove(mousiki::path_from_utf8(w), ec);
                         result = "saved " + o;
@@ -1053,6 +1053,7 @@ RadioStatus RadioEngine::status() const {
     st.device_ok = d.device_ready;
     st.device_error = d.device_error;
     st.recording = g_rec.active.load();
+    st.record_failed = st.recording && g_rec.write_failed.load();
     if (st.recording) st.recording_sec = static_cast<double>(std::max(0LL, d.store->end.load() - g_rec.start_abs.load())) / kRate;
     // timeshift
     st.timeshift_paused = d.paused.load();

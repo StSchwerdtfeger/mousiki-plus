@@ -1529,7 +1529,7 @@ The visualizations, one key. The music player shows them in the field right of t
 [,/.]   cycles the field: lyrics (player only), sphere, oscilloscope, spectrogram, MilkDrop, Chladni back
         and forth. Over the whole screen (karaoke, oscilloscope, spectrogram, video, MilkDrop, Chladni)
         they switch to the big view of the next / previous visual in the same order (no big sphere).
-        MilkDrop presets in the big video overlay: CTRL+LEFT / CTRL+RIGHT
+        MilkDrop presets in the big video overlay: CTRL or ALT + LEFT / RIGHT
 [:]     the MilkDrop visuals overlay (all three modes; the audio book keeps its own MilkDrop options)
 
 WHAT IS IN THE CYCLE: [[Header]]

@@ -40,7 +40,8 @@ struct TimeshiftStore {
     std::atomic<long long> end{0};        // frames written since the tune
     unsigned gen = 0;                     // bumped by reset(): a stale worker's writes are refused
     std::vector<int16_t> scratch;
-    // The first stream position that could not be written (a full disk): nothing from there on is read back. LLONG_MAX = all is well.
+    // The first stream position that could not be written (a full disk): nothing from there on is read back. LLONG_MAX = all is well,
+    // 0 = the file could not be opened at all (a missing or read-only folder).
     std::atomic<long long> bad_from{LLONG_MAX};
     bool failed() const { return bad_from.load() != LLONG_MAX; }
 
@@ -56,7 +57,7 @@ struct TimeshiftStore {
         std::filesystem::create_directories(mousiki::path_from_utf8(p).parent_path(), ec);
         f = mousiki::fopen_utf8(p, "w+b");
         end.store(0);
-        bad_from.store(LLONG_MAX);
+        bad_from.store(f ? LLONG_MAX : 0);
         return f != nullptr;
     }
     void close_and_remove() {
@@ -71,7 +72,7 @@ struct TimeshiftStore {
     unsigned reset() {
         std::lock_guard<std::mutex> lk(m);
         end.store(0);
-        bad_from.store(LLONG_MAX);
+        bad_from.store(f ? LLONG_MAX : 0);
         return ++gen;
     }
     long long oldest() const { return std::max<long long>(0, end.load() - cap); }

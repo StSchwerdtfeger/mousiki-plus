@@ -24,8 +24,8 @@
 # and, for the retro formats (the "What Mousiki plays" page of the first-start wizard):
 #
 #   ffmpeg with libopenmpt + libgme - tracker modules (.mod .xm .it ...) and console music (.nsf .spc ...).
-#             Without those two this script upgrades the ffmpeg that is already installed; if it still lacks them
-#             it says so (on macOS it rebuilds Homebrew's ffmpeg from the homebrew-ffmpeg tap with them).
+#             An ffmpeg that is already installed and lacks them is only reported. With --upgrade it is upgraded; on macOS
+#             Homebrew's ffmpeg is then rebuilt from the homebrew-ffmpeg tap with them (also when this run installs ffmpeg).
 #   sidplayfp - Commodore 64 SID tunes (.sid). Installed from the package manager (built from source on macOS
 #             if Homebrew has no sidplayfp) and put on the PATH (a symlink in ~/.local/bin if it sits elsewhere).
 #
@@ -412,7 +412,7 @@ install_deps() {
         pkg_upgrade ffmpeg || warn "could not upgrade ffmpeg (it may have been installed outside the package manager) -- keeping the installed one"
     fi
     if have ffmpeg && ! ffmpeg_formats_ok; then
-        if [ "$PM" = "brew" ]; then
+        if [ "$PM" = "brew" ] && { [ "$UPGRADE_FFMPEG" -eq 1 ] || [ "$need_ffmpeg" -eq 1 ]; }; then
             step "Rebuilding FFmpeg with libopenmpt and libgme (tracker modules, console music) -- this takes a few minutes"
             brew_ffmpeg_with_retro_formats || true
         fi
@@ -534,7 +534,7 @@ print_plan() {
         fi
         if have ffmpeg && ! ffmpeg_formats_ok; then
             echo "  note:     your ffmpeg lacks libopenmpt / libgme (tracker modules, console music); that is only reported"
-            [ "$PM" = "brew" ] && echo "            (Homebrew: ffmpeg is rebuilt from the homebrew-ffmpeg tap with them)"
+            [ "$PM" = "brew" ] && echo "            (Homebrew: --upgrade rebuilds ffmpeg from the homebrew-ffmpeg tap with them)"
         fi
         [ "${WITH_KANJI:-0}" = 1 ] && echo "  pip:      pykakasi janome (--with-kanji; pip install --user)"
     fi
