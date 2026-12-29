@@ -333,6 +333,12 @@ bool write_frame_picture_busy();    // the writer is writing a frame with a pict
 // MOUSIKI_COLORS=256 forces that anywhere, MOUSIKI_COLORS=truecolor switches it off.
 bool truecolor_ok();
 std::string to_256_colours(const std::string& text);
+
+// NO_COLOR (https://no-color.org: set and not empty): Mousiki writes no colours. strip_colours() takes them out of a frame before
+// it is written: text colours go, a palette background becomes reverse video (so the selected row stays visible), bold, underline
+// and the like stay. Pictures drawn as character cells (a 24-bit background) keep their colours.
+bool no_color();
+std::string strip_colours(const std::string& text);
 int nearest_256(int r, int g, int b);   // the 256-colour palette entry (16..255) closest to an RGB colour
 
 // Truncates/right-pads (by byte length — good enough for the mostly-ASCII

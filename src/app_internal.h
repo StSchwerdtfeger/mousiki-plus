@@ -56,7 +56,7 @@ inline void pop_utf8_char(std::string& s) {
 
 // SGR for a "cursor" (hovering) row; reverse video when both colours are empty, so the cursor is never invisible.
 inline std::string cursor_sgr(const std::string& fg, const std::string& bg) {
-    std::string s = ansi_for(fg) + bg_ansi_for(bg);
+    std::string s = no_color() ? std::string() : ansi_for(fg) + bg_ansi_for(bg); // (NO_COLOR: reverse video marks the row)
     return s.empty() ? std::string("\x1b[7m") : s;
 }
 

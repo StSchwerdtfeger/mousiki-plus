@@ -2006,6 +2006,8 @@ THE COLORS TAB: [[Header]]
 A THEME row and the color rows, each with one or two value cells, a swatch and a live preview.
 Colors are numbers of the 256-color terminal palette (1-255) in every field, text or background;
 0 or empty means "no color" (the terminal's own). Black is 16.
+With the environment variable NO_COLOR set, Mousiki writes no colors: selected rows are shown in
+reverse video.
 BORDER_COLOR, DISK, METADATA, VIZ, PROGRESS_BAR, LIST, QUEUE, LYRICS, HEADER, LEGEND, TAB_NAMES,
 CHANGE (a field you type in), FOCUS (the [◀] behind the title of an active pane) and INFO (the row
 at the bottom of the main screen).

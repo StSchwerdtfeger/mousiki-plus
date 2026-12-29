@@ -2431,7 +2431,9 @@ All themes live in `themes.txt` next to `config.txt` (`~/.config/mousiki/`); pla
 
 Sets the colours of the interface. Each row has a name (drawn in the **header colour**), one or two value cells, a colour swatch next to each value and a **live preview** on the right.
 
-**Values** are numbers from the 256-colour terminal palette (`1`–`255`); any number works in any field. `0` or an empty field means "no colour", so the terminal's own default is used (black is `16`; `8` is the usual dim grey).
+**Values** are numbers from the 256-colour terminal palette (`1`–`255`); any number works in any field. `0` or an empty field means "no colour", so the terminal's own default is used (black is `16`; `8` is the usual dim grey); so does anything that is not a whole number from 1 to 255.
+
+**`NO_COLOR`.** With the environment variable [`NO_COLOR`](https://no-color.org) set (to anything but an empty text), Mousiki writes no colours: text takes the terminal's own colour, a coloured background (the selected and the playing row) is shown in reverse video, and the black background setting is ignored. Pictures drawn as character cells keep their colours, as do image pictures and the extra windows.
 
 | Row | First cell | Second cell | What it colours |
 |---|---|---|---|

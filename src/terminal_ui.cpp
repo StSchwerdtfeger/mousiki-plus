@@ -196,7 +196,7 @@ static std::string bg_query() {
 }
 
 void terminal_black_background(bool on) {
-    if (on == g_bg_black) return;
+    if (on == g_bg_black || (on && no_color())) return; // (NO_COLOR: the terminal keeps its own background)
     if (on) {
         if (!g_bg_asked) {
             g_bg_asked = true;
@@ -1255,6 +1255,68 @@ std::string to_256_colours(const std::string& in) {
     return out;
 }
 
+bool no_color() {
+    static const bool on = [] {
+        const char* e = std::getenv("NO_COLOR");
+        return e && *e;
+    }();
+    return on;
+}
+
+std::string strip_colours(const std::string& in) {
+    std::string out;
+    out.reserve(in.size());
+    size_t i = 0;
+    while (i < in.size()) {
+        if (in[i] != '\x1b' || i + 1 >= in.size() || in[i + 1] != '[') {
+            out += in[i++];
+            continue;
+        }
+        size_t j = i + 2;
+        while (j < in.size() && ((in[j] >= '0' && in[j] <= '9') || in[j] == ';')) ++j;
+        if (j >= in.size() || in[j] != 'm') { // not a colour / style sequence
+            const size_t end = j < in.size() ? j + 1 : j;
+            out.append(in, i, end - i);
+            i = end;
+            continue;
+        }
+        std::vector<int> p(1, 0);
+        for (size_t k = i + 2; k < j; ++k) {
+            if (in[k] == ';') p.push_back(0);
+            else p.back() = std::min(p.back() * 10 + (in[k] - '0'), 100000);
+        }
+        // a cell of a picture: a 24-bit background, here or in the sequence right after a 24-bit text colour
+        bool picture = in.compare(j + 1, 7, "\x1b[48;2;") == 0 && in.compare(i + 2, 5, "38;2;") == 0;
+        for (size_t k = 0; k + 1 < p.size() && !picture; ++k) picture = p[k] == 48 && p[k + 1] == 2;
+        if (picture) {
+            out.append(in, i, j + 1 - i);
+            i = j + 1;
+            continue;
+        }
+        std::string kept;
+        auto keep = [&](int v) {
+            if (!kept.empty()) kept += ';';
+            kept += std::to_string(v);
+        };
+        for (size_t k = 0; k < p.size(); ++k) {
+            const int v = p[k];
+            if (v == 38 || v == 48 || v == 58) { // the extended form: its numbers are not codes of their own
+                if (v == 48) keep(7);
+                if (k + 1 < p.size()) k += p[k + 1] == 2 ? 4 : p[k + 1] == 5 ? 2 : 0;
+            } else if ((v >= 40 && v <= 47) || (v >= 100 && v <= 107)) {
+                keep(7);
+            } else if ((v >= 30 && v <= 37) || v == 39 || (v >= 90 && v <= 97) || v == 59) {
+                continue;
+            } else if (v == 49) {
+                keep(27); // (the background ends: so does its reverse video)
+            } else keep(v);
+        }
+        if (!kept.empty()) out += "\x1b[" + kept + "m"; // (nothing left: no "ESC[m", which would reset the styles)
+        i = j + 1;
+    }
+    return out;
+}
+
 bool truecolor_ok() {
     static const bool ok = [] {
         if (const char* e = std::getenv("MOUSIKI_COLORS")) {
@@ -1293,7 +1355,8 @@ std::string park_cursor(const std::string& frame) {
 }
 
 static void write_frame_now(const std::string& frame_in) {
-    const std::string frame = park_cursor(guard_frame(frame_in));
+    const std::string guarded = park_cursor(guard_frame(frame_in));
+    const std::string frame = no_color() ? strip_colours(guarded) : guarded;
 #if defined(_WIN32)
     // Synchronized update (ConPTY / Windows Terminal honour it; older consoles ignore it): one finished frame is painted, never a half-drawn one.
     std::cout << "\x1b[?2026h" << frame << "\x1b[?2026l" << std::flush;

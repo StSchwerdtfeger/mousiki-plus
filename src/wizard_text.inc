@@ -2023,6 +2023,8 @@ THE COLORS TAB: [[Header]]
 A THEME row and the color rows, each with one or two value cells, a swatch and a live preview.
 Colors are numbers of the 256-color terminal palette (1-255) in every field, text or background;
 0 or empty means "no color" (the terminal's own). Black is 16.
+With the environment variable NO_COLOR set, Mousiki writes no colors: selected rows are shown in
+reverse video.
 BORDER_COLOR, DISK, METADATA, VIZ, PROGRESS_BAR, LIST, QUEUE, LYRICS, HEADER, LEGEND, TAB_NAMES,
 CHANGE (a field you type in), FOCUS (the [◀] behind the title of an active pane) and INFO (the row
 at the bottom of the main screen).
@@ -2113,9 +2115,9 @@ marquee.
 
 [Top Pane Ratio:][[Legend]]                                   Music player and audio books: how the rows of the main
                                                   screen are shared between the top pane and the list
-                                                  below it: 1:2, 1:1 (default), 3:2, 2:1 (top : bottom) or
 )WIZ",
-R"WIZ(                                                  (Keep top pane row size), as tall as the disk. Never
+R"WIZ(                                                  below it: 1:2, 1:1 (default), 3:2, 2:1 (top : bottom) or
+                                                  (Keep top pane row size), as tall as the disk. Never
                                                   smaller than the disk. Multi-Viz keeps working. Does
                                                   not apply to small terminals like the default 120x34:
                                                   there the pane stays as tall as the disk.
@@ -2208,9 +2210,9 @@ R"WIZ(                                                  (Keep top pane row size)
 
 [Terminal Size:][[Legend]]                                    columns x rows (default 120 x 32, which shows 4 rows in
                                                   the list and the queue) Use [<-/->] to choose the field
-                                                  or the [ Back to default ] button, where [ENTER] makes
 )WIZ",
-R"WIZ(                                                  input possible / resets the value. Choosing 0 = leaves
+R"WIZ(                                                  or the [ Back to default ] button, where [ENTER] makes
+                                                  input possible / resets the value. Choosing 0 = leaves
                                                   the terminal alone, similar to setting the previous
                                                   option to true. Minimum is set to at least 100 x 28. At
                                                   the end terminal decides: xterm, GNOME Terminal, iTerm2,
@@ -2300,9 +2302,9 @@ R"WIZ(                                                  input possible / resets 
 [Retry With Defaults:][[Legend]]                              on (default): a failed download is tried again with
                                                   yt-dlp's own clients, then without the forced format.
 [Cookies From Browser:][[Legend]]                             off (default) or a browser: yt-dlp reads its YouTube
-                                                  cookies (helps against "Sign in to confirm you're not a
 )WIZ",
-R"WIZ(                                                  bot"). Mousiki never reads them itself.
+R"WIZ(                                                  cookies (helps against "Sign in to confirm you're not a
+                                                  bot"). Mousiki never reads them itself.
 [Set All Back To Default:][[Legend]]                          [ENTER] resets these rows. Its description explains the
                                                   command Mousiki starts and why YouTube downloads break
                                                   every few weeks (a newer yt-dlp is the usual fix).
@@ -2401,10 +2403,10 @@ Latin letters are switched with ["] (SHIFT+' on a US keyboard, SHIFT+2 on a Germ
                                                   characters are looked up on MusicBrainz in the
                                                   background; their NAME (and your IP) is sent to
                                                   musicbrainz.org, nothing else.
-
-[Lyrics Name Variants:][[Legend]]                             on by default and adjusts the lyrics fetching function
 )WIZ",
-R"WIZ(                                                  in case of Jap./Kor./Chin. titles (especially mixed with
+R"WIZ(
+[Lyrics Name Variants:][[Legend]]                             on by default and adjusts the lyrics fetching function
+                                                  in case of Jap./Kor./Chin. titles (especially mixed with
                                                   latin versions); also see 4.2.
 
 [Messy Library?:][[Legend]] last category of GENERAL. Library Report: shows duplicates
@@ -2501,9 +2503,9 @@ R"WIZ(                                                  in case of Jap./Kor./Chi
                                                   F fullscreen, T on top, ESC / Q close (needs SDL2).
 [Video Hardware Decoding][[Legend]]                            true / false: the graphics card decodes the video where
                                                   it can (next video or seek); false if a picture is
-                                                  garbled. The log (t) says what decoded it.
 )WIZ",
-R"WIZ([Extra Window Bar][[Legend]] always / auto / never: the title bar of the extra windows.
+R"WIZ(                                                  garbled. The log (t) says what decoded it.
+[Extra Window Bar][[Legend]] always / auto / never: the title bar of the extra windows.
                                                   auto: no bar; it comes when the mouse touches the top
                                                   edge and goes when it leaves. A click on the picture
                                                   and a drag moves the window, its edges resize it
@@ -2589,9 +2591,9 @@ R"WIZ([Extra Window Bar][[Legend]] always / auto / never: the title bar of the e
                                                   back (0% = the plain blend, 100% = as saturated as a
                                                   straight line between the two colours). Only the colour
                                                   of the dots changes, the picture stays as it is. Also in
-                                                  the VIDEO SETTINGS overlay and, for one track, in the
 )WIZ",
-R"WIZ(                                                  Cover style overlay.
+R"WIZ(                                                  the VIDEO SETTINGS overlay and, for one track, in the
+                                                  Cover style overlay.
 [Cover Gradient Vividness:][[Legend]] as disk (default) or 0% .. 150% in steps of 5%. Fuller, brighter
                                                   gradient colours and dots of the disk behind the cover
                                                   (not the cover's own colours). Also per track.
@@ -2681,9 +2683,9 @@ R"WIZ(                                                  Cover style overlay.
                                                   ChladniDotThreshold).
 [Use Effect / Effect / Dither Pattern:][[Legend]]             on, off, auto: the video effect over the figures
                                                   (ChladniEffectOn, ChladniEffect, ChladniDither).
-[Window Resolution:][[Legend]]                                 800 x 600 (480 - 1280 pixels across): the size of the
 )WIZ",
-R"WIZ(                                                  pictures of the Chladni window; less is lighter
+R"WIZ([Window Resolution:][[Legend]]                                 800 x 600 (480 - 1280 pixels across): the size of the
+                                                  pictures of the Chladni window; less is lighter
                                                   (ChladniWindowResolution).
 [Braille / image:][[Legend]]                                   The two styles keep their own Grains, Line
                                                   Width, Glow, Afterglow, Colors, Frame Rate, Dot
@@ -2773,11 +2775,11 @@ R"WIZ(                                                  pictures of the Chladni 
                                                   [LEFT/RIGHT] change, [r] defaults, [SHIFT+b] / [ESC]
                                                   close. In the audio book mode [SHIFT+b] sets a bookmark:
                                                   the overlay opens and closes with [SHIFT+y] there.
-
+)WIZ",
+R"WIZ(
 [PROGRESS WAVEFORM:][[Header]]
 [On/Off:][[Legend]]                                           shows or hides the braille waveform inside the progress
-)WIZ",
-R"WIZ(                                                  bar.
+                                                  bar.
 
 [Waveform Style][[Legend]]                                    Switched between raw / smooth, same as like [w].
 [Waveform Vividness][[Legend]] 0 - 150 % (default 0 %): fuller, brighter played / remaining colours.
@@ -2906,9 +2908,9 @@ The radio player is the second of the three modes of Mousiki Plus. [SHIFT and +]
 previous one (order and used modes: Settings -> GENERAL -> MODES).
 
 PLAYER -> RADIO:[[Header]] the player is paused and kept in memory (queue, position and screen).
-RADIO -> OTHER MODE:[[Header]] the radio is closed completely, so it only uses resources while you 
 )WIZ",
-R"WIZ(are in it. Files added to your music folders meanwhile are found after [SHIFT+r] in the player.
+R"WIZ(RADIO -> OTHER MODE:[[Header]] the radio is closed completely, so it only uses resources while you 
+are in it. Files added to your music folders meanwhile are found after [SHIFT+r] in the player.
 [q] (or [CTRL+c]) in the radio quits the program, both modes end.
 
 WHAT THE RADIO SHARES WITH THE PLAYER: [[Header]]
@@ -3063,9 +3065,9 @@ Type [p:] in the search box on the main screen. [n], [b] and [#] then surf only 
 3.3.1 TIMESHIFT [[Header]]
 
 From the moment you tune a station the radio keeps the last minutes of it in a rolling buffer on
-disk, so live radio can be treated like a recording.
 )WIZ",
-R"WIZ(
+R"WIZ(disk, so live radio can be treated like a recording.
+
 KEYS: [[Header]]
 [SPACE]   pause. The station keeps arriving in the buffer; [SPACE] again resumes where you stopped
 the square bracket keys (left / right)   back / forward 30 seconds

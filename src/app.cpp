@@ -2063,7 +2063,7 @@ int App::run_finish(TerminalIO& term, bool& gfx_shown) {
 #else
         const bool tty = isatty(STDOUT_FILENO) != 0;
 #endif
-        if (tty) std::cout << "\n" << goodbye_cassette(std::getenv("NO_COLOR") == nullptr) << "\n\n"; // the cassette, then two empty lines
+        if (tty) std::cout << "\n" << goodbye_cassette(!no_color()) << "\n\n"; // the cassette, then two empty lines
         else std::cout << "\nbye.\n"; // (not a terminal: the plain word)
         std::cout.flush();
     }

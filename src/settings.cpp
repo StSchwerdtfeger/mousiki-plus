@@ -53,38 +53,37 @@ std::string normalize_color_value(const std::string& value) {
 }
 
 // Every colour number is a 256-colour palette number in every field (text, background, gradient ends alike): "104" is
-// palette colour 104 wherever it is typed. 0 / empty = no colour at all (the terminal's own). Numbers above 255 are not
-// clamped -- the terminal decides. config.txt files from before "ColorCodes=palette" used 30-37 / 90-97 (text) and
+// palette colour 104 wherever it is typed. 0 / empty = no colour at all (the terminal's own). So is anything that is not a
+// whole number from 1 to 255 ("300", "-4", "12abc"). config.txt files from before "ColorCodes=palette" used 30-37 / 90-97 (text) and
 // 40-47 / 100-107 (background) as plain 16-colour terminal codes; load_settings() converts those once (see
 // migrate_legacy_colors()).
-std::string ansi_for(const std::string& color_name, bool /*bold*/) {
-    if (color_name.empty()) return "";
+// The palette number 1..255 of a colour value, else 0.
+static int palette_number(const std::string& value) {
+    const size_t a = value.find_first_not_of(" \t\r\n");
+    if (a == std::string::npos) return 0;
+    const size_t b = value.find_last_not_of(" \t\r\n") + 1;
     int v = 0;
-    try {
-        v = std::stoi(color_name);
-    } catch (...) { return ""; }
-    if (v <= 0) return "";
-    return "\x1b[38;5;" + std::to_string(v) + "m";
+    for (size_t i = a; i < b; ++i) {
+        if (value[i] < '0' || value[i] > '9') return 0;
+        v = v * 10 + (value[i] - '0');
+        if (v > 255) return 0;
+    }
+    return v;
+}
+
+std::string ansi_for(const std::string& color_name, bool /*bold*/) {
+    const int v = palette_number(color_name);
+    return v ? "\x1b[38;5;" + std::to_string(v) + "m" : "";
 }
 
 std::string bg_ansi_for(const std::string& color_name) {
-    if (color_name.empty()) return "";
-    int v = 0;
-    try {
-        v = std::stoi(color_name);
-    } catch (...) { return ""; }
-    if (v <= 0) return "";
-    return "\x1b[48;5;" + std::to_string(v) + "m";
+    const int v = palette_number(color_name);
+    return v ? "\x1b[48;5;" + std::to_string(v) + "m" : "";
 }
 
 std::string sgr_params_for(const std::string& color_name) {
-    if (color_name.empty()) return "";
-    int v = 0;
-    try {
-        v = std::stoi(color_name);
-    } catch (...) { return ""; }
-    if (v <= 0) return "";
-    return "38;5;" + std::to_string(v);
+    const int v = palette_number(color_name);
+    return v ? "38;5;" + std::to_string(v) : "";
 }
 
 // =====================================================================
@@ -169,12 +168,8 @@ bool write_text_atomic(const fs::path& target, const std::string& text, bool bin
 }
 
 bool try_parse_rgb(const std::string& color_value, int& r, int& g, int& b) {
-    if (color_value.empty()) return false;
-    int idx;
-    try {
-        idx = std::stoi(color_value);
-    } catch (...) { return false; }
-    if (idx <= 0 || idx > 255) return false; // 0/"none" has no RGB -- caller (gradient_ansi) already special-cases that
+    const int idx = palette_number(color_value);
+    if (idx == 0) return false; // 0/"none" has no RGB -- caller (gradient_ansi) already special-cases that
     RGB c = ansi256_to_rgb(idx);
     r = c.r;
     g = c.g;
@@ -284,7 +279,20 @@ std::string apply_font_map(const std::string& text_in, const std::unordered_map<
     if (font_map.empty()) return text;
     std::string out;
     out.reserve(text.size());
-    for (char c : text) {
+    for (size_t i = 0; i < text.size(); ++i) {
+        const char c = text[i];
+        if (c == '\x1b') { // an escape sequence is copied whole: its letters ("m" ...) are not text
+            size_t j = i + 1;
+            if (j < text.size() && text[j] == '[') { // CSI: up to the final byte
+                for (++j; j < text.size() && !(text[j] >= 0x40 && text[j] <= 0x7E); ++j) {}
+            } else if (j < text.size() && text[j] == ']') { // OSC: up to BEL or ESC backslash
+                for (++j; j < text.size() && text[j] != '\x07' && !(text[j] == '\\' && text[j - 1] == '\x1b'); ++j) {}
+            }
+            j = std::min(j, text.size() - 1);
+            out.append(text, i, j - i + 1);
+            i = j;
+            continue;
+        }
         if (static_cast<unsigned char>(c) >= 0x80) {
             out += c;
             continue;

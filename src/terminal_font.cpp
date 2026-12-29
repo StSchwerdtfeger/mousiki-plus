@@ -13,6 +13,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <future>
 #include <iostream>
 #include <mutex>
 #include <set>
@@ -612,6 +613,26 @@ bool g_mono_ready = false;
 std::string g_mono_err; // why the font "Mousiki Mono" could not be put in place ("" = no problem so far); guarded by g_mono_mu
 
 // One font file of Mousiki Mono for the user: the file in the user's fonts folder and, on Windows, the user's registry (no administrator rights).
+#if !defined(_WIN32) && !defined(__APPLE__)
+// fc-cache can take seconds: it runs beside the start, not in it (restore() waits for it at the end). Never destroyed: a static
+// destructor that waited here could run after the list of child processes is gone.
+std::vector<std::future<void>>& font_cache_jobs() {
+    static auto* jobs = new std::vector<std::future<void>>;
+    return *jobs;
+}
+std::mutex g_font_cache_mu;
+void refresh_font_cache(const std::string& dir) {
+    std::lock_guard<std::mutex> lk(g_font_cache_mu);
+    font_cache_jobs().push_back(std::async(std::launch::async, [dir] { run_capture({"fc-cache", "-f", dir}); }));
+}
+void wait_for_font_cache() {
+    std::lock_guard<std::mutex> lk(g_font_cache_mu);
+    font_cache_jobs().clear(); // (a future of std::async waits when it goes)
+}
+#else
+void wait_for_font_cache() {}
+#endif
+
 std::string install_font_file(const std::string& filename, const unsigned char* data, size_t size, const std::string& reg_name, bool& wrote) {
     const fs::path dir = corner_font_dir();
     if (dir.empty()) return "font Mousiki Mono: no folder for the user's fonts";
@@ -664,7 +685,7 @@ std::string install_mono_font() {
     SendMessageTimeoutW(HWND_BROADCAST, WM_FONTCHANGE, 0, 0, SMTO_ABORTIFHUNG, 1000, &result);
 #elif !defined(__APPLE__)
     const fs::path dir = corner_font_dir();
-    if (wrote && !dir.empty()) run_capture({"fc-cache", "-f", path_utf8(dir)}); // (not at every start: it can take seconds)
+    if (wrote && !dir.empty()) refresh_font_cache(path_utf8(dir)); // (not at every start: it can take seconds)
 #endif
     g_mono_ready = true;
     g_mono_err.clear();
@@ -719,7 +740,7 @@ std::string install_corner_font() {
         SendMessageTimeoutW(HWND_BROADCAST, WM_FONTCHANGE, 0, 0, SMTO_ABORTIFHUNG, 1000, &result);
     }
 #elif !defined(__APPLE__)
-    if (!there) run_capture({"fc-cache", "-f", path_utf8(dir)});   // (fontconfig finds the font by itself later anyway; this is quicker)
+    if (!there) refresh_font_cache(path_utf8(dir));   // (fontconfig finds the font by itself later anyway; this is quicker)
 #endif
     g_corner_ready = true;
     corner_fail(""); // (an earlier try failed, this one worked)
@@ -755,6 +776,7 @@ std::string last_note() {
 }
 
 void restore() {
+    wait_for_font_cache();
 #if defined(_WIN32)
     std::lock_guard<std::mutex> lk(g_mu);
     if (g_con_changed) {
