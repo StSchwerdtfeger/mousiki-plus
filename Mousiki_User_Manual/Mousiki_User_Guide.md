@@ -74,6 +74,7 @@ The key shown for each command is the **default binding**. Your own bindings may
   - [What can Mousiki play? Audio formats, tracker modules and chiptunes](#what-can-mousiki-play-audio-formats-tracker-modules-and-chiptunes)
   - [The main screen](#the-main-screen)
   - [Playback mode letter](#playback-mode-letter)
+- **[Troubleshooting](#troubleshooting)**
 - **[The Help Wizard (`SHIFT+w`)](#the-help-wizard-shiftw)**
 - **[1. System (main UI)](#1-system-main-ui)**
 - **[2. Playback (main UI)](#2-playback-main-ui)**
@@ -350,6 +351,32 @@ In general, the music player mode is not well tuned to handle the appearencs of 
 The small box next to the search bar shows the current playback mode as a letter (`LQ`, `SQ` or `Q` while the queue has titles, see *The play modes*); for 2.5 seconds after every change the box itself grows and spells the mode out in the border colour (the search bar gets shorter meanwhile), e.g. *Shuffle Library List*: `L` play along list (local audio file or search list(off an donline search results)), `R` repeat current track, `S` shuffle from list or songs from the queue (you can still search open and play songs from a library list, but the next song will be from the queue again, when tracks are listed there, same goes for the `L`mode which also prioritizes the queue), `O` stop after current track is finished, `Q` play queue then stop.
 
 ---
+
+## Troubleshooting
+
+What can go wrong, and what to do about it.
+
+| Problem | What to do |
+|---|---|
+| Windows: **`MSVCP140.dll`** or **`VCRUNTIME140.dll`** is missing | Only version 5.5.0 and older; from 5.6.0 the runtime is built in. Update Mousiki, or install the Microsoft Visual C++ Redistributable ([x64 package](https://aka.ms/vc14/vc_redist.x64.exe), or `winget install Microsoft.VCRedist.2015+.x64`). Updating Windows Terminal does not help here. |
+| Windows SmartScreen or macOS blocks the first start | The files are not signed with a purchased certificate. Windows: **More info**, then **Run anyway**. macOS: **System Settings → Privacy & Security → Open Anyway**. The macOS app needs macOS 13 or newer. |
+| `mousiki` is not found | Open a new terminal (the old one does not see the new `PATH`). Windows installer: tick *Add Mousiki to PATH*. |
+| `setup.ps1` does not run | It needs PowerShell 7 (`winget install Microsoft.PowerShell`). Scripts blocked: `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`, which holds for that window only. |
+| Scattered dots, gaps, broken frame corners | The font: see [The terminal font: braille dots](#the-terminal-font-braille-dots). |
+| Covers, video or visuals are braille or blocks, not real pictures | The terminal needs **Sixel** or **Kitty graphics**. Windows: Windows Terminal **1.22 or newer** (`winget upgrade Microsoft.WindowsTerminal` or the Microsoft Store); it draws Sixel and does **not** support Kitty graphics, whatever the version. Linux / macOS: Kitty, WezTerm, Ghostty or another terminal with one of the two. If the terminal is not recognised: `OsciImageProtocol=sixel` or `kitty` in `config.txt`. |
+| No colours at all | The environment variable `NO_COLOR` is set. |
+| Wrong colours (macOS Terminal before macOS 26, old terminals) | Set `MOUSIKI_COLORS=256`. |
+| Flicker | Use Windows Terminal, iTerm2 or Kitty. |
+| Opus and other formats, the radio or videos do not play | FFmpeg is missing. Windows: `winget install Gyan.FFmpeg`; Linux: the `ffmpeg` package; macOS: `brew install ffmpeg`. Then open a new terminal. |
+| YouTube search, streaming or download fails | An old yt-dlp is the usual reason: type `update yt-dlp` in the command line (a copy from a package manager is updated with that tool). *Sign in to confirm you're not a bot*: set **Cookies From Browser** in the settings. |
+| No sound, or the wrong device | **Settings → GENERAL → AUDIO → Choose Audio Device**; check the volume of Mousiki and of the system. |
+| The library is empty | Add the music folder in the settings (`s`), save and rescan (`SHIFT+r`). `config.txt` needs full paths or `~`; variables such as `%USERPROFILE%` are not expanded. |
+| Portable version: settings gone after an update | Keep `portable.txt` and the `data/` folder next to the launcher. |
+| A key does nothing or something else | `?` shows the keys of your system; see [Keyboard layouts](#keyboard-layouts-german-and-english). Your terminal or desktop may take a combination first. Rebind under **Settings → Reference**. |
+| The phone remote does not connect | Same network, firewall (`f` in the REMOTE APP overlay on Windows), VPN. The remote chapter has the full checklist. |
+| High CPU use, slow computer | Switch on **Low Resource Mode**. Video, MilkDrop and large pictures cost the most. |
+
+**Still stuck?** `t` opens the console log (the file is `.cache/mousiki/logs/console.log` in your user folder), and `mousiki --selftest-fetch` checks everything Mousiki downloads. Then open an issue at https://github.com/StSchwerdtfeger/mousiki-plus/issues with your system, terminal, version and the log lines (remove private paths first).
 
 ## The Help Wizard (`SHIFT+w`)
 

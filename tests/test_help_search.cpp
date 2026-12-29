@@ -86,7 +86,7 @@ TEST(wizard_toc_headings_are_not_selectable) {
     const std::vector<std::string> disk;
     wizard::handle_key(st, wizard::Key::Contents);
     wizard::render(st, 120, 40, disk);
-    for (int i = 0; i < 4; ++i) wizard::handle_key(st, wizard::Key::Down);   // 1.0 -> 1.1 -> 1.2 -> 1.3 -> (headings 2, 2.1 skipped) 2.1.1
+    for (int i = 0; i < 5; ++i) wizard::handle_key(st, wizard::Key::Down);   // 1.0 -> 1.1 -> 1.2 -> 1.3 -> 1.4 -> (headings 2, 2.1 skipped) 2.1.1
     wizard::handle_key(st, wizard::Key::Enter);
     const wizard::View v = wizard::render(st, 120, 26, disk);
     CHECK(v.title.find("2.1") != std::string::npos);

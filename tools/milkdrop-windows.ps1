@@ -76,6 +76,8 @@ $Pins = @(
        Manifest = '9f9c431fdccfbf047c258b3bb9fd428bdb203b24cb16fcabefc43813078fb062' }
 )
 $Stamp = (($Pins | ForEach-Object { "$($_.Name) $($_.Manifest)" }) -join "`n") + "`n"
+# (a change of how the DLLs are built is part of the stamp too, so that an older build is made again)
+$Stamp += "runtime static`n"
 
 function Write-Step([string]$Message) { Write-Host "==> $Message" -ForegroundColor Cyan }
 
@@ -224,7 +226,9 @@ Write-Step "Configuring projectM"
 # (--no-warn-unused-cli: Visual Studio's multi-config generator ignores CMAKE_BUILD_TYPE, single-config ones need it)
 $cfg = @('--no-warn-unused-cli', '-S', $src, '-B', $bld, '-DCMAKE_BUILD_TYPE=Release', '-DBUILD_SHARED_LIBS=ON', '-DENABLE_PLAYLIST=ON',
          '-DENABLE_SYSTEM_GLM=OFF', '-DENABLE_SYSTEM_PROJECTM_EVAL=OFF', '-DENABLE_SDL_UI=OFF', '-DBUILD_TESTING=OFF',
-         '-DBUILD_DOCS=OFF', "-DCMAKE_INSTALL_PREFIX=$inst")
+         '-DBUILD_DOCS=OFF', "-DCMAKE_INSTALL_PREFIX=$inst",
+         # the Visual C++ runtime inside the DLLs, as in mousiki.exe: no redistributable needed (MinGW ignores both)
+         '-DCMAKE_POLICY_DEFAULT_CMP0091=NEW', '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:Debug>')
 if ($Generator -ne '') { $cfg = @('-G', $Generator) + $cfg }
 Invoke-CMakeStep 'cmake configure' $cfg
 Write-Step "Building projectM (a few minutes; the output goes to $log)"

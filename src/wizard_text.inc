@@ -87,6 +87,7 @@ TABLE OF CONTENT: [[Header]]
   1.1 Getting Started: The First Basics
   1.2 Menu Map: The Organigram of the Menu Overview
   1.3 Menu Map: The Grid of All Three Players
+  1.4 Troubleshooting
 
 2 MUSIC PLAYER MODE[[Header]]
 
@@ -416,6 +417,35 @@ R"WIZ(│  └ Cover and Video Look                   │
                                    └─────────────────────────┘
 =>>> MENU GRID END
 [[New Page]]
+1.4 TROUBLESHOOTING [[Header]]
+
+START AND INSTALL: [[Header]]
+Windows: MSVCP140.dll or VCRUNTIME140.dll missing: only version 5.5.0 and older (from 5.6.0 the runtime
+  is built in). Update, or install https://aka.ms/vc14/vc_redist.x64.exe
+SmartScreen: More info, Run anyway. macOS: System Settings, Privacy & Security, Open Anyway.
+mousiki not found: open a new terminal. setup.ps1 needs PowerShell 7.
+
+PICTURES, FONT AND COLORS: [[Header]]
+Scattered dots or gaps: use the font Mousiki Mono (or CaskaydiaMono Nerd Font Mono), see THE TERMINAL
+  FONT on the welcome pages, and restart the terminal.
+No real pictures: the terminal needs Sixel or Kitty graphics. Windows Terminal 1.22 or newer draws Sixel;
+  it does not support Kitty graphics. Linux / macOS: Kitty, WezTerm, Ghostty ... If the terminal is not
+  recognised: OsciImageProtocol=sixel (or kitty) in config.txt.
+No colors: NO_COLOR is set. Wrong colors in an old terminal: MOUSIKI_COLORS=256.
+
+PLAYING AND DOWNLOADING: [[Header]]
+Opus, radio or video do not play: FFmpeg is missing (Windows: winget install Gyan.FFmpeg).
+YouTube fails: type update yt-dlp in the command line. "Sign in to confirm you're not a bot": set
+  Cookies From Browser in the settings.
+No sound: Settings, GENERAL, AUDIO, Choose Audio Device.
+Empty library: add the folder in the settings ([s]), save, rescan ([SHIFT+r]).
+
+MORE: [[Header]]
+[t] opens the console log. mousiki --selftest-fetch checks everything Mousiki downloads.
+Portable version: keep portable.txt and data/ when updating.
+Still stuck: github.com/StSchwerdtfeger/mousiki-plus/issues (system, terminal, version, log lines).
+
+[[New Page]]
 2.1.1 THE MAIN MUSIC PLAYER UI AND ITS SCREEN PANES [[Header]]
 
 MODE CHANGE:[[Header]] [SHIFT and +] (German keyboard) or ['] (English keyboard) switches to the
@@ -437,7 +467,8 @@ SEARCH, LOCAL AUDIO FILES and QUEUE can be changed via [TAB], where the [◀] is
 for the current focus. Commands that work no matter which pane is focused are [n] for next
 song in list and [b] song before current song in a list (while a LOCKED queue has titles, in
 any pane, [b] plays the previously played queue song), [r] plays the track again from
-its beginning, [p] / [SPACE] play/pause, [+/-] change
+)WIZ",
+R"WIZ(its beginning, [p] / [SPACE] play/pause, [+/-] change
 volume, [x] mute, [SHIFT+n] to toggle if either the filename or the meta data track name
 is shown in the track lists, as well as all commands that open certain overlays (such as
 the settings, oscilloscope parameter overlay etc.).
@@ -469,8 +500,7 @@ of local files will be shown again.
 
 Hitting [a] adds a song on the top of a queue. See chapter on  BUILDING A QUEUE[[Header]] 
 for more details.
-)WIZ",
-R"WIZ(
+
 Using [SHIFT+n] toggles between showing the filename / track name in the lists, [SHIFT+t]
 changes the sorting of the local audio files: folder order, file name / title A-Z,
 artist A-Z, recently added (newest files first), and - while the video mode is on - only
@@ -593,7 +623,8 @@ with a default of 180s.
 
 DIFFERENT SEARCH CAPABILITIES:[[Header]]
 [/]  open/focus the search bar. The prefix picks the source:
-
+)WIZ",
+R"WIZ(
 [/]    +  query       your local library      live, as you type
 [/v:]  +  query       your video files        live
 [/x:]  +  query       songs and videos        live
@@ -616,8 +647,7 @@ synced lyrics with a saved translation, the key has four stops: the lyrics -> La
 + translation -> Latin letters + translation -> the lyrics. The same four stops work over a running video
 (the video view of the main screen and the big video overlay, where [TAB] does the same). Transliteration
 is taken into account for the search, but does not apply to searches for the Radio station browser or other
-)WIZ",
-R"WIZ(online searches.
+online searches.
 
 RADIO:[[Header]] The radio mode has the same key: station names, the title that plays now, the lists and the
 menus switch too (the setting is shared with the music player).
@@ -744,7 +774,8 @@ QUEUE related commands, no matter the focus: [[Header]]
                 (a normal text box: caret, marking, copy/paste). It only queues them:
                 nothing is downloaded when adding; each track is fetched when it plays
 [CTRL+s]        in BULK ADD: Save ON = the played tracks stay in the download folder
-                (as every streamed track does); OFF = play only: a file that was not
+)WIZ",
+R"WIZ(                (as every streamed track does); OFF = play only: a file that was not
                 there before is deleted again after the track (and at quit)
 [CTRL+o]        in BULK ADD: Video ON = the video of each track is downloaded when it
                 plays (needs Video mode; deleted with the track when Save is OFF)
@@ -774,8 +805,7 @@ MOVING THROUGH LISTS:[[Header]]
                  [CTRL+up/down] works in the library and queue panes, the big list / queue / folder
                  overlays, the playlist editor, the history, the cheat sheet and this wizard (also in the
                  radio). [HOME] / [END] do the same, but not while a text field has the keyboard (there
-)WIZ",
-R"WIZ(                 they move the caret). Where a desktop keeps CTRL+up/down for itself, use [HOME] / [END] or
+                 they move the caret). Where a desktop keeps CTRL+up/down for itself, use [HOME] / [END] or
                  [SHIFT+up/down].
 [PgUp] / [PgDn]  the same page keys. Not every keyboard has them without FN and some terminals
                  handle FN keys badly, so [SHIFT+up/down] does the same everywhere.
@@ -854,7 +884,8 @@ Several sort options are available for the LIBRARY PANE:
 [SHIFT+a]   Show all tracks with MISSING ARTIST tag
 [SHIFT+y]   Show all tracks with MISSING YEAR tag
 [SHIFT+l]   Show all tracks with MISSING ALBUM tag
-[SHIFT+g]   Show all tracks with MISSING GENRE tag
+)WIZ",
+R"WIZ([SHIFT+g]   Show all tracks with MISSING GENRE tag
 NOTE: If [r] or [n] shows no titles, one of these filters may still be active - it
 hides all tracks that are not missing that tag. The bottom row then says
 "NOTE: [MISSING TITLE] filter active, hit [ESC] to clear filter". [ESC] clears it.
@@ -885,8 +916,7 @@ chromaprint, so meta data can be fetched even for files without any tags
 or usable file name. MusicBrainz is also involved — needed for album and year.
 
 DISCLAIMER FOR FETCHING META DATA:[[Header]]
-)WIZ",
-R"WIZ(The fetched meta data is not always correct, so definitely check first, which
+The fetched meta data is not always correct, so definitely check first, which
 is why any fetching meta data comes with a disclaimer and needs a [YES/NO]
 confirmation.
 For tracks without usable title, you can use [SHIFT+p] to play a track, so you
@@ -991,7 +1021,8 @@ then by TITLE AND ARTIST, each at least 75 % alike (typos, "(Remastered)" and th
 the words in a name do not count; the #EXTINF line, tags and file names are compared). 
 Japanese, Korean and Chinese text is also compared by its Latin spelling, so "米津玄師" 
 finds "Kenshi Yonezu". A track without any artist is taken only on a title that is at least
-90 % alike and only when exactly one library track fits. What is not found stays in the list 
+)WIZ",
+R"WIZ(90 % alike and only when exactly one library track fits. What is not found stays in the list 
 as missing; the status line counts the matches.
 
 FILTER: [c] shows only created playlists, [g] all given ones (playlist folder + imported_lists).
@@ -1026,8 +1057,7 @@ conversion goes on in the background and reports on the status line.
 WHERE THE FILES GO: [[Header]]
 Into the CONVERSION EXPORT PATH ([s] Settings[[Header]] ->> PATHS[[Header]]), by default the 
 folder conversion-export inside the download folder, in the same sub folders as the originals.
-)WIZ",
-R"WIZ(A file that already exists there is skipped. Tags and cover are copied (not to Opus).
+A file that already exists there is skipped. Tags and cover are copied (not to Opus).
 NOTE: Needs ffmpeg with libmp3lame and libopus; the installers provide it.[[Legend]]
 
 [[New Page]]
@@ -1113,7 +1143,8 @@ only. Right the folder, size, the song(s) that show it and a frame of the video.
 [DEL]        delete the video file (asked first; the song stays)
 [u]          undo the last deletions, one after the other. A deleted video waits in video_trash
              (next to config.txt) until Mousiki closes.
-
+)WIZ",
+R"WIZ(
 NO DOUBLE DOWNLOADS:[[Header]] downloaded videos are noted in history/downloaded_videos.txt. The
 same video chosen again is connected to the song again instead of being fetched twice, as long as
 its file still exists. Videos nobody uses (e.g. replaced by a re-fetch) show as video only here.
@@ -1143,8 +1174,7 @@ active line only, active word only).
 
 SWITCH LYRICS OFF: [[Header]]
 Use Lyrics Engine = false (settings tab ANIMA/VIZ) which switches the lyrics off completely: 
-)WIZ",
-R"WIZ(nothing is fetched and [,/.] skips this mode.
+nothing is fetched and [,/.] skips this mode.
 
 NO LYRICS FOUND: [[Header]]
 The setting When No Lyrics Show (tab ANIMA/VIZ) decides what is shown while the lyrics view has no
@@ -1225,7 +1255,8 @@ LYRICS NAME VARIANTS:[[Header]]
                           or artist without their Latin or without their Japanese part (Lemon (レモン)
                           becomes Lemon or レモン), and the title alone.
 [Cost:][[Legend]]                     Time only when the first search finds nothing. Settings > GENERAL >
-                          TRANSLITERATION > Lyrics Name Variants (on by default) switches it off.
+)WIZ",
+R"WIZ(                          TRANSLITERATION > Lyrics Name Variants (on by default) switches it off.
 
 WHAT A LYRICS SEARCH SENDS:[[Header]]
 [Sent:][[Legend]]                     The TITLE and the ARTIST of the track, to two lyrics services: LRCLIB
@@ -1250,8 +1281,7 @@ translations and the text itself.
                           with several, it goes on round the ends.
 [SHIFT+c:][[Legend]]                  Creates an EMPTY translation file (Manual Translation) for the
                           chosen lyrics file; [SHIFT+e] writes it.
-)WIZ",
-R"WIZ([Scrolling:][[Legend]]                [UP]/[DOWN] a line, [SHIFT+UP/DOWN] (or [SPACE]/[b]) a page, [HOME] / [END] top
+[Scrolling:][[Legend]]                [UP]/[DOWN] a line, [SHIFT+UP/DOWN] (or [SPACE]/[b]) a page, [HOME] / [END] top
                           / bottom.
 [t:][[Legend]]                        Translate overlay (service Google / MyMemory, translate into, lyrics are in);
                           [ENTER] fetches. One translation is kept per language and service: a Google and
@@ -1336,7 +1366,8 @@ ROW[[Header]]                           WHAT IT DOES[[Header]]
                               No Video Shows" set to none the cycle skips it for a track without a
                               video.
 [Include Lyrics][[Legend]]                What shows under the picture: none (the picture gets the whole
-                              field), lyrics, lyrics+transl. or transl. (the saved translation).
+)WIZ",
+R"WIZ(                              field), lyrics, lyrics+transl. or transl. (the saved translation).
                               The translation uses the last row first, then the picture shrinks.
 [Auto Video][[Legend]]                    A track with a video shows it. The next track without one follows
                               the Lyrics/Viz Default (a view / last used = the view before the
@@ -1360,8 +1391,7 @@ Off, Scanlines, CRT, VHS, LaserDisc, Interlace, Glitch, Quiet Glitch, Phosphor G
 Phosphor Amber, Thermal, Vector, Neon Edge, Neon Edge Gradient, Film, Silent Film, Technicolor, Risograph,
 Halftone, Halftone CMYK, Halftone CMYK High-Res, Dither B/W, Dither Gradient, Pixel, Gradient, Game Boy
 High-Res (+ Gradient, B/W), Game Boy Low-Res (+ Gradient, B/W), EGA 16, CGA, ZX Spectrum, Amstrad CPC,
-)WIZ",
-R"WIZ(C64, Amiga HAM, Teletext (+ High-Res), ASCII (+ High-Res). A paused video shows a still effect. Pick one in
+C64, Amiga HAM, Teletext (+ High-Res), ASCII (+ High-Res). A paused video shows a still effect. Pick one in
 the overlay, with [g] on the video view, or per track with individual video settings. [ENTER] on a Video
 Effect row (Settings, the VIDEO overlay, VIDEO OPTIONS) opens the list of all effects as one panel in
 the middle of the window; the menu it came from is not drawn while the list is open. Two columns of names
@@ -1428,7 +1458,8 @@ SETTING[[Header]]                       [WHAT IT DOES][[Header]]
 [Show Clap Loading][[Legend]]             text note / clap / none while a video loads.
 These are also rows of the VIDEO SETTINGS overlay [&] (a track without a video only lists the "Videos for
 songs" rows there; ▲ ... / ▼ ... mark more rows); in the big video overlay the Video key [&] opens them as
-a panel.
+)WIZ",
+R"WIZ(a panel.
 For a song paired with a video, VIDEO SETTINGS and VIDEO OPTIONS have one more row:
 Use mp4 audio for this track (false = the song's own audio, true = the audio of its
 video; saved for the track at once, and while it plays the audio is loaded again at the same time).
@@ -1458,8 +1489,7 @@ KEY[[Header]]                     ACTION[[Header]]
 [UP/DOWN]               effect of this track (as in its individual settings)
 [TAB]                   lyrics off / lyrics / with translation / translation only (through
                         every saved translation of READ LYRICS)
-)WIZ",
-R"WIZ([SHIFT+UP/DOWN]         layout: video / + oscilloscope / + spectrogram / + both, in a column right
+[SHIFT+UP/DOWN]         layout: video / + oscilloscope / + spectrogram / + both, in a column right
                         of the video / quartet (osci top left, MilkDrop top right, video bottom
                         left, spectrogram bottom right; when projectM is installed)
 [SHIFT+'] (the " key)   like [TAB], with the Latin letters: lyrics / Latin letters / (with a
@@ -1560,7 +1590,8 @@ A nearly mono track fades over to a phase portrait instead of a flat line.
 
 TUNING OVERLAY:[[Header]] [SHIFT+o] opens it, the picture changes live while the music plays.
 [SHIFT+i] / [SHIFT+u] switch straight to the spectrogram options / full screen.
-Scope mode       XY, YT, XY + YT (overlap), XY + YT (row), XY + YT (column)
+)WIZ",
+R"WIZ(Scope mode       XY, YT, XY + YT (overlap), XY + YT (row), XY + YT (column)
 Osci style       braille (works in any terminal) / image (pixels, needs Kitty graphics or Sixel)
 Frame rate       30 / 45 / 60 / 90 / 120 / 165 fps
 Osci music mode  for oscilloscope music: the unprocessed signal and a fixed scale
@@ -1584,8 +1615,7 @@ Oscilloscope music (e.g. Jerobeam Fenderson): Osci music mode on, Beam CRT, Deca
 Image resolution full, Image detail high -- close to osci-render. Lossless files work best.
 
 THE BIG OSCILLOSCOPE: [[Header]]
-)WIZ",
-R"WIZ([SHIFT+0] (the [=] key; German keyboard SHIFT+0) opens it over the whole screen: YT (amplitude over
+[SHIFT+0] (the [=] key; German keyboard SHIFT+0) opens it over the whole screen: YT (amplitude over
 time) on the left, XY on the right. [SHIFT+o] opens the options on top.
 [SHIFT+a] grid and frame on/off     [SHIFT+v] axis values: percent, milliseconds under YT
 [SHIFT+c] grid color (0-255)        [SHIFT+p] grid metrics: time unit, divisions, calm readouts
@@ -1672,7 +1702,8 @@ The row Preset Overlay (or [P]) opens the preset folders with the visuals beside
 [ENTER] chooses, [a] adds a favourite, [d] takes one out (the Favourites folder is on top), [f] goes to
 the Favourites folder, [/] searches every preset (fuzzy), [n] makes a folder of your own, [SHIFT+a] adds
 the preset to the Favourites or a folder, [d] on a folder asks first (ENTER / y deletes, ESC / n keeps),
-[SHIFT+u] undoes the last delete. The commands are in the border colour: row 1 on the bottom border, row
+)WIZ",
+R"WIZ([SHIFT+u] undoes the last delete. The commands are in the border colour: row 1 on the bottom border, row
 2 below the box. The Recommended folder is a hand-picked list that ships with Mousiki. Shuffle Favourites
 plays only the favourites. Its own row for the effect and [g/h] work there as well.
 
@@ -1693,8 +1724,7 @@ default settings, Set individual settings as default settings, Undo change, Use 
 this track (on / off; without any it gives the track a copy of the defaults to start from). "Set individual
 settings as default settings" writes the track's values into the default settings.
 The MilkDrop settings of a track are in this menu ([:] in the main screen or in the big video overlay).
-)WIZ",
-R"WIZ(
+
 AS THE START VIEW: [[Header]]
 Settings -> ANIMA/VIZ -> LYRICS/VIZ FIELD: Lyrics/Viz Default = milkdrop starts the field with the
 visuals, When No Lyrics Show and When No Video Shows can show them as well (video and milkdrop are offered
@@ -1800,7 +1830,8 @@ KEYS IN THE EQUALIZER: [[Header]]
 [,] / [.]  previous / next preset      [0]           set the band to 0 dB
 [SPACE]    equalizer on / off          [R]           back to Flat
 [S]        save the curve as your own preset (up to 24)
-[DEL]      delete the selected custom preset (press twice)
+)WIZ",
+R"WIZ([DEL]      delete the selected custom preset (press twice)
 
 PRESETS: [[Header]]
 Twelve presets are built in (Flat, Bass Boost, Treble Boost, Vocal, Rock, Pop, Jazz, Classical,
@@ -1833,8 +1864,7 @@ measured since you tuned in and the gain glides in over a second.
 
 REPLAYGAIN: [[Header]] an MP3 (ID3), FLAC or Ogg Vorbis file with a ReplayGain track gain tag is not measured:
 its loudness is taken from the tag (-18 LUFS minus the gain), at once and for the whole track. The album
-)WIZ",
-R"WIZ(gain is not used. Without a tag Mousiki measures the track as before.
+gain is not used. Without a tag Mousiki measures the track as before.
 
 STEREO OR MONO: [[Header]]
 Settings ->> GENERAL ->> Stereo Sound. Off folds left and right together (and halves the memory a
@@ -1954,7 +1984,8 @@ A play counts for a playlist when it was queued from a saved playlist ([ENTER] o
 row). The history keeps the newest 1000 plays one by one and folds older ones into lifetime totals
 per title, including the day and the time of day of every play, so the period and time-of-day lists
 stay exact over years. It lives in history.json, in [s] Settings[[Header]] ->> PATHS[[Header]] ->> HISTORY PATH[[Header]].
-
+)WIZ",
+R"WIZ(
 [[New Page]]
 2.7.2 SMART HISTORY LISTS [[Header]]
 
@@ -1997,8 +2028,7 @@ MOVING AND EDITING: [[Header]]
 
 SEARCHING: [[Header]]
 [/] ([SHIFT+7] on a German keyboard) searches the options of every tab by name, value, description or
-)WIZ",
-R"WIZ(key. Type a few words: the results appear while you type, the tab bar and the live preview follow the
+key. Type a few words: the results appear while you type, the tab bar and the live preview follow the
 highlighted one ([UP]/[DOWN] choose, [SHIFT+UP/DOWN] jump 5). [ENTER] goes to the tab and the row of the
 option, [ESC] clears the query and then goes back to where you were.
 
@@ -2088,7 +2118,8 @@ marquee.
 [MODES:][[Header]]
 [Playback:][[Legend]] the play mode (works like using [m] in the main player UI; [j] steps back;
                                                   all player modes have playback modes, but not all of the
-                                                  the same).
+)WIZ",
+R"WIZ(                                                  the same).
 
 [Start Mode:][[Legend]]                                       music player / radio / audiobook set the mode Mousiki
                                                   opens with.
@@ -2115,8 +2146,7 @@ marquee.
 
 [Top Pane Ratio:][[Legend]]                                   Music player and audio books: how the rows of the main
                                                   screen are shared between the top pane and the list
-)WIZ",
-R"WIZ(                                                  below it: 1:2, 1:1 (default), 3:2, 2:1 (top : bottom) or
+                                                  below it: 1:2, 1:1 (default), 3:2, 2:1 (top : bottom) or
                                                   (Keep top pane row size), as tall as the disk. Never
                                                   smaller than the disk. Multi-Viz keeps working. Does
                                                   not apply to small terminals like the default 120x34:
@@ -2188,7 +2218,8 @@ R"WIZ(                                                  below it: 1:2, 1:1 (defa
 [Crossfade:][[Legend]]                                         on = the end of a track and the start of the next one
                                                   overlap (the next track is loaded early; Gapless
                                                   Playback works as "full" while this is on).
-[Length:][[Legend]]                                            how long a fade or crossfade lasts, 1 - 20 s (default
+)WIZ",
+R"WIZ([Length:][[Legend]]                                            how long a fade or crossfade lasts, 1 - 20 s (default
                                                   4 s). A short track gets a shorter fade.
 [Curve:][[Legend]]                                             linear (default), exponential, logarithmic or
                                                   logistic (an S-curve). A crossfade keeps the loudness
@@ -2210,8 +2241,7 @@ R"WIZ(                                                  below it: 1:2, 1:1 (defa
 
 [Terminal Size:][[Legend]]                                    columns x rows (default 120 x 32, which shows 4 rows in
                                                   the list and the queue) Use [<-/->] to choose the field
-)WIZ",
-R"WIZ(                                                  or the [ Back to default ] button, where [ENTER] makes
+                                                  or the [ Back to default ] button, where [ENTER] makes
                                                   input possible / resets the value. Choosing 0 = leaves
                                                   the terminal alone, similar to setting the previous
                                                   option to true. Minimum is set to at least 100 x 28. At
@@ -2280,7 +2310,8 @@ R"WIZ(                                                  or the [ Back to default
 [Update Notice:][[Legend]]                                    a quiet once-a-day look for a newer release; a small
                                                   window, once per version ([ESC] close, [o] open the
                                                   Github release page). It also compares the installed
-                                                  yt-dlp with the newest one: a line in the console log
+)WIZ",
+R"WIZ(                                                  yt-dlp with the newest one: a line in the console log
                                                   and, when it is 14 days or more behind, a small window
                                                   once per newest release ([u] update, [o] releases).
 
@@ -2302,8 +2333,7 @@ R"WIZ(                                                  or the [ Back to default
 [Retry With Defaults:][[Legend]]                              on (default): a failed download is tried again with
                                                   yt-dlp's own clients, then without the forced format.
 [Cookies From Browser:][[Legend]]                             off (default) or a browser: yt-dlp reads its YouTube
-)WIZ",
-R"WIZ(                                                  cookies (helps against "Sign in to confirm you're not a
+                                                  cookies (helps against "Sign in to confirm you're not a
                                                   bot"). Mousiki never reads them itself.
 [Set All Back To Default:][[Legend]]                          [ENTER] resets these rows. Its description explains the
                                                   command Mousiki starts and why YouTube downloads break
@@ -2381,7 +2411,8 @@ me to adjust / extend the transliteration function in the future.
 Latin letters are switched with ["] (SHIFT+' on a US keyboard, SHIFT+2 on a German keyboard).
 
 [Latin Macrons:][[Legend]]                                    off (default) = Japanese long vowels spelled out
-                                                  (kienuyou, koohii); on = with a macron (kienuyō, kōhī).
+)WIZ",
+R"WIZ(                                                  (kienuyou, koohii); on = with a macron (kienuyō, kōhī).
 
 [Latin Wo:][[Legend]]                                         off (default) = the particle を is written "o" (koe o);
                                                   on = "wo". This option is independent of Latin Macrons.
@@ -2403,8 +2434,7 @@ Latin letters are switched with ["] (SHIFT+' on a US keyboard, SHIFT+2 on a Germ
                                                   characters are looked up on MusicBrainz in the
                                                   background; their NAME (and your IP) is sent to
                                                   musicbrainz.org, nothing else.
-)WIZ",
-R"WIZ(
+
 [Lyrics Name Variants:][[Legend]]                             on by default and adjusts the lyrics fetching function
                                                   in case of Jap./Kor./Chin. titles (especially mixed with
                                                   latin versions); also see 4.2.
@@ -2484,7 +2514,8 @@ R"WIZ(
                                                   (default).
 [Video Effect Contrast][[Legend]]                             How hard the blacks of the photographic looks are: full
                                                   / reduced (default) / low; palette looks are never
-                                                  touched; Halftone CMYK: the print's strength (100 / 70 /
+)WIZ",
+R"WIZ(                                                  touched; Halftone CMYK: the print's strength (100 / 70 /
                                                   50 %).
 [Video Dither Pattern][[Legend]]                              The dots of the dithering looks and of the 256-colour
                                                   picture (sixel): interleaved noise (default) / auto /
@@ -2503,8 +2534,7 @@ R"WIZ(
                                                   F fullscreen, T on top, ESC / Q close (needs SDL2).
 [Video Hardware Decoding][[Legend]]                            true / false: the graphics card decodes the video where
                                                   it can (next video or seek); false if a picture is
-)WIZ",
-R"WIZ(                                                  garbled. The log (t) says what decoded it.
+                                                  garbled. The log (t) says what decoded it.
 [Extra Window Bar][[Legend]] always / auto / never: the title bar of the extra windows.
                                                   auto: no bar; it comes when the mouse touches the top
                                                   edge and goes when it leaves. A click on the picture
@@ -2573,7 +2603,8 @@ R"WIZ(                                                  garbled. The log (t) say
                                                   Disk looks; in the audio book mode with the Book
                                                   Gradient Wave on). Just Cover and all previews stay as
                                                   they are; 0% = as it is.
-[Cover Brightness:][[Legend]]                                 0% .. 100% in steps of 5% (default 50%). Cover behind
+)WIZ",
+R"WIZ([Cover Brightness:][[Legend]]                                 0% .. 100% in steps of 5% (default 50%). Cover behind
                                                   Disk looks: the cover is spread over the whole
                                                   brightness range (bright like the plain disk), its dark
                                                   parts are lifted to at least this share and it is
@@ -2591,8 +2622,7 @@ R"WIZ(                                                  garbled. The log (t) say
                                                   back (0% = the plain blend, 100% = as saturated as a
                                                   straight line between the two colours). Only the colour
                                                   of the dots changes, the picture stays as it is. Also in
-)WIZ",
-R"WIZ(                                                  the VIDEO SETTINGS overlay and, for one track, in the
+                                                  the VIDEO SETTINGS overlay and, for one track, in the
                                                   Cover style overlay.
 [Cover Gradient Vividness:][[Legend]] as disk (default) or 0% .. 150% in steps of 5%. Fuller, brighter
                                                   gradient colours and dots of the disk behind the cover
@@ -2661,7 +2691,8 @@ R"WIZ(                                                  the VIDEO SETTINGS overl
 [MilkDrop Dither Pattern:][[Legend]]                          the dots of the effects that dither (Game Boy, EGA 16,
                                                   Dither B/W, Gradient) over the MilkDrop pictures: auto
                                                   or one of the patterns. Its own value, apart from Video
-                                                  Dither Pattern. Also a row of the [:] visuals overlay
+)WIZ",
+R"WIZ(                                                  Dither Pattern. Also a row of the [:] visuals overlay
                                                   (PICTURE) in the player and the radio.
 
 
@@ -2683,8 +2714,7 @@ R"WIZ(                                                  the VIDEO SETTINGS overl
                                                   ChladniDotThreshold).
 [Use Effect / Effect / Dither Pattern:][[Legend]]             on, off, auto: the video effect over the figures
                                                   (ChladniEffectOn, ChladniEffect, ChladniDither).
-)WIZ",
-R"WIZ([Window Resolution:][[Legend]]                                 800 x 600 (480 - 1280 pixels across): the size of the
+[Window Resolution:][[Legend]]                                 800 x 600 (480 - 1280 pixels across): the size of the
                                                   pictures of the Chladni window; less is lighter
                                                   (ChladniWindowResolution).
 [Braille / image:][[Legend]]                                   The two styles keep their own Grains, Line
@@ -2755,7 +2785,8 @@ R"WIZ([Window Resolution:][[Legend]]                                 800 x 600 (
 [Bars Behavior:][[Legend]]                                    a preset for the three rows below: lively, default,
                                                   smooth or slow ("custom" when you changed a value).
                                                   Classic and Hi-Fi keep their own values.
-[Bars Fluidity:][[Legend]]                                    sets the stiffness/friction of the bars moving up,
+)WIZ",
+R"WIZ([Bars Fluidity:][[Legend]]                                    sets the stiffness/friction of the bars moving up,
                                                   where a low value means the bars snap upwards instantly.
                                                   The higher the value, the softer the jump.
 [Bars Degradation (1-10):][[Legend]]                          how slow/smooth the value fades, where low values make
@@ -2775,8 +2806,7 @@ R"WIZ([Window Resolution:][[Legend]]                                 800 x 600 (
                                                   [LEFT/RIGHT] change, [r] defaults, [SHIFT+b] / [ESC]
                                                   close. In the audio book mode [SHIFT+b] sets a bookmark:
                                                   the overlay opens and closes with [SHIFT+y] there.
-)WIZ",
-R"WIZ(
+
 [PROGRESS WAVEFORM:][[Header]]
 [On/Off:][[Legend]]                                           shows or hides the braille waveform inside the progress
                                                   bar.
@@ -2873,7 +2903,8 @@ the keys use). Edit them while Mousiki is closed.
 
 [[New Page]]
 2.8.8 CONSOLE, LOGS AND STATUS MESSAGES [[Header]]
-
+)WIZ",
+R"WIZ(
 OPEN: [[Header]]
 [t] on the main screen opens the console, a read-only view with two panes. [ESC], [t] or [T] close it.
 
@@ -2908,8 +2939,7 @@ The radio player is the second of the three modes of Mousiki Plus. [SHIFT and +]
 previous one (order and used modes: Settings -> GENERAL -> MODES).
 
 PLAYER -> RADIO:[[Header]] the player is paused and kept in memory (queue, position and screen).
-)WIZ",
-R"WIZ(RADIO -> OTHER MODE:[[Header]] the radio is closed completely, so it only uses resources while you 
+RADIO -> OTHER MODE:[[Header]] the radio is closed completely, so it only uses resources while you 
 are in it. Files added to your music folders meanwhile are found after [SHIFT+r] in the player.
 [q] (or [CTRL+c]) in the radio quits the program, both modes end.
 
@@ -3020,7 +3050,8 @@ The search is fuzzy and typo tolerant; the characters - _ . / count as spaces.
 FINDING NEW STATIONS: THE RADIO BROWSER: [[Header]]
 
 [SHIFT+s] searches the public directory radio-browser.info (needs curl).
-
+)WIZ",
+R"WIZ(
 Fields:[[Legend]] 
 NAME, TAGS (comma separated, every tag has to match), COUNTRY (name or two-letter code), STATE,
 LANGUAGE, BITRATE (128 = at least 128, 64-192 = range, -192 = at most), then the RESULTS.
@@ -3065,8 +3096,7 @@ Type [p:] in the search box on the main screen. [n], [b] and [#] then surf only 
 3.3.1 TIMESHIFT [[Header]]
 
 From the moment you tune a station the radio keeps the last minutes of it in a rolling buffer on
-)WIZ",
-R"WIZ(disk, so live radio can be treated like a recording.
+disk, so live radio can be treated like a recording.
 
 KEYS: [[Header]]
 [SPACE]   pause. The station keeps arriving in the buffer; [SPACE] again resumes where you stopped
@@ -3176,7 +3206,8 @@ Gradient wave speed, Pulse wave speed and Sign gradient vividness. SEEK AND VOLU
 Volume indicator (the look of the VOLUME BAR, like in the player). Bars Style with the Hi-Fi rows, Bars
 Gradient Vividness, Bars Behavior, Bars Fluidity /
 Degradation / Viscosity. OSCI/SPECTRO SETTINGS: Use oscilloscope / Use spectrogram, Osci/sphere (osci /
-sphere / spectro / off) and the option Osci style (braille / image).
+)WIZ",
+R"WIZ(sphere / spectro / off) and the option Osci style (braille / image).
 
 [[New Page]]
 3.4.2 RADIO SETTINGS: PATHS, KEYS AND FILES [[Header]]
@@ -3206,8 +3237,7 @@ radio_config.txt   settings, colors, equalizer, oscilloscope (keys as HKey<Actio
                    MultiViz, MultiVizMain, MultiViz2, MultiViz3 (Multi-Viz: the scope block in panes),
                    GradientWaveSpeed, PulseWaveSpeed, SignBorder, SignVividness, BarsVividness,
                    ScopeVividness, SpectrogramVividness, SpectroHistory,
-)WIZ",
-R"WIZ(                   TimeshiftMinutes, StationListsPath, PresetsPath, HistoryPath, DownloadPath,
+                   TimeshiftMinutes, StationListsPath, PresetsPath, HistoryPath, DownloadPath,
                    DownloadSameAsMusicPlayer, ListSeparator, the frame characters (BoxUpperLeft,
                    BoxUpperRight, BoxLowerLeft, BoxLowerRight, BoxVertical, BoxHorizontal), the
                    spectrogram values of its own (SpectroProfile1*, SpectroLastStyle*) and the keys
@@ -3298,7 +3328,8 @@ of the book and how much of it has been heard, then sampling, format and file si
 
 MENUS FROM OTHER MODES: [[Header]] 
 The converter [SHIFT+c] works on the audio books and searches folders with [/f:]. The equalizer
-[SHIFT+e] and sleept timer [SHIFT+z] is also available in this mode. 
+)WIZ",
+R"WIZ([SHIFT+e] and sleept timer [SHIFT+z] is also available in this mode. 
 
 
 [[New Page]]
@@ -3326,8 +3357,7 @@ of the renamed chapter.Bookmarks, auto-mark, chapter marks and notes follow the 
 Publisher and year are one row: "Penguin, 2019" (a last part with four digits is the year). The narrator
 is stored as composer and narrator tag, the book title as album, the author as artist. Narrator, publisher
 and year are also written to the book's .cue file (REM NARRATOR / PUBLISHER / DATE) and read from it
-)WIZ",
-R"WIZ(first, so a WAV file keeps them too.
+first, so a WAV file keeps them too.
 
 [[New Page]]
 4.1.3 BOOKMARKS AND NOTES [[Header]]
@@ -3427,7 +3457,8 @@ resume choices work the same. Inside one file [n] / [b] jump; "next chapter" pla
 
 A book is sometimes one long file. [ALT+l] (macOS: [SHIFT+j]) opens the chapter marks of the chapter
 that plays (else the chapter under the cursor starts). The window shows where you are and the marks:
-number, time, title, length. You set them while listening:
+)WIZ",
+R"WIZ(number, time, title, length. You set them while listening:
 [m]        a mark at the point you listen at. The first mark adds the start (0:00:00, "Chapter 1"). 
            A new mark is called "Chapter N" (the standard titles are renumbered when one is inserted); 
            the title field opens with it selected:[ENTER] keeps it, typing replaces it.
@@ -3461,8 +3492,7 @@ of the new chapter).
 A running player or radio can be controlled with the same program:
   mousiki --cmd next | prev | play-pause | pause | stop | shuffle | mute | live  
                      | playback-mode | wizard | switch-mode | quit
-)WIZ",
-R"WIZ(  mousiki --cmd volume 60    mousiki --cmd volume-up    mousiki --cmd seek -30
+  mousiki --cmd volume 60    mousiki --cmd volume-up    mousiki --cmd seek -30
 
   mousiki --status           Shows what is playing right now...
   mousiki --cmd --help       Shows every command...
@@ -3549,7 +3579,8 @@ WHERE TO TYPE IT: [[Header]]
  Console      [t], then [TAB] to the 3rd       Full history of lines and replies. The log pane shows
               pane (COMMAND LINE)             what commands logged and the errors of scripts.
  Scripts      type  edit  or  /cs:             The script overlay (5.1.6): library and editor. /cs:words
-                                              lists the matching scripts in the library pane.
+)WIZ",
+R"WIZ(                                              lists the matching scripts in the library pane.
               Settings -> GENERAL -> CLI / REMOTE / UPDATES -> CLI Scripts [ENTER] opens it too.
  From outside mousiki --cli "..."             A running Mousiki does it (5.1.9).
 
@@ -3583,8 +3614,7 @@ Examples use the library of a music lover: the playlist Meow-Music with Kaneko A
 さよーならあなた; Romance sengen) and The Smashing Pumpkins (Tonight, Tonight; Cupid de Locke).
 play sayonara finds Sayōnara anata (accents do not matter). The name before the dash in the answers is
 the folder of the title (the artist folder).
-)WIZ",
-R"WIZ(
+
  Command                 What it does                          Answer, for example
  ----------------------  ------------------------------------  ----------------------------------
  play                    resume a paused title                 resumed: Romance sengen ... 00:41/..
@@ -3663,7 +3693,8 @@ seeks in beta. mousiki --query help gives the list of commands as its answer.
  wait <time>             a script waits: 5, 5s, 2m, 1h30m      wait 90s
  in <time> <command>     run a command later (up to 24 h)      in 45m pause
  timers / cancel [n|all] list / cancel timers                  cancel 2
- if <cond> <command>     only when true: playing paused        if playing volume 30
+)WIZ",
+R"WIZ( if <cond> <command>     only when true: playing paused        if playing volume 30
                          stopped muted unmuted queue-empty
                          queue-nonempty volume>50  (! = not)
  run <script>            run a script                          run night
@@ -3701,8 +3732,7 @@ hooks.cli (edit hooks) runs commands when something happens, one line each:
    on pause = in 20m volume 25
    on queue-empty = playlist 1
  Events        track-change  pause  resume  queue-empty  idle
-)WIZ",
-R"WIZ( Filled in     {title} {artist} {album} {state} {volume} {queue} {position}
+ Filled in     {title} {artist} {album} {state} {volume} {queue} {position}
                (";" and control characters are taken out of them: a title can never start a second command)
  Loops         a hook that causes its own event (on pause = play) is stopped: at most 8 runs in 10 seconds
 
@@ -3789,7 +3819,8 @@ LIMITS: [[Header]]
                               other Host is refused)
  Who may connect              only the home network; the PIN is needed for every call. Tailscale and some
                               phone hotspots use 100.64-127.x: let in only with RemoteAppSharedRange=true
-                              in config.txt (internet providers give that range to other customers too)
+)WIZ",
+R"WIZ(                              in config.txt (internet providers give that range to other customers too)
  Which commands               the restricted set of 5.1.7
 
 HOME ASSISTANT (configuration.yaml): [[Header]]
@@ -3819,8 +3850,7 @@ DISCONNECT: [[Header]] [DEL] on the service's row, [y]: the key/token is deleted
 on the site (Last.fm: Settings -> Applications; ListenBrainz: reset the token).
 
 WHEN A TRACK COUNTS: [[Header]] longer than 30 seconds, and half of it or 4 minutes were really heard (pause
-)WIZ",
-R"WIZ(and seeking do not count). It needs an artist and a title tag. Sent: artist, title, album, length, when it
+and seeking do not count). It needs an artist and a title tag. Sent: artist, title, album, length, when it
 began. Without network the scrobbles wait (up to 3000) and are sent later, 50 at a time.
 SAFE: [[Header]] the key/token lives in scrobble.json (only you can read it), never in config.txt, never in a
 log, never on a command line (curl reads it from its input); HTTPS with the certificate checked; the CLI
@@ -3970,7 +4000,8 @@ MultiViz                           false
 MultiVizMain                       0
 MultiViz2                          3
 MultiViz3                          0
-TopPaneRatio                       2
+)WIZ",
+R"WIZ(TopPaneRatio                       2
 MultiVizRatio                      0
 TopPaneWideSpectrum                false
 UseOscilloscope                    true
@@ -4018,8 +4049,7 @@ ChladniAgitation                   50
 ChladniLineWidth                   40
 ChladniGlow                        60
 ChladniAfterglow                   30
-)WIZ",
-R"WIZ(ChladniMinFreq                     55
+ChladniMinFreq                     55
 ChladniMaxFreq                     3520
 ChladniComplexity                  16
 ChladniLayout                      one plate
@@ -4172,7 +4202,8 @@ LeaveOutDeletedFiles               true
 VisualizerDegradationSpeed         8
 VisualizerViscosity                3
 VisualizerStyle                    hifi
-HifiResolution                     fine
+)WIZ",
+R"WIZ(HifiResolution                     fine
 HifiChannels                       stereo
 HifiScale                          low
 HifiFrequencyScale                 mel
@@ -4222,8 +4253,7 @@ AutoSaveC2                         (empty)
 6.4 DEFAULT VALUES: HOTKEYS [[Header]]
 
 The hotkeys as they are bound without a HKey...= line in config.txt (the word after HKey is the action).
-)WIZ",
-R"WIZ(
+
 Setting                            s
 NavigateUp                         ARROW_KEY_UP
 NavigateDown                       ARROW_KEY_DOWN

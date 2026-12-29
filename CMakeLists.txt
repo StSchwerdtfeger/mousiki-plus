@@ -7,6 +7,13 @@ if(APPLE AND NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET AND "$ENV{MACOSX_DEPLOYMENT
 endif()
 project(mousiki VERSION 5.6.0 LANGUAGES CXX C)
 
+# Windows (MSVC): the Visual C++ runtime is linked into the programs (/MT), so they start on a Windows without the "Visual C++
+# Redistributable" ("MSVCP140.dll is missing"). Must be set before the first target. tools/milkdrop-windows.ps1 does the same for the
+# projectM DLLs, and tools/check_windows_imports.py checks the result.
+if(NOT DEFINED CMAKE_MSVC_RUNTIME_LIBRARY)
+  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -497,6 +504,10 @@ if(MOUSIKI_BUILD_TESTS)
     add_test(NAME mb_gate COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/test_mb_gate.py" "${CMAKE_SOURCE_DIR}/scripts")
     add_test(NAME generated_files COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/test_generated_files.py" "${CMAKE_SOURCE_DIR}")
     add_test(NAME docs_keys COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/test_docs_keys.py" "${CMAKE_SOURCE_DIR}")
+    if(MSVC)   # the programs must start without the Visual C++ Redistributable
+      add_test(NAME windows_runtime_is_linked_in COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/check_windows_imports.py"
+               $<TARGET_FILE:mousiki> $<TARGET_FILE:fpcalc_tool>)
+    endif()
     add_test(NAME fetch_selftest_offline COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/scripts/selftest_fetch.py" --offline --only scripts,pins)
   endif()
 endif()

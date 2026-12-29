@@ -19,6 +19,7 @@
   <h2>Download</h2>
   <ul class="downloads">{{downloads}}</ul>
   <p>Portable versions, checksums and signatures are on the <a href="{{repo_url}}/releases/latest">release page</a>. To build it yourself, see the <a href="{{repo_url}}#quick-start">quick start</a>.</p>
+  <p>New here? The manual has a short <a href="manual/index.html#getting-started">getting started guide</a>. Something not working? See <a href="#troubleshooting">troubleshooting</a>.</p>
 </section>
 
 <section class="frame mode">
@@ -57,4 +58,64 @@
   <figure><img src="img/mousiki_themes.gif" alt="Mousiki Plus going through its colour themes" loading="lazy"><figcaption>Colour themes</figcaption></figure>
   <figure><img src="img/mousiki_pane_styles.gif" alt="The frames of the top pane, thin and thick borders" loading="lazy"><figcaption>Pane styles</figcaption></figure>
   <figure><img src="img/mousiki_xy_mode_osci.gif" alt="The oscilloscope in XY mode" loading="lazy"><figcaption>Oscilloscope in XY mode</figcaption></figure>
+</section>
+<section class="frame trouble" id="troubleshooting">
+  <h2>Troubleshooting</h2>
+  <details>
+    <summary>Windows: “MSVCP140.dll” or “VCRUNTIME140.dll” is missing</summary>
+    <p>This concerns version 5.5.0 and older; from 5.6.0 the runtime is built in. Update Mousiki, or install the <a href="https://aka.ms/vc14/vc_redist.x64.exe">x64 package from Microsoft</a> (or <code>winget install Microsoft.VCRedist.2015+.x64</code>) for the old version. Updating Windows Terminal does not help here.</p>
+  </details>
+  <details>
+    <summary>Windows or macOS blocks the app on first start</summary>
+    <p>The files are not signed with a purchased certificate. Windows SmartScreen: <b>More info</b>, then <b>Run anyway</b>. macOS: <b>System Settings → Privacy &amp; Security → Open Anyway</b>. You can check a download against <code>SHA256SUMS.txt</code> on the <a href="{{repo_url}}/releases/latest">release page</a>. The macOS app needs macOS 13 or newer.</p>
+  </details>
+  <details>
+    <summary>“mousiki” is not found, or setup.ps1 does not run</summary>
+    <p>Open a new terminal after installing, so that it sees the new <code>PATH</code>. In the Windows installer the task <i>Add Mousiki to PATH</i> has to be ticked.</p>
+    <p><code>setup.ps1</code> needs PowerShell 7 (<code>winget install Microsoft.PowerShell</code>). If scripts are blocked, run <code>Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass</code> first; it holds for that window only.</p>
+  </details>
+  <details>
+    <summary>Scattered dots, gaps, or broken frame corners (the font)</summary>
+    <p>The pictures are braille characters and need the font <b>Mousiki Mono</b> (or CaskaydiaMono Nerd Font Mono). Plain Cascadia Mono leaves gaps.</p>
+    <ul><li>Windows Terminal: start Mousiki through its launcher or with <code>wt -p Mousiki</code>; another profile keeps its own font.</li><li>Other terminals: choose <i>Mousiki Mono</i> in the terminal’s profile.</li><li>Restart the terminal. If the font is still missing, install it by hand from <a href="{{repo_url}}/tree/main/packaging/fonts">packaging/fonts</a>.</li><li>Still gaps: try another font size, or 100% / 200% display scaling.</li></ul>
+  </details>
+  <details>
+    <summary>No real pictures (covers, video, visuals are braille or blocks)</summary>
+    <p>Real pictures need a terminal with <b>Sixel</b> or <b>Kitty graphics</b>.</p>
+    <ul><li>Windows: use Windows Terminal <b>1.22 or newer</b> (<code>winget upgrade Microsoft.WindowsTerminal</code> or the Microsoft Store). It draws Sixel. It does <b>not</b> support Kitty graphics, whatever the version.</li><li>Linux and macOS: use Kitty (recommended on Linux), WezTerm, Ghostty or another terminal with one of the two. GNOME Terminal shows braille only.</li><li>Terminal not recognised: put <code>OsciImageProtocol=sixel</code> (or <code>kitty</code>) into <code>config.txt</code>.</li></ul>
+  </details>
+  <details>
+    <summary>No colours, wrong colours or flicker</summary>
+    <p>No colours at all: the environment variable <code>NO_COLOR</code> is set. Wrong colours in the macOS Terminal before macOS 26, or in another old terminal: set <code>MOUSIKI_COLORS=256</code>. Flicker: use Windows Terminal, iTerm2 or Kitty.</p>
+  </details>
+  <details>
+    <summary>Some files, the radio or videos do not play</summary>
+    <p>Opus and several other formats, the radio and video need <b>FFmpeg</b>. Windows: <code>winget install Gyan.FFmpeg</code>. Linux: the <code>ffmpeg</code> package of your system. macOS: <code>brew install ffmpeg</code>. Open a new terminal afterwards.</p>
+  </details>
+  <details>
+    <summary>YouTube search, streaming or download fails</summary>
+    <p>YouTube changes often, and an old yt-dlp is the usual reason. Type <code>update yt-dlp</code> in Mousiki’s command line (a copy from winget, Homebrew or apt is updated with that tool). For “Sign in to confirm you’re not a bot”, set <b>Cookies From Browser</b> in the settings.</p>
+  </details>
+  <details>
+    <summary>No sound, or sound from the wrong device</summary>
+    <p>Choose the output in <b>Settings → GENERAL → AUDIO → Choose Audio Device</b>, and check the volume of Mousiki and of the system.</p>
+  </details>
+  <details>
+    <summary>The library is empty</summary>
+    <p>Add your music folder in the settings (<code>s</code>, tab PATHS), save, then rescan with <code>SHIFT+r</code>. In <code>config.txt</code> use a full path or <code>~</code>; variables such as <code>%USERPROFILE%</code> are not expanded.</p>
+    <p>Portable version after an update: keep <code>portable.txt</code> and the <code>data/</code> folder, otherwise your settings are not found.</p>
+  </details>
+  <details>
+    <summary>A key does nothing or does something else</summary>
+    <p><code>?</code> shows the keys of your system; several symbols differ between German and English keyboards. Your terminal or desktop may take a combination first (macOS uses <code>CTRL</code> + arrows for Mission Control). Keys can be changed under <b>Settings → Reference</b>.</p>
+  </details>
+  <details>
+    <summary>The phone remote does not connect</summary>
+    <p>Phone and computer need the same network. Allow Mousiki in the firewall (<code>f</code> in the REMOTE APP overlay on Windows) and check whether a VPN blocks local connections. The manual’s remote chapter has the full checklist.</p>
+  </details>
+  <details>
+    <summary>High CPU use or a slow computer</summary>
+    <p>Switch on <b>Low Resource Mode</b> in the settings. Video, MilkDrop and large pictures cost the most.</p>
+  </details>
+  <p>Still stuck? <code>t</code> opens the console log inside Mousiki (the file is <code>.cache/mousiki/logs/console.log</code> in your user folder), and <code>mousiki --selftest-fetch</code> checks everything Mousiki downloads. Then <a href="{{repo_url}}/issues">open an issue</a> with your system, terminal, version and the log lines; remove private paths first.</p>
 </section>

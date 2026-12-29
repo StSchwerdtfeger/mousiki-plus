@@ -26,6 +26,7 @@ img { max-width: 100%; height: auto; display: block; }
 select, button { font: inherit; color: var(--text); background: #000; border: 1px solid var(--b1); border-radius: 6px; padding: 5px 10px; max-width: 100%; }
 button { cursor: pointer; }
 
+html { scroll-padding-top: 16px; }
 /* a frame of the program: the title sits in the border */
 .frame { position: relative; border: 1px solid var(--b1); border-radius: 8px; padding: 28px 20px 20px; margin: 0 0 36px; min-width: 0; }
 .frame > h2 { position: absolute; top: -.75em; left: 14px; margin: 0; padding: 0 8px; background: #000; color: var(--head); font-size: 1rem; line-height: 1.5; }
@@ -115,6 +116,13 @@ details.search li button:hover { background: #1c1c1c; }
 details.search li b { display: block; color: var(--key); font-weight: 400; }
 details.search mark { background: var(--head); color: #000; }
 .manual .found { outline: 2px solid var(--head); outline-offset: 4px; border-radius: 4px; }
+/* troubleshooting: one line for each problem, its answer behind it */
+.trouble details { border-bottom: 1px solid #303030; padding: 8px 0; }
+.trouble summary { cursor: pointer; color: var(--key); }
+.trouble details[open] summary { margin-bottom: .8em; }
+.trouble ul { padding-left: 1.2em; max-width: 68ch; } .trouble li { margin-bottom: .4em; }
+.trouble code { color: var(--list); overflow-wrap: anywhere; }
+.trouble > p { margin-top: 1em; }
 @media (max-width: 720px) {
   .features table, .features tbody, .features tr, .features td { display: block; }
   .features td:empty { display: none; }

@@ -1232,6 +1232,11 @@ def build_windows(a, ctx):
         bundle_windows_tools(stage, ctx["dl"], a)
     if not a.no_milkdrop:
         bundle_milkdrop_windows(stage, src, ctx["dl"], a)
+    # no program of Mousiki's may need the Visual C++ Redistributable (the bundled tools bring what they need themselves)
+    checker = src / "tools" / "check_windows_imports.py"
+    if checker.is_file() and have_msvc():
+        ours = [stage / "app" / "mousiki.exe", stage / "scripts" / "fpcalc.exe"] + sorted((stage / "app").glob("*projectM*.dll"))
+        run([sys.executable, checker] + [p for p in ours if p.is_file()])
     arch = "arm64" if platform.machine().lower() == "arm64" else "x64"
     ver = ctx["version"]
     outputs = []
