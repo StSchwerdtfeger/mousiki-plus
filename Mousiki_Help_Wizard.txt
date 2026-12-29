@@ -1973,6 +1973,7 @@ COLORS; GENERAL; ANIMA/VIZ; PATHS; REFERENCE; ABOUT APP ([TAB] steps through the
 
 MOVING AND EDITING: [[Header]]
 [UP]/[DOWN]  previous / next row         [<-/->]  step through the values of a row, applied at once
+[SHIFT+up/down]  a page up / down        [CTRL+up/down]  first / last row of the tab
 [ENTER]      a switch or a pick from words (true / false, a look ...): changes it, like [->]; a number, a
              colour or a path: edit it as free text
 
@@ -2815,9 +2816,10 @@ PLAYLISTS, META EDITOR, HISTORY, EQUALIZER, DOWNLOADS, LIBRARY, SYSTEM), and the
 
 HOW A KEY IS WRITTEN: [[Header]]
 As the character itself (n, T, #, +; a capital letter is SHIFT + the letter) or as a name: ENTER,
-TAB, SPACE, BACKSPACE, ARROW_KEY_UP / DOWN / LEFT / RIGHT. A combination ([ALT+L], [ALT+C], [CTRL+L],
-[CTRL+t], [CTRL+z], [CTRL+SHIFT+u], [CTRL+SHIFT+z]) is entered by pressing it. An empty field unbinds the
-command.
+TAB, SPACE, BACKSPACE, ARROW_KEY_UP / DOWN / LEFT / RIGHT. A combination is entered by pressing it.
+Only these can be bound: [ALT+L], [ALT+C], [ALT+V], [ALT+G], [ALT+W] (ALT is OPTION on a Mac), [CTRL+a],
+[CTRL+e], [CTRL+g], [CTRL+l], [CTRL+t], [CTRL+w], [CTRL+z], [CTRL+SHIFT+u], [CTRL+SHIFT+z], and the
+[°] key. An empty field unbinds the command.
 
 SAFETY: [[Header]]
 A key that is already used by another command is refused with a message naming it, so you can
@@ -3226,9 +3228,10 @@ PLAYBACK: [[Header]]
 [m]          cycles the playpack mode: on to the next chapter / repeat the chapter / stop after it. 
 [->] / [<-]  seek: 5 seconds at first, faster and faster the longer the key is held (up to minutes), 
              so a long book can be crossed quickly. [p] pause, volume, mute and the sleep timer as always.
+[SHIFT+->] / [SHIFT+<-]  seek one minute forward / back.
 
 PLAYBACK SPEED: [[Header]]
-[SHIFT+->] / [SHIFT+<-]  faster / slower in steps of 0.05, from 0.5x to 3.0x. The voice keeps its pitch
+[CTRL+->] / [CTRL+<-]    faster / slower in steps of 0.05, from 0.5x to 3.0x. The voice keeps its pitch
              (the audio is stretched in time, not played faster like a record). A small box left of the
              play mode box (right of the search bar) shows it: 1.0x, 1.25x ... It is as wide as its text.
              The speed is saved at once and is also in Settings, GENERAL, AUDIO (Playback Speed).

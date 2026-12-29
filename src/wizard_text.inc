@@ -1989,6 +1989,7 @@ COLORS; GENERAL; ANIMA/VIZ; PATHS; REFERENCE; ABOUT APP ([TAB] steps through the
 
 MOVING AND EDITING: [[Header]]
 [UP]/[DOWN]  previous / next row         [<-/->]  step through the values of a row, applied at once
+[SHIFT+up/down]  a page up / down        [CTRL+up/down]  first / last row of the tab
 [ENTER]      a switch or a pick from words (true / false, a look ...): changes it, like [->]; a number, a
              colour or a path: edit it as free text
 
@@ -1996,9 +1997,9 @@ SEARCHING: [[Header]]
 [/] ([SHIFT+7] on a German keyboard) searches the options of every tab by name, value, description or
 key. Type a few words: the results appear while you type, the tab bar and the live preview follow the
 highlighted one ([UP]/[DOWN] choose, [SHIFT+UP/DOWN] jump 5). [ENTER] goes to the tab and the row of the
-option, [ESC] clears the query and then goes back to where you were.
 )WIZ",
-R"WIZ(
+R"WIZ(option, [ESC] clears the query and then goes back to where you were.
+
 SAVING AND LEAVING: [[Header]]
 Every change is live: you see and hear it while you are still in the settings. But only [s] writes
 it to config.txt and closes. [ESC] or [q] discards. With unsaved changes the settings ask first:
@@ -2113,9 +2114,9 @@ marquee.
                                                   below it: 1:2, 1:1 (default), 3:2, 2:1 (top : bottom) or
                                                   (Keep top pane row size), as tall as the disk. Never
                                                   smaller than the disk. Multi-Viz keeps working. Does
-                                                  not apply to small terminals like the default 120x34:
 )WIZ",
-R"WIZ(                                                  there the pane stays as tall as the disk.
+R"WIZ(                                                  not apply to small terminals like the default 120x34:
+                                                  there the pane stays as tall as the disk.
 
 [Focus Highlight:][[Legend]]                                  (FocusHighlight) on = the whole frame of the pane that
                                                   has the keys takes the focus colour (FOCUS in the
@@ -2208,9 +2209,9 @@ R"WIZ(                                                  there the pane stays as 
                                                   or the [ Back to default ] button, where [ENTER] makes
                                                   input possible / resets the value. Choosing 0 = leaves
                                                   the terminal alone, similar to setting the previous
-                                                  option to true. Minimum is set to at least 100 x 28. At
 )WIZ",
-R"WIZ(                                                  the end terminal decides: xterm, GNOME Terminal, iTerm2,
+R"WIZ(                                                  option to true. Minimum is set to at least 100 x 28. At
+                                                  the end terminal decides: xterm, GNOME Terminal, iTerm2,
                                                   Terminal.app and recent Windows Terminal usually obey;
                                                   Konsole, kitty, Alacritty, tmux and tiling window
                                                   managers do not. This has only be tested on Windows
@@ -2300,9 +2301,9 @@ R"WIZ(                                                  the end terminal decides
                                                   cookies (helps against "Sign in to confirm you're not a
                                                   bot"). Mousiki never reads them itself.
 [Set All Back To Default:][[Legend]]                          [ENTER] resets these rows. Its description explains the
-                                                  command Mousiki starts and why YouTube downloads break
 )WIZ",
-R"WIZ(                                                  every few weeks (a newer yt-dlp is the usual fix).
+R"WIZ(                                                  command Mousiki starts and why YouTube downloads break
+                                                  every few weeks (a newer yt-dlp is the usual fix).
 [Update yt-dlp:][[Legend]]                                    [ENTER] updates yt-dlp now (program file: itself, pip: pip;
                                                   a package manager's copy is never touched).
 [Nightly Builds:][[Legend]]                                   on: Update yt-dlp installs the nightly build, which gets
@@ -2402,10 +2403,10 @@ Latin letters are switched with ["] (SHIFT+' on a US keyboard, SHIFT+2 on a Germ
 [Lyrics Name Variants:][[Legend]]                             on by default and adjusts the lyrics fetching function
                                                   in case of Jap./Kor./Chin. titles (especially mixed with
                                                   latin versions); also see 4.2.
-
-[Messy Library?:][[Legend]] last category of GENERAL. Library Report: shows duplicates
 )WIZ",
-R"WIZ(                                                  and per-track data of missing files, [w] writes a .txt.
+R"WIZ(
+[Messy Library?:][[Legend]] last category of GENERAL. Library Report: shows duplicates
+                                                  and per-track data of missing files, [w] writes a .txt.
                                                   Clean Up Duplicates: never by name alone (same bytes,
                                                   same video id tag, or same artist+title+length). Marked
                                                   files are only SET ASIDE after typing MOVE (undo with
@@ -2501,9 +2502,9 @@ R"WIZ(                                                  and per-track data of mi
                                                   garbled. The log (t) says what decoded it.
 [Extra Window Bar][[Legend]] always / auto / never: the title bar of the extra windows.
                                                   auto: no bar; it comes when the mouse touches the top
-                                                  edge and goes when it leaves. A click on the picture
 )WIZ",
-R"WIZ(                                                  and a drag moves the window, its edges resize it
+R"WIZ(                                                  edge and goes when it leaves. A click on the picture
+                                                  and a drag moves the window, its edges resize it
                                                   (next window you open).
 [Processing Threads][[Legend]]                                 auto / 1 - 16: threads for the video's looks, Sixel
                                                   encoding and decoder (auto = half the cores, at most 4).
@@ -2589,9 +2590,9 @@ R"WIZ(                                                  and a drag moves the win
                                                   the VIDEO SETTINGS overlay and, for one track, in the
                                                   Cover style overlay.
 [Cover Gradient Vividness:][[Legend]] as disk (default) or 0% .. 150% in steps of 5%. Fuller, brighter
-                                                  gradient colours and dots of the disk behind the cover
 )WIZ",
-R"WIZ(                                                  (not the cover's own colours). Also per track.
+R"WIZ(                                                  gradient colours and dots of the disk behind the cover
+                                                  (not the cover's own colours). Also per track.
 [Disk Gradient Vividness:][[Legend]] The same for the plain disk (no cover), 0 .. 150%; the idle
                                                   cassette follows it too (default 0%).
 [Osci/Spectro. Gradient Vivid., Bars, Vol. Bar:][[Legend]]
@@ -2681,9 +2682,9 @@ R"WIZ(                                                  (not the cover's own col
 [Window Resolution:][[Legend]]                                 800 x 600 (480 - 1280 pixels across): the size of the
                                                   pictures of the Chladni window; less is lighter
                                                   (ChladniWindowResolution).
-[Braille / image:][[Legend]]                                   The two styles keep their own Grains, Line
 )WIZ",
-R"WIZ(                                                  Width, Glow, Afterglow, Colors, Frame Rate, Dot
+R"WIZ([Braille / image:][[Legend]]                                   The two styles keep their own Grains, Line
+                                                  Width, Glow, Afterglow, Colors, Frame Rate, Dot
                                                   Threshold, Effect and Dither: the rows show the style
                                                   that is set; the Braille keys of config.txt
                                                   (ChladniBrailleGrains,
@@ -2776,9 +2777,9 @@ R"WIZ(                                                  Width, Glow, Afterglow, 
                                                   bar.
 
 [Waveform Style][[Legend]]                                    Switched between raw / smooth, same as like [w].
-[Waveform Vividness][[Legend]] 0 - 150 % (default 0 %): fuller, brighter played / remaining colours.
 )WIZ",
-R"WIZ(
+R"WIZ([Waveform Vividness][[Legend]] 0 - 150 % (default 0 %): fuller, brighter played / remaining colours.
+
 [OSCI/SPECTRO SETTINGS:][[Header]]
 [Modes Share Settings:][[Legend]]                             on = the music, radio and audio book player use the
                                                   same settings for the oscilloscope/spectrogram settings;
@@ -2840,9 +2841,10 @@ PLAYLISTS, META EDITOR, HISTORY, EQUALIZER, DOWNLOADS, LIBRARY, SYSTEM), and the
 
 HOW A KEY IS WRITTEN: [[Header]]
 As the character itself (n, T, #, +; a capital letter is SHIFT + the letter) or as a name: ENTER,
-TAB, SPACE, BACKSPACE, ARROW_KEY_UP / DOWN / LEFT / RIGHT. A combination ([ALT+L], [ALT+C], [CTRL+L],
-[CTRL+t], [CTRL+z], [CTRL+SHIFT+u], [CTRL+SHIFT+z]) is entered by pressing it. An empty field unbinds the
-command.
+TAB, SPACE, BACKSPACE, ARROW_KEY_UP / DOWN / LEFT / RIGHT. A combination is entered by pressing it.
+Only these can be bound: [ALT+L], [ALT+C], [ALT+V], [ALT+G], [ALT+W] (ALT is OPTION on a Mac), [CTRL+a],
+[CTRL+e], [CTRL+g], [CTRL+l], [CTRL+t], [CTRL+w], [CTRL+z], [CTRL+SHIFT+u], [CTRL+SHIFT+z], and the
+[°] key. An empty field unbinds the command.
 
 SAFETY: [[Header]]
 A key that is already used by another command is refused with a message naming it, so you can
@@ -2905,12 +2907,12 @@ PLAYER -> RADIO:[[Header]] the player is paused and kept in memory (queue, posit
 RADIO -> OTHER MODE:[[Header]] the radio is closed completely, so it only uses resources while you 
 are in it. Files added to your music folders meanwhile are found after [SHIFT+r] in the player.
 [q] (or [CTRL+c]) in the radio quits the program, both modes end.
-
+)WIZ",
+R"WIZ(
 WHAT THE RADIO SHARES WITH THE PLAYER: [[Header]]
 Equalizer [SHIFT+e], oscilloscope [SHIFT+o] / [SHIFT+0], spectrogram [SHIFT+i] / [SHIFT+u], spectrum bars
 [SHIFT+b], scope and spectrogram windows [)] / [(], loudness normalization [SHIFT+v] (radio: also [v]),
-)WIZ",
-R"WIZ(sleep timer [SHIFT+z], text fields, the cheat sheet [?] and this wizard [SHIFT+w] work with the same keys
+sleep timer [SHIFT+z], text fields, the cheat sheet [?] and this wizard [SHIFT+w] work with the same keys
 and overlays as described in chapters 2.5 to 2.8. Differences: the radio keeps its own equalizer curve,
 oscilloscope values and settings in radio_config.txt; the sleep timer stops the stream (no "Stop after
 current song"); the visualization field is the scope block right of the station info and [,/.] cycles
@@ -3064,11 +3066,11 @@ disk, so live radio can be treated like a recording.
 KEYS: [[Header]]
 [SPACE]   pause. The station keeps arriving in the buffer; [SPACE] again resumes where you stopped
 the square bracket keys (left / right)   back / forward 30 seconds
-                                         (German keyboard: [ALT GR+8] / [ALT GR+9])
+)WIZ",
+R"WIZ(                                         (German keyboard: [ALT GR+8] / [ALT GR+9])
 the curly bracket keys (left / right)    back 5 minutes / back to live
                                          (German keyboard: [ALT GR+7] / [ALT GR+0])
-)WIZ",
-R"WIZ(Every jump is shown for 4 seconds under the scope block, e.g. -0:30 | 2:30 behind live.
+Every jump is shown for 4 seconds under the scope block, e.g. -0:30 | 2:30 behind live.
 You can never go back before the moment you tuned in: internet radio only delivers from "now".
 Catching up with the forward key hands back to the live stream without a gap. Tuning another
 station, [x] or quitting clears the buffer.
@@ -3202,11 +3204,11 @@ radio_config.txt   settings, colors, equalizer, oscilloscope (keys as HKey<Actio
                    ScopeVividness, SpectrogramVividness, SpectroHistory,
                    TimeshiftMinutes, StationListsPath, PresetsPath, HistoryPath, DownloadPath,
                    DownloadSameAsMusicPlayer, ListSeparator, the frame characters (BoxUpperLeft,
-                   BoxUpperRight, BoxLowerLeft, BoxLowerRight, BoxVertical, BoxHorizontal), the
+)WIZ",
+R"WIZ(                   BoxUpperRight, BoxLowerLeft, BoxLowerRight, BoxVertical, BoxHorizontal), the
                    spectrogram values of its own (SpectroProfile1*, SpectroLastStyle*) and the keys
                    HKeyMute, HKeyReconnect, HKeyVolumeUp, HKeyVolumeDown, HKeySort, HKeyOsciMenu,
-)WIZ",
-R"WIZ(                   HKeyEqMenu, HKeyScopeToggle, HKeyScopeToggleBack, HKeyBack30, HKeyFwd30, HKeyBack5m
+                   HKeyEqMenu, HKeyScopeToggle, HKeyScopeToggleBack, HKeyBack30, HKeyFwd30, HKeyBack5m
                    and HKeyGoLive. The example radio_config.txt lists all of them.
 stations.txt       your station list                    presets.txt       the presets and the active one
 stationlists.txt   the saved station lists preset_names.txt the short names of the PRESETS pane
@@ -3254,9 +3256,10 @@ PLAYBACK: [[Header]]
 [m]          cycles the playpack mode: on to the next chapter / repeat the chapter / stop after it. 
 [->] / [<-]  seek: 5 seconds at first, faster and faster the longer the key is held (up to minutes), 
              so a long book can be crossed quickly. [p] pause, volume, mute and the sleep timer as always.
+[SHIFT+->] / [SHIFT+<-]  seek one minute forward / back.
 
 PLAYBACK SPEED: [[Header]]
-[SHIFT+->] / [SHIFT+<-]  faster / slower in steps of 0.05, from 0.5x to 3.0x. The voice keeps its pitch
+[CTRL+->] / [CTRL+<-]    faster / slower in steps of 0.05, from 0.5x to 3.0x. The voice keeps its pitch
              (the audio is stretched in time, not played faster like a record). A small box left of the
              play mode box (right of the search bar) shows it: 1.0x, 1.25x ... It is as wide as its text.
              The speed is saved at once and is also in Settings, GENERAL, AUDIO (Playback Speed).
@@ -3326,12 +3329,12 @@ first, so a WAV file keeps them too.
 
 THREE KINDS OF TIME STAMPS: [[Header]]
 AUTO-MARK  where you stopped; written by itself every few seconds while you listen and when you leave
-           (.cue: REM AUTOMARK). One per book.
+)WIZ",
+R"WIZ(           (.cue: REM AUTOMARK). One per book.
 BOOKMARK   a place you set on purpose with [SHIFT+b]; a book and even a chapter may carry many. They are
            numbered automatically: Bookmark 1, Bookmark 2 ... (.cue: REM BOOKMARK).
 NOTE       a bookmark with a text (SHIFT+n, below); without a title it is numbered: Note 1, Note 2 ...
-)WIZ",
-R"WIZ(
+
 The chapter with the newest bookmark is lit in the header colour with a diamond.
 [d] in the chapter pane deletes the bookmark of the chosen chapter (a small question first).
 Before the chapter changes ([n], [b], [ENTER] on another one), the mode switches or Mousiki quits, a
@@ -3458,14 +3461,14 @@ A running player or radio can be controlled with the same program:
 
   mousiki --status           Shows what is playing right now...
   mousiki --cmd --help       Shows every command...
-
+)WIZ",
+R"WIZ(
 Windows, Linux (MPRIS) and macOS (Now Playing): the system media keys and widgets already control Mousiki.
 No media keys on your keyboard? Bind ANY key combination in your system to such a line:
 
 GNOME/KDE: custom shortcut with the command   mousiki --cmd next
 i3/sway:   bindsym Ctrl+Mod1+Right exec mousiki --cmd next
-)WIZ",
-R"WIZ(Windows:   AutoHotkey   ^!Right::Run "mousiki.exe" --cmd next, , Hide
+Windows:   AutoHotkey   ^!Right::Run "mousiki.exe" --cmd next, , Hide
 macOS:     Shortcuts app (Run Shell Script) or skhd
 
 
@@ -3579,12 +3582,12 @@ the folder of the title (the artist folder).
 
  Command                 What it does                          Answer, for example
  ----------------------  ------------------------------------  ----------------------------------
- play                    resume a paused title                 resumed: Romance sengen ... 00:41/..
+)WIZ",
+R"WIZ( play                    resume a paused title                 resumed: Romance sengen ... 00:41/..
  play <words>            play the first local title that has   playing Romance sengen - Kaneko Ayano
                          all the words (any case)              (+1 more matches)
  pause                   pause, keep the position              paused: <title> <position> <volume>
-)WIZ",
-R"WIZ( stop                    same as pause (Mousiki keeps the     paused (stop pauses: the position is
+ stop                    same as pause (Mousiki keeps the     paused (stop pauses: the position is
                          position; there is no real stop)      kept, `play` resumes): ...
  play-pause              toggle                                playing: ... / paused: ...
  next / prev             next / previous title (queue first)   next: Cupid de Locke ... (was: ...)
@@ -3696,7 +3699,8 @@ hooks.cli (edit hooks) runs commands when something happens, one line each:
  Events        track-change  pause  resume  queue-empty  idle
  Filled in     {title} {artist} {album} {state} {volume} {queue} {position}
                (";" and control characters are taken out of them: a title can never start a second command)
- Loops         a hook that causes its own event (on pause = play) is stopped: at most 8 runs in 10 seconds
+)WIZ",
+R"WIZ( Loops         a hook that causes its own event (on pause = play) is stopped: at most 8 runs in 10 seconds
 
 [[New Page]]
 5.1.7 CLI: SAFETY [[Header]]
@@ -3704,8 +3708,7 @@ hooks.cli (edit hooks) runs commands when something happens, one line each:
  * No command deletes anything: scripts go to cli/deleted/, files are never removed.
  * set changes flags and numbers only (never paths, keys, the PIN).
  * Typed at the keyboard, quit / clear-queue / queue clear ask: type  yes  within 20 seconds.
-)WIZ",
-R"WIZ( * force <command> runs such a command without asking. In scripts, timers, hooks and from outside it
+ * force <command> runs such a command without asking. In scripts, timers, hooks and from outside it
    is needed, because nobody is there to confirm:  force queue clear
  * From the network (5.1.9) there is no quit, force, yes, set, alias, unalias, edit, open,
    clear-queue, queue clear, rescan, wizard, switch-mode, update. Scripts started from the network run with
@@ -3814,7 +3817,8 @@ on the site (Last.fm: Settings -> Applications; ListenBrainz: reset the token).
 WHEN A TRACK COUNTS: [[Header]] longer than 30 seconds, and half of it or 4 minutes were really heard (pause
 and seeking do not count). It needs an artist and a title tag. Sent: artist, title, album, length, when it
 began. Without network the scrobbles wait (up to 3000) and are sent later, 50 at a time.
-SAFE: [[Header]] the key/token lives in scrobble.json (only you can read it), never in config.txt, never in a
+)WIZ",
+R"WIZ(SAFE: [[Header]] the key/token lives in scrobble.json (only you can read it), never in config.txt, never in a
 log, never on a command line (curl reads it from its input); HTTPS with the certificate checked; the CLI
 and the remote app cannot reach it. Sending needs curl (Windows 10+ and macOS have it).
 
@@ -3822,8 +3826,7 @@ and the remote app cannot reach it. Sending needs curl (Windows 10+ and macOS ha
 6 DEFAULT VALUES [[Header]]
 
 What each setting is when config.txt does not mention it. Generated from the program's own defaults.
-)WIZ",
-R"WIZ(The radio (radio_config.txt) and the audio book mode (audiobook_config.txt) keep their own files.
+The radio (radio_config.txt) and the audio book mode (audiobook_config.txt) keep their own files.
 
 6.1 DEFAULT VALUES: COLORS [[Header]]
 
@@ -4016,7 +4019,8 @@ ChladniMaxFreq                     3520
 ChladniComplexity                  16
 ChladniLayout                      one plate
 ChladniColors                      gradient
-ChladniFrameRate                   30
+)WIZ",
+R"WIZ(ChladniFrameRate                   30
 ChladniDotThreshold                28
 ChladniEffect                      off
 ChladniEffectOn                    true
@@ -4027,8 +4031,7 @@ ChladniBrailleLineWidth            25
 ChladniBrailleGlow                 10
 ChladniBrailleAfterglow            25
 ChladniBrailleColors               gradient
-)WIZ",
-R"WIZ(ChladniBrailleFrameRate            30
+ChladniBrailleFrameRate            30
 ChladniBrailleDotThreshold         40
 ChladniBrailleEffect               off
 ChladniBrailleEffectOn             true
@@ -4219,7 +4222,8 @@ The hotkeys as they are bound without a HKey...= line in config.txt (the word af
 Setting                            s
 NavigateUp                         ARROW_KEY_UP
 NavigateDown                       ARROW_KEY_DOWN
-Play                               ENTER
+)WIZ",
+R"WIZ(Play                               ENTER
 PlayNextSong                       n
 PlayPreviousSong                   b
 TogglePlayPause                    p
@@ -4230,8 +4234,7 @@ SeekForward                        ARROW_KEY_RIGHT
 SeekBackward                       ARROW_KEY_LEFT
 IncreaseVolume                     +
 DecreaseVolume                     -
-)WIZ",
-R"WIZ(AddHoveringSongToQueue             a
+AddHoveringSongToQueue             a
 RemoveHoveringSongFromQueue        d
 SwitchBetweenCards                 TAB
 FilterForFolder                    f
