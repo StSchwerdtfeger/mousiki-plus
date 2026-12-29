@@ -12,9 +12,9 @@
       "url": "https://files.pythonhosted.org/packages/3b/da/9657d637bcacdbaf6a914ce504000da5639f9d945f8d3552a940f021d6c0/jaconv-0.5.0-py3-none-any.whl"
     },
     "janome": {
-      "file": "janome-0.5.2-py3-none-any.whl",
-      "sha256": "216c78e3f24ae5f25a20a5e3b4386432f4b85b3a4c367fb485dd849b866ce1eb",
-      "url": "https://files.pythonhosted.org/packages/b7/12/0866314fafc3e2a9f24ec2093b7a1524ce5df751f5447c9fd83b6650b900/janome-0.5.2-py3-none-any.whl"
+      "file": "janome-0.6.0-py3-none-any.whl",
+      "sha256": "e07d16cc193f21ee8c622e2d2b04e839bd411055461e710212de31e9a983c8c6",
+      "url": "https://files.pythonhosted.org/packages/96/76/d14c81f69a26cdab61d6401a664d254fac52edee3df2ef9986c2cbd91c9d/janome-0.6.0-py3-none-any.whl"
     },
     "pykakasi": {
       "file": "pykakasi-2.3.0-py3-none-any.whl",
