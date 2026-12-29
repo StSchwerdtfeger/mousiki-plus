@@ -705,6 +705,10 @@ private:
     void video_delete_ask(bool refetch);
     bool video_vdel_key(int key);
     bool video_full_key(int key);
+    // "," / "." in a big view: the big view of the previous / next visual of the Viz Order (app_bigview.cpp)
+    int big_view_current() const;
+    bool big_view_usable(int v) const;
+    void big_view_step(int dir);
     // The layout of the full screen video (SHIFT+UP / DOWN): video, video + oscilloscope, video + oscilloscope + spectrogram. The
     // oscilloscope / spectrogram options opened from there show (and change) the layout's own style / mode / view (Settings::vl_*);
     // layout_osci_view() / layout_spectro_view() are the shared settings with these laid over them (what the layout draws).

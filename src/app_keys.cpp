@@ -220,6 +220,14 @@ void App::handle_key(int key) {
         return;
     }
 
+    if (!last_key_was_arrow() && big_view_current() >= 0) { // "," / ".": on to the big view of the next visual
+        const bool back = key_is("HKeyToggleLyricsBack", key);
+        if (back || key_is("HKeyToggleLyrics", key)) {
+            big_view_step(back ? -1 : 1);
+            return;
+        }
+    }
+
     if (mode_ == Mode::SpectroMenu) {
         handle_spectro_menu_key(key);
         return;

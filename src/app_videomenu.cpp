@@ -1094,10 +1094,10 @@ bool App::video_full_key(int key) {
         video_track_fx_step(key == 'B' ? 1 : -1);
         return true;
     }
-    if (!arrow && (key_is("HKeyToggleLyricsBack", key) || key_is("HKeyToggleLyrics", key))) { // , / . : the previous / next preset while the visuals are shown
+    if (key == kKeyCtrlLeft || key == kKeyCtrlRight) { // CTRL+left / right: the previous / next preset while the visuals are shown
         const VFullLayout VL = vfull_layout();
         if (VL.source_md || VL.kind == 1) {
-            const bool back = key_is("HKeyToggleLyricsBack", key);
+            const bool back = key == kKeyCtrlLeft;
             if (back) Milkdrop::instance().prev_preset();
             else Milkdrop::instance().next_preset();
             status_line_ = back ? "milkdrop: the previous preset" : "milkdrop: the next preset";

@@ -861,6 +861,10 @@ A **search** always ranks by match quality, so while a query is active the sort 
 | `ALT+l` (macOS: `SHIFT+j`) | Adjust lyrics | Opens a small overlay menu for live adjustment of the lyrics timing. |
 | `k` | Karaoke overlay | Shows the lyrics of the playing track over the whole screen, karaoke style. It fetches the lyrics itself when the lyrics engine is off on the main screen (that setting is left alone). See *Karaoke overlay* below. |
 
+#### Switching between big views
+
+While a visual is open over the whole screen -- the **karaoke** lyrics, the **oscilloscope**, the **spectrogram**, the **Chladni** figures, the **video** or the **MilkDrop** visuals -- `.` / `,` open the big view of the **next / previous** visual, in the same order as the small field (**Viz Order**). Views that are switched off or cannot be shown here are skipped, and so is the **sphere**, which has no big view. The video is only in the round for a track that has a video; the audio book player has no big lyrics, video or MilkDrop view. While an options panel or a colour field is open over a big view, the keys belong to it. `ESC` closes the view that is open.
+
 #### Lyrics refetch and version control (`l`)
 
 Opens the lyrics overlay: an upper form that fetches lyrics again, and a lower list of the lyrics in use.
@@ -1207,7 +1211,7 @@ The **VIDEO SETTINGS overlay** (`&`) opens from the main screen: `↑`/`↓` cho
 
 The translation is shown in `( )` in the inactive lyrics colour, with no highlighting of its own, `SHIFT+↑` / `SHIFT+↓` change the **layout** (`VideoLayout=`): *Video*, *Video + Osci* (an oscilloscope, XY or YT, braille or image), *Video + Spectro* (a spectrogram or waterfall), *Video + Osci + Spectro* or *Quartet* (only when the MilkDrop visuals can run here, see below). The video fills the left two thirds of the screen; the oscilloscope / spectrogram sit in one column of the full height on its right: one of them alone, or both with the oscilloscope on top and the spectrogram below it. The **Quartet** splits the screen in four: the oscilloscope top left, the MilkDrop visuals top right, the video bottom left and the spectrogram bottom right. A screen that is too small shows fewer parts.
 
-**MilkDrop in the big overlay.** When projectM is installed (see [MilkDrop visuals](#milkdrop-visuals)), the video key (`v`) and the *Full Screen Video* button always open the big overlay on the **video** -- also when it was left on MilkDrop and when the small field shows the video (only a field that shows the MilkDrop visuals carries them over; for a track without a video the clapperboard shows, also with `f` Video only; with *Milkdrop When No Video* in Settings -> ANIMA/VIZ -> BIG VIDEO OVERLAY the overlay opens on the visuals for such a track instead, unless the track's own MilkDrop is *never*; `m` always wins) -- and `m` switches the big overlay between the **video** and the **MilkDrop visuals** (`VideoFullSource=video|milkdrop`; the title then says *MILKDROP*; it works for a track without a video too). With the visuals, `SHIFT+↑` / `SHIFT+↓` go through their own layouts (`VideoFullMilkDropLayout=`, kept apart from the video layouts). While the visuals are on the screen `↑` / `↓` change **their** effect (this track's own, the legend says *Effect: ...*; the video's effect stays untouched) and `,` / `.` go to the previous / next preset (the legend: `[,/.] Preset`). The legend lists the three list overlays as one entry, `[SHIFT+K/L/F] Queue/List/Folders`:
+**MilkDrop in the big overlay.** When projectM is installed (see [MilkDrop visuals](#milkdrop-visuals)), the video key (`v`) and the *Full Screen Video* button always open the big overlay on the **video** -- also when it was left on MilkDrop and when the small field shows the video (only a field that shows the MilkDrop visuals carries them over; for a track without a video the clapperboard shows, also with `f` Video only; with *Milkdrop When No Video* in Settings -> ANIMA/VIZ -> BIG VIDEO OVERLAY the overlay opens on the visuals for such a track instead, unless the track's own MilkDrop is *never*; `m` always wins) -- and `m` switches the big overlay between the **video** and the **MilkDrop visuals** (`VideoFullSource=video|milkdrop`; the title then says *MILKDROP*; it works for a track without a video too). With the visuals, `SHIFT+↑` / `SHIFT+↓` go through their own layouts (`VideoFullMilkDropLayout=`, kept apart from the video layouts). While the visuals are on the screen `↑` / `↓` change **their** effect (this track's own, the legend says *Effect: ...*; the video's effect stays untouched) and `CTRL+←` / `CTRL+→` go to the previous / next preset (the legend: `[CTRL+←→] Preset`; `,` / `.` switch the big view, see [Switching between big views](#switching-between-big-views)). The legend lists the three list overlays as one entry, `[SHIFT+K/L/F] Queue/List/Folders`:
 
 | Layout | What the screen shows |
 |---|---|
@@ -2305,7 +2309,7 @@ The list cursor behaves like the one of the local file list: the column header s
 
 The history is stored in `history.json`. A `history.json` that cannot be read is not written over: it is set aside as `history.json.corrupt` (the old data stays in it) and a new history starts. The folder is set under **Settings → PATHS → HISTORY PATH** (one folder). If the new folder already holds a `history.json` it is used, otherwise the current one is copied there.
 
-**In radio mode** the radio has its own history of channels, see [Listening history](#listening-history-h).
+**In radio mode** the radio has its own history of channels, see [Listening history](#listening-history-shifth).
 
 ### ADD SMART HISTORY TO QUEUE
 
@@ -3080,7 +3084,7 @@ The following features exist in both modes, with the same keys and the same over
 | **Text fields** | *Before you start* and the editors' chapters | Same editing keys in every field: `←/→` caret, `SHIFT+←/→` mark, `HOME/END`, `DEL` / `BACKSPACE`, `CTRL+C/X/V`. While a text field has the keyboard `CTRL+c` copies instead of quitting and `SHIFT+←/→` marks text instead of switching the preset. |
 | **Lists** | Chapter 3 | The window only moves when the cursor leaves it. A hovered row that is too long scrolls as a marquee. |
 | **Playlist-style menus** | Chapter 6 | The STATION LISTS menu is built like the playlist editor, the PRESETS menu is laid out like it. |
-| **Listening history** | Chapter 8 | The radio has its own history with channels instead of tracks (see [Listening history](#listening-history-h)). |
+| **Listening history** | Chapter 8 | The radio has its own history with channels instead of tracks (see [Listening history](#listening-history-shifth)). |
 | **Settings** | Chapter 10 | Same frame and tab strip, but its own file, `radio_config.txt` (see [Radio settings](#radio-settings)). |
 | **Cheat sheet, rebinding** | Chapter 1 and *Settings → REFERENCE* | Own list of keys, rebindable under the radio's Settings → REFERENCE. |
 
@@ -3550,7 +3554,7 @@ A book carries **three kinds of time stamps**. They all live in the book's own f
 
 | Kind | What it is | Where it is kept |
 |---|---|---|
-| **Auto-mark** | Where you stopped listening. The program writes it by itself every few seconds while a chapter plays and when you leave (change the chapter, switch the mode, quit). A book has one. | `REM AUTOMARK "Dune 01.wav" 1234.5 <date>` in the `.cue` |
+| **Auto-mark** | Where you stopped listening. The program writes it by itself every 30 seconds while a chapter plays, when you pause and when you leave (change the chapter, switch the mode, quit). A book has one. | `REM AUTOMARK "Dune 01.wav" 1234.5 <date>` in the `.cue` |
 | **Bookmark** | A place you set on purpose. A book (and a chapter) may carry **many**; they are numbered automatically: *Bookmark 1*, *Bookmark 2* … in the order they were set. | `REM BOOKMARK "Dune 01.wav" 1234.5 <date>` in the `.cue` |
 | **Note** | A bookmark **with a text** ([Bookmarks and book notes](#bookmarks-and-book-notes), below). A note works like a bookmark; if it has no title it is numbered automatically: *Note 1*, *Note 2* … | `<folder>_notes.txt` |
 

@@ -1514,7 +1514,9 @@ The visualizations, one key. The music player shows them in the field right of t
 (where the lyrics are), the radio in the scope block right of the station info.
 
 [,/.]   cycles the field: lyrics (player only), sphere, oscilloscope, spectrogram, MilkDrop, Chladni back
-        and forth
+        and forth. Over the whole screen (karaoke, oscilloscope, spectrogram, video, MilkDrop, Chladni)
+        they switch to the big view of the next / previous visual in the same order (no big sphere).
+        MilkDrop presets in the big video overlay: CTRL+LEFT / CTRL+RIGHT
 [:]     the MilkDrop visuals overlay (all three modes; the audio book keeps its own MilkDrop options)
 
 WHAT IS IN THE CYCLE: [[Header]]
@@ -3300,7 +3302,7 @@ first, so a WAV file keeps them too.
 4.1.3 BOOKMARKS AND NOTES [[Header]]
 
 THREE KINDS OF TIME STAMPS: [[Header]]
-AUTO-MARK  where you stopped; written by itself every few seconds while you listen and when you leave
+AUTO-MARK  where you stopped; written by itself every 30 seconds, on pause and when you leave
            (.cue: REM AUTOMARK). One per book.
 BOOKMARK   a place you set on purpose with [SHIFT+b]; a book and even a chapter may carry many. They are
            numbered automatically: Bookmark 1, Bookmark 2 ... (.cue: REM BOOKMARK).
