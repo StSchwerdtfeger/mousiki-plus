@@ -18,7 +18,7 @@
 
 API_AVAILABLE(macos(12.3))
 @interface MousikiWindowOutput : NSObject <SCStreamOutput, SCStreamDelegate> {
-  @public
+@public
     int width;
     int height;
     std::vector<uint8_t> rgb;
@@ -118,8 +118,8 @@ int mac_window_capture_run(unsigned long long window, int w, int h, int fps) {
             __block SCShareableContent* content = nil;
             dispatch_semaphore_t got = dispatch_semaphore_create(0);
             [SCShareableContent getShareableContentWithCompletionHandler:^(SCShareableContent* c, NSError* error) {
-              content = c;
-              dispatch_semaphore_signal(got);
+                content = c;
+                dispatch_semaphore_signal(got);
             }];
             if (dispatch_semaphore_wait(got, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC)) != 0 || !content) {
                 std::fprintf(stderr, "no access to the screen (System Settings -> Privacy & Security -> Screen Recording)\n");
@@ -147,15 +147,13 @@ int mac_window_capture_run(unsigned long long window, int w, int h, int fps) {
             sink->ended = dispatch_semaphore_create(0);
             SCStream* stream = [[SCStream alloc] initWithFilter:filter configuration:config delegate:sink];
             NSError* error = nil;
-            if (![stream addStreamOutput:sink
-                                    type:SCStreamOutputTypeScreen
-                      sampleHandlerQueue:dispatch_queue_create("mousiki.window", DISPATCH_QUEUE_SERIAL)
+            if (![stream addStreamOutput:sink type:SCStreamOutputTypeScreen sampleHandlerQueue:dispatch_queue_create("mousiki.window", DISPATCH_QUEUE_SERIAL)
                                    error:&error]) {
                 std::fprintf(stderr, "the window cannot be read\n");
                 return 1;
             }
             [stream startCaptureWithCompletionHandler:^(NSError* failed) {
-              if (failed) dispatch_semaphore_signal(sink->ended);
+                if (failed) dispatch_semaphore_signal(sink->ended);
             }];
             // until the capture stops or the window is closed (the parent ends this process when it is not wanted any more)
             while (dispatch_semaphore_wait(sink->ended, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC)) != 0) {
