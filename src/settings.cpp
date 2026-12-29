@@ -122,10 +122,15 @@ RGB ansi256_to_rgb(int idx) {
 
 // The config files are written to "<name>.tmp" first and then renamed over the real one: a crash or a power cut in the middle
 // of a save leaves the old file, never a cut-off one. (When the rename fails -- a file system without it -- it is written in place.)
-bool write_text_atomic(const fs::path& p, const std::string& text, bool binary) {
+bool write_text_atomic(const fs::path& target, const std::string& text, bool binary) {
+    std::error_code ec;
+    fs::path p = target;
+    if (fs::is_symlink(p, ec)) { // (a config.txt that is a link into a dotfile folder: the file it leads to is written, the link stays)
+        const fs::path real = fs::canonical(p, ec);
+        if (!ec) p = real;
+    }
     fs::path tmp = p;
     tmp += ".tmp";
-    std::error_code ec;
     const std::ios::openmode mode = binary ? (std::ios::trunc | std::ios::binary) : std::ios::trunc;
     // The config files hold the PIN of the remote app, the scrobbling files the session key / token and what was listened to: only their
     // owner may read them (the new file gets this before any text is in it)
@@ -3916,6 +3921,17 @@ static void migrate_legacy_colors(Settings& s) {
         *f = themes::legacy_to_palette(*f, ColorRole::Background);
 }
 
+// A config.txt that cannot be parsed is replaced by the next save: the file as it was is kept beside it first.
+static void keep_unreadable_config(const fs::path& cfg) {
+    std::error_code ec;
+    fs::path kept = cfg;
+    kept += ".unreadable";
+    fs::copy_file(cfg, kept, fs::copy_options::overwrite_existing, ec);
+    if (ec) return;
+    fs::permissions(kept, fs::perms::owner_read | fs::perms::owner_write, fs::perm_options::replace, ec); // (it may hold the PIN)
+    std::cerr << "A copy of your file is kept as " << path_utf8(kept) << "; fix it and copy it back.\n";
+}
+
 Settings load_settings() {
     fs::path cfg = config_path();
     std::error_code ec;
@@ -3939,16 +3955,12 @@ Settings load_settings() {
             s = load_from_config(cfg);
             loaded_ok = true;
         } catch (const std::exception& e) {
-            std::cerr << "mousiki: couldn't parse " << path_utf8(cfg) << " (" << e.what()
-                      << ") -- using defaults for this session. Your file on disk is\n"
-                         "unchanged; fix it and restart, or delete it to regenerate a\n"
-                         "clean one.\n";
+            std::cerr << "mousiki: couldn't parse " << path_utf8(cfg) << " (" << e.what() << ") -- using defaults for this session.\n";
+            keep_unreadable_config(cfg);
             s = Settings();
         } catch (...) {
-            std::cerr << "mousiki: couldn't parse " << path_utf8(cfg)
-                      << " -- using defaults for this session. Your file on disk is\n"
-                         "unchanged; fix it and restart, or delete it to regenerate a\n"
-                         "clean one.\n";
+            std::cerr << "mousiki: couldn't parse " << path_utf8(cfg) << " -- using defaults for this session.\n";
+            keep_unreadable_config(cfg);
             s = Settings();
         }
     } else if (fs::exists(legacy_settings_path(), ec)) {

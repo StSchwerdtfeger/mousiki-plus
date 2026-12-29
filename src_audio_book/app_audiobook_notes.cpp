@@ -423,7 +423,7 @@ std::string App::book_stamp_name(const BookStamp& s) {
     return std::string(book_stamp_type(s)) + " " + std::to_string(std::max(1, s.num));
 }
 
-// The auto-mark of the chapter that plays: every few seconds, and when one leaves (book_ask_then). Nothing is written while the
+// The auto-mark of the chapter that plays: every 30 seconds, on pause, and when one leaves (book_ask_then). Nothing is written while the
 // position does not move (paused), and not while "leave, but keep the time stamp" holds the old one back.
 void App::book_automark_tick(bool force) {
     if (!has_track_ || !current_.is_local || book_->seek_pending || load_in_progress_.load()) return;
@@ -435,7 +435,8 @@ void App::book_automark_tick(bool force) {
         book_->am_hold = false;
     }
     const auto now = std::chrono::steady_clock::now();
-    if (!force && now - book_->am_last < std::chrono::seconds(5)) return;
+    // (30 s, not 5: each write replaces the .cue, which a cloud folder uploads again. A pause writes at once.)
+    if (!force && !player_.is_paused() && now - book_->am_last < std::chrono::seconds(30)) return;
     if (file == book_->am_last_file && std::fabs(el - book_->am_last_sec) < (force ? 0.5 : 4.0)) {
         book_->am_last = now;
         return;

@@ -2,6 +2,7 @@ import json
 import os
 import ssl
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -11,6 +12,7 @@ MAX_BODY = 20_000_000   # bytes: an answer of a web service is read up to this s
 
 BETTER_LYRICS_API = "https://lyrics-api.boidu.dev/getLyrics"
 LRCLIB_API = "https://lrclib.net/api/get"
+DURATION = 0   # seconds of the playing track, 0 = unknown (set by fetch_lyrics.py): LRCLIB then picks the version of this length
 
 
 USER_AGENT = "Mousiki-Plus (+https://github.com/StSchwerdtfeger/mousiki-plus)"
@@ -269,7 +271,16 @@ def get_lrclib_lyrics(song, artist):
     No API key required.
     """
 
-    data = http_get_json(LRCLIB_API, {"track_name": song, "artist_name": artist})
+    params = {"track_name": song, "artist_name": artist}
+    data = None
+    if DURATION > 0:
+        try:
+            data = http_get_json(LRCLIB_API, dict(params, duration=DURATION))
+        except urllib.error.HTTPError as e:
+            if e.code != 404:   # 404: no version of that length
+                raise
+    if not data or not data.get("syncedLyrics"):
+        data = http_get_json(LRCLIB_API, params)
 
     if not data:
         raise RuntimeError(

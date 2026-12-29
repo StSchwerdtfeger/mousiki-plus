@@ -451,20 +451,25 @@ void App::book_cut_step() {
     }
     const SplitPart& p = job.parts[job.next];
     const fs::path out = path_from_utf8(job.dir) / path_from_utf8(p.file);
-    char t[40];
-    std::snprintf(t, sizeof t, "%.3f", p.start);
-    Args cmd = ffmpeg_copy_input(path_utf8(job.src), {"-ss", std::string(t)});
-    if (p.end >= 0) {
-        std::snprintf(t, sizeof t, "%.3f", p.end - p.start);
-        cmd.push_back("-t");
-        cmd.push_back(t);
+    if (!job.running.valid()) { // ffmpeg runs on its own thread: the screen and the sound stay alive
+        char t[40];
+        std::snprintf(t, sizeof t, "%.3f", p.start);
+        Args cmd = ffmpeg_copy_input(path_utf8(job.src), {"-ss", std::string(t)});
+        if (p.end >= 0) {
+            std::snprintf(t, sizeof t, "%.3f", p.end - p.start);
+            cmd.push_back("-t");
+            cmd.push_back(t);
+        }
+        const Args codec = ffmpeg_cut_codec(path_utf8(job.src));
+        cmd.insert(cmd.end(), codec.begin(), codec.end());
+        cmd.insert(cmd.end(), {"-metadata", "title=" + p.title});
+        cmd.insert(cmd.end(), {"-metadata", "track=" + std::to_string(job.next + 1) + "/" + std::to_string(job.parts.size())});
+        cmd.push_back(path_utf8(out));
+        job.running = std::async(std::launch::async, [cmd]() { return run_capture(cmd, true); });
+        return;
     }
-    const Args codec = ffmpeg_cut_codec(path_utf8(job.src));
-    cmd.insert(cmd.end(), codec.begin(), codec.end());
-    cmd.insert(cmd.end(), {"-metadata", "title=" + p.title});
-    cmd.insert(cmd.end(), {"-metadata", "track=" + std::to_string(job.next + 1) + "/" + std::to_string(job.parts.size())});
-    cmd.push_back(path_utf8(out));
-    const ProcResult r = run_capture(cmd, true);
+    if (job.running.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+    const ProcResult r = job.running.get();
     std::error_code ec;
     job.made.push_back(out);
     if (!r.ok() || !fs::exists(out, ec) || fs::file_size(out, ec) == 0) {

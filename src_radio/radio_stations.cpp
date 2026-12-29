@@ -111,9 +111,11 @@ static std::string g_stations_file, g_lists_file, g_presets_file;
 static void copy_if_missing(const std::string& from, const std::string& to) {
     if (to.empty() || from.empty() || from == to) return;
     std::error_code ec;
-    if (fs::exists(to, ec) || !fs::exists(from, ec)) return;
-    if (fs::path(to).has_parent_path()) fs::create_directories(fs::path(to).parent_path(), ec);
-    fs::copy_file(from, to, ec);
+    // (UTF-8 names: a plain std::string would be read in the ANSI code page on Windows, "C:\\Users\\J\xc3\xbcrgen")
+    const fs::path src = mousiki::path_from_utf8(from), dst = mousiki::path_from_utf8(to);
+    if (fs::exists(dst, ec) || !fs::exists(src, ec)) return;
+    if (dst.has_parent_path()) fs::create_directories(dst.parent_path(), ec);
+    fs::copy_file(src, dst, ec);
 }
 
 static std::string default_file(const char* name) {
@@ -129,7 +131,7 @@ static std::string alias_file_for(const std::string& stations_file) {
 std::string preset_names_path() { return alias_file_for(g_stations_file.empty() ? default_file("stations.txt") : g_stations_file); }
 
 bool save_preset_names(const std::vector<Station>& all) {
-    const fs::path p = preset_names_path();
+    const fs::path p = mousiki::path_from_utf8(preset_names_path());
     std::error_code ec;
     if (p.has_parent_path()) fs::create_directories(p.parent_path(), ec);
     std::ostringstream o;   // written in one go at the end (write_text_atomic: never a cut-off file)
@@ -140,7 +142,7 @@ bool save_preset_names(const std::vector<Station>& all) {
 }
 
 static void apply_preset_names(std::vector<Station>& v) {
-    std::ifstream in(preset_names_path());
+    std::ifstream in(mousiki::path_from_utf8(preset_names_path()));
     if (!in) return;
     std::string line;
     while (std::getline(in, line)) {
@@ -406,7 +408,7 @@ std::string station_lists_path() {
 
 std::vector<StationList> load_station_lists(const std::vector<Station>& stations) {
     std::vector<StationList> lists;
-    std::ifstream in(station_lists_path());
+    std::ifstream in(mousiki::path_from_utf8(station_lists_path()));
     if (!in) return lists;
     std::string line;
     StationList* cur = nullptr;
@@ -436,7 +438,7 @@ std::vector<StationList> load_station_lists(const std::vector<Station>& stations
 
 bool save_station_lists(const std::vector<Station>& stations, const std::vector<StationList>& lists) {
     std::error_code ec;
-    const fs::path p = station_lists_path();
+    const fs::path p = mousiki::path_from_utf8(station_lists_path());
     if (p.has_parent_path()) fs::create_directories(p.parent_path(), ec);
     std::ostringstream o;   // written in one go at the end (write_text_atomic: never a cut-off file)
     o << "# Mousiki radio station lists -- written by the STATION LISTS menu (Shift+K). [list name] followed by: url | station name\n";
@@ -454,7 +456,7 @@ bool save_station_lists(const std::vector<Station>& stations, const std::vector<
 PresetStore load_presets(const std::vector<Station>& stations) {
     PresetStore store;
     std::error_code ec;
-    const fs::path p = presets_path();
+    const fs::path p = mousiki::path_from_utf8(presets_path());
     if (fs::exists(p, ec)) {
         // The key letters in the file name the slots. A file written by this version starts with an
         // "@keys <letters>" line saying which letters it used; one without it comes from before the
@@ -532,7 +534,7 @@ PresetStore load_presets(const std::vector<Station>& stations) {
 
 bool save_presets(const std::vector<Station>& stations, const PresetStore& store) {
     std::error_code ec;
-    const fs::path p = presets_path();
+    const fs::path p = mousiki::path_from_utf8(presets_path());
     if (p.has_parent_path()) fs::create_directories(p.parent_path(), ec);
     std::ostringstream o;   // written in one go at the end (write_text_atomic: never a cut-off file)
     o << "# Mousiki radio presets -- written by the PRESETS menu (P). [preset name] followed by: key | url | station name\n";

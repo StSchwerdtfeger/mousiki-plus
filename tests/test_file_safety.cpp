@@ -7,6 +7,7 @@
 #include "path_utf8.h"
 #include "process_util.h"
 #include "radio_stations.h"
+#include "settings.h"
 #include "timeshift_store.h"
 
 #include <filesystem>
@@ -142,3 +143,14 @@ TEST(a_timeshift_buffer_that_cannot_be_written_says_so) {
     std::vector<int16_t> out(200);
     CHECK_EQ(st.read_raw(0, out.data(), 100), static_cast<size_t>(0));
 }
+
+#if !defined(_WIN32)
+TEST(saving_keeps_a_linked_config_file_a_link) {
+    const fs::path d = temp_dir("link");
+    put(d / "dotfiles.txt", "old\n");
+    fs::create_symlink(d / "dotfiles.txt", d / "config.txt");
+    CHECK(write_text_atomic(d / "config.txt", "new\n", true));
+    CHECK(fs::is_symlink(d / "config.txt"));
+    CHECK_EQ(slurp(d / "dotfiles.txt"), std::string("new\n"));
+}
+#endif

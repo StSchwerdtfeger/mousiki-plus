@@ -1982,6 +1982,25 @@ void App::book_poll() {
     }
     BookTagJob& job = book_->job;
     if (!job.active) return;
+    if (job.running.valid()) { // the ffmpeg of one file runs on its own thread: the screen and the sound stay alive
+        if (job.running.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+        const ProcResult r = job.running.get();
+        const fs::path tmp = job.running_tmp, file = job.running_file;
+        std::error_code ec;
+        if (!r.ok()) {
+            fs::remove(tmp, ec);
+            if (job.error.empty()) job.error = "ffmpeg could not write " + path_utf8(file.filename());
+        } else {
+            durable_rename(tmp, file, ec);
+            if (ec) {
+                fs::remove(tmp, ec);
+                if (job.error.empty()) job.error = "could not replace " + path_utf8(file.filename()) + " (is it playing?)";
+            } else {
+                ++job.ok;
+            }
+        }
+        return;
+    }
     if (job.next >= job.todo.size()) {
         book_finish_job(job);
         job.active = false;
@@ -2004,7 +2023,6 @@ void App::book_poll() {
         return;
     }
     const auto& [file, ch] = job.todo[job.next++];
-    std::error_code ec;
     const std::string ext = path_utf8(file.extension());
     const fs::path tmp = file.parent_path() / (path_utf8(file.stem()) + ".mousiki-tmp" + ext);
     Args cmd = ffmpeg_copy_input(path_utf8(file));
@@ -2031,19 +2049,9 @@ void App::book_poll() {
     }
     if (ch[6].first) meta("genre", ch[6].second);
     cmd.push_back(path_utf8(tmp));
-    const ProcResult r = run_capture(cmd, true);
-    if (!r.ok()) {
-        fs::remove(tmp, ec);
-        if (job.error.empty()) job.error = "ffmpeg could not write " + path_utf8(file.filename());
-    } else {
-        durable_rename(tmp, file, ec);
-        if (ec) {
-            fs::remove(tmp, ec);
-            if (job.error.empty()) job.error = "could not replace " + path_utf8(file.filename()) + " (is it playing?)";
-        } else {
-            ++job.ok;
-        }
-    }
+    job.running_tmp = tmp;
+    job.running_file = file;
+    job.running = std::async(std::launch::async, [cmd]() { return run_capture(cmd, true); });
     book_->ov_status = "saving " + std::to_string(job.next) + "/" + std::to_string(job.todo.size()) + " ...";
 }
 

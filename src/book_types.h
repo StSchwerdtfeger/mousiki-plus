@@ -9,6 +9,7 @@
 #include <vector>
 #include "book_cue.h"
 #include "book_split.h"
+#include "process_util.h"
 
 namespace mousiki {
 
@@ -30,6 +31,8 @@ struct BookTagJob {
     std::vector<std::pair<std::string, std::string>> cue_set;   // header lines to write into it (narrator, publisher, year, ...)
     bool cue_written = false;
     int renamed = 0;
+    std::future<ProcResult> running;   // the ffmpeg of the file being written, on a thread of its own
+    fs::path running_tmp, running_file;
 };
 
 // --- bookmark and notes (app_audiobook_notes.cpp) ---
@@ -61,6 +64,7 @@ struct BookCutJob {
     bool trim = false;                    // trim the blank audio at the edges of the parts to 2 s
     bool detecting = false;               // ffmpeg's silencedetect runs over the file (in `detect`)
     std::future<std::string> detect;
+    std::future<ProcResult> running;      // the ffmpeg of the part being cut, on a thread of its own
     bool waiting = false;                 // the original is being waited for (it is still in use)
     std::chrono::steady_clock::time_point wait_start{}, last_try{};
 };

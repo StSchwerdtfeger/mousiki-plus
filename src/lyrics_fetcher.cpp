@@ -485,6 +485,10 @@ LyricsResult fetch_synced_lyrics(const std::string& title, const std::string& ar
             cmd.push_back(la);
         }
     }
+    if (track_seconds > 1.0) {   // LRCLIB then picks the timings of this version of the song
+        cmd.push_back("--duration");
+        cmd.push_back(std::to_string(static_cast<int>(track_seconds + 0.5)));
+    }
     ProcResult r = run_capture(cmd, /*merge_stderr=*/false);
 
     if (r.exit_code < 0) {

@@ -31,7 +31,7 @@ R"WEB(<!doctype html>
 // The same page runs in the Android app (src: remote_app/android) and in any phone browser.
 // =====================================================================================================================
 
-const MANUAL_URL = "https://github.com/StSchwerdtfeger/mousiki-plus/blob/main/Mousiki_User_Manual/Mousiki_User_Guide.md";
+const MANUAL_URL = "https://stschwerdtfeger.github.io/mousiki-plus/manual/";
 const APP = window.MousikiApp || null;          // the Android app's bridge (absent in a browser)
 const BASE_COLS = 44, MIN_ROWS = 42, CELL_RATIO = 2.05;
 

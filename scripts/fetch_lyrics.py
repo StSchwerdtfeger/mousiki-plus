@@ -180,6 +180,13 @@ def main():
     except (AttributeError, OSError):
         pass  # Windows or restricted env -- no alarm, best-effort
 
+    # optional: --duration N (seconds)
+    if "--duration" in extra[:-1]:
+        try:
+            lrc.DURATION = max(0, int(extra[extra.index("--duration") + 1]))
+        except ValueError:
+            pass
+
     def do_fetch(song, performer):
         return lrc.get_lyrics(song, performer)
 
