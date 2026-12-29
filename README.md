@@ -3,6 +3,8 @@
 # 📻 Mousiki Plus v5.5.0 - Music (-Video), Radio and Audio Book Player 🎵 
 (Windows · Linux · macOS)  
 
+**[🌐 Website](https://stschwerdtfeger.github.io/mousiki-plus/)**  
+
 
 [![Latest installer release](https://img.shields.io/github/v/release/StSchwerdtfeger/mousiki-plus?label=latest%20installer%20release&style=for-the-badge&color=2ea44f)](https://github.com/StSchwerdtfeger/mousiki-plus/releases/latest)
 
@@ -89,6 +91,7 @@ Mousiki Plus is in its essence a terminal music player that was originally built
 <li>Album covers in place of the disk</li>
 <li>Six frame styles for the top of the screen</li>
 <li>Latin letters for Japanese / Korean / Chinese titles, tags and station names</li>
+<li>Focus Highlight: the frame of the active pane in its own colour (optional)</li>
 </ul>
 
 <br>
@@ -104,6 +107,7 @@ Mousiki Plus is in its essence a terminal music player that was originally built
 <li>Sleep timer, audio device control</li>
 <li>System media keys / MPRIS / Now Playing</li>
 <li>Scrobbling to Last.fm and ListenBrainz (opt-in, no password typed into Mousiki)</li>
+<li>Seek by one minute with <code>SHIFT+←</code> / <code>SHIFT+→</code></li>
 <li>Buffer control (8-64 MB), optional rate cap</li>
 <li>Audio conversion</li>
 </ul>
@@ -193,6 +197,7 @@ Mousiki Plus is in its essence a terminal music player that was originally built
 <li>Chladni figures: sand on a vibrating plate driven by the music (picture or braille, video effects, big view, own window)</li>
 <li>Multi-Viz: up to three visuals side by side; full screen and own windows</li>
 <li>Creator: text / microphone to oscilloscope and spectrogram</li>
+<li><b>Listen mode</b> (<code>CTRL+a</code>): the visuals follow another sound of the computer</li>
 </ul>
 
 <br>
@@ -220,6 +225,7 @@ Mousiki Plus is in its essence a terminal music player that was originally built
 <ul>
 <li>Browser view and control via QR code (PIN protected)</li>
 <li>Phone app (Android WebView .apk)</li>
+<li><code>load &lt;file&gt;</code> adds a playlist file from any folder to the queue</li>
 <li><b>Command line</b> (<code>/c:</code>) with aliases, timers, hooks and scripts; also from outside (<code>mousiki --cmd</code>) for global media keys</li>
 </ul>
 
@@ -373,7 +379,7 @@ The latest larger feature additions are the mentioned **[radio player mode](#rad
 
 ## Features at a glance
 
-Everything below is in the current version (v5.5.0) and works the same on Windows, Linux and macOS but was mainly tested on Windows, and on Linux in WSL and in a virtual machine (Ubuntu 24.04 with Kitty). The **[user manual](Mousiki_User_Manual/Mousiki_User_Guide.md)** describes every key and every setting; inside the app `?` opens the cheat sheet, `<` (German keyboard; `SHIFT+,` on an English one) a list of all menus and overlays to choose from, and `SHIFT+w` the help wizard. All pictures of this README are in the folder **[readme_images/](readme_images/)**.
+Everything below works the same on Windows, Linux and macOS but was mainly tested on Windows, and on Linux in WSL and in a virtual machine (Ubuntu 24.04 with Kitty). The **[user manual](Mousiki_User_Manual/Mousiki_User_Guide.md)** describes every key and every setting; inside the app `?` opens the cheat sheet, `<` (German keyboard; `SHIFT+,` on an English one) a list of all menus and overlays to choose from, and `SHIFT+w` the help wizard. All pictures of this README are in the folder **[readme_images/](readme_images/)**. Listen mode, the one-minute seek, Focus Highlight, ASCII High-Res and `load` are newer than release v5.5.0: they are in the source on `main` and come with the next release.
 
 ### Music player
 
@@ -384,9 +390,11 @@ Local library with fuzzy search, a command line and scripts, YouTube / SoundClou
 
 - **Local library** from as many folders as you like (MP3, FLAC, WAV, ALAC, M4A, OGG, OPUS, AAC, tracker modules, console and C64 music ...), sorted by folder, title, artist or length, with **fuzzy search** over file names and tags (shared between up to 4 threads in a big library; the tags of MP3, FLAC, Ogg / Opus, M4A and WAV files are read in the program, without an `ffprobe` process per file) (`/` and the prefixes `/a:` album, `/r:` artist ...). **Library filters** (`SHIFT+t`; made with the `filter` command, e.g. `filter save mellow genre:jazz,blues,soul -live`) narrow the list by artist, title, album, **genre**, year, folder, file type or path; commas mean "any of them". A plain search never looks at the genre.
 - **Online:** search, stream and **download** from YouTube, SoundCloud and Bandcamp (yt-dlp), whole YouTube playlists in one go (bulk add), with a shared download archive.
+- **Seek** with `←` / `→` (faster the longer the key is held), or jump exactly **one minute** with `SHIFT+←` / `SHIFT+→`.
 - **Queue** with lock, undo and "save as playlist", big list / folder / queue overlays (the queue overlay has its own search bar), play modes list, repeat, shuffle, stop and queue-then-stop, and a shuffle-next key.
 - **Meta data panel** with the spinning braille disk, waveform progress bar, spectrum bars and the dummy buttons of the original design; meta data can be fetched via AcoustID / MusicBrainz.
 - **Album covers** in the disk's place or behind the disk; they can also be fetched via MusicBrainz / the Cover Art Archive.
+- **`load <file>`** (command line) adds the titles of a playlist file (`.m3u`, `.m3u8`, `.pls`, `.txt`) from any folder to the queue; nothing is saved to your playlists.
 - **`/c:` turns the search bar into a command line (the library pane shows the history and replies)** for Mousiki (`next`, `volume 60`, `play <words>`, `queue <words>`, `status` ...), can also be found in the bottom pane of the console/log/status message overlay (`t`); `CTRL+RIGHT` completes; a **script overlay** (library + editor, `open scripts`, `/cs:` searches the scripts); chains with `;`, timers (`in 45m pause`), aliases, scripts (`<config>/cli/*.cli`, `startup.cli`), `set`/`get`; **every command answers with what happened** (`paused: Tonight, Tonight - The Smashing Pumpkins  01:23/04:14  vol 60%`), **event hooks** (`hooks.cli`: `on track-change = ...`), the radio has its own command line (`tune`, `stations`, `live`, aliases, `set`, hooks ...) with the same `c:` / `cs:` search-bar line, script overlay and a console on `SHIFT+c`; from outside `mousiki --query get volume`, `--cli`, `--run`, `--status --json` and, with `RemoteAppCli=true`, an **HTTP endpoint** (`/api/cli`, PIN, restricted command set) for Home Assistant.
 
 <table>
@@ -396,7 +404,7 @@ Local library with fuzzy search, a command line and scripts, YouTube / SoundClou
 
 - **Video mode** (`&`, else `SHIFT+y`): video files (mp4, mkv, webm ...) join the library, and the field shows a track's video with the current lyric line under it. A sound file can be paired with a video (same name, by hand with *Manually Couple Local Files* (`[ Video Option ]` in the meta editor), or downloaded); **Search YT** (`/yv:`) finds and previews videos on YouTube, and **Fetch Videos** (`ALT+v`) downloads the chosen ones for the songs that have none. Needs ffmpeg and yt-dlp.
 
-The picture (it also applies to MilkDrop visuals) can get a **retro look** via Effects (*Effect* in the VIDEO SETTINGS overlay, *Video Effect* in Settings → ANIMA/VIZ, per track in Style Option, `g`/`h` steps through them in the main UI). Current Effects are: Scanlines, CRT, VHS, LaserDisc, Interlace, Glitch, Phosphor Green (also a *Glow* version) / Amber, Thermal, Vector, Neon Edge, Film, Silent Film, Technicolor, Risograph, Halftone (also in CMYK, also a fine High-Res version), Dither (B/W and Gradient), Pixel, Game Boy, EGA 16, CGA, ZX Spectrum, Amstrad CPC, C64, Amiga HAM, Teletext (+ High-Res), ASCII and more...
+The picture (it also applies to MilkDrop visuals) can get a **retro look** via Effects (*Effect* in the VIDEO SETTINGS overlay, *Video Effect* in Settings → ANIMA/VIZ, per track in Style Option, `g`/`h` steps through them in the main UI). Current Effects are: Scanlines, CRT, VHS, LaserDisc, Interlace, Glitch, Phosphor Green (also a *Glow* version) / Amber, Thermal, Vector, Neon Edge, Film, Silent Film, Technicolor, Risograph, Halftone (also in CMYK, also a fine High-Res version), Dither (B/W and Gradient), Pixel, Game Boy, EGA 16, CGA, ZX Spectrum, Amstrad CPC, C64, Amiga HAM, Teletext (+ High-Res), ASCII (+ High-Res) and more...
 
 **Frame rate and timing:** *Video Frame Rate* (Settings and the VIDEO SETTINGS overlay) decodes at 25 pictures a second (the default) or at the video's own rate up to 60 (smoother; up to 2.4 times the work). Every picture is shown at its due moment against the sound's clock, and a slow terminal (Sixel) no longer holds up the program: pictures go out from a writer thread, always the newest one the terminal can take.
 
@@ -422,6 +430,7 @@ XY / YT oscilloscope (also as oscilloscope music), Hi-Fi spectrum bars, 2D and 3
 </table>
 
 - **Oscilloscope** in braille or as a real picture (Kitty / Sixel terminals): XY, YT and both together, a CRT beam with afterglow for **oscilloscope music**, grid, metrics and many tuning rows (`SHIFT+o`); full screen (`=`) and its own window (`)`).
+- **Listen** (`CTRL+a`, music player): spectrum bars, sphere, oscilloscope, spectrogram, MilkDrop and Chladni figures follow another sound: everything the computer plays (Windows; Linux with PulseAudio / PipeWire; macOS with a virtual device such as BlackHole), one program's window (Windows 10 version 2004 or newer) or a recording device such as a microphone or line in.
 - **Creator** (`^`): turns a text into sound – **oscilloscope music** that draws the text on the XY scope, or a **spectrogram sound** that plays it as notes of a musical scale (so it always sounds pleasant) – saved as a WAV, played in a looping full-screen preview, and listed under *Created files* to open again. The folder with creations is excluded from the library scan, since at the oscilloscope version don't sound pleasant :D A second mode shows your **microphone live** (spectrogram or oscilloscope XY / YT, grid optional) and records it with `ENTER`.
 - **Hi-Fi spectrum bars**: *Bars Style* = Hi-Fi turns the bars under the meta data into a Winamp-like **stereo** analyzer in braille dots, without gaps and at the frame rate of the program. Resolution (fine/rough), channels (stereo/mono) and colour (gradient/corresponding to the spectrogram) are options.
 - **Spectrogram** in the field, over the whole screen (`SHIFT+u`) and in its own window (`(`), with its own options (`SHIFT+i`). Its *View* row switches to a **waterfall**: a stack of outlined, colour-filled spectra, the newest in front. Spectrogram and waterfall, image and braille, each keep their own values (colours, scale, gain ...). Its memory follows the picture (about 11 MB at the default 30 s span, allocated only once sound reaches it); *Keep Spectrogram History* = false analyses only while one is shown and gives the memory back after ten seconds.
@@ -540,6 +549,7 @@ Books and chapters (also M4B), covers, auto-marks, bookmarks and notes, chapter 
 The audio book player is the third mode, switched to with the same key as to the other modes (`SHIFT` and `+`; `SHIFT` and `-` goes back). **Settings → GENERAL → MODES** switches modes off (one always stays on) and changes their order; **Settings → PATHS → AUDIO BOOK PATH** is the folder of your books (shown in every mode). Files/folders placed there won't show up in the music player mode...
 
 - **Books and chapters:** the left pane of the audio book player lists only the books (folders), the right pane takes the place of the queue and lists the chapters of the open book. `n` / `b` and the end of a chapter walk the chapters.
+- **Seek and speed:** `SHIFT+←` / `SHIFT+→` jump one minute, `CTRL+←` / `CTRL+→` change the playback speed (0.5x to 3.0x, the voice keeps its pitch).
 - **Book covers or a default image as placeholder** take the place of the disk (a grey version of a colour picture): where the terminal speaks Kitty graphics or Sixel (Windows Terminal 1.22+, Kitty, WezTerm ...) a real transparent pixel image of the book cover or a default image at full resolution will be shown (a terminal without them gets braille dots; Settings → GENERAL → *Book Cover* (`BookCover`) shows the cover image from the book's folder, scaled to fit and centred, with a colour wave or, with *Gradient Wave* off, in its own colours). Original default placeholder image by Kamara Rahmat (iyaniyan) from Unsplash (https://unsplash.com/de/grafiken/young-woman-reading-a-blue-book-on-a-blanket-outdoors-brNfZ1TdBN0).
 - **Time stamps:** three kinds are available - the **auto-mark** (written by itself every few seconds while you listen and when you leave: `REM AUTOMARK`), any number of manually set **bookmarks** (`SHIFT+b`, numbered Bookmark 1, 2) and **notes** (bookmarks with a text note of your choice). 
 - **Book notes:** `SHIFT+n` writes a note at the current time (title, then the text, in the field of the visualizations), `SHIFT+s` saves it to `<book folder>/<folder>_notes.txt`; `SHIFT+l` opens all notes in a big overlay (list left, the note right; `t` edits and `n` writes a note right there), `SHIFT+p` plays from a note, `SHIFT+e` / `SHIFT+i` export / import. A note appears in the field when playback passes it. 
@@ -561,7 +571,7 @@ The audio book player is the third mode, switched to with the same key as to the
 <details>
 <summary>Details and screenshots</summary>
 
-Mousiki comes with 32 colour themes, and you can make, edit, export and import your own (Settings → COLORS: CHOOSE THEME, CREATE THEME, `SHIFT+e` / `SHIFT+i`). `SHIFT+p` in the theme list shows a still copy of the main screen in the highlighted theme. The built-in themes use fixed colours, so they look the same in every terminal and colour scheme. Some of them:
+Mousiki comes with 32 colour themes, and you can make, edit, export and import your own (Settings → COLORS: CHOOSE THEME, CREATE THEME, `SHIFT+e` / `SHIFT+i`). With **Focus Highlight** (Settings, PANE FOCUS; off by default) the whole frame of the pane that has the keys takes the focus colour. `SHIFT+p` in the theme list shows a still copy of the main screen in the highlighted theme. The built-in themes use fixed colours, so they look the same in every terminal and colour scheme. Some of them:
 
 <table>
 <tr><td align="center" valign="bottom"><b>SeriousMeowerShell (Default)</b></td><td align="center" valign="bottom"><b>MeowerShell</b></td><td align="center" valign="bottom"><b>Vaporwave</b></td></tr>
