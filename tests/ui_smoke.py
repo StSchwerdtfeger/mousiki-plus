@@ -8359,6 +8359,9 @@ def listen_focus_seek(binary, root, scripts):
 
 def listen_window(binary, root, scripts):
     """CTRL+a lists a window: listening to it shows its picture in the field, full screen with v, and another visual with "."."""
+    if shutil.which("ffmpeg") is None:   # (the stand-in window of MOUSIKI_FAKE_WINDOW is drawn by FFmpeg)
+        print("  skipped: listen window (ffmpeg is not installed on this machine)")
+        return
     home = os.path.join(root, "lw_home")
     lib = os.path.join(root, "lw_music")
     os.makedirs(os.path.join(home, ".config", "mousiki"))
@@ -8406,9 +8409,8 @@ def listen_window(binary, root, scripts):
 
 def listen_window_x11(binary, root, scripts):
     """Linux: a real X11 window (on a virtual display) is listed, its picture shows in the field, and closing it says so."""
-    import shutil
-    if not sys.platform.startswith("linux") or not (shutil.which("Xvfb") and shutil.which("ico")):
-        print("  SKIP: listen window x11: needs Linux with Xvfb and ico (x11-apps)")
+    if not sys.platform.startswith("linux") or not all(shutil.which(p) for p in ("Xvfb", "ico", "ffmpeg")):
+        print("  SKIP: listen window x11: needs Linux with Xvfb, ico (x11-apps) and ffmpeg")
         return
     home = os.path.join(root, "lx_home")
     lib = os.path.join(root, "lx_music")
