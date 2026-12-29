@@ -1646,7 +1646,7 @@ switching
 View or Style in [SHIFT+i] brings that look's values in. Each view also remembers its own style: braille
 for the spectrogram does not make the waterfall braille, and a view never opened starts as an image with
 defaults.
-In the window: [F] or [F11] switches to fullscreen, [T] always on top, [ESC] or [Q] close.
+In the window: [F] or [F11] switches to fullscreen, [T] always on top (on from the start), [ESC] or [Q] close.
 The MilkDrop window gets finished pictures instead of audio: the engine stays in the player, so presets,
 [:] and the preset overlay work as usual; the terminal shows a note meanwhile.
 Each window is a separate process that gets the audio through a pipe, so a graphics driver
@@ -1907,16 +1907,22 @@ OPEN:[[Header]] [CTRL+a] in the music player (rebindable: Settings, REFERENCE; i
 is their own key: press it twice or choose another). config.txt: HKeyListen.
 
 All                      everything this computer plays
-Window                   one program's sound, picked by its window (Windows 10 version 2004 or newer)
+Window                   the window's picture and sound (see below)
 Input                    a recording device: microphone, line in, a virtual cable
 
 [ENTER] listens, [r] reads the list again, [ESC] closes. While listening, spectrum bars, sphere,
 oscilloscope, spectrogram, MilkDrop and Chladni figures follow that sound; [.] / [,] pick the visual.
-Your track is paused and lyrics and video are off. [CTRL+a] again and OFF returns to the track;
+Your track is paused and its lyrics and video are off. [CTRL+a] again and OFF returns to the track;
 starting a track (or [p]) ends listening too.
 
-Linux needs PulseAudio or PipeWire (their "Monitor of" device carries the output); one window alone is
-not offered there. macOS cannot record its own output: install a virtual device such as BlackHole.
+A Window row also shows that window's picture in the field: [v] full screen,
+[CTRL+e] in its own window; the Video Effect of the settings applies. A browser shows one tab per window; a minimised window stands
+still; protected streams usually stay black.
+
+Windows: the sound is the program's; the picture needs FFmpeg 8.1 or newer. Linux (X11) and macOS: the
+sound is that of everything the computer plays. macOS asks for the Screen Recording permission.
+
+Linux needs PulseAudio or PipeWire (their "Monitor of" device carries the output). macOS cannot record its own output: install a virtual device such as BlackHole.
 
 [[New Page]]
 2.6.5 AUDIO DEVICE [[Header]]
@@ -3490,7 +3496,14 @@ or let it find Mousiki in the network.
 PHONE BROWSER: [[Header]] open the address and enter the PIN.
 The phone shows the disk, the meta data, the progress bar, the dummy buttons (working: seek,
 play/pause) and boxes for prev, random, next, volume, mute, playback mode, LISTS and manual --
-drawn by Mousiki in the colours of your theme. In the radio: the ON AIR sign, the station,
+drawn by Mousiki in the colours of your theme.
+
+VISUALS: [[Header]] tap the RIGHT side of the disk for the next view, the LEFT side for the one before
+(middle: play/pause). Sphere, oscilloscope, spectrogram, lyrics, video, MilkDrop, Chladni -- the small
+field on the computer changes with it. Past the last one the disk is back. Video and MilkDrop go as
+small pictures to keep the traffic low. Player only; needs the Viz/Lyrics Field.
+
+In the radio: the ON AIR sign, the station,
 prev/next station, pause, live, stop.
 
 LISTS (player): on top the local list (tap a title: it plays), below the saved playlists (tap one: its
@@ -3643,6 +3656,7 @@ seeks in beta. mousiki --query help gives the list of commands as its answer.
  rescan                  read the music folders again          scanning the music folders
  window <which> [on|off]  extra windows: scope spectro milkdrop  window all
                          chladni video, or all at once          scope opened, chladni opened ...
+ info                    version, system, programs       (mousiki --info: without Mousiki)
  library-check           open the Messy Library? report        checking the library (Messy Library?)
  update / update yt-dlp  compare / update yt-dlp (scripts:     comparing yt-dlp ... (the answer
                          force update yt-dlp; the radio: typed) follows in the status line, the log)

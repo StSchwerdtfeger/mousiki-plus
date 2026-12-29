@@ -2,6 +2,7 @@
 // -- chains with ';', `wait`, `in`, `if`, `run` of scripts from <config>/cli, `-` before a command to go on after an error -- with the
 // radio's own commands (tune, stations, live ...). Every command answers with what happened. Typed lines are not a thing here (no command
 // line pane): everything comes from outside, so there is no `yes` / `force`; `quit` is refused (`mousiki --cmd quit` does it).
+#include "sys_info.h"
 #include "radio_app.h"
 
 #include "cli_core.h"
@@ -282,7 +283,7 @@ const std::vector<std::pair<const char*, RadioApp::RadioCliHandler>>& RadioApp::
         {"update", &RadioApp::cli_cmd_update},     {"wait", &RadioApp::cli_cmd_wait},       {"in", &RadioApp::cli_cmd_in},
         {"timers", &RadioApp::cli_cmd_timers},     {"cancel", &RadioApp::cli_cmd_cancel},   {"if", &RadioApp::cli_cmd_if},
         {"run", &RadioApp::cli_cmd_run},           {"scripts", &RadioApp::cli_cmd_scripts}, {"get", &RadioApp::cli_cmd_get},
-        {"stations", &RadioApp::cli_cmd_stations}, {"tune", &RadioApp::cli_cmd_stations},
+        {"stations", &RadioApp::cli_cmd_stations}, {"tune", &RadioApp::cli_cmd_stations},   {"info", &RadioApp::cli_cmd_info},
     };
     return kHandlers;
 }
@@ -630,6 +631,12 @@ std::string RadioApp::cli_cmd_scripts(RadioCliCall& /*call*/) {
     std::string r;
     for (const std::string& s : n) r += (r.empty() ? "" : "  ") + s;
     return r;
+}
+
+std::string RadioApp::cli_cmd_info(RadioCliCall& /*call*/) {
+    std::string text = mousiki::system_info_text({{"mode", "radio"}});
+    while (!text.empty() && text.back() == '\n') text.pop_back();
+    return text;
 }
 
 std::string RadioApp::cli_cmd_get(RadioCliCall& call) {

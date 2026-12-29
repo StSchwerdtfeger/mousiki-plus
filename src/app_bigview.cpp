@@ -23,6 +23,7 @@ int App::big_view_current() const {
 
 bool App::big_view_usable(int v) const {
     if (v == 3) return !audiobook_ && !listening_ && settings_.use_lyrics;
+    if (v == 4 && listening_) return listen_viz_possible(4);
     if (v == 4) // (like the video key: only for a track that has a video)
         return !audiobook_ && !listening_ && settings_.video_mode && has_track_ && !video_shown_for(current_.path).empty();
     if (v == 5) return !audiobook_ && milkdrop_usable();   // (the big video overlay shows it: not in the audio book player)
@@ -76,7 +77,8 @@ void App::big_view_step(int dir) {
             name = "chladni";
             break;
         default:   // 4 video, 5 MilkDrop: the big video overlay with that source
-            video_full_toggle();
+            if (listening_ && next == 4) listen_window_full_toggle();
+            else video_full_toggle();
             settings_.vfull_milkdrop = next == 5;
             name = next == 5 ? "milkdrop" : "video";
             break;

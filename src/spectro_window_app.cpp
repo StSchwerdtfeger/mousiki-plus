@@ -94,7 +94,7 @@ void reader_main(Shared* S) {
 // ---- window position and size, kept between runs ----------------------------------------------------------------------
 struct Geometry {
     int x = sdl::kPosCentered, y = sdl::kPosCentered, w = 1100, h = 520;
-    bool full = false, top = false;
+    bool full = false, top = true; // (on top by default; T switches it)
 };
 
 std::filesystem::path geometry_file() { return mousiki::app_dirs::config() / "spectro_window.txt"; }
@@ -107,7 +107,9 @@ Geometry load_geometry(const sdl::Api& A) {
         g.w = std::clamp(w, 200, 8192);
         g.h = std::clamp(h, 120, 8192);
         g.full = f != 0;
-        g.top = t != 0;
+        // ("top2": saved since on top is the default. A file without it has the old default, "not on top": not a choice.)
+        std::string mark;
+        g.top = (in >> mark && mark == "top2") ? t != 0 : true;
         const int n = A.GetNumVideoDisplays();
         for (int i = 0; i < n; ++i) {
             sdl::Rect r{};
@@ -126,7 +128,7 @@ Geometry load_geometry(const sdl::Api& A) {
 void save_geometry(const Geometry& g) {
     std::error_code ec;
     std::filesystem::create_directories(geometry_file().parent_path(), ec);
-    std::ofstream(geometry_file()) << g.x << " " << g.y << " " << g.w << " " << g.h << " " << (g.full ? 1 : 0) << " " << (g.top ? 1 : 0) << "\n";
+    std::ofstream(geometry_file()) << g.x << " " << g.y << " " << g.w << " " << g.h << " " << (g.full ? 1 : 0) << " " << (g.top ? 1 : 0) << " top2\n";
 }
 
 void write_ppm(const std::string& path, const std::vector<uint32_t>& px, int w, int h) {

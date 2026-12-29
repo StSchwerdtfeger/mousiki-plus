@@ -73,8 +73,8 @@ struct Zone {
     std::string cmd, arg;
 };
 // `text_color`: the palette number of text without a colour of its own (the list text colour; "" = the page's default)
-void set_screen(const char* mode, int cols, int rows, const std::vector<std::string>& lines, const std::vector<Zone>& zones,
-                const std::string& text_color = "");
+void set_screen(const char* mode, int cols, int rows, const std::vector<std::string>& lines, const std::vector<Zone>& zones, const std::string& text_color = "",
+                bool motion = false);
 void set_status(const std::vector<std::pair<std::string, std::string>>& kv);
 // A picture (a PNG) the phone draws at full resolution over a rectangle of cells of the screen -- the audio book's cover. The
 // screen JSON names it ("image":{x,y,w,h,key}) and the phone fetches GET /api/image?key= once per key. Set before set_screen().
@@ -93,6 +93,7 @@ struct Headers {
     std::string sec_fetch_site;   // Sec-Fetch-Site: set by browsers (cross-site, same-site, same-origin, none)
     std::string origin;           // Origin: set by browsers for requests made by a web page
     std::string pin;              // X-Mousiki-Pin: the PIN in a header instead of ?pin= (scripts, Home Assistant): it stays out of logs and history
+    std::string accept_encoding;  // Accept-Encoding: screens go deflated when it names that
 };
 // What the server reads of a request as it came in (up to the empty line, at most 8 KB): the request line, the Host header as sent
 // (host_ok() trims it), and the headers of `Headers` (trimmed); a header name in any case; other headers are left out.

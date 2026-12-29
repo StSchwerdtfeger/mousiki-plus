@@ -243,7 +243,11 @@ void App::handle_key(int key) {
         return;
     }   // the creator's preview: ESC stops it
 
-    if (video_full_ && mode_ == Mode::Browse && video_full_key(key)) return;   // the full screen video: UP / DOWN effect, TAB lyrics, ESC closes
+    if (video_full_ && listening_ && mode_ == Mode::Browse && key == 27 && !last_key_was_arrow()) { // the listened window, full screen
+        listen_window_full_toggle();
+        return;
+    }
+    if (video_full_ && !listening_ && mode_ == Mode::Browse && video_full_key(key)) return; // the full screen video: UP / DOWN effect, TAB lyrics, ESC closes
 
     if (spectro_.full && mode_ == Mode::Browse && last_key_was_arrow() && (key == 'A' || key == 'B' || key == 'C' || key == 'D')) {
         // LEFT / RIGHT: image <-> braille, UP / DOWN: spectrogram <-> waterfall (the same values as the SHIFT+i overlay)
@@ -259,13 +263,13 @@ void App::handle_key(int key) {
         force_redraw_ = true;
         return;
     }
-    if (spectro_.full && mode_ == Mode::Browse && key == 27 && !last_key_was_arrow()) {   // ESC leaves the full screen
+    if (spectro_.full && mode_ == Mode::Browse && key == 27 && !last_key_was_arrow()) { // ESC leaves the full screen
         spectro_.full = false;
         force_redraw_ = true;
         return;
     }
 
-    if (scope_big_ && mode_ == Mode::Browse && scope_big_key(key)) return;   // SHIFT+0 overlay: ESC, SHIFT+a, SHIFT+c, the colour prompt
+    if (scope_big_ && mode_ == Mode::Browse && scope_big_key(key)) return; // SHIFT+0 overlay: ESC, SHIFT+a, SHIFT+c, the colour prompt
 
     if (mode_ == Mode::OsciMenu) {
         handle_osci_menu_key(key);
@@ -366,9 +370,9 @@ void App::handle_browse_key(int key) {
     if (folder_overlay_active() && folder_overlay_key(key)) return;
     if (convert_overlay_active() && convert_overlay_key(key)) return;
     if ((list_overlay_active() || queue_overlay_active()) && !(queue_overlay_active() && qst_.find_edit))
-        home_end_as_ctrl_arrow(key);   // HOME / END: the first / last row
+        home_end_as_ctrl_arrow(key); // HOME / END: the first / last row
     if (list_overlay_active()) {
-        if (last_key_was_arrow() && last_key_was_ctrl() && (key == 'A' || key == 'B')) {   // CTRL+Up / Down: the first / last entry
+        if (last_key_was_arrow() && last_key_was_ctrl() && (key == 'A' || key == 'B')) { // CTRL+Up / Down: the first / last entry
             list_overlay_edge(key == 'A' ? -1 : 1);
             return;
         }
@@ -377,7 +381,7 @@ void App::handle_browse_key(int key) {
             return;
         }
         if (!last_key_was_arrow() &&
-            !qst_.find_edit) {   // SHIFT+e / SHIFT+a: the album of the hovered track to the queue (end / next); SHIFT+u takes the add back
+            !qst_.find_edit) { // SHIFT+e / SHIFT+a: the album of the hovered track to the queue (end / next); SHIFT+u takes the add back
             if (key == 'U') {
                 folder_overlay_queue_undo();
                 return;
@@ -390,7 +394,7 @@ void App::handle_browse_key(int key) {
                 }
             }
         }
-        if (key == 27) {   // ESC: a search / filter of the list is cleared first (the full library again), then the overlay closes
+        if (key == 27) { // ESC: a search / filter of the list is cleared first (the full library again), then the overlay closes
             if (list_source_ != ListSource::Local || !last_local_query_.empty() || !folder_filter_.empty()) {
                 list_source_ = ListSource::Local;
                 last_local_query_.clear();
@@ -408,14 +412,14 @@ void App::handle_browse_key(int key) {
         if (qst_.find_edit) {
             queue_find_key(key);
             return;
-        }   // the caret is in the search bar: every key is for it
-        if (key_is("HKeySearch", key) && !last_key_was_arrow()) {   // "/": search the queue (the bar at the bottom)
+        } // the caret is in the search bar: every key is for it
+        if (key_is("HKeySearch", key) && !last_key_was_arrow()) { // "/": search the queue (the bar at the bottom)
             qst_.find_edit = true;
             edit_focus("queue-find", qst_.find);
             text_engage("queue-find");
             return;
         }
-        if (last_key_was_arrow() && last_key_was_ctrl() && (key == 'A' || key == 'B')) {   // CTRL+Up / Down: the first / last entry
+        if (last_key_was_arrow() && last_key_was_ctrl() && (key == 'A' || key == 'B')) { // CTRL+Up / Down: the first / last entry
             queue_overlay_edge(key == 'A' ? -1 : 1);
             return;
         }
@@ -426,16 +430,16 @@ void App::handle_browse_key(int key) {
         if (!last_key_was_arrow() && key == 'S') {
             queue_shuffle_order();
             return;
-        }   // SHIFT+s: shuffle the order
+        } // SHIFT+s: shuffle the order
         if (!last_key_was_arrow() && key == 'U') {
             queue_undo_shuffle();
             return;
-        }    // SHIFT+u: undo the shuffle
+        } // SHIFT+u: undo the shuffle
         if (key == 27) {
             if (!qst_.find.empty()) {
                 qst_.find.clear();
                 return;
-            }   // the first ESC takes the search away
+            } // the first ESC takes the search away
             queue_overlay_close();
             return;
         }
@@ -476,7 +480,7 @@ void App::handle_browse_key(int key) {
     if (key_is("HKeyCoverPrev", key)) {
         cycle_cover_look(-1);
         return;
-    }   // CTRL+t / CTRL+z: the cover look back / forward
+    } // CTRL+t / CTRL+z: the cover look back / forward
     if (key_is("HKeyCoverNext", key)) {
         cycle_cover_look(1);
         return;
@@ -487,14 +491,14 @@ void App::handle_browse_key(int key) {
     if (action.empty() && lookup_key >= 'A' && lookup_key <= 'Z') action = resolve_hotkey_action(lookup_key + 32);
     // SHIFT+b is the bookmark in the audio book mode and the spectrum bars overlay everywhere else (both commands may hold the key)
     // (the settings keep the bindings in an unordered map, so which of the two a shared key resolves to is decided here)
-    if (action == "HKeyBarsMenu" || action == "HKeyBookmark" || action == "HKeyFetchTags") {   // (HKeyFetchTags is the meta editor's)
+    if (action == "HKeyBarsMenu" || action == "HKeyBookmark" || action == "HKeyFetchTags") { // (HKeyFetchTags is the meta editor's)
         if (audiobook_ && key_is("HKeyBookmark", key)) action = "HKeyBookmark";
         else if (key_is("HKeyBarsMenu", key)) action = "HKeyBarsMenu";
         else if (!audiobook_) action.clear();
     }
     if (audiobook_ && key == 'Y' && !last_key_was_arrow())
-        action = "HKeyBarsMenu";   // SHIFT+y: the spectrum bars' options of the audio book (SHIFT+b is the bookmark there)
-    if (audiobook_ && book_intercept(action, key)) return;   // the audio book player's own keys (and what it does not offer)
+        action = "HKeyBarsMenu"; // SHIFT+y: the spectrum bars' options of the audio book (SHIFT+b is the bookmark there)
+    if (audiobook_ && book_intercept(action, key)) return; // the audio book player's own keys (and what it does not offer)
     // SPACE: play / pause, unless a hotkey is bound to it or a text field has the keyboard (then the space is typed, as before).
     if (space_toggles_play(key, last_key_was_arrow(), action) && !text_entry_active()) {
         act_play_pause();

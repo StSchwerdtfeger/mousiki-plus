@@ -1660,7 +1660,7 @@ switching
 View or Style in [SHIFT+i] brings that look's values in. Each view also remembers its own style: braille
 for the spectrogram does not make the waterfall braille, and a view never opened starts as an image with
 defaults.
-In the window: [F] or [F11] switches to fullscreen, [T] always on top, [ESC] or [Q] close.
+In the window: [F] or [F11] switches to fullscreen, [T] always on top (on from the start), [ESC] or [Q] close.
 The MilkDrop window gets finished pictures instead of audio: the engine stays in the player, so presets,
 [:] and the preset overlay work as usual; the terminal shows a note meanwhile.
 Each window is a separate process that gets the audio through a pipe, so a graphics driver
@@ -1923,16 +1923,22 @@ OPEN:[[Header]] [CTRL+a] in the music player (rebindable: Settings, REFERENCE; i
 is their own key: press it twice or choose another). config.txt: HKeyListen.
 
 All                      everything this computer plays
-Window                   one program's sound, picked by its window (Windows 10 version 2004 or newer)
+Window                   the window's picture and sound (see below)
 Input                    a recording device: microphone, line in, a virtual cable
 
 [ENTER] listens, [r] reads the list again, [ESC] closes. While listening, spectrum bars, sphere,
 oscilloscope, spectrogram, MilkDrop and Chladni figures follow that sound; [.] / [,] pick the visual.
-Your track is paused and lyrics and video are off. [CTRL+a] again and OFF returns to the track;
+Your track is paused and its lyrics and video are off. [CTRL+a] again and OFF returns to the track;
 starting a track (or [p]) ends listening too.
 
-Linux needs PulseAudio or PipeWire (their "Monitor of" device carries the output); one window alone is
-not offered there. macOS cannot record its own output: install a virtual device such as BlackHole.
+A Window row also shows that window's picture in the field: [v] full screen,
+[CTRL+e] in its own window; the Video Effect of the settings applies. A browser shows one tab per window; a minimised window stands
+still; protected streams usually stay black.
+
+Windows: the sound is the program's; the picture needs FFmpeg 8.1 or newer. Linux (X11) and macOS: the
+sound is that of everything the computer plays. macOS asks for the Screen Recording permission.
+
+Linux needs PulseAudio or PipeWire (their "Monitor of" device carries the output). macOS cannot record its own output: install a virtual device such as BlackHole.
 
 [[New Page]]
 2.6.5 AUDIO DEVICE [[Header]]
@@ -1980,12 +1986,12 @@ KEYS: [[Header]]
 Nothing you do in here changes your music.
 
 GOOD TO KNOW: [[Header]]
-A play counts for a playlist when it was queued from a saved playlist ([ENTER] or [a] on a playlist
+)WIZ",
+R"WIZ(A play counts for a playlist when it was queued from a saved playlist ([ENTER] or [a] on a playlist
 row). The history keeps the newest 1000 plays one by one and folds older ones into lifetime totals
 per title, including the day and the time of day of every play, so the period and time-of-day lists
 stay exact over years. It lives in history.json, in [s] Settings[[Header]] ->> PATHS[[Header]] ->> HISTORY PATH[[Header]].
-)WIZ",
-R"WIZ(
+
 [[New Page]]
 2.7.2 SMART HISTORY LISTS [[Header]]
 
@@ -2112,14 +2118,14 @@ marquee.
                                                   [SHIFT+l/k/f] Lib./Queue/Folder · [,/.] Viz.). on
                                                   (temp.): 5 s after the other texts. on (perm.): always
                                                   there when the row has nothing else to show; it steps
-                                                  aside for the other texts and comes back. off: none.
+)WIZ",
+R"WIZ(                                                  aside for the other texts and comes back. off: none.
                                                   (InfoLegend=1 / 2 / 0.)
 
 [MODES:][[Header]]
 [Playback:][[Legend]] the play mode (works like using [m] in the main player UI; [j] steps back;
                                                   all player modes have playback modes, but not all of the
-)WIZ",
-R"WIZ(                                                  the same).
+                                                  the same).
 
 [Start Mode:][[Legend]]                                       music player / radio / audiobook set the mode Mousiki
                                                   opens with.
@@ -2214,12 +2220,12 @@ R"WIZ(                                                  the same).
 
 [AUDIO FADE OPTIONS:][[Header]]  (music player only)
 [Fade In:][[Legend]]                                           on = a track comes up from silence at its start.
-[Fade Out:][[Legend]]                                          on = a track goes down to silence at its end.
+)WIZ",
+R"WIZ([Fade Out:][[Legend]]                                          on = a track goes down to silence at its end.
 [Crossfade:][[Legend]]                                         on = the end of a track and the start of the next one
                                                   overlap (the next track is loaded early; Gapless
                                                   Playback works as "full" while this is on).
-)WIZ",
-R"WIZ([Length:][[Legend]]                                            how long a fade or crossfade lasts, 1 - 20 s (default
+[Length:][[Legend]]                                            how long a fade or crossfade lasts, 1 - 20 s (default
                                                   4 s). A short track gets a shorter fade.
 [Curve:][[Legend]]                                             linear (default), exponential, logarithmic or
                                                   logistic (an S-curve). A crossfade keeps the loudness
@@ -2305,13 +2311,13 @@ R"WIZ([Length:][[Legend]]                                            how long a 
                                                   browser version of Mousiki. You can also install the .apk
                                                   for Android that can be found on github, which is
                                                   essentially just a small browser app that can be opened
-                                                  via an icon.
+)WIZ",
+R"WIZ(                                                  via an icon.
 
 [Update Notice:][[Legend]]                                    a quiet once-a-day look for a newer release; a small
                                                   window, once per version ([ESC] close, [o] open the
                                                   Github release page). It also compares the installed
-)WIZ",
-R"WIZ(                                                  yt-dlp with the newest one: a line in the console log
+                                                  yt-dlp with the newest one: a line in the console log
                                                   and, when it is 14 days or more behind, a small window
                                                   once per newest release ([u] update, [o] releases).
 
@@ -2404,15 +2410,15 @@ excluded from your build and want to use it later). Without pykakasi some Kanji 
 Japanese transliteration may remain. Less a problem for Chines/Korean Transliteration. With the
 package janome too (pip install janome) Japanese lines are cut into words (watashi wa anata ga
 suki desu) instead of one long word; Korean keeps the spaces of the text, Chinese is written
-syllable by syllable. This
+)WIZ",
+R"WIZ(syllable by syllable. This
 has only been tested well with Japanese language, so feel free to report issues in order for
 me to adjust / extend the transliteration function in the future. 
 
 Latin letters are switched with ["] (SHIFT+' on a US keyboard, SHIFT+2 on a German keyboard).
 
 [Latin Macrons:][[Legend]]                                    off (default) = Japanese long vowels spelled out
-)WIZ",
-R"WIZ(                                                  (kienuyou, koohii); on = with a macron (kienuyō, kōhī).
+                                                  (kienuyou, koohii); on = with a macron (kienuyō, kōhī).
 
 [Latin Wo:][[Legend]]                                         off (default) = the particle を is written "o" (koe o);
                                                   on = "wo". This option is independent of Latin Macrons.
@@ -2510,12 +2516,12 @@ R"WIZ(                                                  (kienuyou, koohii); on =
 [Video Effect Toggle][[Legend]]                              The effect on or off at once; the choice under Video
                                                   Effect stays (also in the video menus).
 [Video Base Layer][[Legend]]                                  The structure under the tube looks: scanlines /
-                                                  aperture grille / shadow mask / slot mask / clean
+)WIZ",
+R"WIZ(                                                  aperture grille / shadow mask / slot mask / clean
                                                   (default).
 [Video Effect Contrast][[Legend]]                             How hard the blacks of the photographic looks are: full
                                                   / reduced (default) / low; palette looks are never
-)WIZ",
-R"WIZ(                                                  touched; Halftone CMYK: the print's strength (100 / 70 /
+                                                  touched; Halftone CMYK: the print's strength (100 / 70 /
                                                   50 %).
 [Video Dither Pattern][[Legend]]                              The dots of the dithering looks and of the 256-colour
                                                   picture (sixel): interleaved noise (default) / auto /
@@ -2599,12 +2605,12 @@ R"WIZ(                                                  touched; Halftone CMYK: 
                                                   dots.
 [Cover Contrast:][[Legend]]                                   0% .. 150% in steps of 5%. Adds contrast to the cover,
                                                   only where it is shown through the gradient or the disk
-                                                  (Cover with Gradient, ASCII with Gradient, Cover behind
+)WIZ",
+R"WIZ(                                                  (Cover with Gradient, ASCII with Gradient, Cover behind
                                                   Disk looks; in the audio book mode with the Book
                                                   Gradient Wave on). Just Cover and all previews stay as
                                                   they are; 0% = as it is.
-)WIZ",
-R"WIZ([Cover Brightness:][[Legend]]                                 0% .. 100% in steps of 5% (default 50%). Cover behind
+[Cover Brightness:][[Legend]]                                 0% .. 100% in steps of 5% (default 50%). Cover behind
                                                   Disk looks: the cover is spread over the whole
                                                   brightness range (bright like the plain disk), its dark
                                                   parts are lifted to at least this share and it is
@@ -2687,12 +2693,12 @@ R"WIZ([Cover Brightness:][[Legend]]                                 0% .. 100% i
 [Default Preset / Use Effect:][[Legend]]                      the preset the visuals start with ([ENTER] opens the
                                                   preset list); Use Effect = off switches the effect over
                                                   the visuals off. [:] from the big video overlay changes
-                                                  the current track only.
+)WIZ",
+R"WIZ(                                                  the current track only.
 [MilkDrop Dither Pattern:][[Legend]]                          the dots of the effects that dither (Game Boy, EGA 16,
                                                   Dither B/W, Gradient) over the MilkDrop pictures: auto
                                                   or one of the patterns. Its own value, apart from Video
-)WIZ",
-R"WIZ(                                                  Dither Pattern. Also a row of the [:] visuals overlay
+                                                  Dither Pattern. Also a row of the [:] visuals overlay
                                                   (PICTURE) in the player and the radio.
 
 
@@ -2781,12 +2787,12 @@ R"WIZ(                                                  Dither Pattern. Also a r
                                                   the top of the bars; smaller = steeper (default: 68).
 [Hi-Fi Color:][[Legend]]                                      (Hi-Fi only) Gradient = left to right as set in the
                                                   colours, Corresponding = the colours of the spectrogram.
-
+)WIZ",
+R"WIZ(
 [Bars Behavior:][[Legend]]                                    a preset for the three rows below: lively, default,
                                                   smooth or slow ("custom" when you changed a value).
                                                   Classic and Hi-Fi keep their own values.
-)WIZ",
-R"WIZ([Bars Fluidity:][[Legend]]                                    sets the stiffness/friction of the bars moving up,
+[Bars Fluidity:][[Legend]]                                    sets the stiffness/friction of the bars moving up,
                                                   where a low value means the bars snap upwards instantly.
                                                   The higher the value, the softer the jump.
 [Bars Degradation (1-10):][[Legend]]                          how slow/smooth the value fades, where low values make
@@ -2896,15 +2902,15 @@ The credits and versions, centred on the tab and placed in its vertical middle, 
 ONLY IN CONFIG.TXT: [[Header]]
 A few settings have no row in Settings: ConsoleVerbosity, AutoSave, AutoSaveDelayInSec, SidPlayLength,
 WizardSeen, the autosave indicator (AutoSaveIndicator, AutoSaveChr, AutoSaveIndicatorType, AutoSaveC1,
-AutoSaveC2), the frame characters (UpperLeftCorner, UpperRightCorner, BottomLeftCorner, LowerRightCorner,
+)WIZ",
+R"WIZ(AutoSaveC2), the frame characters (UpperLeftCorner, UpperRightCorner, BottomLeftCorner, LowerRightCorner,
 Vertical, Horizontal, Separator, ListSeparator) and font_en (the table of upper and lower case letters
 the keys use). Edit them while Mousiki is closed.
 
 
 [[New Page]]
 2.8.8 CONSOLE, LOGS AND STATUS MESSAGES [[Header]]
-)WIZ",
-R"WIZ(
+
 OPEN: [[Header]]
 [t] on the main screen opens the console, a read-only view with two panes. [ESC], [t] or [T] close it.
 
@@ -3044,14 +3050,14 @@ SEARCHING YOUR OWN STATIONS: [[Header]]
 [p:]                         your saved STATION LISTS; [ENTER] fills the pane with that list and tunes
                              its first station
 While a list is shown the pane title reads STATIONS (LIST: name - ESC: all) and [n], [b] and [#] surf
-only inside that list. [ESC] clears a search still in the box; the next [ESC] returns to all stations.
+)WIZ",
+R"WIZ(only inside that list. [ESC] clears a search still in the box; the next [ESC] returns to all stations.
 The search is fuzzy and typo tolerant; the characters - _ . / count as spaces.
 
 FINDING NEW STATIONS: THE RADIO BROWSER: [[Header]]
 
 [SHIFT+s] searches the public directory radio-browser.info (needs curl).
-)WIZ",
-R"WIZ(
+
 Fields:[[Legend]] 
 NAME, TAGS (comma separated, every tag has to match), COUNTRY (name or two-letter code), STATE,
 LANGUAGE, BITRATE (128 = at least 128, 64-192 = range, -192 = at most), then the RESULTS.
@@ -3202,12 +3208,12 @@ default and never recorded), Timeshift buffer (5 / 15 / 30 / 45 / 60 minutes).
 
 ANIMA/VIZ: [[Header]]
 ON AIR SIGN: On air ascii, Sign border (the : : column beside the sign; off by default), Pulse wave,
-Gradient wave speed, Pulse wave speed and Sign gradient vividness. SEEK AND VOLUME: Dummy buttons and
+)WIZ",
+R"WIZ(Gradient wave speed, Pulse wave speed and Sign gradient vividness. SEEK AND VOLUME: Dummy buttons and
 Volume indicator (the look of the VOLUME BAR, like in the player). Bars Style with the Hi-Fi rows, Bars
 Gradient Vividness, Bars Behavior, Bars Fluidity /
 Degradation / Viscosity. OSCI/SPECTRO SETTINGS: Use oscilloscope / Use spectrogram, Osci/sphere (osci /
-)WIZ",
-R"WIZ(sphere / spectro / off) and the option Osci style (braille / image).
+sphere / spectro / off) and the option Osci style (braille / image).
 
 [[New Page]]
 3.4.2 RADIO SETTINGS: PATHS, KEYS AND FILES [[Header]]
@@ -3321,15 +3327,15 @@ gradient) work on the book's cover too (Settings, ANIMA/VIZ, BOOK COVER).
 A book without a cover image keeps the default picture. Switching Book Cover on shows in the 
 status line which protocol is used and the cover file found (or why there is none; the console log, t, 
 has the path). Where the visualizations are, a stack of books builds itself up while no book is loaded.
-
+)WIZ",
+R"WIZ(
 META DATA: [[Header]] 
 Given are book, author, narrator, chapter (number and title), publisher, genre, the length 
 of the book and how much of it has been heard, then sampling, format and file size.
 
 MENUS FROM OTHER MODES: [[Header]] 
 The converter [SHIFT+c] works on the audio books and searches folders with [/f:]. The equalizer
-)WIZ",
-R"WIZ([SHIFT+e] and sleept timer [SHIFT+z] is also available in this mode. 
+[SHIFT+e] and sleept timer [SHIFT+z] is also available in this mode. 
 
 
 [[New Page]]
@@ -3453,12 +3459,12 @@ EMBEDDED CHAPTERS (.m4b, .mka, MP3 with chapters): [[Header]]
 Read when a book opens and listed like separate files: [ENTER], [n] / [b], the bookmark questions and the
 resume choices work the same. Inside one file [n] / [b] jump; "next chapter" plays on without a gap,
 "repeat" returns to the start of the chapter, "stop after the chapter" pauses where the next one starts
-([p] goes on). Titles cannot be edited here; the progress bar shows the position in the file.
+)WIZ",
+R"WIZ(([p] goes on). Titles cannot be edited here; the progress bar shows the position in the file.
 
 A book is sometimes one long file. [ALT+l] (macOS: [SHIFT+j]) opens the chapter marks of the chapter
 that plays (else the chapter under the cursor starts). The window shows where you are and the marks:
-)WIZ",
-R"WIZ(number, time, title, length. You set them while listening:
+number, time, title, length. You set them while listening:
 [m]        a mark at the point you listen at. The first mark adds the start (0:00:00, "Chapter 1"). 
            A new mark is called "Chapter N" (the standard titles are renumbered when one is inserted); 
            the title field opens with it selected:[ENTER] keeps it, typing replaces it.
@@ -3520,7 +3526,14 @@ or let it find Mousiki in the network.
 PHONE BROWSER: [[Header]] open the address and enter the PIN.
 The phone shows the disk, the meta data, the progress bar, the dummy buttons (working: seek,
 play/pause) and boxes for prev, random, next, volume, mute, playback mode, LISTS and manual --
-drawn by Mousiki in the colours of your theme. In the radio: the ON AIR sign, the station,
+drawn by Mousiki in the colours of your theme.
+
+VISUALS: [[Header]] tap the RIGHT side of the disk for the next view, the LEFT side for the one before
+(middle: play/pause). Sphere, oscilloscope, spectrogram, lyrics, video, MilkDrop, Chladni -- the small
+field on the computer changes with it. Past the last one the disk is back. Video and MilkDrop go as
+small pictures to keep the traffic low. Player only; needs the Viz/Lyrics Field.
+
+In the radio: the ON AIR sign, the station,
 prev/next station, pause, live, stop.
 
 LISTS (player): on top the local list (tap a title: it plays), below the saved playlists (tap one: its
@@ -3572,15 +3585,15 @@ language; the radio has its own commands (5.1.8).
 
 WHERE TO TYPE IT: [[Header]]
  Where        How to get there                What happens
- -----------  ------------------------------  ----------------------------------------------------
+)WIZ",
+R"WIZ( -----------  ------------------------------  ----------------------------------------------------
  /c:          [/] then type  c:               The search bar becomes COMMAND LINE. [ENTER] runs the
                                               line, the reply runs along the top border (a long one
                                               scrolls), [ESC] leaves like any search. The library
                                               pane shows COMMAND HISTORY / OUTPUT meanwhile;
                                               [SHIFT+UP]/[SHIFT+DOWN] scroll it.
  Console      [t], then [TAB] to the 3rd       Full history of lines and replies. The log pane shows
-)WIZ",
-R"WIZ(              pane (COMMAND LINE)             what commands logged and the errors of scripts.
+              pane (COMMAND LINE)             what commands logged and the errors of scripts.
  Scripts      type  edit  or  /cs:             The script overlay (5.1.6): library and editor. /cs:words
                                               lists the matching scripts in the library pane.
               Settings -> GENERAL -> CLI / REMOTE / UPDATES -> CLI Scripts [ENTER] opens it too.
@@ -3674,12 +3687,14 @@ seeks in beta. mousiki --query help gives the list of commands as its answer.
  rescan                  read the music folders again          scanning the music folders
  window <which> [on|off]  extra windows: scope spectro milkdrop  window all
                          chladni video, or all at once          scope opened, chladni opened ...
+ info                    version, system, programs       (mousiki --info: without Mousiki)
  library-check           open the Messy Library? report        checking the library (Messy Library?)
  update / update yt-dlp  compare / update yt-dlp (scripts:     comparing yt-dlp ... (the answer
                          force update yt-dlp; the radio: typed) follows in the status line, the log)
  open <where>            console settings cheatsheet wizard    opened settings
                          history queue folders equalizer
-                         playlist scripts
+)WIZ",
+R"WIZ(                         playlist scripts
  settings [words]        the settings `set` can change         2: VideoGradientSaturation=85 ...
  set <setting> <value>   change and SAVE a flag or number      VideoGradientSaturation=60 (saved)
  get <setting>           read a setting                        85
@@ -3693,8 +3708,7 @@ seeks in beta. mousiki --query help gives the list of commands as its answer.
  echo <text>             print text (for scripts)              echo good night
  log <text>              write a line into the console log     log night mode on
  wait <time>             a script waits: 5, 5s, 2m, 1h30m      wait 90s
-)WIZ",
-R"WIZ( in <time> <command>     run a command later (up to 24 h)      in 45m pause
+ in <time> <command>     run a command later (up to 24 h)      in 45m pause
  timers / cancel [n|all] list / cancel timers                  cancel 2
  if <cond> <command>     only when true: playing paused        if playing volume 30
                          stopped muted unmuted queue-empty
@@ -3809,7 +3823,8 @@ ALSO IN THE RADIO: [[Header]]
 
 HTTP FOR HOME ASSISTANT AND SCRIPTS ON OTHER COMPUTERS: [[Header]]
  1. Settings -> GENERAL -> CLI / REMOTE / UPDATES -> Remote App: ON (note the address and the PIN).
- 2. config.txt:  RemoteAppCli=true   (off by default; read at the start)
+)WIZ",
+R"WIZ( 2. config.txt:  RemoteAppCli=true   (off by default; read at the start)
  3. GET http://<address>:4747/api/cli?pin=<PIN>&line=<command line, url-encoded>[&wait=<s>]
     answers {"ok":true,"reply":"...","lines":["...","..."]}   ok:false = the command failed.
     403 = wrong PIN or RemoteAppCli is off, 504 = no answer within wait (4 s, up to 30).
@@ -3820,8 +3835,7 @@ LIMITS: [[Header]]
  A name (not an IP address)   needs RemoteAppHosts=name1,name2 in config.txt (DNS rebinding protection: any
                               other Host is refused)
  Who may connect              only the home network; the PIN is needed for every call. Tailscale and some
-)WIZ",
-R"WIZ(                              phone hotspots use 100.64-127.x: let in only with RemoteAppSharedRange=true
+                              phone hotspots use 100.64-127.x: let in only with RemoteAppSharedRange=true
                               in config.txt (internet providers give that range to other customers too)
  Which commands               the restricted set of 5.1.7
 
@@ -3979,7 +3993,8 @@ VideoDither                        interleaved noise
 VideoResolution                    standard
 VideoFrameRate                     25
 VideoHardwareDecoding              false
-ProcessingThreads                  auto
+)WIZ",
+R"WIZ(ProcessingThreads                  auto
 ExtraWindowBar                     always
 VideoBuffer                        32
 VideoMp3                           true
@@ -3999,8 +4014,7 @@ NoLyricsViz                        osci
 UseLyrics                          true
 BookForceNote                      true
 MultiViz                           false
-)WIZ",
-R"WIZ(MultiVizMain                       0
+MultiVizMain                       0
 MultiViz2                          3
 MultiViz3                          0
 TopPaneRatio                       2
@@ -4181,7 +4195,8 @@ UseTerminalSettings                false
 FullScreen                         false
 ReduceMotionWhenPaused             true
 ReduceMotionUnfocused              false
-ReduceMotionDelay                  3
+)WIZ",
+R"WIZ(ReduceMotionDelay                  3
 LowResourceMode                    false
 RateCap96                          true
 PauseFade                          true
@@ -4201,8 +4216,7 @@ RemoteAppSharedRange               false
 PlaybackMode                       list
 ShowModeText                       true
 LeaveOutDeletedFiles               true
-)WIZ",
-R"WIZ(VisualizerDegradationSpeed         8
+VisualizerDegradationSpeed         8
 VisualizerViscosity                3
 VisualizerStyle                    hifi
 HifiResolution                     fine

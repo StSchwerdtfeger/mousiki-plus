@@ -415,6 +415,7 @@ async function poll() {
   if (busy) return;
   if (!pin) { if (!overlay) showPin(""); timer = setTimeout(poll, 500); return; }
   busy = true;
+  const asked = performance.now();
   try {
     const r = await fetch("/api/screen?cols=" + cols + "&rows=" + rows, { cache: "no-store", headers: { "X-Mousiki-Pin": pin } });
     if (r.status === 403) { pin = ""; store.set("pin", ""); showPin("wrong PIN"); }
@@ -437,10 +438,12 @@ async function poll() {
             p.img.onerror = () => { release(); if (picture === p) picture = null; };   // (asked again with the next screen)
             picture = p;
             // (fetched with the PIN in a header, shown from a blob: the PIN stays out of the address, so out of logs and history)
-            fetch("/api/image?key=" + encodeURIComponent(s.image.key), { cache: "no-store", headers: { "X-Mousiki-Pin": pin } })
+            const got = fetch("/api/image?key=" + encodeURIComponent(s.image.key), { cache: "no-store", headers: { "X-Mousiki-Pin": pin } })
               .then(r => r.ok ? r.blob() : Promise.reject(new Error("image")))
               .then(b => { p.url = URL.createObjectURL(b); p.img.src = p.url; })
               .catch(() => { if (picture === p) picture = null; });
+            // (video / MilkDrop: the next screen is asked for once this picture is here, else a slow network drops every one)
+            if (s.image.key.startsWith("viz|")) await got;
           }
         } else { picture = null; shown = null; }
         draw();
@@ -450,7 +453,11 @@ async function poll() {
     if (++failures >= 3) showLost("Mousiki does not answer.");
   }
   busy = false;
-  timer = setTimeout(poll, document.hidden ? 2000 : (failures ? 1000 : (screen && screen.image ? 35 : 80)));   // (a turning cover: a new picture every few hundredths of a second)
+  // (a turning cover: a new picture every few hundredths of a second; a visual, "motion": about 20 screens a second)
+  const fast = screen && screen.image && !screen.image.key.startsWith("viz|");
+  const moving = screen && screen.motion;
+  const wait = moving ? Math.max(5, 50 - (performance.now() - asked)) : (fast ? 35 : 80);
+  timer = setTimeout(poll, document.hidden ? 2000 : (failures ? 1000 : wait));
 }
 
 async function send(cmd, arg) {
@@ -479,7 +486,8 @@ function act(cmd, arg) {
     case "@dots": {
       const k = ["thick", "normal", "small"]; dotSize = k[(k.indexOf(dotSize) + 1) % k.length];
       store.set("dots", dotSize); showMenu(); return;
-    }
+)WEB",
+R"WEB(    }
     case "@pin": showPin(""); return;
     case "@type": typed.focus(); return;
     case "@pin-ok":
@@ -492,8 +500,7 @@ function act(cmd, arg) {
 }
 
 // ---- taps --------------------------------------------------------------------------------------------------------------
-)WEB",
-R"WEB(function zoneAt(px, py) {
+function zoneAt(px, py) {
   const c = Math.floor((px * dpr - ox) / cw), r = Math.floor((py * dpr - oy) / ch);
   const list = overlay ? overlay.zones : (screen ? screen.zones : []);
   for (let i = list.length - 1; i >= 0; i--) {

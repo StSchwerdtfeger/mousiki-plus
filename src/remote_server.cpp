@@ -3,6 +3,7 @@
 #include "remote_server.h"
 #include "task_owner.h"
 #include "tiny_json.h"
+#include "miniz.h"
 
 #include <algorithm>
 #include <cctype>
@@ -233,6 +234,7 @@ ParsedRequest parse_request(const std::string& req) {
             else if (name == "sec-fetch-site") r.hdr.sec_fetch_site = value;
             else if (name == "origin") r.hdr.origin = value;
             else if (name == "x-mousiki-pin") r.hdr.pin = value;
+            else if (name == "accept-encoding") r.hdr.accept_encoding = value;
         }
         p = e;
     }
@@ -539,6 +541,15 @@ std::string handle_request(const std::string& request_line, const std::string& p
         if (rows > 0) g_want_rows = std::clamp(rows, 20, 80);
         g_screen_asked = now;
         if (g_screen_json.empty()) return json_reply(503, "{\"wait\":true}");
+        // Screens are text that packs to a fraction: deflated when the browser takes that (they come many times a second).
+        if (hdr.accept_encoding.find("deflate") != std::string::npos) {
+            size_t n = 0;
+            if (void* z = tdefl_compress_mem_to_heap(g_screen_json.data(), g_screen_json.size(), &n, TDEFL_WRITE_ZLIB_HEADER | 32)) {
+                const std::string packed(static_cast<const char*>(z), n);
+                mz_free(z);
+                return reply(200, "application/json; charset=utf-8", packed, "Content-Encoding: deflate\r\n");
+            }
+        }
         return json_reply(200, g_screen_json);
     }
     if (path == "/api/image") {
@@ -876,7 +887,8 @@ bool screen_wanted(int& cols, int& rows) {
     return true;
 }
 
-void set_screen(const char* mode, int cols, int rows, const std::vector<std::string>& lines, const std::vector<Zone>& zones, const std::string& text_color) {
+void set_screen(const char* mode, int cols, int rows, const std::vector<std::string>& lines, const std::vector<Zone>& zones, const std::string& text_color,
+                bool motion) {
     std::string j = "{\"rev\":";
     std::lock_guard<std::mutex> lk(g_mu);
     g_mode = mode;
@@ -889,7 +901,7 @@ void set_screen(const char* mode, int cols, int rows, const std::vector<std::str
         j += (i ? "," : "") + std::string("{\"x\":") + std::to_string(z.x) + ",\"y\":" + std::to_string(z.y) + ",\"w\":" + std::to_string(z.w) +
             ",\"h\":" + std::to_string(z.h) + ",\"cmd\":\"" + tinyjson::escape(z.cmd) + "\",\"arg\":\"" + tinyjson::escape(z.arg) + "\"}";
     }
-    j += "]" + g_pic_json + "}";
+    j += std::string("]") + (motion ? ",\"motion\":true" : "") + g_pic_json + "}"; // (motion: a visual is shown, the page asks more often)
     g_pic_json.clear(); // (one screen only: the next one names its picture again)
     g_screen_json.swap(j);
 }

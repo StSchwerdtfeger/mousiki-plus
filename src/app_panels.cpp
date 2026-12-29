@@ -814,6 +814,7 @@ void App::meta_panel_info(MetaPanel& m) const {
         } else {
             bars = fft_.compute_bars(48, viz_dt_);
         }
+        last_bars_ = bars;
     } else {
         // Nothing loaded -- never started, playback stopped with no track,
         // or the file that was playing got deleted. The message sits centred
@@ -1103,8 +1104,9 @@ void App::meta_panel_field(MetaPanel& m) const {
                 // the picture slot: the cover / book rules for the main pane; a further pane takes the first free one (none free: no picture)
                 const bool second = m.slot_override >= 0 ? m.slot_override == 1 : (area_viz == 5 ? (cover_pic_img || book_pic_img) : cover_pic_img);
                 const bool ok = fw >= 8 && panel_h >= 3 && m.slot_override != 2 &&
-                    (area_viz == 5 ? milkdrop_field_rows(arows, fw, panel_h, acol, second, wide)
-                                   : video_field_rows(arows, fw, panel_h, acol, second, elapsed, std::vector<std::string>(), wide));
+                    (area_viz == 5    ? milkdrop_field_rows(arows, fw, panel_h, acol, second, wide)
+                         : listening_ ? listen_window_rows(arows, fw, panel_h, acol, 1, second, wide)
+                                      : video_field_rows(arows, fw, panel_h, acol, second, elapsed, std::vector<std::string>(), wide));
                 trim_left_next_ = false;
                 if (ok) {
                     for (int i = 0; i < panel_h && i < static_cast<int>(arows.size()); ++i)
@@ -1182,40 +1184,9 @@ void App::meta_panel_field(MetaPanel& m) const {
                     for (int i = 0; i < panel_h; ++i) lyric_rows[i] = gfx_hole(lyrics_w);
                 }
                 if (!as_image) {
-                    auto osci_cells = scope_.render(sc_w, viz_rows_h, osci_params);
-                    for (int i = 0; i < static_cast<int>(osci_cells.size()) && i < panel_h; ++i) {
-                        std::string colored(static_cast<size_t>(sc_lead), ' '), last_ansi;
-                        for (int cell = 0; cell < sc_w; ++cell) {
-                            const auto& c = osci_cells[i][cell];
-                            if (c.braille == 0) {
-                                colored += ' ';
-                                continue;
-                            }
-                            const float t = sc_w > 1 ? static_cast<float>(cell) / static_cast<float>(sc_w - 1) : 0.0f;
-                            // 8 brightness steps keeps the escape traffic small
-                            const float lvl = std::round(c.level / 255.0f * 7.0f) / 7.0f;
-                            const float k = 0.30f + 0.70f * lvl;
-                            std::string ansi;
-                            if (pal == 0)
-                                ansi = osci_dim_ansi(vivid_gradient_ansi(settings_.visualizer_color, settings_.visualizer_color_end, t,
-                                                                         settings_.vivid_of(settings_.scope_vivid)),
-                                                     k);
-                            else {
-                                int r = 255, g = 255, b = 255;
-                                osci_palette_rgb(settings_, pal, c.hue / 255.0f, r, g, b);
-                                ansi = osci_rgb_seq(r, g, b, k);
-                            }
-                            if (ansi != last_ansi) {
-                                colored += ansi;
-                                last_ansi = ansi;
-                            }
-                            const int cp = 0x2800 + c.braille;
-                            colored += static_cast<char>(0xE0 | (cp >> 12));
-                            colored += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
-                            colored += static_cast<char>(0x80 | (cp & 0x3F));
-                        }
-                        lyric_rows[i] = colored + "\x1b[0m";
-                    }
+                    const auto rows = beam_rows(settings_, scope_.render(sc_w, viz_rows_h, osci_params), sc_w, pal);
+                    for (int i = 0; i < static_cast<int>(rows.size()) && i < panel_h; ++i)
+                        lyric_rows[i] = std::string(static_cast<size_t>(sc_lead), ' ') + rows[static_cast<size_t>(i)];
                 }
             } else if (area_viz == 6) { // the figures in braille dots (a terminal without pictures, or the braille style)
                 chladni_drawn_ = true;
@@ -1225,39 +1196,9 @@ void App::meta_panel_field(MetaPanel& m) const {
                 const int sc_w = lyrics_w - sc_lead;
                 m.viz_drawn = true;
                 m.used_mask |= 1 << 6;
-                auto cells = chladni_.render(std::max(1, sc_w), viz_rows_h, settings_.chladni, cdt);
-                for (int i = 0; i < static_cast<int>(cells.size()) && i < panel_h; ++i) {
-                    std::string colored(static_cast<size_t>(sc_lead), ' '), last_ansi;
-                    for (int cell = 0; cell < sc_w; ++cell) {
-                        const auto& c = cells[static_cast<size_t>(i)][static_cast<size_t>(cell)];
-                        if (c.braille == 0) {
-                            colored += ' ';
-                            continue;
-                        }
-                        const float t = sc_w > 1 ? static_cast<float>(cell) / static_cast<float>(sc_w - 1) : 0.0f;
-                        const float lvl = std::round(c.level / 255.0f * 7.0f) / 7.0f;
-                        const float k = 0.30f + 0.70f * lvl;
-                        std::string ansi;
-                        if (pal == 0)
-                            ansi = osci_dim_ansi(
-                                vivid_gradient_ansi(settings_.visualizer_color, settings_.visualizer_color_end, t, settings_.vivid_of(settings_.scope_vivid)),
-                                k);
-                        else {
-                            int r = 255, g = 255, b = 255;
-                            osci_palette_rgb(settings_, pal, c.hue / 255.0f, r, g, b);
-                            ansi = osci_rgb_seq(r, g, b, k);
-                        }
-                        if (ansi != last_ansi) {
-                            colored += ansi;
-                            last_ansi = ansi;
-                        }
-                        const int cp = 0x2800 + c.braille;
-                        colored += static_cast<char>(0xE0 | (cp >> 12));
-                        colored += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
-                        colored += static_cast<char>(0x80 | (cp & 0x3F));
-                    }
-                    lyric_rows[static_cast<size_t>(i)] = colored + "\x1b[0m";
-                }
+                const auto rows = beam_rows(settings_, chladni_.render(std::max(1, sc_w), viz_rows_h, settings_.chladni, cdt), sc_w, pal);
+                for (int i = 0; i < static_cast<int>(rows.size()) && i < panel_h; ++i)
+                    lyric_rows[static_cast<size_t>(i)] = std::string(static_cast<size_t>(sc_lead), ' ') + rows[static_cast<size_t>(i)];
             } else if (area_viz == 2) {
                 // Spectrogram (like Audacity's): braille, or a picture the terminal draws (tiles sent by the main loop)
                 m.viz_drawn = true;

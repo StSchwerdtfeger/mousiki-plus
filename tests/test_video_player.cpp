@@ -1062,3 +1062,61 @@ TEST(video_decoder_runs_at_25_or_the_videos_own_rate_and_switches_in_place) {
     CHECK(b.size() >= 30);
     CHECK(!b.empty() && b.front() >= 0.9);
 }
+
+TEST(video_window_capture_command) {
+    const auto a = VideoPlayer::window_capture_args(132456, 640, 360, 25, nullptr, "gfx", "");
+    std::string s;
+    for (const std::string& x : a) s += x + " ";
+    CHECK(s.find("gfxcapture=hwnd=132456:") != std::string::npos);
+    CHECK(s.find(":max_framerate=25:width=640:height=360:resize_mode=scale_aspect,hwdownload,format=bgra ") != std::string::npos);
+    CHECK(s.find("capture_cursor=0") != std::string::npos);
+    CHECK(s.find("-fps_mode passthrough -pix_fmt rgb24 -f rawvideo -flush_packets 1 - ") != std::string::npos);
+}
+
+TEST(video_window_capture_command_x11_and_macos) {
+    std::string s;
+    for (const std::string& x : VideoPlayer::window_capture_args(0x2a, 640, 360, 60, nullptr, "x11", ":1")) s += x + " ";
+    CHECK(s.find("-f x11grab -draw_mouse 0 -framerate 30 -window_id 42 -i :1 -vf scale=640:360:") != std::string::npos);
+    CHECK(s.find("pad=640:360:(ow-iw)/2:(oh-ih)/2 ") != std::string::npos);
+    const std::vector<std::string> want = {"/x/mousiki", "--window-capture", "42", "640", "360", "60"};
+    CHECK(VideoPlayer::window_capture_args(42, 640, 360, 60, nullptr, "sck", "/x/mousiki") == want);
+}
+
+TEST(video_window_shows_the_newest_picture_and_says_when_it_is_gone) {
+    if (!run_capture({"ffmpeg", "-version"}, true).ok()) return;   // no ffmpeg here
+    auto set_fake = [](const char* v) {
+#ifdef _WIN32
+        _putenv_s("MOUSIKI_FAKE_WINDOW", v);
+#else
+        if (*v) setenv("MOUSIKI_FAKE_WINDOW", v, 1);
+        else unsetenv("MOUSIKI_FAKE_WINDOW");
+#endif
+    };
+    set_fake("2"); // a test picture that ends after two seconds, like a window that is closed
+    VideoPlayer v;
+    CHECK(v.set_window(1, 640, 360));
+    CHECK(v.is_live());
+    CHECK(v.has_video());
+    CHECK(std::fabs(v.aspect() - 16.0 / 9.0) < 0.01);
+    int frames = 0;
+    bool closed = false;
+    const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(20);
+    while (std::chrono::steady_clock::now() < until && !closed) {
+        bool fresh = false;
+        const VideoFrame* f = v.frame_for(0.0, 160, 90, true, &fresh);
+        if (f && fresh) {
+            ++frames;
+            CHECK_EQ(f->w, 160);
+            CHECK_EQ(f->h, 90);
+            CHECK(v.queued() <= 2);
+        }
+        closed = !f && v.status() == "the window was closed";
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+    set_fake("");
+    CHECK(frames > 5);
+    CHECK(closed);
+    v.set_source(std::string());
+    CHECK(!v.is_live());
+    CHECK(!v.has_video());
+}

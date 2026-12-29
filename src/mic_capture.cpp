@@ -1,10 +1,12 @@
 // Microphone input for the visualisations: a lock-free stereo ring buffer that the capture thread
 // fills and the visualisers read.
 #include "mic_capture.h"
+#include "window_capture.h"
 #include "audio_backend.h"
 #include "win_process_loopback.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstring>
 #include <set>
 
@@ -149,8 +151,6 @@ BOOL CALLBACK add_window(HWND hwnd, LPARAM arg) {
     DWORD pid = 0;
     GetWindowThreadProcessId(hwnd, &pid);
     if (!pid || pid == GetCurrentProcessId()) return TRUE;
-    for (const CaptureSource& s : out)
-        if (s.pid == pid) return TRUE; // (one row a program: its sound cannot be told apart by window)
     std::string exe;
     if (HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
         wchar_t path[1024] = {};
@@ -166,6 +166,7 @@ BOOL CALLBACK add_window(HWND hwnd, LPARAM arg) {
     CaptureSource s;
     s.kind = CaptureSource::Kind::Window;
     s.pid = pid;
+    s.window = static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(hwnd)); // (one row a window: the picture is per window)
     s.name = (exe.empty() ? std::string() : exe + ": ") + utf8_of(title);
     out.push_back(s);
     return TRUE;
@@ -219,12 +220,45 @@ std::vector<CaptureSource> list_capture_sources(std::string& note) {
         else if (monitor.empty() && (s.device.find("BlackHole") != std::string::npos || s.device.find("Soundflower") != std::string::npos)) monitor = s.device;
     }
     if (null_audio()) everything({});
-    else if (!monitor.empty()) everything(monitor);
-    else
+    if (null_audio() && std::getenv("MOUSIKI_FAKE_WINDOW")) { // (tests only: a window that shows a test picture)
+        CaptureSource s;
+        s.kind = CaptureSource::Kind::Window;
+        s.window = 1;
+        s.name = "test: a moving picture";
+        out.insert(out.begin() + 1, s);
+    }
+    if (!null_audio() && !monitor.empty()) everything(monitor);
+    else if (!null_audio())
         note = "To see what the computer plays, a device that records the output is needed (PulseAudio / PipeWire: a \"Monitor of\" device; "
                "macOS: a virtual device such as BlackHole).";
+    // the windows, for their pictures (after "everything", which also gives their sound)
+    std::vector<CaptureSource> windows;
+    if (!null_audio() || std::getenv("MOUSIKI_TEST_WINDOWS")) list_picture_windows(windows); // (tests look for them only when asked)
+    out.insert(out.begin() + (!out.empty() && out.front().kind == CaptureSource::Kind::Output ? 1 : 0), windows.begin(), windows.end());
+#if defined(__linux__)
+    if (std::getenv("WAYLAND_DISPLAY") && note.empty()) note = "Wayland: only the windows of X11 programs (XWayland) can be listed and shown.";
+#endif
 #endif
     return out;
+}
+
+bool capture_window_size(unsigned long long window, int& w, int& h) {
+    if (window == 0) return false;
+    if (null_audio() && std::getenv("MOUSIKI_FAKE_WINDOW")) {
+        w = 640;
+        h = 360;
+        return true;
+    }
+#ifdef _WIN32
+    const HWND hwnd = reinterpret_cast<HWND>(static_cast<uintptr_t>(window));
+    RECT r{};
+    if (!IsWindow(hwnd) || IsIconic(hwnd) || !GetClientRect(hwnd, &r) || r.right <= r.left || r.bottom <= r.top) return false;
+    w = static_cast<int>(r.right - r.left);
+    h = static_cast<int>(r.bottom - r.top);
+    return true;
+#else
+    return picture_window_size(window, w, h);
+#endif
 }
 
 bool MicCapture::start_source(const CaptureSource& src, int rate, std::string& error) {

@@ -231,6 +231,7 @@ struct RadioApp {
     std::string cli_cmd_run(RadioCliCall& call);
     std::string cli_cmd_scripts(RadioCliCall& call);
     std::string cli_cmd_get(RadioCliCall& call);
+    std::string cli_cmd_info(RadioCliCall& call);
     std::string cli_cmd_stations(RadioCliCall& call);
     void cli_tick();
     // the typed command line (radio_app_cli.cpp): "c:" in the SEARCH box, the console (SHIFT+c), the script overlay ("cs:", Settings)

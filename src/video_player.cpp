@@ -1,4 +1,7 @@
 #include "video_player.h"
+#ifdef __APPLE__
+#include "window_capture.h"
+#endif
 #include "task_owner.h"
 #include "vivid.h"
 #include "par_pool.h"
@@ -1264,6 +1267,7 @@ bool VideoPlayer::set_source(const std::string& path) {
         cur_stale_ = false;
         eof_ = false;
     }
+    live_ = false;
     path_ = path;
     vw_ = vh_ = 0;
     duration_ = 0.0;
@@ -1302,6 +1306,53 @@ bool VideoPlayer::set_source(const std::string& path) {
     vw_ = w;
     vh_ = h;
     return true;
+}
+
+bool VideoPlayer::set_window(unsigned long long id, int w, int h) {
+    set_source(std::string());
+    if (id == 0) return false;
+    live_ = true;
+    path_ = "window:" + std::to_string(id);
+    duration_ = 0.0;
+    vw_ = 16;
+    vh_ = 9;
+    set_window_size(w, h);
+    return true;
+}
+
+void VideoPlayer::set_window_size(int w, int h) {
+    if (!live_ || w <= 0 || h <= 0) return; // (a minimised window has no size: the last one stays)
+    if (w != vw_ || h != vh_) live_resized_ = true;
+    vw_ = w;
+    vh_ = h;
+}
+
+std::vector<std::string> VideoPlayer::window_capture_args(unsigned long long id, int w, int h, int fps, const char* fake, const std::string& how,
+                                                          const std::string& display_or_program) {
+    if (how == "sck" && !(fake && *fake))
+        return {display_or_program, "--window-capture", std::to_string(id), std::to_string(w), std::to_string(h), std::to_string(fps)};
+    const std::string size = std::to_string(w) + "x" + std::to_string(h), rate = std::to_string(fps);
+    std::vector<std::string> a = {"ffmpeg", "-v", "error", "-nostdin"};
+    if (fake && *fake) {
+        const int seconds = std::atoi(fake);
+        std::string graph = "testsrc2=size=" + size + ":rate=" + rate;
+        if (seconds > 1) graph += ":duration=" + std::to_string(seconds);
+        for (const std::string& s : {std::string("-re"), std::string("-f"), std::string("lavfi"), std::string("-i"), graph}) a.push_back(s);
+    } else if (how == "x11") { // (it reads the window anew for every picture: 30 a second are enough)
+        for (const std::string& s :
+             {std::string("-f"), std::string("x11grab"), std::string("-draw_mouse"), std::string("0"), std::string("-framerate"),
+              std::to_string(std::min(fps, 30)), std::string("-window_id"), std::to_string(id), std::string("-i"), display_or_program, std::string("-vf"),
+              "scale=" + std::to_string(w) + ":" + std::to_string(h) + ":force_original_aspect_ratio=decrease,pad=" + std::to_string(w) + ":" +
+                  std::to_string(h) + ":(ow-iw)/2:(oh-ih)/2"})
+            a.push_back(s);
+    } else {
+        a.push_back("-filter_complex");
+        a.push_back("gfxcapture=hwnd=" + std::to_string(id) + ":capture_cursor=0:max_framerate=" + rate + ":width=" + std::to_string(w) +
+                    ":height=" + std::to_string(h) + ":resize_mode=scale_aspect,hwdownload,format=bgra");
+    }
+    // (every frame as it comes, at once: nothing is made up, dropped or held back)
+    for (const char* t : {"-fps_mode", "passthrough", "-pix_fmt", "rgb24", "-f", "rawvideo", "-flush_packets", "1", "-"}) a.push_back(t);
+    return a;
 }
 
 void VideoPlayer::fit(int box_w, int box_h, double unit_aspect, int& out_w, int& out_h) const {
@@ -1483,6 +1534,19 @@ void VideoPlayer::run(uint64_t gen, double from, int w, int h) {
                                            "rawvideo",
                                            "-"};
     args.insert(args.end(), rest.begin(), rest.end());
+    const bool live = live_;
+    if (live) {
+#if defined(_WIN32)
+        const std::string how = "gfx", from;
+#elif defined(__APPLE__)
+        const std::string how = "sck", from = mac_own_program();
+#else
+        const char* display = std::getenv("DISPLAY");
+        const std::string how = "x11", from = display ? display : ":0";
+#endif
+        args = window_capture_args(std::strtoull(path_.c_str() + 7, nullptr, 10), w, h, std::max(1, (rnum + rden / 2) / rden),
+                                   std::getenv("MOUSIKI_FAKE_WINDOW"), how, from);
+    }
     ConsoleLog::instance().log_basic("video: " + command_text(args));
     std::unique_ptr<ChildProcess> child = spawn_capture(args, false);
     if (!child) {
@@ -1527,9 +1591,11 @@ void VideoPlayer::run(uint64_t gen, double from, int w, int h) {
         f.pts = from + static_cast<double>(n) * rden / rnum;
         ++n;
         std::unique_lock<std::mutex> lk(m_);
-        cv_.wait(lk, [&] { return gen != gen_ || q_.size() < queue_max(frame_bytes); });
+        if (live) { // the newest picture wins: the decoder never waits, so nothing piles up behind the screen
+            while (q_.size() >= 2) q_.pop_front();
+        } else cv_.wait(lk, [&] { return gen != gen_ || q_.size() < queue_max(frame_bytes); });
         if (gen != gen_) return;
-        if (n == 1) {
+        if (n == 1 && !live) {
             const bool hwf = g_hw_decode.load(std::memory_order_relaxed);
             const int thf = g_decode_threads.load(std::memory_order_relaxed);
             background_tasks().spawn("the video decode log", [p = path_, from, hwf, thf] { log_decode_path(p, from, hwf, thf); });
@@ -1548,8 +1614,17 @@ void VideoPlayer::run(uint64_t gen, double from, int w, int h) {
         if (gen == gen_) {
             eof_ = true;
             none = n == 0;
+#if defined(_WIN32)
+            const char* none_note = "no picture of that window (needs FFmpeg 8.1+)";
+#elif defined(__APPLE__)
+            const char* none_note = "no picture (allow Screen Recording for the terminal)";
+#else
+            const char* none_note = "no picture of that window";
+#endif
+            if (live) note_ = n == 0 ? none_note : "the window was closed";
         }
     }
+    if (live) return;
     if (none) { // not a single frame: ask ffmpeg again for its complaint (it was not part of the pipe) and show it
         const ProcResult r =
             run_capture({"ffmpeg", "-v", "error", "-nostdin", "-ss", fmt_seconds(from), "-i", path_, "-an", "-frames:v", "1", "-f", "null", "-"}, true);
@@ -1594,9 +1669,51 @@ double frame_diff(const VideoFrame& a, const VideoFrame& b) {
 }
 } // namespace
 
+const VideoFrame* VideoPlayer::live_frame(int w, int h, bool* fresh) {
+    const auto now = std::chrono::steady_clock::now();
+    bool eof = false;
+    {
+        std::lock_guard<std::mutex> lk(m_);
+        eof = eof_;
+    }
+    bool restart = !running_;
+    // another size or rate: the capture starts again once that has stayed for a moment (the picture on screen is scaled meanwhile)
+    if (running_ && !eof && (w != run_w_ || h != run_h_ || live_resized_)) {
+        if (w != pend_w_ || h != pend_h_) {
+            pend_w_ = w;
+            pend_h_ = h;
+            pend_since_ = now;
+        }
+        restart = now - pend_since_ >= std::chrono::milliseconds(250);
+    } else pend_w_ = pend_h_ = 0;
+    if (restart) {
+        run_w_ = w;
+        run_h_ = h;
+        run_rate_mode_ = rate_mode_;
+        run_num_ = 60; // always the most: a window only gives a picture when it changes, and a lower cap would make each one wait
+        run_den_ = 1;
+        pend_w_ = pend_h_ = 0;
+        live_resized_ = false;
+        start(0.0, true);
+    }
+    std::lock_guard<std::mutex> lk(m_);
+    if (!q_.empty()) {
+        cur_ = std::move(q_.back());
+        q_.clear();
+        cur_valid_ = true;
+        cur_stale_ = false;
+        prev_valid_ = false;
+        if (fresh) *fresh = true;
+    } else if (eof_) {
+        cur_valid_ = false; // (a closed window leaves no picture behind: status() says why)
+    }
+    return cur_valid_ ? &cur_ : nullptr;
+}
+
 const VideoFrame* VideoPlayer::frame_for(double t, int w, int h, bool playing, bool* fresh) {
     if (fresh) *fresh = false;
     if (!has_video() || w < 2 || h < 2) return nullptr;
+    if (live_) return live_frame(w, h, fresh);
     const auto now = std::chrono::steady_clock::now();
     bool restart = !running_;
     bool same_place = false; // the restart only changes the size / filter (not the time): the new decoder starts at the picture on screen

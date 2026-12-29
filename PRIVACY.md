@@ -34,6 +34,16 @@ Everything below stays on your computer and is never sent anywhere by Mousiki it
 or file there removes just that. Uninstalling the program does not remove this folder on purpose (so a reinstall keeps your settings); delete it to remove everything.
 Nothing is held anywhere else, so there is nothing to request from the author.
 
+**Listen (`CTRL+a`, music player) - off until you choose a source.** Listen draws visuals for another sound: everything the computer plays, one window, or a
+recording device such as a microphone. Mousiki reads that sound, and for a window also its picture, only while listening is on. Both are processed on your
+computer to draw the screen: Mousiki does not record them to a file and does not send the sound or the window's picture over the network.
+
+* To offer the choice, Mousiki reads the list of your open windows (program name and title) and recording devices when you open the list.
+* The log file (see "Log files" above) notes which source you listened to. For a window this includes its title, which can name a web page or a document.
+  Look through the log before you post it in a bug report.
+* A paired phone that is showing a visual (see section 3) can receive drawings made from the sound, but not the sound itself and not the window's picture.
+* Your system may ask for permission first (macOS: **Microphone** or **Screen Recording** for your terminal). You can withdraw it in the system settings.
+
 ## 2. What is sent over the network
 
 Most requests happen only when you use the feature that needs them. **Two are on by default and run by themselves:** the lyrics lookup and the update check. Requests go directly from your computer to that service; the author is

@@ -130,6 +130,21 @@ if(APPLE)
   enable_language(OBJCXX)
   set(MEDIA_MAC_SOURCE "${CMAKE_SOURCE_DIR}/src/media_session_mac.mm")
   set_source_files_properties("${MEDIA_MAC_SOURCE}" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+  # The picture of another program's window (Listen) uses ScreenCaptureKit (src/window_capture_mac.mm). It is tried first: with an SDK
+  # it does not compile with, Mousiki is built without it (the list then has no windows) instead of not at all.
+  set(MOUSIKI_MAC_CAPTURE_SOURCE "${CMAKE_SOURCE_DIR}/src/window_capture_mac.mm")
+  set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+  try_compile(MOUSIKI_MAC_CAPTURE_OK "${CMAKE_BINARY_DIR}/try_window_capture" "${MOUSIKI_MAC_CAPTURE_SOURCE}"
+              CMAKE_FLAGS "-DINCLUDE_DIRECTORIES=${CMAKE_SOURCE_DIR}/src"
+              COMPILE_DEFINITIONS "-fobjc-arc"
+              CXX_STANDARD 17
+              OUTPUT_VARIABLE MOUSIKI_MAC_CAPTURE_LOG)
+  unset(CMAKE_TRY_COMPILE_TARGET_TYPE)
+  if(MOUSIKI_MAC_CAPTURE_OK)
+    set_source_files_properties("${MOUSIKI_MAC_CAPTURE_SOURCE}" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+  else()
+    message(WARNING "The window picture of Listen is left out: src/window_capture_mac.mm does not compile here.\n${MOUSIKI_MAC_CAPTURE_LOG}")
+  endif()
 endif()
 file(GLOB_RECURSE MOUSIKI_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/*.cpp")
 set(KISSFFT_SOURCES "${KISSFFT_DIR}/kiss_fft.c" "${KISSFFT_DIR}/kiss_fftr.c")
@@ -184,6 +199,27 @@ target_include_directories(mousiki_core PUBLIC "${CMAKE_SOURCE_DIR}/src" "${MINI
 # The version shown on the ABOUT APP tabs (src/version.h) comes from project(... VERSION ...) above,
 # so a release only has to change that one line.
 target_compile_definitions(mousiki_core PUBLIC MOUSIKI_VERSION="${PROJECT_VERSION}")
+# `mousiki --info`: the versions of the libraries in third_party/, read from their files (as tools/check_vendored.py does)
+function(mousiki_vendored_version out file)
+  set(version "")
+  foreach(regex IN LISTS ARGN)
+    file(STRINGS "${CMAKE_SOURCE_DIR}/third_party/${file}" hit REGEX "${regex}" LIMIT_COUNT 1)
+    if(hit MATCHES "${regex}")
+      string(APPEND version ".${CMAKE_MATCH_1}")
+    endif()
+  endforeach()
+  string(REGEX REPLACE "^\\." "" version "${version}")
+  set(${out} "${version}" PARENT_SCOPE)
+endfunction()
+mousiki_vendored_version(V_MINIAUDIO miniaudio.h "miniaudio - v([0-9]+\\.[0-9]+\\.[0-9]+)")
+mousiki_vendored_version(V_CHROMAPRINT chromaprint/chromaprint.h "CHROMAPRINT_VERSION_MAJOR +([0-9]+)" "CHROMAPRINT_VERSION_MINOR +([0-9]+)"
+                         "CHROMAPRINT_VERSION_PATCH +([0-9]+)")
+mousiki_vendored_version(V_MINIZ miniz/miniz.h "miniz\\.c ([0-9]+\\.[0-9]+\\.[0-9]+)")
+mousiki_vendored_version(V_STB stb_truetype.h "stb_truetype\\.h - v([0-9]+\\.[0-9]+)")
+file(READ "${CMAKE_SOURCE_DIR}/third_party/VENDORED.json" vendored_json)
+string(REGEX MATCH "\"name\": \"kissfft\"[^}]*\"version\": \"([^\"]+)\"" _ "${vendored_json}")
+set_source_files_properties(src/sys_info.cpp TARGET_DIRECTORY mousiki_core PROPERTIES COMPILE_DEFINITIONS
+  "MOUSIKI_MINIAUDIO_VERSION=\"${V_MINIAUDIO}\";MOUSIKI_CHROMAPRINT_VERSION=\"${V_CHROMAPRINT}\";MOUSIKI_KISSFFT_VERSION=\"${CMAKE_MATCH_1}\";MOUSIKI_MINIZ_VERSION=\"${V_MINIZ}\";MOUSIKI_STB_TRUETYPE_VERSION=\"${V_STB}\"")
 
 # Scrobbling to Last.fm (src/scrobble_service.cpp) needs an API key of the application. A release build can put one in (created at
 # https://www.last.fm/api/account/create, which now needs a Last.fm Pro subscription): set the environment variables MOUSIKI_LASTFM_API_KEY and MOUSIKI_LASTFM_API_SECRET (32 hex
@@ -205,9 +241,15 @@ endif()
 # all on few cores). Not used with Windows (MSVC / MinGW: not tried there, and the Windows headers are order-sensitive), nor with
 # -DMOUSIKI_PCH=OFF. The one source that defines an implementation macro before its includes is left out (SKIP_PRECOMPILE_HEADERS).
 option(MOUSIKI_PCH "Precompile app.h for mousiki_core (faster full builds; not on Windows)" ON)
-if(MOUSIKI_PCH AND NOT WIN32 AND CMAKE_VERSION VERSION_GREATER_EQUAL 3.16)
+# MSVC: -DMOUSIKI_PCH_MSVC=ON tries it there (off until its times and warnings are known); not together with ccache, which does not get on
+# with MSVC's precompiled headers.
+option(MOUSIKI_PCH_MSVC "Windows (MSVC): precompile app.h too (to be tried; needs -DMOUSIKI_USE_CCACHE=OFF)" OFF)
+if(MOUSIKI_PCH AND CMAKE_VERSION VERSION_GREATER_EQUAL 3.16 AND (NOT WIN32 OR (MSVC AND MOUSIKI_PCH_MSVC AND NOT MOUSIKI_CCACHE_ACTIVE)))
   target_precompile_headers(mousiki_core PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/src/app.h>")
-  set_source_files_properties("${CMAKE_SOURCE_DIR}/src/miniaudio_impl.cpp" PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+  # (left out: the source that defines an implementation macro before its includes, and those with definitions of their own -- MSVC
+  # warns when a source is compiled with other definitions than the precompiled header)
+  set_source_files_properties("${CMAKE_SOURCE_DIR}/src/miniaudio_impl.cpp" "${CMAKE_SOURCE_DIR}/src/sys_info.cpp"
+                              "${CMAKE_SOURCE_DIR}/src/scrobble_service.cpp" TARGET_DIRECTORY mousiki_core PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -323,6 +365,12 @@ elseif(APPLE)
   target_link_libraries(mousiki_core PUBLIC "-framework CoreAudio" "-framework AudioToolbox" "-framework CoreFoundation" "-framework AudioUnit"
                         "-framework Foundation" "-framework MediaPlayer")
   target_sources(mousiki_core PRIVATE "${MEDIA_MAC_SOURCE}")
+  if(MOUSIKI_MAC_CAPTURE_OK)
+    target_sources(mousiki_core PRIVATE "${MOUSIKI_MAC_CAPTURE_SOURCE}")
+    target_compile_definitions(mousiki_core PUBLIC MOUSIKI_MAC_WINDOW_CAPTURE=1)
+    target_link_libraries(mousiki_core PUBLIC "-framework CoreGraphics" "-framework CoreMedia" "-framework CoreVideo"
+                          "-weak_framework ScreenCaptureKit")
+  endif()
 elseif(UNIX AND NOT APPLE)
   target_compile_definitions(mousiki_core PUBLIC MOUSIKI_PLATFORM_LINUX=1 MA_ENABLE_ONLY_SPECIFIC_BACKENDS=1 MA_ENABLE_PULSEAUDIO=1 MA_ENABLE_ALSA=1)
   # Note: miniaudio talks to PipeWire through its PulseAudio *and* ALSA
@@ -418,6 +466,8 @@ if(MOUSIKI_BUILD_RADIO_STANDALONE)
       src/wizard.cpp src/disk_art.cpp
       # the MilkDrop visuals (projectM is loaded at run time, nothing of it is needed to build)
       src/milkdrop.cpp
+      # `info` / `--info`
+      src/sys_info.cpp
       # the settings preview box: the spectrogram that reads "Mousiki Plus" (the Creator)
       src/creator.cpp src/glyph_raster.cpp
       # the effect over the MilkDrop pictures (Use Effect / MilkDrop Effect) and the adaptive Sixel colours
@@ -429,7 +479,7 @@ if(MOUSIKI_BUILD_RADIO_STANDALONE)
   target_include_directories(mousiki_radio PRIVATE "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/src_radio"
                              "${MINIAUDIO_DIR}" "${KISSFFT_DIR}" "${MINIZ_DIR}")
   target_link_libraries(mousiki_radio PRIVATE Threads::Threads)
-  target_compile_definitions(mousiki_radio PRIVATE MOUSIKI_VERSION="${PROJECT_VERSION}")
+  target_compile_definitions(mousiki_radio PRIVATE MOUSIKI_VERSION="${PROJECT_VERSION}" MOUSIKI_RADIO_ONLY=1)
   # MA_ENABLE_NULL: lets MOUSIKI_RADIO_NULL=1 run the radio headless (tests, CI).
   if(ANDROID)
     target_compile_definitions(mousiki_radio PRIVATE MOUSIKI_PLATFORM_ANDROID=1 MA_ENABLE_ONLY_SPECIFIC_BACKENDS=1 MA_ENABLE_OPENSL=1 MA_ENABLE_NULL=1)

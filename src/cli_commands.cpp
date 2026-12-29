@@ -46,6 +46,7 @@ const std::vector<Command>& commands() {
         {"window", "<scope|spectro|milkdrop|chladni|video|all> [on|off|toggle]",
          "the extra windows (oscilloscope, spectrogram, MilkDrop, Chladni, video): open / close / toggle one, or all at once", 3, false, true, false},
         {"edit", "[script]", "open the script overlay (library and editor), on a script", 3, false, false, false},
+        {"info", "", "version, system, sound device, programs and libraries with their versions (takes a few seconds)", 0, false, false, false},
         {"rescan", "", "scan the music folders again", 0, false, false, false},
         {"library-check", "", "open the Messy Library? report (the check runs in the background; status shows library_check)", 0, false, false, false},
         {"update", "[check | yt-dlp]", "compare yt-dlp with the newest release; update yt-dlp installs it (force in a script)", 3, false, false, false},

@@ -7,6 +7,7 @@
 //   Script  a script or the startup file, Remote: `mousiki --cmd`, the phone, a hook: such a command is refused unless written `force <command>`
 // There is no command that deletes files, playlists or settings. `set` only reaches flags and numbers (settings.h: cli_setting_set).
 #include "app.h"
+#include "sys_info.h"
 #include "scope_window.h"
 #include "remote_control.h"
 #include "console_log.h"
@@ -400,6 +401,7 @@ const std::vector<std::pair<const char*, App::CliHandler>>& App::cli_handlers() 
         {"open", &App::cli_cmd_open},
         {"window", &App::cli_cmd_window},
         {"edit", &App::cli_cmd_edit},
+        {"info", &App::cli_cmd_info},
         {"rescan", &App::cli_cmd_rescan},
         {"library-check", &App::cli_cmd_library_check},
         {"update", &App::cli_cmd_update},
@@ -828,6 +830,20 @@ std::string App::cli_cmd_rescan(CliCall& /*call*/) {
 std::string App::cli_cmd_library_check(CliCall& /*call*/) {
     libcheck_open(0);
     return "checking the library (Messy Library?)";
+}
+
+std::string App::cli_cmd_info(CliCall& /*call*/) {
+    const std::string dev = player_.active_device();
+    const char* pictures = gfxs_.proto == GfxProto::Kitty ? "Kitty graphics" : gfxs_.proto == GfxProto::Sixel ? "Sixel" : "none (braille)";
+    std::string text = system_info_text({
+        {"sound device", dev.empty() ? std::string("none open yet") : dev},
+        {"pictures", pictures},
+        {"mode", audiobook_ ? "audio book" : "music player"},
+        {"remote app", settings_.remote_app ? "on, port " + std::to_string(settings_.remote_port) : std::string("off")},
+        {"local titles", std::to_string(local_view_.size())},
+    });
+    while (!text.empty() && text.back() == '\n') text.pop_back();
+    return text;
 }
 
 std::string App::cli_cmd_update(CliCall& call) {

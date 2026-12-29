@@ -155,6 +155,7 @@ const VideoFrame* Milkdrop::frame(int w, int h, bool& fresh) {
     fresh = false;
     if (w < 2 || h < 2 || !available()) return nullptr;
     last_ask_ns_.store(now_ns());
+    screen_ask_ns_.store(now_ns());
     {
         std::lock_guard<std::mutex> lk(mu_);
         want_w_ = w;
@@ -167,6 +168,27 @@ const VideoFrame* Milkdrop::frame(int w, int h, bool& fresh) {
     }
     ensure_thread();
     return shown_.w > 0 ? &shown_ : nullptr;
+}
+
+bool Milkdrop::phone_frame(int w, int h, VideoFrame& out) {
+    if (w < 2 || h < 2 || !available()) return false;
+    const int64_t now = now_ns();
+    const bool others = now - screen_ask_ns_.load() < 500'000'000;
+    last_ask_ns_.store(now);
+    bool got = false;
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        if (!others) {
+            want_w_ = w;
+            want_h_ = h;
+        }
+        if (front_.w > 0) {
+            out = front_;
+            got = true;
+        }
+    }
+    ensure_thread();
+    return got;
 }
 
 void Milkdrop::ensure_thread() {
@@ -186,6 +208,7 @@ void Milkdrop::ensure_thread() {
 bool Milkdrop::take_window_frame(int w, int h, std::vector<uint8_t>& rgb, int& ow, int& oh) {
     if (w < 2 || h < 2 || !available()) return false;
     last_ask_ns_.store(now_ns());
+    screen_ask_ns_.store(now_ns());
     bool got = false;
     {
         std::lock_guard<std::mutex> lk(mu_);
@@ -209,6 +232,8 @@ bool Milkdrop::available(std::string* why) {
     if (why) *why = "MilkDrop visuals need Linux, macOS or Windows";
     return false;
 }
+std::string Milkdrop::library_info() { return "not available on this system"; }
+bool Milkdrop::phone_frame(int, int, VideoFrame&) { return false; }
 void Milkdrop::run() { running_.store(false); }
 std::string Milkdrop::find_presets_dir() const { return {}; }
 std::vector<std::string> Milkdrop::extra_preset_dirs() const { return {}; }
@@ -310,6 +335,8 @@ struct PM {
     void (*set_mesh_size)(pm_handle, size_t, size_t) = nullptr;
     void (*set_easter_egg)(pm_handle, float) = nullptr;
     void (*set_preset_start_clean)(pm_handle, bool) = nullptr;
+    char* (*get_version_string)() = nullptr;
+    void (*free_string)(const char*) = nullptr;
     void (*set_hard_cut_enabled)(pm_handle, bool) = nullptr;
     void (*set_soft_cut_duration)(pm_handle, double) = nullptr;
     void (*set_preset_locked)(pm_handle, bool) = nullptr;
@@ -369,6 +396,8 @@ std::string load_projectm(void* pm, void* pl) {
     sym(pm, "projectm_set_mesh_size", g_pm.set_mesh_size);
     sym(pm, "projectm_set_easter_egg", g_pm.set_easter_egg);
     sym(pm, "projectm_set_preset_start_clean", g_pm.set_preset_start_clean);
+    sym(pm, "projectm_get_version_string", g_pm.get_version_string);
+    sym(pm, "projectm_free_string", g_pm.free_string);
     // (4.1.x, the releases so far, lack the first and the fourth: they draw only into the window's own framebuffer)
     return ok ? std::string() : std::string("this projectM is too old (4.2 is needed: today the git version, see the manual)");
 }
@@ -1032,6 +1061,18 @@ std::vector<MilkdropGpu> Milkdrop::gpus() {
 #endif
     done = true;
     return out;
+}
+
+std::string Milkdrop::library_info() {
+    const std::string why = load_libraries();
+    std::string v;
+    if (g_pm.get_version_string)
+        if (char* s = g_pm.get_version_string()) {
+            v = s;
+            if (g_pm.free_string) g_pm.free_string(s);
+        }
+    if (why.empty()) return v.empty() ? std::string("installed") : v;
+    return (v.empty() ? std::string() : v + " -- ") + why;
 }
 
 bool Milkdrop::available(std::string* why) {

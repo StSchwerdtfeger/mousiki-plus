@@ -3,6 +3,7 @@
 // The sound is the player's as always; the picture only follows its clock (video_player.h).
 #include <cstdio>
 #include "app.h"
+#include "app_state_listen.h"
 #include "video_track_rules.h"
 #include "scope_window.h"
 #include "milkdrop.h"
@@ -1050,8 +1051,10 @@ void App::video_window_sync(bool check_alive) {
         status_line_ = e.empty() ? "Video window closed" : e;
         return;
     }
+    const bool captured = listen_window_has_picture(); // (listening to a window: that window is what is shown here)
     std::string title;
-    if (has_track_) {
+    if (captured) title = listen_source_name();
+    else if (has_track_) {
         const TrackMetadata dm = display_metadata();
         title = dm.artist.empty() ? dm.name : dm.artist + " - " + dm.name;
     }
@@ -1062,7 +1065,12 @@ void App::video_window_sync(bool check_alive) {
         std::snprintf(c.title, sizeof c.title, "%s", title.c_str());
         video_window_set_config(c);
     }
-    if (!check_alive || !has_track_) return;
+    if (!check_alive) return;
+    if (captured) {
+        listen_window_to_extra_window();
+        return;
+    }
+    if (!has_track_) return;
     video_ensure_source();
     if (!video_.has_video()) return;
     if (device_->play_pending_gen.load() != 0) return; // (the audio of a new track is still being handed over: its clock is not in yet)
@@ -1080,10 +1088,27 @@ void App::video_window_sync(bool check_alive) {
     video_.set_sharp(res > 0);
     video_.set_rate_mode(settings_.video_fps);
     bool fresh = false;
+    video_screen_ask_ = std::chrono::steady_clock::now();
     const VideoFrame* f = video_.frame_for(t, dw, dh, !paused, &fresh);
     const bool first = !video_wk_;
     if (!video_wk_) video_wk_ = std::make_shared<VideoWinWorker>();
     if (f && f->w >= 2 && (fresh || first)) video_wk_->post(*f, video_look_for(current_.path));
+}
+
+void App::listen_window_to_extra_window() {
+    VideoPlayer& V = listen_->window;
+    const int res = video_res_for();
+    int pw = res > 0 ? video_res_width(res, false) : 960;
+    pw = std::clamp(std::min(pw, std::max(320, V.source_width())), 320, 3840);
+    int dw = 0, dh = 0;
+    V.fit(pw, pw * 3 / 4, 1.0, dw, dh);
+    listen_->drawn = std::chrono::steady_clock::now();
+    bool fresh = false;
+    const VideoFrame* f = V.frame_for(0.0, dw, dh, true, &fresh);
+    const bool first = !video_wk_;
+    if (!video_wk_) video_wk_ = std::make_shared<VideoWinWorker>();
+    const fs::path none; // (no track: the looks of Settings)
+    if (f && f->w >= 2 && (fresh || first)) video_wk_->post(*f, video_look_for(none));
 }
 
 void App::apply_processing_options() const {
@@ -1130,7 +1155,8 @@ template <class Src>
 bool App::video_draw_src(Src& V, bool playing_one, bool is_video, std::string& pic_key, std::vector<std::string>& rows, int W, int H, int abs_col, int abs_row,
                          bool second_slot, double t, int mode, const std::vector<std::string>& ov, int ov_w, bool flush_bottom, bool trim_right,
                          const fs::path* look_track) const {
-    const bool live = playing_one || !is_video; // (drawn as the screen goes: the terminal's pace holds it back; a preview is made at once)
+    bool live = playing_one || !is_video; // (drawn as the screen goes: the terminal's pace holds it back; a preview is made at once)
+    if constexpr (std::is_same_v<Src, VideoPlayer>) live = live || V.is_live(); // (a captured window goes as the screen goes too)
     const fs::path& LT = look_track ? *look_track : current_.path;
     rows.assign(static_cast<size_t>(std::max(0, H)), std::string(static_cast<size_t>(std::max(0, W)), ' '));
     if (!V.has_video() || W < 4 || H < 2) return false;
@@ -1243,6 +1269,8 @@ bool App::video_draw_src(Src& V, bool playing_one, bool is_video, std::string& p
     V.set_buffer_mb(settings_.video_buffer);
     V.set_sharp(video_res_for() > 0);
     V.set_rate_mode(settings_.video_fps);
+    if constexpr (std::is_same_v<Src, VideoPlayer>)
+        if (playing_one) video_screen_ask_ = std::chrono::steady_clock::now();
     // While the audio of a new track is still being handed to the device (launch_device_play_async()), the playback time is still the one of
     // the track before: a decoder started now would begin at that time and show a frame from the middle of the new video (or of the one
     // before, when [n] is hit fast), then restart at 0. So nothing is started until the new audio clock is in.
@@ -1804,6 +1832,16 @@ App::VFullLayout App::vfull_layout() const {
 }
 
 std::string App::build_video_full(int W, const char* clear_prefix) const {
+    if (listening_) { // the listened window over the whole screen, nothing else (the last row stays free for Sixel, as below)
+        const int rows_all = std::max(2, term_rows_ - (gfxs_.proto == GfxProto::Sixel ? 1 : 0));
+        std::vector<std::string> pic;
+        listen_window_rows(pic, W, rows_all, 0, 0, false, false);
+        std::ostringstream fo;
+        fo << clear_prefix << "\x1b[?25l";
+        for (int r = 0; r < rows_all; ++r)
+            fo << (r < static_cast<int>(pic.size()) ? pic[static_cast<size_t>(r)] : std::string(static_cast<size_t>(W), ' ')) << (r + 1 < rows_all ? "\n" : "");
+        return clamp_output_rows(fo.str(), term_rows_);
+    }
     if (video_only_ &&
         !video_opts_open_) { // [f] Video only: the picture (the video, or the MilkDrop visuals when the overlay shows them) fills the whole window, nothing else
         // (a Sixel picture that reaches the last row makes the terminal scroll by a line at every frame: whatever is not redrawn every frame -- a panel

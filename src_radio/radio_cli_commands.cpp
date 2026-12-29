@@ -29,6 +29,7 @@ const std::vector<RadioCommand>& radio_commands() {
         {"shuffle", "", "a random station", true},
         {"tune", "<n | words>", "tune station n of the list, or the first one whose name has all the words", true},
         {"stations", "[words]", "the stations (with their numbers), or those matching the words", true},
+        {"info", "", "version, system, programs and libraries with their versions (takes a few seconds)", false},
         {"live", "", "back to the live edge after a pause or a rewind", true},
         {"seek", "<seconds>", "jump back (-30) or forward in the buffered stream", true},
         {"volume", "[+n | -n | n]", "volume (alone: show it)", true},

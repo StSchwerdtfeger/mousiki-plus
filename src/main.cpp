@@ -23,6 +23,7 @@
 #include "media_session.h"
 #include "app_internal.h"
 #include "selftest.h"
+#include "window_capture.h"
 #include "terminal_ui.h"
 
 #if defined(_WIN32)
@@ -52,6 +53,11 @@ int main(int argc, char** argv) {
     if (const char* e = std::getenv("MOUSIKI_PERF_LOG")) {
         if (e[0] && e[0] != '0') mousiki::ConsoleLog::instance().set_perf_log(true);
     }
+#ifdef __APPLE__
+    // (started by Mousiki itself: reads another program's window for Listen, see window_capture.h)
+    if (argc == 6 && std::string(argv[1]) == "--window-capture")
+        return mousiki::mac_window_capture_run(std::strtoull(argv[2], nullptr, 10), std::atoi(argv[3]), std::atoi(argv[4]), std::atoi(argv[5]));
+#endif
     // `mousiki --selftest-fetch`: the fetch health check (lyrics sources, cover archive, update check, tools, pinned downloads).
     if (argc > 1 && std::string(argv[1]) == "--selftest-fetch") {
 #if defined(_WIN32)

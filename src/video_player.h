@@ -39,6 +39,17 @@ public:
     // The file to show ("" = none). The proportions are probed at once (ffprobe, short); false: no video stream / unreadable.
     bool set_source(const std::string& path);
     const std::string& source() const { return path_; }
+
+    // LIVE: another program's window as the source (Listen; Windows, FFmpeg 8.1 or newer: gfxcapture). There is no clock: frame_for() gives
+    // the newest picture there is, whatever its `t`, and older ones are dropped. `w` x `h`: the window's size, for the proportions.
+    bool set_window(unsigned long long id, int w, int h);
+    void set_window_size(int w, int h); // the window was resized
+    bool is_live() const { return live_; }
+    // The command that reads the window as raw RGB frames of w x h (the window fits in, black around it). `how`: "gfx" (Windows,
+    // ffmpeg's gfxcapture), "x11" (Linux, x11grab of `display`), "sck" (macOS, `program` --window-capture). `fake`: a test picture
+    // instead of a window (MOUSIKI_FAKE_WINDOW, tests only); a number above 1 ends it after that many seconds, like a closed window.
+    static std::vector<std::string> window_capture_args(unsigned long long id, int w, int h, int fps, const char* fake, const std::string& how,
+                                                        const std::string& display_or_program);
     bool has_video() const { return !path_.empty() && vw_ > 0 && vh_ > 0; }
     double aspect() const { return vh_ > 0 ? static_cast<double>(vw_) / vh_ : 0.0; }   // width / height of the picture
     double duration() const { return duration_; }
@@ -146,6 +157,8 @@ private:
     void halt();
     size_t queue_max(size_t frame_bytes) const;
 
+    const VideoFrame* live_frame(int w, int h, bool* fresh);
+    bool live_ = false, live_resized_ = false; // (the window changed its size: the capture starts again)
     std::string path_;
     int vw_ = 0, vh_ = 0;
     double duration_ = 0.0;

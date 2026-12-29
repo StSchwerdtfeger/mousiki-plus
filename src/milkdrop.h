@@ -114,6 +114,7 @@ public:
 
     // Can the visuals run here? Loads the libraries once and looks for presets; `why` gets the reason when not (shown in the overlay).
     bool available(std::string* why = nullptr);
+    static std::string library_info(); // the installed projectM's version, or why MilkDrop cannot use it
     static std::vector<MilkdropGpu> gpus(); // the graphics cards that can be chosen (Linux; empty elsewhere: the system decides)
     void configure(const MilkdropOptions& o); // taken over by the render thread at its next picture
     const MilkdropOptions& options() const { return opts_; }
@@ -126,6 +127,9 @@ public:
     // one returned before. nullptr while there is none yet (status() says why).
     const VideoFrame* frame(int w, int h, bool& fresh);
     bool running() const { return running_.load(); }
+    // The remote app's way to the picture: a copy of the newest one. While the screen or the extra window asks for pictures their
+    // size stays; only when neither does is w x h asked for (and the render thread started). false: no picture yet.
+    bool phone_frame(int w, int h, VideoFrame& out);
     // The extra window's way to the picture (src/scope_window.cpp, its sender thread): like frame(), but for the pipe. Asks for w x h pixels,
     // starts the render thread when needed and, when a picture newer than the one taken before is there, copies it into `rgb` (w * h * 3
     // bytes) with its size in ow / oh. Independent of frame(): the terminal stops asking while the window is open.
@@ -175,6 +179,7 @@ private:
     std::atomic<bool> running_{false}, stop_{false};
     std::atomic<bool> locked_{false};
     std::atomic<int64_t> last_ask_ns_{0};
+    std::atomic<int64_t> screen_ask_ns_{0}; // the screen or the extra window asked (not the remote app)
     std::atomic<bool> consumer_busy_{false}; // the terminal is still taking the last picture (set by the screen each pass)
     VideoFrame front_; // (mu_) the newest picture
     uint64_t front_seq_ = 0; // (mu_)

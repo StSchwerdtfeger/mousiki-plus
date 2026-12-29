@@ -35,11 +35,14 @@ struct CaptureSource {
     std::string name;     // as the list shows it
     std::string device;   // the recording device's name (Input, and Output where that is a "monitor" device); else empty
     unsigned long pid = 0; // Window: the process (with its child processes) whose sound is taken
+    unsigned long long window = 0; // Window: its handle, for the picture (0: none)
 };
 // The sources on this computer. Windows: everything, every window with a title, the inputs. Linux (PulseAudio / PipeWire): everything (the
 // monitor of the default output), the other monitors and inputs. macOS has no way to record its output: the inputs, among them a virtual
 // device such as BlackHole. `note` gets a line for the list when something a user may look for is missing.
 std::vector<CaptureSource> list_capture_sources(std::string& note);
+// The size of a listed window's content (false: gone, or minimised).
+bool capture_window_size(unsigned long long window, int& w, int& h);
 
 class MicCapture {
 public:

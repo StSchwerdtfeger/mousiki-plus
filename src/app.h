@@ -1581,6 +1581,8 @@ private:
     // The frame just built showed a turning sphere (set by the lyrics panel, cleared at the start of each frame): Reduce Motion When
     // Paused leaves the frame rate alone for it (at 10 frames a second the turning sphere stuttered).
     mutable bool sphere_turning_ = false;
+    mutable std::vector<int> last_bars_; // the spectrum bars of the last frame (the phone's sphere uses them)
+    mutable std::chrono::steady_clock::time_point video_screen_ask_{}; // when the screen / the video window last took a video frame
     bool term_focus_prev_ = true; // (the run loop: the terminal had the focus at the last frame)
     mutable bool md_calm_ = false; // Reduce Motion When Paused calms the screen just now: MilkDrop is drawn at 10 pictures a second (milkdrop_apply_settings())
     mutable bool milkdrop_drawn_ = false; // the frame just built shows MilkDrop visuals (they move: no Reduce Motion for them)
@@ -1843,6 +1845,7 @@ private:
     std::string cli_cmd_rescan(CliCall& call);
     std::string cli_cmd_library_check(CliCall& call);
     std::string cli_cmd_update(CliCall& call);
+    std::string cli_cmd_info(CliCall& call);
     std::string cli_cmd_status(CliCall& call);
     std::string cli_cmd_play(CliCall& call);
     std::string cli_cmd_queue(CliCall& call);
@@ -2488,6 +2491,14 @@ private:
     int listen_viz_ = 0; // the visual in the field while listening (area_viz codes)
     bool listen_viz_possible(int viz) const;
     void listen_viz_step(int dir);
+    bool listen_window_shown() const; // the picture of the listened window is on screen
+    bool listen_window_waiting() const; // a new picture of it has arrived and is not shown yet
+    bool listen_window_drawn_since(std::chrono::steady_clock::time_point t) const;
+    bool listen_window_has_picture() const; // a window is listened to (not only a sound)
+    std::string listen_source_name() const;
+    void listen_window_to_extra_window(); // its newest picture into the extra video window (CTRL+E)
+    bool listen_window_rows(std::vector<std::string>& rows, int W, int H, int abs_col, int abs_row, bool second_slot, bool trim_right) const;
+    void listen_window_full_toggle();
     void listen_open();
     void listen_start(const CaptureSource& src);
     void listen_stop(bool resume);
@@ -2934,6 +2945,15 @@ private:
     void remote_app_apply(); // starts / stops the remote app's web server to match settings_
     // The remote app (src/remote_server.h, src/app_phone.cpp): the phone screen, built when a phone asks for it.
     void phone_publish();
+    // The small field's view and the walk through the views ("." / ","), shared with the phone's taps (app_keys_browse.cpp).
+    int small_view_current() const;
+    std::vector<int> small_view_order() const;
+    bool small_view_usable(int c, int cur) const;
+    void small_view_set(int next);
+    // The phone's visuals in the place of the disk (app_phone_viz.cpp).
+    void phone_viz_step(int dir);
+    int phone_viz_shown() const;
+    void phone_viz_rows(std::vector<std::string>& rows, int W, int H, int first_row) const;
     std::vector<std::string> build_phone_screen(int W, int H, std::vector<remote::net::Zone>& zones) const;
     // phone_: the `phone_*` data of this feature, grouped (they were 11 loose members of App)
     struct PhonePic {

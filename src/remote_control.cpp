@@ -23,6 +23,7 @@
 #include "media_session.h"
 #include "remote_server.h"
 #include "settings.h"
+#include "sys_info.h"
 #include "version.h"
 #include "path_utf8.h"
 #include "cli_core.h"
@@ -39,7 +40,7 @@ namespace {
 const char* const kCommands[] = {"play-pause",  "play",          "pause",        "stop",        "next",        "prev",        "shuffle",
                                  "volume-up",   "volume-down",   "volume",       "mute",        "unmute",      "toggle-mute", "seek",
                                  "live",        "playback-mode", "wizard",       "switch-mode", "quit",        "playlist",    "tune",
-                                 "remote-view", "remote-scroll", "remote-focus", "track",       "clear-queue", "book-open"};
+                                 "remote-view", "remote-scroll", "remote-focus", "track",       "clear-queue", "book-open",   "viz-step"};
 
 bool known(const std::string& n) {
     for (const char* c : kCommands)
@@ -249,7 +250,7 @@ bool is_client_call(int argc, char** argv) {
     if (argc < 2) return false;
     const std::string a = argv[1];
     return a == "--cmd" || a == "--cli" || a == "--query" || a == "--run" || a == "--scripts" || a == "--status" || a == "--remote-help" ||
-        a == "--remote-info" || a == "--help" || a == "-h" || a == "--version" || a == "-v";
+        a == "--remote-info" || a == "--help" || a == "-h" || a == "--version" || a == "-v" || a == "--info";
 }
 
 namespace {
@@ -301,6 +302,7 @@ void general_help(std::ostream& o) {
          "  mousiki --query <line>     a command line for the running Mousiki, with its answer (--cli: without; --run <script>)\n"
          "  mousiki --remote-info      address and PIN of the remote app (phone)\n"
          "  mousiki --version          the version\n"
+         "  mousiki --info             version, system, programs and libraries with their versions (for a bug report)\n"
          "  mousiki --perf-log         start, and also log the picture timing (every 5 s) in the console log for this session\n"
          "  mousiki --help             this text\n\n"
          "Inside the program: ? shows every key, SHIFT+w opens the help wizard. The manual: Mousiki_User_Manual/Mousiki_User_Guide.md\n";
@@ -333,6 +335,10 @@ int client_main(int argc, char** argv) {
     }
     if (a1 == "--version" || a1 == "-v") {
         std::cout << "Mousiki Plus v" << MOUSIKI_VERSION << "\n";
+        return 0;
+    }
+    if (a1 == "--info") {
+        std::cout << system_info_text();
         return 0;
     }
     if (a1 == "--remote-info") {

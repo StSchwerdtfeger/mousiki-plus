@@ -18,6 +18,9 @@ switch between the music player, the radio and the audio book player (its LISTS 
   for Mousiki in the network), the back button, haptic feedback and "keep the screen on".
 * Without the app: open `http://<computer>:4747` in the phone's browser (same page; "Add to home screen" works too).
 
+In the music player, tapping the right / left side of the disk steps through the visuals of the small field (the
+computer follows); video and MilkDrop are sent as small pictures.
+
 Long-press anywhere (or tap the title) for the remote's own settings: the 16 base colours (Windows Terminal, xterm,
 GNOME -- match your terminal's scheme), the size of the braille dots, the PIN, the manual.
 

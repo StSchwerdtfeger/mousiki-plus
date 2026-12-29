@@ -1958,7 +1958,9 @@ void App::run_wait_next_frame(RunLoop& loop, TerminalIO& term, std::chrono::stea
         term_focus_prev_ = focused;
         PaceInput pin;
         pin.frame_rate = settings_.osci().frame_rate;
-        pin.idle_for_delay = std::chrono::steady_clock::now() - last_input_ > std::chrono::seconds(settings_.effective_reduce_delay());
+        // (a phone that shows a visual is somebody watching, however long the computer was not touched or in front)
+        const bool phone_watches = phone_->viz && phone_->last != std::chrono::steady_clock::time_point{};
+        pin.idle_for_delay = !phone_watches && std::chrono::steady_clock::now() - last_input_ > std::chrono::seconds(settings_.effective_reduce_delay());
         pin.reduce_motion = settings_.effective_reduce_motion();
         pin.reduce_unfocused = settings_.effective_reduce_unfocused();
         pin.main_screen = mode_ == Mode::Browse;
@@ -1998,6 +2000,9 @@ void App::run_wait_next_frame(RunLoop& loop, TerminalIO& term, std::chrono::stea
         while (true) {
             const auto now = std::chrono::steady_clock::now();
             if (now >= until) break;
+            // a captured window has no clock: its picture goes to the screen the moment it is there
+            const bool window_shown = listen_window_drawn_since(frame_start); // (on the screen or in the extra window, not covered)
+            if (window_shown && listen_window_waiting() && !write_frame_picture_busy()) break;
             if (false_wakes >= 3) { // the input keeps signalling although there was no key to read: wait by sleeping, as before
                 std::this_thread::sleep_for(std::chrono::milliseconds(2));
                 if (term.rows() != r0 || term.cols() != c0) break;
@@ -2007,7 +2012,7 @@ void App::run_wait_next_frame(RunLoop& loop, TerminalIO& term, std::chrono::stea
             // a picture is owed (the terminal was busy with the one before): the moment the writer is done the loop goes on and sends it
             const bool owed = picture_owed() && write_frame_async_allowed();
             if (owed && !write_frame_picture_busy()) break;
-            if (term.wait_input(std::min(left, owed ? 3 : resting ? 100 : 40))) {
+            if (term.wait_input(std::min(left, window_shown ? 3 : owed ? 3 : resting ? 100 : 40))) {
                 woke_for_input = true;
                 break;
             } // (in slices of at most 40 ms: the terminal size is looked at in between)

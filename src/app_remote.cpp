@@ -343,6 +343,7 @@ void App::remote_apply(const remote::Command& c) {
     } else if (n == "mute") act_mute(1);
     else if (n == "unmute") act_mute(0);
     else if (n == "toggle-mute") act_mute(-1);
+    else if (n == "viz-step") phone_viz_step(remote::number(c.arg, 1) < 0 ? -1 : 1);
     else if (n == "seek") {
         if (has_track_) player_.seek_relative(remote::number(c.arg, 0.0));
     } else if (n == "playback-mode") act_cycle_play_mode();

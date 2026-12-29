@@ -4443,6 +4443,11 @@ def cli_core(binary, root, scripts):
         sess.pump(3.0)
         code, out = outside("--query", "get", "volume")
         check(code == 0 and out == "33", "cli core: startup.cli ran at the start (volume 33) and --query get volume answers: %r" % out)
+        code, out = outside("--query", "info", timeout=60)
+        check(code == 0 and out.startswith("Mousiki Plus v") and "sound device" in out and "miniaudio" in out, "cli core: info in the program: %r" % out[:60])
+        code, out = outside("--info", timeout=60)
+        check(code == 0 and "Programs Mousiki calls" in out and "miniaudio       0." in out and "?" not in out.split("built in")[1].split("Helper")[0],
+              "cli core: --info: %r" % out[-200:])
         code, out = outside("--query", "volume 40; volume +5; get volume")
         check(code == 0 and out.endswith("45"), "cli core: a chain from outside runs in order: %r" % out)
         code, out = outside("--query", "quit")
@@ -4582,6 +4587,68 @@ def cli_commands(binary, root, scripts):
         check(sess.alive(), "cli: the program is still running")
     finally:
         sess.kill()
+
+
+def remote_visuals(binary, root, scripts):
+    """The phone remote: taps beside the disk's field step through the small field's views (computer and phone together), past the ends is the disk."""
+    import urllib.request, urllib.error, json as _json, re
+    home = os.path.join(root, "rv_home")
+    lib = os.path.join(root, "rv_music")
+    cfgdir = os.path.join(home, ".config", "mousiki")
+    os.makedirs(cfgdir)
+    make_wav(os.path.join(lib, "Alpha Song.wav"), 60)
+    port = 47633
+    with open(os.path.join(cfgdir, "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\nRemoteApp=true\nRemoteAppPort=%d\nRemoteAppPin=135246\nUseMilkDrop=false\n" % (lib, port))
+    sess = Session(binary, home, scripts, {}, quiet_stderr=True)
+
+    def get(path):
+        try:
+            r = urllib.request.Request("http://127.0.0.1:%d%s" % (port, path), headers={"X-Mousiki-Pin": "135246"})
+            with urllib.request.urlopen(r, timeout=5) as resp:
+                return _json.loads(resp.read().decode("utf-8"))
+        except (OSError, ValueError):
+            return None   # (503 until the first screen is made)
+
+    def screen_until(cond, limit=10.0):
+        end = time.time() + limit * SLOW
+        last = None
+        while time.time() < end:
+            sess.pump(0.2)
+            last = get("/api/screen?cols=44&rows=50") or last
+            if last and cond(last):
+                return last
+        return last
+
+    def shown(s):
+        text = re.sub(r"\x1b\[[0-9;]*m", "", "\n".join(s["lines"]))
+        m = re.search(r"< ([a-z]+) >", text)
+        return m.group(1) if m else "disk"
+
+    def tap(arg, want):
+        get("/api/cmd?name=viz-step&arg=" + arg)
+        s = screen_until(lambda s: shown(s) == want)
+        check(s is not None and shown(s) == want, "tap %s shows %s (got %s)" % (arg, want, s and shown(s)))
+
+    s = screen_until(lambda s: True)
+    check(s is not None, "the phone screen is served")
+    if s:
+        zones = sorted((z["x"], z["cmd"], z.get("arg", "")) for z in s["zones"] if z["cmd"] in ("viz-step", "play-pause") and z["h"] > 3)
+        check([z[1:] for z in zones] == [("viz-step", "-1"), ("play-pause", ""), ("viz-step", "1")], "left / middle / right of the disk: %s" % zones)
+        check(shown(s) == "disk", "the disk first")
+        def field_dots():   # braille cells in the computer's small field (right of the meta data)
+            return sum(1 for y in range(1, 17) for c in sess.row_cells(y)[85:] if "\u2801" <= c <= "\u28ff")
+        tap("1", "sphere")
+        check(sess.wait_for(lambda t: field_dots() > 30), "the computer's small field shows the sphere too")
+        tap("1", "oscilloscope")
+        check(sess.wait_for(lambda t: field_dots() < 15), "... and follows on to the (silent) oscilloscope")
+        tap("1", "spectrogram")
+        tap("-1", "oscilloscope")
+        tap("-1", "sphere")
+        tap("-1", "disk")
+        tap("-1", "chladni")
+        tap("1", "disk")
+    sess.kill()
 
 
 def cli_replies_hooks(binary, root, scripts):
@@ -8290,6 +8357,97 @@ def listen_focus_seek(binary, root, scripts):
         sess.kill()
 
 
+def listen_window(binary, root, scripts):
+    """CTRL+a lists a window: listening to it shows its picture in the field, full screen with v, and another visual with "."."""
+    home = os.path.join(root, "lw_home")
+    lib = os.path.join(root, "lw_music")
+    os.makedirs(os.path.join(home, ".config", "mousiki"))
+    make_wav(os.path.join(lib, "Long Song.wav"), 30)
+    with open(os.path.join(home, ".config", "mousiki", "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\n" % lib)
+    sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1", "MOUSIKI_FAKE_WINDOW": "1", "SDL_VIDEODRIVER": "dummy"}, quiet_stderr=True)
+
+    def dots():   # the braille dots of the picture (no track: the progress line has none of its own that changes this much)
+        return sum(1 for ch in sess.text() if 0x2801 <= ord(ch) <= 0x28FF)
+
+    try:
+        sess.wait_for(lambda t: "Long Song" in t, 10)
+        sess.send(b"\x01", 0.8)
+        check("Window  test: a moving picture" in sess.text(), "listen window: the window is in the list")
+        sess.send(b"\x1b[B", 0.4)
+        sess.send("\r", 0.5)
+        check(sess.wait_for(lambda t: dots() > 300, 8), "listen window: its picture is in the field")
+        check_frame(sess, "listening to a window", frame=False)
+        before = sess.text()
+        sess.pump(1.0)
+        check(sess.text() != before, "listen window: the picture moves")
+        in_field = dots()
+        sess.send("v", 1.5)
+        check("LOCAL AUDIO" not in sess.text() and dots() > in_field, "listen window: v is the full screen")
+        sess.send(b"\x1b", 1.0)
+        check("LOCAL AUDIO" in sess.text(), "listen window: ESC closes the full screen")
+        sess.send(b"\x05", 2.0)   # CTRL+e: the extra video window (SDL's dummy video driver)
+        if "Video window opened" in sess.text() or "in its own window" in sess.text():
+            check(sess.wait_for(lambda t: "in its own window" in t, 5), "listen window: CTRL+e, the field says where the picture is")
+            sess.send(b"\x05", 1.0)
+            check(sess.wait_for(lambda t: dots() > 300, 8), "listen window: CTRL+e again brings the picture back")
+        else:
+            print("  SKIP: listen window: no extra window here (a build without SDL2)")
+        sess.send(".", 1.0)
+        check("Listening" in sess.text(), "listen window: \".\" goes on to another visual")
+        sess.send(",", 0.5)
+        check(sess.wait_for(lambda t: dots() > 300, 8), "listen window: and \",\" back to the picture")
+        sess.send(b"\x01", 0.8)
+        sess.send("\r", 1.2)
+        check("Listening" not in sess.text() and "Window  " not in sess.text(), "listen window: OFF ends it")
+    finally:
+        sess.kill()
+
+
+def listen_window_x11(binary, root, scripts):
+    """Linux: a real X11 window (on a virtual display) is listed, its picture shows in the field, and closing it says so."""
+    import shutil
+    if not sys.platform.startswith("linux") or not (shutil.which("Xvfb") and shutil.which("ico")):
+        print("  SKIP: listen window x11: needs Linux with Xvfb and ico (x11-apps)")
+        return
+    home = os.path.join(root, "lx_home")
+    lib = os.path.join(root, "lx_music")
+    os.makedirs(os.path.join(home, ".config", "mousiki"))
+    make_wav(os.path.join(lib, "Long Song.wav"), 30)
+    with open(os.path.join(home, ".config", "mousiki", "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nWizardSeen=true\n" % lib)
+    disp = ":%d" % (200 + os.getpid() % 500)
+    server = subprocess.Popen(["Xvfb", disp, "-screen", "0", "800x600x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    app = sess = None
+    try:
+        time.sleep(1.5 * SLOW)
+        app = subprocess.Popen(["ico", "-display", disp, "-geometry", "400x300+0+0", "-faces", "-sleep", "0.03"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(1.0 * SLOW)
+        sess = Session(binary, home, scripts, {"MOUSIKI_NULL_AUDIO": "1", "MOUSIKI_TEST_WINDOWS": "1", "DISPLAY": disp}, quiet_stderr=True)
+
+        def dots():
+            return sum(1 for ch in sess.text() if 0x2801 <= ord(ch) <= 0x28FF)
+
+        sess.wait_for(lambda t: "Long Song" in t, 10)
+        sess.send(b"\x01", 1.0)
+        check("Window  Ico" in sess.text(), "listen window x11: the window is listed")
+        before = dots()
+        sess.send(b"\x1b[B", 0.4)
+        sess.send("\r", 0.5)
+        check(sess.wait_for(lambda t: "starting" not in t and dots() > before + 40, 10), "listen window x11: its picture is in the field")
+        first = sess.text()
+        sess.pump(1.5)
+        check(sess.text() != first, "listen window x11: the picture moves")
+        app.kill()
+        check(sess.wait_for(lambda t: "the window was closed" in t, 10), "listen window x11: a closed window says so")
+    finally:
+        for p in (app, server):
+            if p:
+                p.kill()
+        if sess:
+            sess.kill()
+
+
 def bottom_row(binary, root, scripts):
     """InfoBar=off: the panes reach the last terminal row and nothing scrolls. InfoBar=status: a status message takes the last row for a while.
     The focused pane's title has the focus colour; the big queue overlay marks the playing song under the cursor in the header colour; `queue`
@@ -9393,6 +9551,8 @@ def run_scenario(name, binary, root, scripts):
         radio_cli_typed(binary, root, scripts)
     elif name == "cli_core":
         cli_core(binary, root, scripts)
+    elif name == "remote_visuals":
+        remote_visuals(binary, root, scripts)
     elif name == "cli_replies_hooks":
         cli_replies_hooks(binary, root, scripts)
     elif name == "cli_scripts_overlay":
@@ -10400,6 +10560,11 @@ def scope_spectro_windows(binary, root, scripts):
     env = {"MOUSIKI_NULL_AUDIO": "1", "SDL_VIDEODRIVER": "dummy", "SDL_RENDER_DRIVER": "software",
            "MOUSIKI_SCOPE_SHOT": scope_shot, "MOUSIKI_SCOPE_SHOT_FRAME": "30",
            "MOUSIKI_SPECTRO_SHOT": spectro_shot, "MOUSIKI_SPECTRO_SHOT_FRAME": "60"}
+    # a position file from before "on top" was the default (its last 0 was not a choice), and one where T switched it off since
+    with open(os.path.join(cfgdir, "scope_window.txt"), "w") as f:
+        f.write("10 10 600 600 0 0\n")
+    with open(os.path.join(cfgdir, "spectro_window.txt"), "w") as f:
+        f.write("10 10 600 400 0 0 top2\n")
     sess = Session(binary, home, scripts, env, quiet_stderr=True)
 
     def colours(path):
@@ -10435,6 +10600,9 @@ def scope_spectro_windows(binary, root, scripts):
         window(")", scope_shot, "oscilloscope", "scope-window")
         sess.send(".", 0.8)   # the spectrogram in the field
         window("(", spectro_shot, "spectrogram", "spectro-window")
+        for name, want in (("scope", "1 top2"), ("spectro", "0 top2")):   # on top by default; switched off stays off
+            path = os.path.join(cfgdir, name + "_window.txt")
+            check(sess.wait_for(lambda t: open(path).read().strip().endswith(want), 8), "%s window: on top saved as %s: %r" % (name, want, open(path).read()))
         check(sess.alive(), "windows: the player is still running")
     finally:
         sess.kill()
@@ -10737,7 +10905,7 @@ def themes_and_paths(binary, root, scripts):
 
 
 SCENARIOS = ["book_notes_and_marks", "book_chapters_and_tags", "book_mark_on_close", "library_report_and_history", "creator_and_convert", "radio_menus_and_settings", "cover_fetch_offline", "radio_overlays_and_keys", "scope_spectro_windows", "playlist_export_import", "queue_playlist_and_menus", "themes_and_paths", "cover_look_keys", "cover_options_flow", "milkdrop_menu_flow", "video_settings_menu", "meta_style_overlay", "meta_editor_flow", "playlist_editor_flow", "sleep_timer_overlay", "equalizer_presets", "narrow80", "narrow100", "main", "read_lyrics_play", "karaoke_timing", "book_speed_and_devices", "paging_and_translit_row",
-             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "export_resume", "folder_overlay_queue", "queue_search_colors", "queue_marquee", "signal_children", "info_row", "bottom_row", "listen_focus_seek", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "settings_ytdlp_rows", "cli_replies_hooks", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "chladni_views", "big_view_cycle", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "ctrl_up_down_edges", "video_full_lyrics_stops", "index_width_big_library", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch", "scrobbling_overlay", "cli_scroll_no_clear"]
+             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "export_resume", "folder_overlay_queue", "queue_search_colors", "queue_marquee", "signal_children", "info_row", "bottom_row", "listen_focus_seek", "listen_window", "listen_window_x11", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "settings_ytdlp_rows", "cli_replies_hooks", "remote_visuals", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "chladni_views", "big_view_cycle", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "ctrl_up_down_edges", "video_full_lyrics_stops", "index_width_big_library", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch", "scrobbling_overlay", "cli_scroll_no_clear"]
 
 
 def main():

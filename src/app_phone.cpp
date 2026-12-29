@@ -70,13 +70,14 @@ void App::phone_publish() {
         if (has_track_ && !player_.is_paused()) phone_->angle = std::fmod(phone_->angle + kAngularVelocity * 0.10 * dt, 2.0 * 3.14159265358979323846);
     }
     phone_->last = now;
-    if (now - phone_->built < std::chrono::milliseconds(70)) return;   // at most ~14 screens a second
+    // (at most ~14 screens a second; with a visual on the phone every pass of the loop, up to ~30)
+    if (now - phone_->built < std::chrono::milliseconds(phone_->viz ? 30 : 70)) return;
     phone_->built = now;
     std::vector<remote::net::Zone> zones;
     phone_->pic.active = false;
     const std::vector<std::string> lines = build_phone_screen(cols, rows, zones);
     remote::net::set_picture(phone_->pic.active && phone_->view == 0, phone_->pic.x, phone_->pic.y, phone_->pic.w, phone_->pic.h, phone_->pic.key);
-    remote::net::set_screen(audiobook_ ? "audiobook" : "player", cols, rows, lines, zones, settings_.list_color);
+    remote::net::set_screen(audiobook_ ? "audiobook" : "player", cols, rows, lines, zones, settings_.list_color, phone_->viz && !audiobook_);
 }
 
 std::vector<std::string> App::build_phone_screen(int W, int H, std::vector<remote::net::Zone>& zones) const {
@@ -315,7 +316,11 @@ std::vector<std::string> App::build_phone_screen(int W, int H, std::vector<remot
     // ---- the disk ----
     for (int i = 0; i < disk_pad; ++i) row("");
     {
-        if (audiobook_) {
+        if (!audiobook_ && phone_->viz && settings_.element_vizfield) {
+            std::vector<std::string> vrows;
+            phone_viz_rows(vrows, inner, disk_h, static_cast<int>(out.size()));
+            for (const std::string& r : vrows) row(r);
+        } else if (audiobook_) {
             // the audio book: the book's cover or the standard picture takes the disk's place (the same picture as on the computer)
             std::string pkey;
             const std::string* png = book_phone_png(pkey);
@@ -359,7 +364,25 @@ std::vector<std::string> App::build_phone_screen(int W, int H, std::vector<remot
             zones.push_back({2 + left, disk_top, dw, static_cast<int>(frame.size()), "play-pause", ""});   // the disk itself: play / pause
         }
     }
-    for (int i = 0; i < disk_pad; ++i) row("");
+    for (int i = 0; i < disk_pad; ++i) {
+        std::string name; // (which visual is in the disk's place, under it)
+        if (i == 0 && !audiobook_ && phone_->viz && settings_.element_vizfield) {
+            static const char* const names[7] = {"sphere", "oscilloscope", "spectrogram", "lyrics", "video", "milkdrop", "chladni"};
+            const int v = phone_viz_shown();
+            name = std::string("< ") + (v >= 0 && v < 7 ? names[v] : "off") + " >";
+            name = blanks((inner - display_width(name)) / 2) + legend + name + kR;
+        }
+        row(name);
+    }
+
+    if (!audiobook_ && settings_.element_vizfield) {
+        const int top_row = static_cast<int>(out.size()) - disk_pad - disk_h, third = inner / 3;
+        zones.erase(std::remove_if(zones.begin(), zones.end(), [&](const remote::net::Zone& z) { return z.y >= top_row && z.cmd == "play-pause"; }),
+                    zones.end());
+        zones.push_back({2, top_row, third, disk_h, "viz-step", "-1"});
+        zones.push_back({2 + third, top_row, inner - 2 * third, disk_h, "play-pause", ""});
+        zones.push_back({2 + inner - third, top_row, third, disk_h, "viz-step", "1"});
+    }
 
     // ---- meta data ----
     sep("META DATA");

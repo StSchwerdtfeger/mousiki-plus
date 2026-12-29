@@ -239,6 +239,41 @@ void spectro_gradient_from(const Settings& st);
 VideoFxGradient video_fx_gradient(const Settings& st); // the visualizer gradient (left / centre / right) for the video look "gradient"
 std::string osci_rgb_seq(int r, int g, int b, float k);
 std::string osci_dim_ansi(const std::string& ansi, float k);
+// The braille cells of the oscilloscope / the Chladni figures (braille pattern, beam brightness, hue) as coloured text rows of `w`
+// cells. pal 0: the VIZ gradient swept left -> right; else that palette of the oscilloscope, by the cell's hue.
+template <class Rows> std::vector<std::string> beam_rows(const Settings& st, const Rows& cells, int w, int pal) {
+    std::vector<std::string> out;
+    for (const auto& row : cells) {
+        std::string line, last_ansi;
+        for (int x = 0; x < w; ++x) {
+            const auto& c = row[static_cast<size_t>(x)];
+            if (c.braille == 0) {
+                line += ' ';
+                continue;
+            }
+            const float t = w > 1 ? static_cast<float>(x) / static_cast<float>(w - 1) : 0.0f;
+            const float lvl = std::round(c.level / 255.0f * 7.0f) / 7.0f; // 8 brightness steps keep the escape traffic small
+            const float k = 0.30f + 0.70f * lvl;
+            std::string ansi;
+            if (pal == 0) ansi = osci_dim_ansi(vivid_gradient_ansi(st.visualizer_color, st.visualizer_color_end, t, st.vivid_of(st.scope_vivid)), k);
+            else {
+                int r = 255, g = 255, b = 255;
+                osci_palette_rgb(st, pal, c.hue / 255.0f, r, g, b);
+                ansi = osci_rgb_seq(r, g, b, k);
+            }
+            if (ansi != last_ansi) {
+                line += ansi;
+                last_ansi = ansi;
+            }
+            const int cp = 0x2800 + c.braille;
+            line += static_cast<char>(0xE0 | (cp >> 12));
+            line += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+            line += static_cast<char>(0x80 | (cp & 0x3F));
+        }
+        out.push_back(line + "\x1b[0m");
+    }
+    return out;
+}
 OscilloscopeVisualizer::Params osci_scope_params(const Settings& s, double dt, int style = -1); // style: 0 braille, 1 image, -1 the one in use
 // The pending meta-editor edits laid over the metadata of a file (app_panels.cpp); the tags of one file read without ffprobe (app_rowmeta.cpp)
 void overlay_meta_entry(TrackMetadata& md, const MetaEditEntry& e, const fs::path& cur);

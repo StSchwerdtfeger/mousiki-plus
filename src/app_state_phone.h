@@ -15,6 +15,14 @@ struct App::PhoneState {
     mutable std::string cover_key;   // music player: the key of the cover picture the phone shows
     mutable PhonePic pic;     // audio book: where the phone draws the picture (cells) and which one
     std::set<std::string> book_open;
+    // a visual in the place of the disk (app_phone_viz.cpp): the phone's own renderers, so the computer's are not stepped twice
+    bool viz = false;
+    SphereVisualizer sphere;
+    OscilloscopeVisualizer scope;
+    ChladniEngine chladni;
+    std::vector<float> mono;
+    std::chrono::steady_clock::time_point viz_last{}, pic_at{};
+    std::string viz_pic_key; // the video / MilkDrop picture the phone shows
     std::string note;         // its status line ("queued 12 titles from ...")
     std::chrono::steady_clock::time_point clear_armed{};   // CLEAR QUEUE tapped once: a second tap within 5 s clears
 };
