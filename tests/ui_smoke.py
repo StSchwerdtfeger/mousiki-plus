@@ -8412,24 +8412,39 @@ def signal_children(binary, root, scripts):
         except OSError:
             return subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()[:1] not in ("", "Z")
 
-    # Mousiki under a shell, as in a real terminal: as the leader of the pseudo terminal's session its end would send SIGHUP to its
-    # children, and they would end with or without the fix.
+    # Mousiki as a foreground job under a parent, as in a real terminal: as the leader of the pseudo terminal's session its end would send
+    # SIGHUP to its children, and they would end with or without the fix. (Not a shell script with `set -m`: under bash, the /bin/sh of
+    # macOS, the program was stopped before it drew anything.)
     shell = os.path.join(tools, "run")
     with open(shell, "w", encoding="utf-8") as f:
-        f.write("#!/bin/sh\nset -m\n'%s'\nexec sleep 30\n" % binary)
+        f.write("#!%s\n"
+                "import os, signal, time\n"
+                "signal.signal(signal.SIGTTOU, signal.SIG_IGN)\n"
+                "pid = os.fork()\n"
+                "if pid == 0:\n"
+                "    os.setpgid(0, 0)\n"
+                "    os.tcsetpgrp(0, os.getpid())\n"
+                "    signal.signal(signal.SIGTTOU, signal.SIG_DFL)\n"
+                "    os.execv(%r, [%r])\n"
+                "os.waitpid(pid, 0)\n"
+                "time.sleep(30)\n" % (sys.executable, binary, binary))
     os.chmod(shell, 0o755)
     sess = Session(shell, home, scripts, {"PATH": tools + os.pathsep + os.environ["PATH"], "MOUSIKI_NULL_AUDIO": "1"}, quiet_stderr=True)
     try:
         sess.wait_for(lambda t: "Alpha Song" in t, 10)
-        sess.wait_for(lambda t: os.path.exists(mark), 10)
-        with open(mark) as f:
-            child, player = [int(x) for x in f.read().split()[:2]]
-        check(running(child), "signal: a child program is running")
-        os.kill(player, signal.SIGINT)
-        end = time.time() + 5 * SLOW            # (not pump(): it returns at once when the terminal closes)
-        while running(child) and time.time() < end:
-            time.sleep(0.05)
-        check(not running(child), "signal: kill -INT of Mousiki ends its child programs too")
+        started = sess.wait_for(lambda t: os.path.exists(mark) and len(open(mark).read().split()) >= 2, 10)
+        if not started:
+            sess.dump("signal: the child program never started")
+        check(started, "signal: Mousiki starts a child program")
+        if started:
+            with open(mark) as f:
+                child, player = [int(x) for x in f.read().split()[:2]]
+            check(running(child), "signal: a child program is running")
+            os.kill(player, signal.SIGINT)
+            end = time.time() + 5 * SLOW            # (not pump(): it returns at once when the terminal closes)
+            while running(child) and time.time() < end:
+                time.sleep(0.05)
+            check(not running(child), "signal: kill -INT of Mousiki ends its child programs too")
     finally:
         sess.kill()
         if os.path.exists(mark):
