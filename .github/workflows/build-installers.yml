@@ -207,7 +207,8 @@ jobs:
 
   macos:
     if: contains(inputs.targets, 'macos')
-    runs-on: macos-latest
+    # an Intel runner while GitHub is short of Apple silicon ones; it builds the same universal and arm64 packages
+    runs-on: macos-15-intel
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
