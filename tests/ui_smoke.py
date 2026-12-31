@@ -3054,6 +3054,101 @@ def queue_search_colors(binary, root, scripts):
         sess.kill()
 
 
+class PaintedCells(pyte.Screen):
+    """Which cells a Sixel terminal would still show picture pixels in: a picture paints its cells, only text written there removes them."""
+
+    def __init__(self, cols, rows):
+        self.painted = set()
+        super().__init__(cols, rows)
+
+    def draw(self, data):
+        for _ in data:
+            x, y = self.cursor.x, self.cursor.y
+            super().draw(_)
+            self.painted.discard((y, x))
+
+    def erase_in_display(self, how=0, *args, **kwargs):
+        if how in (2, 3):
+            self.painted.clear()
+        super().erase_in_display(how, *args, **kwargs)
+
+    def feed_sixel(self, raw, state):
+        """raw: the output so far; state: [stream, bytes already fed, the rectangles of the pictures sent]."""
+        stream, done, rects = state
+        while True:
+            a = raw.find(b"\x1bP", done)
+            if a < 0:
+                end = len(raw) - 1 if raw.endswith(b"\x1b") else len(raw)
+                stream.feed(bytes(raw[done:end]))
+                state[1] = end
+                return
+            e = raw.find(b"\x1b\\", a)
+            stream.feed(bytes(raw[done:a]))
+            done = a
+            if e < 0:
+                state[1] = a
+                return
+            m = re.search(rb'"(\d+);\d+;(\d+);(\d+)', bytes(raw[a:a + 64]))
+            if m:
+                pan, w, h = (int(v) for v in m.groups())
+                top, left, rows, cols = self.cursor.y, self.cursor.x, (h * pan + 19) // 20, (w + 9) // 10
+                rects.append((top, left, rows, cols))
+                self.painted.update((r, c) for r in range(top, top + rows) for c in range(left, left + cols))
+            done = e + 2
+
+
+def sixel_leftovers(binary, root, scripts):
+    """Sixel terminals: when the video in the field gives way to the oscilloscope image (and back), no cell keeps pixels of the other picture."""
+    if WINDOWS:   # (the Windows console redraws what it is given in its own way: the stream does not show what the program wrote)
+        print("  skipped: sixel leftovers (the Windows console rewrites the output)")
+        return
+    if not shutil.which("ffmpeg"):
+        print("  skipped: sixel leftovers (ffmpeg is not installed on this machine)")
+        return
+    home = os.path.join(root, "sx_home")
+    lib = os.path.join(root, "sx_music")
+    os.makedirs(os.path.join(home, ".config", "mousiki"))
+    os.makedirs(lib)
+    made = subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=160x90:rate=10:duration=90", "-f", "lavfi", "-i",
+                           "sine=frequency=220:duration=90", "-pix_fmt", "yuv420p", "-shortest", os.path.join(lib, "Clip Song.mp4")], capture_output=True)
+    if made.returncode != 0:
+        print("  (skipped: ffmpeg could not make the test files)")
+        return
+    with open(os.path.join(home, ".config", "mousiki", "config.txt"), "w", encoding="utf-8") as f:
+        f.write("LocalMusicPath=%s\nUseTerminalSettings=true\nOsciStyle=image\nAlbumCover=false\nTopPaneStyle=1\nVizOrder=video,osci,lyrics,sphere,spectro\n" % lib)
+    sess = Session(binary, home, scripts, quiet_stderr=True, env_extra={"MOUSIKI_GFX": "sixel", "MOUSIKI_CELLPX": "10x20"})
+    try:
+        for _ in range(30):
+            sess.pump(0.5)
+            if "HELP WIZARD" in sess.text():
+                break
+        sess.send(b"\x1b", 0.6)
+        sess.send(b"\x1b", 1.0)
+        sess.wait_for(lambda t: "Clip Song" in t, 10.0)
+        sess.pump(2.0)
+        screen = PaintedCells(COLS, ROWS)
+        state = [pyte.ByteStream(screen), 0, []]
+        screen.feed_sixel(sess.raw, state)
+        seen, stale = set(), []
+        for step in range(11):   # (through the views of the field, twice round)
+            sess.send(".", 1.8)
+            screen.feed_sixel(sess.raw, state)
+            mark = len(state[2])
+            sess.pump(0.8)   # (only what is on the screen now: a moving picture keeps coming, a still one is the last one sent)
+            screen.feed_sixel(sess.raw, state)
+            current = state[2][mark:] or state[2][-1:]
+            inside = set((r, c) for top, left, rows, cols in current for r in range(top, top + rows) for c in range(left, left + cols))
+            seen.update(current[-1:])
+            left_over = screen.painted - inside
+            if left_over and all(cols >= 20 for top, left, rows, cols in current):   # (the spectrogram is sent in narrow pieces: not judged)
+                stale.append((step, len(left_over), sorted(left_over)[:3]))
+        check(len(seen) >= 2, "sixel: pictures of two different places were shown in the field (%s)" % sorted(seen))
+        check(not stale, "sixel: no cell keeps pixels of an earlier picture (step, cells, examples: %s)" % stale[:4])
+        check(sess.alive(), "sixel: the program is still running")
+    finally:
+        sess.kill()
+
+
 def video_overlays(binary, root, scripts):
     """The & overlay (VIDEO), VIDEO OPTION, SEARCH YT and the [ Video Option ] button of the meta editor open, show their rows and close."""
     home = os.path.join(root, "vo_home")
@@ -8385,8 +8480,21 @@ def listen_window(binary, root, scripts):
         sess.pump(1.0)
         check(sess.text() != before, "listen window: the picture moves")
         in_field = dots()
+
+        def effect():
+            with open(os.path.join(home, ".config", "mousiki", "config.txt"), encoding="utf-8") as f:
+                return [line.strip() for line in f if line.startswith("VideoFx=")]
+
+        fx = effect()
+        sess.send("g", 0.8)
+        check(effect() != fx, "listen window: g changes the video effect")
+        sess.send("h", 0.8)
         sess.send("v", 1.5)
         check("LOCAL AUDIO" not in sess.text() and dots() > in_field, "listen window: v is the full screen")
+        fx = effect()
+        sess.send(b"\x1b[B", 0.8)
+        check(effect() != fx, "listen window: DOWN on the full screen changes the effect")
+        sess.send(b"\x1b[A", 0.8)
         sess.send(b"\x1b", 1.0)
         check("LOCAL AUDIO" in sess.text(), "listen window: ESC closes the full screen")
         sess.send(b"\x05", 2.0)   # CTRL+e: the extra video window (SDL's dummy video driver)
@@ -10907,7 +11015,7 @@ def themes_and_paths(binary, root, scripts):
 
 
 SCENARIOS = ["book_notes_and_marks", "book_chapters_and_tags", "book_mark_on_close", "library_report_and_history", "creator_and_convert", "radio_menus_and_settings", "cover_fetch_offline", "radio_overlays_and_keys", "scope_spectro_windows", "playlist_export_import", "queue_playlist_and_menus", "themes_and_paths", "cover_look_keys", "cover_options_flow", "milkdrop_menu_flow", "video_settings_menu", "meta_style_overlay", "meta_editor_flow", "playlist_editor_flow", "sleep_timer_overlay", "equalizer_presets", "narrow80", "narrow100", "main", "read_lyrics_play", "karaoke_timing", "book_speed_and_devices", "paging_and_translit_row",
-             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "export_resume", "folder_overlay_queue", "queue_search_colors", "queue_marquee", "signal_children", "info_row", "bottom_row", "listen_focus_seek", "listen_window", "listen_window_x11", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "settings_ytdlp_rows", "cli_replies_hooks", "remote_visuals", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "chladni_views", "big_view_cycle", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "ctrl_up_down_edges", "video_full_lyrics_stops", "index_width_big_library", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch", "scrobbling_overlay", "cli_scroll_no_clear"]
+             "mode_keys", "kitty_cover_options", "radio_latin_toggle", "radio_organigram", "radio_idle_rate", "selftest_command", "opened_lyrics_is_current", "disk_field_setting", "queue_shuffle", "export_resume", "folder_overlay_queue", "queue_search_colors", "queue_marquee", "signal_children", "info_row", "bottom_row", "listen_focus_seek", "listen_window", "listen_window_x11", "bulk_add_options", "bulk_add_flow", "translation_editor", "translation_create", "play_mode_back", "disk_border_setting", "top_pane_style", "translation_paste_undo", "translation_lines", "waterfall_view", "colors_scroll", "theme_last_custom", "shrinking_window", "search_key", "cheat_tabs_and_first_wizard", "settings_search", "search_wav_tags", "video_overlays", "sixel_leftovers", "video_dither_option", "book_embedded_chapters", "cli_commands", "cli_core", "radio_cli", "radio_cli_typed", "radio_ytdlp_update", "radio_cli_extras", "video_fx_picker", "video_fx_picker_sizes", "main_lyrics_translation_key", "radio_sign_border", "radio_shared_rows", "radio_settings_preview", "radio_settings_search", "radio_pane_style", "xdg_dirs", "settings_cli_row", "settings_ytdlp_rows", "cli_replies_hooks", "remote_visuals", "cli_scripts_overlay", "video_pair_tags", "video_fetch_flow", "video_fetch_restore", "settings_video_preview", "video_files_tab", "video_library_modes", "video_fullscreen_sizes", "video_base_per_track", "video_fx_picker_picture", "video_translation_tab", "organigram_menu", "chladni_views", "big_view_cycle", "scope_spectro_overlays", "radio_waterfall", "radio_station_edit", "spectro_history_setting", "autoplay_and_sphere", "video_fx_picker_third_slot", "gapless_playback", "audio_fades", "audio_fades_edges", "playlist_missing_file", "ytdlp_update_flow", "milkdrop_visuals", "milkdrop_window", "milkdrop_preset_overlay", "milkdrop_layouts_style", "milkdrop_radio_book", "queue_self_heal", "library_filters", "meta_genre_row", "settings_general_texts", "settings_descriptions", "overlays_queue_enter", "ctrl_up_down_edges", "video_full_lyrics_stops", "index_width_big_library", "video_fx_list_frozen", "settings_viz_field_previews", "override_and_previews", "individual_temp_layer", "sharp_and_folders", "thick_borders", "multi_viz", "hostile_text", "recent_pairs", "radio_theme_preview", "radio_overlay_switch", "scrobbling_overlay", "cli_scroll_no_clear"]
 
 
 def main():

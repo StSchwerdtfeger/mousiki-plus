@@ -280,6 +280,9 @@ void HistoryStore::load() {
     live_index_ = -1;
 
     keep_file_ = false;
+    own_.clear();
+    moved_.clear();
+    stamp_.clear();
     fs::path p = path_from_utf8(file_utf8());
     std::error_code ec;
     if (!fs::exists(p, ec)) return;
@@ -311,6 +314,7 @@ void HistoryStore::load() {
         if (!text.empty()) set_aside();
         return;
     }
+    stamp_ = disk_stamp();
     if (auto* arch = root.find("archive")) archive_from_json(*arch, archive_);
     if (auto* arr = root.find("plays")) {
         if (arr->type == Type::Array) {
@@ -334,6 +338,17 @@ void HistoryStore::trim_overflow() {
 
 int HistoryStore::remap_ids(const std::map<std::string, std::string>& moves) {
     if (moves.empty()) return 0;
+    for (const auto& mv : moves) {
+        moved_[mv.first] = mv.second;
+        std::vector<long long> at; // (the own plays follow their new id)
+        for (auto it = own_.begin(); it != own_.end();) {
+            if (it->second == mv.first) {
+                at.push_back(it->first);
+                it = own_.erase(it);
+            } else ++it;
+        }
+        for (long long t : at) own_.insert({t, mv.second});
+    }
     std::set<std::string> touched;
     for (HistoryPlay& p : plays_) {
         const auto it = moves.find(p.id);
@@ -389,7 +404,46 @@ int HistoryStore::mend_ids(const std::vector<std::string>& existing_tracks) {
     return n;
 }
 
-void HistoryStore::save() const {
+std::string HistoryStore::disk_stamp() const {
+    const fs::path p = path_from_utf8(file_utf8());
+    std::error_code ec;
+    const auto size = fs::file_size(p, ec);
+    if (ec) return "";
+    const auto when = fs::last_write_time(p, ec);
+    return ec ? std::string() : std::to_string(size) + "@" + std::to_string(when.time_since_epoch().count());
+}
+
+void HistoryStore::merge_from_disk() {
+    HistoryStore disk;
+    disk.dir_ = dir_;
+    disk.file_name_ = file_name_;
+    disk.load();
+    if (disk.stamp_.empty()) return; // (gone or damaged: what is in memory is written)
+    disk.remap_ids(moved_);
+    const bool was_live = live();
+    const std::pair<long long, std::string> live_key =
+        was_live ? std::make_pair(plays_[live_index_].started_at, plays_[live_index_].id) : std::make_pair(0LL, std::string());
+    for (const HistoryPlay& mine : plays_) {
+        if (!own_.count({mine.started_at, mine.id})) continue;
+        auto same =
+            std::find_if(disk.plays_.begin(), disk.plays_.end(), [&](const HistoryPlay& d) { return d.started_at == mine.started_at && d.id == mine.id; });
+        if (same != disk.plays_.end()) *same = mine;
+        else disk.plays_.push_back(mine);
+    }
+    std::stable_sort(disk.plays_.begin(), disk.plays_.end(), [](const HistoryPlay& a, const HistoryPlay& b) { return a.started_at > b.started_at; });
+    plays_ = std::move(disk.plays_);
+    archive_ = std::move(disk.archive_);
+    live_index_ = -1;
+    for (size_t i = 0; was_live && i < plays_.size(); ++i)
+        if (plays_[i].started_at == live_key.first && plays_[i].id == live_key.second) {
+            live_index_ = static_cast<int>(i);
+            break;
+        }
+    trim_overflow();
+}
+
+void HistoryStore::save() {
+    if (!keep_file_ && !stamp_.empty() && disk_stamp() != stamp_) merge_from_disk();
     fs::path p = path_from_utf8(file_utf8());
     std::error_code ec;
     fs::create_directories(p.parent_path(), ec);
@@ -404,10 +458,11 @@ void HistoryStore::save() const {
     // Written after every single track: a temp file that is checked (a full disk gives no cut-off file over the good one), then renamed.
     // A file that could not be read at the start (see load()) is not written over: it may still hold the whole history.
     if (keep_file_) return;
-    write_text_atomic(p, write(root), /*binary=*/true);
+    if (write_text_atomic(p, write(root), /*binary=*/true)) stamp_ = disk_stamp();
 }
 
 void HistoryStore::begin_play(const HistoryPlay& p) {
+    own_.insert({p.started_at, p.id});
     plays_.insert(plays_.begin(), p);
     live_index_ = 0;
     trim_overflow(); // oldest records are folded into the archive; the live one is at the front

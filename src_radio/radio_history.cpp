@@ -1,6 +1,7 @@
 // The radio's listening history: records the lines and songs heard on the radio and aggregates them
 // into the same kind of statistics as the music player.
 #include "radio_history.h"
+#include "settings.h" // write_text_atomic
 #include "durable_file.h"
 #include <algorithm>
 #include <cmath>
@@ -177,32 +178,26 @@ void RadioHistory::append_line(const HistoryEntry& e) const {
             << '\n';
 }
 
-void RadioHistory::rewrite_files() const {
-    if (dir_.empty()) return;
+// Both files are written to a checked temporary file first: a full disk leaves the old ones. The archive goes first; the history is only
+// shortened when the lines that left it are safe there.
+bool RadioHistory::rewrite_files() const {
+    if (dir_.empty()) return true;
     std::error_code ec;
     fs::create_directories(dir_, ec);
-    {
-        const fs::path tmp = dir_ / "history_radio.txt.tmp";
-        std::ofstream out(tmp, std::ios::trunc);
-        for (const auto& e : closed_)
-            out << e.at << '\t' << static_cast<long long>(e.listened + 0.5) << '\t' << clean(e.channel) << '\t' << clean(e.artist) << '\t' << clean(e.title)
-                << '\n';
-        out.close();
-        durable_rename(tmp, dir_ / "history_radio.txt", ec);
-    }
-    {
-        const fs::path tmp = dir_ / "archive_radio.txt.tmp";
-        std::ofstream out(tmp, std::ios::trunc);
-        out << "E\t" << archive_.entries << '\t' << archive_.listened << '\n';
-        for (const auto& kv : archive_.channels) out << "C\t" << kv.second.first << '\t' << kv.second.second << '\t' << clean(kv.first) << '\n';
-        for (const auto& kv : archive_.per_day) out << "D\t" << kv.first << '\t' << kv.second << '\n';
-        for (size_t h = 0; h < 24; ++h) out << "H\t" << h << '\t' << archive_.hours[h] << '\n';
-        for (size_t d = 0; d < 7; ++d) out << "W\t" << d << '\t' << archive_.weekdays[d] << '\n';
-        out << "S\t" << archive_.sessions_closed << '\t' << archive_.session_sum_sec << '\t' << (archive_.session_open ? 1 : 0) << '\t' << archive_.sess_start
-            << '\t' << archive_.sess_end << '\n';
-        out.close();
-        durable_rename(tmp, dir_ / "archive_radio.txt", ec);
-    }
+    std::ostringstream arch;
+    arch << "E\t" << archive_.entries << '\t' << archive_.listened << '\n';
+    for (const auto& kv : archive_.channels) arch << "C\t" << kv.second.first << '\t' << kv.second.second << '\t' << clean(kv.first) << '\n';
+    for (const auto& kv : archive_.per_day) arch << "D\t" << kv.first << '\t' << kv.second << '\n';
+    for (size_t h = 0; h < 24; ++h) arch << "H\t" << h << '\t' << archive_.hours[h] << '\n';
+    for (size_t d = 0; d < 7; ++d) arch << "W\t" << d << '\t' << archive_.weekdays[d] << '\n';
+    arch << "S\t" << archive_.sessions_closed << '\t' << archive_.session_sum_sec << '\t' << (archive_.session_open ? 1 : 0) << '\t' << archive_.sess_start
+         << '\t' << archive_.sess_end << '\n';
+    if (!write_text_atomic(dir_ / "archive_radio.txt", arch.str())) return false;
+    std::ostringstream hist;
+    for (const auto& e : closed_)
+        hist << e.at << '\t' << static_cast<long long>(e.listened + 0.5) << '\t' << clean(e.channel) << '\t' << clean(e.artist) << '\t' << clean(e.title)
+             << '\n';
+    return write_text_atomic(dir_ / "history_radio.txt", hist.str());
 }
 
 void RadioHistory::commit(const HistoryEntry& e) {
@@ -211,7 +206,7 @@ void RadioHistory::commit(const HistoryEntry& e) {
     if (closed_.size() > kMaxHistoryEntries) {
         archive_.fold(closed_.front());      // the oldest line leaves the window, its numbers stay
         closed_.pop_front();
-        rewrite_files();
+        if (!rewrite_files()) append_line(e);
     } else {
         append_line(e);
     }

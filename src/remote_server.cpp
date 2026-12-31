@@ -482,8 +482,17 @@ std::string handle_request(const std::string& request_line, const std::string& p
     std::string path;
     std::vector<std::pair<std::string, std::string>> q;
     if (!parse_request_line(request_line, path, q)) return json_reply(400, "{\"error\":\"bad request\"}");
+    // configure() holds g_mu while it stops the listener and waits for the answers under way: an answer must not wait for that lock then.
+    auto lock_or_stop = [](std::unique_lock<std::mutex>& l) {
+        while (!l.try_lock()) {
+            if (g_stop.load()) return false;
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        return true;
+    };
     { // the Host check (DNS rebinding): needs g_cfg, so under the lock
-        std::lock_guard<std::mutex> lk(g_mu);
+        std::unique_lock<std::mutex> lk(g_mu, std::defer_lock);
+        if (!lock_or_stop(lk)) return json_reply(503, "{\"error\":\"switched off\"}");
         if (!host_ok(host, g_cfg.hosts))
             return json_reply(400, "{\"error\":\"bad Host: use the computer's address (an IP address), or a name listed in RemoteAppHosts\"}");
     }
@@ -501,7 +510,8 @@ std::string handle_request(const std::string& request_line, const std::string& p
     if (path == "/favicon.ico") return reply(404, "text/plain", "");
     if (path.compare(0, 5, "/api/") != 0) return json_reply(404, "{\"error\":\"not found\"}");
 
-    std::unique_lock<std::mutex> lk(g_mu); // (unique: /api/cli lets go of it while it waits for the answer)
+    std::unique_lock<std::mutex> lk(g_mu, std::defer_lock); // (unique: /api/cli lets go of it while it waits for the answer)
+    if (!lock_or_stop(lk)) return json_reply(503, "{\"error\":\"switched off\"}");
     const auto now = Clock::now();
     // "is this Mousiki?" -- the phone app's network scan asks with no PIN (pin=0). The answer (version, mode) is no secret and
     // does not count as a wrong PIN: the scan must not lock the phone itself out. Only that no-PIN form ("pin=0" or no pin at all;
@@ -675,7 +685,12 @@ void configure(const Config& c) {
         return;
     }
     int yes = 1;
+#if defined(_WIN32)
+    // (SO_REUSEADDR on Windows would let a second program take a port that is in use)
+    setsockopt(s, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, reinterpret_cast<const char*>(&yes), sizeof yes);
+#else
     setsockopt(s, SOL_SOCKET, SO_REUSEADDR, reinterpret_cast<const char*>(&yes), sizeof yes);
+#endif
     sockaddr_in a{};
     a.sin_family = AF_INET;
     a.sin_addr.s_addr = htonl(INADDR_ANY);

@@ -525,7 +525,7 @@ std::string rs_row_value(const RadioSettings& s, int tab, int row) {
         case kRsOrder4:
         case kRsOrder5: {
             static const char* n[5] = {"osci", "sphere", "spectro", "milkdrop", "chladni"};
-            return n[std::clamp(s.viz_order[id - kRsOrder1], 0, 4)];
+            return n[std::clamp(s.viz_order[radio_viz_order_slot(id)], 0, 4)];
         }
         case kRsChStyle:
         case kRsChShape:
@@ -706,7 +706,7 @@ void rs_row_change(RadioSettings& s, int tab, int row, int dir) {
         case kRsOrder3:
         case kRsOrder4:
         case kRsOrder5: { // the place takes the next / previous view; the place that held it takes the old one (a swap)
-            const int slot = id - kRsOrder1;
+            const int slot = radio_viz_order_slot(id);
             const int old = s.viz_order[slot];
             const int nw = ((old + (dir < 0 ? 4 : 1)) % 5 + 5) % 5;
             for (int i = 0; i < 5; ++i)

@@ -695,7 +695,7 @@ Below you find a list of the main functions related to the playback itself. Othe
 | Window | The window's picture and its sound (every window has its own row) | Windows 10 version 2004 or newer (the program's sound; the picture needs FFmpeg 8.1 or newer); Linux with X11 and macOS 13 or newer (the picture, with the sound of everything the computer plays) |
 | Input | A recording device: microphone, line in, virtual cable | everywhere |
 
-**The picture of a window.** After choosing a **Window** row, the small field shows what that window shows, for example a video in a browser. `v` fills the whole screen with it (`ESC` or `v` goes back), and `.` / `,` move between the picture and the visuals. It is drawn like a video, so the **Video Effect** of the settings (the ASCII looks too) applies.
+**The picture of a window.** After choosing a **Window** row, the small field shows what that window shows, for example a video in a browser. `v` fills the whole screen with it (`ESC` or `v` goes back), and `.` / `,` move between the picture and the visuals. It is drawn like a video, so the **Video Effect** (the ASCII looks too) applies: `g` / `h` step to the next / previous one, and `↑` / `↓` do the same on the full screen. This changes the Video Effect of the settings.
 
 - A browser shows one tab per window: drag the tab you want to watch into a window of its own.
 - Do not minimise the window: its picture stops. Some programs also stop drawing a window that is completely covered.

@@ -246,9 +246,6 @@ jobs:
       contents: read
       id-token: write       # attestations
       attestations: write
-    env:
-      GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
-      GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8.0.2
@@ -290,6 +287,9 @@ jobs:
       - name: Checksums
         run: python3 packaging/release.py checksums --dist packaging/dist
       - name: GPG signatures
+        env:   # the signing key, only for the step that signs (no other action of the job can read it)
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
         run: |
           if [ -z "$GPG_PRIVATE_KEY" ]; then
             echo "::notice::GPG_PRIVATE_KEY is not set - the packages are not GPG-signed"

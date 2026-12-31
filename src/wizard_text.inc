@@ -1932,7 +1932,7 @@ Your track is paused and its lyrics and video are off. [CTRL+a] again and OFF re
 starting a track (or [p]) ends listening too.
 
 A Window row also shows that window's picture in the field: [v] full screen,
-[CTRL+e] in its own window; the Video Effect of the settings applies. A browser shows one tab per window; a minimised window stands
+[CTRL+e] in its own window. [g] / [h] (full screen: [↑] / [↓]) change the Video Effect of the settings. A browser shows one tab per window; a minimised window stands
 still; protected streams usually stay black.
 
 Windows: the sound is the program's; the picture needs FFmpeg 8.1 or newer. Linux (X11) and macOS: the
@@ -1984,10 +1984,10 @@ KEYS: [[Header]]
 [ENTER]       on HISTORY or TOP TRACKS: play it now (the overlay stays open)
 [r]           on TOP TRACKS: most played <-> least played
 Nothing you do in here changes your music.
-
-GOOD TO KNOW: [[Header]]
 )WIZ",
-R"WIZ(A play counts for a playlist when it was queued from a saved playlist ([ENTER] or [a] on a playlist
+R"WIZ(
+GOOD TO KNOW: [[Header]]
+A play counts for a playlist when it was queued from a saved playlist ([ENTER] or [a] on a playlist
 row). The history keeps the newest 1000 plays one by one and folds older ones into lifetime totals
 per title, including the day and the time of day of every play, so the period and time-of-day lists
 stay exact over years. It lives in history.json, in [s] Settings[[Header]] ->> PATHS[[Header]] ->> HISTORY PATH[[Header]].

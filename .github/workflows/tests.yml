@@ -94,6 +94,19 @@ jobs:
           UBSAN_OPTIONS: print_stacktrace=1
         run: ctest --test-dir build --output-on-failure
 
+      # The player itself under the sanitizers, on the settings screens (much slower than a normal build, so only these scenarios).
+      - name: Build the player
+        run: cmake --build build --target mousiki --parallel 4
+
+      - name: Install pyte (terminal emulator for the screen tests)
+        run: python3 -m pip install --break-system-packages pyte || python3 -m pip install pyte
+
+      - name: Run the settings screens
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: python3 tests/ui_smoke.py build/mousiki --only radio_menus_and_settings,radio_settings_preview,radio_settings_search,settings_search
+
   # ThreadSanitizer: data races between the threads (cover loading, video decoder, the terminal writer, the remote server ...).
   # The sanitizer makes the tests several times slower, so this one runs the unit tests only.
   threads:

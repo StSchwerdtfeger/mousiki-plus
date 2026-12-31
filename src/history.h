@@ -133,7 +133,9 @@ public:
     bool file_exists() const;
     std::string effective_dir() const;   // the folder in use (the default when none is set)
     // Written after every finished play and again at shutdown.
-    void save() const;
+    // When another running copy of Mousiki wrote the file since this one read or wrote it, its plays are kept: the file is read again and
+    // the plays of this run (and its renames) are put into it.
+    void save();
 
     // Starts a new record at the front of the list (newest-first) and marks
     // it as the live one; the previously live record, if any, is left as it
@@ -178,6 +180,11 @@ private:
     std::vector<HistoryPlay> plays_;  // newest first, capped
     bool keep_file_ = false;          // the file on disk could not be read and could not be set aside: save() leaves it alone
     int live_index_ = -1;             // index of the in-progress record, -1 when none
+    std::set<std::pair<long long, std::string>> own_;   // (start time, id) of the plays begun in this run
+    std::map<std::string, std::string> moved_;          // the renames of this run, old id -> new id
+    std::string stamp_;                                 // size and time of the file as this run last saw it
+    std::string disk_stamp() const;
+    void merge_from_disk();
 };
 
 // Aggregation. `most_first` is the Top Tracks default (play count descending);

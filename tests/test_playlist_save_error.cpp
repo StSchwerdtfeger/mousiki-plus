@@ -1,6 +1,7 @@
 // Saving a playlist into a folder that cannot be created: the error must name that folder, so a message such as
 // "Read-only file system" can be traced back to the PlaylistsPath / music folder that caused it.
 #include <fstream>
+#include "file_name_util.h"
 #include "playlist_manager.h"
 #include "path_utf8.h"
 #include "test_framework.h"
@@ -56,4 +57,27 @@ TEST(playlist_default_dir_falls_back_to_the_cache_folder) {
     CHECK(PlaylistManager::default_dir("", path_utf8(music), cache) == music / "playlists");
     CHECK(PlaylistManager::default_dir("", path_utf8(home.path() / "unplugged_drive"), cache) == cache / "playlists");
     CHECK(PlaylistManager::default_dir("", "", cache) == cache / "playlists");
+}
+
+// Renaming songs rewrites the playlists that hold them: when the new text cannot be written (a full disk), the old playlist stays as it is.
+TEST(playlist_rename_paths_keeps_the_playlist_when_it_cannot_be_written) {
+    mt::TempHome home;
+    const fs::path dir = home.path() / "playlists";
+    fs::create_directories(dir);
+    { std::ofstream(dir / "road.txt") << "/music/old.mp3\n/music/other.mp3\n"; }
+    fs::create_directories(dir / "road.txt.tmp"); // (the temporary file of the write cannot be made)
+    CHECK_EQ(PlaylistManager::rename_paths(dir, {{"/music/old.mp3", "/music/new.mp3"}}), 0);
+    std::ifstream in(dir / "road.txt");
+    std::string first;
+    std::getline(in, first);
+    CHECK_EQ(first, std::string("/music/old.mp3"));
+}
+
+TEST(download_file_stem_is_a_name_every_system_takes) {
+    CHECK_EQ(download_file_stem("Song", "Band"), std::string("Song - Band"));
+    CHECK_EQ(download_file_stem("Who? Me: \"yes\" <1|2> *", ""), std::string("Who_ Me_ _yes_ _1_2_ _"));
+    CHECK_EQ(download_file_stem("a/b\\c\nd", ""), std::string("a_b_c_d"));
+    CHECK_EQ(download_file_stem("Wait...", ""), std::string("Wait"));
+    CHECK_EQ(download_file_stem("", ""), std::string("track"));
+    CHECK(download_file_stem("CON", "") != std::string("CON"));
 }

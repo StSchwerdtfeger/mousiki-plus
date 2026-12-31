@@ -2,6 +2,7 @@
 // Part of class App (src/app.h): the hotkey actions of the main screen, in themed groups (split out of App::handle_browse_key).
 // Split out of app.cpp; the includes are the same as there.
 #include "app.h"
+#include "file_name_util.h"
 #include "app_state_rl.h"
 #include "sleep_timer.h"
 #include "app_state_cheat.h"
@@ -537,14 +538,7 @@ bool App::browse_rest_key(const std::string& action, int key, int lookup_key, si
                 std::error_code ec;
                 fs::create_directories(path_from_utf8(dest_dir), ec);
 
-                std::string safe_name = metadata_.name;
-                for (char& c : safe_name)
-                    if (c == '/' || c == '\\') c = '_';
-                std::string safe_artist = (metadata_.artist == "-" ? "" : metadata_.artist);
-                for (char& c : safe_artist)
-                    if (c == '/' || c == '\\') c = '_';
-
-                std::string filename = safe_artist.empty() ? safe_name : safe_name + " - " + safe_artist;
+                std::string filename = download_file_stem(metadata_.name, metadata_.artist == "-" ? "" : metadata_.artist);
                 filename += path_utf8(current_.path.extension());
 
                 fs::path dest_path = path_from_utf8(dest_dir) / path_from_utf8(filename);
@@ -568,8 +562,10 @@ bool App::browse_rest_key(const std::string& action, int key, int lookup_key, si
         }
     } else if (action == "HKeyVideoFx" || action == "HKeyVideoFxBack") { // the next / previous effect for this track's video (small field)
         const int fxdir = action == "HKeyVideoFxBack" ? -1 : 1;
-        if (!audiobook_ && milkdrop_shown_in_field() && !(settings_.video_mode && settings_.video_view && !video_shown_for(current_.path).empty()))
+        if (listen_window_shown()) listen_window_fx_step(fxdir);
+        else if (!audiobook_ && milkdrop_shown_in_field() && !(settings_.video_mode && settings_.video_view && !video_shown_for(current_.path).empty()))
             milkdrop_effect_step(fxdir, false); // (the MilkDrop visuals are what the field shows: the effect of those)
+        else if (video_win_on_ && listen_window_has_picture()) listen_window_fx_step(fxdir); // (the window is in the extra window)
         else if (audiobook_) status_line_ = "video effect: not available in the audio book player";
         else if (!settings_.video_mode || !settings_.video_view || video_shown_for(current_.path).empty())
             status_line_ = "video effect: needs the video view in the field with a track that has a video";

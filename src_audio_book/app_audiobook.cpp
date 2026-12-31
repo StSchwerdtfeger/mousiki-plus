@@ -1862,9 +1862,10 @@ void App::book_finish_job(BookTagJob& job) {
         if (ec) break;
     }
     if (done2 < rn.size()) {   // phase 2 failed: everything back to its old name
+        const std::string why = ec.message(); // (the way back sets ec again)
         for (size_t i = 0; i < done2; ++i) fs::rename(rn[i].second, rn[i].first, ec);
         for (size_t i = done2; i < rn.size(); ++i) fs::rename(tmp[i], rn[i].first, ec);
-        if (job.error.empty()) job.error = "rename failed: " + ec.message();
+        if (job.error.empty()) job.error = "rename failed: " + why;
         return;
     }
     for (const auto& r : rn) {

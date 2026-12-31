@@ -247,6 +247,10 @@ void App::handle_key(int key) {
         listen_window_full_toggle();
         return;
     }
+    if (video_full_ && listening_ && mode_ == Mode::Browse && last_key_was_arrow() && !last_key_was_shifted() && (key == 'A' || key == 'B')) {
+        listen_window_fx_step(key == 'B' ? 1 : -1); // UP / DOWN: the effect, as on the full screen video
+        return;
+    }
     if (video_full_ && !listening_ && mode_ == Mode::Browse && video_full_key(key)) return; // the full screen video: UP / DOWN effect, TAB lyrics, ESC closes
 
     if (spectro_.full && mode_ == Mode::Browse && last_key_was_arrow() && (key == 'A' || key == 'B' || key == 'C' || key == 'D')) {

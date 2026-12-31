@@ -84,7 +84,7 @@ void App::listen_window_full_toggle() {
     video_full_ = !video_full_;
     if (video_full_) listen_viz_ = 4;
     video_pic_key_.clear();
-    status_line_ = video_full_ ? "full screen: the window  (ESC closes)" : "";
+    status_line_ = video_full_ ? "full screen: the window  (ESC closes, ↑↓ change the effect)" : "";
     force_redraw_ = true;
 }
 

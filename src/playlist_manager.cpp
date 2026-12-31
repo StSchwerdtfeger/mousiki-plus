@@ -1,6 +1,7 @@
 // Saved playlists: lists, renames and removes the playlist files in the playlist folder and rewrites
 // track paths when files move.
 #include "playlist_manager.h"
+#include "settings.h" // write_text_atomic
 #include "durable_file.h"
 #include "file_name_util.h"
 #include "local_source.h"
@@ -108,18 +109,9 @@ int PlaylistManager::rename_paths(const fs::path& dir, const std::vector<std::pa
                 }
             }
             if (!touched) continue;
-            fs::path tmp = p;
-            tmp += ".tmp";
-            {
-                std::ofstream out(tmp, std::ios::trunc);
-                if (!out.is_open()) continue;
-                for (const auto& l : lines) out << l << "\n";
-            }
-            durable_rename(tmp, p, ec);
-            if (ec) {
-                fs::remove(tmp, ec);
-                continue;
-            }
+            std::string text;
+            for (const auto& l : lines) text += l + "\n";
+            if (!write_text_atomic(p, text)) continue; // (a full disk: the old playlist stays)
             ++changed;
         }
     }

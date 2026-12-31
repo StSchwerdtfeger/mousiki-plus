@@ -17,6 +17,19 @@ inline bool is_windows_device_name(const std::string& name) {
 }
 
 // The name made safe: a device name gets an underscore at the end of its stem ("nul.mp3" -> "nul_.mp3").
+inline std::string avoid_windows_device_name(std::string name);
+
+// The file name (without extension) a downloaded stream is saved under: "Title - Artist". Characters that Windows does not allow become "_"
+// (a ":" would even write into a hidden stream of another file there).
+inline std::string download_file_stem(const std::string& title, const std::string& artist) {
+    std::string s = artist.empty() ? title : title + " - " + artist;
+    for (char& c : s)
+        if (static_cast<unsigned char>(c) < 32 || std::string("/\\:*?\"<>|").find(c) != std::string::npos) c = '_';
+    while (!s.empty() && (s.back() == ' ' || s.back() == '.')) s.pop_back();
+    while (!s.empty() && s.front() == ' ') s.erase(s.begin());
+    return avoid_windows_device_name(s.empty() ? std::string("track") : s);
+}
+
 inline std::string avoid_windows_device_name(std::string name) {
     if (!is_windows_device_name(name)) return name;
     const size_t dot = name.find('.');

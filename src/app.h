@@ -198,6 +198,7 @@ public:
         int still_frames = 0; // frames in a row that were the same as the one before (Reduce Motion: looked at less often)
         std::vector<std::string> prev_lines; // the main screen's lines as last sent (diff_frame_lines)
         std::string last_floating; // the overlay part of the last frame
+        std::string pic_places; // Sixel: the cells the pictures of the last frame stood on (run_frame_text)
         std::chrono::steady_clock::time_point last_frame_written_at, last_whole_lines_at;
         bool gfx_shown = false; // the main picture is on the screen
         unsigned long gfx_tick = 0;
@@ -2499,6 +2500,7 @@ private:
     void listen_window_to_extra_window(); // its newest picture into the extra video window (CTRL+E)
     bool listen_window_rows(std::vector<std::string>& rows, int W, int H, int abs_col, int abs_row, bool second_slot, bool trim_right) const;
     void listen_window_full_toggle();
+    void listen_window_fx_step(int dir); // the next / previous Video Effect for the listened window's picture
     void listen_open();
     void listen_start(const CaptureSource& src);
     void listen_stop(bool resume);

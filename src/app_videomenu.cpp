@@ -608,6 +608,9 @@ void App::video_track_fx_step(int dir) {
     status_line_ = std::string("video effect of this track: ") + video_fx_name(nx);
 }
 
+// A listened window has no track, so it is drawn with the Video Effect of the settings: that one is stepped.
+void App::listen_window_fx_step(int dir) { video_set_fx(video_fx_step(settings_.video_fx_on ? settings_.video_fx : 0, dir)); }
+
 void App::milkdrop_overlay_open() {
     if (audiobook_) {
         status_line_ = "milkdrop: not available in the audio book player";

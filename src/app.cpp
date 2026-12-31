@@ -1602,8 +1602,22 @@ void App::run_frame_text(RunLoop& loop, std::string& frame_str, std::string& wir
     // (Cover Options in the meta editor: its preview is a Sixel picture too -- a whole-frame write puts the editor's text into its cells)
     const bool cov_pic = gfxs_.proto == GfxProto::Sixel && mode_ == Mode::MetaEdit && meta_->cov_open;
     const bool heal = !sty_frozen && !cov_pic && frame_now - last_frame_written_at > std::chrono::seconds(2);
+    // Sixel has no delete: what a picture painted stays until its cells are written over, and the text leaves the cells of a picture out.
+    // When the pictures stand elsewhere than before (the video gave way to the oscilloscope image, which covers some columns or rows
+    // less), the whole frame goes out with blanks in all those cells and the pictures follow in the same write.
+    bool pic_moved = false;
+    if (gfxs_.proto == GfxProto::Sixel) {
+        auto place = [](const GfxFrame& g, bool shown) {
+            if (!shown || !g.active || g.crop >= g.cols) return std::string("-;");
+            return std::to_string(g.col) + "," + std::to_string(g.row) + "," + std::to_string(g.cols) + "," + std::to_string(g.rows) + "," +
+                (g.plain ? "p;" : "b;");
+        };
+        std::string places = place(gfx_, gfxs_.ok) + place(gfx2_, gfxs_.ok && gfx_.active) + place(gfx3_, true);
+        pic_moved = places != loop.pic_places;
+        loop.pic_places = std::move(places);
+    }
     still_frames = (frame_str == last_frame_str) ? std::min(still_frames + 1, 1000) : 0;
-    if (frame_str != last_frame_str || heal) {
+    if (frame_str != last_frame_str || heal || pic_moved) {
         // The main screen: only the lines that changed (at 120 / 165 fps the whole screen every frame would be
         // megabytes per second for the terminal). Full frames: every 2 s, after a clear, or when an overlay changed.
         const size_t main_len = frame_main_len_ <= frame_str.size() ? frame_main_len_ : std::string::npos;
@@ -1624,7 +1638,7 @@ void App::run_frame_text(RunLoop& loop, std::string& frame_str, std::string& wir
             const bool whole_lines = frame_now - last_whole_lines_at > std::chrono::seconds(2);
             if (whole_lines) last_whole_lines_at = frame_now;
             if (diff_frame_lines(body, prev_lines, d, whole_lines)) {
-                if (!heal && (floating == last_floating || same_rect)) {
+                if (!heal && !pic_moved && (floating == last_floating || same_rect)) {
                     // what follows the lines continues where the whole frame would have left the cursor
                     const long nl = static_cast<long>(std::count(body.begin(), body.end(), '\n'));
                     wire = d + "\x1b[" + std::to_string(nl + 1) + ";1H\x1b[0m" + floating;
@@ -1671,13 +1685,21 @@ void App::run_frame_text(RunLoop& loop, std::string& frame_str, std::string& wir
             if (gfx2_.active) gfx2_.fresh = true;
             if (gfx3_.active) gfx3_.fresh = true;
         }
-        if (floating_changed || resend_pic)
+        if (pic_moved) { // (all pictures again: their cells are blanked in this write)
+            gfx_.fresh = true;
+            if (gfx2_.active) gfx2_.fresh = true;
+            if (gfx3_.active) gfx3_.fresh = true;
+            spectro_.gfx.invalidate();
+            creator_->spectro_gfx.invalidate();
+            pv_spectro_gfx_.invalidate();
+        }
+        if (floating_changed || resend_pic || pic_moved)
             pic_urgent =
                 true; // (Kitty too: the hole for the panel is cut into the picture)   // (the second picture's cells are blanked too: it goes out again in the same write)
         last_floating = floating;
         last_frame_str = std::move(frame_str);
         last_frame_written_at = frame_now;
-        gfx_fill_holes(wire, sixel_on && !((floating_changed || resend_pic) && gfx_.active));
+        gfx_fill_holes(wire, sixel_on && !pic_moved && !((floating_changed || resend_pic) && gfx_.active));
         // InfoBar=off: a line of this frame stands on the last terminal row. With autowrap off its last column can never scroll the screen
         // (the old Windows console wraps at once there).
         if (frame_fills_last_row_ && !wire.empty()) wire = "\x1b[?7l" + wire + "\x1b[?7h";

@@ -222,7 +222,8 @@ void Player::render(Player* self, StreamingPcm* pcm_ptr, float* out, ma_uint32 f
 
     StreamingPcm& pcm = *pcm_ptr;
     long long cur = self->cursor_frames_.load();
-    float gain = self->gain_.load() * self->fade_.load();
+    const float gain = self->gain_.load() * self->fade_.load();
+    float gain_cur = self->gain_cur_ < 0.0f ? gain : self->gain_cur_;
 
     // Channel handling. The device is always stereo. A stereo buffer plays as
     // stereo when the option is on, otherwise it is folded to mono; a mono
@@ -414,7 +415,9 @@ void Player::render(Player* self, StreamingPcm* pcm_ptr, float* out, ma_uint32 f
                 if (want_paused) ramp = std::max(0.0f, ramp - ramp_step);
                 else if (ramp < 1.0f) ramp = std::min(1.0f, ramp + ramp_step);
             }
-            const float g = norm_cur * gain * ramp;
+            if (gain_cur < gain) gain_cur = std::min(gain, gain_cur + ramp_step);
+            else if (gain_cur > gain) gain_cur = std::max(gain, gain_cur - ramp_step);
+            const float g = norm_cur * gain_cur * ramp;
             l *= g;
             r *= g;
         }
@@ -426,6 +429,7 @@ void Player::render(Player* self, StreamingPcm* pcm_ptr, float* out, ma_uint32 f
         out[2 * i + 1] = r;
         if (mono_out) mono_out[i] = 0.5f * (l + r);
     }
+    self->gain_cur_ = gain_cur;
     self->norm_cur_ = norm_cur;
     self->pause_ramp_.store(ramp, std::memory_order_relaxed);
 
@@ -522,6 +526,7 @@ bool Player::play(std::shared_ptr<StreamingPcm> pcm, double start_sec, int volum
     eq_sr_ = 0;
     ts_.configure(sample_rate_.load());   // the speed stretcher's buffers for this rate (allocates: only while stopped)
     ts_active_ = false;
+    gain_cur_ = -1.0f;
     norm_cur_ = -1.0f; // audio device isn't running yet: safe to reset; first callback snaps to the target gain
     track_lufs_.store(std::numeric_limits<float>::quiet_NaN());
     norm_gain_db_.store(0.0f);

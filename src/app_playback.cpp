@@ -4,6 +4,7 @@
 #include "native_duration.h"
 #include "app_dirs.h"
 #include "app.h"
+#include "file_name_util.h"
 #include "date_util.h"
 #include "sleep_timer.h"
 #include "app_state_device.h"
@@ -1552,13 +1553,7 @@ void App::track_to_playlist_apply(const std::string& playlist) {
                 return;
             }
             fs::create_directories(dest_dir, ec);
-            std::string safe_name = got->title.empty() ? t.title : got->title;
-            std::string safe_artist = got->artist.empty() ? t.artist : got->artist;
-            for (char& c : safe_name)
-                if (c == '/' || c == '\\') c = '_';
-            for (char& c : safe_artist)
-                if (c == '/' || c == '\\') c = '_';
-            const std::string stem = safe_artist.empty() ? safe_name : safe_name + " - " + safe_artist;
+            const std::string stem = download_file_stem(got->title.empty() ? t.title : got->title, got->artist.empty() ? t.artist : got->artist);
             const fs::path dest = dest_dir / path_from_utf8(stem + path_utf8(got->cached_path.extension()));
             if (fs::exists(dest, ec)) {
                 job.ok = true;

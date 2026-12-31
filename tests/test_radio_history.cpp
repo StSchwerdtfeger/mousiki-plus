@@ -119,3 +119,27 @@ TEST(radio_history_a_damaged_file_is_never_an_error) {
     (void)h.top_channels(true);
     CHECK(!h.live_at_top());
 }
+
+// Past the cap the files are rewritten (the oldest line goes into the archive). When the archive cannot be written (a full disk), no line may
+// be lost: the history file keeps growing instead.
+TEST(radio_history_a_rewrite_that_fails_loses_nothing) {
+    mt::TempHome home;
+    const auto dir = home.path() / "rh";
+    std::filesystem::create_directories(dir / "archive_radio.txt.tmp"); // (the temporary file of the write cannot be made)
+    const size_t n = kMaxHistoryEntries + 3;
+    {
+        std::ofstream f(dir / "history_radio.txt", std::ios::binary);
+        for (size_t i = 0; i < kMaxHistoryEntries; ++i) f << 1000 + i << "\t60\tJazz FM\tA\tS" << i << "\n";
+    }
+    long long now = 2000000;
+    {
+        RadioHistory h;
+        h.open(dir);
+        for (size_t i = kMaxHistoryEntries; i < n; ++i) listen(h, live("Jazz FM", "A", ("S" + std::to_string(i)).c_str()), 100, now);
+        h.close_live();
+    }
+    std::ifstream in(dir / "history_radio.txt");
+    size_t lines = 0;
+    for (std::string line; std::getline(in, line);) ++lines;
+    CHECK_EQ(lines, n);
+}

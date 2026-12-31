@@ -430,6 +430,8 @@ enum RsId {
     kRsProcThreads, // Processing Threads (ProcessingThreads= in the player's config.txt, one value for all modes)
     kRsTermDefaultFont, // leave the terminal's own font alone (one value for all modes: TerminalDefaultFont= in the player's config.txt)
 };
+// The place (0 .. 4) of a Viz Order row in viz_order: the ids of the five rows are not next to each other.
+inline int radio_viz_order_slot(int id) { return id == kRsOrder5 ? 4 : id - kRsOrder1; }
 int rs_row_id(int tab, int row); // the id of a row (-1: none); the preview box beside the rows picks its content by it
 
 // ---- the GENERAL and ANIMA/VIZ tabs of the settings screen ----------------------------------------------------------

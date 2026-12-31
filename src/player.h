@@ -246,6 +246,7 @@ private:
     std::atomic<float> norm_max_boost_db_{9.0f};
     std::atomic<float> norm_gain_db_{0.0f};
     std::atomic<float> track_lufs_{std::numeric_limits<float>::quiet_NaN()};
+    float gain_cur_ = -1.0f; // the volume as applied, follows gain_ * fade_ over a few ms (no click); audio thread only (-1 = not started)
     float norm_cur_ = -1.0f; // smoothed linear normalisation gain; audio thread only (-1 = not started)
 
     // Equaliser. The *_ atomics are the hand-over from the UI thread; eq_,

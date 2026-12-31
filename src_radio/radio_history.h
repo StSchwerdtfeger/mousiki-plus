@@ -87,7 +87,7 @@ public:
 
 private:
     void commit(const HistoryEntry& e);      // appends to memory + file, trims the window
-    void rewrite_files() const;
+    bool rewrite_files() const;
     void append_line(const HistoryEntry& e) const;
 
     std::filesystem::path dir_;

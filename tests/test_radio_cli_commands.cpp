@@ -4,6 +4,7 @@
 
 #include "radio_app.h"
 #include "radio_cli_commands.h"
+#include "radio_settings.h"
 #include "test_framework.h"
 
 using namespace mousiki;
@@ -51,4 +52,12 @@ TEST(radio_cli_every_command_has_its_code) {
     for (const RadioCommand& c : radio_commands())
         if (!has_handler(c.name) && !is_radio_playback_command(c.name)) mt::fail(__FILE__, __LINE__, std::string("radio command without code: ") + c.name);
     for (const auto& e : RadioApp::cli_handlers()) CHECK(find_radio_command(e.first) != nullptr || std::string(e.first) == "windows");
+}
+
+// The ids of the five "Viz Order" rows of the settings are not next to each other ("Use Chladni" and others came in between): each must still
+// find its own place in the list of five.
+TEST(radio_viz_order_rows_map_to_their_places) {
+    using namespace mousiki;
+    const int ids[5] = {kRsOrder1, kRsOrder2, kRsOrder3, kRsOrder4, kRsOrder5};
+    for (int i = 0; i < 5; ++i) CHECK_EQ(radio_viz_order_slot(ids[i]), i);
 }

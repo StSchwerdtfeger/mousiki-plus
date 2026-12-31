@@ -139,8 +139,8 @@ bool App::video_delete_file(const std::string& video, std::string& msg, bool und
         if (vm_move_file(p, held, ec)) {
             undo.orig = video;
             undo.held = path_utf8(held);
-        } else if (!fs::remove(p, ec) || ec) {
-            msg = "cannot delete " + path_utf8(p.filename()) + ": " + (ec ? ec.message() : std::string("not allowed"));
+        } else { // no copy for the undo (the config drive is full, ...): the video stays
+            msg = "not deleted: " + path_utf8(p.filename()) + " cannot be kept for undo (" + (ec ? ec.message() : std::string("not allowed")) + ")";
             return false;
         }
     } else if (existed && (!fs::remove(p, ec) || ec)) {
