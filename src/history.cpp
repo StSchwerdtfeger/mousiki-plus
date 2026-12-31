@@ -410,7 +410,7 @@ std::string HistoryStore::disk_stamp() const {
     const auto size = fs::file_size(p, ec);
     if (ec) return "";
     const auto when = fs::last_write_time(p, ec);
-    return ec ? std::string() : std::to_string(size) + "@" + std::to_string(when.time_since_epoch().count());
+    return ec ? std::string() : std::to_string(size) + "@" + std::to_string(static_cast<long long>(when.time_since_epoch().count())); // (128 bit on macOS)
 }
 
 void HistoryStore::merge_from_disk() {
